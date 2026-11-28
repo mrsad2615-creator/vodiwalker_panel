@@ -1,0 +1,51 @@
+name: Inspect KAIROS widget picker on emulator
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  launcher-inspection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: kairos-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare app
+        working-directory: kairos-app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Capture actual launcher and picker
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          working-directory: kairos-app
+          script: android/widget-emulator/inspect-launcher.sh
+      - name: Upload inspection captures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: launcher-inspection-${{ github.sha }}
+          path: kairos-app/widget-captures/
+          if-no-files-found: warn

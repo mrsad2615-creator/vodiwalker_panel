@@ -55,21 +55,25 @@ jobs:
           set -euo pipefail
           chmod +x gradlew
           set +e
-          ./gradlew assembleDebug -PkairosLocalModel --no-daemon -Pandroid.ndkVersion=27.2.12479018 > "$RUNNER_TEMP/gradle-model.log" 2>&1
+          ./gradlew assembleRelease -PkairosLocalModel --no-daemon -Pandroid.ndkVersion=27.2.12479018 > "$RUNNER_TEMP/gradle-model.log" 2>&1
           status=$?
           set -e
           if [ "$status" -ne 0 ]; then
             python3 -c 'import pathlib,os; lines=pathlib.Path(os.environ["RUNNER_TEMP"],"gradle-model.log").read_text(errors="replace").splitlines(); s="\n".join([line for line in lines if "error:" in line or "FAILED" in line or "What went wrong" in line or "Execution failed" in line][-30:]) or "\n".join(lines[-30:]); print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
             exit "$status"
           fi
-          apk=app/build/outputs/apk/debug/app-debug.apk
+          apk=app/build/outputs/apk/release/app-release.apk
           bytes=$(stat -c%s "$apk")
           echo "APK size: $bytes bytes"
-          test "$bytes" -le 400000000
-          sha256sum "$apk"
+          hash=$(sha256sum "$apk" | cut -d' ' -f1)
+          echo "::notice::Experimental APK size=$bytes bytes; sha256=$hash"
+          if [ "$bytes" -gt 400000000 ]; then
+            echo "::error::APK exceeds 400000000-byte limit: $bytes"
+            exit 1
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: experimental-local-model-${{ github.run_number }}
-          path: kairos-app/android/app/build/outputs/apk/debug/app-debug.apk
+          path: kairos-app/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           compression-level: 0

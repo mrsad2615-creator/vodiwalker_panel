@@ -34,10 +34,13 @@ public final class ChronoWidget {
         ComponentName provider = new ComponentName(context, ChronoWidgetProvider.class);
         int[] ids = manager.getAppWidgetIds(provider);
         if (ids == null || ids.length == 0) return;
-        for (int id : ids) manager.updateAppWidget(id, build(context));
+        for (int id : ids) {
+            int height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
+            manager.updateAppWidget(id, build(context, height));
+        }
     }
 
-    private static RemoteViews build(Context context) {
+    private static RemoteViews build(Context context, int height) {
         SharedPreferences prefs = context.getSharedPreferences("kairos_chrono", Context.MODE_PRIVATE);
         String label = prefs.getString("label", "KAIROS");
         String subtitle = prefs.getString("subtitle", "");
@@ -52,7 +55,8 @@ public final class ChronoWidget {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.chrono_widget);
         views.setTextViewText(R.id.widget_time, present ? ChronoMirrorMath.clock(total > 0 ? left : elapsed) : "--:--");
         int progress = ChronoMirrorMath.progress(total, left);
-        views.setViewVisibility(R.id.widget_progress, present && progress >= 0 ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_progress, height >= 120 && present && progress >= 0 ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_meta, height >= 110 ? View.VISIBLE : View.GONE);
         if (progress >= 0) views.setProgressBar(R.id.widget_progress, 100, progress, false);
 
         String meta;

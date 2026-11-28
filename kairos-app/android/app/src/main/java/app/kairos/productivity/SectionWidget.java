@@ -23,6 +23,8 @@ import org.json.JSONObject;
 /** Read-only projections of the local database. Writes always happen in the app. */
 final class SectionWidget {
     private static final int[] ROWS = { R.id.daily_row_1, R.id.daily_row_2, R.id.daily_row_3 };
+    private static final int[] ROW_TEXT = { R.id.daily_text_1, R.id.daily_text_2, R.id.daily_text_3 };
+    private static final int[] ROW_STATUS = { R.id.daily_status_1, R.id.daily_status_2, R.id.daily_status_3 };
     private SectionWidget() {}
 
     static void refresh(Context context) {
@@ -98,10 +100,12 @@ final class SectionWidget {
                 continue;
             }
             String status = task.optString("status", "todo");
-            String marker = status.equals("completed") ? "✓ " : status.equals("in_progress") ? "◐ " : "○ ";
-            String text = marker + task.optString("title", "") + (task.optBoolean("sample") ? " · نمونه" : "");
-            views.setTextViewText(ROWS[i], text);
-            views.setContentDescription(ROWS[i], "باز کردن وظیفه: " + text);
+            int icon = status.equals("completed") ? R.drawable.kw_ic_complete : status.equals("in_progress") ? R.drawable.kw_ic_in_progress : R.drawable.kw_ic_pending;
+            String state = status.equals("completed") ? "انجام‌شده" : status.equals("in_progress") ? "در حال انجام" : "انجام‌نشده";
+            String text = task.optString("title", "") + (task.optBoolean("sample") ? " · نمونه" : "");
+            views.setTextViewText(ROW_TEXT[i], text);
+            views.setImageViewResource(ROW_STATUS[i], icon);
+            views.setContentDescription(ROWS[i], state + "، باز کردن وظیفه: " + text);
             String taskId = task.optString("id", "");
             views.setOnClickPendingIntent(ROWS[i], open(context, WidgetPolicy.safeTaskId(taskId) ? "task" : "tasks", taskId, widgetId * 8 + i + 1));
             views.setViewVisibility(ROWS[i], View.VISIBLE);
@@ -170,10 +174,10 @@ final class SectionWidget {
         try {
             if (value.matches("#[0-9a-fA-F]{6}")) {
                 int color = Color.parseColor(value);
-                if (ColorUtils.calculateContrast(color, Color.rgb(16, 16, 24)) >= 4.5) return color;
+                if (ColorUtils.calculateContrast(color, Color.rgb(21, 19, 31)) >= 4.5) return color;
             }
         } catch (Exception ignored) { }
-        return Color.WHITE;
+        return Color.rgb(208, 195, 255);
     }
     private static String fa(long number) { return faClock(String.valueOf(number)); }
     private static String faClock(String value) {

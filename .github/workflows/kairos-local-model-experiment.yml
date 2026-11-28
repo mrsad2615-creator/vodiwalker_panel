@@ -54,7 +54,14 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x gradlew
-          ./gradlew assembleDebug -PkairosLocalModel --no-daemon -Pandroid.ndkVersion=27.2.12479018
+          set +e
+          ./gradlew assembleDebug -PkairosLocalModel --no-daemon -Pandroid.ndkVersion=27.2.12479018 > "$RUNNER_TEMP/gradle-model.log" 2>&1
+          status=$?
+          set -e
+          if [ "$status" -ne 0 ]; then
+            python3 -c 'import pathlib,os; s=pathlib.Path(os.environ["RUNNER_TEMP"],"gradle-model.log").read_text(errors="replace")[-12000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            exit "$status"
+          fi
           apk=app/build/outputs/apk/debug/app-debug.apk
           bytes=$(stat -c%s "$apk")
           echo "APK size: $bytes bytes"

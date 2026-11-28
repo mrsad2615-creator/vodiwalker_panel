@@ -59,7 +59,7 @@ jobs:
           status=$?
           set -e
           if [ "$status" -ne 0 ]; then
-            python3 -c 'import pathlib,os; s=pathlib.Path(os.environ["RUNNER_TEMP"],"gradle-model.log").read_text(errors="replace")[-12000:]; print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
+            python3 -c 'import pathlib,os; lines=pathlib.Path(os.environ["RUNNER_TEMP"],"gradle-model.log").read_text(errors="replace").splitlines(); s="\n".join([line for line in lines if "error:" in line or "FAILED" in line or "What went wrong" in line or "Execution failed" in line][-30:]) or "\n".join(lines[-30:]); print("::error::"+s.replace("%","%25").replace("\r","%0D").replace("\n","%0A"))'
             exit "$status"
           fi
           apk=app/build/outputs/apk/debug/app-debug.apk

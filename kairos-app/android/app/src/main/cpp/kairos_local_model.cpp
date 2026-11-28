@@ -86,7 +86,7 @@ Java_app_kairos_productivity_KairosLocalModelPlugin_generateNative(
     auto sampler_params = llama_sampler_chain_default_params();
     std::unique_ptr<llama_sampler, decltype(&llama_sampler_free)> sampler(llama_sampler_chain_init(sampler_params), llama_sampler_free);
     if (!sampler) { fail(env, "sampler_failed"); return nullptr; }
-    llama_sampler_chain_add(sampler.get(), llama_sampler_init_penalties(128, 1.12f, 0.0f, 0.0f));
+    llama_sampler_chain_add(sampler.get(), llama_sampler_init_penalties(llama_vocab_n_tokens(vocab), 128, 1.12f, 0.0f, 0.0f));
     llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k(20));
     llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(0.8f, 1));
     llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(0.7f));

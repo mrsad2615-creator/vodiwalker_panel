@@ -21,6 +21,7 @@ android {
         }
     }
     if (localModelEnabled) {
+        ndkVersion '27.2.12479018'
         if (!file('src/main/assets/local_model/model.gguf').exists()) {
             throw new GradleException('Pinned local model asset is missing')
         }

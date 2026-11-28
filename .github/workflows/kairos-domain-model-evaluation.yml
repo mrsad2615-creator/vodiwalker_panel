@@ -15,14 +15,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Q3_K_M
-            revision: 8f40ca3318ce9d3bed98e6fcd3d34435a290d4c6
-            filename: Qwen3-0.6B-Q3_K_M.gguf
-            sha256: 30bb9f9222cf58c076277879881a24e7127a10be32076d76d8c70f8defc01f5d
-          - name: IQ4_XS
-            revision: 6f694673303441684525312d66450c2e911ebc81
-            filename: Qwen3-0.6B-IQ4_XS.gguf
-            sha256: dacc1fe1dc6f4799f366ac3385299f71c7e02c58b8702448a174f14d91b1c64d
+          - name: Instruct-IQ3_XXS
+            revision: 87778fd8b950ce8b1ab0b2c174b50fb0b228e2ab
+            filename: Qwen_Qwen3-0.6B-IQ3_XXS.gguf
+            sha256: 4553e20544d2667785db4e48b5556d02e70989234be5853b8bf200d65381d701
+          # Model alone is ~380 MB; it may not fit the complete 400 MB APK.
+          - name: Instruct-IQ3_XS
+            revision: 74a290762080b33db6265c450eb45de2e290c57e
+            filename: Qwen_Qwen3-0.6B-IQ3_XS.gguf
+            sha256: 0906dcf62aa4f005887e855731376f0bf3be8f5ffa61f547df71e6154ea748d9
     steps:
       - uses: actions/checkout@v4
       - name: Retrieve pinned model and inference source on runner only
@@ -34,7 +35,7 @@ jobs:
           git -C "$RUNNER_TEMP/llama.cpp" checkout -q --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/llama.cpp" rev-parse HEAD)" = c0a97b762e5ec767dc414f0dc4979befd4c09a52
           curl --fail --location --retry 3 --retry-all-errors \
-            'https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/${{ matrix.revision }}/${{ matrix.filename }}?download=true' \
+            'https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/${{ matrix.revision }}/${{ matrix.filename }}?download=true' \
             -o "$RUNNER_TEMP/model.gguf"
           echo "${{ matrix.sha256 }}  $RUNNER_TEMP/model.gguf" | sha256sum -c -
           stat -c 'Model file: %s bytes' "$RUNNER_TEMP/model.gguf"

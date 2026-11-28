@@ -50,7 +50,7 @@ def main():
                    '--seed', '42', '--no-display-prompt', '--no-conversation', '--no-warmup']
         start = time.monotonic()
         try:
-            run = subprocess.run(command, capture_output=True, text=True, timeout=240, check=False)
+            run = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=240, check=False)
             row = {'case': name, 'messages': messages, 'response': run.stdout.replace('[end of text]', '').strip(),
                    'exit_code': run.returncode, 'seconds': round(time.monotonic() - start, 2),
                    'stderr_tail': run.stderr[-2000:]}

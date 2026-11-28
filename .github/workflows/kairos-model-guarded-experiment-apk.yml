@@ -1,0 +1,52 @@
+name: Publish guarded local model experiment APK
+
+# Publish the already-built artifact unchanged; this is not a final release.
+on:
+  push:
+    branches:
+      - arena/33c8480b-vodiwalker-panel
+    paths:
+      - .github/workflows/kairos-model-guarded-experiment-apk.yml
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: '46200413819'
+      SOURCE_SHA: '7613dd982e97ee01d493a40aaadf387b3d58ba27'
+      SOURCE_HASH: '8fecd5c2568e83f1d21cef95af405fc4a410be2c1f71132978d52df9062b62de'
+      RELEASE_TAG: 'kairos-local-model-7613dd9-experiment'
+      APK: 'KAIROS-local-model-7613dd9-experimental.apk'
+    steps:
+      - name: Verify and download the exact successful build
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh run view "$SOURCE_RUN" --json headSha --jq .headSha)" = "$SOURCE_SHA"
+          test "$(gh run view "$SOURCE_RUN" --json status --jq .status)" = completed
+          test "$(gh run view "$SOURCE_RUN" --json conclusion --jq .conclusion)" = success
+          gh run download "$SOURCE_RUN" --name experimental-local-model-7 --dir apk
+          test -s apk/app-release.apk
+          test "$(stat -c%s apk/app-release.apk)" -le 400000000
+          echo "$SOURCE_HASH  apk/app-release.apk" | sha256sum -c -
+          mv apk/app-release.apk "apk/$APK"
+      - name: Publish immutable experimental prerelease
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Experiment release already exists; refusing to replace it." >&2
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" "apk/$APK" \
+            --target "$SOURCE_SHA" --prerelease --latest=false \
+            --title 'KAIROS local model · experimental' \
+            --notes "Experimental APK from commit $SOURCE_SHA, CI run $SOURCE_RUN. Includes an offline Qwen3-0.6B IQ3_XXS model: This is the same weak model; Persian quality and domain safety remain poor. Adds lifecycle caching, a limited output repetition filter and explicitly labeled rule-based quick advice. These do not make it an expert model. Linux JNI smoke passed; inference, speed and memory use have not been validated on a real Android device. Not a final or expert assistant. 64-bit ARM and x86-64 only. This uses a public experimental signing key, not a secure production key. SHA-256: $SOURCE_HASH"
+          echo "Direct APK: https://github.com/$GH_REPO/releases/download/$RELEASE_TAG/$APK" >> "$GITHUB_STEP_SUMMARY"

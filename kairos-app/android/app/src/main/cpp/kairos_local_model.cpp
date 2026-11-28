@@ -94,7 +94,7 @@ Java_app_kairos_productivity_KairosLocalModelPlugin_generateNative(
     std::string output;
     for (int i = 0; i < 180 && !cancelled; ++i) {
         llama_token token = llama_sampler_sample(sampler.get(), ctx.get(), -1);
-        llama_sampler_accept(sampler.get(), token);
+        // llama_sampler_sample already accepts the token into the sampler chain.
         if (llama_vocab_is_eog(vocab, token)) break;
         char small[256];
         int piece = llama_token_to_piece(vocab, token, small, sizeof(small), 0, false);

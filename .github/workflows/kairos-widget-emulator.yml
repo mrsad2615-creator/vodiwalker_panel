@@ -1,6 +1,10 @@
 name: Inspect KAIROS widget picker on emulator
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/kairos-widget-emulator.yml'
+      - 'kairos-app/android/widget-emulator/**'
 permissions:
   contents: read
 jobs:

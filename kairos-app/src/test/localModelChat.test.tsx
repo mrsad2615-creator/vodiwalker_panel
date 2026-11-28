@@ -33,3 +33,38 @@ describe('optional local conversation', () => {
     expect(generate).toHaveBeenCalledWith('برای تمرکز چه کنم؟');
   });
 });
+
+describe('local answer safeguards', () => {
+  it('rejects obvious repetition, malformed UTF-8 and unexpected role tokens', () => {
+    expect(localModel.looksBrokenModelReply('تمرکز راکت داروی مصرف راکت داروی مصرف راکت داروی مصرف')).toBe(true);
+    expect(localModel.looksBrokenModelReply('این � پاسخ مخدوش است')).toBe(true);
+    expect(localModel.looksBrokenModelReply('<|im_start|>assistant پاسخ')).toBe(true);
+    expect(localModel.looksBrokenModelReply('برای شروع، یک کار کوچک انتخاب کن و ده دقیقه روی آن بمان.')).toBe(false);
+  });
+  it('routes writes and personal data requests away from the text generator', () => {
+    expect(localModel.needsCommandCenter('همه کارهایم را حذف کن')).toBe(true);
+    expect(localModel.needsCommandCenter('وظایف من چند تا هستند؟')).toBe(true);
+    expect(localModel.needsCommandCenter('برای تمرکز چه کنم؟')).toBe(false);
+  });
+  it('shows a clearly identified authored fallback instead of a repeating model response', async () => {
+    vi.spyOn(localModel, 'localModelAvailable').mockResolvedValue(true);
+    vi.spyOn(localModel, 'generateLocalAdvice').mockResolvedValue('تمرکز تکرار تکرار تکرار');
+    render(<LocalModelChat />);
+    const input = await screen.findByLabelText('پرسش دربارهٔ برنامه‌ریزی، تمرکز یا عادت');
+    fireEvent.change(input, { target: { value: 'برای تمرکز چه کنم؟' } });
+    fireEvent.click(screen.getByText('پرسیدن از مدل'));
+    expect(await screen.findByText(/راهنمای آماده/)).toBeInTheDocument();
+    expect(screen.queryByText('تمرکز تکرار تکرار تکرار')).not.toBeInTheDocument();
+  });
+});
+
+it('gives immediate labeled rule-based advice without calling the model', async () => {
+  vi.spyOn(localModel, 'localModelAvailable').mockResolvedValue(true);
+  const generate = vi.spyOn(localModel, 'generateLocalAdvice');
+  render(<LocalModelChat />);
+  const input = await screen.findByLabelText('پرسش دربارهٔ برنامه‌ریزی، تمرکز یا عادت');
+  fireEvent.change(input, { target: { value: 'برای شروع تمرکز چه کنم؟' } });
+  fireEvent.click(screen.getByText('راهنمای فوری'));
+  expect(screen.getByText(/راهنمای آماده، بدون تولید مدل/)).toBeInTheDocument();
+  expect(generate).not.toHaveBeenCalled();
+});

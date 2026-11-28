@@ -71,6 +71,31 @@ jobs:
             echo "::error::APK exceeds 400000000-byte limit: $bytes"
             exit 1
           fi
+      - name: Smoke-test JNI against the packaged model on Linux (not Android)
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="$GITHUB_WORKSPACE/kairos-app/android/app/build/outputs/apk/release/app-release.apk"
+          offset=$(python3 - "$apk" <<'PYCODE'
+          import struct, sys, zipfile
+          path = sys.argv[1]
+          with zipfile.ZipFile(path) as z:
+              info = z.getinfo('assets/local_model/model.gguf')
+              assert info.compress_type == zipfile.ZIP_STORED
+              with open(path, 'rb') as f:
+                  f.seek(info.header_offset)
+                  header = f.read(30)
+                  assert header[:4] == b'PK\x03\x04'
+                  name_len, extra_len = struct.unpack_from('<HH', header, 26)
+                  print(info.header_offset + 30 + name_len + extra_len)
+          PYCODE
+          )
+          cmake -S kairos-app/model-evaluation-domain/native-smoke -B "$RUNNER_TEMP/native-smoke" \
+            -DCMAKE_BUILD_TYPE=Release -DLLAMA_SOURCE="$GITHUB_WORKSPACE/kairos-app/android/third_party/llama.cpp"
+          cmake --build "$RUNNER_TEMP/native-smoke" --target kairos_local_model -j 2
+          javac -d "$RUNNER_TEMP/native-classes" kairos-app/model-evaluation-domain/native-smoke/app/kairos/productivity/KairosLocalModelPlugin.java
+          java --add-opens java.base/java.io=ALL-UNNAMED -Djava.library.path="$RUNNER_TEMP/native-smoke" \
+            -cp "$RUNNER_TEMP/native-classes" app.kairos.productivity.KairosLocalModelPlugin "$apk" "$offset"
       - uses: actions/upload-artifact@v4
         with:
           name: experimental-local-model-${{ github.run_number }}

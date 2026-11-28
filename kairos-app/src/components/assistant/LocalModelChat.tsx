@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { cancelLocalAdvice, domainDecision, generateLocalAdvice, localModelAvailable } from '@/lib/localModel';
+import { cancelLocalAdvice, domainDecision, generateLocalAdvice, localModelAvailable, looksBrokenModelReply, needsCommandCenter, quickAdvice, releaseLocalModel } from '@/lib/localModel';
 
 /** Deliberately separate from deterministic database commands and confirmations. */
 export function LocalModelChat() {
@@ -13,7 +13,7 @@ export function LocalModelChat() {
   useEffect(() => {
     mounted.current = true;
     void localModelAvailable().then((value) => { if (mounted.current) setAvailable(value); });
-    return () => { mounted.current = false; if (running.current) void cancelLocalAdvice().catch(() => {}); };
+    return () => { mounted.current = false; void releaseLocalModel().catch(() => {}); };
   }, []);
   if (!available) return null;
   const submit = async () => {
@@ -28,10 +28,19 @@ export function LocalModelChat() {
       setReply('این گفت‌وگو برای برنامه‌ریزی، تمرکز، عادت‌ها و کار با کایروس است. پرسشت را در همین حوزه مطرح کن.');
       return;
     }
+    if (needsCommandCenter(value)) {
+      setReply('برای پرسش دربارهٔ داده‌هایت یا تغییر آن‌ها از کادر فرمان پایین استفاده کن. هیچ تغییری بدون پیش‌نمایش و تأیید انجام نمی‌شود.');
+      return;
+    }
     running.current = true; setBusy(true); setStopping(false); setReply('');
     try {
       const result = await generateLocalAdvice(value);
-      if (mounted.current) setReply(result);
+      if (mounted.current) {
+        if (looksBrokenModelReply(result)) {
+          const advice = quickAdvice(value);
+          setReply(advice ? `پاسخ مدل تکراری یا مخدوش بود؛ به‌جای آن یک راهنمای آماده:\n\n${advice}` : 'پاسخ مدل تکراری یا مخدوش بود و نمایش داده نشد. سؤال را دقیق‌تر در کادر فرمان پایین مطرح کن.');
+        } else setReply(result);
+      }
     } catch {
       if (mounted.current) setReply('پاسخی آماده نشد یا تولید متوقف شد. دوباره تلاش کن؛ هیچ داده‌ای تغییر نکرد.');
     } finally {
@@ -41,11 +50,17 @@ export function LocalModelChat() {
   };
   return <section aria-label="گفت‌وگوی مدل محلی" className="mb-4 rounded-2xl border border-[var(--accent-fg)]/35 bg-[var(--surface-1)] p-4">
     <h2 className="text-sm font-bold text-[var(--text)]">گفت‌وگوی محلی · آزمایشی</h2>
-    <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">مدل کوچک و آفلاین است و ممکن است اشتباه یا نامفهوم پاسخ دهد. به داده‌های برنامه دسترسی ندارد و کاری انجام نمی‌دهد. گفت‌وگو در این بخش ذخیره نمی‌شود و هر پرسش مستقل است.</p>
+    <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">مدل کوچک و آفلاین است و ممکن است اشتباه کند. پاسخ‌های آشکارا تکراری با راهنمای آماده جایگزین می‌شوند؛ این بررسی صحت پاسخ را تضمین نمی‌کند. مدل به داده‌های برنامه دسترسی ندارد و کاری انجام نمی‌دهد؛ هر پرسش مستقل است.</p>
     <label htmlFor="local-model-question" className="mt-3 block text-xs text-[var(--text-2)]">پرسش دربارهٔ برنامه‌ریزی، تمرکز یا عادت</label>
     <textarea id="local-model-question" value={text} maxLength={800} rows={3} disabled={busy}
       onChange={(event) => setText(event.target.value)} className="luxury-input mt-2 w-full text-sm leading-6" />
-    <div className="mt-2 flex gap-2">
+    <div className="mt-2 flex flex-wrap gap-2">
+      <button type="button" disabled={busy || !text.trim()} onClick={() => {
+        const value = text.trim();
+        if (domainDecision(value) !== 'allowed' || needsCommandCenter(value)) { void submit(); return; }
+        const advice = quickAdvice(value);
+        setReply(advice ? `راهنمای آماده، بدون تولید مدل:\n\n${advice}` : 'برای این پرسش راهنمای آماده ندارم؛ از کادر فرمان پایین استفاده کن.');
+      }} className="rounded-xl border border-[var(--border)] px-4 py-2 text-xs disabled:opacity-50">راهنمای فوری</button>
       <button type="button" disabled={busy || !text.trim()} onClick={() => void submit()} className="btn-royal rounded-xl px-4 py-2 text-xs disabled:opacity-50">{busy ? 'در حال تولید…' : 'پرسیدن از مدل'}</button>
       {busy && <button type="button" disabled={stopping} onClick={() => { setStopping(true); void cancelLocalAdvice().catch(() => {}); }} className="rounded-xl border border-[var(--border)] px-4 py-2 text-xs">{stopping ? 'در حال توقف…' : 'توقف'}</button>}
     </div>

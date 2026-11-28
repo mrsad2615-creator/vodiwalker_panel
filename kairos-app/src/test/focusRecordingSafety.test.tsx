@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { clearActiveRun } from '@/lib/chrono/persistence';
 import { db } from '@/lib/db';
+import Dexie from 'dexie';
 
 function Harness() {
   const app = useApp();
@@ -37,7 +38,16 @@ describe('focus recording safety', () => {
     fireEvent.click(screen.getByText('start'));
     await waitFor(() => expect(screen.getByTestId('clock')).toHaveTextContent('interval:true'));
     await waitFor(async () => expect(await db.activeRun.get('active')).toMatchObject({ mode: 'interval', isRunning: true, autoAdvance: true }));
-    const spy = vi.spyOn(db.activeRun, 'put').mockRejectedValueOnce(new Error('disk failure'));
+    // Fail the transactional completion write, not an earlier queued checkpoint.
+    const originalPut = db.activeRun.put.bind(db.activeRun);
+    let failed = false;
+    const spy = vi.spyOn(db.activeRun, 'put').mockImplementation((record, key) => {
+      if (!failed && record.recordedFocusSeconds === 120) {
+        failed = true;
+        return Dexie.Promise.reject(new Error('disk failure'));
+      }
+      return originalPut(record, key);
+    });
     now += 190_000;
     fireEvent.focus(window);
     await screen.findByText('ثبت تمرکز انجام نشد');

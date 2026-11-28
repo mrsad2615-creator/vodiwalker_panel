@@ -44,8 +44,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          working-directory: kairos-app
-          script: android/widget-emulator/inspect-launcher.sh
+          script: cd kairos-app && bash android/widget-emulator/inspect-launcher.sh
       - name: Upload inspection captures
         if: always()
         uses: actions/upload-artifact@v4

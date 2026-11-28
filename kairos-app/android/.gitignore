@@ -99,3 +99,7 @@ app/src/main/assets/public
 app/src/main/assets/capacitor.config.json
 app/src/main/assets/capacitor.plugins.json
 app/src/main/res/xml/config.xml
+
+# Large generated model weights and pinned native source fetched by the opt-in build.
+/app/src/main/assets/local_model/*.gguf
+/third_party/llama.cpp/

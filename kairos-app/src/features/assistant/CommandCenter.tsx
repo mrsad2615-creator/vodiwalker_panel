@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Brain, Sparkles } from '@/components/ui/icons';
+import { LocalModelChat } from '@/components/assistant/LocalModelChat';
 import { useApp } from '@/context/AppContext';
 import {
   useGoals,
@@ -234,9 +235,10 @@ export function CommandCenter() {
       <div className="assistant-intro mb-4 flex items-start gap-3 rounded-[var(--r-rail)] border border-[var(--border)] bg-[var(--surface-1)] p-4">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] text-[var(--accent-fg)]"><Sparkles size={22} aria-hidden="true" /></span>
         <div className="min-w-0"><p className="eyebrow">KAIROS ASSISTANT</p><h1 className="section-header__title mt-1 font-bold text-[var(--text)]">دستیار کایروس</h1>
-          <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">آفلاین و مبتنی بر فرمان‌های مشخص؛ مدل زبانی هنوز نصب یا فعال نشده است. تغییرات پشتیبانی‌شده پیش از اجرا تأیید می‌خواهند.</p>
+          <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">فرمان‌های داده‌محور با قواعد محلی انجام می‌شوند؛ تغییرات پشتیبانی‌شده پیش از اجرا تأیید می‌خواهند. در نسخه‌ای که مدل محلی داشته باشد، گفت‌وگوی آزمایشی جداگانه نمایش داده می‌شود.</p>
           <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">پرسش‌ها و پاسخ‌های ثبت‌شده روی دستگاه و در پشتیبان ذخیره می‌شوند. پاسخ‌های گذشته تصویر همان زمان‌اند، نه وضعیت فعلی داده‌ها.</p></div>
       </div>
+      <LocalModelChat />
       <form onSubmit={(event) => { event.preventDefault(); submit(query); }} className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-2">
         <input value={query} maxLength={4000} disabled={saving} onChange={(event) => setQuery(event.target.value)}
           placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" className="luxury-input min-w-0 flex-1 py-3 text-sm" />

@@ -40,6 +40,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ChronoPlugin.class);
         registerPlugin(KairosWidgetsPlugin.class);
         registerPlugin(KairosAudioPlugin.class);
+        registerPlugin(KairosLocalModelPlugin.class);
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();

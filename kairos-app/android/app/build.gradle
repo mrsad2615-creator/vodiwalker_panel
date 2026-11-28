@@ -1,5 +1,8 @@
 apply plugin: 'com.android.application'
 
+// The normal build remains model-free; the opt-in build fails closed without its pinned asset.
+def localModelEnabled = project.hasProperty('kairosLocalModel')
+
 android {
     namespace = "app.kairos.productivity"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,6 +19,17 @@ android {
             noCompress 'ogg'
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    if (localModelEnabled) {
+        if (!file('src/main/assets/local_model/model.gguf').exists()) {
+            throw new GradleException('Pinned local model asset is missing')
+        }
+        defaultConfig {
+            ndk { abiFilters 'arm64-v8a', 'armeabi-v7a', 'x86_64' }
+            externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared' } }
+        }
+        externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
+        androidResources { noCompress += 'gguf' }
     }
     /*
      * One signing identity, forever.

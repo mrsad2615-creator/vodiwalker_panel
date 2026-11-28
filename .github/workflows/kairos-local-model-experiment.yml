@@ -1,0 +1,68 @@
+name: Build experimental offline model APK
+on:
+  push:
+    branches: ['arena/33c8480b-vodiwalker-panel']
+    paths:
+      - '.github/workflows/kairos-local-model-experiment.yml'
+      - 'kairos-app/android/app/src/main/cpp/**'
+      - 'kairos-app/android/app/src/main/java/app/kairos/productivity/KairosLocalModelPlugin.java'
+      - 'kairos-app/src/lib/localModel/**'
+      - 'kairos-app/src/components/assistant/LocalModelChat.tsx'
+permissions:
+  contents: read
+jobs:
+  build-experiment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: kairos-app/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Setup Android native toolchain
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0' 'cmake;3.22.1' 'ndk;27.2.12479018' > /dev/null
+      - name: Fetch pinned inference source and weights
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q kairos-app/android/third_party/llama.cpp
+          git -C kairos-app/android/third_party/llama.cpp fetch -q --depth 1 https://github.com/ggml-org/llama.cpp.git a43d06ef90598b075210208f4f21a2a6f00e05d4
+          git -C kairos-app/android/third_party/llama.cpp checkout -q --detach FETCH_HEAD
+          test "$(git -C kairos-app/android/third_party/llama.cpp rev-parse HEAD)" = a43d06ef90598b075210208f4f21a2a6f00e05d4
+          model=kairos-app/android/app/src/main/assets/local_model/model.gguf
+          curl --fail --location --retry 3 --retry-all-errors 'https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/87778fd8b950ce8b1ab0b2c174b50fb0b228e2ab/Qwen_Qwen3-0.6B-IQ3_XXS.gguf?download=true' -o "$model"
+          echo "4553e20544d2667785db4e48b5556d02e70989234be5853b8bf200d65381d701  $model" | sha256sum -c -
+      - name: Build web bundle and run focused checks
+        working-directory: kairos-app
+        run: |
+          npm ci --no-audit --no-fund
+          npm run typecheck
+          npm run lint
+          npm test -- --run src/test/localModelChat.test.tsx
+          npm run build
+          npx cap sync android
+      - name: Build experimental APK and enforce 400 MB cap
+        working-directory: kairos-app/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew assembleDebug -PkairosLocalModel --no-daemon -Pandroid.ndkVersion=27.2.12479018
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          bytes=$(stat -c%s "$apk")
+          echo "APK size: $bytes bytes"
+          test "$bytes" -le 400000000
+          sha256sum "$apk"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: experimental-local-model-${{ github.run_number }}
+          path: kairos-app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          compression-level: 0

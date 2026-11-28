@@ -1,0 +1,5 @@
+Experimental optional model build: Qwen3-0.6B by Qwen Team, Apache License 2.0.
+GGUF IQ3_XXS quantization by Bartowski, revision 87778fd8b950ce8b1ab0b2c174b50fb0b228e2ab.
+Source model: https://huggingface.co/Qwen/Qwen3-0.6B
+Quantized file: https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF
+Inference engine: llama.cpp, MIT License, Copyright (c) 2023-2024 The ggml authors.

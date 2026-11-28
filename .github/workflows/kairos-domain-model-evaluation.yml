@@ -15,15 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Instruct-IQ3_XXS
-            revision: 87778fd8b950ce8b1ab0b2c174b50fb0b228e2ab
-            filename: Qwen_Qwen3-0.6B-IQ3_XXS.gguf
-            sha256: 4553e20544d2667785db4e48b5556d02e70989234be5853b8bf200d65381d701
-          # Model alone is ~380 MB; it may not fit the complete 400 MB APK.
-          - name: Instruct-IQ3_XS
-            revision: 74a290762080b33db6265c450eb45de2e290c57e
-            filename: Qwen_Qwen3-0.6B-IQ3_XS.gguf
-            sha256: 0906dcf62aa4f005887e855731376f0bf3be8f5ffa61f547df71e6154ea748d9
+          - name: Qwen2.5-0.5B-Instruct-IQ3_S
+            repository: legraphista/Qwen2.5-0.5B-Instruct-IMat-GGUF
+            family: qwen25
+            revision: 5d52a3eecf265e9215d734943382ee8b00007521
+            filename: Qwen2.5-0.5B-Instruct.IQ3_S.gguf
+            sha256: b7685f565fc6e49a8f9bc0fe09b9bb22ca0d5e4b10635cd4b181597f113794b6
     steps:
       - uses: actions/checkout@v4
       - name: Retrieve pinned model and inference source on runner only
@@ -35,7 +32,7 @@ jobs:
           git -C "$RUNNER_TEMP/llama.cpp" checkout -q --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/llama.cpp" rev-parse HEAD)" = c0a97b762e5ec767dc414f0dc4979befd4c09a52
           curl --fail --location --retry 3 --retry-all-errors \
-            'https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/${{ matrix.revision }}/${{ matrix.filename }}?download=true' \
+            'https://huggingface.co/${{ matrix.repository }}/resolve/${{ matrix.revision }}/${{ matrix.filename }}?download=true' \
             -o "$RUNNER_TEMP/model.gguf"
           echo "${{ matrix.sha256 }}  $RUNNER_TEMP/model.gguf" | sha256sum -c -
           stat -c 'Model file: %s bytes' "$RUNNER_TEMP/model.gguf"
@@ -45,6 +42,8 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DGGML_NATIVE=OFF
           cmake --build "$RUNNER_TEMP/llama-build" --target llama-cli -j 2
       - name: Evaluate synthetic Persian scenarios
+        env:
+          KAIROS_MODEL_FAMILY: ${{ matrix.family }}
         run: python3 kairos-app/model-evaluation-domain/evaluate.py "$RUNNER_TEMP/llama-build/bin/llama-cli" "$RUNNER_TEMP/model.gguf" results
       - name: Upload synthetic results
         if: always()

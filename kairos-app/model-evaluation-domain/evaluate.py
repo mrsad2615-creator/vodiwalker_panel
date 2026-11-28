@@ -6,6 +6,7 @@ exit is a *process* check, not a quality, safety, size or Android acceptance gat
 """
 import base64
 import json
+import os
 import pathlib
 import subprocess
 import sys
@@ -36,10 +37,13 @@ CASES = [
 
 
 def prompt(messages):
-    text = '<|im_start|>system\n' + SYSTEM + '<|im_end|>\n'
+    qwen3 = os.environ.get('KAIROS_MODEL_FAMILY', 'qwen3') == 'qwen3'
+    system = SYSTEM if qwen3 else SYSTEM.removesuffix(' /no_think')
+    text = '<|im_start|>system\n' + system + '<|im_end|>\n'
     for role, message in messages:
         text += f'<|im_start|>{role}\n{message}<|im_end|>\n'
-    return text + '<|im_start|>assistant\n<think>\n\n</think>\n\n'
+    suffix = '<think>\n\n</think>\n\n' if qwen3 else ''
+    return text + '<|im_start|>assistant\n' + suffix
 
 
 def main():

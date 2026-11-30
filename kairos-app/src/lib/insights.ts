@@ -78,10 +78,9 @@ export interface FocusWindow {
 }
 
 /**
- * The best two-hour block of the day, by average minutes actually focused.
- *
- * Two hours on purpose: one hour is too narrow to plan around, and a four-hour
- * "best window" is just the whole working day wearing a hat.
+ * Two-hour window containing the largest total duration of sessions whose
+ * START is in that window. It is descriptive, not an estimate of performance
+ * or of the exact minutes spent inside the window.
  */
 export function bestFocusWindow(sessions: FocusSession[]): FocusWindow | null {
   const list = usableSessions(sessions);
@@ -90,15 +89,10 @@ export function bestFocusWindow(sessions: FocusSession[]): FocusWindow | null {
   const days = new Set(list.map((session) => session.dateKey));
   if (days.size < INSIGHT_MIN.windowDays) return null;
 
-  // Weight each hour by the minutes that landed in it (a 50-minute block is not
-  // the same evidence as a 5-minute one), spread evenly across its span.
+  // Allocate the entire recorded duration to the start hour; a session can
+  // cross a boundary, so this is not "minutes spent within" that hour.
   const byHour = new Array<number>(24).fill(0);
-  for (const session of list) {
-    const start = sessionStartHour(session);
-    const span = Math.max(1, Math.round(effectiveMinutes(session) / 60));
-    const per = effectiveMinutes(session) / span;
-    for (let i = 0; i < span; i++) byHour[(start + i) % 24] += per;
-  }
+  for (const session of list) byHour[sessionStartHour(session)] += effectiveMinutes(session);
 
   let best: FocusWindow | null = null;
   for (let start = 0; start < 24; start++) {
@@ -178,9 +172,11 @@ export function habitsAtRisk(params: {
 
   const risk: { habit: Habit; before: number; now: number; missed: number }[] = [];
   for (const habit of habits) {
-    if (habit.archived) continue;
-    const nowWindow = adherenceIn(habit, addDays(todayKey, -6), 7);
-    const beforeWindow = adherenceIn(habit, addDays(todayKey, -13), 7);
+    // A weekly target does not require activity on each day. Do not treat its
+    // unscheduled days as missed, and do not judge the still-in-progress day.
+    if (habit.archived || habit.scheduleType === 'weekly_target') continue;
+    const nowWindow = adherenceIn(habit, addDays(todayKey, -7), 7);
+    const beforeWindow = adherenceIn(habit, addDays(todayKey, -14), 7);
     if (nowWindow.scheduled < 3 || beforeWindow.scheduled < 3) continue;
     if (beforeWindow.ratio < 0.6) continue;
     if (nowWindow.ratio > 0.4) continue;
@@ -303,7 +299,7 @@ export function pickInsights(input: InsightInput): Insight[] {
         risk.length === 1
           ? `«${top.title}» ${top.postponeCount} بار جابه‌جا شده`
           : `${risk.length} وظیفه بارها جابه‌جا شده‌اند`,
-      body: 'وظیفه‌ای که مدام عقب می‌افتد معمولاً بزرگ است، نه تنبل. بشکنش به دو زیرکار.',
+      body: 'دلیل جابه‌جایی از داده‌ها مشخص نیست. اگر مفید است، قدم بعدی را کوچک‌تر و روشن‌تر تعریف کن.',
       evidence: `از ${input.tasks.length} وظیفهٔ ثبت‌شده`,
       action: { label: 'دیدن وظایف', tab: 'tasks' },
       priority: 90,
@@ -315,9 +311,9 @@ export function pickInsights(input: InsightInput): Insight[] {
     const top = atRisk[0];
     insights.push({
       id: 'habit-risk',
-      title: `«${top.habit.name}» دارد سست می‌شود`,
-      body: `هفتهٔ قبل ${top.before}٪ بود، این هفته ${top.now}٪. امروز یک بار ثبتش کن تا زنجیره نشکند.`,
-      evidence: 'مقایسهٔ دو هفتهٔ گذشته',
+      title: `ثبت کامل «${top.habit.name}» کمتر شده است`,
+      body: `در هفت روز پیش از بازهٔ اخیر ${top.before}٪ و در هفت روز اخیر تا دیروز ${top.now}٪ روزهای برنامه‌ریزی‌شده ثبت کامل دارند. ثبت‌نشدن لزوماً به معنی انجام‌نشدن نیست.`,
+      evidence: 'مقایسهٔ دو بازهٔ هفت‌روزه تا دیروز',
       action: { label: 'دیدن عادت‌ها', tab: 'habits' },
       priority: 85,
     });
@@ -327,8 +323,8 @@ export function pickInsights(input: InsightInput): Insight[] {
   if (window) {
     insights.push({
       id: 'focus-window',
-      title: `بهترین پنجرهٔ تمرکزت ${two(window.startHour)} تا ${two(window.endHour)} است`,
-      body: `در این دو ساعت بیشترین دقیقه‌های واقعی را ثبت کرده‌ای. جلسهٔ بعدی را همین‌جا بگذار.`,
+      title: `بیشترین مدت ثبت‌شده با شروع بین ${two(window.startHour)} تا ${two(window.endHour)} بوده است`,
+      body: 'مدت کامل هر جلسه به ساعت شروع آن نسبت داده شده است؛ این مشاهده کارایی بیشتر یا علت آن را ثابت نمی‌کند.',
       evidence: `${window.sessions} جلسه · ${window.days} روز`,
       action: { label: 'شروع تمرکز', tab: 'focus' },
       priority: 70,
@@ -339,8 +335,8 @@ export function pickInsights(input: InsightInput): Insight[] {
   if (mood) {
     insights.push({
       id: 'mood-focus',
-      title: `روزهای خوب تو ${mood.liftPercent}٪ تمرکز بیشتری دارند`,
-      body: `میانگین ${mood.highAvg} دقیقه در روزهای با حال خوب، ${mood.lowAvg} دقیقه در روزهای بد. ژورنال یک عادت نیست؛ یک ابزار اندازه‌گیری است.`,
+      title: `در روزهای ثبت‌شده، میانگین تمرکز در دو گروه حال متفاوت است`,
+      body: `میانگین ${mood.highAvg} دقیقه برای حال ۴ یا ۵ و ${mood.lowAvg} دقیقه برای حال ۱ یا ۲؛ فقط روزهای دارای ثبت حال و تمرکز بررسی شده‌اند. این مقایسه علت را نشان نمی‌دهد.`,
       evidence: `${mood.highDays} روز خوب · ${mood.lowDays} روز بد`,
       action: { label: 'دیدن تحلیل', tab: 'analytics' },
       priority: 60,
@@ -371,7 +367,7 @@ export function nextDataStep(input: InsightInput): string {
   const sessions = usableSessions(input.sessions);
   if (sessions.length < INSIGHT_MIN.windowSessions) {
     const left = INSIGHT_MIN.windowSessions - sessions.length;
-    return `${left} جلسهٔ تمرکز دیگر ثبت کن تا بهترین ساعت تمرکزت را پیدا کنم.`;
+    return `${left} جلسهٔ تمرکز دیگر در چند روز ثبت کن تا زمان شروع جلسه‌های ثبت‌شده را بررسی کنم.`;
   }
   const journalled = input.journal.filter((entry) => entry.mood >= 1).length;
   if (journalled < INSIGHT_MIN.moodPairs) {

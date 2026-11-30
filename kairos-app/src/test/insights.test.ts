@@ -320,3 +320,19 @@ describe('goal progress', () => {
     expect(computeGoalProgress(goal, tasks).percent).toBe(100);
   });
 });
+
+describe('conservative insight language and schedules', () => {
+  it('does not treat flexible weekly-target habits as daily failures', () => {
+    const flexible = habit({ id: 'weekly', scheduleType: 'weekly_target', weeklyTarget: 3 });
+    const logs = ['2025-06-07', '2025-06-08', '2025-06-09', '2025-06-10', '2025-06-11']
+      .map((dateKey) => ({ id: `weekly-${dateKey}`, habitId: 'weekly', dateKey, status: 'completed', value: 1 } as HabitLog));
+    expect(habitsAtRisk({ habits: [flexible], habitLogs: logs, todayKey: TODAY })).toEqual([]);
+  });
+
+  it('labels an observed focus window without claiming a best or causal time', () => {
+    const sessions = [14, 15, 16, 17, 18].map((day) => session({ startedAt: at(day, 9), dateKey: `2025-06-${day}` }));
+    const insight = pickInsights({ sessions, tasks: [], habits: [], habitLogs: [], journal: [], goals: [], todayKey: TODAY }).find((item) => item.id === 'focus-window');
+    expect(insight?.body).toContain('ثابت نمی‌کند');
+    expect(insight?.title).not.toContain('بهترین');
+  });
+});

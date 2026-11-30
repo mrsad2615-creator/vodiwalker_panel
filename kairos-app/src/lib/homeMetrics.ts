@@ -125,8 +125,8 @@ export type HabitCellStatus = 'done' | 'partial' | 'missed' | 'empty';
 
 export interface HabitMatrix {
   days: string[];
-  rows: { habitId: string; name: string; icon: Habit['icon']; accentColor: string; cells: HabitCellStatus[] }[];
-  /** Longest current streak across the visible habits. */
+  rows: { habitId: string; name: string; icon: Habit['icon']; accentColor: string; cells: HabitCellStatus[]; trackingMode: Habit['trackingMode']; todayValue: number; targetValue: number; unit: string }[];
+  /** Longest streak ending today within the displayed window; not an all-time record. */
   bestStreak: number;
   /** Completed cells ÷ (habits × days), 0–100. */
   density: number;
@@ -162,6 +162,10 @@ export function habitWeekMatrix(
       icon: habit.icon,
       accentColor: habit.accentColor,
       cells,
+      trackingMode: habit.trackingMode,
+      todayValue: logIndex.get(`${habit.id}::${endKey}`)?.value ?? 0,
+      targetValue: habit.targetValue,
+      unit: habit.unit,
     };
   });
 

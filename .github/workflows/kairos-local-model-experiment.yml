@@ -1,5 +1,6 @@
 name: Build experimental offline model APK
 on:
+  workflow_dispatch:
   push:
     branches: ['arena/33c8480b-vodiwalker-panel']
     paths:

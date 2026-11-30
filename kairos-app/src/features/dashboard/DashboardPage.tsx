@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowUpLeft, Check, ChevronLeft, Plus, Timer } from '@/components/ui/icons';
-import type { Goal, Habit, Task } from '@/types/domain';
+import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
 import {
   clearHabitLog,
   setTaskStatus,
@@ -68,6 +68,7 @@ export function DashboardPage() {
   const { setActiveTab, openCreateTask, openEditTask, settings, pushToast } = useApp();
   const [clock, setClock] = useState(() => formatClockHHMM());
   const [planOpen, setPlanOpen] = useState(false);
+  const pendingActions = useRef(new Set<string>());
   const [goalModalState, setGoalModalState] = useState<{ open: boolean; goal?: Goal | null }>({
     open: false,
   });
@@ -211,61 +212,69 @@ export function DashboardPage() {
     if (task) openEditTask(task);
   };
   const toggleHabitById = (habitId: string) => {
-    const today = habitLogs.find((log) => log.habitId === habitId && log.dateKey === todayKey);
-    void triggerHaptic('light', settings.hapticsEnabled);
-    if (today?.status === 'completed') void clearHabitLog(habitId, todayKey);
-    else void upsertHabitLog(habitId, todayKey, 'completed', 1);
+    const habit = habits.find((item) => item.id === habitId);
+    const log = habitLogs.find((item) => item.habitId === habitId && item.dateKey === todayKey) ?? null;
+    if (habit) void handleQuickHabitAction(habit, log);
   };
 
   const chooseMode = (mode: HomeMode) => {
     setBoardMode(mode);
     storeMode(mode);
     void triggerHaptic('light', settings.hapticsEnabled);
-    void updateSettings({ homeMode: mode }).catch(() => undefined);
+    void updateSettings({ homeMode: mode }).catch(() => {
+      pushToast({ title: 'نمای خانه ذخیره نشد', description: 'این انتخاب ممکن است پس از بازکردن دوبارهٔ برنامه حفظ نشود.', tone: 'warning' });
+    });
   };
 
   const handleToggleTask = async (task: Task) => {
-    const nextStatus = task.status === 'completed' ? 'todo' : 'completed';
-    const { spawnedNext } = await setTaskStatus(task.id, nextStatus);
-    void triggerHaptic(nextStatus === 'completed' ? 'success' : 'light', settings.hapticsEnabled);
-    if (spawnedNext) {
-      pushToast({
-        title: 'تکرار بعدی زمان‌بندی شد',
-        description: `وظیفه تکرارشونده «${task.title}» برای نوبت بعد ایجاد شد.`,
-        tone: 'success',
-      });
-    }
+    const key = `task:${task.id}`;
+    if (pendingActions.current.has(key)) return;
+    pendingActions.current.add(key);
+    try {
+      const nextStatus = task.status === 'completed' ? 'todo' : 'completed';
+      const { spawnedNext } = await setTaskStatus(task.id, nextStatus, { expected: task, patch: {} });
+      void triggerHaptic(nextStatus === 'completed' ? 'success' : 'light', settings.hapticsEnabled);
+      if (spawnedNext) pushToast({ title: 'تکرار بعدی زمان‌بندی شد', description: `وظیفه تکرارشونده «${task.title}» برای نوبت بعد ایجاد شد.`, tone: 'success' });
+    } catch {
+      pushToast({ title: 'تغییر وظیفه ثبت نشد', description: 'ممکن است وظیفه تغییر کرده باشد یا فضای ذخیره‌سازی در دسترس نباشد؛ دوباره بررسی کنید.', tone: 'warning' });
+    } finally { pendingActions.current.delete(key); }
   };
 
-  const handleQuickHabitAction = async (habit: Habit, currentVal: number, isCompleted: boolean) => {
-    if (habit.trackingMode === 'boolean') {
-      if (isCompleted) {
-        await clearHabitLog(habit.id, todayKey);
+  const handleQuickHabitAction = async (habit: Habit, log: HabitLog | null) => {
+    const key = `habit:${habit.id}`;
+    if (pendingActions.current.has(key)) return;
+    pendingActions.current.add(key);
+    const expected = { habit, log };
+    try {
+      if (log?.status === 'completed') {
+        await clearHabitLog(habit.id, todayKey, expected);
         void triggerHaptic('light', settings.hapticsEnabled);
-      } else {
-        await upsertHabitLog(habit.id, todayKey, 'completed', habit.targetValue);
+      } else if (habit.trackingMode === 'boolean') {
+        await upsertHabitLog(habit.id, todayKey, 'completed', habit.targetValue, undefined, expected);
         void triggerHaptic('success', settings.hapticsEnabled);
+      } else {
+        const step = habit.targetValue >= 20 ? Math.max(5, Math.round(habit.targetValue / 4)) : 1;
+        const next = Math.min(habit.targetValue, (log?.value ?? 0) + step);
+        const done = next >= habit.targetValue;
+        await upsertHabitLog(habit.id, todayKey, done ? 'completed' : 'partial', next, undefined, expected);
+        void triggerHaptic(done ? 'success' : 'light', settings.hapticsEnabled);
       }
-      return;
-    }
-
-    // Quantitative habit quick step
-    if (isCompleted) {
-      await clearHabitLog(habit.id, todayKey);
-      void triggerHaptic('light', settings.hapticsEnabled);
-      return;
-    }
-    const step = habit.targetValue >= 20 ? Math.max(5, Math.round(habit.targetValue / 4)) : 1;
-    const nextVal = Math.min(habit.targetValue, currentVal + step);
-    const done = nextVal >= habit.targetValue;
-    await upsertHabitLog(habit.id, todayKey, done ? 'completed' : 'partial', nextVal);
-    void triggerHaptic(done ? 'success' : 'light', settings.hapticsEnabled);
+    } catch {
+      pushToast({ title: 'ثبت عادت انجام نشد', description: 'ممکن است اطلاعات عادت تغییر کرده باشد یا ذخیره‌سازی در دسترس نباشد؛ دوباره بررسی کنید.', tone: 'warning' });
+    } finally { pendingActions.current.delete(key); }
   };
 
   const handleIncrementGoal = async (goal: Goal) => {
-    const next = Math.min(goal.targetValue, goal.currentValue + 1);
-    await updateGoal(goal.id, { currentValue: next });
-    void triggerHaptic(next >= goal.targetValue ? 'success' : 'light', settings.hapticsEnabled);
+    const key = `goal:${goal.id}`;
+    if (pendingActions.current.has(key)) return;
+    pendingActions.current.add(key);
+    try {
+      const next = Math.min(goal.targetValue, goal.currentValue + 1);
+      await updateGoal(goal.id, { currentValue: next }, goal);
+      void triggerHaptic(next >= goal.targetValue ? 'success' : 'light', settings.hapticsEnabled);
+    } catch {
+      pushToast({ title: 'پیشرفت هدف ثبت نشد', description: 'ممکن است هدف تغییر کرده باشد یا ذخیره‌سازی در دسترس نباشد؛ دوباره بررسی کنید.', tone: 'warning' });
+    } finally { pendingActions.current.delete(key); }
   };
 
   const taskPct = summary.todayTasksTotal
@@ -584,7 +593,7 @@ export function DashboardPage() {
                 <RailRow key={task.id}>
                   <button
                     type="button"
-                    onClick={() => handleToggleTask(task)}
+                    onClick={() => void handleToggleTask(task)}
                     aria-label={isDone ? `بازگرداندن ${task.title}` : `تکمیل ${task.title}`}
                     aria-pressed={isDone}
                     className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors ${
@@ -671,7 +680,7 @@ export function DashboardPage() {
                 <button
                   key={habit.id}
                   type="button"
-                  onClick={() => handleQuickHabitAction(habit, currentVal, isCompleted)}
+                  onClick={() => void handleQuickHabitAction(habit, log ?? null)}
                   className="flex shrink-0 items-center gap-2.5 rounded-[var(--r-rail)] border px-3 py-2.5 transition-colors"
                   style={{
                     borderColor: isCompleted
@@ -794,7 +803,7 @@ export function DashboardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleIncrementGoal(goal)}
+                    onClick={() => void handleIncrementGoal(goal)}
                     aria-label={`افزایش پیشرفت ${goal.title}`}
                     className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[var(--border)] text-[var(--text-2)] transition-colors hover:border-[var(--accent-fg)]/50 hover:text-[var(--accent-fg)]"
                   >

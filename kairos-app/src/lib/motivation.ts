@@ -1,3 +1,5 @@
+import { addDays } from './date';
+
 export type MotivationCategory = 'drive' | 'courage' | 'hope' | 'balance';
 export interface MotivationLine { id: string; category: MotivationCategory; text: string; action: string }
 
@@ -36,4 +38,24 @@ export function dailyLineIndex(dateKey: string, count: number): number {
   let hash = 0;
   for (const char of dateKey) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return hash % count;
+}
+
+/** Descriptive, local-only reflection. Missing records are not proof of inactivity. */
+export function recentReflection(input: {
+  todayKey: string;
+  tasks: import('@/types/domain').Task[];
+  sessions: import('@/types/domain').FocusSession[];
+  habitLogs: import('@/types/domain').HabitLog[];
+}): { start: string; end: string; taskCount: number; sessionCount: number; focusSeconds: number; habitCount: number } {
+  const start = addDays(input.todayKey, -6);
+  const inRange = (day: string | null | undefined) => !!day && day >= start && day <= input.todayKey;
+  const tasks = input.tasks.filter((task) => task.status === 'completed' && inRange(task.completedDate));
+  const sessions = input.sessions.filter((session) => inRange(session.dateKey));
+  const habitLogs = input.habitLogs.filter((log) => log.status === 'completed' && inRange(log.dateKey));
+  const focusSeconds = sessions.reduce((total, session) => {
+    const seconds = Number.isFinite(session.durationSeconds) && session.durationSeconds >= 0
+      ? session.durationSeconds : Math.max(0, (session.durationMinutes || 0) * 60);
+    return total + seconds;
+  }, 0);
+  return { start, end: input.todayKey, taskCount: tasks.length, sessionCount: sessions.length, focusSeconds, habitCount: habitLogs.length };
 }

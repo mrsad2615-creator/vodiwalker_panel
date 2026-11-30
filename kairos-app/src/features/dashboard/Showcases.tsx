@@ -339,7 +339,7 @@ export function HabitsShowcase({
     <ShowcaseCard
       eyebrow="RITUALS"
       title="عادت‌ها"
-      meta={`${matrix.density}% این هفته`}
+      meta={`${matrix.rows.reduce((sum, row) => sum + row.cells.filter((cell) => cell === 'done').length, 0).toLocaleString('fa-IR')} ثبت کامل در ۷ روز گذشته`}
       dense={dense}
       action={
         <button
@@ -369,8 +369,10 @@ export function HabitsShowcase({
                   type="button"
                   onClick={() => onToggle?.(row.habitId)}
                   disabled={!onToggle}
-                  aria-pressed={done}
-                  aria-label={`${row.name} — ${done ? 'انجام شد' : 'ثبت نشده'}`}
+                  aria-pressed={row.trackingMode === 'quantitative' ? undefined : done}
+                  aria-label={row.trackingMode === 'quantitative'
+                    ? `${row.name} — ${row.todayValue} از ${row.targetValue} ${row.unit || ''}؛ ${done ? 'برداشتن ثبت امروز' : 'افزودن یک گام'}`
+                    : `${row.name} — ${done ? 'انجام شد' : 'ثبت نشده'}`}
                   initial={{ opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.04, type: 'spring', stiffness: 300, damping: 26 }}
@@ -402,6 +404,7 @@ export function HabitsShowcase({
                     </span>
                   </div>
 
+                  {row.trackingMode === 'quantitative' && <span className="text-[10px] text-[var(--text-2)]"><bdi>{row.todayValue} / {row.targetValue}</bdi> {row.unit}</span>}
                   <div className="flex items-center gap-[3px]">
                     {row.cells.map((cell, cellIndex) => {
                       const isToday = cellIndex === row.cells.length - 1;
@@ -469,7 +472,7 @@ export function HabitsShowcase({
           <div className="mt-2 flex items-center justify-between border-t border-[var(--border)] pt-1.5 text-[9px] text-[var(--text-3)]">
             <span className="flex items-center gap-1">
               <Flame className="h-2.5 w-2.5 text-[var(--accent-fg)]" />
-              بهترین زنجیره
+              زنجیره تا امروز (۷ روز اخیر)
               <Numeric value={matrix.bestStreak} variant="geo" className="text-[var(--text-2)]" />
               روز
             </span>

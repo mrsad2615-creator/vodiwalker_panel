@@ -3,15 +3,21 @@ import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer } from '@/component
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { useApp } from '@/context/AppContext';
-import { getTodayKey } from '@/lib/date';
+import { formatJalaaliFull, getTodayKey } from '@/lib/date';
+import { useTasks, useFocusSessions, useHabitLogs } from '@/lib/queries';
 import { updateSettings } from '@/lib/db';
-import { dailyLineIndex, MOTIVATION_CATEGORIES, MOTIVATION_LINES, type MotivationCategory } from '@/lib/motivation';
+import { dailyLineIndex, recentReflection, MOTIVATION_CATEGORIES, MOTIVATION_LINES, type MotivationCategory } from '@/lib/motivation';
 import { sectionEyebrow } from '@/lib/sections';
 
 type Filter = 'all' | 'favorites' | MotivationCategory;
 
 export function MotivationPage() {
   const { settings, setActiveTab, pushToast } = useApp();
+  const tasks = useTasks();
+  const sessions = useFocusSessions();
+  const habitLogs = useHabitLogs();
+  const today = getTodayKey();
+  const reflection = useMemo(() => recentReflection({ todayKey: today, tasks, sessions, habitLogs }), [today, tasks, sessions, habitLogs]);
   const [filter, setFilter] = useState<Filter>('all');
   const [offset, setOffset] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -38,6 +44,14 @@ export function MotivationPage() {
     <div className="space-y-4 pb-4" data-testid="motivation-page">
       <SectionHeader eyebrow={sectionEyebrow('motivation')} title="نیروی حرکت" meta="کلمات محکم، قدم‌های واقعی" />
       <p className="text-xs leading-6 text-[var(--text-2)]">جمله‌هایی برای شروع، ادامه و بازیابی؛ بدون فشار و بدون نیاز به اینترنت.</p>
+      <section aria-label="مرور ثبت‌های اخیر" className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-4">
+        <h2 className="text-sm font-bold text-[var(--text)]">نگاهی به ثبت‌های اخیر</h2>
+        <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">{formatJalaaliFull(reflection.start).compact} تا {formatJalaaliFull(reflection.end).compact} · هفت روز شامل امروز</p>
+        {reflection.taskCount + reflection.sessionCount + reflection.habitCount === 0 ?
+          <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">در این بازه ثبت قابل‌نمایشی پیدا نشد. ثبت‌نشدن به معنی انجام‌نشدن نیست؛ هر زمان خواستی با یک قدم کوچک شروع کن.</p> :
+          <p className="mt-2 text-sm leading-7 text-[var(--text)]">{reflection.taskCount.toLocaleString('fa-IR')} وظیفهٔ تکمیل‌شده، {reflection.sessionCount.toLocaleString('fa-IR')} جلسهٔ تمرکز با مجموع {Math.round(reflection.focusSeconds / 60).toLocaleString('fa-IR')} دقیقه و {reflection.habitCount.toLocaleString('fa-IR')} ثبت کامل عادت در برنامه دیده می‌شود.</p>}
+        <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">فقط از داده‌های قابل‌نمایش خودت؛ این شمارش کیفیت روز یا سلامت روان را ارزیابی نمی‌کند.</p>
+      </section>
       <div className="flex flex-wrap gap-1.5" aria-label="دسته‌بندی جمله‌ها">
         {([{ id: 'all' as const, label: 'همه' }, ...MOTIVATION_CATEGORIES, { id: 'favorites' as const, label: 'علاقه‌مندی‌ها' }]).map((item) => (
           <button key={item.id} type="button" aria-pressed={filter === item.id} onClick={() => select(item.id)}

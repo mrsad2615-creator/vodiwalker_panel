@@ -70,3 +70,24 @@ in this work. Existing files and untracked user data were not removed.
   test `act(...)` warnings remain; jsdom is not a real Android device.
 - Build, typecheck and lint passed after the application changes; Vite reported
   an oversized chunk. No real-device measurements are available.
+
+## Subsequent preview checkpoint
+
+- Dashboard quick habit logging now uses the actual tracking mode and value in
+  both home layouts. Numeric habits advance by a visible step rather than being
+  marked complete at value 1. Writes check the displayed snapshot, are guarded
+  against double taps and report failures; task and goal quick actions also
+  reject stale snapshots and report write failures.
+- The habit card no longer labels an all-days denominator as a weekly adherence
+  percentage. It displays the number of complete records in a rolling seven days.
+- Local insights now avoid treating flexible weekly targets as daily failures,
+  exclude the in-progress day from the habit comparison, and distinguish missing
+  entries from failure. Focus timing and mood observations use descriptive,
+  non-causal language. They are not clinical or scientific diagnoses.
+- Motivation now shows an optional descriptive seven-day summary derived from
+  visible local task, focus and habit records. No causal or clinical claim is made.
+- User requested an experimental APK. The model build and publication are still
+  experimental and must not be represented as a final or accepted assistant.
+- Full local verification after this checkpoint: 80 test files / 455 tests passed;
+  production web build and lint passed. React `act(...)` warnings and the large
+  JavaScript chunk warning remain. These do not replace on-device verification.

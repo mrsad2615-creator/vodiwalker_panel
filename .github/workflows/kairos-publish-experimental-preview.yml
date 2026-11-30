@@ -1,0 +1,69 @@
+name: Publish verified KAIROS experimental preview
+on:
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Successful experimental model build run ID
+        required: true
+        type: string
+      source_sha:
+        description: Exact full commit SHA built by that run
+        required: true
+        type: string
+      source_hash:
+        description: SHA-256 of the experimental APK
+        required: true
+        type: string
+      artifact_name:
+        description: Artifact name from that build
+        required: true
+        type: string
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      SOURCE_RUN: ${{ inputs.source_run }}
+      SOURCE_SHA: ${{ inputs.source_sha }}
+      SOURCE_HASH: ${{ inputs.source_hash }}
+      ARTIFACT_NAME: ${{ inputs.artifact_name }}
+    steps:
+      - name: Verify the exact source and build
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$SOURCE_HASH" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$ARTIFACT_NAME" =~ ^experimental-local-model-[0-9]+$ ]]
+          test "$(gh run view "$SOURCE_RUN" --json headSha --jq .headSha)" = "$SOURCE_SHA"
+          test "$(gh run view "$SOURCE_RUN" --json headBranch --jq .headBranch)" = 'arena/33c8480b-vodiwalker-panel'
+          test "$(gh api "repos/$GH_REPO/actions/runs/$SOURCE_RUN" --jq .name)" = 'Build experimental offline model APK'
+          test "$(gh run view "$SOURCE_RUN" --json status --jq .status)" = completed
+          test "$(gh run view "$SOURCE_RUN" --json conclusion --jq .conclusion)" = success
+          gh run download "$SOURCE_RUN" --name "$ARTIFACT_NAME" --dir apk
+          test -s apk/app-release.apk
+          test "$(stat -c%s apk/app-release.apk)" -le 400000000
+          echo "$SOURCE_HASH  apk/app-release.apk" | sha256sum -c -
+          short="${SOURCE_SHA:0:7}"
+          mv apk/app-release.apk "apk/KAIROS-${short}-experimental.apk"
+      - name: Publish a new prerelease without overwriting an existing one
+        shell: bash
+        run: |
+          set -euo pipefail
+          short="${SOURCE_SHA:0:7}"
+          tag="kairos-experiment-${short}"
+          apk="KAIROS-${short}-experimental.apk"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo 'Release already exists; refusing to overwrite it.' >&2
+            exit 1
+          fi
+          gh release create "$tag" "apk/$apk" --target "$SOURCE_SHA" --prerelease --latest=false \
+            --title "KAIROS experimental preview ${short}" \
+            --notes "Experimental preview from commit $SOURCE_SHA, build $SOURCE_RUN. Contains the same Qwen3-0.6B IQ3_XXS model that has failed Persian quality evaluation; it is not a capable or final assistant. Deterministic commands remain separate and require confirmation where applicable. Android installation, model inference, widget launcher, performance and device memory have not been verified on real hardware. Public test signing key, not production signing. ARM64 and x86-64 only. Backup before installing; backups do not include active focus and some history. SHA-256: $SOURCE_HASH"
+          echo "https://github.com/$GH_REPO/releases/download/$tag/$apk" >> "$GITHUB_STEP_SUMMARY"

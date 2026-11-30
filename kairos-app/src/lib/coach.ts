@@ -122,7 +122,7 @@ export function buildDailyBrief(input: ManagerInput): DailyBrief {
     lines.push(`پروژهٔ در خطر: «${risks[0].title}» — ${risks[0].reason === 'overdue' ? 'موعدش گذشته' : risks[0].reason === 'blocked' ? 'منتظر کارهای دیگر است' : 'مدتی است حرکتی نداشته'}.`);
   }
   if (riskyHabits.length > 0) {
-    lines.push(`عادت در خطر: «${riskyHabits[0].habit.name}» — زنجیره‌اش شکننده است.`);
+    lines.push(`ثبت کامل «${riskyHabits[0].habit.name}» در بازهٔ اخیر کمتر است؛ ثبت‌نشدن الزاماً به معنی انجام‌نشدن نیست.`);
   }
 
   const verdict: DailyBrief['verdict'] =
@@ -200,8 +200,8 @@ function recommendNext(params: {
   // 3) A habit about to break is cheaper to save today than to rebuild.
   if (riskyHabits.length > 0) {
     return {
-      text: `«${riskyHabits[0].habit.name}» را امروز ثبت کن، حتی در کوچک‌ترین شکلش.`,
-      reason: 'این عادت به آستانهٔ شکستن زنجیره رسیده است.',
+      text: `اگر مایل هستی، وضعیت «${riskyHabits[0].habit.name}» را بررسی کن.`,
+      reason: 'در هفت روز اخیر تا دیروز ثبت کامل کمتری نسبت به بازهٔ پیش داشته؛ ثبت‌نشدن لزوماً به معنی انجام‌نشدن نیست.',
       confidence: 'medium',
       tab: 'habits',
     };
@@ -339,9 +339,9 @@ export function buildWeeklyReview(input: ManagerInput): WeeklyReview {
   const window = bestFocusWindow(sessionsThisWeek.length > 0 ? sessionsThisWeek : sessions);
   if (window) {
     lines.push(
-      `بهترین بازهٔ تمرکزت: ${fa(String(window.startHour))} تا ${fa(
+      `بیشترین مجموع مدت برای جلسه‌هایی است که بین ${fa(String(window.startHour))} و ${fa(
         String(window.endHour)
-      )} — میانگین ${fa(window.minutes)} دقیقه در آن دو ساعت`
+      )} شروع شدند: ${fa(window.minutes)} دقیقه؛ این عدد نشان‌دهندهٔ کارایی بیشتر نیست.`
     );
   }
   const estimates = categoryFocusEstimates(
@@ -351,7 +351,7 @@ export function buildWeeklyReview(input: ManagerInput): WeeklyReview {
   const category = [...estimates.entries()].sort((a, b) => b[1].minutes - a[1].minutes)[0];
   if (category) {
     lines.push(
-      `بیشترین وقتت رفته برای دستهٔ «${categoryLabel(category[0])}» (${fa(category[1].minutes)} دقیقه از ${fa(
+      `بیشترین میانهٔ مدت جلسهٔ ثبت‌شده مربوط به دستهٔ «${categoryLabel(category[0])}» است (${fa(category[1].minutes)} دقیقه از ${fa(
         category[1].samples
       )} نمونه).`
     );

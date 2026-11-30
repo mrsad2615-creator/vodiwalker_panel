@@ -17,6 +17,8 @@ import android.widget.ScrollView
 import android.widget.TextView
 import com.hadaf.app.data.HistoryStore
 import com.hadaf.app.domain.Metrics
+import com.hadaf.app.domain.ReadingMaterials
+import com.hadaf.app.domain.ScientificRegistry
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -107,6 +109,7 @@ class MainActivity : Activity() {
         button(t("TYPE  ·  Copy text", "تایپ  ·  رونویسی متن")) { instructions("TYPE") }
         button(t("READ  ·  Read and answer", "خواندن  ·  متن و پرسش")) { instructions("READ") }
         button(t("BRAIN  ·  Mental arithmetic", "مغز  ·  محاسبه ذهنی")) { instructions("BRAIN") }
+        button(t("Scientific library", "کتابخانه علمی")) { science() }
         button(t("Local history", "تاریخچه محلی")) { history() }
         button(t("Settings", "تنظیمات")) { settings() }
     }
@@ -174,7 +177,12 @@ class MainActivity : Activity() {
         backButton()
     }
     private fun typing() {
-        val prompt = t("Small steps create lasting habits.", "قدم‌های کوچک عادت‌های ماندگار می‌سازند.")
+        val prompts = listOf(
+            t("Small steps create lasting habits.", "قدم‌های کوچک عادت‌های ماندگار می‌سازند."),
+            t("A quiet morning can help us focus.", "یک صبح آرام به تمرکز ما کمک می‌کند."),
+            t("Practice is a journey, not a race.", "تمرین یک مسیر است، نه مسابقه.")
+        )
+        val prompt = prompts.random()
         screen(t("Copy text", "رونویسی متن"), t("Type the sentence exactly as shown.", "جمله را دقیقاً مانند متن بنویسید."))
         label(prompt, 22f, fg, true)
         val answer = input(t("Type here", "اینجا تایپ کنید"))
@@ -190,12 +198,25 @@ class MainActivity : Activity() {
         backButton()
     }
     private fun reading() {
+        val material = ReadingMaterials.items.random()
         screen(t("Read and answer", "خواندن و پاسخ"))
-        label(t("A community garden opened beside the library. Neighbors planted herbs and shared the harvest. Each Saturday, volunteers water the beds together.", "در کنار کتابخانه یک باغچه عمومی ساخته شد. همسایه‌ها سبزی کاشتند و محصول را با هم تقسیم کردند. داوطلبان هر شنبه با هم باغچه را آبیاری می‌کنند."), 20f)
-        label(t("Where is the garden?", "باغچه کجاست؟"), 19f, fg, true)
-        button(t("Beside the library", "کنار کتابخانه")) { finish("READ", 1, 1, "") }
-        button(t("Inside a school", "داخل مدرسه")) { finish("READ", 0, 1, "") }
-        button(t("On a rooftop", "روی پشت‌بام")) { finish("READ", 0, 1, "") }
+        label(t(material.passageEn, material.passageFa), 20f)
+        label(t(material.questionEn, material.questionFa), 19f, fg, true)
+        val choices = if (fa) material.choicesFa else material.choicesEn
+        choices.forEachIndexed { index, choice ->
+            button(choice) { finish("READ", if (index == material.correctIndex) 1 else 0, 1, "") }
+        }
+        backButton()
+    }
+    private fun science() {
+        screen(t("Scientific library", "کتابخانه علمی"), t("Offline references and limitations", "منابع آفلاین و محدودیت‌ها"))
+        label(t("These summaries are not medical advice. The app's practice exercises have not been clinically validated. Sources describe their own tasks, not necessarily the exercises in HADAF.",
+            "این خلاصه‌ها توصیه پزشکی نیستند. تمرین‌های برنامه اعتبارسنجی بالینی نشده‌اند. منابع به تکالیف پژوهشی خود می‌پردازند و لزوماً تمرین‌های هدف را بررسی نکرده‌اند."), 15f, muted)
+        ScientificRegistry.references.forEach { ref ->
+            label(ref.lab, 18f, fg, true)
+            label(ref.citation + "\nDOI: " + ref.doi, 14f)
+            label(t(ref.summaryEn, ref.summaryFa), 15f, muted)
+        }
         backButton()
     }
     private fun finish(lab: String, correct: Int?, total: Int?, detail: String) {

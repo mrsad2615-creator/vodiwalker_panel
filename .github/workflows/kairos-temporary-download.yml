@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           if ! url=$(curl -fsS -A 'KairosExperimentalDelivery/1.0' --max-time 600 -F 'file=@apk/app-release.apk;filename=KAIROS-a4f31c2-experimental.apk' -F 'secret=' https://0x0.st 2>"$RUNNER_TEMP/error.log"); then
             echo '::error::Upload failed; diagnostic follows'
-            sed -n '1,10p' "$RUNNER_TEMP/error.log"
+            printf '::error title=Upload diagnostic::'; head -c 2000 "$RUNNER_TEMP/error.log" | tr '\n' ' '; echo
             exit 1
           fi
           if ! [[ "$url" =~ ^https://0x0\.st/[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$ ]]; then

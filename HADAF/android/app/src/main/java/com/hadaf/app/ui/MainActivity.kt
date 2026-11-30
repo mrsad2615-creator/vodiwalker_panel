@@ -2,6 +2,7 @@ package com.hadaf.app.ui
 
 import android.app.Activity
 import android.os.Bundle
+import android.content.Intent
 import android.os.SystemClock
 import android.graphics.Color
 import android.graphics.Typeface
@@ -28,6 +29,7 @@ class MainActivity : Activity() {
     private var light = false
     private var taskActive = false
     private var startTime = 0L
+    private lateinit var backup: BackupController
     private val bg get() = if (light) Color.rgb(248, 246, 241) else Color.rgb(9, 9, 17)
     private val fg get() = if (light) Color.rgb(32, 25, 45) else Color.rgb(241, 232, 214)
     private val muted get() = if (light) Color.rgb(87, 79, 98) else Color.rgb(190, 181, 204)
@@ -40,7 +42,13 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("settings", MODE_PRIVATE)
         fa = prefs.getBoolean("fa", true)
         light = prefs.getBoolean("light", false)
+        backup = BackupController(this, store, fa)
         home()
+    }
+    @Deprecated("Storage Access Framework compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        backup.onResult(requestCode, resultCode, data)
     }
     override fun onDestroy() { store.close(); super.onDestroy() }
     override fun onStop() {
@@ -105,11 +113,13 @@ class MainActivity : Activity() {
     private fun settings() {
         screen(t("Settings", "تنظیمات"), t("Stored on this device only.", "فقط در همین دستگاه ذخیره می‌شود."))
         button(if (fa) "Language: فارسی / English" else "Language: English / فارسی") {
-            fa = !fa; getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("fa", fa).apply(); settings()
+            fa = !fa; getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("fa", fa).apply(); backup = BackupController(this, store, fa); settings()
         }
         button(if (light) t("Theme: light", "پوسته: روشن") else t("Theme: dark", "پوسته: تیره")) {
             light = !light; getSharedPreferences("settings", MODE_PRIVATE).edit().putBoolean("light", light).apply(); settings()
         }
+        button(t("Encrypted backup", "پشتیبان رمزگذاری‌شده")) { backup.export() }
+        button(t("Restore backup", "بازیابی پشتیبان")) { backup.import() }
         label(t("No account or network permission. Uninstalling removes local history.", "بدون حساب کاربری و مجوز اینترنت. با حذف برنامه، تاریخچه محلی پاک می‌شود."), 14f, muted)
         backButton()
     }

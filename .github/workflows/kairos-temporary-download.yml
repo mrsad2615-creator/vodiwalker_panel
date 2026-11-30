@@ -27,16 +27,14 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          bin="kairos$(openssl rand -hex 12)"
-          url="https://filebin.net/$bin/KAIROS-a4f31c2-experimental.apk"
-          if ! curl -fsS --max-time 600 -H 'Content-Type: application/octet-stream' \
-            -H 'Content-SHA256: cb8a1d3206bc872a5dce74184b0b7e888def8dd61b8ad66b8140e4f7a262a620' \
-            --data-binary @apk/app-release.apk "$url" -o "$RUNNER_TEMP/upload.json" 2>"$RUNNER_TEMP/error.log"; then
+          if ! curl -fsS --max-time 900 -H 'Content-Type: application/octet-stream' \
+            --data-binary @apk/app-release.apk 'https://new.fileditch.com/upload.php?filename=KAIROS-a4f31c2-experimental.apk' \
+            -o "$RUNNER_TEMP/upload.json" 2>"$RUNNER_TEMP/error.log"; then
             printf '::error title=Upload diagnostic::'; head -c 2000 "$RUNNER_TEMP/error.log" | tr '\n' ' '; echo
             exit 1
           fi
-          curl -fsS --max-time 600 "$url" -o "$RUNNER_TEMP/downloaded.apk"
+          url=$(python3 -c 'import json,sys,urllib.parse; x=json.load(open(sys.argv[1])); u=x.get("url", ""); p=urllib.parse.urlparse(u); assert x.get("success") and x.get("size") == 375843522 and p.scheme == "https" and p.hostname == "fileditchfiles.st" and not p.query and not p.fragment; print(u)' "$RUNNER_TEMP/upload.json")
+          curl -fLsS --max-time 900 "$url" -o "$RUNNER_TEMP/downloaded.apk"
           test "$(stat -c%s "$RUNNER_TEMP/downloaded.apk")" = 375843522
           echo 'cb8a1d3206bc872a5dce74184b0b7e888def8dd61b8ad66b8140e4f7a262a620  '"$RUNNER_TEMP/downloaded.apk" | sha256sum -c -
-          curl -fsS -X PUT "https://filebin.net/$bin" -o /dev/null
           echo "::notice title=Verified direct experimental APK::$url"

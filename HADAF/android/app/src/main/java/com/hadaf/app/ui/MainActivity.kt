@@ -19,8 +19,10 @@ import com.hadaf.app.data.HistoryStore
 import com.hadaf.app.domain.Metrics
 import com.hadaf.app.domain.ReadingMaterials
 import com.hadaf.app.domain.ScientificRegistry
+import com.hadaf.app.domain.Progress
 import java.text.DateFormat
 import java.util.Date
+import java.util.Calendar
 import java.util.Locale
 import kotlin.random.Random
 
@@ -109,6 +111,7 @@ class MainActivity : Activity() {
         button(t("TYPE  ·  Copy text", "تایپ  ·  رونویسی متن")) { instructions("TYPE") }
         button(t("READ  ·  Read and answer", "خواندن  ·  متن و پرسش")) { instructions("READ") }
         button(t("BRAIN  ·  Mental arithmetic", "مغز  ·  محاسبه ذهنی")) { instructions("BRAIN") }
+        button(t("Performance and daily goal", "عملکرد و هدف روزانه")) { progress() }
         button(t("Scientific library", "کتابخانه علمی")) { science() }
         button(t("Local history", "تاریخچه محلی")) { history() }
         button(t("Settings", "تنظیمات")) { settings() }
@@ -206,6 +209,40 @@ class MainActivity : Activity() {
         choices.forEachIndexed { index, choice ->
             button(choice) { finish("READ", if (index == material.correctIndex) 1 else 0, 1, "") }
         }
+        backButton()
+    }
+    private fun progress() {
+        screen(t("Performance", "عملکرد"), t("Based only on completed sessions on this device", "فقط بر پایه تمرین‌های تکمیل‌شده در این دستگاه"))
+        try {
+            val records = store.all().map { Progress.Record(it.lab, it.createdAt, it.correct, it.total) }
+            if (records.isEmpty()) label(t("Complete a session to see your history here.", "برای دیدن عملکرد، یک تمرین را کامل کنید."), 15f, muted)
+            listOf("VISION", "TYPE", "READ", "BRAIN").forEach { lab ->
+                val count = Progress.byLab(records, lab)
+                val score = if (count.trials > 0) " · ${count.correct}/${count.trials}" else ""
+                label("$lab  ·  " + t("sessions", "تمرین") + ": ${count.sessions}$score", 16f)
+            }
+            label(t("Scores are task-specific; do not compare different laboratories. Reading scores are based on one question per session.",
+                "امتیازها مخصوص هر تمرین‌اند؛ آزمایشگاه‌ها را با هم مقایسه نکنید. امتیاز خواندن بر پایه یک پرسش در هر نوبت است."), 14f, muted)
+            val start = Calendar.getInstance().apply { set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }
+            val end = (start.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, 1) }
+            val today = Progress.inPeriod(records, start.timeInMillis, end.timeInMillis)
+            val goal = getSharedPreferences("settings", MODE_PRIVATE).getInt("daily_goal", 1).coerceIn(1, 10)
+            label(t("Today's completed sessions", "تمرین‌های تکمیل‌شده امروز") + ": $today / $goal", 19f, fg, true)
+            label(t("Your goal is a reminder, not a medical recommendation.", "این هدف یادآور شخصی است و توصیه پزشکی نیست."), 14f, muted)
+            val goalInput = input(t("Daily goal: 1 to 10", "هدف روزانه: از ۱ تا ۱۰"), true).apply { setText(goal.toString()) }
+            button(t("Save goal", "ذخیره هدف")) {
+                val newGoal = goalInput.text.toString().toIntOrNull()
+                if (newGoal == null || newGoal !in 1..10) {
+                    goalInput.error = t("Choose a number from 1 to 10", "عدد بین ۱ تا ۱۰ وارد کنید")
+                } else {
+                    getSharedPreferences("settings", MODE_PRIVATE).edit().putInt("daily_goal", newGoal).apply()
+                    (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).hideSoftInputFromWindow(goalInput.windowToken, 0)
+                    progress()
+                }
+            }
+            if (records.isNotEmpty()) label(t("Milestone: first completed session", "دستاورد: اولین تمرین تکمیل‌شده"), 15f)
+            if (records.size >= 10) label(t("Milestone: ten completed sessions", "دستاورد: ده تمرین تکمیل‌شده"), 15f)
+        } catch (_: Exception) { label(t("Progress could not be loaded.", "عملکرد بارگذاری نشد.")) }
         backButton()
     }
     private fun science() {

@@ -1,0 +1,32 @@
+name: HADAF Android environment check
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/hadaf-environment.yml
+
+permissions:
+  contents: read
+
+jobs:
+  android-toolchain:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Set up JDK
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Check Android SDK and official repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          test -n "${ANDROID_HOME:-}"
+          test -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list_installed
+          curl --fail --silent --show-error --location --max-time 30 --output /dev/null https://dl.google.com/android/repository/repository2-1.xml
+          curl --fail --silent --show-error --location --max-time 30 --output /dev/null https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml
+          curl --fail --silent --show-error --location --max-time 30 --output /dev/null https://repo.maven.apache.org/maven2/org/jetbrains/kotlin/kotlin-gradle-plugin/maven-metadata.xml

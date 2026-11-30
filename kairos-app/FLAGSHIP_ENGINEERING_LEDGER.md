@@ -135,3 +135,16 @@ in this work. Existing files and untracked user data were not removed.
   publish a new direct link. The Google Drive resumable upload was only initiated;
   no file content was sent to it. A public release still requires a working
   publication path or repository Actions release-write permission.
+
+## Download handoff
+
+- For the user's explicit public-download request, run 46537059770 uploaded the
+  a4f31c2 experimental APK to an unaffiliated third-party file host and returned
+  https://gofile.io/d/7UhkfJAc . The runner confirmed the local CI artifact's
+  SHA-256 and size and compared the host's reported MD5 and size against it;
+  the public download page returned HTTP success. The file has not been
+  independently downloaded and rehashed from the host. Anonymous direct-file
+  verification in run 46537197245 failed. Availability, retention, regional
+  access and host trust are not guaranteed; this is not a first-party release.
+- The APK still contains the previously rejected Persian model and public test
+  signing key. Android device, installation/upgrade and widget tests remain open.

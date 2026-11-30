@@ -32,9 +32,9 @@ jobs:
       - name: Build inference engine
         run: |
           cmake -S "$RUNNER_TEMP/llama.cpp" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DGGML_NATIVE=OFF
-          cmake --build "$RUNNER_TEMP/build" --target llama-cli -j 2
+          cmake --build "$RUNNER_TEMP/build" --target llama-completion -j 2
       - name: Test prompt (process check only)
-        run: python3 kairos-app/model-prompt-evaluation/evaluate.py "$RUNNER_TEMP/build/bin/llama-cli" "$RUNNER_TEMP/model.gguf" '${{ matrix.prompt }}' results
+        run: python3 kairos-app/model-prompt-evaluation/evaluate.py "$RUNNER_TEMP/build/bin/llama-completion" "$RUNNER_TEMP/model.gguf" '${{ matrix.prompt }}' results
       - uses: actions/upload-artifact@v4
         if: always()
         with:

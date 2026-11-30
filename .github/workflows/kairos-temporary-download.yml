@@ -27,18 +27,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if ! curl -fsS --max-time 900 -F 'reqtype=fileupload' -F 'time=72h' \
-            -F 'fileToUpload=@apk/app-release.apk;filename=KAIROS-a4f31c2-experimental.apk' \
-            'https://litterbox.catbox.moe/resources/internals/api.php' \
-            -o "$RUNNER_TEMP/upload.txt" 2>"$RUNNER_TEMP/error.log"; then
+          if ! curl -fsS --max-time 900 \
+            -F 'file=@apk/app-release.apk;filename=KAIROS-a4f31c2-experimental.apk' \
+            'https://upload.gofile.io/uploadfile' \
+            -o "$RUNNER_TEMP/upload.json" 2>"$RUNNER_TEMP/error.log"; then
             printf '::error title=Upload diagnostic::'; head -c 2000 "$RUNNER_TEMP/error.log" | tr '\n' ' '; echo
             exit 1
           fi
-          url=$(cat "$RUNNER_TEMP/upload.txt")
-          if ! [[ "$url" =~ ^https://litterbox\.catbox\.moe/[a-zA-Z0-9_-]+/KAIROS-a4f31c2-experimental\.apk$ ]]; then
-            echo "::error::Unexpected upload response: $url"; exit 1
-          fi
-          curl -fLsS --max-time 900 "$url" -o "$RUNNER_TEMP/downloaded.apk"
-          test "$(stat -c%s "$RUNNER_TEMP/downloaded.apk")" = 375843522
-          echo 'cb8a1d3206bc872a5dce74184b0b7e888def8dd61b8ad66b8140e4f7a262a620  '"$RUNNER_TEMP/downloaded.apk" | sha256sum -c -
-          echo "::notice title=Verified direct experimental APK::$url"
+          python3 - "$RUNNER_TEMP/upload.json" apk/app-release.apk <<'PYCODE'
+          import hashlib, json, pathlib, sys, urllib.parse
+          obj=json.load(open(sys.argv[1])); assert obj.get('status') == 'ok'
+          data=obj['data']; url=data['downloadPage']; parsed=urllib.parse.urlparse(url)
+          assert parsed.scheme == 'https' and parsed.hostname == 'gofile.io' and parsed.path.startswith('/d/')
+          assert int(data['size']) == 375843522
+          h=hashlib.md5()
+          with open(sys.argv[2], 'rb') as f:
+              for chunk in iter(lambda: f.read(1024*1024), b''): h.update(chunk)
+          assert data['md5'].lower() == h.hexdigest()
+          pathlib.Path('/tmp/kairos-gofile-url').write_text(url)
+          PYCODE
+          url=$(cat /tmp/kairos-gofile-url)
+          curl -fLsS --max-time 60 "$url" -o /dev/null
+          echo "::notice title=Experimental APK download page::$url"

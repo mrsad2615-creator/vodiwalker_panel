@@ -47,7 +47,7 @@ for name, question in cases:
     except subprocess.TimeoutExpired:
         row = {'case': name, 'input': question, 'output': '', 'status': None, 'error': 'timeout'}
     rows.append(row)
-    diagnostic = {key: row.get(key) for key in ('case', 'input', 'output', 'status', 'seconds', 'error')}
+    diagnostic = {key: row.get(key) for key in ('case', 'input', 'output', 'status', 'seconds', 'error', 'stderr_tail')}
     encoded = base64.b64encode(json.dumps(diagnostic, ensure_ascii=False).encode()).decode()
     print(f'::notice title={variant} {name}::{encoded}', flush=True)
 pathlib.Path(destination).mkdir(parents=True, exist_ok=True)

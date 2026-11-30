@@ -1,6 +1,6 @@
 import { completeFirstRun } from '@/test/helpers/firstRun';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { AppProvider } from '@/context/AppContext';
 import { JournalSheet } from '@/features/journal/JournalSheet';
@@ -127,6 +127,9 @@ describe('KAIROS 3.2 — ژورنال و ورود تقویم', () => {
       target: { files: [new File([ics], 'calendar.ics', { type: 'text/calendar' })] },
     });
 
+    const preview = await screen.findByRole('region', { name: 'پیش‌نمایش ورود تقویم' });
+    expect((await db.tasks.toArray()).some((task) => task.title === 'جلسهٔ بودجه')).toBe(false);
+    fireEvent.click(within(preview).getByRole('button', { name: 'تأیید و افزودن' }));
     await waitFor(
       async () => {
         const tasks = await db.tasks.toArray();
@@ -140,7 +143,9 @@ describe('KAIROS 3.2 — ژورنال و ورود تقویم', () => {
     fireEvent.change(input, {
       target: { files: [new File([ics], 'calendar.ics', { type: 'text/calendar' })] },
     });
-    await waitFor(() => expect(screen.getByText(/۱ تکراری رد شد|1 تکراری رد شد/)).toBeInTheDocument());
+    const repeatPreview = await screen.findByRole('region', { name: 'پیش‌نمایش ورود تقویم' });
+    expect(within(repeatPreview).getByText(/1 تکراری/)).toBeInTheDocument();
+    expect(within(repeatPreview).getByRole('button', { name: 'تأیید و افزودن' })).toBeDisabled();
     expect(await db.tasks.count()).toBe(before);
   });
 });

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cancelLocalAdvice, domainDecision, generateLocalAdvice, localModelAvailable, looksBrokenModelReply, needsCommandCenter, quickAdvice, releaseLocalModel } from '@/lib/localModel';
 
 /** Deliberately separate from deterministic database commands and confirmations. */
-export function LocalModelChat() {
+export function LocalModelChat({ active = true }: { active?: boolean }) {
   const [available, setAvailable] = useState(false);
   const [text, setText] = useState('');
   const [reply, setReply] = useState('');
@@ -10,11 +10,23 @@ export function LocalModelChat() {
   const [stopping, setStopping] = useState(false);
   const mounted = useRef(false);
   const running = useRef(false);
+  const wasActive = useRef(active);
+  const requestVersion = useRef(0);
   useEffect(() => {
     mounted.current = true;
     void localModelAvailable().then((value) => { if (mounted.current) setAvailable(value); });
     return () => { mounted.current = false; void releaseLocalModel().catch(() => {}); };
   }, []);
+  useEffect(() => {
+    if (wasActive.current && !active) {
+      // The assistant remains mounted to preserve drafts; explicitly cancel and
+      // release the native model when leaving it. Ignore late results.
+      requestVersion.current++;
+      if (running.current) setReply('تولید پاسخ با خروج از دستیار متوقف شد.');
+      void releaseLocalModel().catch(() => {});
+    }
+    wasActive.current = active;
+  }, [active]);
   if (!available) return null;
   const submit = async () => {
     if (running.current || !text.trim()) return;
@@ -33,16 +45,17 @@ export function LocalModelChat() {
       return;
     }
     running.current = true; setBusy(true); setStopping(false); setReply('');
+    const request = ++requestVersion.current;
     try {
       const result = await generateLocalAdvice(value);
-      if (mounted.current) {
+      if (mounted.current && request === requestVersion.current) {
         if (looksBrokenModelReply(result)) {
           const advice = quickAdvice(value);
           setReply(advice ? `پاسخ مدل تکراری یا مخدوش بود؛ به‌جای آن یک راهنمای آماده:\n\n${advice}` : 'پاسخ مدل تکراری یا مخدوش بود و نمایش داده نشد. سؤال را دقیق‌تر در کادر فرمان پایین مطرح کن.');
         } else setReply(result);
       }
     } catch {
-      if (mounted.current) setReply('پاسخی آماده نشد یا تولید متوقف شد. دوباره تلاش کن؛ هیچ داده‌ای تغییر نکرد.');
+      if (mounted.current && request === requestVersion.current) setReply('پاسخی آماده نشد یا تولید متوقف شد. دوباره تلاش کن؛ هیچ داده‌ای تغییر نکرد.');
     } finally {
       running.current = false;
       if (mounted.current) { setBusy(false); setStopping(false); }

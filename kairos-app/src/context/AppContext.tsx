@@ -209,7 +209,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         setReady(true);
       } catch {
-        if (active) setReady(true);
+        // A failed bootstrap is not an empty database. Keep the shell and its
+        // persistence effects disabled; the router offers recovery/reload.
+        if (active) setReady(false);
       }
     })();
     return () => {
@@ -286,7 +288,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [ready, settings.soundEnabled, pushToast]);
 
   const settingsRef = useRef(settings);
-  settingsRef.current = settings;
+  const committedSettingsRef = useRef(settings);
+  const pendingChronoSettings = useRef<Record<string, number>>({});
+  committedSettingsRef.current = settings;
+  // Dexie's live query can lag behind an optimistic timer configuration. Keep
+  // the user's latest values until the corresponding database values arrive.
+  for (const [key, value] of Object.entries(pendingChronoSettings.current)) {
+    if (settings[key as keyof UserSettings] === value) delete pendingChronoSettings.current[key];
+  }
+  settingsRef.current = { ...settings, ...pendingChronoSettings.current };
   const tasksRef = useRef(allTasks);
   tasksRef.current = allTasks;
 
@@ -363,6 +373,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // that small critical section controls cannot replace the same session.
   const focusCommitInFlight = useRef(false);
   const focusRetryAfter = useRef(0);
+  const focusStorageWarning = useRef(false);
+  const reportFocusStorageFailure = useCallback(() => {
+    if (focusStorageWarning.current) return;
+    focusStorageWarning.current = true;
+    pushToast({ title: 'ذخیرهٔ وضعیت تمرکز ناموفق بود',
+      description: 'تایمر ادامه دارد، اما بازیابی آن پس از بستن برنامه تضمین نمی‌شود. فضای ذخیره‌سازی را بررسی کنید.', tone: 'warning' });
+  }, [pushToast]);
+  const clearFocusRecovery = useCallback(() => {
+    void clearActiveRun().then(() => { focusStorageWarning.current = false; }).catch(reportFocusStorageFailure);
+  }, [reportFocusStorageFailure]);
 
   const syncFocusClock = useCallback(() => {
     const prev = focusRef.current;
@@ -442,9 +462,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       linkedTaskId: prev.linkedTaskId,
       autoAdvance: prev.autoAdvance,
     }));
-    void clearActiveRun();
+    clearFocusRecovery();
     void stopChronoNotification();
-  }, []);
+  }, [clearFocusRecovery]);
 
   const setChronoConfig = useCallback((patch: Partial<ChronoConfig>) => {
     if (focusCommitInFlight.current) return;
@@ -458,9 +478,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (patch.restMinutes !== undefined) settingsPatch.intervalRestMin = patch.restMinutes;
     if (patch.countdownMinutes !== undefined) settingsPatch.countdownMin = patch.countdownMinutes;
 
+    Object.assign(pendingChronoSettings.current, settingsPatch);
     const merged: UserSettings = { ...settingsRef.current, ...settingsPatch };
     settingsRef.current = merged;
-    void updateSettings(settingsPatch);
+    void updateSettings(settingsPatch).catch(() => {
+      for (const [key, value] of Object.entries(settingsPatch)) {
+        if (pendingChronoSettings.current[key] === value) delete pendingChronoSettings.current[key];
+      }
+      settingsRef.current = { ...committedSettingsRef.current, ...pendingChronoSettings.current };
+      pushToast({ title: 'تنظیمات تمرکز ذخیره نشد', description: 'تغییرات این جلسه باقی می‌مانند، اما ممکن است پس از بستن برنامه حفظ نشوند.', tone: 'warning' });
+    });
 
     const config = chronoConfigFromSettings(merged);
     setFocus((prev) => ({
@@ -468,9 +495,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       linkedTaskId: prev.linkedTaskId,
       autoAdvance: prev.autoAdvance,
     }));
-    void clearActiveRun();
+    clearFocusRecovery();
     void stopChronoNotification();
-  }, []);
+  }, [clearFocusRecovery, pushToast]);
 
   const seekFocusSegment = useCallback((index: number) => {
     if (focusCommitInFlight.current) return;
@@ -600,10 +627,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         autoAdvance: prev.autoAdvance,
       };
     });
-    void clearActiveRun();
+    clearFocusRecovery();
     void stopChronoNotification();
     applyDnd(false);
-  }, [applyDnd]);
+  }, [applyDnd, clearFocusRecovery]);
 
   const finishAndSaveFocus = useCallback(async () => {
     if (focusCommitInFlight.current) return;
@@ -667,18 +694,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const pausedElapsed = focus.isRunning ? null : focus.elapsedSeconds;
   useEffect(() => {
     if (!ready) return;
-    if (!focusCommitInFlight.current) void saveActiveRun(focusRef.current);
+    const checkpoint = () => {
+      if (!focusCommitInFlight.current) {
+        void saveActiveRun(focusRef.current)
+          .then(() => { focusStorageWarning.current = false; })
+          .catch(reportFocusStorageFailure);
+      }
+    };
+    checkpoint();
     if (!focus.isRunning) return;
-    const id = window.setInterval(() => {
-      if (!focusCommitInFlight.current) void saveActiveRun(focusRef.current);
-    }, 15_000);
+    const id = window.setInterval(checkpoint, 15_000);
     return () => window.clearInterval(id);
     // The running display changes every second, but anchors are sufficient to
     // recover it. Persist only structural changes and the periodic checkpoint.
   }, [ready, focus.mode, focus.isRunning, focus.phase, focus.segmentIndex, focus.plan,
     focus.anchorMs, focus.anchorRemaining, focus.anchorElapsed, focus.completedCycles,
     focus.accruedFocusSeconds, focus.recordedFocusSeconds, focus.finished,
-    focus.linkedTaskId, focus.sessionStartedAt, focus.autoAdvance, pausedRemaining, pausedElapsed]);
+    focus.linkedTaskId, focus.sessionStartedAt, focus.autoAdvance, pausedRemaining, pausedElapsed, reportFocusStorageFailure]);
 
   // ── Chrono Core: notification mirror ──────────────────────────────────────
   // Only structural moments are pushed: the shade counts down on its own.

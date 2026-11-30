@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseIcs, parseIcsDate, parseContentLine, unfoldIcs } from '@/lib/ics';
+import { parseIcs, parseIcsWithDiagnostics, parseIcsDate, parseContentLine, unfoldIcs } from '@/lib/ics';
 
 /**
  * The ICS reader is the one place where a real Google Calendar export enters the
@@ -101,4 +101,30 @@ describe('ICS — خواندن فایل تقویم', () => {
     expect(parseIcs('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nEND:VCALENDAR')).toEqual([]);
     expect(parseIcs('')).toEqual([]);
   });
+  it('rejects invalid calendar values rather than normalizing them into another day', () => {
+    for (const value of ['20260229', '20261301', '20260001', '20260431', '20261120T246000', '20261120T125960Z', '00000101']) {
+      expect(parseIcsDate(value), value).toBeNull();
+    }
+    expect(parseIcsDate('20240229')?.dateKey).toBe('2024-02-29');
+    expect(parseIcsDate('20261120T093000', { TZID: 'Asia/Tehran' })).toBeNull();
+  });
+
+  it('reports unsupported recurrence and timezone, skips invalid events, and ignores alarm properties', () => {
+    const raw = [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT', 'DTSTART:20990101T090000', 'SUMMARY:جلسهٔ اصلی',
+      'BEGIN:VALARM', 'SUMMARY:نام اشتباه هشدار', 'DTSTART:20990102T090000', 'END:VALARM', 'END:VEVENT',
+      'BEGIN:VEVENT', 'DTSTART;TZID=Asia/Tehran:20990101T100000', 'SUMMARY:منطقهٔ زمانی', 'END:VEVENT',
+      'BEGIN:VEVENT', 'DTSTART:20990101T100000', 'RRULE:FREQ=WEEKLY', 'SUMMARY:تکرار', 'END:VEVENT',
+      'BEGIN:VEVENT', 'DTSTART:20990230T100000', 'SUMMARY:تاریخ نامعتبر', 'END:VEVENT',
+      'BEGIN:VEVENT', 'DTSTART:20990101T100000', 'STATUS:CANCELLED', 'RRULE:FREQ=DAILY', 'SUMMARY:لغو', 'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const result = parseIcsWithDiagnostics(raw);
+    expect(result.skippedUnsupported).toBe(2);
+    expect(result.skippedInvalid).toBe(1);
+    expect(result.events).toHaveLength(1);
+    expect(result.events[0]).toMatchObject({ title: 'جلسهٔ اصلی', dateKey: '2099-01-01', startTime: '09:00' });
+  });
+
 });

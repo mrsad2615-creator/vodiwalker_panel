@@ -43,9 +43,9 @@ import { ModalSheet } from '@/components/ui/ModalSheet';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { Upload } from '@/components/ui/icons';
-import { parseIcs } from '@/lib/ics';
+import { parseIcsWithDiagnostics, type IcsParseResult } from '@/lib/ics';
 import { readFileText } from '@/lib/backup';
-import { importCalendarEvents } from '@/lib/calendarImport';
+import { importCalendarEvents, planCalendarImport } from '@/lib/calendarImport';
 import { YearOverview } from './YearOverview';
 
 type CalendarViewMode = 'year' | 'month' | 'week' | 'day';
@@ -61,6 +61,7 @@ export function CalendarPage() {
   const [viewMonth, setViewMonth] = useState(todayJ.jm);
   const [rescheduleTask, setRescheduleTask] = useState<Task | null>(null);
   const [importing, setImporting] = useState(false);
+  const [pendingCalendar, setPendingCalendar] = useState<IcsParseResult | null>(null);
   const icsInput = useRef<HTMLInputElement | null>(null);
 
   const tasks = useTasks();
@@ -199,45 +200,52 @@ export function CalendarPage() {
     setRescheduleTask(null);
   };
 
-  /**
-   * Google Calendar (and every other calendar) exports .ics. Reading that file
-   * needs no account, no token and no network — which is exactly why it belongs
-   * in an offline-first app. The toast reports three numbers so the user can tell
-   * an import from a re-import at a glance.
-   */
+  /** Preview first. No calendar data is written until the user confirms. */
   const handleIcsFile = async (file: File) => {
     setImporting(true);
+    setPendingCalendar(null);
     try {
-      const text = await readFileText(file);
-      const events = parseIcs(text);
-      if (events.length === 0) {
-        pushToast({
-          title: 'رویدادی پیدا نشد',
-          description: 'فایل تقویم خالی بود یا فرمت آن خوانده نشد.',
-          tone: 'warning',
-        });
+      if (file.size > 5 * 1024 * 1024) throw new Error('calendar-file-too-large');
+      const parsed = parseIcsWithDiagnostics(await readFileText(file));
+      if (!parsed.events.length && !parsed.skippedUnsupported && !parsed.skippedInvalid) {
+        pushToast({ title: 'رویدادی پیدا نشد', description: 'فایل تقویم خالی بود یا فرمت آن خوانده نشد.', tone: 'warning' });
         return;
       }
-      const plan = await importCalendarEvents(events, tasks, todayKey);
-      const parts = [`${plan.toCreate.length} رویداد اضافه شد`];
-      if (plan.duplicates > 0) parts.push(`${plan.duplicates} تکراری رد شد`);
-      if (plan.skippedPast > 0) parts.push(`${plan.skippedPast} رویداد گذشته نادیده گرفته شد`);
-      if (plan.truncated > 0) parts.push(`${plan.truncated} مورد باقی ماند برای بار بعد`);
-      pushToast({
-        title: 'ورود تقویم انجام شد',
-        description: parts.join(' · '),
-        tone: 'success',
-      });
-    } catch {
+      setPendingCalendar(parsed);
+    } catch (error) {
       pushToast({
         title: 'فایل خوانده نشد',
-        description: 'یک فایل ics معتبر انتخاب کنید.',
+        description: error instanceof Error && error.message === 'calendar-file-too-large'
+          ? 'حجم فایل نباید بیشتر از ۵ مگابایت باشد.' : 'یک فایل ics معتبر انتخاب کنید.',
         tone: 'warning',
       });
     } finally {
       setImporting(false);
     }
   };
+
+  const confirmCalendarImport = async () => {
+    if (!pendingCalendar || importing) return;
+    setImporting(true);
+    try {
+      // Recompute against IndexedDB in the transaction, not just this preview.
+      const plan = await importCalendarEvents(pendingCalendar.events, tasks, getTodayKey());
+      setPendingCalendar(null);
+      const parts = [`${plan.toCreate.length} رویداد اضافه شد`];
+      if (plan.duplicates) parts.push(`${plan.duplicates} تکراری رد شد`);
+      if (plan.skippedPast) parts.push(`${plan.skippedPast} رویداد گذشته وارد نشد`);
+      if (plan.truncated) parts.push(`${plan.truncated} مورد باقی ماند برای بار بعد`);
+      if (pendingCalendar.skippedUnsupported || pendingCalendar.skippedInvalid) parts.push('بعضی رویدادها وارد نشدند؛ پیش‌نمایش را بررسی کنید');
+      pushToast({ title: 'ورود تقویم انجام شد', description: parts.join(' · '),
+        tone: pendingCalendar.skippedUnsupported || pendingCalendar.skippedInvalid ? 'warning' : 'success' });
+    } catch {
+      pushToast({ title: 'ورود تقویم انجام نشد', description: 'تغییرات ثبت نشد؛ دوباره تلاش کنید.', tone: 'warning' });
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const calendarPreview = pendingCalendar ? planCalendarImport(pendingCalendar.events, tasks, todayKey) : null;
 
   return (
     <div className="space-y-4">
@@ -280,6 +288,26 @@ export function CalendarPage() {
           </div>
         }
       />
+
+      {pendingCalendar && calendarPreview && (
+        <section role="region" aria-label="پیش‌نمایش ورود تقویم" className="space-y-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)] p-4 text-xs leading-6 text-[var(--text)]">
+          <h2 className="text-sm font-bold">پیش‌نمایش ورود تقویم</h2>
+          <p>تا تأیید شما هیچ وظیفه‌ای ساخته نمی‌شود. رویدادها به وظیفه تبدیل می‌شوند؛ یادآورها و زمان پایان منتقل نمی‌شوند.</p>
+          <p>{calendarPreview.toCreate.length} آمادهٔ ورود · {calendarPreview.duplicates} تکراری · {calendarPreview.skippedPast} گذشته · {calendarPreview.truncated} بیش از سقف ۲۵۰ مورد</p>
+          {(pendingCalendar.skippedUnsupported > 0 || pendingCalendar.skippedInvalid > 0) && (
+            <p role="alert" className="text-[var(--danger-fg)]">{pendingCalendar.skippedUnsupported} رویداد با تکرار یا منطقهٔ زمانی و {pendingCalendar.skippedInvalid} رویداد نامعتبر وارد نمی‌شوند. آن‌ها را جداگانه بررسی و در صورت نیاز دستی ثبت کنید.</p>
+          )}
+          {calendarPreview.toCreate.length > 0 && <ul className="max-h-40 list-inside list-disc overflow-auto" aria-label="رویدادهای آمادهٔ ورود">
+            {calendarPreview.toCreate.slice(0, 10).map(({ event }, index) => <li key={`${event.uid}-${index}`}><bdi>{event.title}</bdi> · <bdi dir="ltr">{event.dateKey}{event.startTime ? ` ${event.startTime}` : ''}</bdi></li>)}
+          </ul>}
+          {calendarPreview.toCreate.length > 10 && <p>و {calendarPreview.toCreate.length - 10} رویداد دیگر.</p>}
+          <p className="text-[var(--text-2)]">در صورت تغییر داده‌ها، موارد تکراری هنگام تأیید دوباره بررسی می‌شوند.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={importing || !calendarPreview.toCreate.length} onClick={() => void confirmCalendarImport()} className="btn-royal min-h-11 rounded-xl px-4 disabled:opacity-50">{importing ? 'در حال ورود…' : 'تأیید و افزودن'}</button>
+            <button type="button" disabled={importing} onClick={() => setPendingCalendar(null)} className="btn-ghost-luxury min-h-11 rounded-xl px-4">انصراف</button>
+          </div>
+        </section>
+      )}
 
       {/* View switcher — editorial tabs on a rule (same rhythm as Tasks) */}
       <div className="flex items-center gap-3 border-b border-[var(--border)]">

@@ -68,7 +68,7 @@ export function CommandCenter() {
   const projects = useProjects();
   const stages = useProjectStages();
   const sessions = useFocusSessions();
-  const { setActiveTab, pushToast } = useApp();
+  const { activeTab, setActiveTab, pushToast } = useApp();
   const hasVisibleSample = [...tasks, ...habits, ...habitLogs, ...goals, ...projects, ...stages, ...sessions].some((row) => row.sample === true);
   const savedIds = new Set(savedHistory.map((entry) => entry.id));
   const history = [...pendingHistory.map(({ entry }) => entry).filter((entry) => !savedIds.has(entry.id)), ...savedHistory]
@@ -238,7 +238,7 @@ export function CommandCenter() {
           <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">فرمان‌های داده‌محور با قواعد محلی انجام می‌شوند؛ تغییرات پشتیبانی‌شده پیش از اجرا تأیید می‌خواهند. در نسخه‌ای که مدل محلی داشته باشد، گفت‌وگوی آزمایشی جداگانه نمایش داده می‌شود.</p>
           <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">پرسش‌ها و پاسخ‌های ثبت‌شده روی دستگاه و در پشتیبان ذخیره می‌شوند. پاسخ‌های گذشته تصویر همان زمان‌اند، نه وضعیت فعلی داده‌ها.</p></div>
       </div>
-      <LocalModelChat />
+      <LocalModelChat active={activeTab === 'assistant'} />
       <form onSubmit={(event) => { event.preventDefault(); submit(query); }} className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-2">
         <input value={query} maxLength={4000} disabled={saving} onChange={(event) => setQuery(event.target.value)}
           placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" className="luxury-input min-w-0 flex-1 py-3 text-sm" />

@@ -68,3 +68,21 @@ it('gives immediate labeled rule-based advice without calling the model', async 
   expect(screen.getByText(/راهنمای آماده، بدون تولید مدل/)).toBeInTheDocument();
   expect(generate).not.toHaveBeenCalled();
 });
+
+it('releases the model on leaving the assistant and ignores a late reply while preserving the draft', async () => {
+  vi.spyOn(localModel, 'localModelAvailable').mockResolvedValue(true);
+  const release = vi.spyOn(localModel, 'releaseLocalModel').mockResolvedValue();
+  let complete!: (text: string) => void;
+  vi.spyOn(localModel, 'generateLocalAdvice').mockReturnValue(new Promise((resolve) => { complete = resolve; }));
+  const { rerender } = render(<LocalModelChat active />);
+  const input = await screen.findByLabelText('پرسش دربارهٔ برنامه‌ریزی، تمرکز یا عادت');
+  fireEvent.change(input, { target: { value: 'برای تمرکز چه کنم؟' } });
+  fireEvent.click(screen.getByText('پرسیدن از مدل'));
+  rerender(<LocalModelChat active={false} />);
+  expect(release).toHaveBeenCalledTimes(1);
+  expect(screen.getByText('تولید پاسخ با خروج از دستیار متوقف شد.')).toBeInTheDocument();
+  complete('این پاسخ دیرهنگام نباید نشان داده شود.');
+  await waitFor(() => expect(screen.queryByText('در حال تولید…')).not.toBeInTheDocument());
+  expect(screen.queryByText('این پاسخ دیرهنگام نباید نشان داده شود.')).not.toBeInTheDocument();
+  expect(input).toHaveValue('برای تمرکز چه کنم؟');
+});

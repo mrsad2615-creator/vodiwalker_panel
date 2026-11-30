@@ -105,34 +105,23 @@ export async function recordFocusProgress(input: Omit<FocusSession, 'id'>, next:
 }
 
 export async function saveActiveRun(state: FocusClockState, nowMs = Date.now()): Promise<void> {
-  try {
-    await enqueue(async () => {
-      if (!hasProgress(state)) {
-        await db.activeRun.delete(ACTIVE_ID);
-        return;
-      }
-      await db.activeRun.put(toRecord(state, nowMs));
-    });
-  } catch {
-    // Storage is a nice-to-have: a locked or full database must never break the
-    // timer that is already on screen.
-  }
+  await enqueue(async () => {
+    if (!hasProgress(state)) {
+      await db.activeRun.delete(ACTIVE_ID);
+      return;
+    }
+    await db.activeRun.put(toRecord(state, nowMs));
+  });
 }
 
+/** A read failure is not the same as an absent session. Propagate it so boot
+ * cannot overwrite a session that it failed to read. */
 export async function loadActiveRun(): Promise<FocusClockState | null> {
-  try {
-    await writeQueue;
-    const record = await db.activeRun.get(ACTIVE_ID);
-    return record ? fromRecord(record) : null;
-  } catch {
-    return null;
-  }
+  await writeQueue;
+  const record = await db.activeRun.get(ACTIVE_ID);
+  return record ? fromRecord(record) : null;
 }
 
 export async function clearActiveRun(): Promise<void> {
-  try {
-    await enqueue(() => db.activeRun.delete(ACTIVE_ID));
-  } catch {
-    // ignore
-  }
+  await enqueue(() => db.activeRun.delete(ACTIVE_ID));
 }

@@ -19,3 +19,9 @@ The checkout is an existing Python-based Vodiwalker service, not an Android proj
 The required Android build and test toolchain is not available. The required dependencies cannot be retrieved from their official repositories using the tested connections. There is no existing Android build to validate. No application, release APK, Android test result, device performance result, or security audit can be claimed from this audit.
 
 To unblock the gate, provide an environment with a supported JDK, Android SDK, Gradle/Android Gradle Plugin and required dependency access, plus an Android device or emulator for functional testing. Release signing also requires an appropriate signing key; signing alone would not resolve the other blockers. Verify all tool versions and dependency provenance before use.
+
+## Alternative: GitHub-hosted Actions
+
+The repository has GitHub Actions runs. On 2026-11-30, the GitHub CLI showed a successful Android-related build in run 46200413819 on a different branch. This is evidence that a hosted build is a possible alternative, not evidence that HADAF builds or runs. The Actions permissions and runner administration API endpoints returned HTTP 403 to this integration; workflow listings and run details were readable.
+
+`.github/workflows/hadaf-environment.yml` checks a hosted runner for Java, Android SDK command-line tools, and access to the official SDK, Android Gradle Plugin, and Kotlin repositories. It does not build HADAF, install an emulator, exercise the app, validate signing, or replace device tests. Its result must be checked separately. The local toolchain limitations above remain applicable.

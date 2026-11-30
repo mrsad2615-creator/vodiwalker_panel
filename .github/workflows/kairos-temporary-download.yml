@@ -1,0 +1,42 @@
+name: Publish experimental APK to temporary file host
+on:
+  push:
+    branches: ['arena/33c8480b-vodiwalker-panel']
+    paths: ['.github/workflows/kairos-temporary-download.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Download and verify experimental APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh run view 46530022286 --json conclusion --jq .conclusion)" = success
+          test "$(gh run view 46530022286 --json headSha --jq .headSha)" = a4f31c222fb674e2ec1ecdf1958b4842a1573e7e
+          gh run download 46530022286 --name experimental-local-model-10 --dir apk
+          test "$(stat -c%s apk/app-release.apk)" = 375843522
+          echo 'cb8a1d3206bc872a5dce74184b0b7e888def8dd61b8ad66b8140e4f7a262a620  apk/app-release.apk' | sha256sum -c -
+      - name: Upload and verify public download
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! url=$(curl -fsS -A 'KairosExperimentalDelivery/1.0' --max-time 600 -F 'file=@apk/app-release.apk;filename=KAIROS-a4f31c2-experimental.apk' -F 'secret=' https://0x0.st 2>"$RUNNER_TEMP/error.log"); then
+            echo '::error::Upload failed; diagnostic follows'
+            sed -n '1,10p' "$RUNNER_TEMP/error.log"
+            exit 1
+          fi
+          if ! [[ "$url" =~ ^https://0x0\.st/[a-zA-Z0-9_-]+\.[a-zA-Z0-9]+$ ]]; then
+            echo "::error::Unexpected response: $url"
+            exit 1
+          fi
+          curl -fsS --max-time 600 "$url" -o "$RUNNER_TEMP/downloaded.apk"
+          test "$(stat -c%s "$RUNNER_TEMP/downloaded.apk")" = 375843522
+          echo 'cb8a1d3206bc872a5dce74184b0b7e888def8dd61b8ad66b8140e4f7a262a620  '"$RUNNER_TEMP/downloaded.apk" | sha256sum -c -
+          echo "::notice title=Verified direct experimental APK::$url"

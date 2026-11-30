@@ -120,3 +120,7 @@ in this work. Existing files and untracked user data were not removed.
 - A synthetic baseline/candidate prompt comparison uses the packaged weight and
   a pinned runtime on Linux. Results must be reviewed case by case; not a quality
   or Android acceptance test. No prompt is promoted without such evidence.
+- Prompt comparison run 46529996331 completed for both prompts, but manual review
+  found incoherent Persian on core examples and failure on a simple time split.
+  Neither variant passes this small screen. Candidate prompt was not shipped.
+  Raw synthetic results and methodology: `model-prompt-evaluation/`.

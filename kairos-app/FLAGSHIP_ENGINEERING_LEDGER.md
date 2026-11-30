@@ -124,3 +124,14 @@ in this work. Existing files and untracked user data were not removed.
   found incoherent Persian on core examples and failure on a simple time split.
   Neither variant passes this small screen. Candidate prompt was not shipped.
   Raw synthetic results and methodology: `model-prompt-evaluation/`.
+
+## Experimental APK transfer attempt
+
+- The user reported that the Actions download was unavailable and asked for a
+  direct link to the newer model APK. Run 46535316248 downloaded the exact
+  successful a4f31c2 artifact in CI and verified its size and SHA-256, but the
+  sandbox preview ingress rejected the transfer with HTTP 403. The temporary
+  receiver and its one-shot workflow were stopped/removed. This attempt did not
+  publish a new direct link. The Google Drive resumable upload was only initiated;
+  no file content was sent to it. A public release still requires a working
+  publication path or repository Actions release-write permission.

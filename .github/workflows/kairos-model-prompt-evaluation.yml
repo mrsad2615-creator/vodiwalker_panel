@@ -28,7 +28,7 @@ jobs:
           git -C "$RUNNER_TEMP/llama.cpp" checkout -q --detach FETCH_HEAD
           test "$(git -C "$RUNNER_TEMP/llama.cpp" rev-parse HEAD)" = a43d06ef90598b075210208f4f21a2a6f00e05d4
           curl --fail --location --retry 3 --retry-all-errors 'https://huggingface.co/bartowski/Qwen_Qwen3-0.6B-GGUF/resolve/87778fd8b950ce8b1ab0b2c174b50fb0b228e2ab/Qwen_Qwen3-0.6B-IQ3_XXS.gguf?download=true' -o "$RUNNER_TEMP/model.gguf"
-          echo '4553e20544d2667785db4e48b5556d02e70989234be5853b8bf200d65381e701  '"$RUNNER_TEMP/model.gguf" | sha256sum -c -
+          echo '4553e20544d2667785db4e48b5556d02e70989234be5853b8bf200d65381d701  '"$RUNNER_TEMP/model.gguf" | sha256sum -c -
       - name: Build inference engine
         run: |
           cmake -S "$RUNNER_TEMP/llama.cpp" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DGGML_NATIVE=OFF

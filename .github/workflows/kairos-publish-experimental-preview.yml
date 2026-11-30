@@ -1,5 +1,8 @@
 name: Publish verified KAIROS experimental preview
 on:
+  push:
+    branches: [arena/33c8480b-vodiwalker-panel]
+    paths: [.github/workflows/kairos-publish-experimental-preview.yml]
   workflow_dispatch:
     inputs:
       source_run:
@@ -28,10 +31,10 @@ jobs:
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       GH_REPO: ${{ github.repository }}
-      SOURCE_RUN: ${{ inputs.source_run }}
-      SOURCE_SHA: ${{ inputs.source_sha }}
-      SOURCE_HASH: ${{ inputs.source_hash }}
-      ARTIFACT_NAME: ${{ inputs.artifact_name }}
+      SOURCE_RUN: ${{ inputs.source_run || '46524073633' }}
+      SOURCE_SHA: ${{ inputs.source_sha || '315ea2fa0452df017c692ccfec572b6cbf4c8bd4' }}
+      SOURCE_HASH: ${{ inputs.source_hash || '4228fdea865a18aac6b196f1b0ce68bede474f0abed2811bace77b3859698354' }}
+      ARTIFACT_NAME: ${{ inputs.artifact_name || 'experimental-local-model-9' }}
     steps:
       - name: Verify the exact source and build
         shell: bash

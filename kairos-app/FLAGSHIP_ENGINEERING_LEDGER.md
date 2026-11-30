@@ -101,3 +101,22 @@ in this work. Existing files and untracked user data were not removed.
 - Matrix cards still allow a log on a day outside a habit's schedule. This is
   not counted as an expected scheduled day in the schedule analytics. It needs
   product clarification and device/UI verification before a final release.
+
+## Model investigation and safety follow-up
+
+- Reconciled the original high-level 32-section registry with the current code:
+  the experimental APK contains a previously rejected model, separate from the
+  deterministic assistant. Quality, multi-turn conversation, safe model/tool
+  integration and Android testing remain open. The registry is a starting index,
+  not a full decomposition of the original directive or proof of completion.
+- The user requests a genuinely useful Persian offline assistant in an APK of at
+  most 400,000,000 bytes, retaining confirmation and undo. Merely changing a
+  prompt, filtering outputs or passing a smoke test cannot establish this.
+- For the experimental chat, normalize common Persian/Arabic spelling variants
+  before routing, and route more personal record questions to the command center.
+  Hide some explicit generated claims that a change was made. These are narrow
+  heuristics; they cannot ensure that a model response is safe or factually true.
+  The text model still has no access to database or tools.
+- A synthetic baseline/candidate prompt comparison uses the packaged weight and
+  a pinned runtime on Linux. Results must be reviewed case by case; not a quality
+  or Android acceptance test. No prompt is promoted without such evidence.

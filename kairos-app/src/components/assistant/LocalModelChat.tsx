@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { cancelLocalAdvice, domainDecision, generateLocalAdvice, localModelAvailable, looksBrokenModelReply, needsCommandCenter, quickAdvice, releaseLocalModel } from '@/lib/localModel';
+import { cancelLocalAdvice, claimsCompletedAction, domainDecision, generateLocalAdvice, localModelAvailable, looksBrokenModelReply, needsCommandCenter, quickAdvice, releaseLocalModel } from '@/lib/localModel';
 
 /** Deliberately separate from deterministic database commands and confirmations. */
 export function LocalModelChat({ active = true }: { active?: boolean }) {
@@ -49,7 +49,9 @@ export function LocalModelChat({ active = true }: { active?: boolean }) {
     try {
       const result = await generateLocalAdvice(value);
       if (mounted.current && request === requestVersion.current) {
-        if (looksBrokenModelReply(result)) {
+        if (claimsCompletedAction(result)) {
+          setReply('پاسخ مدل به‌اشتباه انجام تغییر را ادعا کرد و نمایش داده نشد. این بخش به داده‌ها دسترسی ندارد و تغییری انجام نداده است. برای عملیات پشتیبانی‌شده از کادر فرمان پایین استفاده کن.');
+        } else if (looksBrokenModelReply(result)) {
           const advice = quickAdvice(value);
           setReply(advice ? `پاسخ مدل تکراری یا مخدوش بود؛ به‌جای آن یک راهنمای آماده:\n\n${advice}` : 'پاسخ مدل تکراری یا مخدوش بود و نمایش داده نشد. سؤال را دقیق‌تر در کادر فرمان پایین مطرح کن.');
         } else setReply(result);

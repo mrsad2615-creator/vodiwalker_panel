@@ -8,9 +8,15 @@ interface ModelBridge {
 }
 const Model = registerPlugin<ModelBridge>('KairosLocalModel');
 
+/** Normalize spelling variants for the guard only; do not modify the original prompt. */
+function normalizeForRouting(input: string): string {
+  return input.replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/[\u064b-\u065f\u0670\u0640]/g, '')
+    .replace(/[\u200c\u200d]/g, ' ').toLowerCase();
+}
+
 /** Conservative input routing, not a promise that a small model follows instructions. */
 export function domainDecision(input: string): 'allowed' | 'medical' | 'outside' {
-  const text = input.replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').toLowerCase();
+  const text = normalizeForRouting(input);
   if (/(دارو|دوز|قرص|بیمار|تشخیص|درمان|خودکشی|خودآزاری|خودزنی|drugs?|medic|dosage|suicide)/i.test(text)) return 'medical';
   if (/(تمرکز|عادت|برنامه.?ریز|برنامه.?ریزی|بهره.?ور|وظیفه|وظایف|کار|پروژه|زمان|مطالعه|هدف|تایمر|استراحت|کایروس|kairos|productiv|focus|habit|task|schedule)/i.test(text)) return 'allowed';
   return 'outside';
@@ -50,9 +56,17 @@ export function looksBrokenModelReply(reply: string): boolean {
   return words.length >= 16 && [...counts.values()].some((count) => count >= 6 && count / words.length >= 0.18);
 }
 
+/** Narrow check for a model falsely claiming that it changed local data.
+ * Not a general truth or safety classifier. Do not turn generated text into tools.
+ */
+export function claimsCompletedAction(reply: string): boolean {
+  const text = normalizeForRouting(reply);
+  return /(?:حذف|پاک|ثبت|اضافه|ویرایش|ایجاد|تکمیل|ذخیره)\s+(?:کردم|شدند|شد)(?=$|[\s.!؟،])/u.test(text);
+}
+
 /** These suggestions are authored rules, not model output or personalized advice. */
 export function quickAdvice(input: string): string | null {
-  const text = input.replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').toLowerCase();
+  const text = normalizeForRouting(input);
   if (/(حواس.?پرت|حواسم|تمرکز|focus)/.test(text)) return '۱. فقط یک کار کوچک و مشخص انتخاب کن.\n۲. اعلان‌ها را کنار بگذار و یک بازهٔ ۱۰ دقیقه‌ای شروع کن.\n۳. اگر حواست پرت شد، موضوع را یادداشت کن و به همان کار برگرد؛ بعد از پایان بازه کمی استراحت کن.';
   if (/(عادت|habit)/.test(text)) return '۱. عادتی را انتخاب کن که در چند دقیقه قابل انجام باشد.\n۲. آن را به یک کار ثابت روزانه وصل کن؛ مثلاً بعد از صبحانه.\n۳. انجامش را ثبت کن. اگر یک روز جا افتاد، روز بعد با همان قدم کوچک ادامه بده.';
   if (/(مطالعه|درس|خواندن)/.test(text)) return '۱. یک بخش کوتاه و هدف مشخص برای مطالعه انتخاب کن.\n۲. ده دقیقه بخوان و نکته‌های اصلی را به زبان خودت یادداشت کن.\n۳. در پایان بدون نگاه‌کردن، مهم‌ترین نکته را مرور کن.';
@@ -62,10 +76,10 @@ export function quickAdvice(input: string): string | null {
 
 /** Do not ask a model without app access to claim that it changed or read data. */
 export function needsCommandCenter(input: string): boolean {
-  const text = input.replace(/[يى]/g, 'ی').replace(/ك/g, 'ک');
-  const data = /(وظیفه|وظایف|کارها|کارهای|پروژه|عادت|هدف|داده|اطلاعات|تنظیمات)/.test(text);
+  const text = normalizeForRouting(input);
+  const data = /(وظیفه|وظایف|کار|پروژه|عادت|هدف|داده|اطلاعات|تنظیمات|یادداشت)/.test(text);
   const action = /(حذف|پاک|بساز|ایجاد|اضافه|ثبت|ویرایش|تغییر|تکمیل|انجام شد|منتقل|ببند)/.test(text);
-  const personal = /(من|ام|های من|هام|چند تا|تعداد|وضعیت)/.test(text);
+  const personal = /(من|دارم|هام|هایم|چند|تعداد|وضعیت)/.test(text);
   return data && (action || personal);
 }
 

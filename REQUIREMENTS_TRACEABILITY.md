@@ -15,7 +15,7 @@ The user’s 32-part flagship directive is the source of truth. This initial reg
 | DIR-09 | Projects and goals | P1 | Data models | NOT_STARTED | Existing partial models; linked progress needs verification. |
 | DIR-10 | Calendar and time | P1 | Date model, scheduling | NOT_STARTED | Existing Jalali views and ICS; full requirements open. |
 | DIR-11 | Focus and authoritative native timer | P0 | TIMER-01, Android tests | NOT_STARTED | Native/WebView divergence unresolved; web focus recording and recovery are more atomic. |
-| DIR-12 | Text-only local AI | P1 | runtime research, model/device | IMPLEMENTING | Current assistant remains rule-based; no local LLM. Local conversation snapshots are persisted with confirmed deletion and backup. Runtime, model compatibility, Persian quality, privacy boundaries and target-device evaluation remain open. |
+| DIR-12 | Text-only local AI | P1 | runtime research, model/device | IMPLEMENTING | Experimental Android build embeds a local Qwen3 model, which failed prior Persian quality review; it is not an accepted assistant. The rule-based command center remains separate and saves its own history. Experimental model exchanges are independent, in-memory and have no app-data or tool access. Persian quality, conversational memory, safe tool integration and target-device evaluation remain open. |
 | DIR-13 | Inner Drive motivation | P2 | content evidence/privacy | NOT_STARTED | Existing quote interface differs from requested module. |
 | DIR-14 | Analytics | P1 | trustworthy data models | NOT_STARTED | Existing charts do not demonstrate full requirement. |
 | DIR-15 | Journal and knowledge | P2 | storage, backup | NOT_STARTED | Existing journal partial. |

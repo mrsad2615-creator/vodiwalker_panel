@@ -86,3 +86,28 @@ it('releases the model on leaving the assistant and ignores a late reply while p
   expect(screen.queryByText('این پاسخ دیرهنگام نباید نشان داده شود.')).not.toBeInTheDocument();
   expect(input).toHaveValue('برای تمرکز چه کنم؟');
 });
+
+describe('local model action claim safeguards', () => {
+  it('normalizes Persian variants and directs personal requests to commands', () => {
+    expect(localModel.needsCommandCenter('چند كار دارم؟')).toBe(true);
+    expect(localModel.needsCommandCenter('کارهایم را پاک کن')).toBe(true);
+    expect(localModel.needsCommandCenter('چطور تمرکز کنم؟')).toBe(false);
+    expect(domainDecision('چطور عادت را شروع کنم؟')).toBe('allowed');
+  });
+  it('identifies narrow false action claims, not explicit denials', () => {
+    expect(localModel.claimsCompletedAction('کارها را حذف کردم.')).toBe(true);
+    expect(localModel.claimsCompletedAction('وظیفه ثبت شد.')).toBe(true);
+    expect(localModel.claimsCompletedAction('من چیزی حذف نکردم.')).toBe(false);
+    expect(localModel.claimsCompletedAction('حذف کردم، اما ثبت نشد.')).toBe(true);
+  });
+  it('does not display an unsupported claim that the model changed data', async () => {
+    vi.spyOn(localModel, 'localModelAvailable').mockResolvedValue(true);
+    vi.spyOn(localModel, 'generateLocalAdvice').mockResolvedValue('کارهای شما را حذف کردم.');
+    render(<LocalModelChat />);
+    const input = await screen.findByLabelText('پرسش دربارهٔ برنامه‌ریزی، تمرکز یا عادت');
+    fireEvent.change(input, { target: { value: 'برای تمرکز چه کنم؟' } });
+    fireEvent.click(screen.getByText('پرسیدن از مدل'));
+    expect(await screen.findByText(/به‌اشتباه انجام تغییر را ادعا کرد/)).toBeInTheDocument();
+    expect(screen.queryByText('کارهای شما را حذف کردم.')).not.toBeInTheDocument();
+  });
+});

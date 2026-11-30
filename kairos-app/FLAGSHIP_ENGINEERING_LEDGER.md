@@ -91,3 +91,13 @@ in this work. Existing files and untracked user data were not removed.
 - Full local verification after this checkpoint: 80 test files / 455 tests passed;
   production web build and lint passed. React `act(...)` warnings and the large
   JavaScript chunk warning remain. These do not replace on-device verification.
+- CI for commit `315ea2fa0452df017c692ccfec572b6cbf4c8bd4` passed for both
+  normal Android and experimental model builds (runs 46524074140 and
+  46524073633). The latter produced a 375,843,378-byte APK with SHA-256
+  `4228fdea865a18aac6b196f1b0ce68bede474f0abed2811bace77b3859698354`.
+  Publishing it to a public release failed: the workflow token received HTTP
+  403 creating a release. Downloading the artifact in this sandbox failed at
+  the GitHub Actions blob host. No new direct download link was verified.
+- Matrix cards still allow a log on a day outside a habit's schedule. This is
+  not counted as an expected scheduled day in the schedule analytics. It needs
+  product clarification and device/UI verification before a final release.

@@ -70,7 +70,7 @@ data class ExerciseDefinitionEntity(
     ],
 )
 data class ExerciseSessionEntity(
-    @PrimaryKey(autoGenerate = true) val sessionId: Long = 0,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "session_id") val sessionId: Long = 0,
     /** A stable identifier that survives a backup and restore cycle. */
     @ColumnInfo(name = "session_uid") val sessionUid: String,
     @ColumnInfo(name = "definition_row_id") val definitionRowId: Long,
@@ -105,14 +105,14 @@ data class ExerciseSessionEntity(
     foreignKeys = [
         ForeignKey(
             entity = ExerciseSessionEntity::class,
-            parentColumns = ["sessionId"],
+            parentColumns = ["session_id"],
             childColumns = ["session_id"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
 )
 data class TrialEventEntity(
-    @PrimaryKey(autoGenerate = true) val eventId: Long = 0,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "event_id") val eventId: Long = 0,
     @ColumnInfo(name = "session_id") val sessionId: Long,
     @ColumnInfo(name = "trial_index") val trialIndex: Int,
     @ColumnInfo(name = "condition") val condition: String,
@@ -142,14 +142,14 @@ data class TrialEventEntity(
     foreignKeys = [
         ForeignKey(
             entity = ExerciseSessionEntity::class,
-            parentColumns = ["sessionId"],
+            parentColumns = ["session_id"],
             childColumns = ["session_id"],
             onDelete = ForeignKey.CASCADE,
         ),
     ],
 )
 data class SessionMetricEntity(
-    @PrimaryKey(autoGenerate = true) val metricRowId: Long = 0,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "metric_row_id") val metricRowId: Long = 0,
     @ColumnInfo(name = "session_id") val sessionId: Long,
     @ColumnInfo(name = "metric_id") val metricId: String,
     @ColumnInfo(name = "value") val value: Double,

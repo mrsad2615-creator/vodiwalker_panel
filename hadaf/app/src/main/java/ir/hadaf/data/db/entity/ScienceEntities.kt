@@ -49,7 +49,7 @@ data class ScientificReferenceEntity(
     ],
 )
 data class EvidenceRecordEntity(
-    @PrimaryKey(autoGenerate = true) val evidenceId: Long = 0,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "evidence_id") val evidenceId: Long = 0,
     @ColumnInfo(name = "exercise_id") val exerciseId: String,
     @ColumnInfo(name = "metric_id") val metricId: String,
     @ColumnInfo(name = "claim_type") val claimType: String,
@@ -93,7 +93,7 @@ data class ReadingContentEntity(
     ],
 )
 data class ReadingQuestionEntity(
-    @PrimaryKey(autoGenerate = true) val questionId: Long = 0,
+    @PrimaryKey(autoGenerate = true) @ColumnInfo(name = "question_id") val questionId: Long = 0,
     @ColumnInfo(name = "content_row_id") val contentRowId: Long,
     @ColumnInfo(name = "content_id") val contentId: String,
     @ColumnInfo(name = "order_index") val orderIndex: Int,

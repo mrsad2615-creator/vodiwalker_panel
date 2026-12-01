@@ -108,6 +108,7 @@ jobs:
             tail -400 build.log || true
           } > ../ci-last-failure.log
           cd ..
+          sha256sum apk/hadaf-debug.apk | awk '{print $1"  hadaf-debug.apk"}' > apk/SHA256SUMS.txt
           git config user.name "HADAF CI"
           git config user.email "ci@hadaf.invalid"
           git add ci-last-failure.log
@@ -148,12 +149,17 @@ jobs:
           Application id: `ir.hadaf.debug`. Minimum Android version: 8.0 (API 26).
           This is a test build, not a distribution artifact, and it is not signed for release.
           MD
+          sha256sum apk/hadaf-debug.apk | awk '{print $1"  hadaf-debug.apk"}' > apk/SHA256SUMS.txt
           git config user.name "HADAF CI"
           git config user.email "ci@hadaf.invalid"
           git add apk
           git commit -m "ci: refresh the downloadable debug APK [skip ci]" || true
           git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
           git push origin "HEAD:${GITHUB_REF_NAME}" || true
+          # A slash-free tag gives a stable alias for CDN mirrors that cannot take a branch name
+          # containing a slash.
+          git tag -f hadaf-latest
+          git push -f origin refs/tags/hadaf-latest || true
 
       # A stable download URL, so the APK can be fetched without logging into the Actions run.
       # The previous release is removed first, so the tag always points at the commit that produced
@@ -255,6 +261,7 @@ jobs:
               | xargs -0 grep -h -A3 "<failure" 2>/dev/null | head -200 || true
           } > ../ci-last-test-failure.log
           cd ..
+          sha256sum apk/hadaf-debug.apk | awk '{print $1"  hadaf-debug.apk"}' > apk/SHA256SUMS.txt
           git config user.name "HADAF CI"
           git config user.email "ci@hadaf.invalid"
           git add ci-last-test-failure.log

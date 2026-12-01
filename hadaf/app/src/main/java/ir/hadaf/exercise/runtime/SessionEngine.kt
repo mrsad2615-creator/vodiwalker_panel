@@ -34,7 +34,7 @@ class SessionEngine<S : Any, R : Any>(
     private val runtime: ExerciseRuntime<S, R>,
     private val clock: MonotonicClock,
     seed: Long,
-    private val difficulty: Int,
+    difficulty: Int,
 ) {
     init {
         require(difficulty in runtime.difficultyRange) {
@@ -44,7 +44,10 @@ class SessionEngine<S : Any, R : Any>(
 
     val exerciseId: String get() = runtime.exerciseId
     val trialCount: Int = runtime.trialCount(difficulty)
+    /** The seed is stored with the session so the stimulus order can be reproduced exactly. */
     val seed: Long = seed
+
+    /** The difficulty is fixed for the whole session, so every trial is comparable. */
     val difficulty: Int = difficulty
 
     private val timeline = Timeline(clock)

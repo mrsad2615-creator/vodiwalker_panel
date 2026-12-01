@@ -7,6 +7,8 @@ import ir.hadaf.data.db.entity.ReadingContentEntity
 import ir.hadaf.data.db.entity.ReadingQuestionEntity
 import ir.hadaf.data.db.entity.ScientificReferenceEntity
 import kotlinx.serialization.SerialName
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -118,15 +120,11 @@ class ScienceSeeder(
                     promptEn = question.promptEn,
                     promptFa = question.promptFa,
                     optionsEn = json.encodeToString(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            kotlinx.serialization.builtins.serializer<String>(),
-                        ),
+                        ListSerializer(String.serializer()),
                         question.optionsEn,
                     ),
                     optionsFa = json.encodeToString(
-                        kotlinx.serialization.builtins.ListSerializer(
-                            kotlinx.serialization.builtins.serializer<String>(),
-                        ),
+                        ListSerializer(String.serializer()),
                         question.optionsFa,
                     ),
                     correctIndex = question.correctIndex,

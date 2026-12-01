@@ -245,6 +245,7 @@ object AdaptiveEngine {
         en: String,
         fa: String,
         confidence: DecisionConfidence,
+        restSuggested: Boolean = false,
     ) = AdaptationDecision(
         exerciseId = "",
         fromLevel = context.currentLevel,
@@ -254,7 +255,7 @@ object AdaptiveEngine {
         evidenceSummaryEn = en,
         evidenceSummaryFa = fa,
         confidence = confidence,
-        restSuggested = false,
+        restSuggested = restSuggested,
     )
 
     private fun format(value: Double?): String =

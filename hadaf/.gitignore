@@ -17,3 +17,6 @@ keystore.properties
 # Logs published by the CI workflow when a build fails
 ci-last-failure.log
 ci-last-test-failure.log
+
+# The debug APK is published at the repository root, not inside the module
+apk/

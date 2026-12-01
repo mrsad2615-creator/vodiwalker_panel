@@ -127,6 +127,34 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # A public, one-click download that needs no GitHub session: the APK is committed to the
+      # branch under apk/ and served by raw.githubusercontent.com. Release-asset upload needs
+      # uploads.github.com, which is not reachable from this environment; a raw file path is.
+      - name: Publish the APK to the branch
+        if: success()
+        run: |
+          mkdir -p ../apk
+          cp app/build/outputs/apk/debug/app-debug.apk ../apk/hadaf-debug.apk
+          cd ..
+          cat > apk/README.md <<'MD'
+          # HADAF debug APK
+
+          `hadaf-debug.apk` is the unsigned debug build produced by the `HADAF APK` workflow.
+          It is refreshed on every push that touches `hadaf/**`.
+
+          Direct download:
+          https://raw.githubusercontent.com/mrsad2615-creator/vodiwalker_panel/arena/f487a5f0-vodiwalker-panel/apk/hadaf-debug.apk
+
+          Application id: `ir.hadaf.debug`. Minimum Android version: 8.0 (API 26).
+          This is a test build, not a distribution artifact, and it is not signed for release.
+          MD
+          git config user.name "HADAF CI"
+          git config user.email "ci@hadaf.invalid"
+          git add apk
+          git commit -m "ci: refresh the downloadable debug APK [skip ci]" || true
+          git pull --rebase --autostash origin "${GITHUB_REF_NAME}" || true
+          git push origin "HEAD:${GITHUB_REF_NAME}" || true
+
       # A stable download URL, so the APK can be fetched without logging into the Actions run.
       # The previous release is removed first, so the tag always points at the commit that produced
       # the asset in this run.

@@ -1,0 +1,30 @@
+# OS / IDE
+.DS_Store
+.idea/
+*.iml
+.vscode/
+
+# Kotlin / Gradle / Android build outputs (at any depth)
+.gradle/
+.kotlin/
+build/
+**/build/
+out/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Local environment & signing secrets — NEVER commit
+local.properties
+**/local.properties
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+**/keystore.properties
+google-services.json
+
+# Archives & scratch
+*.salive

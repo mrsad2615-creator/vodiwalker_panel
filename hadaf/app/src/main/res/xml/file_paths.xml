@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Used only for the system share sheet of a generated report or an exported backup. -->
+    <cache-path name="hadaf_export" path="export/" />
+</paths>

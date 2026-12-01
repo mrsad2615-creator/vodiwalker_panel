@@ -1,0 +1,97 @@
+# HADAF — هدف
+
+**Train Your Potential.** A fully offline cognitive-training application for Android, in Persian and
+English. Four laboratories — VISION, TYPE, READ, BRAIN — nineteen exercises, one measurement layer,
+one adaptive engine that explains every decision it makes.
+
+> **خلاصهٔ فارسی** — هدف یک برنامهٔ تمرین شناختیِ کاملاً آفلاین است. نه حساب کاربری، نه سرور، نه
+> اینترنت، نه ردیابی. هر عددی که برنامه نشان می‌دهد از رویدادهای خامِ ثبت‌شده محاسبه می‌شود و هر
+> تصمیم تنظیم دشواری با یک قاعدهٔ نام‌دار و توضیح دوزبانه همراه است. وضعیت ساخت و آزمون در
+> `docs/TEST_RESULTS.md` به‌صورت صادقانه ثبت شده است: کد در این محیط کامپایل نشده است.
+
+---
+
+## What this is not
+
+HADAF is a training application, not a medical device, not a diagnostic instrument, and not a
+treatment. It does not claim to raise IQ, to prevent cognitive decline, or to produce transfer to
+tasks it did not train. The science register in `docs/SCIENCE_AND_EVIDENCE.md` records, for every
+exercise, what the evidence supports and what it does not.
+
+## Feature summary
+
+| Area | What exists |
+| --- | --- |
+| Laboratories | VISION (search, peripheral, change detection, tracking, flanker), TYPE (timed, accuracy, and five drill variants), READ (timed reading with comprehension, skimming, recall, proofreading), BRAIN (n-back, operation span, mental rotation, task switching, sequence) |
+| Measurement | Immutable per-trial events, monotonic microsecond timing, exclusion rules, d′, criterion, MAD-based outlier trimming, regression slope |
+| Adaptation | Deterministic rule engine R0–R6, one level per decision, bilingual evidence text stored with the decision |
+| Persistence | Room, 19 tables, schema exported to `app/schemas`, append-only trial table |
+| Backup | SAF export/import, AES-256-GCM, PBKDF2-HMAC-SHA256 at 310 000 iterations, restore preview, additive merge |
+| Interface | Jetpack Compose, Material 3, Premium Dark and Premium Light, Persian RTL and English LTR, 48 dp targets, reduced motion, large-text reflow |
+| Privacy | No network permission, no ads, no analytics, no identifiers, backup is the only data exit and the user drives it |
+
+## Repository layout
+
+```
+hadaf/
+├── app/src/main/java/ir/hadaf/
+│   ├── core/            time, text, rng, metrics, i18n helpers
+│   ├── domain/          models, metric registry, adaptation, assessment
+│   ├── exercise/        runtime contracts, session engine, scoring
+│   ├── labs/            vision, type, read, brain
+│   ├── science/         exercise catalog, protocol hash, seeder
+│   ├── data/            Room, preferences, crypto, backup, repositories
+│   ├── ui/              theme, components, screens, view models, navigation
+│   └── di/              manual dependency container
+├── app/src/main/res/    strings (en + fa), themes, drawables, fonts
+├── app/src/main/assets/ science references and reading library
+├── app/src/test/        host-JVM unit tests
+├── docs/                the sixteen documents listed below
+├── tools/               verification scripts that run without the Android toolchain
+└── science_content/     authoring source for the seed assets
+```
+
+## Documentation index
+
+| Document | Contents |
+| --- | --- |
+| `ARCHITECTURE.md` | Layers, dependency rule, session lifecycle, why the engine is separate from the screens |
+| `DATABASE_SCHEMA.md` | Every table, key, index, and the migration policy |
+| `MEASUREMENT_METHODOLOGY.md` | Every metric, its formula, its unit, its minimum sample count, its limitation |
+| `SCIENCE_AND_EVIDENCE.md` | The evidence position per outcome, and the reference register |
+| `ADAPTIVE_ENGINE.md` | Rules R0–R6, worked examples, and the reason a decision is never a black box |
+| `EXERCISE_CATALOG.md` | The nineteen exercises, what each measures, and what each does not |
+| `DESIGN_SYSTEM.md` | Palette, typography, spacing, components, motion |
+| `ACCESSIBILITY.md` | Contrast measurements, touch targets, RTL, screen reader labels, what is untested |
+| `PRIVACY_AND_SECURITY.md` | Data map, threat model, MASVS-aligned controls, gaps |
+| `BACKUP_FORMAT.md` | Byte layout, cryptography, failure reasons, restore semantics |
+| `TESTING.md` | Test strategy and what each suite protects |
+| `TEST_RESULTS.md` | Exactly what was executed here and what was not |
+| `STAGES_AND_GATES.md` | Stages 0–10 and quality gates A–G |
+| `LIMITATIONS.md` | Honest limits of the software and of the measurement |
+| `RELEASE_CHECKLIST.md` | Steps to a signed APK, including the one step this environment cannot do |
+| `THIRD_PARTY_NOTICES.md` | Fonts and libraries, licences, and the OFL copies |
+
+## Building
+
+```bash
+cd hadaf
+./gradlew :app:assembleDebug     # debug build
+./gradlew :app:testDebugUnitTest # unit tests
+./gradlew :app:assembleRelease   # signed, needs keystore.properties
+```
+
+A machine with JDK 17 and the Android SDK 35 is required. Release signing reads
+`keystore.properties`, which is git-ignored and is never generated by any script in this repository.
+
+## Verification scripts
+
+Three checks run without an Android toolchain:
+
+```bash
+python3 tools/check_kotlin_syntax.py .   # parse every .kt file
+python3 tools/verify_math.py             # independent reference for the metric formulas
+python3 tools/verify_references.py       # cross-check the science assets against the code
+```
+
+They are guards, not substitutes for a build. See `docs/TEST_RESULTS.md`.

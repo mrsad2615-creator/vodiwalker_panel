@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android auto-backup is disabled (android:allowBackup="false").
+  HADAF provides its own encrypted, user-initiated backup through the Storage Access Framework.
+  This file stays empty on purpose so that no data leaves the device silently.
+-->
+<full-backup-content />

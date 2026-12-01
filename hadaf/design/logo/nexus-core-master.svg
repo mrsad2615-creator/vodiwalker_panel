@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  NEXUS CORE — HADAF primary brand mark. Master vector source.
+  Concept: a target aperture (هدف) built from four interrupted rings that converge on a
+  four-point core. The gap in every ring reads as a measurement tick, not decoration.
+  Geometry is on a 512 grid so that every stroke lands on whole units.
+  Colours are the HADAF core palette. No gradients, no glow, no glassmorphism.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#090911"/>
+  <g fill="none" stroke-linecap="round">
+    <!-- Outer aperture: two 148-degree arcs -->
+    <g stroke="#3A2E5C" stroke-width="14">
+      <path d="M256 84 a172 172 0 0 1 121 292"/>
+      <path d="M256 428 a172 172 0 0 1 -121 -292"/>
+    </g>
+    <!-- Middle aperture: violet -->
+    <g stroke="#7546F5" stroke-width="16">
+      <path d="M256 140 a116 116 0 0 1 95 183"/>
+      <path d="M256 372 a116 116 0 0 1 -95 -183"/>
+    </g>
+    <!-- Inner ring: lavender, thin, complete on purpose (the trained habit) -->
+    <circle cx="256" cy="256" r="62" stroke="#B99AFF" stroke-width="10"/>
+  </g>
+  <!-- Core: four-point focus star, champagne gold -->
+  <path d="M256 186 C266 226 286 246 326 256 C286 266 266 286 256 326 C246 286 226 266 186 256 C226 246 246 226 256 186 Z"
+        fill="#D8B66E"/>
+  <circle cx="256" cy="256" r="16" fill="#F1E8D6"/>
+</svg>

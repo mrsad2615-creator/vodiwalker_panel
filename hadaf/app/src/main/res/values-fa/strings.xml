@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HADAF — رشته‌های فارسی.
+  اصل نگارش: جمله‌های کوتاه، یک دستور در هر جمله، واژگان یکدست.
+  از واژه‌های تبلیغاتی و وعدهٔ بهبود عمومی توانایی شناختی استفاده نکنید.
+-->
+<resources>
+    <string name="app_name">هدف</string>
+    <string name="app_tagline">توانت را تمرین کن</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">خانه</string>
+    <string name="nav_training">تمرین</string>
+    <string name="nav_analytics">تحلیل</string>
+    <string name="nav_library">کتابخانه</string>
+    <string name="nav_profile">نمایه</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_welcome_title">هدف</string>
+    <string name="onboarding_welcome_body">هدف برنامهٔ تمرین چهار مهارت کاربردی است: توجه دیداری، تایپ، خواندن و تمرکز شناختی. برنامه کاملاً آفلاین کار می‌کند. داده‌های شما روی همین دستگاه می‌ماند.</string>
+    <string name="onboarding_science_title">هدف چه چیزی را می‌سنجد</string>
+    <string name="onboarding_science_body">هر آزمایشگاه عملکرد یک تکلیف مشخص را می‌سنجد. بهتر شدن در یک تکلیف، دلیل بهبود کلی نیست. هدف نشان می‌دهد چه چیزی را سنجیده و چگونه آن را محاسبه کرده است.</string>
+    <string name="onboarding_baseline_title">سنجش پایه (اختیاری)</string>
+    <string name="onboarding_baseline_body">سنجش پایه عملکرد آغازین شما را ثبت می‌کند. می‌توانید آن را رد کنید. اگر رد کنید، هدف هیچ مقدار ساختگی نمی‌سازد.</string>
+    <string name="onboarding_start_baseline">همین حالا سنجش پایه</string>
+    <string name="onboarding_skip_baseline">فعلاً رد کن</string>
+    <string name="onboarding_continue">ادامه</string>
+    <string name="onboarding_finish">ورود به هدف</string>
+
+    <!-- Language and theme -->
+    <string name="language_title">زبان</string>
+    <string name="language_english">English</string>
+    <string name="language_persian">فارسی</string>
+    <string name="theme_title">پوسته</string>
+    <string name="theme_dark">تیرهٔ ممتاز</string>
+    <string name="theme_light">روشن ممتاز</string>
+    <string name="theme_system">هماهنگ با سیستم</string>
+
+    <!-- Home -->
+    <string name="home_greeting_morning">صبح بخیر</string>
+    <string name="home_greeting_afternoon">وقت بخیر</string>
+    <string name="home_greeting_evening">شب بخیر</string>
+    <string name="home_suggestion_title">پیشنهاد امروز</string>
+    <string name="home_start">شروع</string>
+    <string name="home_labs_title">آزمایشگاه‌ها</string>
+    <string name="home_empty_title">هنوز جلسه‌ای ثبت نشده</string>
+    <string name="home_empty_body">یک تمرین را کامل کنید. آمار شما از نخستین جلسهٔ ثبت‌شده آغاز می‌شود.</string>
+    <string name="home_empty_action">رفتن به تمرین</string>
+
+    <!-- Laboratories -->
+    <string name="lab_vision">دید</string>
+    <string name="lab_vision_tagline">توجه و ادراک دیداری</string>
+    <string name="lab_type">تایپ</string>
+    <string name="lab_type_tagline">عملکرد تایپ</string>
+    <string name="lab_read">خواندن</string>
+    <string name="lab_read_tagline">خواندن و درک مطلب</string>
+    <string name="lab_brain">ذهن</string>
+    <string name="lab_brain_tagline">کارکردهای شناختی مشخص</string>
+
+    <!-- Common actions -->
+    <string name="action_start">شروع</string>
+    <string name="action_resume">ادامه</string>
+    <string name="action_pause">توقف موقت</string>
+    <string name="action_stop">پایان</string>
+    <string name="action_restart">از نو</string>
+    <string name="action_cancel">انصراف</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_close">بستن</string>
+    <string name="action_retry">تلاش دوباره</string>
+    <string name="action_done">تمام</string>
+    <string name="action_next">بعدی</string>
+    <string name="action_back">بازگشت</string>
+    <string name="action_save">ذخیره</string>
+    <string name="action_export">برون‌بری</string>
+    <string name="action_import">درون‌ریزی</string>
+
+    <!-- Session flow -->
+    <string name="session_instructions">راهنما</string>
+    <string name="session_get_ready">آماده شوید</string>
+    <string name="session_trial_progress">تلاش %1$d از %2$d</string>
+    <string name="session_paused">متوقف شده</string>
+    <string name="session_paused_body">زمان‌سنج ایستاده است. در حالت توقف، سنجش ادامه پیدا نمی‌کند.</string>
+    <string name="session_stop_title">جلسه پایان یابد؟</string>
+    <string name="session_stop_body">جلسه به‌صورت ناقص ذخیره می‌شود. تلاش‌های کامل‌شده در تاریخچه می‌مانند.</string>
+    <string name="session_interrupted_title">جلسه قطع شد</string>
+    <string name="session_interrupted_body">برنامه در میانهٔ تلاش از پیش‌زمینه خارج شد. هدف همان تلاش را کنار می‌گذارد و تلاش‌های معتبر را نگه می‌دارد.</string>
+    <string name="session_incomplete_badge">ناقص</string>
+
+    <!-- Results -->
+    <string name="results_title">نتیجه</string>
+    <string name="results_accuracy">دقت</string>
+    <string name="results_median_rt">میانهٔ زمان پاسخ</string>
+    <string name="results_valid_trials">تلاش‌های معتبر</string>
+    <string name="results_dropped_trials">تلاش‌های کنارگذاشته</string>
+    <string name="results_duration">مدت</string>
+    <string name="results_difficulty">سطح دشواری</string>
+    <string name="results_evidence_level">سطح شواهد</string>
+    <string name="results_interpretation">این نتیجه را چگونه بخوانیم</string>
+    <string name="results_new_record">رکورد شخصی تازه</string>
+    <string name="results_compare_title">مقایسه با جلسهٔ پیشین</string>
+    <string name="results_no_comparison">این نخستین جلسهٔ شما در این تمرین است. هنوز چیزی برای مقایسه نیست.</string>
+    <string name="results_scientific_note">این نتیجه عملکرد شما در همین تکلیف را توصیف می‌کند. تشخیص پزشکی و سنجش هوش عمومی نیست.</string>
+    <string name="results_units_ms">%1$s میلی‌ثانیه</string>
+    <string name="results_units_percent">%1$s%%</string>
+    <string name="results_units_count">%1$s</string>
+
+    <!-- Typing -->
+    <string name="type_wpm">واژه در دقیقه</string>
+    <string name="type_cpm">نویسه در دقیقه</string>
+    <string name="type_raw_wpm">واژه در دقیقهٔ خام</string>
+    <string name="type_accuracy">دقت نویسه</string>
+    <string name="type_correct_chars">نویسه‌های درست</string>
+    <string name="type_incorrect_chars">نویسه‌های نادرست</string>
+    <string name="type_corrected_errors">خطاهای اصلاح‌شده</string>
+    <string name="type_uncorrected_errors">خطاهای اصلاح‌نشده</string>
+    <string name="type_rhythm_consistency">یکدستی آهنگ</string>
+    <string name="type_keyboard_setup">تنظیم صفحه‌کلید</string>
+    <string name="type_keyboard_hint">پیش از شروع، یک صفحه‌کلید سیستمی برای زبان انتخاب‌شده فعال کنید. هدف محتوای برنامه‌های دیگر را نمی‌خواند.</string>
+
+    <!-- Reading -->
+    <string name="read_speed">سرعت خواندن</string>
+    <string name="read_comprehension">درک مطلب</string>
+    <string name="read_recall">بازخوانی</string>
+    <string name="read_wpm">واژه در دقیقه</string>
+    <string name="read_speed_comprehension_note">سرعت بیشتر تنها زمانی سودمند است که درک مطلب کاهش نیابد. هدف سرعت تنها را پیشرفت نمی‌شناسد.</string>
+    <string name="read_rsvp_title">نمایش تک‌واژه‌ای</string>
+
+    <!-- Assessment -->
+    <string name="assessment_title">سنجش</string>
+    <string name="assessment_baseline">سنجش پایه</string>
+    <string name="assessment_independent">سنجش مستقل</string>
+    <string name="assessment_retention">بررسی ماندگاری</string>
+    <string name="assessment_baseline_done">سنجش پایه ثبت شد</string>
+    <string name="assessment_baseline_absent">سنجش پایه ثبت نشده</string>
+    <string name="assessment_alternate_set_note">هدف از مجموعهٔ محرک جایگزین استفاده می‌کند تا اثر تمرین کاهش یابد. تکرار یک مجموعه می‌تواند نتیجه را متورم کند.</string>
+
+    <!-- Adaptive engine -->
+    <string name="adapt_title">سطح تمرین</string>
+    <string name="adapt_explain">چرا این سطح؟</string>
+    <string name="adapt_accept">پذیرش پیشنهاد</string>
+    <string name="adapt_override">انتخاب سطح دیگر</string>
+    <string name="adapt_rejected">پیشنهاد را رد کردید. سطح تغییر نمی‌کند.</string>
+    <string name="adapt_no_change">بدون تغییر. شواهد هنوز کافی نیست.</string>
+
+    <!-- Analytics -->
+    <string name="analytics_title">مرکز عملکرد</string>
+    <string name="analytics_range_7d">۷ روز</string>
+    <string name="analytics_range_30d">۳۰ روز</string>
+    <string name="analytics_range_90d">۹۰ روز</string>
+    <string name="analytics_insufficient_title">داده کافی نیست</string>
+    <string name="analytics_insufficient_body">برای رسم خط روند، هدف دست‌کم %1$d جلسه از یک تمرین را لازم دارد. جلسه‌های بیشتری کامل کنید.</string>
+    <string name="analytics_streak">روزهای تمرین</string>
+    <string name="analytics_total_minutes">دقیقهٔ کل</string>
+    <string name="analytics_sessions">جلسه‌ها</string>
+
+    <!-- Profile and achievements -->
+    <string name="profile_title">نمایه</string>
+    <string name="profile_records">رکوردهای شخصی</string>
+    <string name="profile_achievements">دستاوردها</string>
+    <string name="profile_no_records">هنوز رکوردی ثبت نشده.</string>
+    <string name="achievement_locked">قفل</string>
+    <string name="achievement_unlocked_on">در %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">تنظیمات</string>
+    <string name="settings_appearance">ظاهر</string>
+    <string name="settings_language">زبان</string>
+    <string name="settings_motion">حرکت</string>
+    <string name="settings_motion_reduce">کاهش حرکت</string>
+    <string name="settings_motion_system">پیروی از تنظیم سیستم</string>
+    <string name="settings_quality">کیفیت گرافیک</string>
+    <string name="settings_quality_high">بالا</string>
+    <string name="settings_quality_balanced">متعادل</string>
+    <string name="settings_quality_performance">عملکرد</string>
+    <string name="settings_sound">صدا</string>
+    <string name="settings_sound_music">موسیقی</string>
+    <string name="settings_sound_effects">جلوه‌های صوتی</string>
+    <string name="settings_data">داده</string>
+    <string name="settings_backup">پشتیبان رمزگذاری‌شده</string>
+    <string name="settings_restore">بازیابی از فایل</string>
+    <string name="settings_reset">پاک کردن همهٔ داده‌ها</string>
+    <string name="settings_reset_title">همهٔ داده‌ها حذف شود؟</string>
+    <string name="settings_reset_body">این کار همهٔ جلسه‌ها، نتیجه‌ها و تنظیمات این دستگاه را حذف می‌کند. بازگشت ممکن نیست.</string>
+    <string name="settings_about">درباره</string>
+    <string name="settings_version">نسخهٔ %1$s</string>
+    <string name="settings_science_library">کتابخانهٔ علمی</string>
+
+    <!-- Backup and restore -->
+    <string name="backup_title">پشتیبان رمزگذاری‌شده</string>
+    <string name="backup_passphrase">گذرواژه</string>
+    <string name="backup_passphrase_hint">دست‌کم ۱۲ نویسه بگذارید. هدف گذرواژهٔ فراموش‌شده را بازیابی نمی‌کند.</string>
+    <string name="backup_create">ساخت پشتیبان</string>
+    <string name="backup_success">پشتیبان نوشته شد</string>
+    <string name="backup_failed">ساخت پشتیبان ناموفق بود</string>
+    <string name="restore_title">پیش‌نمایش بازیابی</string>
+    <string name="restore_summary">%1$d جلسه، %2$d تلاش، ساخته‌شده در %3$s</string>
+    <string name="restore_confirm">بازیابی این پشتیبان</string>
+    <string name="restore_warning">بازیابی، پشتیبان را با داده‌های کنونی ادغام می‌کند. برای جلوگیری از تکرار، نشانه‌ها بررسی می‌شوند. اگر بازیابی شکست بخورد، داده‌های کنونی دست‌نخورده می‌مانند.</string>
+    <string name="restore_bad_file">این فایل پشتیبان معتبر هدف نیست، یا گذرواژه نادرست است.</string>
+    <string name="restore_version_newer">این پشتیبان با نسخهٔ تازه‌تری از هدف ساخته شده است.</string>
+    <string name="restore_success">بازیابی انجام شد</string>
+    <string name="restore_failed_intact">بازیابی ناموفق بود. داده‌های کنونی شما تغییر نکرد.</string>
+
+    <!-- Errors and states -->
+    <string name="state_loading">در حال بارگذاری</string>
+    <string name="state_error_title">خطایی رخ داد</string>
+    <string name="state_error_body">هدف نتوانست عملیات را کامل کند.</string>
+    <string name="error_storage_full">فضای ذخیره‌سازی کافی نیست.</string>
+    <string name="error_permission">هدف برای خواندن فایل انتخاب‌شده به اجازه نیاز دارد.</string>
+
+    <!-- Science library -->
+    <string name="science_title">کتابخانهٔ علمی</string>
+    <string name="science_evidence_level">سطح شواهد</string>
+    <string name="science_limitations">محدودیت‌ها</string>
+    <string name="science_reference_count">%1$d منبع</string>
+    <string name="science_disclaimer">هدف عملکرد تکلیف را گزارش می‌کند. هیچ بیماری را درمان، تشخیص یا پیشگیری نمی‌کند.</string>
+
+    <!-- Accessibility -->
+    <string name="a11y_back">بازگشت</string>
+    <string name="a11y_settings">گشودن تنظیمات</string>
+    <string name="a11y_lab_card">آزمایشگاه %1$s. %2$s</string>
+    <string name="a11y_progress">%1$d درصد کامل شده</string>
+</resources>

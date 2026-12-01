@@ -1,0 +1,94 @@
+{
+  "schema": "hadaf.reading/1",
+  "licenseNote": "Every text below was written for HADAF and is released with the application. No third-party text is redistributed.",
+  "items": [
+    {
+      "id": "read-en-light-01",
+      "language": "en",
+      "titleEn": "The Shape of a Shadow",
+      "titleFa": "شکل سایه",
+      "bodyEn": "A shadow is not an object. It is a place where a solid body blocks light. Because the light source is wider than a point, a shadow has two parts. The dark centre is called the umbra, and the soft edge is called the penumbra. The width of the penumbra depends on the size of the source. A small lamp gives a sharp edge. A large window gives a shadow so soft that you can hardly find where it ends. This is why photographers walk toward a window when they want a gentle portrait, and toward a bare bulb when they want a hard one.",
+      "bodyFa": "سایه یک جسم نیست. سایه جایی است که جسمی صلب جلوی نور را می‌گیرد. چون چشمهٔ نور از یک نقطه پهن‌تر است، هر سایه دو بخش دارد. مرکز تیره را سایهٔ کامل و لبهٔ نرم را نیم‌سایه می‌نامند. پهنای نیم‌سایه به اندازهٔ چشمهٔ نور بستگی دارد. چراغ کوچک لبهٔ تیز می‌سازد. پنجرهٔ بزرگ سایه‌ای چنان نرم می‌سازد که پایانش را به‌سختی می‌توان یافت. به همین دلیل عکاس برای چهرهٔ نرم به‌سوی پنجره می‌رود و برای چهرهٔ سخت به‌سوی لامپ بی‌حباب.",
+      "difficulty": 2,
+      "sourceEn": "Original text written for HADAF.",
+      "sourceFa": "متن اصلی، نوشته‌شده برای هدف.",
+      "keyPoints": [
+        {"id": "kp1", "ideaEn": "A shadow is an absence of light, not an object.", "ideaFa": "سایه نبود نور است، نه یک جسم.", "keywords": ["absence of light", "blocks light", "not an object", "نبود نور", "جلو نور", "جسم نیست"]},
+        {"id": "kp2", "ideaEn": "A shadow has an umbra and a penumbra.", "ideaFa": "سایه سایهٔ کامل و نیم‌سایه دارد.", "keywords": ["umbra", "penumbra", "سایه کامل", "نیم‌سایه"]},
+        {"id": "kp3", "ideaEn": "The size of the light source controls how soft the edge is.", "ideaFa": "اندازهٔ چشمهٔ نور نرمی لبه را تعیین می‌کند.", "keywords": ["size of the source", "soft edge", "اندازه چشمه", "لبه نرم"]}
+      ],
+      "questions": [
+        {"promptEn": "What is a shadow?", "promptFa": "سایه چیست؟", "optionsEn": ["A place where a body blocks light", "A thin layer of dust", "A second object behind the first", "A colour that surfaces lose"], "optionsFa": ["جایی که جسمی جلوی نور را می‌گیرد", "لایهٔ نازکی از گرد", "جسم دومی پشت جسم اول", "رنگی که سطح‌ها از دست می‌دهند"], "correctIndex": 0, "explanationEn": "The text defines a shadow as a place where a solid body blocks light.", "explanationFa": "متن سایه را جایی می‌داند که جسم صلب جلوی نور را می‌گیرد."},
+        {"promptEn": "Which light source gives the sharper shadow edge?", "promptFa": "کدام چشمهٔ نور لبهٔ تیزتری می‌سازد؟", "optionsEn": ["A large window", "A small lamp", "A white wall", "A mirror"], "optionsFa": ["پنجرهٔ بزرگ", "چراغ کوچک", "دیوار سفید", "آینه"], "correctIndex": 1, "explanationEn": "The text says a small lamp gives a sharp edge.", "explanationFa": "متن می‌گوید چراغ کوچک لبهٔ تیز می‌سازد."},
+        {"promptEn": "What is the soft edge of a shadow called?", "promptFa": "لبهٔ نرم سایه چه نام دارد؟", "optionsEn": ["Umbra", "Penumbra", "Aperture", "Gradient"], "optionsFa": ["سایهٔ کامل", "نیم‌سایه", "روزنه", "گرادیان"], "correctIndex": 1, "explanationEn": "The soft edge is the penumbra.", "explanationFa": "لبهٔ نرم نیم‌سایه است."},
+        {"promptEn": "Why does a photographer move toward a window for a soft portrait?", "promptFa": "چرا عکاس برای چهرهٔ نرم به‌سوی پنجره می‌رود؟", "optionsEn": ["Windows are warmer than bulbs", "A wide source makes a soft shadow edge", "Windows block ultraviolet light", "A wide source makes the subject stand still"], "optionsFa": ["پنجره از لامپ گرم‌تر است", "چشمهٔ پهن لبهٔ نرم می‌سازد", "پنجره فرابنفش را می‌گیرد", "چشمهٔ پهن سوژه را بی‌حرکت می‌کند"], "correctIndex": 1, "explanationEn": "The width of the source controls the width of the penumbra.", "explanationFa": "پهنای چشمهٔ نور پهنای نیم‌سایه را تعیین می‌کند."}
+      ]
+    },
+    {
+      "id": "read-fa-light-01",
+      "language": "fa",
+      "titleEn": "The Quiet Measurement",
+      "titleFa": "سنجش آرام",
+      "bodyEn": "A clock on a wall is not a measurement. A measurement is a comparison with a unit, and the comparison needs a rule that another person can repeat. When a rule is written down, two people can disagree about the result but not about the method. This is why a laboratory writes down the small things: how long a stimulus stays on the screen, how many trials count, and what happens when a trial is interrupted. A number without a rule is only an opinion with a decimal point.",
+      "bodyFa": "ساعتِ روی دیوار سنجش نیست. سنجش مقایسه با یکای اندازه‌گیری است و این مقایسه به قاعده‌ای نیاز دارد که شخص دیگری بتواند آن را تکرار کند. وقتی قاعده نوشته شود، دو نفر می‌توانند دربارهٔ نتیجه اختلاف داشته باشند، ولی دربارهٔ روش نه. به همین دلیل آزمایشگاه چیزهای کوچک را می‌نویسد: محرک چند وقت روی صفحه می‌ماند، چند تلاش شمرده می‌شود، و اگر تلاشی نیمه‌کاره بماند چه می‌شود. عددی که قاعده ندارد، تنها یک نظر است با یک ممیز.",
+      "difficulty": 2,
+      "sourceEn": "Original text written for HADAF.",
+      "sourceFa": "متن اصلی، نوشته‌شده برای هدف.",
+      "keyPoints": [
+        {"id": "kp1", "ideaEn": "A measurement compares a value with a unit.", "ideaFa": "سنجش یک مقدار را با یکا مقایسه می‌کند.", "keywords": ["comparison with a unit", "مقایسه با یکا", "یکای اندازه"]},
+        {"id": "kp2", "ideaEn": "A written rule lets another person repeat the method.", "ideaFa": "قاعدهٔ نوشته‌شده به دیگری امکان تکرار روش را می‌دهد.", "keywords": ["repeat", "written rule", "تکرار", "قاعده نوشته"]},
+        {"id": "kp3", "ideaEn": "Small procedural details must be recorded.", "ideaFa": "جزئیات کوچک روش باید ثبت شود.", "keywords": ["how long a stimulus", "interrupted", "چند وقت", "نیمه‌کاره"]}
+      ],
+      "questions": [
+        {"promptEn": "Why is a wall clock not a measurement?", "promptFa": "چرا ساعت دیواری سنجش نیست؟", "optionsEn": ["It is too large", "It shows time without a comparison with a unit and a rule", "It loses accuracy at night", "It cannot be read from a distance"], "optionsFa": ["بیش از اندازه بزرگ است", "زمان را بدون مقایسه با یکا و قاعده نشان می‌دهد", "شب دقتش کم می‌شود", "از دور خوانده نمی‌شود"], "correctIndex": 1, "explanationEn": "The text separates showing a value from measuring it.", "explanationFa": "متن نشان دادن مقدار را از سنجیدن جدا می‌کند."},
+        {"promptEn": "What can two people disagree about after a rule is written?", "promptFa": "پس از نوشتن قاعده، دو نفر دربارهٔ چه چیزی می‌توانند اختلاف داشته باشند؟", "optionsEn": ["The result, but not the method", "The method, but not the result", "Neither the result nor the method", "Only the units"], "optionsFa": ["نتیجه، ولی نه روش", "روش، ولی نه نتیجه", "نه نتیجه و نه روش", "فقط یکاها"], "correctIndex": 0, "explanationEn": "A written rule fixes the method, not the outcome.", "explanationFa": "قاعدهٔ نوشته‌شده روش را ثابت می‌کند، نه نتیجه را."},
+        {"promptEn": "Which detail does the text say a laboratory records?", "promptFa": "متن کدام جزئیات را ثبت‌شده در آزمایشگاه می‌داند؟", "optionsEn": ["The colour of the room", "How long a stimulus stays on the screen", "The name of the observer", "The price of the equipment"], "optionsFa": ["رنگ اتاق", "مدت ماندن محرک روی صفحه", "نام مشاهده‌گر", "قیمت دستگاه"], "correctIndex": 1, "explanationEn": "Stimulus duration is one of the three details named.", "explanationFa": "مدت محرک یکی از سه جزئیات نام‌برده است."},
+        {"promptEn": "What does the last sentence mean?", "promptFa": "جملهٔ آخر چه معنایی دارد؟", "optionsEn": ["Numbers are always wrong", "A number without a stated rule is not evidence", "Decimals should be avoided", "Opinions are more useful than numbers"], "optionsFa": ["عددها همیشه نادرست‌اند", "عددی که قاعده‌اش گفته نشده شواهد نیست", "باید از ممیز پرهیز کرد", "نظر از عدد سودمندتر است"], "correctIndex": 1, "explanationEn": "The sentence is a warning about precision without method.", "explanationFa": "این جمله هشدار دربارهٔ دقت بدون روش است."}
+      ]
+    },
+    {
+      "id": "read-en-medium-01",
+      "language": "en",
+      "titleEn": "Why Practice Feels Like Progress",
+      "titleFa": "چرا تمرین حس پیشرفت می‌دهد",
+      "bodyEn": "When a task is repeated, performance on that task improves quickly at first and then more slowly. Part of the early gain is not skill at all. It is familiarity with the exact items on the screen. If the same list of words returns, the second attempt is easier even for a person who learned nothing general. Researchers call this a practice effect, and it is the reason a good training study uses new material at the test. The distinction matters for anyone who trains: a rising score on one fixed exercise is evidence of improvement on that exercise. It is not, by itself, evidence that anything outside the exercise changed.",
+      "bodyFa": "وقتی تکلیفی تکرار می‌شود، عملکرد در همان تکلیف نخست سریع و سپس کندتر بهتر می‌شود. بخشی از این بهبود آغازین اصلاً مهارت نیست. آشنایی با همان آیتم‌های روی صفحه است. اگر همان فهرست واژه‌ها بازگردد، تلاش دوم آسان‌تر می‌شود، حتی برای کسی که چیز کلی نیاموخته است. پژوهشگران این را اثر تمرین می‌نامند و همین دلیل است که یک مطالعهٔ خوب، در مرحلهٔ آزمون از مادهٔ تازه استفاده می‌کند. این تفکیک برای هر کسی که تمرین می‌کند مهم است: بالا رفتن نمره در یک تمرین ثابت، شواهد بهبود در همان تمرین است. به‌تنهایی شواهد تغییر چیزی بیرون از تمرین نیست.",
+      "difficulty": 3,
+      "sourceEn": "Original text written for HADAF.",
+      "sourceFa": "متن اصلی، نوشته‌شده برای هدف.",
+      "keyPoints": [
+        {"id": "kp1", "ideaEn": "Early gains are partly familiarity with the exact items.", "ideaFa": "بهبود آغازین تا حدی آشنایی با همان آیتم‌ها است.", "keywords": ["familiarity", "exact items", "آشنایی", "همان آیتم"]},
+        {"id": "kp2", "ideaEn": "Good studies test with new material.", "ideaFa": "مطالعه‌های خوب با مادهٔ تازه آزمون می‌گیرند.", "keywords": ["new material", "practice effect", "ماده تازه", "اثر تمرین"]},
+        {"id": "kp3", "ideaEn": "A rising score proves improvement on that exercise only.", "ideaFa": "نمرهٔ بالارونده فقط بهبود در همان تمرین را ثابت می‌کند.", "keywords": ["on that exercise", "not by itself", "همان تمرین", "به تنهایی"]}
+      ],
+      "questions": [
+        {"promptEn": "What is the main reason for a fast early gain?", "promptFa": "دلیل اصلی بهبود سریع آغازین چیست؟", "optionsEn": ["General intelligence rises", "Familiarity with the exact items", "The screen becomes brighter", "The instructions get shorter"], "optionsFa": ["هوش عمومی بالا می‌رود", "آشنایی با همان آیتم‌ها", "صفحه روشن‌تر می‌شود", "راهنما کوتاه‌تر می‌شود"], "correctIndex": 1, "explanationEn": "The text names familiarity with the items as part of the gain.", "explanationFa": "متن آشنایی با آیتم‌ها را بخشی از بهبود می‌داند."},
+        {"promptEn": "How does a good training study limit practice effects?", "promptFa": "مطالعهٔ خوب تمرین چگونه اثر تمرین را محدود می‌کند؟", "optionsEn": ["It repeats the same test", "It uses new material at the test", "It removes the control group", "It lengthens the session"], "optionsFa": ["همان آزمون را تکرار می‌کند", "در آزمون از مادهٔ تازه استفاده می‌کند", "گروه کنترل را حذف می‌کند", "جلسه را طولانی می‌کند"], "correctIndex": 1, "explanationEn": "The text says new material is used at the test.", "explanationFa": "متن می‌گوید در آزمون مادهٔ تازه به‌کار می‌رود."},
+        {"promptEn": "What does a rising score on one fixed exercise prove?", "promptFa": "نمرهٔ بالارونده در یک تمرین ثابت چه چیزی را ثابت می‌کند؟", "optionsEn": ["Improvement outside the exercise", "Improvement on that exercise", "A change in intelligence", "Nothing at all"], "optionsFa": ["بهبود بیرون از تمرین", "بهبود در همان تمرین", "تغییر هوش", "هیچ چیز"], "correctIndex": 1, "explanationEn": "The text states this limit directly.", "explanationFa": "متن همین محدودیت را صریح بیان می‌کند."},
+        {"promptEn": "Why does the second attempt feel easier with the same word list?", "promptFa": "چرا با همان فهرست واژه‌ها تلاش دوم آسان‌تر حس می‌شود؟", "optionsEn": ["The words become shorter", "The list is recognised from the first attempt", "The timer runs slower", "The task rules change"], "optionsFa": ["واژه‌ها کوتاه‌تر می‌شوند", "فهرست از تلاش اول شناخته می‌شود", "زمان‌سنج کندتر کار می‌کند", "قاعدهٔ تکلیف عوض می‌شود"], "correctIndex": 1, "explanationEn": "Recognition of the items explains the ease.", "explanationFa": "بازشناسی آیتم‌ها این آسانی را توضیح می‌دهد."}
+      ]
+    },
+    {
+      "id": "read-fa-medium-01",
+      "language": "fa",
+      "titleEn": "The Cost of Switching",
+      "titleFa": "هزینهٔ عوض کردن",
+      "bodyEn": "When a person changes from one rule to another, the first response after the change is slower than a response under the old rule. The difference is called the switch cost. It stays even when the person knows the new rule in advance and can prepare. The cost is small in absolute terms, often a few tens of milliseconds, and it is one of the most repeatable findings in the study of attention. A task that measures it must mix repeat trials with switch trials, because a cost has meaning only when compared with the condition that has no cost.",
+      "bodyFa": "وقتی شخصی از یک قاعده به قاعدهٔ دیگر می‌رود، نخستین پاسخ پس از تغییر کندتر از پاسخ زیر قاعدهٔ پیشین است. به این تفاوت، هزینهٔ جابه‌جایی می‌گویند. این هزینه حتی وقتی شخص قاعدهٔ تازه را از پیش می‌داند و می‌تواند آماده شود، باقی می‌ماند. هزینه در مقیاس مطلق کوچک است، اغلب چند ده میلی‌ثانیه، و یکی از تکرارپذیرترین یافته‌های پژوهش توجه است. تکلیفی که آن را می‌سنجد باید تلاش‌های تکرار و تلاش‌های جابه‌جایی را با هم داشته باشد، چون هزینه تنها در مقایسه با شرایطی که هزینه ندارد معنا پیدا می‌کند.",
+      "difficulty": 3,
+      "sourceEn": "Original text written for HADAF.",
+      "sourceFa": "متن اصلی، نوشته‌شده برای هدف.",
+      "keyPoints": [
+        {"id": "kp1", "ideaEn": "The first response after a rule change is slower.", "ideaFa": "نخستین پاسخ پس از تغییر قاعده کندتر است.", "keywords": ["first response after", "slower", "نخستین پاسخ", "کندتر"]},
+        {"id": "kp2", "ideaEn": "Advance knowledge of the rule does not remove the cost.", "ideaFa": "دانستن از پیش قاعده، هزینه را حذف نمی‌کند.", "keywords": ["in advance", "prepare", "از پیش", "آماده"]},
+        {"id": "kp3", "ideaEn": "Repeat trials are needed as the comparison condition.", "ideaFa": "تلاش‌های تکرار به‌عنوان شرایط مقایسه لازم‌اند.", "keywords": ["repeat trials", "compared", "تلاش تکرار", "مقایسه"]}
+      ],
+      "questions": [
+        {"promptEn": "What is the switch cost?", "promptFa": "هزینهٔ جابه‌جایی چیست؟", "optionsEn": ["The time to read the instruction", "The extra time for the first response after a rule change", "The number of errors in a session", "The delay before a session starts"], "optionsFa": ["زمان خواندن راهنما", "زمان اضافی نخستین پاسخ پس از تغییر قاعده", "شمار خطاهای یک جلسه", "تأخیر آغاز جلسه"], "correctIndex": 1, "explanationEn": "The text defines it as the slower first response after the change.", "explanationFa": "متن آن را نخستین پاسخ کندتر پس از تغییر می‌داند."},
+        {"promptEn": "Does knowing the new rule in advance remove the cost?", "promptFa": "آگاهی از پیش از قاعدهٔ تازه هزینه را حذف می‌کند؟", "optionsEn": ["Yes, completely", "No, it stays", "Only for the first trial", "Only with practice"], "optionsFa": ["بله، کامل", "نه، باقی می‌ماند", "فقط برای تلاش اول", "فقط با تمرین"], "correctIndex": 1, "explanationEn": "Preparation reduces but does not remove the cost, according to the text.", "explanationFa": "بر پایهٔ متن، آماده‌سازی هزینه را کم می‌کند ولی حذف نمی‌کند."},
+        {"promptEn": "Why must a task mix repeat and switch trials?", "promptFa": "چرا تکلیف باید تلاش تکرار و جابه‌جایی را با هم داشته باشد؟", "optionsEn": ["To make the session longer", "Because a cost needs a comparison condition", "To hide the result from the user", "Because repeat trials are easier to score"], "optionsFa": ["تا جلسه بلندتر شود", "چون هزینه به شرایط مقایسه نیاز دارد", "تا نتیجه از کاربر پنهان بماند", "چون تلاش تکرار آسان‌تر امتیاز می‌گیرد"], "correctIndex": 1, "explanationEn": "The last sentence states the reason.", "explanationFa": "جملهٔ آخر دلیل را بیان می‌کند."},
+        {"promptEn": "How large is the cost usually?", "promptFa": "هزینه معمولاً چقدر است؟", "optionsEn": ["Several seconds", "A few tens of milliseconds", "Less than one millisecond", "Several minutes"], "optionsFa": ["چند ثانیه", "چند ده میلی‌ثانیه", "کمتر از یک میلی‌ثانیه", "چند دقیقه"], "correctIndex": 1, "explanationEn": "The text says a few tens of milliseconds.", "explanationFa": "متن می‌گوید چند ده میلی‌ثانیه."}
+      ]
+    }
+  ]
+}

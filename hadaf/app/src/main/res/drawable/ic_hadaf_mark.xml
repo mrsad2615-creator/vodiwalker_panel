@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  NEXUS CORE mark, 48dp. Vector port of design/logo/nexus-core-master.svg on a 512 grid.
+  Rings are interrupted on the vertical axis: the gap is the measurement tick of the aiming target.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+
+    <path
+        android:strokeColor="#3A2E5C"
+        android:strokeWidth="14"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M256,84 a172,172 0 0 1 121,292" />
+    <path
+        android:strokeColor="#3A2E5C"
+        android:strokeWidth="14"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M256,428 a172,172 0 0 1 -121,-292" />
+
+    <path
+        android:strokeColor="#7546F5"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M256,140 a116,116 0 0 1 95,183" />
+    <path
+        android:strokeColor="#7546F5"
+        android:strokeWidth="16"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M256,372 a116,116 0 0 1 -95,-183" />
+
+    <path
+        android:strokeColor="#B99AFF"
+        android:strokeWidth="10"
+        android:fillColor="#00000000"
+        android:pathData="M318,256 a62,62 0 1 1 -124,0 a62,62 0 1 1 124,0" />
+
+    <path
+        android:fillColor="#D8B66E"
+        android:pathData="M256,186 C266,226 286,246 326,256 C286,266 266,286 256,326 C246,286 226,266 186,256 C226,246 246,226 256,186 Z" />
+    <path
+        android:fillColor="#F1E8D6"
+        android:pathData="M272,256 a16,16 0 1 1 -32,0 a16,16 0 1 1 32,0" />
+</vector>

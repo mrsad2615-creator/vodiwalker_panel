@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NEXUS CORE monochrome mark. One colour only, for themed icons and print. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <g fill="none" stroke="#000000" stroke-linecap="round">
+    <g stroke-width="18">
+      <path d="M256 84 a172 172 0 0 1 121 292"/>
+      <path d="M256 428 a172 172 0 0 1 -121 -292"/>
+    </g>
+    <g stroke-width="22">
+      <path d="M256 140 a116 116 0 0 1 95 183"/>
+      <path d="M256 372 a116 116 0 0 1 -95 -183"/>
+    </g>
+    <circle cx="256" cy="256" r="62" stroke-width="12"/>
+  </g>
+  <path d="M256 186 C266 226 286 246 326 256 C286 266 266 286 256 326 C246 286 226 266 186 256 C226 246 246 226 256 186 Z"
+        fill="#000000"/>
+</svg>

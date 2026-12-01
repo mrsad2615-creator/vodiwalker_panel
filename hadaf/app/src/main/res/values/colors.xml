@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HADAF core palette. Single source of truth for XML; Compose mirrors these in ui/theme/Color.kt. -->
+<resources>
+    <color name="obsidian_black">#090911</color>
+    <color name="deep_violet">#171326</color>
+    <color name="electric_violet">#7546F5</color>
+    <color name="soft_lavender">#B99AFF</color>
+    <color name="champagne_gold">#D8B66E</color>
+    <color name="warm_ivory">#F1E8D6</color>
+    <color name="graphite">#23202E</color>
+    <color name="ice_blue">#8FD8F5</color>
+    <color name="splash_background">#090911</color>
+</resources>

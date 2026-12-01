@@ -251,3 +251,17 @@ in this work. Existing files and untracked user data were not removed.
   its old diagnostic omitted the reason and the log download returned EOF.
   Diagnostic context is improved before the next build; no APK from that failed
   run is available. Web suite at this point: 475 tests passed.
+
+## Permission infrastructure review
+
+- Fixed `can()` returning allowed for a protected automated operation despite
+  saying confirmation was required. A live grant now still requires explicit
+  confirmation for level 3. Invalid expiry/use data fail closed.
+- Revocation and use counting now use IndexedDB transactions; concurrent calls
+  cannot both consume the last use. Tests cover parallel consumption, malformed
+  records, user confirmation, and existing undo behavior.
+- These are primitives, not a finished automation system. Checking, consuming a
+  grant and changing an arbitrary entity are not yet one atomic operation; do
+  not use this as proof that all future automated writes are authorized safely.
+- Android model-free run 46759455317 passed at `0e929e7`; the model-bearing run
+  for the same revision is still pending at the time of this entry.

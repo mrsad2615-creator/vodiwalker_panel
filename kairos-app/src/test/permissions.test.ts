@@ -96,6 +96,31 @@ describe('can()', () => {
 });
 
 describe('grant lifecycle', () => {
+  it('never permits protected automation without explicit confirmation, even with a grant', async () => {
+    await grantPermission({ action: 'data.clear' });
+    const pending = await can({ action: 'data.clear', source: 'automation' });
+    expect(pending).toMatchObject({ allowed: false, requiresConfirmation: true, reason: 'needs-confirmation' });
+    const confirmed = await can({ action: 'data.clear', source: 'automation', confirmed: true });
+    expect(confirmed).toMatchObject({ allowed: true, requiresConfirmation: false });
+  });
+
+  it('does not spend a single-use grant twice under concurrency', async () => {
+    const grant = await grantPermission({ action: 'task.status', maxUses: 1 });
+    const results = await Promise.all([consumeGrant(grant.id), consumeGrant(grant.id)]);
+    expect(results.filter(Boolean)).toHaveLength(1);
+    expect((await db.permissionGrants.get(grant.id))?.uses).toBe(1);
+  });
+
+  it('fails closed for malformed legacy expiry or usage counters', async () => {
+    const grant = await grantPermission({ action: 'task.status', maxUses: 1 });
+    expect(await consumeGrant(grant.id, new Date('invalid'))).toBeNull();
+    await db.permissionGrants.update(grant.id, { expiresAt: 'invalid' });
+    expect((await can({ action: 'task.status', source: 'automation' })).allowed).toBe(false);
+    await db.permissionGrants.update(grant.id, { expiresAt: null, uses: -1 });
+    expect(await consumeGrant(grant.id)).toBeNull();
+    await expect(grantPermission({ action: 'task.status', maxUses: 0 })).rejects.toThrow('invalid-permission-grant');
+  });
+
   it('expires on its own', async () => {
     const now = new Date('2025-06-20T10:00:00.000Z');
     await grantPermission({

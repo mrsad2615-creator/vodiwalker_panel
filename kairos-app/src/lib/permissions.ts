@@ -120,10 +120,13 @@ export interface PermissionRequest {
 
 function isLive(grant: PermissionGrant, now: Date): { live: boolean; reason: PermissionDecision['reason'] } {
   if (grant.revokedAt) return { live: false, reason: 'revoked' };
-  if (grant.expiresAt && new Date(grant.expiresAt).getTime() <= now.getTime()) {
-    return { live: false, reason: 'expired' };
+  if (!Number.isFinite(now.getTime())) return { live: false, reason: 'expired' };
+  if (grant.expiresAt) {
+    const expiry = new Date(grant.expiresAt).getTime();
+    if (!Number.isFinite(expiry) || expiry <= now.getTime()) return { live: false, reason: 'expired' };
   }
-  if (grant.maxUses !== null && grant.uses >= grant.maxUses) {
+  if (!Number.isInteger(grant.uses) || grant.uses < 0 ||
+      (grant.maxUses !== null && (!Number.isInteger(grant.maxUses) || grant.maxUses < 1 || grant.uses >= grant.maxUses))) {
     return { live: false, reason: 'exhausted' };
   }
   return { live: true, reason: 'granted' };
@@ -196,13 +199,10 @@ export async function can(request: PermissionRequest): Promise<PermissionDecisio
     return { allowed: false, level, requiresConfirmation: true, reason: state.reason };
   }
 
-  return {
-    allowed: true,
-    level,
-    requiresConfirmation: level === 3 && request.confirmed !== true,
-    reason: 'granted',
-    grantId: grant.id,
-  };
+  if (level === 3 && request.confirmed !== true) {
+    return { allowed: false, level, requiresConfirmation: true, reason: 'needs-confirmation', grantId: grant.id };
+  }
+  return { allowed: true, level, requiresConfirmation: false, reason: 'granted', grantId: grant.id };
 }
 
 export async function grantPermission(input: {
@@ -214,6 +214,11 @@ export async function grantPermission(input: {
   now?: Date;
 }): Promise<PermissionGrant> {
   const now = input.now ?? new Date();
+  if (!Number.isFinite(now.getTime()) ||
+      (input.expiresAt != null && !Number.isFinite(new Date(input.expiresAt).getTime())) ||
+      (input.maxUses != null && (!Number.isInteger(input.maxUses) || input.maxUses < 1))) {
+    throw new Error('invalid-permission-grant');
+  }
   const grant: PermissionGrant = {
     id: createId('per'),
     action: input.action,
@@ -230,23 +235,22 @@ export async function grantPermission(input: {
 }
 
 export async function revokePermission(id: string, now: Date = new Date()): Promise<void> {
-  const grant = await db.permissionGrants.get(id);
-  if (!grant || grant.revokedAt) return;
-  await db.permissionGrants.put({ ...grant, revokedAt: now.toISOString() });
+  await db.transaction('rw', db.permissionGrants, async () => {
+    const grant = await db.permissionGrants.get(id);
+    if (!grant || grant.revokedAt) return;
+    await db.permissionGrants.put({ ...grant, revokedAt: now.toISOString() });
+  });
 }
 
-/** Counts one use; the grant retires itself when the budget runs out. */
+/** Atomically count a use; parallel callers cannot spend the same last use. */
 export async function consumeGrant(id: string, now: Date = new Date()): Promise<PermissionGrant | null> {
-  const grant = await db.permissionGrants.get(id);
-  if (!grant) return null;
-  const state = isLive(grant, now);
-  if (!state.live) return null;
-
-  // The use counter is the whole story: `maxUses` makes the next lookup return
-  // "exhausted" without mutating `revokedAt`, so revocation stays a human act.
-  const next: PermissionGrant = { ...grant, uses: grant.uses + 1 };
-  await db.permissionGrants.put(next);
-  return next;
+  return db.transaction('rw', db.permissionGrants, async () => {
+    const grant = await db.permissionGrants.get(id);
+    if (!grant || !isLive(grant, now).live) return null;
+    const next: PermissionGrant = { ...grant, uses: grant.uses + 1 };
+    await db.permissionGrants.put(next);
+    return next;
+  });
 }
 
 export async function listGrants(onlyLive = true, now: Date = new Date()): Promise<PermissionGrant[]> {

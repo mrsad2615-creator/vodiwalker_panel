@@ -9,6 +9,8 @@ on:
       - 'kairos-app/android/app/src/main/java/app/kairos/productivity/KairosLocalModelPlugin.java'
       - 'kairos-app/src/lib/localModel/**'
       - 'kairos-app/src/components/assistant/LocalModelChat.tsx'
+      - 'kairos-app/src/features/focus/**'
+      - 'kairos-app/android/app/build.gradle'
 permissions:
   contents: read
 jobs:
@@ -103,3 +105,36 @@ jobs:
           path: kairos-app/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
           compression-level: 0
+      # This is a public, temporary third-party download for the requested preview,
+      # not a production release. Never upload user data or log the guest token.
+      - name: Publish temporary preview download
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=kairos-app/android/app/build/outputs/apk/release/app-release.apk
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          bytes=$(stat -c%s "$apk")
+          shortsha=${GITHUB_SHA:0:7}
+          curl -fsS --max-time 900 \
+            -F "file=@${apk};filename=KAIROS-${shortsha}-focus-preview.apk" \
+            https://upload.gofile.io/uploadfile -o "$RUNNER_TEMP/gofile.json"
+          python3 - "$RUNNER_TEMP/gofile.json" "$apk" "$bytes" <<'PYCODE'
+          import hashlib, json, pathlib, sys, urllib.parse
+          data = json.load(open(sys.argv[1]))
+          assert data.get('status') == 'ok'
+          item = data['data']
+          url = item['downloadPage']
+          parsed = urllib.parse.urlparse(url)
+          assert parsed.scheme == 'https' and parsed.hostname == 'gofile.io' and parsed.path.startswith('/d/')
+          assert int(item['size']) == int(sys.argv[3])
+          digest = hashlib.md5()
+          with open(sys.argv[2], 'rb') as stream:
+              for chunk in iter(lambda: stream.read(1024*1024), b''): digest.update(chunk)
+          assert digest.hexdigest() == item['md5'].lower()
+          pathlib.Path('/tmp/kairos-preview-url').write_text(url)
+          PYCODE
+          url=$(cat /tmp/kairos-preview-url)
+          curl -fLsS --max-time 60 "$url" -o /dev/null
+          echo "::notice title=Preview download page::$url"
+          echo "::notice title=APK SHA-256::$sha"
+          echo "::notice title=APK size bytes::$bytes"

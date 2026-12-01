@@ -148,3 +148,20 @@ in this work. Existing files and untracked user data were not removed.
   access and host trust are not guaranteed; this is not a first-party release.
 - The APK still contains the previously rejected Persian model and public test
   signing key. Android device, installation/upgrade and widget tests remain open.
+
+## Focus preview checkpoint
+
+- The focus screen has a visible, live panel distinguishing saved time today from
+  unrecorded time. It can finish and save the unrecorded portion using the existing
+  transactional path; breaks are not counted as focus. It is not a new native engine.
+- While a run has progress, its linked task cannot be changed on the focus screen.
+  Completing that task uses an expected snapshot, handles failures and keeps the
+  link so the session is not silently attributed to free focus. This does not
+  solve every cross-screen/native concurrency case.
+- Preset duration edits use the existing settings/config path that handles rapid
+  mode changes and storage failures. Android versionCode is 49 and versionName is
+  3.18.1-focus-preview to distinguish this build. Install/upgrade with existing
+  data, the native service, and launcher remain untested on an actual device.
+- This is a partial product change. The previously rejected Persian model and
+  incomplete broader 32-section directive remain release blockers; no claim of
+  strongest engine, complete transformation, or final production build is made.

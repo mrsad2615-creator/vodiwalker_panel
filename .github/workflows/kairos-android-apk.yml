@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '3.18.0'
-  TAG: 'kairos-v3.18.0'
+  VERSION: '3.18.1-focus-preview'
+  TAG: 'kairos-v3.18.1-focus-preview'
 
 jobs:
   build-android-apk:

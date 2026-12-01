@@ -1,8 +1,8 @@
 import { completeFirstRun } from '@/test/helpers/firstRun';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
-import { db } from '@/lib/db';
+import { createTask, db } from '@/lib/db';
 
 /**
  * The Chrono UI as a reader meets it: four modes on a rule, the plan laid out as a
@@ -18,6 +18,8 @@ async function openFocus() {
   fireEvent.click(await screen.findByRole('button', { name: 'بخش تمرکز' }));
   await waitFor(() => expect(screen.getByText('محیط تمرکز')).toBeInTheDocument());
 }
+
+afterEach(() => vi.restoreAllMocks());
 
 describe('Chrono Core — the focus screen', () => {
   beforeEach(async () => {
@@ -37,6 +39,52 @@ describe('Chrono Core — the focus screen', () => {
         ]);
       }
     );
+  });
+
+  it('shows unrecorded time separately and saves it without inventing a session', async () => {
+    let now = 1_800_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    await openFocus();
+    const status = screen.getByRole('region', { name: 'نمای واقعی جلسه' });
+    expect(within(status).getByText('آمادهٔ شروع')).toBeInTheDocument();
+    expect(await db.focusSessions.count()).toBe(0);
+    fireEvent.click(within(screen.getByRole('region', { name: 'صحنهٔ تمرکز' })).getByRole('button', { name: 'شروع تمرکز' }));
+    await waitFor(() => expect(within(status).getByText('در حال اجرا')).toBeInTheDocument());
+    now += 75_000;
+    fireEvent.focus(window);
+    const save = await within(status).findByRole('button', { name: 'پایان جلسه و ثبت زمان باقی‌مانده' });
+    expect(await db.focusSessions.count()).toBe(0);
+    fireEvent.click(save);
+    await waitFor(async () => expect(await db.focusSessions.count()).toBe(1));
+    const [row] = await db.focusSessions.toArray();
+    expect(row.durationSeconds).toBe(75);
+    await waitFor(() => expect(within(status).getByText('آمادهٔ شروع')).toBeInTheDocument());
+    expect(within(status).queryByRole('button', { name: 'پایان جلسه و ثبت زمان باقی‌مانده' })).not.toBeInTheDocument();
+  });
+
+  it('keeps the task attached to an active session after task completion', async () => {
+    let now = 1_800_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const task = await createTask({ title: 'گزارش مهم', description: '', dueDate: null, dueTime: null, priority: 'medium', quadrant: 'q2', category: 'work', tags: [], status: 'todo', subtasks: [], recurrence: 'none', reminderEnabled: false, reminderOffsetMin: 0 });
+    await openFocus();
+    const select = screen.getByLabelText('وظیفهٔ این جلسه');
+    await within(select).findByRole('option', { name: 'گزارش مهم' });
+    fireEvent.change(select, { target: { value: task.id } });
+    await waitFor(() => expect(select).toHaveValue(task.id));
+    fireEvent.click(within(screen.getByRole('region', { name: 'صحنهٔ تمرکز' })).getByRole('button', { name: 'شروع تمرکز' }));
+    await waitFor(() => expect(select).toBeDisabled());
+    fireEvent.click(screen.getByRole('button', { name: 'تکمیل وظیفهٔ مرتبط' }));
+    await waitFor(async () => expect((await db.tasks.get(task.id))?.status).toBe('completed'));
+    await waitFor(() => expect(select).toHaveValue(task.id));
+    expect(screen.getByText(/برای جلوگیری از نسبت‌دادن نادرست زمان/)).toBeInTheDocument();
+    now += 75_000;
+    fireEvent.focus(window);
+    const status = screen.getByRole('region', { name: 'نمای واقعی جلسه' });
+    fireEvent.click(await within(status).findByRole('button', { name: 'پایان جلسه و ثبت زمان باقی‌مانده' }));
+    await waitFor(async () => expect(await db.focusSessions.count()).toBe(1));
+    const [record] = await db.focusSessions.toArray();
+    expect(record.taskId).toBe(task.id);
+    expect(record.durationSeconds).toBe(75);
   });
 
   it('puts the clock before secondary options and keeps sound controls mounted when collapsed', async () => {

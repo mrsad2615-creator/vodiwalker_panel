@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -13,7 +13,7 @@ import {
   Sliders,
   Trash2,
 } from '@/components/ui/icons';
-import { deleteFocusSession, setTaskStatus, updateSettings } from '@/lib/db';
+import { deleteFocusSession, setTaskStatus } from '@/lib/db';
 import { useFocusSessions, useTasks } from '@/lib/queries';
 import { addDays, formatJalaaliShort, getTodayKey } from '@/lib/date';
 import { formatDurationShort } from '@/lib/format';
@@ -29,7 +29,7 @@ import { requestSound } from '@/lib/audio/commands';
 import { CHRONO_MODES } from '@/lib/chrono/plan';
 import { isNativeAndroid } from '@/lib/native';
 import { chronoConfigFromSettings, modeHint, modeLabel } from '@/lib/chrono/config';
-import { phaseDurationSeconds, segmentProgress } from '@/lib/focusTimer';
+import { phaseDurationSeconds, segmentProgress, totalFocusSeconds } from '@/lib/focusTimer';
 import { hasProgress } from '@/lib/chrono/persistence';
 
 const PRESET_DURATIONS = [15, 25, 45, 60, 90] as const;
@@ -39,7 +39,6 @@ export function FocusPage() {
     settings,
     focus,
     setFocusMode,
-    setFocusDurations,
     setChronoConfig,
     seekFocusSegment,
     setAutoAdvance,
@@ -55,6 +54,8 @@ export function FocusPage() {
 
   const [showCustomConfig, setShowCustomConfig] = useState(false);
   const [cinemaMode, setCinemaMode] = useState(false);
+  const taskCompletionPending = useRef(false);
+  const [completingTask, setCompletingTask] = useState(false);
   const [confirmation, setConfirmation] = useState<{ text: string; run: () => void | Promise<void> } | null>(null);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const requestSessionChange = (text: string, run: () => void) => {
@@ -95,6 +96,10 @@ export function FocusPage() {
     [sessions, todayKey]
   );
 
+  const recordedTodayCount = sessions.filter((session) => session.dateKey === todayKey).length;
+  const unrecordedFocusSeconds = Math.max(0, totalFocusSeconds(focus, Date.now(), settings.pomodoroCyclesBeforeLong) - (focus.recordedFocusSeconds ?? 0));
+  const sessionHasProgress = hasProgress(focus);
+
   const dailyGoalMin = Math.max(15, settings.dailyFocusGoalMinutes || 120);
   const dailyGoalPercent = Math.min(100, Math.round((todayTotalMin / dailyGoalMin) * 100));
 
@@ -117,8 +122,7 @@ export function FocusPage() {
 
   const adjustFocusMinutes = (delta: number) => {
     const next = Math.max(5, Math.min(180, focus.focusMinutes + delta));
-    setFocusDurations(next, focus.shortBreakMinutes, focus.longBreakMinutes);
-    void updateSettings({ pomodoroFocusMin: next });
+    setChronoConfig({ focusMinutes: next });
   };
 
   return (
@@ -483,8 +487,7 @@ export function FocusPage() {
                   key={mins}
                   type="button"
                   onClick={() => {
-                    setFocusDurations(mins, focus.shortBreakMinutes, focus.longBreakMinutes);
-                    void updateSettings({ pomodoroFocusMin: mins });
+                    setChronoConfig({ focusMinutes: mins });
                   }}
                   aria-pressed={active}
                   className={`num-geo min-h-11 min-w-9 rounded-full px-1.5 py-1 text-xs font-semibold transition ${
@@ -595,6 +598,33 @@ export function FocusPage() {
         </details>
       </section>
 
+      <section aria-label="نمای واقعی جلسه" className="rounded-2xl border border-[var(--accent-fg)]/30 bg-[var(--surface-1)] p-4">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-bold text-[var(--text)]">وضعیت واقعی تمرکز</h2>
+            <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">فقط زمان تمرکز حساب می‌شود؛ استراحت در این عدد نیست.</p>
+          </div>
+          <span className="rounded-full bg-[var(--surface-2)] px-3 py-1 text-xs text-[var(--accent-fg)]">
+            {focus.isRunning ? 'در حال اجرا' : sessionHasProgress ? 'مکث یا آمادهٔ ادامه' : 'آمادهٔ شروع'}
+          </span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="rounded-xl bg-[var(--surface-2)] p-3">
+            <p className="text-xs text-[var(--text-2)]">ثبت‌شده در امروز</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--text)]"><Numeric value={todayTotalMin} /> دقیقه</p>
+            <p className="mt-1 text-xs text-[var(--text-2)]"><Numeric value={recordedTodayCount} /> ثبت در گزارش</p>
+          </div>
+          <div className="rounded-xl bg-[var(--surface-2)] p-3">
+            <p className="text-xs text-[var(--text-2)]">هنوز ثبت نشده</p>
+            <p className="mt-1 text-sm font-semibold text-[var(--text)]"><Numeric value={Math.floor(unrecordedFocusSeconds / 60)} /> دقیقه و <Numeric value={unrecordedFocusSeconds % 60} /> ثانیه</p>
+            <p className="mt-1 text-xs text-[var(--text-2)]">در آمار امروز نیست</p>
+          </div>
+        </div>
+        {unrecordedFocusSeconds >= 60 && (
+          <button type="button" onClick={() => void finishAndSaveFocus()} className="btn-royal mt-3 min-h-11 w-full rounded-xl px-4 text-sm font-semibold">پایان جلسه و ثبت زمان باقی‌مانده</button>
+        )}
+      </section>
+
       {/* ── LINKED TASK — one line on the rule ─────────────────────────────── */}
       <div className="flex items-center gap-3 border-y border-[var(--border)] py-2.5">
         <label htmlFor="focus-task-select" className="shrink-0 text-[10px] text-[var(--text-3)]">
@@ -603,37 +633,46 @@ export function FocusPage() {
         <select
           id="focus-task-select"
           value={focus.linkedTaskId ?? ''}
+          disabled={sessionHasProgress}
           onChange={(e) => setFocusLinkedTask(e.target.value || null)}
           className="min-w-0 flex-1 bg-transparent text-[11.5px] text-[var(--text)] outline-none"
         >
           <option value="" className="bg-[var(--surface-2)]">
             تمرکز آزاد
           </option>
+          {linkedTask && !availableTasks.some((task) => task.id === linkedTask.id) && (
+            <option value={linkedTask.id} className="bg-[var(--surface-2)]">{linkedTask.title} (تکمیل‌شده یا بایگانی)</option>
+          )}
           {availableTasks.map((t) => (
             <option key={t.id} value={t.id} className="bg-[var(--surface-2)]">
               {t.title}
             </option>
           ))}
         </select>
-        {linkedTask && (
+        {linkedTask && linkedTask.status !== 'completed' && !linkedTask.archived && (
           <button
             type="button"
+            disabled={completingTask}
             onClick={async () => {
-              await setTaskStatus(linkedTask.id, 'completed');
-              setFocusLinkedTask(null);
-              pushToast({
-                title: 'وظیفه تکمیل شد',
-                description: linkedTask.title,
-                tone: 'success',
-              });
+              if (taskCompletionPending.current) return;
+              taskCompletionPending.current = true;
+              setCompletingTask(true);
+              try {
+                const { spawnedNext } = await setTaskStatus(linkedTask.id, 'completed', { expected: linkedTask, patch: {} });
+                pushToast({ title: 'وظیفه تکمیل شد', description: spawnedNext ? 'نوبت بعدی وظیفهٔ تکراری نیز ساخته شد.' : linkedTask.title, tone: 'success' });
+              } catch {
+                pushToast({ title: 'تکمیل وظیفه ثبت نشد', description: 'وظیفه تغییر کرده یا ذخیره‌سازی در دسترس نیست؛ دوباره بررسی کنید.', tone: 'warning' });
+              } finally { taskCompletionPending.current = false; setCompletingTask(false); }
             }}
             aria-label="تکمیل وظیفهٔ مرتبط"
-            className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-[var(--accent-fg)] transition hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[var(--accent-fg)] transition hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]"
           >
             <CheckCircle2 className="h-3.5 w-3.5" />
           </button>
         )}
       </div>
+
+      {sessionHasProgress && <p className="text-xs leading-6 text-[var(--text-2)]">برای جلوگیری از نسبت‌دادن نادرست زمان، وظیفهٔ مرتبط تا پایان یا بازنشانی جلسه تغییر نمی‌کند.</p>}
 
       {/* ── THE PLAN ────────────────────────────────────────────────────────
           What the session actually is: every segment, what is done, what runs now. */}

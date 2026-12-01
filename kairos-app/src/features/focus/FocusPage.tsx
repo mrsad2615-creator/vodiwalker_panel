@@ -640,6 +640,9 @@ export function FocusPage() {
           <option value="" className="bg-[var(--surface-2)]">
             تمرکز آزاد
           </option>
+          {focus.linkedTaskId && !linkedTask && (
+            <option value={focus.linkedTaskId} className="bg-[var(--surface-2)]">وظیفهٔ حذف یا پنهان‌شده</option>
+          )}
           {linkedTask && !availableTasks.some((task) => task.id === linkedTask.id) && (
             <option value={linkedTask.id} className="bg-[var(--surface-2)]">{linkedTask.title} (تکمیل‌شده یا بایگانی)</option>
           )}

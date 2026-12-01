@@ -1,6 +1,6 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import type { FocusClockState } from '@/lib/focusTimer';
-import { currentSegment, phaseDurationSeconds } from '@/lib/focusTimer';
+import { currentSegment, phaseDurationSeconds, readClock } from '@/lib/focusTimer';
 import { CHRONO_MODES } from '@/lib/chrono/plan';
 
 /**
@@ -19,6 +19,7 @@ interface ChronoNotificationOptions {
   totalSeconds: number;
   elapsedSeconds: number;
   running: boolean;
+  segmentKind: 'focus' | 'break';
 }
 
 export interface DndStatus {
@@ -56,52 +57,59 @@ export function syncNativeFocusAlert(enabled: boolean): Promise<void> {
 }
 
 /** Human label for the shade: mode name plus the current segment. */
-export function notificationText(state: FocusClockState): ChronoNotificationOptions {
+export function notificationText(state: FocusClockState, nowMs = Date.now()): ChronoNotificationOptions {
   const mode = CHRONO_MODES.find((entry) => entry.id === state.mode);
   const segment = currentSegment(state);
   const minutes = Math.round(phaseDurationSeconds(state) / 60);
+  // A queued bridge call may execute after its captured state was rendered.
+  // Anchors give the current segment's clock without mutating session history.
+  const clock = state.isRunning && state.anchorMs !== null ? readClock(state, nowMs) : state;
   return {
     label: mode ? mode.label : 'تمرکز',
     subtitle: state.mode === 'free' ? 'بدون محدودیت زمانی' : segment
       ? `${segment.label} · ${minutes} دقیقه`
       : `${Math.max(0, Math.round(state.remainingSeconds / 60))} دقیقه`,
-    remainingSeconds: Math.max(0, Math.round(state.remainingSeconds)),
+    remainingSeconds: Math.max(0, Math.round(clock.remainingSeconds)),
     totalSeconds: Math.max(0, Math.round(phaseDurationSeconds(state))),
-    elapsedSeconds: Math.max(0, Math.round(state.elapsedSeconds)),
+    elapsedSeconds: Math.max(0, Math.round(clock.elapsedSeconds)),
     running: state.isRunning,
+    segmentKind: segment?.kind === 'break' ? 'break' : 'focus',
   };
 }
 
-export async function mirrorChronoRun(state: FocusClockState): Promise<void> {
-  if (!chronoNativeAvailable()) return;
-  try {
-    await Chrono.update(notificationText(state));
-  } catch {
-    // The service may not be running yet (first call) — start it instead.
+// Bridge promises can resolve out of order. A delayed stop must not overtake a
+// new start, and a failed call must not prevent subsequent updates.
+let mirrorQueue: Promise<void> = Promise.resolve();
+function enqueueMirror(work: () => Promise<void>): Promise<void> {
+  const next = mirrorQueue.catch(() => undefined).then(work);
+  mirrorQueue = next.catch(() => undefined);
+  return next;
+}
+
+export function mirrorChronoRun(state: FocusClockState): Promise<void> {
+  if (!chronoNativeAvailable()) return Promise.resolve();
+  return enqueueMirror(async () => {
     try {
-      await Chrono.start(notificationText(state));
+      await Chrono.update(notificationText(state));
     } catch {
-      // Notifications are optional.
+      // The service may not be running yet (first call) — start it instead.
+      try { await Chrono.start(notificationText(state)); } catch { /* optional */ }
     }
-  }
+  });
 }
 
-export async function startChronoNotification(state: FocusClockState): Promise<void> {
-  if (!chronoNativeAvailable()) return;
-  try {
-    await Chrono.start(notificationText(state));
-  } catch {
-    // ignore
-  }
+export function startChronoNotification(state: FocusClockState): Promise<void> {
+  if (!chronoNativeAvailable()) return Promise.resolve();
+  return enqueueMirror(async () => {
+    try { await Chrono.start(notificationText(state)); } catch { /* optional */ }
+  });
 }
 
-export async function stopChronoNotification(): Promise<void> {
-  if (!chronoNativeAvailable()) return;
-  try {
-    await Chrono.stop();
-  } catch {
-    // ignore
-  }
+export function stopChronoNotification(): Promise<void> {
+  if (!chronoNativeAvailable()) return Promise.resolve();
+  return enqueueMirror(async () => {
+    try { await Chrono.stop(); } catch { /* optional */ }
+  });
 }
 
 /**

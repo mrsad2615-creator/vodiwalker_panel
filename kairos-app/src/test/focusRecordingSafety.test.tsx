@@ -2,16 +2,19 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { clearActiveRun } from '@/lib/chrono/persistence';
-import { db } from '@/lib/db';
+import { createTask, db } from '@/lib/db';
 import Dexie from 'dexie';
 
-function Harness() {
+function Harness({ taskA = 'task-a', taskB = 'task-b' }: { taskA?: string; taskB?: string }) {
   const app = useApp();
   return <div>
     <div data-testid="clock">{`${app.ready}:${app.focus.mode}:${app.focus.isRunning}:${app.focus.recordedFocusSeconds ?? 0}`}</div>
     <button onClick={() => app.setChronoConfig({ blocks: 2, blockMinutes: 2, restMinutes: 1 })}>configure</button>
     <button onClick={() => app.setFocusMode('interval')}>interval</button>
     <button onClick={() => app.setAutoAdvance(true)}>auto</button>
+    <span data-testid="linked">{app.focus.linkedTaskId ?? 'none'}</span>
+    <button onClick={() => app.setFocusLinkedTask(taskA)}>link a</button>
+    <button onClick={() => app.setFocusLinkedTask(taskB)}>link b</button>
     <button onClick={app.startOrResumeFocus}>start</button>
     <button onClick={() => void app.finishAndSaveFocus()}>finish</button>
     {app.toasts.map((toast) => <p key={toast.id}>{toast.title}</p>)}
@@ -26,6 +29,26 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('focus recording safety', () => {
+  it('rejects reassignment during a session even from another caller', async () => {
+    let now = 1_800_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    const input = { title: 'first', description: '', dueDate: null, dueTime: null, priority: 'medium' as const, quadrant: 'q2' as const, category: 'work' as const, tags: [], status: 'todo' as const, subtasks: [], recurrence: 'none' as const, reminderEnabled: false, reminderOffsetMin: 0 };
+    const first = await createTask(input);
+    const second = await createTask({ ...input, title: 'second' });
+    render(<AppProvider><Harness taskA={first.id} taskB={second.id} /></AppProvider>);
+    await waitFor(() => expect(screen.getByTestId('clock')).toHaveTextContent('true:pomodoro'));
+    fireEvent.click(screen.getByText('link a'));
+    fireEvent.click(screen.getByText('start'));
+    fireEvent.click(screen.getByText('link b'));
+    expect(screen.getByTestId('linked')).toHaveTextContent(first.id);
+    now += 75_000;
+    await act(async () => { fireEvent.click(screen.getByText('finish')); });
+    await waitFor(async () => expect(await db.focusSessions.count()).toBe(1));
+    expect((await db.focusSessions.toArray())[0]).toMatchObject({ taskId: first.id, durationSeconds: 75 });
+    fireEvent.click(screen.getByText('link b'));
+    await waitFor(() => expect(screen.getByTestId('linked')).toHaveTextContent(second.id));
+  });
+
   it('keeps the recovery snapshot and retries when a completion cannot be saved', async () => {
     let now = 1_800_000_000_000;
     vi.spyOn(Date, 'now').mockImplementation(() => now);

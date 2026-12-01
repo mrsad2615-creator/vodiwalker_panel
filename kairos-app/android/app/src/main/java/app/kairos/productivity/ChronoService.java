@@ -51,6 +51,7 @@ public class ChronoService extends Service {
     public static final String EXTRA_TOTAL = "totalSeconds";
     public static final String EXTRA_ELAPSED = "elapsedSeconds";
     public static final String EXTRA_RUNNING = "running";
+    public static final String EXTRA_SEGMENT_KIND = "segmentKind";
 
     private static final String CHANNEL_ID = "kairos_chrono";
     private static final String ALERT_CHANNEL_ID = "kairos_chrono_alert";
@@ -118,7 +119,10 @@ public class ChronoService extends Service {
             sRunning = false;
             // JS releases DND according to the authoritative focus state. A
             // delayed mirror-stop must not release DND for a newer session.
-            getSharedPreferences(PREFS, MODE_PRIVATE).edit().clear().apply();
+            // Keep soundEnabled: it is a user preference, not mirror state.
+            SharedPreferences.Editor editor = getSharedPreferences(PREFS, MODE_PRIVATE).edit();
+            ChronoMirrorPreferences.clearMirror(editor::remove);
+            editor.apply();
             ChronoWidget.refresh(this);
             stopForeground(true);
             stopSelf();
@@ -145,12 +149,14 @@ public class ChronoService extends Service {
         int total = intent.getIntExtra(EXTRA_TOTAL, 0);
         int elapsed = intent.getIntExtra(EXTRA_ELAPSED, 0);
         boolean running = intent.getBooleanExtra(EXTRA_RUNNING, true);
+        String segmentKind = intent.getStringExtra(EXTRA_SEGMENT_KIND);
 
         sRunning = running;
         getSharedPreferences(PREFS, MODE_PRIVATE)
                 .edit()
                 .putString("label", label == null ? "KAIROS" : label)
                 .putString("subtitle", subtitle == null ? "" : subtitle)
+                .putString("segmentKind", "break".equals(segmentKind) ? "break" : "focus")
                 .putInt("remaining", remaining)
                 .putInt("total", total)
                 .putInt("elapsed", elapsed)
@@ -208,10 +214,11 @@ public class ChronoService extends Service {
         if (Build.VERSION.SDK_INT >= 23) flags |= PendingIntent.FLAG_IMMUTABLE;
         PendingIntent contentIntent = PendingIntent.getActivity(this, 3, open, flags);
 
+        boolean isBreak = "break".equals(getSharedPreferences(PREFS, MODE_PRIVATE).getString("segmentKind", "focus"));
         Notification notification = new NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
                 .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("زمان تمرکز تمام شد")
-                .setContentText("کایروس زنگ زد — چند لحظه نفس بکش، بعد ادامه بده.")
+                .setContentTitle(isBreak ? "زمان استراحت تمام شد" : "زمان تمرکز تمام شد")
+                .setContentText("برای بررسی و ادامهٔ جلسه، کایروس را باز کنید.")
                 .setContentIntent(contentIntent)
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)

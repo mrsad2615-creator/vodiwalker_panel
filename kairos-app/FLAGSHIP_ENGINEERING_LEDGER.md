@@ -173,3 +173,24 @@ in this work. Existing files and untracked user data were not removed.
   page rather than a one-click file URL; re-download and device install were not
   verified. The model inside remains the previously failed Persian model.
   Future third-party publication is limited to manual workflow dispatch.
+
+## Focus reliability checkpoint (3.18.2-focus-test)
+
+- Stopping the Android mirror used to clear the same preferences file as the
+  user's bell setting. Stop now removes only mirror-owned keys; it preserves the
+  sound choice. A pure-Java key-removal test runs in the Android build workflow.
+- Web-to-native mirror calls are serialized, including update-to-start fallback;
+  delayed starts compute the current clock from its anchor. Unit tests simulate
+  a delayed stop and failed update. This does not prove delivery order across
+  Android process death or solve native/WebView authority and lifecycle issues.
+- The completion alert identifies rest vs focus and does not claim a bell rang
+  when sound may be disabled. Device sound and notification tests remain open.
+- Task reassignment is blocked by the shared context during a session. Recording
+  retains the selected task ID even if its live-query row is unavailable; the UI
+  labels a missing/hidden task rather than displaying free focus. The title
+  snapshot can still be absent when the task is unavailable. Tests cover these
+  paths and saving a completed task's session.
+- Web suite: 81 files / 464 tests passed before the final additional UI case;
+  that UI case passed in targeted testing. Typecheck, build and lint passed.
+  Java/Android toolchain is not installed locally; CI/device evidence is needed.
+  No Persian model improvement or complete product transformation is claimed.

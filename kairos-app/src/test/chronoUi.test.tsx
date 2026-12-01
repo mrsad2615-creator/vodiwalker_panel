@@ -87,6 +87,18 @@ describe('Chrono Core — the focus screen', () => {
     expect(record.durationSeconds).toBe(75);
   });
 
+  it('does not display free focus when the linked task disappears mid-session', async () => {
+    const task = await createTask({ title: 'وظیفهٔ ناپدیدشده', description: '', dueDate: null, dueTime: null, priority: 'medium', quadrant: 'q2', category: 'work', tags: [], status: 'todo', subtasks: [], recurrence: 'none', reminderEnabled: false, reminderOffsetMin: 0 });
+    await openFocus();
+    const select = screen.getByLabelText('وظیفهٔ این جلسه');
+    await within(select).findByRole('option', { name: task.title });
+    fireEvent.change(select, { target: { value: task.id } });
+    fireEvent.click(within(screen.getByRole('region', { name: 'صحنهٔ تمرکز' })).getByRole('button', { name: 'شروع تمرکز' }));
+    await db.tasks.delete(task.id);
+    expect(await within(select).findByRole('option', { name: 'وظیفهٔ حذف یا پنهان‌شده' })).toHaveValue(task.id);
+    expect(select).toHaveValue(task.id);
+  });
+
   it('puts the clock before secondary options and keeps sound controls mounted when collapsed', async () => {
     await openFocus();
     const stage = screen.getByRole('region', { name: 'صحنهٔ تمرکز' });

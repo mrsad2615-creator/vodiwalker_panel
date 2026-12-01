@@ -16,6 +16,12 @@ describe('native timer mirror payload', () => {
     expect(payload.totalSeconds).toBe(0);
     expect(payload.elapsedSeconds).toBe(73);
     expect(payload.subtitle).toBe('بدون محدودیت زمانی');
+    expect(payload.segmentKind).toBe('focus');
+  });
+  it('identifies a break instead of reporting it as focus', () => {
+    const payload = notificationText({ ...base, mode: 'pomodoro', phase: 'short_break',
+      plan: [{ kind: 'break', label: 'استراحت', seconds: 300 }] });
+    expect(payload.segmentKind).toBe('break');
   });
   it('preserves countdown duration and remaining time', () => {
     const payload = notificationText({ ...base, mode: 'countdown', remainingSeconds: 30,

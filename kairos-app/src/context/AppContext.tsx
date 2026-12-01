@@ -319,7 +319,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
         durationMinutes: mins,
         durationSeconds: elapsedSeconds,
         dateKey: getTodayKey(),
-        taskId: linked?.id ?? null,
+        // A live-query result may not have loaded yet (or a task may have been
+        // deleted). Do not silently convert a linked run into free focus.
+        taskId: linkedTaskId,
         taskTitleSnapshot: linked?.title ?? null,
         completedNaturally,
         startedAt: startedAt ?? new Date(Date.now() - elapsedSeconds * 1000).toISOString(),
@@ -546,7 +548,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const setFocusLinkedTask = useCallback((taskId: string | null) => {
     if (focusCommitInFlight.current) return;
-    setFocus((prev) => ({ ...prev, linkedTaskId: taskId }));
+    // Enforce the attribution invariant here as well as in the UI: a stale
+    // screen or another caller must not reassign already accrued focus time.
+    setFocus((prev) => hasProgress(prev) ? prev : { ...prev, linkedTaskId: taskId });
   }, []);
 
   /**

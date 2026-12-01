@@ -178,6 +178,7 @@ public class ChronoPlugin extends Plugin {
         intent.putExtra(ChronoService.EXTRA_TOTAL, call.getInt("totalSeconds", 0));
         intent.putExtra(ChronoService.EXTRA_ELAPSED, call.getInt("elapsedSeconds", 0));
         intent.putExtra(ChronoService.EXTRA_RUNNING, call.getBoolean("running", true));
+        intent.putExtra(ChronoService.EXTRA_SEGMENT_KIND, call.getString("segmentKind", "focus"));
         try {
             ChronoService.push(getContext(), intent);
             call.resolve();

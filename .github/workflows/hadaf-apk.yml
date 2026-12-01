@@ -130,6 +130,7 @@ jobs:
       # A stable download URL, so the APK can be fetched without logging into the Actions run.
       - name: Publish the debug APK as a release asset
         if: success()
+        continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
           tag_name: hadaf-debug-latest
@@ -209,7 +210,11 @@ jobs:
             echo "run: ${{ github.run_id }}"
             echo "commit: ${{ github.sha }}"
             echo
-            tail -300 test.log || true
+            tail -120 test.log || true
+            echo
+            echo "==== failing test reports ===="
+            find app/build/test-results -name "*.xml" -print0 2>/dev/null \
+              | xargs -0 grep -h -A3 "<failure" 2>/dev/null | head -200 || true
           } > ../ci-last-test-failure.log
           cd ..
           git config user.name "HADAF CI"

@@ -113,7 +113,10 @@ object BackupFormat {
     ): ByteArray {
         val appVersionBytes = header.appVersion.toByteArray(StandardCharsets.UTF_8)
         require(appVersionBytes.size <= MAX_APP_VERSION_BYTES) { "the app version string is too long" }
-        val capacity = 4 + 1 + 4 + 2 + appVersionBytes.size + 8 + 8 + 4 + 4 +
+        // The checksum is always recomputed from the bytes being written. A caller cannot write a
+        // file whose header disagrees with its payload, not even by accident.
+        val checksum = MessageDigest.getInstance("SHA-256").digest(ciphertext)
+        val capacity = 4 + 1 + 4 + 2 + appVersionBytes.size + 32 + 8 + 4 + 4 +
             1 + header.salt.size + 4 + 1 + header.nonce.size + 4 + ciphertext.size
         val buffer = ByteBuffer.allocate(capacity)
         buffer.put(MAGIC)
@@ -121,7 +124,7 @@ object BackupFormat {
         buffer.putInt(header.schemaVersion)
         buffer.putShort(appVersionBytes.size.toShort())
         buffer.put(appVersionBytes)
-        buffer.put(hexToBytes(header.payloadChecksum))
+        buffer.put(checksum)
         buffer.putLong(header.createdAt)
         buffer.putInt(header.sessionCount)
         buffer.putInt(header.trialCount)

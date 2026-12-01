@@ -105,7 +105,8 @@ class MetricsTest {
 
     @Test
     fun `search slope recovers a known line`() {
-        val xs = listOf(6.0, 12.0, 20.0, 28.0, 36.0)
+        // Six points, because Regression.fit refuses to report a slope below that count.
+        val xs = listOf(6.0, 12.0, 20.0, 28.0, 36.0, 44.0)
         val ys = xs.map { 300.0 + 25.0 * it }
         val fit = Regression.fit(xs, ys)!!
         assertThat(fit.slope).isWithin(1e-6).of(25.0)

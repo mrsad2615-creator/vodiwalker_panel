@@ -76,15 +76,27 @@ class SessionEngineTest {
     }
 
     @Test
-    fun `a second response for the same stimulus is ignored`() {
+    fun `a duplicate tap becomes an excluded trial instead of a crash`() {
         val clock = ManualClock()
         val session = engine(clock = clock)
         val stimulus = session.start()
         clock.advanceMillis(400)
         session.submit(SearchResponse(stimulus.targetIndex))
-        val indexAfterFirst = session.currentTrialIndex
+
+        // The engine has already presented the next stimulus. A second tap ten milliseconds later is
+        // not an answer to it, so the trial is recorded as invalid rather than rejected, dropped, or
+        // allowed to throw. Nothing in the session is lost and nothing is silently repaired.
+        clock.advanceMillis(10)
         session.submit(SearchResponse(0))
-        assertThat(session.currentTrialIndex).isEqualTo(indexAfterFirst)
+
+        while (session.phase.name == "RUNNING") {
+            clock.advanceMillis(600)
+            session.submit(SearchResponse(null))
+        }
+        val run = session.stop()
+        assertThat(run.events[0].valid).isTrue()
+        assertThat(run.events[1].valid).isFalse()
+        assertThat(run.events[1].exclusionReason).isEqualTo(ExclusionReason.BELOW_PHYSICAL_FLOOR)
     }
 
     @Test

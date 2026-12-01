@@ -17,7 +17,9 @@ object WordCount {
      * A token of one letter is still a word: Persian has single-letter words such as «و».
      */
     fun tokens(text: String): Int {
-        val normalized = TextNormalizer.normalize(text, TextNormalizer.Mode.ContentIndex)
+        // TypingComparison keeps the zero-width non-joiner, so «می‌روم» counts as one word and not
+        // as two. Splitting on the half space would inflate every word count in Persian.
+        val normalized = TextNormalizer.normalize(text, TextNormalizer.Mode.TypingComparison)
         if (normalized.isEmpty()) return 0
         return normalized.split(' ').count { it.isNotEmpty() }
     }

@@ -104,6 +104,17 @@ object AdaptiveEngine {
 
         val bounded = { level: Int -> level.coerceIn(context.minLevel, context.maxLevel) }
 
+        // Rule 5 is evaluated first, and before the insufficient-data gate. A session that collapsed
+        // after a handful of trials carries no accuracy estimate, so the gate below would swallow it;
+        // the pattern of high exclusion plus low completion is exactly what rule 5 exists to catch.
+        val newest = relevant.firstOrNull()
+        if (newest != null &&
+            newest.exclusionRate > FATIGUE_EXCLUSION_RATE &&
+            newest.completionRatio < MIN_COMPLETION
+        ) {
+            return fatigueDecision(newest, context, bounded)
+        }
+
         if (relevant.size < 2 || relevant.any { it.validTrials < MIN_VALID_TRIALS }) {
             return hold(
                 context = context,
@@ -120,30 +131,6 @@ object AdaptiveEngine {
         val latest = relevant[0]
         val previous = relevant[1]
         val restSuggested = context.minutesToday >= REST_MINUTES || context.sessionsToday >= REST_SESSIONS
-
-        // Rule 1: fatigue. High exclusion with high error means the user needs rest, not an easier
-        // task. The level is lowered by one step so that the next session is a fair restart.
-        if (latest.exclusionRate > FATIGUE_EXCLUSION_RATE && latest.completionRatio < MIN_COMPLETION) {
-            val target = bounded(context.currentLevel - 1)
-            return AdaptationDecision(
-                exerciseId = latest.exerciseId,
-                fromLevel = context.currentLevel,
-                toLevel = target,
-                reason = AdaptationReason.LOWER_FATIGUE,
-                ruleId = "R5-fatigue",
-                evidenceSummaryEn = "The last session excluded " +
-                    "${(latest.exclusionRate * 100).toInt()} percent of its trials and completed " +
-                    "${(latest.completionRatio * 100).toInt()} percent of the plan. " +
-                    "HADAF lowers the level so the next session is a fair restart. " +
-                    "A short break is recommended.",
-                evidenceSummaryFa = "جلسهٔ آخر ${(latest.exclusionRate * 100).toInt()} درصد از " +
-                    "تلاش‌ها را کنار گذاشت و ${(latest.completionRatio * 100).toInt()} درصد از " +
-                    "برنامه را کامل کرد. هدف سطح را پایین می‌آورد تا جلسهٔ بعد شروعی منصفانه باشد. " +
-                    "یک استراحت کوتاه پیشنهاد می‌شود.",
-                confidence = DecisionConfidence.MEDIUM,
-                restSuggested = true,
-            )
-        }
 
         // Rule 2: clear struggle.
         val latestAccuracy = latest.accuracyPercent
@@ -237,6 +224,31 @@ object AdaptiveEngine {
             evidence.completionRatio >= MIN_COMPLETION &&
             evidence.validTrials >= MIN_VALID_TRIALS
     }
+
+
+    /** Builds the rule-5 decision; used by the pre-gate and by any later evaluation of the same rule. */
+    private fun fatigueDecision(
+        latest: SessionEvidence,
+        context: AdaptiveContext,
+        bounded: (Int) -> Int,
+    ): AdaptationDecision = AdaptationDecision(
+        exerciseId = latest.exerciseId,
+        fromLevel = context.currentLevel,
+        toLevel = bounded(context.currentLevel - 1),
+        reason = AdaptationReason.LOWER_FATIGUE,
+        ruleId = "R5-fatigue",
+        evidenceSummaryEn = "The last session excluded " +
+            "${(latest.exclusionRate * 100).toInt()} percent of its trials and completed " +
+            "${(latest.completionRatio * 100).toInt()} percent of the plan. " +
+            "HADAF lowers the level so the next session is a fair restart. " +
+            "A short break is recommended.",
+        evidenceSummaryFa = "جلسهٔ آخر ${(latest.exclusionRate * 100).toInt()} درصد از " +
+            "تلاش‌ها را کنار گذاشت و ${(latest.completionRatio * 100).toInt()} درصد از " +
+            "برنامه را کامل کرد. هدف سطح را پایین می‌آورد تا جلسهٔ بعد شروعی منصفانه باشد. " +
+            "یک استراحت کوتاه پیشنهاد می‌شود.",
+        confidence = DecisionConfidence.MEDIUM,
+        restSuggested = true,
+    )
 
     private fun hold(
         context: AdaptiveContext,

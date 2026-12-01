@@ -52,8 +52,32 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # The build log is captured to a file, and every compiler diagnostic is re-emitted as a GitHub
+      # annotation. That is how the errors stay visible when the full log cannot be downloaded.
       - name: Assemble the debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        run: |
+          set +e
+          gradle :app:assembleDebug --no-daemon --stacktrace --console=plain > build.log 2>&1
+          status=$?
+          echo "gradle exit status: $status"
+          tail -60 build.log
+          exit $status
+
+      - name: Report compiler diagnostics as annotations
+        if: failure()
+        run: |
+          python3 - <<'PYEOF' > diagnostics.txt
+          import re
+          lines = open("build.log", errors="replace").read().splitlines() if __import__("os").path.exists("build.log") else []
+          pattern = re.compile(r"^(e: |w: )?file:///.*|^FAILURE: |^\* What went wrong|^> .*")
+          keep = [line for line in lines if pattern.match(line)][:60]
+          for line in keep:
+              print(line[:400])
+          PYEOF
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            echo "::error::$line"
+          done < diagnostics.txt
 
       - name: List the produced artifacts
         if: always()
@@ -106,7 +130,28 @@ jobs:
           gradle-version: "8.9"
 
       - name: Run the host-JVM unit tests
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+        run: |
+          set +e
+          gradle :app:testDebugUnitTest --no-daemon --stacktrace --console=plain > test.log 2>&1
+          status=$?
+          tail -60 test.log
+          exit $status
+
+      - name: Report test and compile diagnostics as annotations
+        if: failure()
+        run: |
+          python3 - <<'PYEOF' > diagnostics.txt
+          import re, os
+          lines = open("test.log", errors="replace").read().splitlines() if os.path.exists("test.log") else []
+          pattern = re.compile(r"^(e: |w: )?file:///.*|^FAILURE: |^\* What went wrong|^> .*|.*FAILED.*")
+          keep = [line for line in lines if pattern.match(line)][:60]
+          for line in keep:
+              print(line[:400])
+          PYEOF
+          while IFS= read -r line; do
+            [ -z "$line" ] && continue
+            echo "::error::$line"
+          done < diagnostics.txt
 
       - name: Upload the test report
         if: always()

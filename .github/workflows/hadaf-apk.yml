@@ -80,6 +80,24 @@ jobs:
             echo "::error::$line"
           done < diagnostics.txt
 
+      # The full tail of the log is committed back to the branch so the failure can be read without
+      # downloading an artifact. The file lives outside hadaf/, so it does not retrigger this workflow.
+      - name: Publish the build log tail
+        if: failure()
+        run: |
+          {
+            echo "run: ${{ github.run_id }}"
+            echo "commit: ${{ github.sha }}"
+            echo
+            tail -400 build.log || true
+          } > ../ci-last-failure.log
+          cd ..
+          git config user.name "HADAF CI"
+          git config user.email "ci@hadaf.invalid"
+          git add ci-last-failure.log
+          git commit -m "ci: record the failing build log [skip ci]" || true
+          git push || true
+
       - name: List the produced artifacts
         if: always()
         run: find app/build/outputs -name "*.apk" -printf "%p %s bytes\n" || true

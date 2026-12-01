@@ -2,8 +2,8 @@ package ir.hadaf.exercise
 
 import com.google.common.truth.Truth.assertThat
 import ir.hadaf.core.time.ManualClock
+import ir.hadaf.domain.model.SessionCompletion
 import ir.hadaf.exercise.runtime.ExclusionReason
-import ir.hadaf.exercise.runtime.SessionCompletion
 import ir.hadaf.exercise.runtime.SessionEngine
 import ir.hadaf.exercise.runtime.TrialOutcome
 import ir.hadaf.labs.vision.PeripheralResponse

@@ -130,14 +130,16 @@ jobs:
       # A stable download URL, so the APK can be fetched without logging into the Actions run.
       - name: Publish the debug APK as a release asset
         if: success()
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release view hadaf-debug-latest >/dev/null 2>&1 ||             gh release create hadaf-debug-latest \
-              --title "HADAF debug APK (latest build)" \
-              --notes "Unsigned debug build produced by the HADAF APK workflow from commit ${{ github.sha }}. Debug builds are for testing only and are not distribution artifacts." \
-              --prerelease
-          gh release upload hadaf-debug-latest app/build/outputs/apk/debug/app-debug.apk --clobber
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: hadaf-debug-latest
+          name: HADAF debug APK (latest build)
+          prerelease: true
+          overwrite_files: true
+          body: |
+            Unsigned debug build produced by the HADAF APK workflow from commit ${{ github.sha }}.
+            Debug builds are for testing only and are not distribution artifacts.
+          files: hadaf/app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload the build report when the build fails
         if: failure()

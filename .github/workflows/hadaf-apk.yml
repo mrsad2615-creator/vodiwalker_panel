@@ -54,13 +54,29 @@ jobs:
 
       # The build log is captured to a file, and every compiler diagnostic is re-emitted as a GitHub
       # annotation. That is how the errors stay visible when the full log cannot be downloaded.
+      # KSP runs before the Kotlin compiler, so a Room failure hides the real type errors. Compiling
+      # the sources with KSP excluded surfaces them first, in one pass, with file and line numbers.
+      - name: Compile Kotlin sources without KSP
+        run: |
+          set +e
+          gradle :app:compileDebugKotlin -x kspDebugKotlin --no-daemon --console=plain > compile.log 2>&1
+          status=$?
+          echo "compile exit status: $status"
+          tail -80 compile.log
+          cat compile.log >> build.log
+          if [ $status -ne 0 ]; then
+            grep -E "^e: " compile.log | head -40
+            exit $status
+          fi
+
       - name: Assemble the debug APK
         run: |
           set +e
-          gradle :app:assembleDebug --no-daemon --stacktrace --console=plain > build.log 2>&1
+          gradle :app:assembleDebug --no-daemon --stacktrace --console=plain > assemble.log 2>&1
           status=$?
           echo "gradle exit status: $status"
-          tail -60 build.log
+          tail -60 assemble.log
+          cat assemble.log >> build.log
           exit $status
 
       - name: Report compiler diagnostics as annotations

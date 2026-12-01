@@ -1,3 +1,4 @@
+import { sumFocusMinutes } from '@/lib/focusDuration';
 import { useMemo, useState } from 'react';
 import {
   ArrowDownRight,
@@ -93,7 +94,7 @@ export function AnalyticsPage() {
       const dk = addDays(todayKey, i - 6);
       const tasksDone = tasks.filter((t) => t.status === 'completed' && t.completedDate === dk).length;
       const focusMin = Math.round(
-        focusSessions.filter((s) => s.dateKey === dk).reduce((acc, s) => acc + s.durationMinutes, 0)
+        sumFocusMinutes(focusSessions.filter((s) => s.dateKey === dk))
       );
       const habitsDone = habitLogs.filter((l) => l.dateKey === dk && l.status === 'completed').length;
       // Same weekday, seven days earlier: the only fair comparison in a
@@ -101,7 +102,7 @@ export function AnalyticsPage() {
       const prevKey = addDays(dk, -7);
       const prevTaskDone = tasks.filter((t) => t.status === 'completed' && t.completedDate === prevKey).length;
       const prevFocusMin = Math.round(
-        focusSessions.filter((s) => s.dateKey === prevKey).reduce((acc, s) => acc + s.durationMinutes, 0)
+        sumFocusMinutes(focusSessions.filter((s) => s.dateKey === prevKey))
       );
       return {
         dateKey: dk,

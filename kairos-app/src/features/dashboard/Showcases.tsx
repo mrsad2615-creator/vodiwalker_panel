@@ -150,7 +150,7 @@ export function FocusShowcase({
                   return (
                     <motion.span
                       key={day.dateKey}
-                      title={`${day.dateKey} · ${day.focusMinutes} دقیقه`}
+                      title={`${day.dateKey} · ${Math.round(day.focusMinutes)} دقیقه`}
                       initial={{ height: 4, opacity: 0.3 }}
                       animate={{ height: `${day.focusMinutes === 0 ? 6 : height}%`, opacity: 1 }}
                       transition={{
@@ -176,7 +176,7 @@ export function FocusShowcase({
                 <span>۷ روز گذشته · دقیقه</span>
                 {bestDay && bestDay.focusMinutes > 0 && (
                   <span className="num-geo">
-                    اوج <Numeric value={bestDay.focusMinutes} variant="geo" /> دقیقه
+                    اوج <Numeric value={Math.round(bestDay.focusMinutes)} variant="geo" /> دقیقه
                   </span>
                 )}
               </p>

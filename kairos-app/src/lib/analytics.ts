@@ -1,3 +1,4 @@
+import { focusDurationSeconds, sumFocusMinutes } from '@/lib/focusDuration';
 import type {
   FocusSession,
   Habit,
@@ -268,10 +269,10 @@ export function computeAnnualHeatmap(params: {
     }
   }
 
-  // Index focus minutes by dateKey
+  // Index exact focus seconds by dateKey
   const focusByDate = new Map<string, number>();
   for (const s of focusSessions) {
-    focusByDate.set(s.dateKey, (focusByDate.get(s.dateKey) ?? 0) + s.durationMinutes);
+    focusByDate.set(s.dateKey, (focusByDate.get(s.dateKey) ?? 0) + focusDurationSeconds(s));
   }
 
   const allKeys = getDateKeysInJalaaliYear(jalaaliYear);
@@ -305,7 +306,7 @@ export function computeAnnualHeatmap(params: {
     }
 
     const tasksCompleted = tasksDoneByDate.get(dk) ?? 0;
-    const focusMinutes = Math.round(focusByDate.get(dk) ?? 0);
+    const focusMinutes = Math.round((focusByDate.get(dk) ?? 0) / 60);
 
     let state: HeatmapCellState = 'unlogged';
     let score = 0;
@@ -469,7 +470,7 @@ function computeRawMonthMetrics(
 
   const monthSessions = focusSessions.filter((s) => keySet.has(s.dateKey));
   const totalFocusMinutes = Math.round(
-    monthSessions.reduce((acc, s) => acc + s.durationMinutes, 0)
+    sumFocusMinutes(monthSessions)
   );
 
   const activeHabits = habits.filter((h) => !h.archived);
@@ -584,7 +585,7 @@ export function computeMonthlyReview(
   });
   const focusByDate = new Map<string, number>();
   cur.monthSessions.forEach((s) => {
-    focusByDate.set(s.dateKey, (focusByDate.get(s.dateKey) ?? 0) + s.durationMinutes);
+    focusByDate.set(s.dateKey, (focusByDate.get(s.dateKey) ?? 0) + focusDurationSeconds(s));
   });
 
   const dailyCurve: MonthlyReviewReport['dailyCurve'] = [];
@@ -592,7 +593,7 @@ export function computeMonthlyReview(
 
   const weekBuckets = new Map<
     number,
-    { scoreSum: number; activeDays: number; completedTasks: number; focusMinutes: number }
+    { scoreSum: number; activeDays: number; completedTasks: number; focusSeconds: number }
   >();
   const weekdayStats = Array.from({ length: 7 }, () => ({ scoreSum: 0, count: 0 }));
 
@@ -600,7 +601,7 @@ export function computeMonthlyReview(
     const day = idx + 1;
     const isFuture = dk > todayKey;
     const tasksDone = tasksDoneByDate.get(dk) ?? 0;
-    const focusMin = Math.round(focusByDate.get(dk) ?? 0);
+    const focusMin = Math.round((focusByDate.get(dk) ?? 0) / 60);
 
     let hComp = 0;
     let hPart = 0;
@@ -636,12 +637,12 @@ export function computeMonthlyReview(
         scoreSum: 0,
         activeDays: 0,
         completedTasks: 0,
-        focusMinutes: 0,
+        focusSeconds: 0,
       };
       wb.scoreSum += score;
       wb.activeDays += 1;
       wb.completedTasks += tasksDone;
-      wb.focusMinutes += focusMin;
+      wb.focusSeconds += focusByDate.get(dk) ?? 0;
       weekBuckets.set(wIdx, wb);
 
       const wd = getPersianWeekdayIndex(dk);
@@ -659,7 +660,7 @@ export function computeMonthlyReview(
         label: `هفته ${weekIndex}`,
         score: avgScore,
         completedTasks: wb.completedTasks,
-        focusMinutes: wb.focusMinutes,
+        focusMinutes: Math.round(wb.focusSeconds / 60),
       };
     }
   });
@@ -875,7 +876,7 @@ export function computeAnnualReview(
   const months: AnnualMonthSummary[] = [];
   let totalCompletedTasks = 0;
   let totalTasks = 0;
-  let totalFocusMinutes = 0;
+  let totalFocusSeconds = 0;
   let adherenceSum = 0;
   let adherenceMonths = 0;
 
@@ -883,7 +884,7 @@ export function computeAnnualReview(
     const raw = computeRawMonthMetrics(jy, jm, tasks, habits, habitLogs, focusSessions, todayKey);
     totalCompletedTasks += raw.completedTasks;
     totalTasks += raw.totalTasks;
-    totalFocusMinutes += raw.totalFocusMinutes;
+    totalFocusSeconds += raw.monthSessions.reduce((sum, session) => sum + focusDurationSeconds(session), 0);
     if (raw.habitCompletedLogs + raw.habitPartialLogs + raw.habitMissedLogs > 0) {
       adherenceSum += raw.habitAdherenceRate;
       adherenceMonths++;
@@ -925,7 +926,7 @@ export function computeAnnualReview(
     hasAnyData: activeMonths.length > 0,
     totalCompletedTasks,
     totalTasks,
-    totalFocusMinutes,
+    totalFocusMinutes: Math.round(totalFocusSeconds / 60),
     averageHabitAdherence: adherenceMonths > 0 ? Math.round(adherenceSum / adherenceMonths) : 0,
     activeDays: heatmap.activeDays,
     months,
@@ -981,9 +982,7 @@ export function computeDailyDashboardSummary(
   }
 
   const todayFocusMinutes = Math.round(
-    focusSessions
-      .filter((s) => s.dateKey === todayKey)
-      .reduce((acc, s) => acc + s.durationMinutes, 0)
+    sumFocusMinutes(focusSessions.filter((s) => s.dateKey === todayKey))
   );
   const focusGoalMinutes = settings?.dailyFocusGoalMinutes ?? 120;
 

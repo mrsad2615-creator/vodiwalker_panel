@@ -113,7 +113,12 @@ export function validateBackup(value: unknown): asserts value is KairosBackupPay
       if (name === 'habits' && (!Array.isArray(row.scheduledDays) || row.scheduledDays.some((day: unknown) => !Number.isInteger(day) || (day as number) < 0 || (day as number) > 6) ||
         !['daily', 'specific_days', 'weekly_target'].includes(row.scheduleType as string) ||
         !['boolean', 'quantitative'].includes(row.trackingMode as string) || !validOptionalTime(row.reminderTime))) throw new Error('invalid-backup');
-      if (name === 'focusSessions' && !['pomodoro', 'free', 'interval', 'countdown'].includes(row.mode as string)) throw new Error('invalid-backup');
+      if (name === 'focusSessions' && (
+        !['pomodoro', 'free', 'interval', 'countdown'].includes(row.mode as string) ||
+        (row.durationMinutes as number) < 0 ||
+        (row.durationSeconds !== undefined && row.durationSeconds !== null &&
+          (typeof row.durationSeconds !== 'number' || !Number.isFinite(row.durationSeconds) || row.durationSeconds < 0))
+      )) throw new Error('invalid-backup');
       if (name === 'habitLogs' && !['completed', 'partial', 'missed'].includes(row.status as string)) throw new Error('invalid-backup');
       if (name === 'projects' && !['active', 'paused', 'done', 'archived'].includes(row.status as string)) throw new Error('invalid-backup');
       if (name === 'projectStages' && !['stage', 'milestone'].includes(row.kind as string)) throw new Error('invalid-backup');

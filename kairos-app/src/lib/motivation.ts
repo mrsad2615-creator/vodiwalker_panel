@@ -1,4 +1,5 @@
 import { addDays } from './date';
+import { focusDurationSeconds } from './focusDuration';
 
 export type MotivationCategory = 'drive' | 'courage' | 'hope' | 'balance';
 export interface MotivationLine { id: string; category: MotivationCategory; text: string; action: string }
@@ -53,9 +54,7 @@ export function recentReflection(input: {
   const sessions = input.sessions.filter((session) => inRange(session.dateKey));
   const habitLogs = input.habitLogs.filter((log) => log.status === 'completed' && inRange(log.dateKey));
   const focusSeconds = sessions.reduce((total, session) => {
-    const seconds = Number.isFinite(session.durationSeconds) && session.durationSeconds >= 0
-      ? session.durationSeconds : Math.max(0, (session.durationMinutes || 0) * 60);
-    return total + seconds;
+    return total + focusDurationSeconds(session);
   }, 0);
   return { start, end: input.todayKey, taskCount: tasks.length, sessionCount: sessions.length, focusSeconds, habitCount: habitLogs.length };
 }

@@ -1,3 +1,4 @@
+import { focusDurationMinutes, sumFocusMinutes } from '@/lib/focusDuration';
 import { useMemo, useRef, useState } from 'react';
 import {
   Check,
@@ -89,9 +90,7 @@ export function FocusPage() {
   const todayTotalMin = useMemo(
     () =>
       Math.round(
-        sessions
-          .filter((s) => s.dateKey === todayKey)
-          .reduce((acc, s) => acc + s.durationMinutes, 0)
+        sumFocusMinutes(sessions.filter((s) => s.dateKey === todayKey))
       ),
     [sessions, todayKey]
   );
@@ -768,7 +767,7 @@ export function FocusPage() {
 
       <ComparisonChart title="تمرکز هفت روز اخیر" subtitle="دقیقه‌های جلسه‌های ثبت‌شده در هر روز؛ زمان در حال اجرا تا ثبت‌شدن محاسبه نمی‌شود." unit="دقیقه" data={Array.from({ length: 7 }, (_, index) => {
         const date = addDays(todayKey, index - 6);
-        return { label: formatJalaaliShort(date), value: Math.round(sessions.filter((session) => session.dateKey === date).reduce((total, session) => total + session.durationMinutes, 0)) };
+        return { label: formatJalaaliShort(date), value: Math.round(sumFocusMinutes(sessions.filter((session) => session.dateKey === date))) };
       })} />
 
       {/* ── SESSION LEDGER ─────────────────────────────────────────────────── */}
@@ -804,7 +803,7 @@ export function FocusPage() {
                   </p>
                 </div>
                 <Numeric
-                  value={formatDurationShort(s.durationMinutes)}
+                  value={formatDurationShort(focusDurationMinutes(s))}
                   variant="display"
                   className="shrink-0 text-[15px] font-semibold text-[var(--text)]"
                 />

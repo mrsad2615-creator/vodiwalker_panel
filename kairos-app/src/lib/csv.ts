@@ -1,4 +1,5 @@
 import type { FocusSession, Habit, HabitLog, Task } from '@/types/domain';
+import { focusDurationSeconds } from './focusDuration';
 
 /**
  * CSV, because the data is yours.
@@ -14,8 +15,16 @@ const BOM = '\uFEFF';
 
 function cell(value: unknown): string {
   const text = value === null || value === undefined ? '' : String(value);
-  if (/[",\n\r]/.test(text)) return `"${text.replace(/"/g, '""')}"`;
-  return text;
+  // Spreadsheet programs may interpret user-provided text as a formula. Prefix
+  // risky *text* only (not numeric values) and always quote the escaped field.
+  // This is a mitigation, not a universal guarantee across spreadsheet apps.
+  let i = 0;
+  while (i < text.length && (text.charCodeAt(i) <= 31 || text.charCodeAt(i) === 127 || /\s/u.test(text[i]))) i += 1;
+  const first = text.charCodeAt(0);
+  const risky = typeof value === 'string' && (first <= 31 || first === 127 || (i < text.length && '=+-@＝＋－＠'.includes(text[i]))) && text.length > 0;
+  const safe = risky ? `'${text}` : text;
+  if (risky || /[",\n\r]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
+  return safe;
 }
 
 function toCsv(rows: unknown[][]): string {
@@ -78,7 +87,7 @@ export function habitLogsToCsv(habits: Habit[], logs: HabitLog[]): string {
 }
 
 export function focusSessionsToCsv(sessions: FocusSession[]): string {
-  const rows: unknown[][] = [['date', 'mode', 'minutes', 'task_id', 'started_at']];
+  const rows: unknown[][] = [['date', 'mode', 'minutes', 'task_id', 'started_at', 'seconds']];
   for (const session of [...sessions].sort((a, b) => a.startedAt.localeCompare(b.startedAt))) {
     rows.push([
       session.dateKey,
@@ -86,6 +95,7 @@ export function focusSessionsToCsv(sessions: FocusSession[]): string {
       session.durationMinutes,
       session.taskId ?? '',
       session.startedAt,
+      focusDurationSeconds(session),
     ]);
   }
   return toCsv(rows);

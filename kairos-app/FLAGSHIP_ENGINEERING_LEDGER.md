@@ -194,3 +194,45 @@ in this work. Existing files and untracked user data were not removed.
   that UI case passed in targeted testing. Typecheck, build and lint passed.
   Java/Android toolchain is not installed locally; CI/device evidence is needed.
   No Persian model improvement or complete product transformation is claimed.
+- CI for commit `c2665f1`: Android run 46753819434 passed, including the Java
+  preference test, full web suite and model-free Android assembly. Model build
+  run 46753819444 passed the build and Linux JNI smoke; APK 375,844,222 bytes,
+  SHA-256 `1c645e1e62008b9572ac3cdb95c12a030b188a22ff8ee9031440fa49bf3ba083`.
+  No public upload was performed, and passing CI is not an Android device test.
+- Open measurement issue: several summaries sum rounded per-session minutes
+  instead of aggregating `durationSeconds` first. This can accumulate rounding
+  error and requires a consistent, backward-compatible correction across views.
+
+## Accuracy and backup/CSV review
+
+- `focusDuration.ts` prefers valid recorded seconds, falls back to legacy minutes,
+  and never rewrites stored rows. Home, calendar, focus, analytics, coaching,
+  planner, insights and motivation use the same policy. Period totals round after
+  summing; annual total no longer sums already-rounded month totals. Displayed
+  daily/monthly values can still differ by rounding from a period total. Existing
+  date attribution remains the stored `dateKey`; splitting sessions at midnight
+  was not implemented. Focus CSV keeps its existing columns and adds seconds.
+- Import rejects negative or malformed focus durations before writes; old records
+  without seconds remain valid. Full backup is still incomplete: active focus,
+  undo and event history, and some device-specific data are not restored.
+- Spreadsheet formula injection mitigation prefixes suspicious text and escapes
+  CSV fields; numeric cells are unchanged and the settings page explains the
+  text change. JSON backups are unaffected. OWASP notes there is no universal
+  mitigation and spreadsheet save/reopen can alter escaping; Excel and
+  LibreOffice have not been tested: https://owasp.org/www-community/attacks/CSV_Injection
+- Dexie transaction documentation explains why integrity-related DB reads and
+  writes must stay in the transaction, without waiting on unrelated async APIs:
+  https://dexie.org/docs/Dexie/Dexie.transaction()
+- Android documentation highlights platform and battery restrictions on foreground
+  services; a successful CI build is not evidence of reliable background operation:
+  https://developer.android.com/topic/performance/background-optimization
+- IbnSina 1.5B is a Persian-first candidate with an Apache-2.0 model card, but
+  its published Q4 file is 904 MB, well above the entire APK budget. The authors
+  explicitly warn against relying on it for advice/knowledge and show low
+  multiple-choice performance. The 360M research pilot is listed as no-GGUF and
+  available on request. Neither has been run or accepted here:
+  https://huggingface.co/ibnsina-llm/ibnsina-1.5b
+  https://github.com/ibnsina-llm/ibnsina
+- Automated web tests on this work: 83 files / 472 tests passed; build, typecheck
+  and lint passed. A subsequent added weekly/dashboard accuracy case also passed
+  in targeted testing. The next Android build uses versionCode 51 / 3.18.3-accuracy-test.

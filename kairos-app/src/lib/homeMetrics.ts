@@ -1,5 +1,6 @@
 import type { FocusSession, Habit, HabitLog, Task } from '@/types/domain';
 import { addDays } from './date';
+import { focusDurationSeconds } from './focusDuration';
 
 /**
  * Home metrics.
@@ -34,10 +35,13 @@ export function buildDailySeries(input: HomeInput, endKey: string, days = 14): D
     byDate.set(key, { dateKey: key, focusMinutes: 0, tasksDone: 0, habitsDone: 0, activity: 0 });
   }
 
+  const focusSecondsByDate = new Map<string, number>();
   for (const session of input.focusSessions) {
-    const point = byDate.get(session.dateKey);
-    if (point) point.focusMinutes += session.durationMinutes;
+    if (byDate.has(session.dateKey)) {
+      focusSecondsByDate.set(session.dateKey, (focusSecondsByDate.get(session.dateKey) ?? 0) + focusDurationSeconds(session));
+    }
   }
+  for (const [key, seconds] of focusSecondsByDate) byDate.get(key)!.focusMinutes = seconds / 60;
 
   for (const task of input.tasks) {
     if (task.status !== 'completed') continue;

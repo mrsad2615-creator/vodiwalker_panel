@@ -26,12 +26,13 @@ function session(overrides: Partial<FocusSession> & { startedAt: string; dateKey
     id: `s-${overrides.startedAt}-${Math.random().toString(36).slice(2, 7)}`,
     mode: 'pomodoro',
     durationMinutes: 45,
-    durationSeconds: 45 * 60,
     taskId: null,
     taskTitleSnapshot: null,
     completedNaturally: true,
     endedAt: overrides.startedAt,
     ...overrides,
+    // Keep the fixture internally consistent when only minutes are overridden.
+    durationSeconds: overrides.durationSeconds ?? (overrides.durationMinutes ?? 45) * 60,
   } as FocusSession;
 }
 

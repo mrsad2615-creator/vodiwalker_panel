@@ -541,6 +541,7 @@ export function SettingsPage() {
             <TableIcon className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
             <span>خروجی جدول (CSV) برای اکسل</span>
           </button>
+          <p className="col-span-2 text-xs leading-6 text-[var(--text-2)]">در CSV برای کاهش خطر فرمول، ابتدای بعضی متن‌ها علامت افزوده می‌شود. این روش در همهٔ برنامه‌های صفحه‌گسترده تضمین‌شده نیست؛ برای بازیابی داده از پشتیبان JSON استفاده کنید.</p>
           <input
             ref={fileInputRef}
             type="file"

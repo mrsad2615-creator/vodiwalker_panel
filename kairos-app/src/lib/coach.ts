@@ -1,3 +1,4 @@
+import { sumFocusMinutes } from '@/lib/focusDuration';
 import type { Goal, Habit, HabitLog, Project, ProjectStage, Task, FocusSession } from '@/types/domain';
 import { addDays, formatJalaaliShort } from './date';
 import { categoryFocusEstimates, habitsAtRisk, bestFocusWindow, stalledGoals } from './insights';
@@ -297,8 +298,8 @@ export function buildWeeklyReview(input: ManagerInput): WeeklyReview {
     inWindow(session.dateKey, prevStart, prevEnd)
   );
 
-  const focusMinutes = sessionsThisWeek.reduce((sum, s) => sum + s.durationMinutes, 0);
-  const prevFocusMinutes = sessionsLastWeek.reduce((sum, s) => sum + s.durationMinutes, 0);
+  const focusMinutes = sumFocusMinutes(sessionsThisWeek);
+  const prevFocusMinutes = sumFocusMinutes(sessionsLastWeek);
   const logsThisWeek = habitLogs.filter((log) => inWindow(log.dateKey, start, todayKey));
 
   const activeDays = new Set([
@@ -327,7 +328,7 @@ export function buildWeeklyReview(input: ManagerInput): WeeklyReview {
         : 'quiet';
 
   const lines = [
-    `تمرکز: ${fa(focusMinutes)} دقیقه در ${fa(sessionsThisWeek.length)} جلسه${
+    `تمرکز: ${fa(Math.round(focusMinutes))} دقیقه در ${fa(sessionsThisWeek.length)} جلسه${
       delta === null ? '' : ` (${delta > 0 ? '+' : ''}${fa(delta)}٪ نسبت به هفتهٔ قبل)`
     }`,
     `کارهای بسته‌شده: ${fa(doneThisWeek.length)}${

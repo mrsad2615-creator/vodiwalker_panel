@@ -64,6 +64,23 @@ describe('consistent backup snapshot', () => {
     expect(await db.tasks.get('incoming')).toBeUndefined();
   });
 
+  it('rejects malformed focus durations before merging any records and accepts old rows without seconds', async () => {
+    const backup = await exportBackup();
+    backup.focusSessions = [{ id: 'focus', mode: 'free', dateKey: '2026-01-01',
+      durationMinutes: 2, durationSeconds: -90, taskId: null, taskTitleSnapshot: null,
+      completedNaturally: false, startedAt: '2026-01-01T10:00:00Z', endedAt: '2026-01-01T10:02:00Z' }];
+    const task = await createTask({ title: 'new', description: '', dueDate: null, dueTime: null, priority: 'medium', quadrant: 'q2', category: 'work', tags: [], status: 'todo', subtasks: [], recurrence: 'none', reminderEnabled: false, reminderOffsetMin: 0 });
+    backup.tasks = [{ ...task, id: 'incoming' }];
+    await expect(importBackup(backup)).rejects.toThrow('invalid-backup');
+    expect(await db.focusSessions.count()).toBe(0);
+    expect(await db.tasks.get('incoming')).toBeUndefined();
+    const legacy = { ...backup.focusSessions[0] } as Partial<typeof backup.focusSessions[number]>;
+    delete legacy.durationSeconds;
+    backup.focusSessions = [legacy as typeof backup.focusSessions[number]];
+    await importBackup(backup);
+    expect(await db.focusSessions.get('focus')).toMatchObject({ durationMinutes: 2 });
+  });
+
   it('excludes the device AI key without modifying stored settings', async () => {
     await db.settings.update('default', { aiKey: 'secret-not-for-export' });
     const backup = await exportBackup();

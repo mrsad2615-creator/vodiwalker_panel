@@ -7,6 +7,7 @@ import type {
 } from '@/types/domain';
 import type { NavTab } from '@/types/domain';
 import { addDays, diffDays } from './date';
+import { focusDurationMinutes } from './focusDuration';
 import { isHabitScheduledOnDate } from './analytics';
 
 /**
@@ -56,8 +57,7 @@ export function sessionStartHour(session: FocusSession): number {
 }
 
 function effectiveMinutes(session: FocusSession): number {
-  if (session.durationMinutes > 0) return session.durationMinutes;
-  return session.durationSeconds / 60;
+  return focusDurationMinutes(session);
 }
 
 function usableSessions(sessions: FocusSession[]): FocusSession[] {

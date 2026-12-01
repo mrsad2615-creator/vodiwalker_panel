@@ -1,3 +1,4 @@
+import { focusDurationMinutes } from '@/lib/focusDuration';
 import type { FocusSession, Task } from '@/types/domain';
 import { addDays } from './date';
 import { categoryFocusEstimates } from './insights';
@@ -81,7 +82,7 @@ export function measureCapacity(
 
   for (const session of sessions) {
     if (session.dateKey < from || session.dateKey > options.todayKey) continue;
-    const minutes = session.durationMinutes > 0 ? session.durationMinutes : session.durationSeconds / 60;
+    const minutes = focusDurationMinutes(session);
     if (minutes < 3) continue;
     perDay.set(session.dateKey, (perDay.get(session.dateKey) ?? 0) + minutes);
   }

@@ -1,3 +1,4 @@
+import { focusDurationMinutes, sumFocusMinutes } from '@/lib/focusDuration';
 import { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
@@ -113,16 +114,14 @@ export function CalendarPage() {
   const focusMinutesByDate = useMemo(() => {
     const map = new Map<string, number>();
     for (const session of focusSessions) {
-      map.set(session.dateKey, (map.get(session.dateKey) ?? 0) + session.durationMinutes);
+      map.set(session.dateKey, (map.get(session.dateKey) ?? 0) + focusDurationMinutes(session));
     }
     return map;
   }, [focusSessions]);
 
   const selectedDateFocusMinutes = useMemo(() => {
     return Math.round(
-      focusSessions
-        .filter((s) => s.dateKey === selectedDateKey)
-        .reduce((acc, s) => acc + s.durationMinutes, 0)
+      sumFocusMinutes(focusSessions.filter((s) => s.dateKey === selectedDateKey))
     );
   }, [focusSessions, selectedDateKey]);
 

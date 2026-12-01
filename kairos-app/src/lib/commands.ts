@@ -454,10 +454,10 @@ export function runCommand(raw: string, context: CommandContext): CommandAnswer 
       const best = week.reduce((top, day) => (day.focusMinutes > top.focusMinutes ? day : top), week[0]);
       return {
         intent,
-        title: `${fa(minutes)} دقیقه تمرکز در هفت روز`,
+        title: `${fa(Math.round(minutes))} دقیقه تمرکز در هفت روز`,
         lines: [
           `${fa(activeDays)} روز از هفت روز تمرکز داشتند و ${fa(tasksDone)} کار بسته شد.`,
-          `بهترین روز: ${formatJalaaliShort(best.dateKey)} با ${fa(best.focusMinutes)} دقیقه.`,
+          `بهترین روز: ${formatJalaaliShort(best.dateKey)} با ${fa(Math.round(best.focusMinutes))} دقیقه.`,
         ],
         action: { label: 'دیدن تحلیل', tab: 'analytics' },
       };

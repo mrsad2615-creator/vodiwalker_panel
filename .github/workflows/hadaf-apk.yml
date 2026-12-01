@@ -127,6 +127,18 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # A stable download URL, so the APK can be fetched without logging into the Actions run.
+      - name: Publish the debug APK as a release asset
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view hadaf-debug-latest >/dev/null 2>&1 ||             gh release create hadaf-debug-latest \
+              --title "HADAF debug APK (latest build)" \
+              --notes "Unsigned debug build produced by the HADAF APK workflow from commit ${{ github.sha }}. Debug builds are for testing only and are not distribution artifacts." \
+              --prerelease
+          gh release upload hadaf-debug-latest app/build/outputs/apk/debug/app-debug.apk --clobber
+
       - name: Upload the build report when the build fails
         if: failure()
         uses: actions/upload-artifact@v4
@@ -187,6 +199,22 @@ jobs:
             [ -z "$line" ] && continue
             echo "::error::$line"
           done < diagnostics.txt
+
+      - name: Publish the test log tail
+        if: failure()
+        run: |
+          {
+            echo "run: ${{ github.run_id }}"
+            echo "commit: ${{ github.sha }}"
+            echo
+            tail -300 test.log || true
+          } > ../ci-last-test-failure.log
+          cd ..
+          git config user.name "HADAF CI"
+          git config user.email "ci@hadaf.invalid"
+          git add ci-last-test-failure.log
+          git commit -m "ci: record the failing test log [skip ci]" || true
+          git push || true
 
       - name: Upload the test report
         if: always()

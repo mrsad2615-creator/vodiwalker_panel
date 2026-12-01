@@ -244,3 +244,10 @@ in this work. Existing files and untracked user data were not removed.
   confirmation, clearing aborts and the UI explains why. Tests cover the DB and
   the stale-screen path. This guard cannot detect an in-memory timer before its
   first checkpoint, nor arbitrate all concurrent Android/WebView processes.
+- Android CI run 46757923064 passed for the preceding accuracy commit; model
+  build 46757922699 passed (375,844,518 bytes, SHA-256
+  `5c279c38a30845e45baf5d83e4cae433794667a3e3afd7a0be0fa3881ba3a3aa`).
+  Model run 46758804336 for the subsequent clear-data guard failed in Gradle;
+  its old diagnostic omitted the reason and the log download returned EOF.
+  Diagnostic context is improved before the next build; no APK from that failed
+  run is available. Web suite at this point: 475 tests passed.

@@ -67,13 +67,14 @@ jobs:
         if: failure()
         run: |
           python3 - <<'PYEOF' > diagnostics.txt
-          import re
-          lines = open("build.log", errors="replace").read().splitlines() if __import__("os").path.exists("build.log") else []
-          pattern = re.compile(r"^(e: |w: )?file:///.*|^FAILURE: |^\* What went wrong|^> .*")
-          keep = [line for line in lines if pattern.match(line)][:60]
-          for line in keep:
+          import os, re
+          lines = open("build.log", errors="replace").read().splitlines() if os.path.exists("build.log") else []
+          interesting = re.compile(r"^(e: |w: )?file:///|^e: |^FAILURE|^\* What went wrong|^> Task .*FAILED|^Caused by|^> .*error|error:|Unresolved reference|Cannot access|Type mismatch|None of the following")
+          keep = [line for line in lines if interesting.search(line)]
+          for line in keep[:90]:
               print(line[:400])
           PYEOF
+          wc -l diagnostics.txt
           while IFS= read -r line; do
             [ -z "$line" ] && continue
             echo "::error::$line"
@@ -141,11 +142,11 @@ jobs:
         if: failure()
         run: |
           python3 - <<'PYEOF' > diagnostics.txt
-          import re, os
+          import os, re
           lines = open("test.log", errors="replace").read().splitlines() if os.path.exists("test.log") else []
-          pattern = re.compile(r"^(e: |w: )?file:///.*|^FAILURE: |^\* What went wrong|^> .*|.*FAILED.*")
-          keep = [line for line in lines if pattern.match(line)][:60]
-          for line in keep:
+          interesting = re.compile(r"^(e: |w: )?file:///|^e: |^FAILURE|^\* What went wrong|^> Task .*FAILED|^Caused by|error:|FAILED|Unresolved reference|Type mismatch")
+          keep = [line for line in lines if interesting.search(line)]
+          for line in keep[:90]:
               print(line[:400])
           PYEOF
           while IFS= read -r line; do

@@ -47,7 +47,9 @@ read-only follow-up described above belongs to the separate command assistant.
 on synthetic data only. Its plain completion prompt and Linux CPU are not the
 Android runtime. GGUF metadata says GPT-2, English tokenizer and MIT, but that
 metadata alone does not establish the actual training, Persian quality or rights
-for redistribution. No candidate is accepted on the basis of a process exit.
+for redistribution. Run 46772834539 produced incoherent or repetitive output
+for all six prompts, including an unusable medical response, and this candidate
+was rejected under this screen. No candidate is accepted on a process exit.
 
 ## Verification still required
 

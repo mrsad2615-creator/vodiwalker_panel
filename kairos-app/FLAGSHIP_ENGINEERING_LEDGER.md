@@ -333,3 +333,17 @@ in this work. Existing files and untracked user data were not removed.
   tests plus build, typecheck and lint. The preview guard and related assistant
   tests passed in targeted checks; a new complete run is in progress. Chromium
   browser checks exercised the updated assistant at 320, 390 and 768 CSS pixels.
+- Final local web suite at `49fd774` passed: 85 files / 495 tests; build,
+  typecheck and lint passed. Android model-free CI 46772834453 passed.
+- The GPT-2 research screen 46772834539 completed all six synthetic questions
+  on Linux, but its Persian responses were incoherent, repeated prompts, failed
+  the arithmetic and data-unknown cases, and gave an unusable medical response.
+  It is rejected under this screen and has not been bundled. Raw results are in
+  `model-evaluation-domain/results-gpt2-46772834539.json`. Prompt style differs
+  from the Android bridge; no broad conclusion about all prompts is implied.
+  Duplicate legacy evaluation 46772834362 was cancelled; it would only retest
+  models already rejected. Android model-bearing run 46772834615 passed. The
+  test APK is 375,848,198 bytes, SHA-256
+  `aaae10e7f4b855b5594284e8834b1830ecd52ff12ba708b6c313d94e7f8e7d14`.
+  JNI was smoke-tested on Linux only; it still bundles the rejected Qwen model.
+  It was not tested on an Android device or published as a direct download.

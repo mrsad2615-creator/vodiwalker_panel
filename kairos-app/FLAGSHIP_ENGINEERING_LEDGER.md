@@ -265,3 +265,33 @@ in this work. Existing files and untracked user data were not removed.
   not use this as proof that all future automated writes are authorized safely.
 - Android model-free run 46759455317 passed at `0e929e7`; the model-bearing run
   for the same revision is still pending at the time of this entry.
+- Follow-up model CI 46759455650 passed (375,844,586 bytes; SHA-256
+  `819a92a9ca8d72414e510b2664b256af69329c346a82e8799da11e1a598a02d4`),
+  so the earlier failure did not reproduce; its root cause remains unknown.
+- Latest code commit `ebdfd94`: web suite 83 files / 478 tests passed, build,
+  typecheck and lint passed. Model-free Android CI 46760278128 passed. Model
+  CI 46760278352 passed (375,844,638 bytes; SHA-256
+  `7e02c512fea7627612bc60d3408def6686361806a771cc87dd397f5acfee2bfc`)
+  with Linux JNI smoke only. Neither APK was tested on a physical phone. The
+  model remains the previously rejected Persian model. No final download was
+  published or claimed.
+
+## Assistant workspace — incremental design pass
+
+- Reorganized the existing rule-based command composer, disclosed command and
+  history limitations, grouped quick commands, and made the experimental model
+  conversation discoverable in a separate expandable panel only when available.
+  The model remains separate from app data and writes; it has not improved.
+- A submitted command brings the result/preview into view without moving focus;
+  supported changes still use their existing preview/confirmation/undo paths.
+  No database schema, assistant action, or backup format changed.
+- Local suite: 83 files / 480 tests passed; typecheck, lint and build passed.
+  Existing React act warnings and the large Vite chunk warning remain.
+- Headless Chromium web checks at 320, 390 and 768 CSS pixels found no document
+  horizontal overflow and checked composer controls for at least 44 CSS pixels
+  height; quick query, history after reload, and change preview were exercised.
+  These are not Android, TalkBack, launcher, physical touch, or full-product
+  visual/accessibility tests. This pass does not establish flagship quality.
+- The previous model is rejected for Persian quality and no new model, complete
+  backup, native timer authority, verified device APK or direct download has
+  been delivered. Android versionCode 54 / 3.18.6-assistant-test is a test build.

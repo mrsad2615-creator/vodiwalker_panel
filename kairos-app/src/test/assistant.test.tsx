@@ -318,3 +318,18 @@ describe('command centre', () => {
     expect(within(sheet).getByText(/این‌ها را می‌فهمم/)).toBeInTheDocument();
   });
 });
+
+describe('assistant workspace', () => {
+  it('keeps common commands accessible and makes changes opt-in', async () => {
+    await boot();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));
+    const centre = await screen.findByRole('region', { name: 'مرکز فرمان' });
+    expect(within(centre).getByRole('button', { name: 'بپرس' })).toBeDisabled();
+    const more = within(centre).getByText('فرمان‌های بیشتر');
+    expect(more.closest('details')).not.toHaveAttribute('open');
+    fireEvent.click(more);
+    fireEvent.click(within(centre).getByRole('button', { name: 'وظیفه را تکمیل کن' }));
+    expect(within(centre).getByRole('region', { name: 'تغییر پیشنهادی دستیار' })).toHaveTextContent('قبل از ثبت');
+    expect(await db.tasks.count()).toBe(0);
+  });
+});

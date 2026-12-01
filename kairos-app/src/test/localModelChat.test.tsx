@@ -111,3 +111,15 @@ describe('local model action claim safeguards', () => {
     expect(screen.queryByText('کارهای شما را حذف کردم.')).not.toBeInTheDocument();
   });
 });
+
+it('offers a compact, clearly labeled model panel only when the model is available', async () => {
+  vi.spyOn(localModel, 'localModelAvailable').mockResolvedValue(true);
+  render(<LocalModelChat collapsible />);
+  const summary = await screen.findByText('گفت‌وگوی محلی · آزمایشی');
+  expect(summary.closest('details')).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  expect(screen.getByRole('region', { name: 'گفت‌وگوی مدل محلی' })).toBeVisible();
+  fireEvent.change(screen.getByLabelText('پرسش دربارهٔ برنامه‌ریزی، تمرکز یا عادت'), { target: { value: 'وظایف من چند تا هستند؟' } });
+  fireEvent.click(screen.getByText('پرسیدن از مدل'));
+  expect(screen.getByText(/کادر «از برنامه‌ات بپرس»/)).toBeInTheDocument();
+});

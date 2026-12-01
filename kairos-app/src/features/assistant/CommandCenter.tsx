@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Brain, Sparkles } from '@/components/ui/icons';
@@ -39,6 +39,9 @@ const CHANGE_LABELS = {
 
 export function CommandCenter() {
   const [query, setQuery] = useState('');
+  const resultRef = useRef<HTMLDivElement>(null);
+  const scrollPending = useRef(false);
+  const [responseSequence, setResponseSequence] = useState(0);
   // Read visibility and history in one snapshot. Until settings load, fail closed
   // so a hidden sample cannot flash on screen during startup.
   const historySnapshot = useLiveQuery(() => db.transaction('r', [db.assistantHistory, db.settings], async () => {
@@ -226,25 +229,65 @@ export function CommandCenter() {
     } finally { savingRef.current = false; setSaving(false); }
   };
 
+  // Submission is an explicit request to see the result; do not steal keyboard
+  // focus or scroll when the assistant is revisited without a new submission.
+  useEffect(() => {
+    if (!scrollPending.current) return;
+    scrollPending.current = false;
+    if (activeTab === 'assistant') resultRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' });
+  }, [responseSequence, activeTab]);
+
   const submit = (text: string) => {
+    if (!text.trim() || savingRef.current) return;
+    scrollPending.current = true;
     ask(text);
+    setResponseSequence((sequence) => sequence + 1);
   };
 
   return (
     <section role="region" aria-label="مرکز فرمان" data-testid="assistant-page" className="pb-5">
-      <div className="assistant-intro mb-4 flex items-start gap-3 rounded-[var(--r-rail)] border border-[var(--border)] bg-[var(--surface-1)] p-4">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-[color-mix(in_srgb,var(--accent)_18%,transparent)] text-[var(--accent-fg)]"><Sparkles size={22} aria-hidden="true" /></span>
-        <div className="min-w-0"><p className="eyebrow">KAIROS ASSISTANT</p><h1 className="section-header__title mt-1 font-bold text-[var(--text)]">دستیار کایروس</h1>
-          <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">فرمان‌های داده‌محور با قواعد محلی انجام می‌شوند؛ تغییرات پشتیبانی‌شده پیش از اجرا تأیید می‌خواهند. در نسخه‌ای که مدل محلی داشته باشد، گفت‌وگوی آزمایشی جداگانه نمایش داده می‌شود.</p>
-          <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">پرسش‌ها و پاسخ‌های ثبت‌شده روی دستگاه و در پشتیبان ذخیره می‌شوند. پاسخ‌های گذشته تصویر همان زمان‌اند، نه وضعیت فعلی داده‌ها.</p></div>
+      <header className="assistant-hero">
+        <div className="assistant-hero__mark" aria-hidden="true"><Sparkles size={22} /></div>
+        <div className="min-w-0">
+          <p className="eyebrow">KAIROS ASSISTANT</p>
+          <h1 className="assistant-hero__title">دستیار کایروس</h1>
+          <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
+        </div>
+      </header>
+      <div className="assistant-safety-note">
+        <span className="assistant-safety-note__dot" aria-hidden="true" />
+        <span>فرمان‌های محلی · تغییرهای پشتیبانی‌شده با تأیید تو</span>
+        <details>
+          <summary>جزئیات</summary>
+          <p>فرمان‌ها با قواعد محلی و داده‌های برنامه پاسخ می‌دهند. پرسش و پاسخ فرمان‌ها روی دستگاه و در پشتیبان ذخیره می‌شوند؛ پاسخ‌های قدیمی وضعیت همان زمان‌اند. گفت‌وگوی مدل، اگر موجود باشد، جدا و آزمایشی است.</p>
+        </details>
       </div>
-      <LocalModelChat active={activeTab === 'assistant'} />
-      <form onSubmit={(event) => { event.preventDefault(); submit(query); }} className="flex items-center gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-2">
-        <input value={query} maxLength={4000} disabled={saving} onChange={(event) => setQuery(event.target.value)}
-          placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" className="luxury-input min-w-0 flex-1 py-3 text-sm" />
-        <button type="submit" disabled={saving} className="rounded-xl bg-[var(--accent)] px-4 py-3 text-xs font-bold text-[var(--accent-on)] disabled:opacity-60">بپرس</button>
-      </form>
-        <div className="space-y-3 py-4">
+      <section className="assistant-composer" aria-label="پرسش از داده‌های کایروس">
+        <div className="assistant-composer__heading">
+          <div><h2>از برنامه‌ات بپرس</h2><p>گزارش بگیر یا تغییر پشتیبانی‌شده را پیش‌نمایش کن.</p></div>
+          <Brain aria-hidden="true" size={20} />
+        </div>
+        <form onSubmit={(event) => { event.preventDefault(); submit(query); }} className="assistant-composer__form">
+          <input value={query} maxLength={4000} disabled={saving} onChange={(event) => setQuery(event.target.value)}
+            placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" className="luxury-input assistant-composer__input" />
+          <button type="submit" disabled={saving || !query.trim()} className="btn-royal assistant-composer__submit">بپرس</button>
+        </form>
+        <div className="assistant-examples" aria-label="فرمان‌های پیشنهادی">
+          {QUICK_COMMANDS.slice(0, 4).map((command) => (
+            <button key={command} type="button" disabled={saving} onClick={() => submit(command)} className="assistant-example">{command}</button>
+          ))}
+        </div>
+        <details className="assistant-more-commands">
+          <summary>فرمان‌های بیشتر</summary>
+          <div className="assistant-more-commands__list">
+            {['وظیفه را تکمیل کن', 'وظیفه را به فردا منتقل کن', 'پروژه را متوقف کن', 'برو به تنظیمات', ...QUICK_COMMANDS.slice(4)].map((command) => (
+              <button key={command} type="button" disabled={saving} onClick={() => submit(command)} className="assistant-example">{command}</button>
+            ))}
+          </div>
+        </details>
+      </section>
+      <LocalModelChat active={activeTab === 'assistant'} collapsible />
+        <div ref={resultRef} className="assistant-results space-y-3 py-4">
           {draftOpen && (
             <section aria-label="ساخت فهرست وظایف امروز" className="space-y-3 rounded-[var(--r-rail)] border border-[var(--accent-fg)]/35 bg-[var(--surface-1)] p-4">
               <div><h3 className="text-sm font-bold text-[var(--text)]">چه کارهایی باید انجام شوند؟</h3>
@@ -288,6 +331,67 @@ export function CommandCenter() {
           )}
           {changeError && <p role="alert" className="text-xs leading-5 text-[var(--danger)]">{changeError}</p>}
           {lastChange && <button type="button" disabled={saving} onClick={() => void revertChange()} className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">بازگرداندن آخرین تغییر دستیار</button>}
+          {pendingHistory.some((item) => item.failed) && <div role="alert" className="rounded-xl border border-[var(--danger)]/40 p-3 text-xs leading-6 text-[var(--text)]">
+            بخشی از گفت‌وگو ذخیره نشده و با بستن صفحه از دست می‌رود.
+            <button type="button" className="ms-2 underline" onClick={() => {
+              const failed = pendingHistory.filter((item) => item.failed);
+              setPendingHistory((rows) => rows.map((row) => row.failed ? { ...row, failed: false } : row));
+              failed.forEach(({ entry }) => persistHistory(entry));
+            }}>تلاش دوباره برای ذخیره</button>
+          </div>}
+          {savedHistory.length > 0 && <div className="text-xs text-[var(--text-2)]">
+            {clearHistorySnapshot ? <div role="region" aria-label="تأیید پاک‌کردن گفت‌وگو" className="space-y-2">
+              <p>پاک‌کردن {clearHistorySnapshot.length} گفت‌وگوی ذخیره‌شده، شامل موارد نمونهٔ پنهان؟ فایل‌های پشتیبان قبلی پاک نمی‌شوند.</p>
+              <button type="button" disabled={saving || pendingHistory.length > 0} onClick={() => void clearSavedHistory()} className="btn-royal rounded-xl px-3 py-2">تأیید پاک‌کردن گفت‌وگو</button>
+              <button type="button" disabled={saving} onClick={() => setClearHistorySnapshot(null)} className="ms-2 rounded-xl border border-[var(--border)] px-3 py-2">انصراف</button>
+            </div> : <button type="button" disabled={saving || pendingHistory.length > 0} onClick={() => setClearHistorySnapshot([...savedHistory])} className="rounded-xl border border-[var(--border)] px-3 py-2 disabled:opacity-50">پاک‌کردن تاریخچهٔ گفت‌وگو</button>}
+          </div>}
+          {history.length === 0 ? (
+            <div className="rounded-[var(--r-rail)] border border-[var(--border)] bg-[var(--surface-1)] p-3">
+              <p className="text-sm font-semibold leading-7 text-[var(--text)]">
+                <Brain className="me-1 inline h-3.5 w-3.5 text-[var(--accent-fg)]" />
+                فقط چیزهایی را می‌گویم که در داده‌ات هست
+              </p>
+              <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">
+                اگر جمله‌ای را نفهمم، صریح می‌گویم. عدد از خودم نمی‌سازم و هیچ‌چیز از گوشی بیرون نمی‌رود.
+              </p>
+            </div>
+          ) : (
+            history.slice(0, showHistoryCount).map((answer) => (
+              <motion.div
+                key={answer.id}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={`rounded-[var(--r-rail)] border p-4 ${
+                  answer.unknown
+                    ? 'border-[var(--danger)]/40 bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]'
+                    : 'border-[var(--border)] bg-[var(--surface-1)]'
+                }`}
+              >
+                {answer.prompt && <p className="mb-2 text-xs leading-6 text-[var(--text-3)]">تو: {answer.prompt}</p>}
+                <p className="text-sm font-semibold leading-7 text-[var(--text)]">{answer.title}</p>
+                <ul className="mt-1.5 space-y-1">
+                  {answer.lines.map((line) => (
+                    <li key={line} className="text-xs leading-6 text-[var(--text-2)]">
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+                {answer.action && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(answer.action!.tab);
+                      }}
+                    className="mt-2 min-h-11 text-xs font-medium text-[var(--accent-fg)]"
+                  >
+                    {answer.action.label} ←
+                  </button>
+                )}
+              </motion.div>
+            ))
+          )}
+          {history.length > showHistoryCount && <button type="button" onClick={() => setShowHistoryCount((count) => count + 30)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">نمایش گفت‌وگوهای قدیمی‌تر</button>}
           <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
             <summary className="cursor-pointer text-xs font-semibold text-[var(--text)]">دسترسی به بخش‌های کایروس</summary>
             <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">برای کارهایی که دستیار هنوز مستقیماً انجام نمی‌دهد، بخش مربوط را باز کن.</p>
@@ -335,83 +439,6 @@ export function CommandCenter() {
             )}
           </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {['وظیفه را تکمیل کن', 'وظیفه را به فردا منتقل کن', 'پروژه را متوقف کن', 'برو به تنظیمات'].map((example) => (
-              <button key={example} type="button" onClick={() => submit(example)} className="rounded-full border border-[var(--accent-fg)]/25 px-2.5 py-1 text-[10.5px] text-[var(--accent-fg)]">{example}</button>
-            ))}
-            {QUICK_COMMANDS.map((command) => (
-              <button
-                key={command}
-                type="button"
-                onClick={() => submit(command)}
-                className="rounded-full border border-[var(--border)] bg-[var(--surface-1)] px-2.5 py-1 text-[10.5px] text-[var(--text-2)] transition-colors active:border-[var(--accent-fg)]/45 active:text-[var(--accent-fg)]"
-              >
-                {command}
-              </button>
-            ))}
-          </div>
-
-          {pendingHistory.some((item) => item.failed) && <div role="alert" className="rounded-xl border border-[var(--danger)]/40 p-3 text-xs leading-6 text-[var(--text)]">
-            بخشی از گفت‌وگو ذخیره نشده و با بستن صفحه از دست می‌رود.
-            <button type="button" className="ms-2 underline" onClick={() => {
-              const failed = pendingHistory.filter((item) => item.failed);
-              setPendingHistory((rows) => rows.map((row) => row.failed ? { ...row, failed: false } : row));
-              failed.forEach(({ entry }) => persistHistory(entry));
-            }}>تلاش دوباره برای ذخیره</button>
-          </div>}
-          {savedHistory.length > 0 && <div className="text-xs text-[var(--text-2)]">
-            {clearHistorySnapshot ? <div role="region" aria-label="تأیید پاک‌کردن گفت‌وگو" className="space-y-2">
-              <p>پاک‌کردن {clearHistorySnapshot.length} گفت‌وگوی ذخیره‌شده، شامل موارد نمونهٔ پنهان؟ فایل‌های پشتیبان قبلی پاک نمی‌شوند.</p>
-              <button type="button" disabled={saving || pendingHistory.length > 0} onClick={() => void clearSavedHistory()} className="btn-royal rounded-xl px-3 py-2">تأیید پاک‌کردن گفت‌وگو</button>
-              <button type="button" disabled={saving} onClick={() => setClearHistorySnapshot(null)} className="ms-2 rounded-xl border border-[var(--border)] px-3 py-2">انصراف</button>
-            </div> : <button type="button" disabled={saving || pendingHistory.length > 0} onClick={() => setClearHistorySnapshot([...savedHistory])} className="rounded-xl border border-[var(--border)] px-3 py-2 disabled:opacity-50">پاک‌کردن تاریخچهٔ گفت‌وگو</button>}
-          </div>}
-          {history.length === 0 ? (
-            <div className="rounded-[var(--r-rail)] border border-[var(--border)] bg-[var(--surface-1)] p-3">
-              <p className="text-[11.5px] font-semibold text-[var(--text)]">
-                <Brain className="me-1 inline h-3.5 w-3.5 text-[var(--accent-fg)]" />
-                فقط چیزهایی را می‌گویم که در داده‌ات هست
-              </p>
-              <p className="mt-1 text-[10.5px] leading-5 text-[var(--text-3)]">
-                اگر جمله‌ای را نفهمم، صریح می‌گویم. عدد از خودم نمی‌سازم و هیچ‌چیز از گوشی بیرون نمی‌رود.
-              </p>
-            </div>
-          ) : (
-            history.slice(0, showHistoryCount).map((answer) => (
-              <motion.div
-                key={answer.id}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                className={`rounded-[var(--r-rail)] border p-3 ${
-                  answer.unknown
-                    ? 'border-[var(--danger)]/40 bg-[color-mix(in_srgb,var(--danger)_10%,transparent)]'
-                    : 'border-[var(--border)] bg-[var(--surface-1)]'
-                }`}
-              >
-                {answer.prompt && <p className="mb-2 text-[10.5px] text-[var(--text-3)]">تو: {answer.prompt}</p>}
-                <p className="text-[11.5px] font-semibold text-[var(--text)]">{answer.title}</p>
-                <ul className="mt-1.5 space-y-1">
-                  {answer.lines.map((line) => (
-                    <li key={line} className="text-[10.5px] leading-5 text-[var(--text-2)]">
-                      {line}
-                    </li>
-                  ))}
-                </ul>
-                {answer.action && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab(answer.action!.tab);
-                      }}
-                    className="mt-2 text-[10.5px] font-medium text-[var(--accent-fg)]"
-                  >
-                    {answer.action.label} ←
-                  </button>
-                )}
-              </motion.div>
-            ))
-          )}
-          {history.length > showHistoryCount && <button type="button" onClick={() => setShowHistoryCount((count) => count + 30)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">نمایش گفت‌وگوهای قدیمی‌تر</button>}
         </div>
     </section>
   );

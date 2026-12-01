@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { cancelLocalAdvice, claimsCompletedAction, domainDecision, generateLocalAdvice, localModelAvailable, looksBrokenModelReply, needsCommandCenter, quickAdvice, releaseLocalModel } from '@/lib/localModel';
 
 /** Deliberately separate from deterministic database commands and confirmations. */
-export function LocalModelChat({ active = true }: { active?: boolean }) {
+export function LocalModelChat({ active = true, collapsible = false }: { active?: boolean; collapsible?: boolean }) {
   const [available, setAvailable] = useState(false);
   const [text, setText] = useState('');
   const [reply, setReply] = useState('');
@@ -41,7 +41,7 @@ export function LocalModelChat({ active = true }: { active?: boolean }) {
       return;
     }
     if (needsCommandCenter(value)) {
-      setReply('برای پرسش دربارهٔ داده‌هایت یا تغییر آن‌ها از کادر فرمان پایین استفاده کن. هیچ تغییری بدون پیش‌نمایش و تأیید انجام نمی‌شود.');
+      setReply('برای پرسش دربارهٔ داده‌هایت یا تغییر آن‌ها از کادر «از برنامه‌ات بپرس» استفاده کن. هیچ تغییری بدون پیش‌نمایش و تأیید انجام نمی‌شود.');
       return;
     }
     running.current = true; setBusy(true); setStopping(false); setReply('');
@@ -50,10 +50,10 @@ export function LocalModelChat({ active = true }: { active?: boolean }) {
       const result = await generateLocalAdvice(value);
       if (mounted.current && request === requestVersion.current) {
         if (claimsCompletedAction(result)) {
-          setReply('پاسخ مدل به‌اشتباه انجام تغییر را ادعا کرد و نمایش داده نشد. این بخش به داده‌ها دسترسی ندارد و تغییری انجام نداده است. برای عملیات پشتیبانی‌شده از کادر فرمان پایین استفاده کن.');
+          setReply('پاسخ مدل به‌اشتباه انجام تغییر را ادعا کرد و نمایش داده نشد. این بخش به داده‌ها دسترسی ندارد و تغییری انجام نداده است. برای عملیات پشتیبانی‌شده از کادر «از برنامه‌ات بپرس» استفاده کن.');
         } else if (looksBrokenModelReply(result)) {
           const advice = quickAdvice(value);
-          setReply(advice ? `پاسخ مدل تکراری یا مخدوش بود؛ به‌جای آن یک راهنمای آماده:\n\n${advice}` : 'پاسخ مدل تکراری یا مخدوش بود و نمایش داده نشد. سؤال را دقیق‌تر در کادر فرمان پایین مطرح کن.');
+          setReply(advice ? `پاسخ مدل تکراری یا مخدوش بود؛ به‌جای آن یک راهنمای آماده:\n\n${advice}` : 'پاسخ مدل تکراری یا مخدوش بود و نمایش داده نشد. سؤال را دقیق‌تر در کادر «از برنامه‌ات بپرس» مطرح کن.');
         } else setReply(result);
       }
     } catch {
@@ -63,8 +63,8 @@ export function LocalModelChat({ active = true }: { active?: boolean }) {
       if (mounted.current) { setBusy(false); setStopping(false); }
     }
   };
-  return <section aria-label="گفت‌وگوی مدل محلی" className="mb-4 rounded-2xl border border-[var(--accent-fg)]/35 bg-[var(--surface-1)] p-4">
-    <h2 className="text-sm font-bold text-[var(--text)]">گفت‌وگوی محلی · آزمایشی</h2>
+  const content = <section aria-label="گفت‌وگوی مدل محلی">
+    {!collapsible && <h2 className="text-sm font-bold text-[var(--text)]">گفت‌وگوی محلی · آزمایشی</h2>}
     <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">مدل کوچک و آفلاین است و ممکن است اشتباه کند. پاسخ‌های آشکارا تکراری با راهنمای آماده جایگزین می‌شوند؛ این بررسی صحت پاسخ را تضمین نمی‌کند. مدل به داده‌های برنامه دسترسی ندارد و کاری انجام نمی‌دهد؛ هر پرسش مستقل است.</p>
     <label htmlFor="local-model-question" className="mt-3 block text-xs text-[var(--text-2)]">پرسش دربارهٔ برنامه‌ریزی، تمرکز یا عادت</label>
     <textarea id="local-model-question" value={text} maxLength={800} rows={3} disabled={busy}
@@ -74,7 +74,7 @@ export function LocalModelChat({ active = true }: { active?: boolean }) {
         const value = text.trim();
         if (domainDecision(value) !== 'allowed' || needsCommandCenter(value)) { void submit(); return; }
         const advice = quickAdvice(value);
-        setReply(advice ? `راهنمای آماده، بدون تولید مدل:\n\n${advice}` : 'برای این پرسش راهنمای آماده ندارم؛ از کادر فرمان پایین استفاده کن.');
+        setReply(advice ? `راهنمای آماده، بدون تولید مدل:\n\n${advice}` : 'برای این پرسش راهنمای آماده ندارم؛ از کادر «از برنامه‌ات بپرس» استفاده کن.');
       }} className="rounded-xl border border-[var(--border)] px-4 py-2 text-xs disabled:opacity-50">راهنمای فوری</button>
       <button type="button" disabled={busy || !text.trim()} onClick={() => void submit()} className="btn-royal rounded-xl px-4 py-2 text-xs disabled:opacity-50">{busy ? 'در حال تولید…' : 'پرسیدن از مدل'}</button>
       {busy && <button type="button" disabled={stopping} onClick={() => { setStopping(true); void cancelLocalAdvice().catch(() => {}); }} className="rounded-xl border border-[var(--border)] px-4 py-2 text-xs">{stopping ? 'در حال توقف…' : 'توقف'}</button>}
@@ -82,4 +82,8 @@ export function LocalModelChat({ active = true }: { active?: boolean }) {
     {busy && <p role="status" className="mt-2 text-xs leading-6 text-[var(--text-2)]">اولین اجرا باید صحت فایل مدل را بررسی کند و ممکن است طول بکشد.</p>}
     {reply && <div role="status" className="mt-3 rounded-xl bg-[var(--surface-2)] p-3 text-xs leading-7 text-[var(--text)]" style={{ whiteSpace: 'pre-wrap' }}>{reply}</div>}
   </section>;
+  const classes = "rounded-2xl border border-[var(--accent-fg)]/35 bg-[var(--surface-1)] p-4";
+  return collapsible
+    ? <details className={`mt-3 ${classes}`}><summary className="min-h-11 cursor-pointer text-sm font-bold text-[var(--text)]">گفت‌وگوی محلی · آزمایشی</summary>{content}</details>
+    : <div className={classes}>{content}</div>;
 }

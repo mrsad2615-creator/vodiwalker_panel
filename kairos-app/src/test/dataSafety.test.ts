@@ -16,13 +16,12 @@ beforeEach(async () => {
 });
 
 describe('local data safety', () => {
-  it('clears private snapshots, history, grants and active session while preserving settings', async () => {
+  it('clears private snapshots, history and grants while preserving settings', async () => {
     const settings = await ensureSettings();
     const task = await createTask(taskInput);
     await updateTask(task.id, { title: 'عنوان جدید' });
     await db.table('migrationLog').put({ id: 'migration', at: new Date().toISOString(), snapshot: { tasks: [task] } });
     await db.table('permissionGrants').put({ id: 'grant', action: 'test' });
-    await db.table('activeRun').put({ id: 'active', linkedTaskId: task.id, updatedAt: new Date().toISOString() });
     expect(await db.undoHistory.count()).toBeGreaterThan(0);
 
     await clearAllUserData();
@@ -35,6 +34,16 @@ describe('local data safety', () => {
     expect(events.every((event) => event.kind === 'data.cleared')).toBe(true);
     expect(JSON.stringify(events)).not.toContain('محرمانه');
     expect(await lastUndoable()).toBeNull();
+  });
+
+  it('refuses a clear when a session was persisted after confirmation', async () => {
+    const task = await createTask(taskInput);
+    await db.activeRun.put({ id: 'active', linkedTaskId: task.id } as never);
+    const history = await db.eventHistory.count();
+    await expect(clearAllUserData()).rejects.toThrow('focus-session-active');
+    expect(await db.tasks.get(task.id)).toEqual(task);
+    expect(await db.activeRun.get('active')).toMatchObject({ linkedTaskId: task.id });
+    expect(await db.eventHistory.count()).toBe(history);
   });
 
   it('rolls back the database transaction when a table fails to clear', async () => {

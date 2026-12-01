@@ -24,8 +24,8 @@ async function makeTask(title: string) {
 
 beforeEach(async () => {
   window.localStorage.clear();
-  await clearAllUserData();
   await db.activeRun.clear();
+  await clearAllUserData();
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -134,6 +134,23 @@ describe('clear data confirmation', () => {
     expect(await db.tasks.get(task.id)).toBeUndefined();
     expect(await db.undoHistory.count()).toBe(0);
     expect(await db.settings.get('default')).toBeDefined();
+  });
+
+  it('explains why clearing was blocked when a recovery row appeared after confirmation', async () => {
+    const task = await makeTask('کار باقی‌ماندنی');
+    render(<App />);
+    fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
+    await completeFirstRun();
+    await screen.findByTestId('home-ready');
+    fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'پاک‌سازی داده‌های ثبت‌شده' }));
+    await db.activeRun.put({ id: 'active', linkedTaskId: task.id } as never);
+    fireEvent.click(screen.getByRole('button', { name: 'بله، پاک کن' }));
+    await screen.findByText('پاک‌سازی انجام نشد');
+    expect(screen.getByText(/یک جلسهٔ تمرکز ذخیره‌شده وجود دارد/)).toBeInTheDocument();
+    expect(await db.tasks.get(task.id)).toBeDefined();
+    expect(await db.activeRun.get('active')).toBeDefined();
   });
 
   it('prevents clearing while a focus session is in progress', async () => {

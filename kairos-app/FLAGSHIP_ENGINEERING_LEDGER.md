@@ -236,3 +236,11 @@ in this work. Existing files and untracked user data were not removed.
 - Automated web tests on this work: 83 files / 472 tests passed; build, typecheck
   and lint passed. A subsequent added weekly/dashboard accuracy case also passed
   in targeted testing. The next Android build uses versionCode 51 / 3.18.3-accuracy-test.
+
+## Clear-data transaction guard
+
+- `clearAllUserData` now checks `activeRun` inside the same read/write transaction
+  before clearing any table. If a persisted recovery row appeared after the UI
+  confirmation, clearing aborts and the UI explains why. Tests cover the DB and
+  the stale-screen path. This guard cannot detect an in-memory timer before its
+  first checkpoint, nor arbitrate all concurrent Android/WebView processes.

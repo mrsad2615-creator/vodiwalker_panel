@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '3.18.3-accuracy-test'
-  TAG: 'kairos-v3.18.3-accuracy-test'
+  VERSION: '3.18.4-data-test'
+  TAG: 'kairos-v3.18.4-data-test'
 
 jobs:
   build-android-apk:

@@ -1011,6 +1011,9 @@ export async function clearAllUserData(): Promise<void> {
       db.assistantHistory,
     ],
     async () => {
+      // The UI can be stale, or another context may have persisted a session
+      // since confirmation. Refuse rather than deleting its recovery snapshot.
+      if (await db.activeRun.get('active')) throw new Error('focus-session-active');
       const current = await ensureSettingsInTransaction();
       await Promise.all([
         db.tasks.clear(),

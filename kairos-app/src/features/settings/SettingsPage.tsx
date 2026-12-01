@@ -623,8 +623,10 @@ export function SettingsPage() {
                       pushToast(failed
                         ? { title: 'داده‌های پایگاه پاک شدند؛ پاک‌سازی دستگاه ناقص است', description: 'ویجت یا یادآوری سیستم ممکن است دادهٔ قدیمی را نشان دهد؛ بررسی و حذف دستی لازم است.', tone: 'warning' }
                         : { title: 'رکوردها و تاریخچهٔ انتخاب‌شده پاک شدند', description: 'تنظیمات، فایل‌های پشتیبان و داده‌های سیستم ممکن است باقی بمانند.', tone: 'default' });
-                    } catch {
-                      pushToast({ title: 'پاک‌سازی کامل نشد', description: 'دوباره تلاش کنید؛ پاک‌شدن اطلاعات تأیید نشده است.', tone: 'warning' });
+                    } catch (error) {
+                      pushToast(error instanceof Error && error.message === 'focus-session-active'
+                        ? { title: 'پاک‌سازی انجام نشد', description: 'یک جلسهٔ تمرکز ذخیره‌شده وجود دارد؛ ابتدا آن را ثبت یا بازنشانی کنید.', tone: 'warning' }
+                        : { title: 'پاک‌سازی کامل نشد', description: 'دوباره تلاش کنید؛ پاک‌شدن اطلاعات تأیید نشده است.', tone: 'warning' });
                     } finally {
                       setWiping(false);
                     }

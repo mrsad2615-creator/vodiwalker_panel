@@ -13,3 +13,7 @@ captures/
 *.keystore
 !debug.keystore
 keystore.properties
+
+# Logs published by the CI workflow when a build fails
+ci-last-failure.log
+ci-last-test-failure.log

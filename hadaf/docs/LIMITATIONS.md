@@ -2,15 +2,16 @@
 
 ## Of this delivery
 
-1. **The application has never been compiled.** The environment has no JDK, no Android SDK, and no
-   reachable Maven repository. Expect ordinary first-build errors: a missing import, a signature
-   mismatch, a Compose API that moved between versions.
-2. **The unit tests have never run.** They are written, they parse, and their golden values were
-   checked against an independent Python implementation, but nothing executed them.
-3. **No screen has been rendered.** Layout defects, overflow in Persian with large text, and RTL
-   mistakes are possible and unmeasured.
-4. **`app/schemas` is empty.** Room's schema export only happens during a build.
-5. **No signed APK exists.** No keystore was created or invented.
+1. **The first compile happened on GitHub Actions, not here.** The authoring environment has no JDK
+   and no Android SDK. The debug build and the unit tests now pass there; the record, including the
+   defects the first build found, is in `TEST_RESULTS.md`.
+2. **No screen has been rendered.** Layout defects, overflow in Persian with large text, and RTL
+   mistakes are possible and unmeasured. Nothing has been installed on hardware.
+3. **`app/schemas` is not committed.** Room generates it during a build; the workflow does not commit
+   it back, so the exported schema must be taken from a fresh local build.
+4. **No signed APK exists.** The debug APK is unsigned for distribution. No keystore was created or
+   invented.
+5. **`lint` has not run.** It is configured with `abortOnError = true` but is not in the workflow.
 6. **Three of nineteen references were read live during authoring.** The other sixteen were recorded
    from bibliographic data, with DOI, but not re-fetched page by page.
 

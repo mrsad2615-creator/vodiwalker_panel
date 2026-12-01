@@ -34,8 +34,11 @@ whether its gate is satisfied **in this environment**.
 - **G — honest handover.** The delivered state is described in `TEST_RESULTS.md` without a claim that
   was not executed.
 
-## Stages that a build machine must still complete
+## What the build machine has already done
 
-Stages 9 and 10 are structurally complete but not empirically verified. Compilation, the schema
-export, and installation on a device are the three items that a machine with JDK 17 and Android SDK 35
-must perform before anyone may call this application finished.
+The debug build and the unit tests ran on GitHub Actions and passed; see `TEST_RESULTS.md` for the run
+identifier and for the seven findings of the first compile. Stage 8 and stage 9 therefore have an
+empirical result, not only an inspection.
+
+Still outstanding before this can be called finished: `lint`, the Room schema export committed, one
+session of each laboratory completed on real hardware, and release signing.

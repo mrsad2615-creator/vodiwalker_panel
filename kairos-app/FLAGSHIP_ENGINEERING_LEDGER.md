@@ -165,3 +165,11 @@ in this work. Existing files and untracked user data were not removed.
 - This is a partial product change. The previously rejected Persian model and
   incomplete broader 32-section directive remain release blockers; no claim of
   strongest engine, complete transformation, or final production build is made.
+- Preview built from commit `40e4609`, Android version 3.18.1-focus-preview:
+  GitHub Actions run 46746772673 passed and produced a 375,844,114-byte APK,
+  SHA-256 `84ecf47690d8b402194176c43c43cc2359a27ea4735d30c6a62c8b99831ea804`.
+  The third-party host accepted the upload with matching size and MD5 and its
+  download page returned HTTP success: https://gofile.io/d/vTcGVE4n . This is a
+  page rather than a one-click file URL; re-download and device install were not
+  verified. The model inside remains the previously failed Persian model.
+  Future third-party publication is limited to manual workflow dispatch.

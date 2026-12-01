@@ -43,6 +43,7 @@ export async function createConfirmedTodayTasks(titles: string[], dateKey: strin
     source: 'user', level: 2, data: { via: 'assistant-confirmed', hasDueDate: true },
   }));
   await db.transaction('rw', db.tasks, db.eventHistory, async () => {
+    if (dateKey !== getTodayKey()) throw new Error('confirmation-or-date-invalid');
     await db.tasks.bulkAdd(tasks);
     await db.eventHistory.bulkAdd(events);
   });

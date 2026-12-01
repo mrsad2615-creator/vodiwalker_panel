@@ -295,3 +295,41 @@ in this work. Existing files and untracked user data were not removed.
 - The previous model is rejected for Persian quality and no new model, complete
   backup, native timer authority, verified device APK or direct download has
   been delivered. Android versionCode 54 / 3.18.6-assistant-test is a test build.
+- Android CI for code commit `1039ae9`: model-free run 46767775210 and
+  model-bearing run 46767775366 passed. The latter APK is 375,845,470 bytes,
+  SHA-256 `8799b19cb5457a9afd7f0b1ebbaf434f189dea27932c74a3766ac22a8a364202`;
+  JNI smoke is on Linux only. Neither APK was installed/tested on a phone or
+  published as a verified direct download. The bundled model remains rejected.
+
+## Assistant infrastructure work (incremental, not release acceptance)
+
+- Assistant reads a consistent local snapshot in one transaction, refreshes it for
+  each request, fails closed on missing settings/read failures, and excludes
+  hidden sample-linked children. The snapshot is point-in-time, not a live lock.
+- Added restricted read-only follow-ups for task/focus time questions; show the
+  interpretation. These are rules, not a general conversational model. Added
+  tomorrow tasks, daily focus and calendar-week focus; unsupported dates request
+  clarification. Distinguish partial, missed and unlogged habit records.
+- An assistant edit can be undone after remount if its persisted undo entry is
+  available and the row still matches. This does not make task-list creation
+  undoable, or put undo entries into backup v4. The creation preview says so.
+  Multiple explicit writes are rejected; medical keyword routing is narrow.
+- Fixed a transient gap where a new history item disappeared between a DB write
+  and the live query updating. The model panel now discloses its failed Persian
+  quality evaluation. No model or free-form model-to-tool bridge was added.
+- New research-only workflow screens the 178 MB GPT-2 GGUF at pinned revision
+  `8303602d6c9ecddc344b40f2b8af889b0819f782`, SHA-256
+  `efda96f5e97ea8b6901cdbe1692b4787ecc2c146c16dbed6e534711097c4c3c0`.
+  Its GGUF metadata names GPT-2, English, and MIT; repo rights/training and
+  quality are not independently established. Plain-completion CPU screening is
+  not an Android compatibility, Persian quality, or licence acceptance test.
+  Candidate is not shipped. See `ASSISTANT_ENGINEERING.md` for boundaries.
+- VersionCode 55 / 3.18.7-assistant-core-test is a test version only. Real phone,
+  model, full backup, native timer authority and direct APK download remain open.
+- A hidden or deleted row is removed from open candidate lists and its open
+  preview is no longer confirmable when the live snapshot updates. The write
+  transaction independently rejects stale or hidden rows.
+- Before that final preview guard, the complete web suite passed 85 files / 494
+  tests plus build, typecheck and lint. The preview guard and related assistant
+  tests passed in targeted checks; a new complete run is in progress. Chromium
+  browser checks exercised the updated assistant at 320, 390 and 768 CSS pixels.

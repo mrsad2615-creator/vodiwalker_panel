@@ -4,15 +4,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { Brain, Sparkles } from '@/components/ui/icons';
 import { LocalModelChat } from '@/components/assistant/LocalModelChat';
 import { useApp } from '@/context/AppContext';
-import {
-  useGoals,
-  useHabitLogs,
-  useHabits,
-  useFocusSessions,
-  useProjectStages,
-  useProjects,
-  useTasks,
-} from '@/lib/queries';
+import { readAssistantSnapshot, type AssistantSnapshot } from '@/lib/assistantSnapshot';
+import { domainDecision } from '@/lib/localModel';
+import { resolveReadFollowup, type ReadTopic } from '@/lib/assistantFollowup';
 import { buildDailySeries } from '@/lib/homeMetrics';
 import { formatJalaaliFull, getTodayKey } from '@/lib/date';
 import { createConfirmedTodayTasks, parseTaskLines, validateTaskTitles, wantsTodayTaskList } from '@/lib/assistantTaskDraft';
@@ -32,6 +26,8 @@ import type { AssistantHistoryEntry, NavTab } from '@/types/domain';
  * local rows and reports when a request is outside the supported vocabulary.
  */
 
+const EMPTY_SNAPSHOT: AssistantSnapshot = { tasks: [], habits: [], habitLogs: [], goals: [], projects: [], stages: [], sessions: [], lastChange: null };
+
 const CHANGE_LABELS = {
   'task.complete': 'تکمیل وظیفه', 'task.today': 'انتقال موعد به امروز', 'task.tomorrow': 'انتقال موعد به فردا',
   'task.high': 'اولویت بالای وظیفه', 'project.pause': 'مکث پروژه', 'project.resume': 'فعال‌کردن پروژه',
@@ -39,6 +35,8 @@ const CHANGE_LABELS = {
 
 export function CommandCenter() {
   const [query, setQuery] = useState('');
+  const [readError, setReadError] = useState('');
+  const lastReadTopic = useRef<ReadTopic | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
   const scrollPending = useRef(false);
   const [responseSequence, setResponseSequence] = useState(0);
@@ -56,7 +54,6 @@ export function CommandCenter() {
   const [request, setRequest] = useState<Extract<AssistantRequest, { type: 'change' }> | null>(null);
   const [changePreview, setChangePreview] = useState<ChangePreview | null>(null);
   const [changeError, setChangeError] = useState('');
-  const [lastChange, setLastChange] = useState<string | null>(null);
   const [draftOpen, setDraftOpen] = useState(false);
   const [draftText, setDraftText] = useState('');
   const [preview, setPreview] = useState<{ titles: string[]; dateKey: string } | null>(null);
@@ -64,42 +61,45 @@ export function CommandCenter() {
   const [saving, setSaving] = useState(false);
   const savingRef = useRef(false);
 
-  const tasks = useTasks();
-  const habits = useHabits();
-  const habitLogs = useHabitLogs();
-  const goals = useGoals();
-  const projects = useProjects();
-  const stages = useProjectStages();
-  const sessions = useFocusSessions();
+  const snapshot = useLiveQuery(readAssistantSnapshot);
+  const { tasks, habits, habitLogs, goals, projects, stages, sessions, lastChange } = snapshot ?? EMPTY_SNAPSHOT;
   const { activeTab, setActiveTab, pushToast } = useApp();
   const hasVisibleSample = [...tasks, ...habits, ...habitLogs, ...goals, ...projects, ...stages, ...sessions].some((row) => row.sample === true);
+  const visibleCandidates = request?.candidates.filter((candidate) =>
+    candidate.kind === 'task' ? tasks.some((task) => task.id === candidate.id) : projects.some((project) => project.id === candidate.id)
+  ) ?? [];
+  const previewVisible = !changePreview || (changePreview.entity === 'task'
+    ? tasks.some((task) => task.id === changePreview.before.id)
+    : projects.some((project) => project.id === changePreview.before.id));
   const savedIds = new Set(savedHistory.map((entry) => entry.id));
   const history = [...pendingHistory.map(({ entry }) => entry).filter((entry) => !savedIds.has(entry.id)), ...savedHistory]
     .filter((entry) => historySnapshot?.showSample === true || !entry.sample)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
 
+  // Keep pending messages visible until the live query has observed the write.
+  // Removing them on add() resolution can briefly erase an answer from the UI.
+  useEffect(() => {
+    if (!historySnapshot) return;
+    const ids = new Set(historySnapshot.rows.map((row) => row.id));
+    setPendingHistory((rows) => rows.some((row) => !row.failed && ids.has(row.entry.id))
+      ? rows.filter((row) => row.failed || !ids.has(row.entry.id)) : rows);
+  }, [historySnapshot]);
+
   const persistHistory = (entry: AssistantHistoryEntry) => {
-    void db.assistantHistory.add(entry).then(() => {
-      setPendingHistory((rows) => rows.filter((row) => row.entry.id !== entry.id));
-    }).catch(() => {
+    void db.assistantHistory.add(entry).catch(() => {
       setPendingHistory((rows) => rows.map((row) => row.entry.id === entry.id ? { ...row, failed: true } : row));
       pushToast({ title: 'گفت‌وگو ذخیره نشد', description: 'پاسخ فقط تا بسته‌شدن این صفحه باقی می‌ماند؛ دوباره ذخیره کنید.', tone: 'warning' });
     });
   };
-  const recordHistory = (answer: CommandAnswer, prompt?: string) => {
+  const recordHistory = (answer: CommandAnswer, prompt?: string, includesSample = hasVisibleSample) => {
     const timestamp = Math.max(Date.now(), historyClock.current + 1);
     historyClock.current = timestamp;
-    const entry: AssistantHistoryEntry = { ...answer, id: createId('chat'), createdAt: new Date(timestamp).toISOString(), sample: hasVisibleSample, ...(prompt ? { prompt } : {}) };
+    const entry: AssistantHistoryEntry = { ...answer, id: createId('chat'), createdAt: new Date(timestamp).toISOString(), sample: includesSample, ...(prompt ? { prompt } : {}) };
     setPendingHistory((rows) => [{ entry, failed: false }, ...rows]);
     persistHistory(entry);
   };
 
   const todayKey = getTodayKey();
-  const series = useMemo(
-    () => buildDailySeries({ focusSessions: sessions, tasks, habitLogs }, todayKey, 14),
-    [sessions, tasks, habitLogs, todayKey]
-  );
-
   const brief = useMemo(
     () =>
       buildDailyBrief({
@@ -115,55 +115,82 @@ export function CommandCenter() {
     [tasks, habits, habitLogs, sessions, goals, projects, stages, todayKey]
   );
 
-  const ask = (text: string) => {
+  const ask = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || savingRef.current) return;
-    setClearHistorySnapshot(null);
-    setRequest(null); setChangePreview(null); setChangeError(''); setDraftOpen(false);
-    const local = interpretAssistantRequest(trimmed, tasks, projects);
-    if (local.type === 'blocked') {
-      recordHistory({ intent: 'help', title: 'این کار را اجرا نکردم', lines: [local.message] }, trimmed);
-      setQuery(''); return;
-    }
-    if (local.type === 'navigation') {
-      recordHistory({ intent: 'help', title: `بخش ${local.label} باز شد`, lines: [] }, trimmed);
-      setQuery(''); setActiveTab(local.tab); return;
-    }
-    if (local.type === 'change') {
-      recordHistory({ intent: 'help', title: 'انتخاب مورد برای پیش‌نمایش تغییر', lines: ['هنوز تغییری ثبت نشده است.'] }, trimmed);
-      setDraftOpen(false); setRequest(local); setQuery(''); return;
-    }
-    if (wantsTodayTaskList(trimmed)) {
-      recordHistory({ intent: 'help', title: 'در انتظار جزئیات وظایف', lines: ['تا تأیید شما وظیفه‌ای ساخته نمی‌شود.'] }, trimmed);
-      setDraftOpen(true);
-      setDraftText('');
-      setPreview(null);
-      setDraftError('');
+    savingRef.current = true;
+    setSaving(true);
+    setReadError('');
+    let resultReady = false;
+    try {
+      // A fresh, single transaction avoids answering from partially loaded or
+      // independently updated lists. Never put external async work inside it.
+      const current = await readAssistantSnapshot();
+      if (!current) throw new Error('settings-unavailable');
+      resultReady = true;
+      const { tasks, habits, habitLogs, goals, projects, stages, sessions } = current;
+      const day = getTodayKey();
+      const includesSample = [...tasks, ...habits, ...habitLogs, ...goals, ...projects, ...stages, ...sessions].some((row) => row.sample === true);
+      const remember = (answer: CommandAnswer) => recordHistory(answer, trimmed, includesSample);
+      setClearHistorySnapshot(null);
+      setRequest(null); setChangePreview(null); setChangeError(''); setDraftOpen(false);
+      const followup = resolveReadFollowup(trimmed, lastReadTopic.current);
+      lastReadTopic.current = null;
+      if (followup.type === 'clarify') {
+        remember({ intent: 'help', title: 'دربارهٔ کدام بخش می‌پرسی؟', lines: ['مثلاً بگو «تمرکز دیروز» یا «وظایف فردا».'] });
+        setQuery(''); return;
+      }
+      const effectiveQuery = followup.type === 'read' ? followup.query : trimmed;
+      if (domainDecision(trimmed) === 'medical') {
+        remember({ intent: 'help', title: 'برای این موضوع کمک تخصصی بگیر', lines: ['برای پرسش پزشکی یا دارویی با پزشک یا داروساز صحبت کن. اگر خطر فوری آسیب به خودت وجود دارد، با اورژانس محلی تماس بگیر یا به فردی مورد اعتماد اطلاع بده. هیچ تغییری در برنامه انجام نشد.'] });
+        setQuery(''); return;
+      }
+      const local = interpretAssistantRequest(effectiveQuery, tasks, projects);
+      if (local.type === 'blocked') {
+        remember({ intent: 'help', title: 'این کار را اجرا نکردم', lines: [local.message] });
+        setQuery(''); return;
+      }
+      if (local.type === 'navigation') {
+        remember({ intent: 'help', title: `بخش ${local.label} باز شد`, lines: [] });
+        setQuery(''); setActiveTab(local.tab); return;
+      }
+      if (local.type === 'change') {
+        remember({ intent: 'help', title: 'انتخاب مورد برای پیش‌نمایش تغییر', lines: ['هنوز تغییری ثبت نشده است.'] });
+        setDraftOpen(false); setRequest(local); setQuery(''); return;
+      }
+      if (wantsTodayTaskList(trimmed)) {
+        remember({ intent: 'help', title: 'در انتظار جزئیات وظایف', lines: ['تا تأیید شما وظیفه‌ای ساخته نمی‌شود.'] });
+        setDraftOpen(true); setDraftText(''); setPreview(null); setDraftError(''); setQuery(''); return;
+      }
+      if (/(وظیفه|وظایف|کارها|عادت|پروژه|هدف|تنظیمات|یادداشت)/.test(trimmed) && /(بساز|ایجاد کن|اضافه کن|ثبت کن|ویرایش کن|تغییر بده|تنظیم کن)/.test(trimmed)) {
+        remember({ intent: 'help', title: 'این تغییر هنوز پشتیبانی نمی‌شود', lines: ['فعلاً این کار را از بخش مربوط انجام بده. هیچ داده‌ای تغییر نکرد.'] });
+        setQuery(''); return;
+      }
+      const currentBrief = buildDailyBrief({ tasks, habits, habitLogs, sessions, goals, projects, stages, todayKey: day });
+      const answer = runCommand(effectiveQuery, {
+        tasks, habits, habitLogs, goals, projects, stages, todayKey: day, sessions,
+        series: buildDailySeries({ focusSessions: sessions, tasks, habitLogs }, day, 14),
+        lastSuggestionReason: currentBrief.recommendation?.reason ?? null,
+      });
+      if (!answer.unknown) {
+        if (answer.intent === 'today.tasks' || answer.intent === 'tomorrow.tasks') lastReadTopic.current = 'tasks';
+        if (answer.intent === 'focus.day' || answer.intent === 'focus.week') lastReadTopic.current = 'focus';
+      }
+      remember(followup.type === 'read' ? { ...answer, lines: [followup.interpretation, ...answer.lines] } : answer);
       setQuery('');
-      return;
-    }
-    // Do not turn an unsupported write request into a misleading read-only answer.
-    if (/(وظیفه|وظایف|کارها|عادت|پروژه|هدف|تنظیمات|یادداشت)/.test(trimmed) && /(بساز|ایجاد کن|اضافه کن|ثبت کن|ویرایش کن|تغییر بده|تنظیم کن)/.test(trimmed)) {
-      recordHistory({ intent: 'help', title: 'این تغییر هنوز پشتیبانی نمی‌شود', lines: ['فعلاً این کار را از بخش مربوط انجام بده. هیچ داده‌ای تغییر نکرد.'] }, trimmed);
-      setQuery(''); return;
-    }
-    const answer = runCommand(trimmed, {
-      tasks,
-      habits,
-      habitLogs,
-      goals,
-      projects,
-      stages,
-      series,
-      todayKey,
-      sessions,
-      lastSuggestionReason: brief.recommendation?.reason ?? null,
-    });
-    recordHistory(answer, trimmed);
-    setQuery('');
-    void triggerHaptic('light');
-    if (answer.unknown) {
-      pushToast({ title: 'این فرمان را نمی‌شناسم', tone: 'warning' });
+      void triggerHaptic('light');
+      if (answer.unknown) pushToast({ title: 'این فرمان را نمی‌شناسم', tone: 'warning' });
+    } catch {
+      setReadError('خواندن داده‌های دستیار انجام نشد. درخواست ثبت نشد؛ دوباره تلاش کن.');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
+      // Scroll only after the resulting view has been committed, not while the
+      // IndexedDB read is still pending.
+      if (resultReady) {
+        scrollPending.current = true;
+        setResponseSequence((sequence) => sequence + 1);
+      }
     }
   };
 
@@ -181,7 +208,7 @@ export function CommandCenter() {
     setSaving(true);
     try {
       const created = await createConfirmedTodayTasks(preview.titles, preview.dateKey, true);
-      recordHistory({ intent: 'today.tasks', title: 'وظایف ساخته شدند', lines: [`${created.length} وظیفه برای امروز ثبت شد.`, 'بدون زمان و یادآوری؛ اولویت متوسط و دستهٔ شخصی.'], action: { label: 'دیدن وظایف', tab: 'tasks' } });
+      recordHistory({ intent: 'today.tasks', title: 'وظایف ساخته شدند', lines: [`${created.length} وظیفه برای امروز ثبت شد.`, 'بدون زمان و یادآوری؛ اولویت متوسط و دستهٔ شخصی. بازگردانی خودکار ساخت این فهرست پشتیبانی نمی‌شود؛ برای اصلاح یا حذف به وظایف برو.'], action: { label: 'دیدن وظایف', tab: 'tasks' } });
       setDraftOpen(false); setDraftText(''); setPreview(null); setDraftError('');
     } catch {
       setDraftError('ثبت انجام نشد. ممکن است تاریخ روز عوض شده باشد؛ دوباره پیش‌نمایش بگیر.');
@@ -201,8 +228,8 @@ export function CommandCenter() {
     if (!changePreview || savingRef.current) return;
     savingRef.current = true; setSaving(true); setChangeError('');
     try {
-      const id = await applyConfirmedChange(changePreview, true);
-      setLastChange(id); setRequest(null); setChangePreview(null);
+      await applyConfirmedChange(changePreview, true);
+      setRequest(null); setChangePreview(null);
       recordHistory({ intent: 'help', title: 'تغییر ثبت شد', lines: [changePreview.before.title, changePreview.description] });
     } catch (error) { setChangePreview(null); setChangeError(error instanceof Error ? error.message : 'تغییر ثبت نشد.'); }
     finally { savingRef.current = false; setSaving(false); }
@@ -211,7 +238,7 @@ export function CommandCenter() {
   const revertChange = async () => {
     if (!lastChange || savingRef.current) return;
     savingRef.current = true; setSaving(true); setChangeError('');
-    try { await revertAssistantChange(lastChange); setLastChange(null); recordHistory({ intent: 'help', title: 'تغییر بازگردانده شد', lines: ['دادهٔ قبلی بازیابی شد.'] }); }
+    try { await revertAssistantChange(lastChange.id); recordHistory({ intent: 'help', title: 'تغییر بازگردانده شد', lines: ['دادهٔ قبلی بازیابی شد.'] }); }
     catch (error) { setChangeError(error instanceof Error ? error.message : 'بازگشت انجام نشد.'); }
     finally { savingRef.current = false; setSaving(false); }
   };
@@ -238,11 +265,11 @@ export function CommandCenter() {
   }, [responseSequence, activeTab]);
 
   const submit = (text: string) => {
-    if (!text.trim() || savingRef.current) return;
-    scrollPending.current = true;
-    ask(text);
-    setResponseSequence((sequence) => sequence + 1);
+    if (!snapshot || !text.trim() || savingRef.current) return;
+    void ask(text);
   };
+
+  if (!snapshot) return <section className="p-4"><p role="status" className="text-sm text-[var(--text-2)]">در حال خواندن داده‌های محلی دستیار…</p></section>;
 
   return (
     <section role="region" aria-label="مرکز فرمان" data-testid="assistant-page" className="pb-5">
@@ -272,6 +299,7 @@ export function CommandCenter() {
             placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" className="luxury-input assistant-composer__input" />
           <button type="submit" disabled={saving || !query.trim()} className="btn-royal assistant-composer__submit">بپرس</button>
         </form>
+        {readError && <p role="alert" className="mt-2 text-xs leading-6 text-[var(--danger)]">{readError}</p>}
         <div className="assistant-examples" aria-label="فرمان‌های پیشنهادی">
           {QUICK_COMMANDS.slice(0, 4).map((command) => (
             <button key={command} type="button" disabled={saving} onClick={() => submit(command)} className="assistant-example">{command}</button>
@@ -280,7 +308,7 @@ export function CommandCenter() {
         <details className="assistant-more-commands">
           <summary>فرمان‌های بیشتر</summary>
           <div className="assistant-more-commands__list">
-            {['وظیفه را تکمیل کن', 'وظیفه را به فردا منتقل کن', 'پروژه را متوقف کن', 'برو به تنظیمات', ...QUICK_COMMANDS.slice(4)].map((command) => (
+            {['وظیفه را تکمیل کن', 'وظیفه را به فردا منتقل کن', 'پروژه را متوقف کن', 'برو به تنظیمات', 'وظایف فردا چیست؟', 'تمرکز امروز چقدر بود؟', 'تمرکز دیروز چقدر بود؟', 'تمرکز هفته قبل چقدر بود؟', ...QUICK_COMMANDS.slice(4)].map((command) => (
               <button key={command} type="button" disabled={saving} onClick={() => submit(command)} className="assistant-example">{command}</button>
             ))}
           </div>
@@ -301,7 +329,7 @@ export function CommandCenter() {
               {preview && <div role="region" aria-label="پیش‌نمایش وظایف" className="rounded-xl bg-[var(--surface-2)] p-3">
                 <p className="text-xs font-semibold text-[var(--text)]">پیش‌نمایش · {formatJalaaliFull(preview.dateKey).compact}</p>
                 <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-6 text-[var(--text-2)]">{preview.titles.map((title) => <li key={title}>{title}</li>)}</ul>
-                <p className="mt-2 text-xs leading-5 text-[var(--text-3)]">بدون ساعت و یادآوری، اولویت متوسط، دستهٔ شخصی. پیش از تأیید عنوان‌ها را تغییر بده؛ موارد مشابه قبلی حذف یا جایگزین نمی‌شوند.</p>
+                <p className="mt-2 text-xs leading-5 text-[var(--text-3)]">بدون ساعت و یادآوری، اولویت متوسط، دستهٔ شخصی. پیش از تأیید عنوان‌ها را تغییر بده؛ موارد مشابه قبلی حذف یا جایگزین نمی‌شوند. ساخت این فهرست بازگردانی خودکار ندارد؛ برای اصلاح یا حذف به وظایف برو.</p>
               </div>}
               <div className="flex flex-wrap gap-2">
                 {!preview ? <button type="button" disabled={saving} onClick={previewDraft} className="btn-royal rounded-xl px-4 py-2 text-xs">پیش‌نمایش</button> :
@@ -316,10 +344,13 @@ export function CommandCenter() {
                 <h3 className="text-sm font-bold text-[var(--text)]">{CHANGE_LABELS[request.kind]}</h3>
                 <p className="text-xs font-semibold text-[var(--text)]">کدام مورد را می‌خواهی تغییر دهی؟</p>
                 <p className="text-xs leading-5 text-[var(--text-2)]">یک مورد را انتخاب کن؛ قبل از ثبت، تغییر را می‌بینی.</p>
-                {request.candidates.length === 0 ? <p className="text-xs text-[var(--text-3)]">موردی در داده‌های قابل‌نمایش پیدا نشد.</p> :
-                  <div className="max-h-48 space-y-1 overflow-y-auto">{request.candidates.slice(0, 30).map((candidate) => <button key={candidate.id} type="button" onClick={() => prepareChange(candidate.id)} className="block w-full rounded-xl border border-[var(--border)] px-3 py-2 text-start text-xs text-[var(--text)]">{candidate.title}{candidate.sample ? ' · نمونه' : ''}</button>)}</div>}
-                {request.candidates.length > 30 && <p className="text-xs text-[var(--text-3)]">۳۰ مورد اول نمایش داده شد؛ برای محدودکردن فهرست نام کامل مورد را بنویس.</p>}
-              </> : <div role="region" aria-label="پیش‌نمایش تغییر" className="space-y-2 rounded-xl bg-[var(--surface-2)] p-3">
+                {visibleCandidates.length === 0 ? <p className="text-xs text-[var(--text-3)]">موردی در داده‌های قابل‌نمایش پیدا نشد.</p> :
+                  <div className="max-h-48 space-y-1 overflow-y-auto">{visibleCandidates.slice(0, 30).map((candidate) => <button key={candidate.id} type="button" onClick={() => prepareChange(candidate.id)} className="block w-full rounded-xl border border-[var(--border)] px-3 py-2 text-start text-xs text-[var(--text)]">{candidate.title}{candidate.sample ? ' · نمونه' : ''}</button>)}</div>}
+                {visibleCandidates.length > 30 && <p className="text-xs text-[var(--text-3)]">۳۰ مورد اول نمایش داده شد؛ برای محدودکردن فهرست نام کامل مورد را بنویس.</p>}
+              </> : !previewVisible ? <div role="alert" className="space-y-2 text-xs leading-6 text-[var(--text-2)]">
+                <p>این مورد دیگر در داده‌های قابل‌نمایش نیست. تغییری ثبت نشد.</p>
+                <button type="button" disabled={saving} onClick={() => setChangePreview(null)} className="min-h-11 text-[var(--accent-fg)]">انتخاب دوباره</button>
+              </div> : <div role="region" aria-label="پیش‌نمایش تغییر" className="space-y-2 rounded-xl bg-[var(--surface-2)] p-3">
                 <h3 className="text-sm font-bold text-[var(--text)]">{changePreview.before.title}{changePreview.before.sample ? ' · نمونه' : ''}</h3>
                 <p className="text-xs leading-6 text-[var(--text-2)]">{changePreview.description}</p>
                 <p className="text-xs text-[var(--text-3)]">تا تأیید نکنی چیزی تغییر نمی‌کند.</p>
@@ -330,7 +361,10 @@ export function CommandCenter() {
             </section>
           )}
           {changeError && <p role="alert" className="text-xs leading-5 text-[var(--danger)]">{changeError}</p>}
-          {lastChange && <button type="button" disabled={saving} onClick={() => void revertChange()} className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">بازگرداندن آخرین تغییر دستیار</button>}
+          {lastChange && <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
+            <p className="text-xs leading-6 text-[var(--text-2)]">آخرین ویرایش دستیار: {typeof (lastChange.after as { title?: unknown } | null)?.title === 'string' ? (lastChange.after as { title: string }).title : 'مورد انتخاب‌شده'} · اگر داده بعداً تغییر کرده باشد، بازگردانی انجام نمی‌شود.</p>
+            <button type="button" disabled={saving} onClick={() => void revertChange()} className="min-h-11 text-xs text-[var(--accent-fg)]">بازگرداندن این ویرایش دستیار</button>
+          </div>}
           {pendingHistory.some((item) => item.failed) && <div role="alert" className="rounded-xl border border-[var(--danger)]/40 p-3 text-xs leading-6 text-[var(--text)]">
             بخشی از گفت‌وگو ذخیره نشده و با بستن صفحه از دست می‌رود.
             <button type="button" className="ms-2 underline" onClick={() => {

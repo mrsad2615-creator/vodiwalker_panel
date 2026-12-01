@@ -312,3 +312,55 @@ describe('offline small talk', () => {
     expect(answer.unknown).toBe(true);
   });
 });
+
+describe('assistant time and evidence boundaries', () => {
+  it('reports tomorrow tasks rather than substituting today or undated tasks', () => {
+    const answer = runCommand('وظایف فردا چیست؟', { ...baseContext, tasks: [
+      task({ title: 'فردا', dueDate: '2025-06-21', dueTime: '09:30' }),
+      task({ title: 'امروز', dueDate: TODAY }), task({ title: 'بدون تاریخ' }),
+      task({ title: 'تکمیل شده', dueDate: '2025-06-21', status: 'completed' }),
+    ] });
+    expect(answer.intent).toBe('tomorrow.tasks');
+    expect(answer.lines.join(' ')).toContain('فردا');
+    expect(answer.lines.join(' ')).not.toContain('بدون تاریخ');
+    expect(answer.lines.join(' ')).not.toContain('تکمیل شده');
+    expect(answer.title).toContain('۱');
+  });
+
+  it('distinguishes today and yesterday focus, including fractional minutes', () => {
+    const series = baseContext.series.map((point) => ({ ...point, focusMinutes: point.dateKey === TODAY ? 1.5 : point.dateKey === '2025-06-19' ? 2 : 0 }));
+    expect(runCommand('تمرکز امروز چقدر بود؟', { ...baseContext, series }).title).toContain('۱ دقیقه و ۳۰ ثانیه');
+    expect(runCommand('تمرکز دیروز چقدر بود؟', { ...baseContext, series }).title).toContain('۲ دقیقه و ۰ ثانیه');
+    for (const query of ['تمرکز فردا چقدر است؟', 'تمرکز ماه گذشته', 'وظایف دیروز چیست؟', 'وظایف امروز و فردا چیست؟', 'عادت‌های دیروز']) {
+      expect(runCommand(query, baseContext).unknown, query).toBe(true);
+    }
+  });
+
+  it('states the seven-day scope and counts only recorded completion dates', () => {
+    const answer = runCommand('گزارش تمرکز', { ...baseContext, tasks: [task({ status: 'completed', dueDate: TODAY, completedDate: null })] });
+    expect(answer.title).toContain('هفت روز منتهی به امروز');
+    expect(answer.lines.join(' ')).toContain('۰ کار');
+  });
+
+  it('separates the current calendar week from the previous week and rolling seven days', () => {
+    // 2025-06-18 is Wednesday: Saturday through Wednesday is five days.
+    const ctx = { ...baseContext, todayKey: '2025-06-18' };
+    const current = runCommand('تمرکز این هفته چطور بود؟', ctx);
+    const previous = runCommand('تمرکز هفته قبل چقدر بود؟', ctx);
+    expect(current.title).toContain('این هفته از شنبه تا امروز');
+    expect(current.lines.join(' ')).toContain('۵ روز');
+    expect(previous.title).toContain('هفتهٔ تقویمی گذشته');
+    expect(previous.lines.join(' ')).toContain('۷ روز');
+  });
+
+  it('does not label unlogged, partial or explicitly missed habits as completed', () => {
+    const habits = ['a', 'b', 'c'].map((id) => ({ id, name: id, archived: false } as Habit));
+    const habitLogs = [{ id: 'l1', habitId: 'a', dateKey: TODAY, status: 'partial', value: 1 },
+      { id: 'l2', habitId: 'b', dateKey: TODAY, status: 'missed', value: 0 }] as HabitLog[];
+    const answer = runCommand('وضعیت عادت‌ها', { ...baseContext, habits, habitLogs });
+    expect(answer.lines.join(' ')).toContain('ناقص ثبت شد');
+    expect(answer.lines.join(' ')).toContain('انجام‌نشدن ثبت شد');
+    expect(answer.lines.join(' ')).toContain('ثبت نشده');
+    expect(answer.lines.join(' ')).toContain('ثبت‌نشدن به معنی انجام‌نشدن نیست');
+  });
+});

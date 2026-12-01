@@ -297,10 +297,10 @@ describe('command centre', () => {
     const page = await screen.findByRole('region', { name: 'مرکز فرمان' });
     fireEvent.change(within(page).getByLabelText('فرمان'), { target: { value: 'برای فردا وظیفه بساز' } });
     fireEvent.click(within(page).getByRole('button', { name: 'بپرس' }));
-    expect(within(page).getByText('این تغییر هنوز پشتیبانی نمی‌شود')).toBeInTheDocument();
+    expect(await within(page).findByText('این تغییر هنوز پشتیبانی نمی‌شود')).toBeInTheDocument();
     fireEvent.change(within(page).getByLabelText('فرمان'), { target: { value: 'برای امروز برنامه بساز' } });
     fireEvent.click(within(page).getByRole('button', { name: 'بپرس' }));
-    expect(within(page).getByText('برنامهٔ امروز')).toBeInTheDocument();
+    expect(await within(page).findByText('برنامهٔ امروز')).toBeInTheDocument();
   });
 
   it('admits when it does not understand, and offers what it does', async () => {
@@ -329,7 +329,7 @@ describe('assistant workspace', () => {
     expect(more.closest('details')).not.toHaveAttribute('open');
     fireEvent.click(more);
     fireEvent.click(within(centre).getByRole('button', { name: 'وظیفه را تکمیل کن' }));
-    expect(within(centre).getByRole('region', { name: 'تغییر پیشنهادی دستیار' })).toHaveTextContent('قبل از ثبت');
+    expect(await within(centre).findByRole('region', { name: 'تغییر پیشنهادی دستیار' })).toHaveTextContent('قبل از ثبت');
     expect(await db.tasks.count()).toBe(0);
   });
 });

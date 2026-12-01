@@ -50,7 +50,7 @@ describe('assistant task creation', () => {
     const dialog = await screen.findByRole('region', { name: 'مرکز فرمان' });
     fireEvent.change(within(dialog).getByLabelText('فرمان'), { target: { value: 'برای امروز لیست وظایف بساز' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'بپرس' }));
-    const draft = within(dialog).getByRole('region', { name: 'ساخت فهرست وظایف امروز' });
+    const draft = await within(dialog).findByRole('region', { name: 'ساخت فهرست وظایف امروز' });
     fireEvent.change(within(draft).getByLabelText('عنوان وظایف'), { target: { value: 'گزارش\nتماس' } });
     fireEvent.click(within(draft).getByRole('button', { name: 'پیش‌نمایش' }));
     expect(within(draft).getByRole('region', { name: 'پیش‌نمایش وظایف' })).toHaveTextContent('گزارش');
@@ -58,7 +58,7 @@ describe('assistant task creation', () => {
     fireEvent.click(within(draft).getByRole('button', { name: 'انصراف' }));
     expect(await db.tasks.count()).toBe(0);
     fireEvent.click(within(dialog).getByRole('button', { name: 'برای امروز لیست وظایف بساز' }));
-    const newDraft = within(dialog).getByRole('region', { name: 'ساخت فهرست وظایف امروز' });
+    const newDraft = await within(dialog).findByRole('region', { name: 'ساخت فهرست وظایف امروز' });
     fireEvent.change(within(newDraft).getByLabelText('عنوان وظایف'), { target: { value: 'گزارش\nتماس' } });
     fireEvent.click(within(newDraft).getByRole('button', { name: 'پیش‌نمایش' }));
     fireEvent.click(within(newDraft).getByRole('button', { name: 'تأیید و ساخت وظایف' }));

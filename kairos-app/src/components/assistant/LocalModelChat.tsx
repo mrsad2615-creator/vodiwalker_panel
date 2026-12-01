@@ -65,7 +65,7 @@ export function LocalModelChat({ active = true, collapsible = false }: { active?
   };
   const content = <section aria-label="گفت‌وگوی مدل محلی">
     {!collapsible && <h2 className="text-sm font-bold text-[var(--text)]">گفت‌وگوی محلی · آزمایشی</h2>}
-    <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">مدل کوچک و آفلاین است و ممکن است اشتباه کند. پاسخ‌های آشکارا تکراری با راهنمای آماده جایگزین می‌شوند؛ این بررسی صحت پاسخ را تضمین نمی‌کند. مدل به داده‌های برنامه دسترسی ندارد و کاری انجام نمی‌دهد؛ هر پرسش مستقل است.</p>
+    <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">کیفیت فارسی این مدل در آزمون قبلی پذیرفته نشد و پاسخ آن قابل اتکا نیست. مدل کوچک و آفلاین است. پاسخ‌های آشکارا تکراری با راهنمای آماده جایگزین می‌شوند؛ این بررسی صحت پاسخ را تضمین نمی‌کند. مدل به داده‌های برنامه دسترسی ندارد و کاری انجام نمی‌دهد؛ هر پرسش مستقل است.</p>
     <label htmlFor="local-model-question" className="mt-3 block text-xs text-[var(--text-2)]">پرسش دربارهٔ برنامه‌ریزی، تمرکز یا عادت</label>
     <textarea id="local-model-question" value={text} maxLength={800} rows={3} disabled={busy}
       onChange={(event) => setText(event.target.value)} className="luxury-input mt-2 w-full text-sm leading-6" />

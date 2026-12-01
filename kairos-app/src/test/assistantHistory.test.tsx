@@ -22,7 +22,7 @@ function mount() { return render(<AppProvider><CommandCenter /></AppProvider>); 
 describe('assistant history durability and recovery', () => {
   it('persists an answer across unmount and requires confirmation to delete it', async () => {
     const first = mount();
-    fireEvent.change(screen.getByLabelText('فرمان'), { target: { value: 'سلام' } });
+    fireEvent.change(await screen.findByLabelText('فرمان'), { target: { value: 'سلام' } });
     fireEvent.click(screen.getByRole('button', { name: 'بپرس' }));
     await waitFor(async () => expect(await db.assistantHistory.count()).toBe(1));
     first.unmount();
@@ -40,7 +40,7 @@ describe('assistant history durability and recovery', () => {
   it('keeps a failed answer on screen and supports retry instead of claiming it was saved', async () => {
     const fail = vi.spyOn(db.assistantHistory, 'add').mockRejectedValueOnce(new Error('storage full'));
     mount();
-    fireEvent.change(screen.getByLabelText('فرمان'), { target: { value: 'سلام' } });
+    fireEvent.change(await screen.findByLabelText('فرمان'), { target: { value: 'سلام' } });
     fireEvent.click(screen.getByRole('button', { name: 'بپرس' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('ذخیره نشده');
     expect(screen.getByText('تو: سلام')).toBeInTheDocument();

@@ -32,6 +32,10 @@ export function interpretAssistantRequest(raw: string, tasks: Task[], projects: 
   if (/(حذف|پاک|دیلیت|delete|clear|نکن|نشه|نشود|نیست)/.test(q)) {
     return { type: 'blocked', message: 'حذف داده یا دستور منفی را اجرا نمی‌کنم. تغییر موردنظر را مثبت و روشن بگو.' };
   }
+  // A compound instruction must not be silently reduced to just one change.
+  // Require separate requests when two explicit write verbs appear.
+  const writes = q.match(/تکمیل کن|تمام کن|انجام دادم|انجام شد|متوقف کن|مکث کن|فعال کن|از سر بگیر|منتقل کن|انتقال بده|بساز|ایجاد کن|اضافه کن|ثبت کن|ویرایش کن|تغییر بده/g) ?? [];
+  if (writes.length > 1) return { type: 'blocked', message: 'چند تغییر در یک درخواست وجود دارد؛ هر تغییر را جداگانه درخواست کن.' };
   if (/(برو|باز کن|ببر)/.test(q) && /(تکمیل کن|تمام کن|متوقف کن|مکث کن|فعال کن|منتقل کن|حذف کن|بساز|اضافه کن)/.test(q)) {
     return { type: 'blocked', message: 'بازکردن بخش و تغییر داده را جداگانه درخواست کن.' };
   }

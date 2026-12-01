@@ -8,7 +8,7 @@ import type {
   Task,
 } from '@/types/domain';
 import type { DailyPoint } from './homeMetrics';
-import { formatClockHHMM, formatJalaaliFull, formatJalaaliShort, getTodayKey } from './date';
+import { addDays, formatClockHHMM, formatJalaaliFull, formatJalaaliShort, getPersianWeekdayIndex, getTodayKey } from './date';
 import { computeProjectProgress, describeBasis, projectRisks, riskSentence } from './projects';
 import { buildDailyBrief, buildWeeklyReview, type ManagerInput } from './coach';
 
@@ -28,6 +28,8 @@ import { buildDailyBrief, buildWeeklyReview, type ManagerInput } from './coach';
 
 export type CommandIntent =
   | 'today.tasks'
+  | 'tomorrow.tasks'
+  | 'focus.day'
   | 'overdue.tasks'
   | 'focus.week'
   | 'plan.today'
@@ -140,7 +142,7 @@ const RULES: { intent: CommandIntent; patterns: RegExp[] }[] = [
     patterns: [/وضعیت پروژه/, /پروژه [^ ]+ چطور/, /پیشرفت پروژه/],
   },
   { intent: 'projects.risk', patterns: [/پروژه/, /project/] },
-  { intent: 'overdue.tasks', patterns: [/عقب افتاده/, /دیرکرد/, /گذشته/, /overdue/] },
+  { intent: 'overdue.tasks', patterns: [/(?:وظیفه|وظایف|کارها|کارهای|task).*(?:عقب افتاده|دیرکرد|موعد.*گذشته|overdue)/, /(?:عقب افتاده|دیرکرد|overdue).*(?:وظیفه|وظایف|کارها|کارهای|task)/] },
   { intent: 'plan.today', patterns: [/برنامه/, /plan/, /بچین/, /چیدمان/] },
   { intent: 'focus.week', patterns: [/تمرکز/, /focus/, /پومودورو/] },
   { intent: 'habits.status', patterns: [/عادت/, /habit/, /زنجیره/] },
@@ -261,10 +263,50 @@ function sum(values: number[]): number {
 /** Runs one command. Pure: everything it needs arrives in the context. */
 export function runCommand(raw: string, context: CommandContext): CommandAnswer {
   const detected = detectIntent(raw);
-  const intent = detected === 'unknown' ? detectSmalltalk(raw) ?? detected : detected;
+  let intent = detected === 'unknown' ? detectSmalltalk(raw) ?? detected : detected;
   const { tasks, todayKey } = context;
+  const query = normalizeCommand(raw);
+  const today = /امروز/.test(query);
+  const yesterday = /دیروز/.test(query);
+  const tomorrow = /فردا/.test(query);
+  const previousWeek = /هفته (گذشته|پیش|قبل)/.test(query);
+  const otherPeriod = /(پس فردا|پریروز|ماه|سال|هفته بعد|هفته اینده|هفته آینده)/.test(query) || /[0-9۰-۹٠-٩]{1,4}[/-][0-9۰-۹٠-٩]{1,2}/.test(query);
+  if (intent === 'review.week' && /تمرکز|focus|پومودورو/.test(query)) intent = 'focus.week';
+  const multipleDays = Number(today) + Number(yesterday) + Number(tomorrow) > 1;
+  const unsupportedPeriod = () => ({ intent: 'help' as const, title: 'بازهٔ زمانی را دقیق‌تر بگو', lines: ['برای این نوع پرسش و این بازه هنوز گزارش مطمئنی ندارم؛ بازه را عوض کن یا بخش مربوط را ببین.'], unknown: true });
+  if (intent === 'today.tasks') {
+    if (multipleDays || otherPeriod || previousWeek || yesterday || /هفته/.test(query)) return unsupportedPeriod();
+    if (tomorrow) intent = 'tomorrow.tasks';
+  }
+  if (intent === 'focus.week') {
+    if (multipleDays || otherPeriod || tomorrow || ((today || yesterday) && /هفته|روز گذشته/.test(query)) || (previousWeek && /این هفته|هفته جاری/.test(query))) return unsupportedPeriod();
+    if (today || yesterday) intent = 'focus.day';
+  }
+  if (intent === 'habits.status' && (multipleDays || yesterday || tomorrow || otherPeriod || previousWeek || /هفته/.test(query))) return unsupportedPeriod();
+  if (intent === 'review.week' && (previousWeek || otherPeriod || yesterday || tomorrow)) return unsupportedPeriod();
 
   switch (intent) {
+    case 'tomorrow.tasks': {
+      const day = addDays(todayKey, 1);
+      const open = tasks.filter((task) => !task.archived && task.status !== 'completed' && task.dueDate === day)
+        .sort((a, b) => (a.dueTime ?? '99:99').localeCompare(b.dueTime ?? '99:99'));
+      return {
+        intent,
+        title: open.length ? `${fa(open.length)} کار باز با موعد فردا` : 'کار بازی با موعد فردا ثبت نشده',
+        lines: open.length ? [...open.slice(0, 5).map((task) => `• ${task.title}${task.dueTime ? ` · ${fa(task.dueTime)}` : ''}`), ...(open.length > 5 ? [`${fa(open.length - 5)} مورد دیگر را در بخش وظایف ببین.`] : [])] : ['فقط کارهای باز با تاریخ فردا بررسی شده‌اند.'],
+        action: { label: 'دیدن وظایف', tab: 'tasks' },
+      };
+    }
+    case 'focus.day': {
+      const day = yesterday ? addDays(todayKey, -1) : todayKey;
+      const point = context.series.find((item) => item.dateKey === day);
+      if (!point) return unsupportedPeriod();
+      const seconds = Math.round(point.focusMinutes * 60);
+      const duration = `${fa(Math.floor(seconds / 60))} دقیقه و ${fa(seconds % 60)} ثانیه`;
+      return { intent, title: `تمرکز ${yesterday ? 'دیروز' : 'امروز'}: ${duration}`,
+        lines: ['جمع مدت جلسه‌های ثبت‌شده برای همین تاریخ است؛ جلسهٔ در حال اجرا ممکن است هنوز ثبت نشده باشد.'],
+        action: { label: 'دیدن تحلیل', tab: 'analytics' } };
+    }
     case 'today.tasks': {
       const open = tasks.filter(
         (task) =>
@@ -357,6 +399,7 @@ export function runCommand(raw: string, context: CommandContext): CommandAnswer 
         intent,
         title: review.headline,
         lines: [
+          'این مرور، هفت روز منتهی به امروز را با هفت روز پیش از آن مقایسه می‌کند، نه لزوماً هفتهٔ تقویمی.',
           ...review.lines,
           ...(review.risks.length > 0 ? [`ریسک: ${review.risks[0]}`] : []),
           ...review.nextActions.map((action) => `قدم بعد: ${action}`),
@@ -439,25 +482,28 @@ export function runCommand(raw: string, context: CommandContext): CommandAnswer 
     }
 
     case 'focus.week': {
-      const week = context.series.slice(-7);
-      const minutes = sum(week.map((day) => day.focusMinutes));
+      // Calendar weeks begin on Saturday. The unqualified report is explicitly
+      // a rolling seven-day window. Never silently swap one period for another.
+      const calendarWeek = /این هفته|هفته جاری/.test(query);
+      const weekStart = addDays(todayKey, -getPersianWeekdayIndex(todayKey));
+      const from = previousWeek ? addDays(weekStart, -7) : calendarWeek ? weekStart : addDays(todayKey, -6);
+      const to = previousWeek ? addDays(weekStart, -1) : todayKey;
+      const week = context.series.filter((day) => day.dateKey >= from && day.dateKey <= to);
+      const expectedDays = previousWeek ? 7 : calendarWeek ? getPersianWeekdayIndex(todayKey) + 1 : 7;
+      if (week.length !== expectedDays) return unsupportedPeriod();
+      const seconds = Math.round(sum(week.map((day) => day.focusMinutes)) * 60);
       const activeDays = week.filter((day) => day.focusMinutes > 0).length;
-      const tasksDone = sum(week.map((day) => day.tasksDone));
-      if (minutes === 0) {
-        return {
-          intent,
-          title: 'این هفته تمرکزی ثبت نشده',
-          lines: ['هیچ جلسه‌ای در هفت روز گذشته ثبت نشده است.'],
-          action: { label: 'شروع تمرکز', tab: 'focus' },
-        };
-      }
+      const tasksDone = tasks.filter((task) => task.status === 'completed' && task.completedDate && task.completedDate >= from && task.completedDate <= to).length;
+      const label = previousWeek ? 'هفتهٔ تقویمی گذشته' : calendarWeek ? 'این هفته از شنبه تا امروز' : 'هفت روز منتهی به امروز';
+      const duration = `${fa(Math.floor(seconds / 60))} دقیقه و ${fa(seconds % 60)} ثانیه`;
       const best = week.reduce((top, day) => (day.focusMinutes > top.focusMinutes ? day : top), week[0]);
       return {
         intent,
-        title: `${fa(Math.round(minutes))} دقیقه تمرکز در هفت روز`,
+        title: `تمرکز ${label}: ${duration}`,
         lines: [
-          `${fa(activeDays)} روز از هفت روز تمرکز داشتند و ${fa(tasksDone)} کار بسته شد.`,
-          `بهترین روز: ${formatJalaaliShort(best.dateKey)} با ${fa(Math.round(best.focusMinutes))} دقیقه.`,
+          `${fa(activeDays)} روز از ${fa(expectedDays)} روز تمرکز ثبت‌شده داشت و ${fa(tasksDone)} کار با تاریخ تکمیل در این بازه ثبت شد.`,
+          ...(seconds > 0 ? [`بیشترین زمان ثبت‌شده: ${formatJalaaliShort(best.dateKey)}.`] : ['در این بازه زمان تمرکزی ثبت نشده است.']),
+          'جلسهٔ در حال اجرا ممکن است هنوز ثبت نشده باشد.',
         ],
         action: { label: 'دیدن تحلیل', tab: 'analytics' },
       };
@@ -484,18 +530,21 @@ export function runCommand(raw: string, context: CommandContext): CommandAnswer 
           action: { label: 'دیدن عادت‌ها', tab: 'habits' },
         };
       }
-      const doneToday = new Set(
-        context.habitLogs
-          .filter((log) => log.dateKey === todayKey && log.status === 'completed')
-          .map((log) => log.habitId)
-      );
-      const done = active.filter((habit) => doneToday.has(habit.id)).length;
+      const logsToday = new Map(context.habitLogs.filter((log) => log.dateKey === todayKey).map((log) => [log.habitId, log]));
+      const done = active.filter((habit) => logsToday.get(habit.id)?.status === 'completed').length;
+      const statusText = (habit: Habit) => {
+        const log = logsToday.get(habit.id);
+        if (!log) return 'ثبت نشده';
+        if (log.status === 'completed') return 'کامل ثبت شد';
+        if (log.status === 'partial') return 'ناقص ثبت شد';
+        return 'انجام‌نشدن ثبت شد';
+      };
       return {
         intent,
-        title: `${fa(done)} از ${fa(active.length)} عادت امروز ثبت شده`,
+        title: `${fa(done)} از ${fa(active.length)} عادت فعال امروز کامل ثبت شده`,
         lines: [
-          ...active.slice(0, 5).map((habit) => `• ${habit.name} — ${doneToday.has(habit.id) ? 'ثبت شد' : 'باز'}`),
-          'برای بستن زنجیره، روی کارت عادت در خانه بزن.',
+          ...active.slice(0, 5).map((habit) => `• ${habit.name} — ${statusText(habit)}`),
+          'ثبت‌نشدن به معنی انجام‌نشدن نیست؛ این فهرست همهٔ عادت‌های فعال را نشان می‌دهد، نه فقط عادت‌های برنامه‌ریزی‌شده برای امروز.',
         ],
         action: { label: 'دیدن عادت‌ها', tab: 'habits' },
       };

@@ -21,6 +21,8 @@ describe('local assistant actions', () => {
     expect(interpretAssistantRequest('برو به عادت و وظایف', [], [])).toMatchObject({ type: 'blocked' });
     expect(interpretAssistantRequest('برو به وظایف و وظیفه گزارش را تکمیل کن', [], [])).toMatchObject({ type: 'blocked' });
     expect(interpretAssistantRequest('پروژه کتاب را متوقف کن و فعال کن', [], [])).toMatchObject({ type: 'blocked' });
+    expect(interpretAssistantRequest('برای امروز لیست وظایف بساز و پروژه کتاب را متوقف کن', [], [])).toMatchObject({ type: 'blocked' });
+    expect(interpretAssistantRequest('وظیفه گزارش را تکمیل کن و یادداشت ثبت کن', [], [])).toMatchObject({ type: 'blocked' });
   });
   it('blocks destructive and negative commands, and does not guess when names collide', async () => {
     const one = await task(); const two = await task();
@@ -98,13 +100,13 @@ describe('local assistant actions', () => {
     await waitFor(() => expect(within(dialog).getByTestId('manager-brief')).toHaveTextContent('گزارش'));
     fireEvent.change(within(dialog).getByLabelText('فرمان'), { target: { value: 'وظیفه گزارش را تکمیل کن' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'بپرس' }));
-    const area = within(dialog).getByRole('region', { name: 'تغییر پیشنهادی دستیار' });
+    const area = await within(dialog).findByRole('region', { name: 'تغییر پیشنهادی دستیار' });
     fireEvent.click(within(area).getByRole('button', { name: 'گزارش' }));
     expect(within(area).getByRole('region', { name: 'پیش‌نمایش تغییر' })).toHaveTextContent('تکمیل‌شده');
     expect((await db.tasks.get(before.id))?.status).toBe('todo');
     fireEvent.click(within(area).getByRole('button', { name: 'تأیید تغییر' }));
     await waitFor(async () => expect((await db.tasks.get(before.id))?.status).toBe('completed'));
-    fireEvent.click(await within(dialog).findByRole('button', { name: 'بازگرداندن آخرین تغییر دستیار' }));
+    fireEvent.click(await within(dialog).findByRole('button', { name: 'بازگرداندن این ویرایش دستیار' }));
     await waitFor(async () => expect((await db.tasks.get(before.id))?.status).toBe('todo'));
   });
 });

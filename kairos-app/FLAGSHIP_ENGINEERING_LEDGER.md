@@ -391,3 +391,13 @@ and undated work, can surface a recorded habit pattern, and links to the relevan
 screen without changing data. Hidden samples and missing dependencies are handled
 conservatively. This is not a prediction or professional medical advice.
 Earlier model APKs are unchanged; no remote files are deleted by this change.
+- VersionCode 57 / `3.19.0-model-free-assistant`, code commit `f1179b4`:
+  Android build and full CI passed in run 46858574779. APK inspected for GGUF,
+  former engine library and model asset paths: none found. Size 16,964,661 bytes;
+  SHA-256 `b4180146cc20a1651acc02e27b171a384207dd8e0bf920fb841b3ae9427bc1bd`.
+  Artifact retrieved through an unreferenced temporary Git object and uploaded
+  to the user's Dropbox; Dropbox content hash matched the locally computed hash.
+  The temporary workflow was removed afterwards. Chromium checks at 320, 390
+  and 768 CSS pixels found no horizontal overflow and the empty suggestion card
+  appeared. Device installation, update and phone accessibility remain untested;
+  public debug/test signing key remains unsuitable for production distribution.

@@ -372,7 +372,7 @@ export function AnalyticsPage() {
               type="button"
               onClick={() => shiftReviewMonth(-1)}
               aria-label="ماه قبل"
-              className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -384,7 +384,7 @@ export function AnalyticsPage() {
               type="button"
               onClick={() => shiftReviewMonth(1)}
               aria-label="ماه بعد"
-              className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
+              className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>

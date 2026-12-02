@@ -53,13 +53,15 @@ try {
         };
         const controls = [...document.querySelectorAll('button, input:not([type="hidden"]), select, textarea, a[href]')].filter(visible).map((el) => {
           const rect = el.getBoundingClientRect();
-          return { label: (el.getAttribute('aria-label') || el.innerText || el.getAttribute('placeholder') || el.tagName).trim().slice(0, 90), width: Math.round(rect.width * 10) / 10, height: Math.round(rect.height * 10) / 10, disabled: !!el.disabled };
+          return { label: (el.getAttribute('aria-label') || el.innerText || el.getAttribute('placeholder') || el.tagName).trim().slice(0, 90), width: Math.round(rect.width * 10) / 10, height: Math.round(rect.height * 10) / 10, disabled: !!el.disabled, markup: el.outerHTML.slice(0, 260) };
         });
         const texts = [...document.querySelectorAll('p, h1, h2, h3, label, button, span')].filter((el) => visible(el) && el.childElementCount === 0 && el.textContent.trim()).map((el) => parseFloat(getComputedStyle(el).fontSize)).filter(Number.isFinite);
         return { documentWidth: document.documentElement.clientWidth, documentScrollWidth: document.documentElement.scrollWidth,
           mainClientHeight: main?.clientHeight, mainScrollHeight: main?.scrollHeight,
           controls: controls.length, under24: controls.filter((c) => c.width < 24 || c.height < 24), under44Count: controls.filter((c) => c.width < 44 || c.height < 44).length,
-          textNodes: texts.length, fontUnder12: texts.filter((n) => n < 12).length };
+          under44: controls.filter((c) => c.width < 44 || c.height < 44).slice(0, 100),
+          textNodes: texts.length, fontUnder12: texts.filter((n) => n < 12).length,
+          fontUnder12Sizes: texts.filter((n) => n < 12).sort((a, b) => a - b) };
       });
       await page.addScriptTag({ content: axeSource });
       const axe = await page.evaluate(async () => {

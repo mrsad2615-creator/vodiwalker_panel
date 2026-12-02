@@ -2,6 +2,8 @@ import { useId, useMemo, useState } from 'react';
 import { Numeric } from '@/components/ui/Numeric';
 import { useMotionLevel } from '@/lib/useAppearance';
 
+const faDigits = (value: number | string) => String(value).replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
+
 export interface BarChartDatum {
   key: string;
   label: string;
@@ -117,7 +119,7 @@ export function LuxuryBarChart({
                 fill="var(--text-3)"
                 fontSize="8.5"
               >
-                {tick}
+                {faDigits(tick)}
               </text>
             </g>
           );
@@ -136,7 +138,7 @@ export function LuxuryBarChart({
               key={item.key}
               role="button"
               tabIndex={0}
-              aria-label={`${item.label}: ${item.value}${unitSuffix}`}
+              aria-label={`${item.label}: ${faDigits(item.value)}${unitSuffix}`}
               aria-pressed={isActive}
               data-chart-index={index}
               onFocus={() => setActiveKey(item.key)}

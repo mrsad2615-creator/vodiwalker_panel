@@ -207,7 +207,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             type="button"
             onClick={() => handleNav('dashboard')}
             aria-label="خانه"
-            className="flex items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
+            className="flex min-h-11 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
           >
             <KairosMarkTile size={26} />
             <span className="font-display text-[14px] font-semibold leading-none tracking-[0.12em] text-[var(--text)]">

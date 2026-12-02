@@ -25,7 +25,7 @@ export function SampleDataControl() {
     <div className="space-y-2 rounded-xl border border-[var(--accent-fg)]/20 bg-[var(--surface-1)] p-3 text-[11px] leading-6 text-[var(--text-2)]">
       <div className="flex items-center justify-between gap-3">
         <span className="font-semibold text-[var(--text)]">نمایش داده‌های نمونه</span>
-        <button type="button" role="switch" aria-label="نمایش داده‌های نمونه" aria-checked={visible} disabled={busy} onClick={() => void setVisible(!visible)} className={`relative h-7 w-12 rounded-full border ${visible ? 'border-[var(--accent)] bg-[var(--accent)]' : 'border-[var(--border)] bg-[var(--surface-2)]'} disabled:opacity-50`}>
+        <button type="button" role="switch" aria-label="نمایش داده‌های نمونه" aria-checked={visible} disabled={busy} onClick={() => void setVisible(!visible)} className={`touch-switch relative h-11 w-11 shrink-0 rounded-full border ${visible ? 'border-[var(--accent)] bg-[var(--accent)]' : 'border-[var(--border)] bg-[var(--surface-2)]'} disabled:opacity-50`}>
           <span aria-hidden="true" className={`absolute top-1 h-4.5 w-4.5 rounded-full bg-white transition-all ${visible ? 'left-1' : 'left-6'}`} />
         </button>
       </div>
@@ -34,14 +34,14 @@ export function SampleDataControl() {
     </div>
   );
   if (!confirm) return (
-    <button type="button" onClick={() => setConfirm(true)} className="btn-ghost-luxury w-full rounded-xl px-3 py-2.5 text-start text-[11px] font-semibold text-[var(--accent-fg)]">افزودن داده‌های نمونه ←</button>
+    <button type="button" onClick={() => setConfirm(true)} className="btn-ghost-luxury min-h-11 w-full rounded-xl px-3 py-2.5 text-start text-[11px] font-semibold text-[var(--accent-fg)]">افزودن داده‌های نمونه ←</button>
   );
   return (
     <div role="region" aria-label="تأیید داده‌های نمونه" className="space-y-2 rounded-xl border border-[var(--accent-fg)]/25 bg-[var(--surface-1)] p-3 text-[11px] leading-6 text-[var(--text)]">
       <p>وظیفه، عادت، هدف، پروژه با مرحله و کار، و سابقهٔ تمرکز نمونه کنار داده‌های شما اضافه می‌شوند؛ آمار ترکیبی خواهد شد. داده‌های فعلی پاک یا جایگزین نمی‌شوند.</p>
       <div className="flex gap-2">
-        <button type="button" disabled={busy} onClick={() => void setVisible(true)} className="btn-royal rounded-xl px-3 py-2 disabled:opacity-50">{busy ? 'در حال افزودن…' : 'تأیید و افزودن نمونه'}</button>
-        <button type="button" disabled={busy} onClick={() => setConfirm(false)} className="btn-ghost-luxury rounded-xl px-3 py-2">انصراف</button>
+        <button type="button" disabled={busy} onClick={() => void setVisible(true)} className="btn-royal min-h-11 rounded-xl px-3 py-2 disabled:opacity-50">{busy ? 'در حال افزودن…' : 'تأیید و افزودن نمونه'}</button>
+        <button type="button" disabled={busy} onClick={() => setConfirm(false)} className="btn-ghost-luxury min-h-11 rounded-xl px-3 py-2">انصراف</button>
       </div>
     </div>
   );

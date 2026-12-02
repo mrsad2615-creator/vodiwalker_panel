@@ -502,7 +502,7 @@ export function HabitsPage() {
               type="button"
               onClick={() => handleLayoutChange('vertical')}
               aria-label="نمای عمودی حرفه‌ای"
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[11px] font-medium transition ${
                 layoutMode === 'vertical'
                   ? 'bg-[var(--surface-3)] text-[var(--text)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -515,7 +515,7 @@ export function HabitsPage() {
               type="button"
               onClick={() => handleLayoutChange('compact')}
               aria-label="نمای فشرده"
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[11px] font-medium transition ${
                 layoutMode === 'compact'
                   ? 'bg-[var(--surface-3)] text-[var(--text)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -528,7 +528,7 @@ export function HabitsPage() {
               type="button"
               onClick={() => handleLayoutChange('grid')}
               aria-label="نمای کارتی"
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[11px] font-medium transition ${
                 layoutMode === 'grid'
                   ? 'bg-[var(--surface-3)] text-[var(--text)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -546,7 +546,7 @@ export function HabitsPage() {
               aria-label="مرتب‌سازی عادت‌ها"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as HabitSortMode)}
-              className="bg-transparent text-[11px] font-medium text-[var(--text)] outline-none"
+              className="min-h-11 bg-transparent text-[11px] font-medium text-[var(--text)] outline-none"
             >
               <option value="default" className="bg-[var(--surface-2)]">
                 ترتیب پیش‌فرض
@@ -579,7 +579,7 @@ export function HabitsPage() {
               key={tab.id}
               type="button"
               onClick={() => setFilterMode(tab.id)}
-              className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-1.5 text-[11px] font-medium transition ${
+              className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-medium transition ${
                 filterMode === tab.id
                   ? 'border-[var(--accent)] bg-[var(--surface-3)] text-[var(--text)]'
                   : 'border-[var(--accent-fg)]/10 bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]'
@@ -633,7 +633,7 @@ export function HabitsPage() {
             {visibleHabits.map((habit) => (
               <LuxuryCard key={habit.id} variant="subtle" className="flex items-center justify-between gap-3 p-3.5">
                 <div className="flex min-w-0 items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)]">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)]">
                     <HabitIcon name={habit.icon} color={habit.accentColor} className="h-4.5 w-4.5 opacity-75" />
                   </div>
                   <div className="min-w-0">
@@ -738,7 +738,7 @@ export function HabitsPage() {
                         type="button"
                         onClick={() => void handleSetDayHabit(habit, selectedDateKey, 'step_up')}
                         aria-label="افزایش پیشرفت"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-fg)]/22 bg-[var(--surface-3)] text-[var(--accent-fg)]"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--accent-fg)]/22 bg-[var(--surface-3)] text-[var(--accent-fg)]"
                       >
                         <Plus className="h-3.5 w-3.5" />
                       </button>
@@ -753,7 +753,7 @@ export function HabitsPage() {
                         )
                       }
                       title="ثبت انجام‌نشده"
-                      className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                      className={`flex h-11 w-11 items-center justify-center rounded-lg border transition ${
                         isMissed
                           ? 'border-[var(--danger)]/50 bg-[var(--danger)]/20 text-[var(--danger-fg)]'
                           : 'border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)]'
@@ -765,7 +765,7 @@ export function HabitsPage() {
                       type="button"
                       onClick={() => setModalState({ open: true, habit })}
                       aria-label="ویرایش سریع"
-                      className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-2)]"
+                      className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-2)]"
                     >
                       <Edit3 className="h-3 w-3" />
                     </button>
@@ -800,7 +800,7 @@ export function HabitsPage() {
                   <div>
                     <div className="flex items-start justify-between gap-2">
                       <div
-                        className="flex h-10 w-10 items-center justify-center rounded-2xl border"
+                        className="flex h-11 w-11 items-center justify-center rounded-2xl border"
                         style={{
                           backgroundColor: isDone
                             ? 'color-mix(in srgb, var(--accent) 28%, transparent)'
@@ -882,7 +882,7 @@ export function HabitsPage() {
                         )
                       }
                       aria-label="انجام نشد"
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl border ${
+                      className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border ${
                         isMissed
                           ? 'border-[var(--danger)]/50 bg-[var(--danger)]/20 text-[var(--danger-fg)]'
                           : 'border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)]'
@@ -983,7 +983,7 @@ export function HabitsPage() {
                         onClick={() => setDetailHabitId(habit.id)}
                         title="آمار و نمودار کامل"
                         aria-label="آمار و نمودار کامل"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--accent-fg)] hover:border-[var(--accent-fg)]/35"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--accent-fg)] hover:border-[var(--accent-fg)]/35"
                       >
                         <BarChart3 className="h-3.5 w-3.5" />
                       </button>
@@ -992,7 +992,7 @@ export function HabitsPage() {
                         onClick={() => setModalState({ open: true, habit })}
                         title="ویرایش عادت"
                         aria-label="ویرایش عادت"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
                       >
                         <Edit3 className="h-3.5 w-3.5" />
                       </button>
@@ -1001,7 +1001,7 @@ export function HabitsPage() {
                         onClick={() => void handleToggleArchive(habit)}
                         title="انتقال به آرشیو"
                         aria-label="انتقال به آرشیو"
-                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--text-2)]"
+                        className="flex h-11 w-11 items-center justify-center rounded-lg border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--text-2)]"
                       >
                         <Archive className="h-3.5 w-3.5" />
                       </button>
@@ -1022,7 +1022,7 @@ export function HabitsPage() {
                               void handleSetDayHabit(habit, selectedDateKey, 'step_down')
                             }
                             aria-label="کاهش مقدار"
-                            className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--accent-fg)]/16 bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]"
+                            className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--accent-fg)]/16 bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]"
                           >
                             <Minus className="h-3 w-3" />
                           </button>
@@ -1038,7 +1038,7 @@ export function HabitsPage() {
                               void handleSetDayHabit(habit, selectedDateKey, 'step_up')
                             }
                             aria-label="افزایش مقدار"
-                            className="flex h-6 w-6 items-center justify-center rounded-md border border-[var(--accent)]/45 bg-[var(--surface-3)] text-[var(--accent-fg)] hover:bg-[var(--accent)] hover:text-[var(--accent-on)]"
+                            className="flex h-11 w-11 items-center justify-center rounded-md border border-[var(--accent)]/45 bg-[var(--surface-3)] text-[var(--accent-fg)] hover:bg-[var(--accent)] hover:text-[var(--accent-on)]"
                           >
                             <Plus className="h-3 w-3" />
                           </button>
@@ -1054,7 +1054,7 @@ export function HabitsPage() {
                   )}
 
                   {/* Interactive 7-Day Quick Matrix Strip (Tap any day to cycle state directly!) */}
-                  <div className="grid grid-cols-7 gap-1.5">
+                  <div className="grid grid-cols-7 gap-0.5">
                     {last7Days.map((d) => {
                       const dLog = logLookup.get(`${habit.id}::${d.dateKey}`);
                       const isSel = d.dateKey === selectedDateKey;
@@ -1066,7 +1066,7 @@ export function HabitsPage() {
                           type="button"
                           onClick={() => void handleCycleStripDay(habit, d.dateKey)}
                           title={`${d.dayNum} — کلیک برای تغییر وضعیت`}
-                          className={`flex flex-col items-center justify-center rounded-xl border py-1.5 transition active:scale-95 ${
+                          className={`flex min-h-11 min-w-11 flex-col items-center justify-center rounded-xl border py-1.5 transition active:scale-95 ${
                             st === 'completed'
                               ? 'border-[var(--accent-fg)]/45 bg-[var(--accent)]/90 text-[var(--accent-on)]'
                               : st === 'partial'
@@ -1098,7 +1098,7 @@ export function HabitsPage() {
                           isCompleted ? 'unlogged' : 'completed'
                         )
                       }
-                      className={`flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-[11px] font-semibold transition ${
+                      className={`flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] font-semibold transition ${
                         isCompleted
                           ? 'bg-[var(--accent)] text-[var(--accent-on)] shadow-[0_0_14px_color-mix(in_srgb,var(--accent)_42%,transparent)]'
                           : 'border border-[var(--accent-fg)]/18 bg-[var(--surface-input)] text-[var(--text)] hover:border-[var(--accent-fg)]/45'
@@ -1124,7 +1124,7 @@ export function HabitsPage() {
                             isMissed ? 'unlogged' : 'missed'
                           )
                         }
-                        className={`flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[10.5px] font-medium transition ${
+                        className={`flex min-h-11 items-center gap-1 rounded-xl border px-2.5 py-2 text-[10.5px] font-medium transition ${
                           isMissed
                             ? 'border-[var(--danger)]/50 bg-[var(--danger)]/20 text-[var(--danger-fg)]'
                             : 'border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--danger-fg)]'
@@ -1141,7 +1141,7 @@ export function HabitsPage() {
                             void handleSetDayHabit(habit, selectedDateKey, 'unlogged')
                           }
                           title="برگرداندن به ثبت‌نشده"
-                          className="flex h-7 w-7 items-center justify-center rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--text-2)]"
+                          className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--text-2)]"
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
@@ -1161,9 +1161,9 @@ export function HabitsPage() {
           <button
             type="button"
             onClick={() => setHeatmapExpanded((v) => !v)}
-            className="flex items-center gap-2 text-right focus:outline-none"
+            className="flex min-h-11 items-center gap-2 text-right focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]"
           >
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--accent-fg)]/16 bg-[var(--surface-3)]/75 text-[var(--accent-fg)]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/16 bg-[var(--surface-3)]/75 text-[var(--accent-fg)]">
               <CalendarDays className="h-4 w-4" />
             </div>
             <div>
@@ -1188,7 +1188,7 @@ export function HabitsPage() {
                       setSelectedYear(yr);
                       if (yr === currentJYear) setSelectedDateKey(todayKey);
                     }}
-                    className={`num-geo rounded-lg px-2 py-1 text-[10.5px] font-semibold transition ${
+                    className={`num-geo min-h-11 min-w-11 rounded-lg px-2 py-2 text-[10.5px] font-semibold transition ${
                       selectedYear === yr
                         ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                         : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -1203,7 +1203,7 @@ export function HabitsPage() {
               type="button"
               onClick={() => setHeatmapExpanded((v) => !v)}
               aria-label={heatmapExpanded ? 'بستن تقویم حرارتی' : 'باز کردن تقویم حرارتی'}
-              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-2)]"
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-2)]"
             >
               {heatmapExpanded ? (
                 <ChevronUp className="h-4 w-4" />

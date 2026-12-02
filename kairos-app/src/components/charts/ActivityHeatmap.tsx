@@ -209,7 +209,7 @@ export function ActivityHeatmap({
               type="button"
               onClick={() => setOrientation('vertical')}
               aria-label="نمای عمودی تقویم"
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10.5px] font-semibold transition ${
+              className={`flex min-h-11 min-w-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[10.5px] font-semibold transition ${
                 orientation === 'vertical'
                   ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -222,7 +222,7 @@ export function ActivityHeatmap({
               type="button"
               onClick={() => setOrientation('horizontal')}
               aria-label="نمای افقی تقویم"
-              className={`flex items-center gap-1 rounded-lg px-2.5 py-1 text-[10.5px] font-semibold transition ${
+              className={`flex min-h-11 min-w-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[10.5px] font-semibold transition ${
                 orientation === 'horizontal'
                   ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -245,7 +245,7 @@ export function ActivityHeatmap({
                 key={m.jm}
                 type="button"
                 onClick={() => scrollToMonth(m.jm)}
-                className={`shrink-0 rounded-lg border px-2.5 py-1 text-[10.5px] font-medium transition ${
+                className={`min-h-11 min-w-11 shrink-0 rounded-lg border px-3 py-2 text-[10.5px] font-medium transition ${
                   focusedMonth === m.jm
                     ? 'border-[var(--accent-fg)]/50 bg-[var(--surface-3)] text-[var(--text)]'
                     : 'border-[var(--accent-fg)]/10 bg-[var(--bg)] text-[var(--text-2)] hover:text-[var(--text)]'
@@ -264,7 +264,7 @@ export function ActivityHeatmap({
               ))}
             </div>
 
-            <div className="max-h-[292px] space-y-4 overflow-y-auto p-2.5">
+            <div className="max-h-[292px] space-y-4 overflow-y-auto p-2">
               {verticalMonths.map((month) => (
                 <div
                   key={month.jm}
@@ -287,9 +287,9 @@ export function ActivityHeatmap({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-7 gap-1.5">
+                  <div className="grid grid-cols-7 gap-0.5">
                     {Array.from({ length: month.leadingBlanks }).map((_, idx) => (
-                      <div key={`blank_${month.jm}_${idx}`} className="h-8" />
+                      <div key={`blank_${month.jm}_${idx}`} className="h-11 min-w-11" />
                     ))}
 
                     {month.days.map((cell) => {
@@ -307,7 +307,7 @@ export function ActivityHeatmap({
                           }}
                           title={`${cell.jd} ${month.name} ${cell.jy} — امتیاز ${cell.score}%`}
                           aria-label={`${cell.jd} ${month.name} ${cell.jy}`}
-                          className={`relative flex h-8 items-center justify-center rounded-lg transition-transform duration-100 active:scale-95 focus:outline-none ${
+                          className={`relative flex h-11 min-w-11 items-center justify-center rounded-lg transition-transform duration-100 active:scale-[.98] focus-visible:z-10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-fg)] ${
                             isSelected
                               ? 'z-10 ring-2 ring-[var(--text)]'
                               : isToday

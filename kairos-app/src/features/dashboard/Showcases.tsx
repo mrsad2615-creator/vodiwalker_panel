@@ -93,7 +93,7 @@ export function FocusShowcase({
           whileTap={{ scale: 0.94 }}
           whileHover={{ scale: 1.03 }}
           transition={{ type: 'spring', stiffness: 420, damping: 26 }}
-          className="flex items-center gap-1 rounded-full border border-[var(--accent-fg)]/40 px-2.5 py-1 text-[10px] font-semibold text-[var(--accent-fg)]"
+          className="flex min-h-11 items-center gap-1 rounded-full border border-[var(--accent-fg)]/40 px-2.5 py-2 text-[10px] font-semibold text-[var(--accent-fg)]"
         >
           <Timer className="h-3 w-3" />
           شروع
@@ -242,7 +242,7 @@ export function TasksShowcase({
           type="button"
           onClick={onOpenAll}
           aria-label="همهٔ وظایف"
-          className="text-[10px] font-medium text-[var(--accent-fg)]"
+          className="min-h-11 min-w-11 px-2 text-[10px] font-medium text-[var(--accent-fg)]"
         >
           همه
         </button>
@@ -284,14 +284,14 @@ export function TasksShowcase({
                 type="button"
                 onClick={() => onToggle(task.id)}
                 aria-label={`تکمیل ${task.title}`}
-                className="grid h-4 w-4 shrink-0 place-items-center rounded-[4px] border border-white/20 text-transparent hover:border-[var(--accent-fg)]"
+                className="grid h-11 min-w-11 shrink-0 place-items-center rounded-xl border border-white/20 text-transparent hover:border-[var(--accent-fg)]"
               >
                 <Check className="h-2.5 w-2.5" strokeWidth={3} />
               </button>
               <button
                 type="button"
                 onClick={() => onOpenTask(task.id)}
-                className="min-w-0 flex-1 truncate text-start text-[11px] text-[var(--text)]"
+                className="min-h-11 min-w-0 flex-1 truncate text-start text-[11px] text-[var(--text)]"
               >
                 {task.title}
               </button>
@@ -345,7 +345,7 @@ export function HabitsShowcase({
         <button
           type="button"
           onClick={onOpenAll}
-          className="text-[10px] font-medium text-[var(--accent-fg)]"
+          className="min-h-11 min-w-11 px-2 text-[10px] font-medium text-[var(--accent-fg)]"
         >
           همه
         </button>
@@ -532,7 +532,7 @@ export function AnalyticsShowcase({
           type="button"
           onClick={onOpen}
           aria-label="تحلیل کامل"
-          className="grid h-6 w-6 place-items-center rounded-full border border-[var(--border)] text-[var(--text-2)]"
+          className="grid h-11 min-w-11 place-items-center rounded-full border border-[var(--border)] text-[var(--text-2)]"
         >
           <ArrowUpLeft className="h-3 w-3" />
         </button>
@@ -708,7 +708,7 @@ export function InsightShowcase({
               <button
                 type="button"
                 onClick={onAction}
-                className="text-[10px] font-medium text-[var(--accent-fg)]"
+                className="min-h-11 min-w-11 px-2 text-[10px] font-medium text-[var(--accent-fg)]"
               >
                 {insight.action.label} ←
               </button>
@@ -724,7 +724,7 @@ export function InsightShowcase({
           <button
             type="button"
             onClick={onOpenAnalytics}
-            className="mt-2 text-[10px] font-medium text-[var(--accent-fg)]"
+            className="mt-2 min-h-11 min-w-11 text-[10px] font-medium text-[var(--accent-fg)]"
           >
             تحلیل کامل ←
           </button>
@@ -768,7 +768,7 @@ export function PlanShowcase({
           type="button"
           onClick={onOpenTasks}
           aria-label="همهٔ وظایف"
-          className="shrink-0 text-xs font-medium text-[var(--accent-fg)]"
+          className="min-h-11 min-w-11 shrink-0 text-xs font-medium text-[var(--accent-fg)]"
         >
           همه
         </button>

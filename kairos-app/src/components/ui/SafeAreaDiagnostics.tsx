@@ -97,7 +97,7 @@ export function SafeAreaDiagnostics() {
         <button
           type="button"
           onClick={() => apply({ top: 0, bottom: 0 })}
-          className="w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-[11px] text-[var(--text-2)]"
+          className="min-h-11 w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-[11px] text-[var(--text-2)]"
         >
           بازگشت به حالت خودکار
         </button>

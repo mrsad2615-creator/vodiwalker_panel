@@ -286,7 +286,7 @@ export function SettingsPage() {
         <h2 className="text-xs font-bold text-[var(--text)]">ویجت‌های صفحهٔ اصلی</h2>
         <p className="text-xs leading-6 text-[var(--text-2)]">در صفحهٔ اصلی گوشی، از فهرست ویجت‌های اندروید «وظایف امروز»، «نمودار سالانه» یا «تمرکز» را اضافه کن. ویجت‌ها تصویر آخرین دادهٔ همگام‌شده‌اند؛ برای تغییر وظیفه روی ویجت بزن و در برنامه تیک بزن.</p>
         <label className="flex min-h-12 items-center gap-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)]">
-          <input className="h-5 w-5 shrink-0 accent-[var(--accent)]" type="checkbox" checked={settings.widgetShowTitles !== false} onChange={(event) => { void updateSettings({ widgetShowTitles: event.target.checked }).catch(() => pushToast({ title: 'ذخیرهٔ تنظیم ویجت انجام نشد', tone: 'warning' })); }} />
+          <input className="h-6 w-6 shrink-0 accent-[var(--accent)]" type="checkbox" checked={settings.widgetShowTitles !== false} onChange={(event) => { void updateSettings({ widgetShowTitles: event.target.checked }).catch(() => pushToast({ title: 'ذخیرهٔ تنظیم ویجت انجام نشد', tone: 'warning' })); }} />
           نمایش عنوان وظایف روی صفحهٔ اصلی
         </label>
         <label className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)]">
@@ -352,7 +352,7 @@ export function SettingsPage() {
         <button
           type="button"
           onClick={handleSaveProfile}
-          className="btn-royal w-full rounded-xl py-2.5 text-xs font-semibold"
+          className="btn-royal min-h-11 w-full rounded-xl py-2.5 text-xs font-semibold"
         >
           ذخیره تنظیمات پروفایل
         </button>
@@ -391,7 +391,7 @@ export function SettingsPage() {
               onClick={() =>
                 updateSettings({ notificationsEnabled: !settings.notificationsEnabled })
               }
-              className={`relative h-6 w-11 rounded-full transition-colors ${
+              className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
                 settings.notificationsEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
               }`}
             >
@@ -414,7 +414,7 @@ export function SettingsPage() {
               aria-label="صدای زنگ آرام تمرکز"
               aria-checked={settings.soundEnabled}
               onClick={() => updateSettings({ soundEnabled: !settings.soundEnabled })}
-              className={`relative h-6 w-11 rounded-full transition-colors ${
+              className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
                 settings.soundEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
               }`}
             >
@@ -437,7 +437,7 @@ export function SettingsPage() {
               aria-label="بازخورد لمسی"
               aria-checked={settings.hapticsEnabled}
               onClick={() => updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
-              className={`relative h-6 w-11 rounded-full transition-colors ${
+              className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
                 settings.hapticsEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
               }`}
             >
@@ -455,7 +455,7 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={handleRequestNotifications}
-              className="btn-ghost-luxury rounded-xl py-2 text-[11px] font-medium text-[var(--accent-fg)]"
+              className="btn-ghost-luxury min-h-11 rounded-xl py-2 text-[11px] font-medium text-[var(--accent-fg)]"
             >
               درخواست مجوز سیستم
             </button>
@@ -463,7 +463,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={handleTestNotification}
-            className={`btn-ghost-luxury rounded-xl py-2 text-[11px] font-medium text-[var(--text)] ${
+            className={`btn-ghost-luxury min-h-11 rounded-xl py-2 text-[11px] font-medium text-[var(--text)] ${
               permState === 'granted' ? 'col-span-2' : ''
             }`}
           >
@@ -512,7 +512,7 @@ export function SettingsPage() {
 
         <p className="text-xs leading-6 text-[var(--text-2)]">پشتیبان وظایف، عادت‌ها، تمرکز، هدف‌ها، ژورنال، پروژه‌ها، گفت‌وگوهای ذخیره‌شدهٔ دستیار و بخشی از تنظیمات را ذخیره می‌کند. بازیابی ادغامی است و ترجیحات فقط با انتخاب شما جایگزین می‌شوند؛ نشست فعال و تاریخچهٔ تغییرات در فایل نیستند. بدون انتخاب رمزگذاری، فایل شامل اطلاعات شخصی آشکار است. نسخه‌های قدیمی برنامه ممکن است این فایل را نخوانند.</p>
         <label className="flex min-h-11 items-center gap-2 text-xs text-[var(--text)]">
-          <input type="checkbox" checked={encryptExport} onChange={(event) => { setEncryptExport(event.target.checked); setExportPassword(''); setExportConfirmation(''); }} />
+          <input className="h-6 w-6" type="checkbox" checked={encryptExport} onChange={(event) => { setEncryptExport(event.target.checked); setExportPassword(''); setExportConfirmation(''); }} />
           رمزگذاری فایل پشتیبان با گذرواژه
         </label>
         {encryptExport && <div className="space-y-2 text-xs">
@@ -525,7 +525,7 @@ export function SettingsPage() {
             type="button"
             onClick={() => void handleExport()}
             disabled={exporting}
-            className="btn-ghost-luxury flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)] disabled:opacity-50"
+            className="btn-ghost-luxury flex min-h-11 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)] disabled:opacity-50"
           >
             <Download className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
             <span>خروجی پشتیبان</span>
@@ -534,7 +534,7 @@ export function SettingsPage() {
             type="button"
             disabled={importing}
             onClick={() => fileInputRef.current?.click()}
-            className="btn-ghost-luxury flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)] disabled:opacity-50"
+            className="btn-ghost-luxury flex min-h-11 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)] disabled:opacity-50"
           >
             <Upload className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
             <span>بازیابی پشتیبان</span>
@@ -542,7 +542,7 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={() => void handleCsvExport()}
-            className="btn-ghost-luxury col-span-2 flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)]"
+            className="btn-ghost-luxury col-span-2 flex min-h-11 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)]"
           >
             <TableIcon className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
             <span>خروجی جدول (CSV) برای اکسل</span>
@@ -595,7 +595,7 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={() => setConfirmWipe(true)}
-              className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/25 bg-[var(--danger)]/10 py-2 text-[11px] font-medium text-[var(--danger-fg)] transition hover:bg-[var(--danger)]/20"
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/25 bg-[var(--danger)]/10 py-2 text-[11px] font-medium text-[var(--danger-fg)] transition hover:bg-[var(--danger)]/20"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>پاک‌سازی داده‌های ثبت‌شده</span>

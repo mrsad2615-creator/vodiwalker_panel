@@ -319,7 +319,7 @@ export function DashboardPage() {
               type="button"
               onClick={() => openCreateTask({ defaultDueDate: todayKey })}
               aria-label="افزودن سریع کار"
-              className="grid h-9 w-9 place-items-center rounded-[var(--r-field)] border border-[var(--border-strong)] text-[var(--accent-fg)] transition-colors hover:border-[var(--accent-fg)]/45"
+              className="grid h-11 min-w-11 place-items-center rounded-[var(--r-field)] border border-[var(--border-strong)] text-[var(--accent-fg)] transition-colors hover:border-[var(--accent-fg)]/45"
             >
               <Plus className="h-4 w-4" strokeWidth={2} />
             </button>
@@ -374,7 +374,7 @@ export function DashboardPage() {
             <p className="mt-1 text-xs text-[var(--text-2)]">پیشرفت امروز</p>
           </div>
 
-          <button type="button" onClick={() => setActiveTab('focus')} className="text-end">
+          <button type="button" onClick={() => setActiveTab('focus')} className="min-h-11 text-end">
             <span className="block text-xs text-[var(--text-2)]">تمرکز امروز</span>
             <Numeric
               value={formatDurationShort(summary.todayFocusMinutes)}
@@ -444,7 +444,7 @@ export function DashboardPage() {
         <button
           type="button"
           onClick={() => setActiveTab('tasks')}
-          className="flex w-full items-center justify-between border-s-2 border-[var(--danger)] px-3 py-2 text-start"
+          className="flex min-h-11 w-full items-center justify-between border-s-2 border-[var(--danger)] px-3 py-2 text-start"
         >
           <span className="text-[11px] text-[var(--text-2)]">
             <Numeric value={summary.overdueCount} className="font-semibold text-[var(--danger-fg)]" />{' '}

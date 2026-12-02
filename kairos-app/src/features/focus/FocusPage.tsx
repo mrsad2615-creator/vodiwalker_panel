@@ -528,7 +528,7 @@ export function FocusPage() {
               type="button"
               onClick={() => adjustFocusMinutes(-5)}
               aria-label="کاهش ۵ دقیقه"
-              className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-[var(--text-2)] transition hover:text-[var(--text)]"
+              className="grid h-11 min-w-11 shrink-0 place-items-center rounded-full text-[var(--text-2)] transition hover:text-[var(--text)]"
             >
               <Minus className="h-3 w-3" />
             </button>
@@ -542,7 +542,7 @@ export function FocusPage() {
                     setChronoConfig({ focusMinutes: mins });
                   }}
                   aria-pressed={active}
-                  className={`num-geo min-h-11 min-w-9 rounded-full px-1.5 py-1 text-xs font-semibold transition ${
+                  className={`num-geo min-h-11 min-w-11 rounded-full px-1.5 py-1 text-xs font-semibold transition ${
                     active
                       ? 'bg-[color-mix(in_srgb,var(--accent)_26%,transparent)] text-[var(--text)]'
                       : 'text-[var(--text-3)] hover:text-[var(--text-2)]'
@@ -556,7 +556,7 @@ export function FocusPage() {
               type="button"
               onClick={() => adjustFocusMinutes(5)}
               aria-label="افزایش ۵ دقیقه"
-              className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-[var(--text-2)] transition hover:text-[var(--text)]"
+              className="grid h-11 min-w-11 shrink-0 place-items-center rounded-full text-[var(--text-2)] transition hover:text-[var(--text)]"
             >
               <Plus className="h-3 w-3" />
             </button>
@@ -635,7 +635,7 @@ export function FocusPage() {
           value={focus.linkedTaskId ?? ''}
           disabled={sessionHasProgress}
           onChange={(e) => setFocusLinkedTask(e.target.value || null)}
-          className="min-w-0 flex-1 bg-transparent text-[11.5px] text-[var(--text)] outline-none"
+          className="min-h-11 min-w-0 flex-1 bg-transparent text-[11.5px] text-[var(--text)] outline-none"
         >
           <option value="" className="bg-[var(--surface-2)]">
             تمرکز آزاد
@@ -705,7 +705,7 @@ export function FocusPage() {
           aria-checked={focus.autoAdvance === true}
           aria-label="ادامهٔ خودکار بخش‌ها"
           onClick={() => setAutoAdvance(!focus.autoAdvance)}
-          className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors ${
+          className={`focus-switch relative h-11 w-11 shrink-0 rounded-full border transition-colors ${
             focus.autoAdvance
               ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_55%,transparent)]'
               : 'border-[var(--border)] bg-[var(--surface-2)]'
@@ -713,7 +713,7 @@ export function FocusPage() {
         >
           <span
             aria-hidden="true"
-            className="absolute top-0.5 h-3.5 w-3.5 rounded-full bg-[var(--text)] transition-all"
+            className="focus-switch__thumb absolute top-0.5 h-3.5 w-3.5 rounded-full bg-[var(--text)] transition-all"
             style={{ left: focus.autoAdvance ? '1.15rem' : '0.15rem' }}
           />
         </button>
@@ -738,7 +738,7 @@ export function FocusPage() {
             aria-checked={settings.dndInFocus === true}
             aria-label="بدون مزاحمت در جلسه"
             onClick={() => void setDndInFocus(!settings.dndInFocus)}
-            className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors ${
+            className={`focus-switch relative h-11 w-11 shrink-0 rounded-full border transition-colors ${
               settings.dndInFocus
                 ? 'border-[var(--accent)] bg-[color-mix(in_srgb,var(--accent)_55%,transparent)]'
                 : 'border-[var(--border)] bg-[var(--surface-2)]'
@@ -746,7 +746,7 @@ export function FocusPage() {
           >
             <span
               aria-hidden="true"
-              className="absolute top-0.5 h-3.5 w-3.5 rounded-full bg-[var(--text)] transition-all"
+              className="focus-switch__thumb absolute top-0.5 h-3.5 w-3.5 rounded-full bg-[var(--text)] transition-all"
               style={{ left: settings.dndInFocus ? '1.15rem' : '0.15rem' }}
             />
           </button>

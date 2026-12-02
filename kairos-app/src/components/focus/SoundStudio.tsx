@@ -265,7 +265,7 @@ export function SoundStudio() {
         <button
           type="button"
           onClick={togglePlay}
-          className="btn-royal flex h-10 items-center gap-2 rounded-full px-4 text-[11.5px] font-bold"
+          className="btn-royal flex h-11 items-center gap-2 rounded-full px-4 text-[11.5px] font-bold"
         >
           {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
           {playing ? 'توقف صدا' : 'پخش ترکیب'}
@@ -281,7 +281,7 @@ export function SoundStudio() {
             value={Math.round(master * 100)}
             onChange={(event) => setMaster(Number(event.target.value) / 100)}
             aria-label="صدای کلی"
-            className="h-1 min-w-0 flex-1 accent-[var(--accent)]"
+            className="sound-range min-h-11 min-w-0 flex-1 accent-[var(--accent)]"
           />
           <Numeric
             value={Math.round(master * 100)}
@@ -294,7 +294,7 @@ export function SoundStudio() {
           <button
             type="button"
             onClick={clearAll}
-            className="shrink-0 text-[9.5px] text-[var(--text-3)] underline-offset-4 hover:underline"
+            className="min-h-11 min-w-11 shrink-0 text-[9.5px] text-[var(--text-3)] underline-offset-4 hover:underline"
           >
             پاک
           </button>
@@ -325,7 +325,7 @@ export function SoundStudio() {
             type="button"
             onClick={() => setSleepMinutes(minutes)}
             aria-pressed={sleepMinutes === minutes}
-            className={`rounded-full px-2 py-0.5 text-[9.5px] font-medium transition-colors ${
+            className={`min-h-11 min-w-11 rounded-full px-2 py-2 text-[9.5px] font-medium transition-colors ${
               sleepMinutes === minutes
                 ? 'bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] text-[var(--text)]'
                 : 'text-[var(--text-3)] hover:text-[var(--text-2)]'
@@ -353,7 +353,7 @@ export function SoundStudio() {
                       onClick={() => toggleLayer(layer.id)}
                       aria-pressed={level > 0}
                       aria-label={`${layer.label} — ${level > 0 ? 'روشن' : 'خاموش'}`}
-                      className={`flex w-[92px] shrink-0 items-center gap-1.5 rounded-md px-1 py-0.5 text-start transition-colors ${
+                      className={`flex min-h-11 w-[92px] shrink-0 items-center gap-1.5 rounded-md px-1 py-1 text-start transition-colors ${
                         level > 0 ? 'text-[var(--text)]' : 'text-[var(--text-3)]'
                       }`}
                     >
@@ -374,7 +374,7 @@ export function SoundStudio() {
                       value={Math.round(level * 100)}
                       onChange={(event) => setLevel(layer.id, Number(event.target.value) / 100)}
                       aria-label={`سطح ${layer.label}`}
-                      className="h-1 min-w-0 flex-1 accent-[var(--accent)]"
+                      className="sound-range min-h-11 min-w-0 flex-1 accent-[var(--accent)]"
                     />
                     <Numeric
                       value={Math.round(level * 100)}
@@ -404,7 +404,7 @@ export function SoundStudio() {
           <button
             type="button"
             onClick={() => setBreathing((v) => !v)}
-            className="text-[9.5px] font-medium text-[var(--accent-fg)]"
+            className="min-h-11 min-w-11 text-[9.5px] font-medium text-[var(--accent-fg)]"
           >
             {breathing ? 'پایان' : 'شروع'}
           </button>
@@ -420,7 +420,7 @@ export function SoundStudio() {
                 setBreath(breathStateAt(p, 0));
               }}
               aria-pressed={p.id === patternId}
-              className={`shrink-0 rounded-full border px-2 py-0.5 text-[9px] transition-colors ${
+              className={`min-h-11 shrink-0 rounded-full border px-2 py-2 text-[9px] transition-colors ${
                 p.id === patternId
                   ? 'border-[var(--accent)] text-[var(--text)]'
                   : 'border-[var(--border)] text-[var(--text-3)]'

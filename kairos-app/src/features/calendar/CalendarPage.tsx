@@ -325,7 +325,7 @@ export function CalendarPage() {
               type="button"
               onClick={() => setViewMode(m.id)}
               aria-pressed={active}
-              className="relative min-h-12 pb-2.5 pt-1"
+              className="relative min-h-12 min-w-11 flex-1 pb-2.5 pt-1"
             >
               <span
                 className={`text-[11.5px] font-semibold transition-colors ${
@@ -348,7 +348,7 @@ export function CalendarPage() {
         <button
           type="button"
           onClick={jumpToToday}
-          className="ms-auto mb-1 text-[10.5px] font-medium text-[var(--accent-fg)]"
+          className="ms-auto mb-1 min-h-11 min-w-11 px-2 text-[10.5px] font-medium text-[var(--accent-fg)]"
         >
           امروز
         </button>
@@ -386,7 +386,7 @@ export function CalendarPage() {
             type="button"
             onClick={navigatePrev}
             aria-label="دوره قبل"
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
           >
             <ChevronRight className="h-4 w-4" />
           </button>
@@ -402,7 +402,7 @@ export function CalendarPage() {
             type="button"
             onClick={navigateNext}
             aria-label="دوره بعد"
-            className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
+            className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
           >
             <ChevronLeft className="h-4 w-4" />
           </button>
@@ -418,7 +418,7 @@ export function CalendarPage() {
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-1">
+            <div className="grid grid-cols-7 gap-0.5">
               {Array.from({ length: leadingBlanks }).map((_, i) => (
                 <div key={`b_${i}`} />
               ))}
@@ -437,7 +437,7 @@ export function CalendarPage() {
                     onClick={() => setSelectedDateKey(dk)}
                     aria-label={`${day} ${getJalaaliMonthName(viewMonth)} ${viewYear}${isToday ? '، امروز' : ''}`}
                     aria-pressed={isSelected}
-                    className={`flex h-12 flex-col items-center justify-center rounded-xl border transition ${
+                    className={`flex h-12 min-w-11 flex-col items-center justify-center rounded-xl border transition ${
                       isSelected
                         ? 'border-[var(--accent-fg)]/60 bg-[var(--accent)] text-[var(--accent-on)] shadow-[0_0_14px_color-mix(in_srgb,var(--accent)_48%,transparent)]'
                         : isToday
@@ -577,7 +577,7 @@ export function CalendarPage() {
                       void triggerHaptic(isDone ? 'light' : 'success', settings.hapticsEnabled);
                     }}
                     aria-label="تغییر وضعیت وظیفه"
-                    className={`flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-lg border transition ${
+                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition ${
                       isDone
                         ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-on)]'
                         : 'border-[var(--accent-fg)]/28 bg-[var(--surface-input)]'
@@ -589,7 +589,7 @@ export function CalendarPage() {
                   <button
                     type="button"
                     onClick={() => openEditTask(task)}
-                    className="min-w-0 flex-1 text-right"
+                    className="min-h-11 min-w-0 flex-1 text-right"
                   >
                     <p
                       className={`truncate text-xs font-medium ${
@@ -619,7 +619,7 @@ export function CalendarPage() {
                     onClick={() => setRescheduleTask(task)}
                     title="جابه‌جایی تاریخ"
                     aria-label="جابه‌جایی تاریخ"
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-2)] transition hover:border-[var(--accent-fg)]/35 hover:text-[var(--accent-fg)]"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-2)] transition hover:border-[var(--accent-fg)]/35 hover:text-[var(--accent-fg)]"
                   >
                     <ArrowLeftRight className="h-3.5 w-3.5" />
                   </button>
@@ -673,7 +673,7 @@ export function CalendarPage() {
                           }
                           void triggerHaptic(isDone ? 'light' : 'success', settings.hapticsEnabled);
                         }}
-                        className={`rounded-lg px-3 py-1 text-[11px] font-medium transition ${
+                        className={`min-h-11 min-w-11 rounded-lg px-3 py-2 text-[11px] font-medium transition ${
                           isDone
                             ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                             : 'bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]'

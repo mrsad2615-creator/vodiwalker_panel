@@ -177,7 +177,7 @@ export function AppearanceStudio() {
             type="button"
             tabIndex={-1}
             aria-hidden="true"
-            className="pointer-events-none rounded-[var(--r-field)] px-3 py-1.5 text-[11px] font-bold"
+            className="pointer-events-none min-h-11 rounded-[var(--r-field)] px-3 py-2 text-[11px] font-bold"
             style={{ background: derived.accent, color: derived.on }}
           >
             شروع تمرکز
@@ -189,7 +189,7 @@ export function AppearanceStudio() {
       </div>
 
       {/* ---------- Accent swatches ---------- */}
-      <div className="grid grid-cols-8 gap-1.5" role="group" aria-label="رنگ‌های آماده">
+      <div className="grid grid-cols-4 gap-2" role="group" aria-label="رنگ‌های آماده">
         {ACCENT_PRESETS.map((preset) => {
           const active = preset.hex.toUpperCase() === accent.toUpperCase();
           return (
@@ -199,7 +199,7 @@ export function AppearanceStudio() {
               onClick={() => chooseAccent(preset.hex)}
               aria-label={preset.label}
               aria-pressed={active}
-              className="relative grid aspect-square place-items-center rounded-full transition-transform active:scale-90"
+              className="relative grid h-11 w-11 place-items-center rounded-full transition-transform active:scale-[.97] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--text)]"
               style={{
                 background: preset.hex,
                 boxShadow: active
@@ -216,7 +216,7 @@ export function AppearanceStudio() {
       {/* ---------- Custom colour ---------- */}
       <div className="flex items-center gap-2">
         <label
-          className="relative grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-[10px] border border-[var(--border-strong)]"
+          className="relative grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[12px] border border-[var(--border-strong)]"
           style={{ background: derived.accent }}
         >
           <input
@@ -239,12 +239,12 @@ export function AppearanceStudio() {
           dir="ltr"
           spellCheck={false}
           aria-label="کد رنگ"
-          className="num-geo min-w-0 flex-1 rounded-[var(--r-field)] border border-[var(--border)] bg-[var(--surface-input)] px-2.5 py-2 text-[12px] tracking-wider text-[var(--text)] outline-none focus:border-[var(--accent)]"
+          className="num-geo min-h-11 min-w-0 flex-1 rounded-[var(--r-field)] border border-[var(--border)] bg-[var(--surface-input)] px-2.5 py-2 text-[12px] tracking-wider text-[var(--text)] outline-none focus:border-[var(--accent)]"
         />
         <button
           type="button"
           onClick={resetAll}
-          className="flex items-center gap-1 rounded-[var(--r-field)] border border-[var(--border)] px-2.5 py-2 text-[10.5px] font-medium text-[var(--text-2)] transition hover:text-[var(--text)]"
+          className="flex min-h-11 items-center gap-1 rounded-[var(--r-field)] border border-[var(--border)] px-2.5 py-2 text-[10.5px] font-medium text-[var(--text-2)] transition hover:text-[var(--text)]"
         >
           <RotateCcw className="h-3 w-3" strokeWidth={2} />
           برند
@@ -267,7 +267,7 @@ export function AppearanceStudio() {
                 type="button"
                 onClick={() => chooseBackground(bg.id)}
                 aria-pressed={active}
-                className="group relative overflow-hidden rounded-[12px] border text-start transition"
+                className="group relative min-h-11 overflow-hidden rounded-[12px] border text-start transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
                 style={{
                   borderColor: active ? 'var(--accent-fg)' : 'var(--border)',
                   boxShadow: active ? '0 0 0 1px var(--accent-fg)' : 'none',

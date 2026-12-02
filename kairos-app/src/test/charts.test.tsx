@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { LuxuryBarChart } from '@/components/charts/LuxuryBarChart';
 import { LuxuryAreaChart } from '@/components/charts/LuxuryAreaChart';
 import { WeeklyTrendChart } from '@/components/charts/WeeklyTrendChart';
@@ -17,7 +17,7 @@ describe('charts', () => {
     expect(screen.getByRole('group', { name: /نمودار ستونی/ })).toBeInTheDocument();
     days.forEach((day) => {
       expect(screen.getByText(day.label)).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: `${day.label}: ${day.value}m` })).toHaveAttribute('tabindex', '0');
+      expect(screen.getByRole('button', { name: `${day.label}: ${String(day.value).replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])}m` })).toHaveAttribute('tabindex', '0');
     });
   });
 
@@ -33,9 +33,13 @@ describe('charts', () => {
         unitSuffix="pts"
       />
     );
-    expect(screen.getByRole('img', { name: 'نمودار روند' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: /نمودار روند/ })).toHaveAttribute('tabindex', '0');
     expect(screen.getByText('اوج: روز ۲')).toBeInTheDocument();
     expect(screen.getByText('روز ۱')).toBeInTheDocument();
+    const chart = screen.getByRole('group', { name: /نمودار روند/ });
+    chart.focus();
+    fireEvent.keyDown(chart, { key: 'ArrowRight' });
+    expect(screen.getByText('روز ۲')).toBeInTheDocument();
   });
 
   it('survives an empty series', () => {
@@ -54,8 +58,9 @@ describe('weekly trend', () => {
 
   it('summarises the week and labels itself for a screen reader', () => {
     render(<WeeklyTrendChart data={week} target={60} unitSuffix=" دقیقه" valueLabel="تمرکز" />);
-    const chart = screen.getByRole('img');
+    const chart = screen.getByRole('group', { name: /نمودار تمرکز/ });
     expect(chart.getAttribute('aria-label')).toContain('تمرکز');
+    expect(screen.getByRole('button', { name: /۲۳ آبان، تمرکز: ۴۰ دقیقه/ })).toHaveAttribute('tabindex', '0');
     expect(chart.getAttribute('aria-label')).toMatch(/[۰-۹]/);
     expect(screen.getByTestId('weekly-trend')).toBeInTheDocument();
   });
@@ -77,6 +82,14 @@ describe('weekly trend', () => {
     // A hidden table carries the same data for assistive tech.
     expect(screen.getByRole('table')).toBeInTheDocument();
     expect(screen.getAllByRole('row').length).toBe(week.length + 1);
+  });
+
+  it('lets keyboard users focus and move between daily values', () => {
+    render(<WeeklyTrendChart data={week} unitSuffix=" دقیقه" valueLabel="تمرکز" />);
+    const first = screen.getByRole('button', { name: /۲۳ آبان، تمرکز: ۴۰ دقیقه/ });
+    first.focus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(screen.getByRole('button', { name: /۲۴ آبان، تمرکز: ۰ دقیقه/ })).toHaveFocus();
   });
 
   it('quotes the honest comparison instead of a bare number in the header', () => {

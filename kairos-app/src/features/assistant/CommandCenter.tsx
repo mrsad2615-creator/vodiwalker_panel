@@ -310,9 +310,8 @@ export function CommandCenter() {
         <div className="assistant-insight__top"><span className="assistant-insight__signal" aria-hidden="true" /><p className="assistant-insight__eyebrow">یک قدم پیشنهادی</p><span className="assistant-insight__basis">بر پایهٔ دادهٔ محلی</span></div>
         {(() => { const suggestions = buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }); const lead = suggestions[0]; return <>
           <h2 className="assistant-insight__title">{lead.title}</h2>
-          <p className="assistant-insight__reason">{lead.reason}</p>
-          <p className="assistant-insight__next">{lead.nextStep}</p>
-          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action} ←</button>{suggestions.length > 1 && <details className="assistant-insight__more"><summary>پیشنهادهای دیگر ({suggestions.length - 1})</summary><div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action} ←</button></article>)}</div></details>}</div>
+          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action} ←</button></div>
+          <details className="assistant-insight__more"><summary>جزئیات پیشنهاد{suggestions.length > 1 ? ` · ${suggestions.length - 1} پیشنهاد دیگر` : ''}</summary><div className="assistant-insight__detail"><p className="assistant-insight__reason">{lead.reason}</p><p className="assistant-insight__next">{lead.nextStep}</p>{suggestions.length > 1 && <div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action} ←</button></article>)}</div>}</div></details>
         </>; })()}
       </section>
       <section className="assistant-composer" aria-label="پرسش از داده‌های کایروس">
@@ -459,7 +458,7 @@ export function CommandCenter() {
               </motion.div>
             ))
           )}
-          {history.length > showHistoryCount && <button type="button" onClick={() => setShowHistoryCount((count) => count + 30)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">نمایش گفت‌وگوهای قدیمی‌تر</button>}
+          {history.length > showHistoryCount && <button type="button" onClick={() => setShowHistoryCount((count) => count + 30)} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">نمایش گفت‌وگوهای قدیمی‌تر</button>}
           <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
             <summary className="cursor-pointer text-xs font-semibold text-[var(--text)]">دسترسی به بخش‌های کایروس</summary>
             <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">برای کارهایی که دستیار هنوز مستقیماً انجام نمی‌دهد، بخش مربوط را باز کن.</p>
@@ -467,7 +466,7 @@ export function CommandCenter() {
               {([
                 ['خانه', 'dashboard'], ['وظایف', 'tasks'], ['عادت‌ها', 'habits'], ['پروژه‌ها', 'projects'],
                 ['تقویم', 'calendar'], ['تمرکز', 'focus'], ['تحلیل عملکرد', 'analytics'], ['انگیزه', 'motivation'], ['تنظیمات', 'settings'],
-              ] as [string, NavTab][]).map(([label, tab]) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className="rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">{label}</button>)}
+              ] as [string, NavTab][]).map(([label, tab]) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">{label}</button>)}
             </div>
           </details>
           {/* The manager gives a decision and its evidence. */}

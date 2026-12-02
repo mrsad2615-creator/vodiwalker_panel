@@ -89,8 +89,18 @@ export function LuxuryAreaChart({
           if (event.pointerType === 'mouse') pickIndex(event.clientX, event.currentTarget);
         }}
         onPointerLeave={() => setActiveIndex(null)}
-        role="img"
-        aria-label="نمودار روند"
+        role="group"
+        tabIndex={0}
+        aria-label={`نمودار روند؛ ${points.length} نقطهٔ داده. با کلیدهای جهت‌دار نقطه‌ها را مرور کن.`}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+            event.preventDefault();
+            const current = activeIndex ?? coords.findIndex((point) => point.pt.key === peak.pt.key);
+            const direction = event.key === 'ArrowRight' ? 1 : -1;
+            setActiveIndex((current + direction + points.length) % points.length);
+          }
+          if (event.key === 'Escape') setActiveIndex(null);
+        }}
       >
         <defs>
           <linearGradient id={`${gradientId}-fill`} x1="0" y1="0" x2="0" y2="1">

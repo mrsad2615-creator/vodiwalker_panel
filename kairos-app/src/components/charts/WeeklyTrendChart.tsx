@@ -146,10 +146,10 @@ export function WeeklyTrendChart({
         viewBox={`0 0 ${WIDTH} ${height}`}
         className="w-full touch-pan-y"
         style={{ height }}
-        role="img"
+        role="group"
         aria-label={`نمودار ${valueLabel} هفت روز اخیر. مجموع ${fa(total)}، میانگین ${fa(
           Math.round(average)
-        )}.`}
+        )}. برای مرور ستون‌ها از کلیدهای جهت‌دار استفاده کن.`}
         onPointerLeave={() => setActiveKey(null)}
       >
         <defs>
@@ -253,7 +253,23 @@ export function WeeklyTrendChart({
           const y = PAD_TOP + plotH - height_;
           const isActive = active?.key === datum.key;
           return (
-            <g key={datum.key}>
+            <g
+              key={datum.key}
+              role="button"
+              tabIndex={0}
+              aria-label={`${datum.dateLabel}، ${valueLabel}: ${fa(datum.value)}${unitSuffix}`}
+              aria-pressed={isActive}
+              data-trend-index={index}
+              onFocus={() => setActiveKey(datum.key)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setActiveKey(isActive ? null : datum.key); }
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                  event.preventDefault();
+                  const next = (index + (event.key === 'ArrowRight' ? 1 : -1) + data.length) % data.length;
+                  (event.currentTarget.parentElement?.querySelector(`[data-trend-index="${next}"]`) as SVGGElement | null)?.focus();
+                }
+              }}
+            >
               {/* Touch/hover hit area — 44px tall targets even for a short bar */}
               <rect
                 x={GUTTER + slot * index}

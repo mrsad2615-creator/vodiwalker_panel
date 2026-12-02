@@ -1,6 +1,9 @@
 name: Transfer model-free APK for verified delivery
 on:
   workflow_dispatch:
+  push:
+    branches: ['arena/33c8480b-vodiwalker-panel']
+    paths: ['.github/workflows/kairos-apk-transfer.yml']
 permissions:
   contents: write
   actions: read

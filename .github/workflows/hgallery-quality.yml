@@ -47,6 +47,8 @@ jobs:
           REQUEST: ${{ inputs.diagnostic_run }}
         run: |
           set -euo pipefail
+          exec > >(tee "$RUNNER_TEMP/publish-debug.log") 2>&1
+          trap 'echo "::error title=publish-debug::Failed at line $LINENO: $BASH_COMMAND"' ERR
           run_id="${REQUEST#publish-debug:}"
           [[ "$run_id" =~ ^[0-9]+$ ]]
           metadata="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName)"
@@ -67,6 +69,12 @@ jobs:
             --title "HGallery debug preview (${source_sha:0:7})" \
             --notes "Debug build for testing only. This is not a signed production release. Source: $source_sha. Tested workflow run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id. Install app-debug.apk on an Android device that permits installs from this source."
           echo "::notice title=debug-apk::https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/app-debug.apk"
+      - name: Surface publication errors
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/publish-debug.log" ]; then
+            tail -30 "$RUNNER_TEMP/publish-debug.log" | while IFS= read -r line; do echo "::error title=publish-debug-log::$line"; done
+          fi
   preview-browser:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.diagnostic_run == '' || inputs.diagnostic_run == 'preview' }}
     runs-on: ubuntu-latest

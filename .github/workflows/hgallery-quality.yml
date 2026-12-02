@@ -34,7 +34,7 @@ jobs:
           RUN_ID: ${{ inputs.diagnostic_run }}
         run: |
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name hgallery-emulator-reports --dir /tmp/hgallery-report
-          python3 -c 'import glob,html,re; files=glob.glob("/tmp/hgallery-report/**/*.html",recursive=True); blocks=[html.unescape(re.sub("<[^>]+>","",b)) for f in files for b in re.findall("<pre[^>]*>(.*?)</pre>",open(f,encoding="utf-8").read(),re.S)]; lines=[l.strip() for b in blocks for l in b.splitlines() if "ViewerInteractionTest.kt:" in l or "AssertionError" in l]; [print("::notice title=viewer-test::"+l.replace("%","%25")) for l in lines]; print("::notice title=viewer-report::"+str(len(files))+" report files")'
+          python3 -c 'import glob,html,re; files=glob.glob("/tmp/hgallery-report/**/*.html",recursive=True); blocks=[html.unescape(re.sub("<[^>]+>","",b)) for f in files for b in re.findall("<pre[^>]*>(.*?)</pre>",open(f,encoding="utf-8").read(),re.S)]; lines=[l.strip() for b in blocks if "ViewerInteractionTest.kt:" in b for l in b.splitlines()[:45]]; [print("::notice title=viewer-test::"+l[:700].replace("%","%25")) for l in lines]; print("::notice title=viewer-report::"+str(len(files))+" report files")'
   build:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.diagnostic_run == '' }}
     runs-on: ubuntu-latest

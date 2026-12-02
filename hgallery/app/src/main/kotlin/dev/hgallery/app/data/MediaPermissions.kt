@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.content.ContextCompat
+import dev.hgallery.core.MediaAccess
+import dev.hgallery.core.mediaAccess
 
 /**
  * Scoped-storage permission handling.
@@ -53,10 +55,10 @@ object MediaPermissions {
         val videos = has(context, Manifest.permission.READ_MEDIA_VIDEO)
         val selected = Build.VERSION.SDK_INT >= API_UPSIDE_DOWN_CAKE &&
             has(context, Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED)
-        return when {
-            images && videos -> State.GRANTED
-            images || videos || selected -> State.PARTIAL
-            else -> State.DENIED
+        return when (mediaAccess(images, videos, selected)) {
+            MediaAccess.FULL -> State.GRANTED
+            MediaAccess.PARTIAL -> State.PARTIAL
+            MediaAccess.NONE -> State.DENIED
         }
     }
 

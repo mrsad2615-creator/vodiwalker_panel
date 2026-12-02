@@ -34,6 +34,15 @@ jobs:
         run: ./gradlew --no-daemon --stacktrace :app:lintDebug
       - name: Detekt analysis
         run: ./gradlew --no-daemon --stacktrace detekt
+      - name: Surface static analysis findings
+        if: failure()
+        shell: bash
+        run: |
+          for report in app/build/reports/detekt/detekt.txt core/build/reports/detekt/detekt.txt; do
+            if [ -f "$report" ]; then
+              head -40 "$report" | while IFS= read -r line; do echo "::error title=detekt::$line"; done
+            fi
+          done
       - name: Upload APK
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -73,7 +82,17 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: cd hgallery && ./gradlew --no-daemon :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.hgallery.app.ViewerInteractionTest
+          script: cd hgallery && bash -o pipefail -c './gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.hgallery.app.ViewerInteractionTest,dev.hgallery.app.ShareIntentTest 2>&1 | tee ui-test.log'
+      - name: Surface emulator failure details
+        if: failure()
+        run: |
+          if [ -f hgallery/ui-test.log ]; then
+            grep -E -C 3 '(^e:| error:| FAILED| FAILURE:| What went wrong|Exception|failed)' hgallery/ui-test.log | tail -100 | while IFS= read -r line; do
+              echo "::error title=emulator::$line"
+            done
+          else
+            echo "::error title=emulator::The emulator runner failed before the Gradle command started."
+          fi
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

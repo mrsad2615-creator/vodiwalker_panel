@@ -89,19 +89,16 @@ fun HGalleryApp(container: AppContainer) {
     // Search covers the tabs and the bar, as the reference does: it is a mode, and
     // leaving it must be an explicit action rather than a stray tap on a tab. It is
     // therefore drawn over the shell rather than inside it.
-    if (searchOpen && viewerId == null && playerId == null) {
-        SearchScreen(
-            container = container,
-            items = items,
-            albums = remember(items) { AlbumBuilder.visible(AlbumBuilder.fromItems(items)) },
-            onClose = { searchOpen = false },
-            onOpenItem = openItem,
-        )
-        return
-    }
-
     Box(Modifier.fillMaxSize().background(palette.page)) {
-        Column(Modifier.fillMaxSize()) {
+        if (searchOpen) {
+            SearchScreen(
+                container = container,
+                items = items,
+                albums = remember(items) { AlbumBuilder.visible(AlbumBuilder.fromItems(items)) },
+                onClose = { searchOpen = false },
+                onOpenItem = openItem,
+            )
+        } else Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f)) {
                 val album = openAlbum
                 if (album != null) {

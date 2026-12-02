@@ -54,7 +54,7 @@ fun PhotosSelectionEffects(
             count = model.selection.count,
             path = model.deletePath,
             onConfirm = {
-                val sender = model.systemDeleteRequest()
+                val sender = runCatching { model.systemDeleteRequest() }.getOrNull()
                 val launched = sender != null && runCatching {
                     systemLauncher.launch(IntentSenderRequest.Builder(sender).build())
                 }.isSuccess

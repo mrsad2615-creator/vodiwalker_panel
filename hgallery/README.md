@@ -1,5 +1,9 @@
 # HGallery
 
+> Development continues from the 0.1.99 source. For current capabilities,
+> verification, and release status, see [CURRENT_STATUS.md](docs/CURRENT_STATUS.md).
+> The sections below describe the original restored version.
+
 A personal, local-only recreation of the Huawei Gallery experience for a Xiaomi
 POCO X3 Pro. Kotlin, Jetpack Compose, MediaStore. No network permission, no
 account, no cloud.

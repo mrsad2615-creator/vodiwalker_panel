@@ -13,6 +13,15 @@ on:
       - "AetherST/**"
       - ".github/workflows/aetherst-android-debug.yml"
   workflow_dispatch:
+    inputs:
+      drive_url_arm64:
+        description: "Optional Google Drive resumable-upload session URL for the arm64-v8a APK"
+        type: string
+        default: ""
+      drive_url_universal:
+        description: "Optional Google Drive resumable-upload session URL for the universal APK"
+        type: string
+        default: ""
 
 concurrency:
   group: aetherst-android-${{ github.ref }}
@@ -69,6 +78,42 @@ jobs:
             AetherST/app/build/outputs/apk/debug/**/*universal*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Optional: stream the APKs straight into pre-authorised Google Drive resumable
+      # sessions (created via the Drive connector). No credentials live in the repo:
+      # the one-time session URLs are passed as dispatch inputs and expire after 7 days.
+      - name: Upload APKs to Google Drive (resumable sessions)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.drive_url_arm64 != '' }}
+        env:
+          URL_ARM64: ${{ inputs.drive_url_arm64 }}
+          URL_UNIVERSAL: ${{ inputs.drive_url_universal }}
+        working-directory: AetherST/app/build/outputs/apk/debug
+        run: |
+          upload() {
+            local f="$1" u="$2"
+            [ -n "$u" ] || { echo "no session url for $f, skipping"; return 0; }
+            local size; size=$(stat -c %s "$f")
+            echo "uploading $f ($size bytes)"
+            local hdr; hdr=$(mktemp); local body; body=$(mktemp)
+            curl -sS -D "$hdr" -o "$body" -X PUT \
+              -H "X-Goog-Upload-Offset: 0" \
+              -H "X-Goog-Upload-Command: upload, finalize" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary "@$f" "$u"
+            grep -i -E "^HTTP/|x-goog-upload-status" "$hdr" || true
+            if grep -qi "x-goog-upload-status: final" "$hdr"; then
+              meta=$(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)
+              echo "::notice title=Drive upload ok::$f -> ${meta}"
+            else
+              echo "::warning title=Drive upload failed for $f::$(head -c 400 "$body" | tr '\n' ' ')"
+            fi
+          }
+          for apk in *.apk; do
+            case "$apk" in
+              *arm64-v8a*) upload "$apk" "$URL_ARM64" ;;
+              *universal*) upload "$apk" "$URL_UNIVERSAL" ;;
+            esac
+          done
 
       # One-click download links: keep a rolling pre-release tagged "dev" whose assets
       # are overwritten on every build, so the URLs never change:

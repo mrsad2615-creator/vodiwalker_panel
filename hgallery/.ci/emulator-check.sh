@@ -15,8 +15,7 @@ adb shell pm grant dev.hgallery.app.debug android.permission.READ_MEDIA_VIDEO
 adb logcat -c
 adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN \
   -c android.intent.category.LAUNCHER dev.hgallery.app.debug | tee activity-resolved.log
-adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.LAUNCHER \
-  -p dev.hgallery.app.debug | tee activity-start.log
+adb shell am start -W -n dev.hgallery.app.debug/dev.hgallery.app.MainActivity | tee activity-start.log
 sleep 3
 adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tee activity-focus.log || true
 adb logcat -d -s AndroidRuntime:E ActivityTaskManager:I > activity-logcat.log

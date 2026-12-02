@@ -85,6 +85,8 @@ val ViewerZoomKey = SemanticsPropertyKey<Float>("ViewerZoom")
 var SemanticsPropertyReceiver.viewerZoom by ViewerZoomKey
 val ViewerPageKey = SemanticsPropertyKey<Int>("ViewerPage")
 var SemanticsPropertyReceiver.viewerPage by ViewerPageKey
+val ViewerChromeKey = SemanticsPropertyKey<Boolean>("ViewerChrome")
+var SemanticsPropertyReceiver.viewerChrome by ViewerChromeKey
 
 /**
  * Full-screen viewer.
@@ -174,7 +176,10 @@ fun ViewerScreen(
     Box(
         modifier = Modifier
             .testTag(HgTestTags.VIEWER)
-            .semantics { viewerPage = pagerState.currentPage }
+            .semantics {
+                viewerPage = pagerState.currentPage
+                viewerChrome = chromeVisible
+            }
             .fillMaxSize()
             .background(Color.Black),
     ) {

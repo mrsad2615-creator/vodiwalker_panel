@@ -23,6 +23,7 @@ import dev.hgallery.app.ui.theme.HgTheme
 import dev.hgallery.app.ui.viewer.ViewerScreen
 import dev.hgallery.app.ui.viewer.ViewerZoomKey
 import dev.hgallery.app.ui.viewer.ViewerPageKey
+import dev.hgallery.app.ui.viewer.ViewerChromeKey
 import dev.hgallery.core.MediaItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -64,6 +65,10 @@ class ViewerInteractionTest {
         rule.onNodeWithText("second.jpg").assertIsDisplayed()
         rule.onNodeWithTag(HgTestTags.viewerImage(1)).performTouchInput { swipeRight() }
         assertEquals("Swiping right should return to the previous photo", 0, currentPage())
+        assertTrue(
+            "Swiping must not hide viewer controls",
+            rule.onNodeWithTag(HgTestTags.VIEWER).fetchSemanticsNode().config[ViewerChromeKey],
+        )
         rule.onNodeWithText("first.jpg").assertIsDisplayed()
         rule.onNodeWithTag(HgTestTags.VIEWER_NEXT).performClick()
         rule.onNodeWithText("second.jpg").assertIsDisplayed()

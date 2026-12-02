@@ -37,9 +37,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.hadaf.core.database.backup.BackupPreviewReport
-import com.hadaf.core.database.backup.TransactionalBackupManager
-import com.hadaf.core.database.entity.BackupSnapshotRecord
+import com.hadaf.core.database.backup.RestorePreviewOutcome
+import com.hadaf.core.database.backup.RestorePreviewSummary
+import com.hadaf.core.database.entity.BackupMetadata
 import com.hadaf.core.database.entity.UserPreference
 import com.hadaf.core.database.entity.UserProfile
 import com.hadaf.core.database.repository.HadafRepository
@@ -72,8 +72,8 @@ import kotlin.math.roundToInt
 data class SettingsUiState(
     val profile: UserProfile? = null,
     val preferences: UserPreference? = null,
-    val backupHistory: List<BackupSnapshotRecord> = emptyList(),
-    val previewReport: BackupPreviewReport? = null,
+    val backupHistory: List<BackupMetadata> = emptyList(),
+    val previewSummary: RestorePreviewSummary? = null,
     val statusBannerFa: String? = null,
     val statusBannerEn: String? = null,
     val airGapVerifiedZeroInternetPerm: Boolean = true
@@ -82,12 +82,11 @@ data class SettingsUiState(
 @HiltViewModel
 class DataSovereigntyViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
-    private val repository: HadafRepository,
-    private val backupManager: TransactionalBackupManager
+    private val repository: HadafRepository
 ) : ViewModel() {
 
     private data class TransientVaultStatus(
-        val preview: BackupPreviewReport? = null,
+        val readyOutcome: RestorePreviewOutcome.ReadyForRestore? = null,
         val bannerFa: String? = null,
         val bannerEn: String? = null
     )
@@ -115,7 +114,7 @@ class DataSovereigntyViewModel @Inject constructor(
             profile = profile,
             preferences = pref,
             backupHistory = history,
-            previewReport = vStatus.preview,
+            previewSummary = vStatus.readyOutcome?.summary,
             statusBannerFa = vStatus.bannerFa,
             statusBannerEn = vStatus.bannerEn,
             airGapVerifiedZeroInternetPerm = isZeroNetVerified
@@ -125,8 +124,6 @@ class DataSovereigntyViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState()
     )
-
-    private var stagedEncryptedBytes: ByteArray? = null
 
     fun saveIdentity(displayName: String, focusLab: LaboratoryId) {
         viewModelScope.launch {
@@ -166,15 +163,15 @@ class DataSovereigntyViewModel @Inject constructor(
         }
     }
 
-    fun exportEncryptedBytes(passphrase: CharArray, onReady: (ByteArray) -> Unit) {
+    fun exportEncryptedBytes(passphrase: String, onReady: (ByteArray) -> Unit) {
         viewModelScope.launch {
             runCatching {
-                val (bytes, record) = backupManager.exportEncryptedVault(passphrase.copyOf())
+                val (bytes, record) = repository.exportBackup(passphrase)
                 onReady(bytes)
                 vaultFlow.update {
                     it.copy(
-                        bannerFa = "نسخه پشتیبان رمزنگاری‌شده AES-256-GCM آماده شد (${record.sessionsIncludedCount} جلسه).",
-                        bannerEn = "AES-256-GCM Vault ready (${record.sessionsIncludedCount} sessions • SHA-256 ${record.payloadSha256Hex.take(10)}...)."
+                        bannerFa = "نسخه پشتیبان رمزنگاری‌شده AES-256-GCM آماده شد (${record.sessionRecordCount} جلسه).",
+                        bannerEn = "AES-256-GCM Vault ready (${record.sessionRecordCount} sessions • SHA-256 ${record.sha256Checksum.take(10)}...)."
                     )
                 }
             }.onFailure { err ->
@@ -188,42 +185,41 @@ class DataSovereigntyViewModel @Inject constructor(
         }
     }
 
-    fun previewRestoreFromBytes(bytes: ByteArray, passphrase: CharArray) {
+    fun previewRestoreFromBytes(bytes: ByteArray, passphrase: String) {
         viewModelScope.launch {
-            runCatching {
-                val preview = backupManager.previewEncryptedVault(bytes, passphrase.copyOf())
-                stagedEncryptedBytes = bytes
-                vaultFlow.update {
-                    it.copy(
-                        preview = preview,
-                        bannerFa = "اصالت فایل پشتیبان تأیید شد. آماده بازیابی تراکنشی است.",
-                        bannerEn = "Authenticated vault verified. Ready for transactional commit."
-                    )
+            when (val outcome = repository.previewRestore(bytes, passphrase)) {
+                is RestorePreviewOutcome.ReadyForRestore -> {
+                    vaultFlow.update {
+                        it.copy(
+                            readyOutcome = outcome,
+                            bannerFa = "اصالت فایل پشتیبان تأیید شد. آماده بازیابی تراکنشی است.",
+                            bannerEn = "Authenticated vault verified. Ready for transactional commit."
+                        )
+                    }
                 }
-            }.onFailure { err ->
-                stagedEncryptedBytes = null
-                vaultFlow.update {
-                    it.copy(
-                        preview = null,
-                        bannerFa = "رمزگشایی ناموفق بود (گذرواژه نادرست یا فایل مخدوش).",
-                        bannerEn = "Decryption failed (${err.message})."
-                    )
+                is RestorePreviewOutcome.InvalidBackup -> {
+                    vaultFlow.update {
+                        it.copy(
+                            readyOutcome = null,
+                            bannerFa = "رمزگشایی ناموفق بود (${outcome.errorCode}).",
+                            bannerEn = "Decryption failed: ${outcome.message}"
+                        )
+                    }
                 }
             }
         }
     }
 
-    fun commitStagedRestore(passphrase: CharArray) {
-        val staged = stagedEncryptedBytes ?: return
+    fun commitStagedRestore() {
+        val ready = vaultFlow.value.readyOutcome ?: return
         viewModelScope.launch {
             runCatching {
-                val rec = backupManager.restoreEncryptedVaultTransactionally(staged, passphrase.copyOf())
-                stagedEncryptedBytes = null
+                val rec = repository.commitRestore(ready)
                 vaultFlow.update {
                     it.copy(
-                        preview = null,
-                        bannerFa = "بازیابی تراکنشی با موفقیت انجام شد (${rec.sessionsIncludedCount} جلسه بازیابی شد).",
-                        bannerEn = "Transactional restore committed (${rec.sessionsIncludedCount} sessions restored)."
+                        readyOutcome = null,
+                        bannerFa = "بازیابی تراکنشی با موفقیت انجام شد (${rec.sessionRecordCount} جلسه بازیابی شد).",
+                        bannerEn = "Transactional restore committed (${rec.sessionRecordCount} sessions restored)."
                     )
                 }
             }.onFailure { err ->
@@ -239,10 +235,10 @@ class DataSovereigntyViewModel @Inject constructor(
 
     fun wipeAllUserData() {
         viewModelScope.launch {
-            backupManager.factoryResetAllUserData()
+            repository.wipeAllLocalDataAndReseed()
             vaultFlow.update {
                 it.copy(
-                    preview = null,
+                    readyOutcome = null,
                     bannerFa = "بازنشانی کامل انجام شد و کاتالوگ پایه بازتولید گردید.",
                     bannerEn = "Factory wipe complete. Base protocol catalog re-seeded."
                 )
@@ -288,7 +284,7 @@ fun DataSovereigntySettingsScreen(
         if (uri != null && passphrase.length >= 6) {
             val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             if (bytes != null) {
-                viewModel.previewRestoreFromBytes(bytes, passphrase.toCharArray())
+                viewModel.previewRestoreFromBytes(bytes, passphrase)
             }
         }
     }
@@ -300,7 +296,6 @@ fun DataSovereigntySettingsScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. HEADER
         item(key = "settings_header") {
             LaboratoryHeader(
                 laboratoryId = null,
@@ -313,7 +308,6 @@ fun DataSovereigntySettingsScreen(
             )
         }
 
-        // 2. PRIVACY & AIR-GAP CRYPTOGRAPHIC VERIFICATION
         item(key = "airgap_audit_panel") {
             SpatialPanel(
                 elevated = true,
@@ -357,7 +351,6 @@ fun DataSovereigntySettingsScreen(
             }
         }
 
-        // 3. OBSERVER IDENTITY & PRIMARY FOCUS LABORATORY
         item(key = "identity_panel") {
             SpatialPanel(elevated = true, accentRim = colors.prestigeGold) {
                 Text(
@@ -414,7 +407,6 @@ fun DataSovereigntySettingsScreen(
             }
         }
 
-        // 4. LANGUAGE, THEME PALETTE, ACCESSIBILITY SCALE & MOTION/SHADER TIER
         item(key = "appearance_accessibility_panel") {
             val currentScale = pref?.fontScaleMultiplier ?: 1.0f
             val currentTier = pref?.renderingTier ?: RenderingTier.ULTRA
@@ -481,7 +473,6 @@ fun DataSovereigntySettingsScreen(
             }
         }
 
-        // 5. AUDIO & HAPTICS PRECISION MIXER
         item(key = "audio_haptics_panel") {
             val sfxVol = pref?.tactileSfxVolume ?: 0.65f
             val droneVol = pref?.ambientDroneVolume ?: 0.25f
@@ -532,7 +523,6 @@ fun DataSovereigntySettingsScreen(
             }
         }
 
-        // 6. AES-256-GCM ENCRYPTED BACKUP & TRANSACTIONAL RESTORE VAULT
         item(key = "encrypted_vault_panel") {
             SpatialPanel(elevated = true, accentRim = colors.luminousHighlight) {
                 Text(
@@ -589,9 +579,9 @@ fun DataSovereigntySettingsScreen(
                         enabled = passphrase.length >= 6,
                         modifier = Modifier.weight(1f),
                         onClick = {
-                            viewModel.exportEncryptedBytes(passphrase.toCharArray()) { encrypted ->
+                            viewModel.exportEncryptedBytes(passphrase) { encrypted ->
                                 pendingExportBytes = encrypted
-                                createDocumentLauncher.launch("hadaf_vault_${System.currentTimeMillis()}.hvlt")
+                                createDocumentLauncher.launch("hadaf_vault_${System.currentTimeMillis()}.hdfbak")
                             }
                         }
                     )
@@ -605,13 +595,13 @@ fun DataSovereigntySettingsScreen(
                     )
                 }
 
-                state.previewReport?.let { preview ->
+                state.previewSummary?.let { preview ->
                     Spacer(modifier = Modifier.height(12.dp))
                     SpatialPanel(elevated = false, accentRim = colors.prestigeGold) {
                         Text(
                             text = BilingualText(
-                                "پیش‌نمایش تأییدشده: ${preview.observerDisplayName} • ${NexusFormat.int(preview.sessionsCount, lang)} جلسه • ${NexusFormat.int(preview.trialEventsCount, lang)} رویداد",
-                                "Verified Preview: ${preview.observerDisplayName} • ${preview.sessionsCount} sessions • ${preview.trialEventsCount} trials"
+                                "پیش‌نمایش تأییدشده: نسخه طرحواره ${NexusFormat.int(preview.schemaVersion, lang)} • ${NexusFormat.int(preview.sessionCount, lang)} جلسه • ${NexusFormat.int(preview.trialEventCount, lang)} رویداد",
+                                "Verified Preview: Schema v${preview.schemaVersion} • ${preview.sessionCount} sessions • ${preview.trialEventCount} trials"
                             ).resolve(lang),
                             style = NexusTheme.typography.metricTabularSmall,
                             color = colors.prestigeGold
@@ -621,7 +611,7 @@ fun DataSovereigntySettingsScreen(
                             text = BilingualText("اجرای تراکنش بازیابی کامل", "Commit Atomic Restore").resolve(lang),
                             accentColor = colors.prestigeGold,
                             modifier = Modifier.fillMaxWidth(),
-                            onClick = { viewModel.commitStagedRestore(passphrase.toCharArray()) }
+                            onClick = { viewModel.commitStagedRestore() }
                         )
                     }
                 }
@@ -639,9 +629,9 @@ fun DataSovereigntySettingsScreen(
             items(state.backupHistory.take(5), key = { it.backupId }) { rec ->
                 SpatialPanel(elevated = false, cornerRadius = 16.dp) {
                     Text(
-                        text = "${rec.operationType} • ${NexusFormat.int(rec.sessionsIncludedCount, lang)} " +
+                        text = "${rec.operationType} • ${NexusFormat.int(rec.sessionRecordCount, lang)} " +
                             BilingualText("جلسه", "sessions").resolve(lang) +
-                            " • SHA-256 ${rec.payloadSha256Hex.take(12)}...",
+                            " • SHA-256 ${rec.sha256Checksum.take(12)}...",
                         style = NexusTheme.typography.technicalMetadata,
                         color = colors.inkSecondary
                     )
@@ -649,7 +639,6 @@ fun DataSovereigntySettingsScreen(
             }
         }
 
-        // 7. DESTRUCTIVE FACTORY RESET WITH CUSTOM MODAL CONFIRMATION
         item(key = "factory_wipe_panel") {
             SpatialPanel(elevated = false, accentRim = colors.errorCrimson.copy(alpha = 0.55f)) {
                 Text(

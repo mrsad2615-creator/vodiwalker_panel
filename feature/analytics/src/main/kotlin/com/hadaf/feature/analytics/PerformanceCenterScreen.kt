@@ -24,7 +24,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.hadaf.core.database.dao.SessionWithMetricsRelation
+import com.hadaf.core.database.dao.SessionWithTelemetryRelation
 import com.hadaf.core.database.entity.AdaptationDecision
 import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.ConsistencyMatrixChart
@@ -53,7 +53,7 @@ import javax.inject.Inject
 
 @Immutable
 data class AnalyticsUiState(
-    val allSessions: List<SessionWithMetricsRelation> = emptyList(),
+    val allSessions: List<SessionWithTelemetryRelation> = emptyList(),
     val adaptationLog: List<AdaptationDecision> = emptyList(),
     val domainScores: Map<LaboratoryId, Double> = emptyMap(),
     val domainSessionCounts: Map<LaboratoryId, Int> = emptyMap()

@@ -33,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.hadaf.core.designsystem.theme.NexusFormat
@@ -42,6 +43,39 @@ import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import kotlin.math.roundToInt
+
+@Composable
+fun FourDomainRadarChart(
+    scoresZeroToHundred: Map<LaboratoryId, Double>,
+    modifier: Modifier = Modifier
+) {
+    val normalized = remember(scoresZeroToHundred) {
+        LaboratoryId.entries.associateWith { lab ->
+            ((scoresZeroToHundred[lab] ?: 0.0) / 100.0).toFloat().coerceIn(0.12f, 1.0f)
+        }
+    }
+    NexusQuadDomainRadarChart(
+        domainScoresNormalized = normalized,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(210.dp)
+    )
+}
+
+@Composable
+fun ReactionTimeHistogram(
+    reactionTimesMs: List<Double>,
+    barColor: Color,
+    modifier: Modifier = Modifier
+) {
+    NexusRtHistogramChart(
+        reactionTimesMs = reactionTimesMs,
+        accentColor = barColor,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(124.dp)
+    )
+}
 
 data class RecentLabRunUi(
     val sessionId: String,
@@ -332,17 +366,24 @@ fun LaboratoryBriefingDeck(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val primaryRef = remember(spec.referenceIds) {
+                    HadafScientificCatalog.scientificReferences.firstOrNull { it.refId in spec.referenceIds }
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = BilingualText("مبنای علمی، مرجع پژوهشی و حدود انتقال", "Peer-Reviewed Construct & Transfer Boundaries").resolve(lang),
                         style = NexusTheme.typography.titleMedium,
                         color = colors.inkPrimary
                     )
-                    Text(
-                        text = spec.scientificCitation,
-                        style = NexusTheme.typography.technicalMetadata,
-                        color = colors.prestigeGold
-                    )
+                    if (primaryRef != null) {
+                        Text(
+                            text = "${primaryRef.authors} (${primaryRef.year}) • DOI: ${primaryRef.doi}",
+                            style = NexusTheme.typography.technicalMetadata,
+                            color = colors.prestigeGold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 Text(if (showScience) "▴" else "▾", style = NexusTheme.typography.titleLarge, color = accent)
             }

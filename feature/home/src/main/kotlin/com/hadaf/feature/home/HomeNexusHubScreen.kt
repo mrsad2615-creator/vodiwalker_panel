@@ -114,7 +114,7 @@ class HomeNexusViewModel @Inject constructor(
         repository.observePrimaryProfile(),
         repository.observeAllCompletedSessions(),
         repository.observeActiveTrainingPlan(),
-        repository.observeMilestones()
+        repository.observeAchievements()
     ) { profile, sessions, planRelation, milestones ->
         val dayBuckets = sessions
             .map { it.session.completedAtEpochMs / 86_400_000L }
@@ -799,7 +799,7 @@ fun HomeNexusHubScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(text = "• ${spec.name.resolve(lang)}", style = NexusTheme.typography.captionLabel, color = colors.inkPrimary)
-                    Text(text = spec.primaryMetricLabel.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkMuted)
+                    Text(text = ex.primaryMetricLabel.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkMuted)
                 }
             }
             PrecisionButton(

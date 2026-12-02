@@ -185,9 +185,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     Box(modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
                         val islandSettings = settings.forIslandRendering()
                         DynovaTheme(settings = islandSettings, animateThemeTransition = false) {
-                            DynovaIslandCapsule(presentation = presentation, settings = islandSettings, coordinator = coord,
-                                artworkCache = coord.artworkCache, quickActionState = qa, screenInteractive = screenOn,
-                                maxAvailableWidth = maxWidth, isInlinePreview = true)
+                            InlineIslandPreview(presentation, islandSettings, coord, qa, screenOn, maxWidth)
                         }
                     }
                     DynovaSegmentedControl(options = if (fa) listOf("خلاصه", "پنل فعالیت") else listOf("Summary", "Activity panel"),
@@ -260,4 +258,22 @@ internal fun SimpleSettingsScreen(bottomInset: Dp, onNavigate: (DynovaScreen) ->
             }
         }
     }
+}
+
+
+/** Separate composable boundary reduces register pressure in the home lazy-item lambda.
+ * The prior Android 12 VerifyError was in generated capsule code; this is precautionary,
+ * not proof of a fix on a real device. */
+@Composable
+private fun InlineIslandPreview(
+    presentation: com.dynova.domain.model.IslandPresentation,
+    settings: com.dynova.domain.model.DynovaSettings,
+    coordinator: com.dynova.overlay.IslandCoordinator,
+    quickActionState: com.dynova.domain.model.QuickActionState,
+    screenInteractive: Boolean,
+    maxWidth: Dp
+) {
+    DynovaIslandCapsule(presentation = presentation, settings = settings, coordinator = coordinator,
+        artworkCache = coordinator.artworkCache, quickActionState = quickActionState,
+        screenInteractive = screenInteractive, maxAvailableWidth = maxWidth, isInlinePreview = true)
 }

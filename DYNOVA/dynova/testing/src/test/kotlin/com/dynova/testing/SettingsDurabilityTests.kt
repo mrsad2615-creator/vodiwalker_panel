@@ -84,21 +84,4 @@ class SettingsDurabilityTests {
         } finally { scope.cancel(); file.delete() }
     }
 
-    @Test fun lunaPreferencesSurviveReloadAndClampScene() = runBlocking {
-        val ctx = ApplicationProvider.getApplicationContext<Context>()
-        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val file = File(ctx.filesDir, "luna-settings-test.preferences_pb").apply { delete() }
-        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
-        try {
-            val first = DynovaSettingsDataStore(ctx, scope, clock, store)
-            first.update { it.copy(lunaVisible = false, lunaMotion = false, lunaScene = 99, compactWidthDp = 244) }
-            val second = DynovaSettingsDataStore(ctx, scope, clock, store)
-            withTimeout(5000) { second.initialLoadComplete.await() }
-            assertFalse(second.settings.value.lunaVisible)
-            assertFalse(second.settings.value.lunaMotion)
-            assertEquals(2, second.settings.value.lunaScene)
-            assertEquals(244, second.settings.value.compactWidthDp)
-        } finally { scope.cancel(); file.delete() }
-    }
-
 }

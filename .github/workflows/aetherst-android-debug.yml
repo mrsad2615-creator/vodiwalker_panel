@@ -75,7 +75,6 @@ jobs:
       #   https://github.com/<owner>/<repo>/releases/download/dev/AetherST-dev-arm64-v8a.apk
       # Requires Settings > Actions > General > Workflow permissions = Read and write.
       - name: Publish rolling "dev" pre-release (stable APK links)
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: AetherST/app/build/outputs/apk/debug
@@ -99,12 +98,17 @@ jobs:
           * universal (all CPUs): AetherST-dev-universal.apk
           * armeabi-v7a / x86_64: also attached"
 
-          if ! gh release view dev --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create dev --repo "$GITHUB_REPOSITORY" --prerelease --title "AetherST Dev Build" --target "$GITHUB_SHA" --notes "$notes"
-          else
-            gh release edit dev --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "$notes"
+          if ! out=$( {
+              if ! gh release view dev --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                gh release create dev --repo "$GITHUB_REPOSITORY" --prerelease --title "AetherST Dev Build" --target "$GITHUB_SHA" --notes "$notes"
+              else
+                gh release edit dev --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "$notes"
+              fi
+              gh release upload dev dist/*.apk --clobber --repo "$GITHUB_REPOSITORY"
+            } 2>&1 ); then
+            echo "::warning title=Release publish skipped (workflow token lacks write access)::$(echo "$out" | tr '\n' ' ' | cut -c1-700)"
+            exit 0
           fi
-          gh release upload dev dist/*.apk --clobber --repo "$GITHUB_REPOSITORY"
           echo "::notice title=APK published::https://github.com/${GITHUB_REPOSITORY}/releases/tag/dev"
 
   screenshots:
@@ -183,7 +187,8 @@ jobs:
             echo "push attempt $attempt failed: $out"; sleep 5
           done
           if [ "$ok" -ne 1 ]; then
-            echo "::warning title=Publish to branch skipped (token ${perm:-unknown})::${out:0:800} — needs Settings > Actions > General > Workflow permissions = Read and write"
+            flat=$(echo "$out" | tr '\n' ' ' | cut -c1-600)
+            echo "::warning title=Publish to branch skipped (token push=${perm:-unknown})::${flat} — needs Settings > Actions > General > Workflow permissions = Read and write"
             exit 0
           fi
 

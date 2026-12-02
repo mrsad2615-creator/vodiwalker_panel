@@ -93,7 +93,7 @@ jobs:
       - name: Surface emulator failure details
         if: failure()
         run: |
-          for log in hgallery/activity-start.log hgallery/activity-focus.log hgallery/activity-logcat.log; do
+          for log in hgallery/activity-start.log hgallery/activity-resolved.log hgallery/activity-focus.log hgallery/activity-logcat.log; do
             if [ -f "$log" ]; then
               tail -60 "$log" | while IFS= read -r line; do echo "::error title=device::$line"; done
             fi

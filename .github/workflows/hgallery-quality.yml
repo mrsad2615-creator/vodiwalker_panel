@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       diagnostic_run:
-        description: Existing run ID whose emulator report should be inspected
+        description: Run ID to inspect, preview, or publish-debug:RUN_ID
         required: false
         type: string
   push:
@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   report-diagnostics:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_run != '' && inputs.diagnostic_run != 'preview' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_run != '' && inputs.diagnostic_run != 'preview' && !startsWith(inputs.diagnostic_run, 'publish-debug:') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -31,6 +31,42 @@ jobs:
         run: |
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name hgallery-emulator-reports --dir /tmp/hgallery-report
           python3 -c 'import glob,html,re; files=glob.glob("/tmp/hgallery-report/**/*.html",recursive=True); blocks=[html.unescape(re.sub("<[^>]+>","",b)) for f in files for b in re.findall("<pre[^>]*>(.*?)</pre>",open(f,encoding="utf-8").read(),re.S)]; lines=[l.strip() for b in blocks if "ViewerInteractionTest.kt:" in b for l in b.splitlines()[:45]]; [print("::notice title=viewer-test::"+l[:700].replace("%","%25")) for l in lines]; print("::notice title=viewer-report::"+str(len(files))+" report files")'
+  publish-debug:
+    if: ${{ github.event_name == 'workflow_dispatch' && startsWith(inputs.diagnostic_run, 'publish-debug:') }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - name: Publish tested debug APK as a prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUEST: ${{ inputs.diagnostic_run }}
+        run: |
+          set -euo pipefail
+          run_id="${REQUEST#publish-debug:}"
+          [[ "$run_id" =~ ^[0-9]+$ ]]
+          metadata="$(gh run view "$run_id" --repo "$GITHUB_REPOSITORY" --json conclusion,headBranch,headSha,workflowName)"
+          test "$(jq -r .conclusion <<< "$metadata")" = success
+          test "$(jq -r .headBranch <<< "$metadata")" = "$GITHUB_REF_NAME"
+          test "$(jq -r .workflowName <<< "$metadata")" = 'HGallery quality and build'
+          source_sha="$(jq -r .headSha <<< "$metadata")"
+          git merge-base --is-ancestor "$source_sha" "$GITHUB_SHA"
+          # Check that this was a complete run, not preview-only diagnostics.
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" --jq '.jobs[] | select(.name == "build" or .name == "emulator") | .conclusion' > /tmp/job-conclusions
+          test "$(grep -xc success /tmp/job-conclusions)" -eq 2
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name hgallery-debug-apk --dir /tmp/hgallery-debug
+          test -f /tmp/hgallery-debug/app-debug.apk
+          sha256sum /tmp/hgallery-debug/app-debug.apk | sed 's|/tmp/hgallery-debug/||' > /tmp/hgallery-debug/SHA256SUMS.txt
+          tag="hgallery-debug-${source_sha:0:7}"
+          gh release create "$tag" /tmp/hgallery-debug/app-debug.apk /tmp/hgallery-debug/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --target "$source_sha" --prerelease \
+            --title "HGallery debug preview (${source_sha:0:7})" \
+            --notes "Debug build for testing only. This is not a signed production release. Source: $source_sha. Tested workflow run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id. Install app-debug.apk on an Android device that permits installs from this source."
+          echo "::notice title=debug-apk::https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/app-debug.apk"
   preview-browser:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.diagnostic_run == '' || inputs.diagnostic_run == 'preview' }}
     runs-on: ubuntu-latest

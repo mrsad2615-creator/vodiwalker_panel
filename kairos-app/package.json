@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "cap:sync": "npm run build && npx cap sync android",
-    "audit:design": "node tools/design-audit.mjs"
+    "audit:design": "node tools/design-audit.mjs",
+    "audit:design:gate": "node tools/design-audit-gate.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

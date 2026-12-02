@@ -1,0 +1,23 @@
+name: Dependency vulnerability review
+
+on:
+  pull_request:
+    paths:
+      - 'kairos-app/package.json'
+      - 'kairos-app/package-lock.json'
+      - 'kairos-app/android/**/build.gradle'
+      - 'kairos-app/android/gradle/**'
+      - 'kairos-app/android/gradle.properties'
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@v5.0.1
+        with:
+          fail-on-severity: high
+          comment-summary-in-pr: always

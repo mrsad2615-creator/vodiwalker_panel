@@ -7,6 +7,9 @@ set -euo pipefail
 
 # Capture an actual rendered app screen. This is not a substitute for a full
 # visual or accessibility review. The emulator contains no personal media.
+# The connected-test task can uninstall its target after instrumentation.
+# Install the tested APK again before attempting a launcher intent.
+adb install -r -g app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant dev.hgallery.app.debug android.permission.READ_MEDIA_IMAGES
 adb shell pm grant dev.hgallery.app.debug android.permission.READ_MEDIA_VIDEO
 adb logcat -c

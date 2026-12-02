@@ -2,7 +2,10 @@ name: AetherST Android (Debug APK)
 
 # Build toolchain for the recovered AetherST project (see ./AetherST).
 #  * build       – compiles the debug APKs on every push (compile gate for UI/code changes)
-#  * screenshots – renders the dashboard offscreen with Roborazzi and uploads PNGs for review
+#  * screenshots – renders the dashboard offscreen with Roborazzi and publishes PNGs
+#
+# Error reporting: failures are echoed as `::error::` annotations (readable through the
+# REST API) and the screenshots job also commits ci/ (PNGs + trimmed logs) to the branch.
 on:
   push:
     branches: ["**"]
@@ -14,6 +17,10 @@ on:
 concurrency:
   group: aetherst-android-${{ github.ref }}
   cancel-in-progress: false
+
+env:
+  # Trimmed Gradle output so failures are readable without the full log stream
+  GRADLE_ERROR_PATTERN: '^e: |error:|What went wrong|Execution failed|Caused by|Could not|FAILED|BUILD FAILED|Exception|Tests? (failed|on)'
 
 jobs:
   build:
@@ -41,7 +48,17 @@ jobs:
       - name: Build debug APKs
         run: |
           chmod +x gradlew
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace
+          mkdir -p ../ci/logs
+          set +e
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee ../ci/logs/build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          tail -n 300 ../ci/logs/build.log > ../ci/logs/build.tail.log && mv -f ../ci/logs/build.tail.log ../ci/logs/build.log
+          if [ "$status" -ne 0 ]; then
+            summary=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/build.log | head -n 14 | cut -c1-180 | tr '\n' '|')
+            echo "::error title=Gradle assembleDebug failed (exit $status)::${summary:0:1500}"
+            exit "$status"
+          fi
 
       - name: Upload debug APKs
         uses: actions/upload-artifact@v5
@@ -78,15 +95,20 @@ jobs:
       - name: Render screenshots
         run: |
           chmod +x gradlew
-          mkdir -p ../ci/logs ../ci/screenshots
-          set -o pipefail
+          mkdir -p ../ci/logs
+          set +e
           ./gradlew :app:testDebugUnitTest --tests "*Screenshots*" -Proborazzi.test.record=true --no-daemon --stacktrace 2>&1 | tee ../ci/logs/render.log
+          status=${PIPESTATUS[0]}
+          set -e
+          tail -n 300 ../ci/logs/render.log > ../ci/logs/render.tail.log && mv -f ../ci/logs/render.tail.log ../ci/logs/render.log
+          if [ "$status" -ne 0 ]; then
+            summary=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/render.log | head -n 14 | cut -c1-180 | tr '\n' '|')
+            echo "::error title=Screenshots render failed (exit $status)::${summary:0:1500}"
+            exit "$status"
+          fi
 
-      # The design-review loop reads results from the branch (CI artifacts and the
-      # Actions log stream are not reachable from everywhere), so publish the PNGs
-      # plus a trimmed log / JUnit failure summary as a bot commit. The `ci/`
-      # folder is outside the workflow's path filter and the message carries
-      # [skip ci], so this never re-triggers a build.
+      # Publish PNGs + trimmed logs as a bot commit on the branch (ci/ is outside the
+      # path filter and the message carries [skip ci], so this never re-triggers a build).
       - name: Publish screenshots + log to branch
         if: always()
         working-directory: .
@@ -99,8 +121,6 @@ jobs:
           for f in $(find AetherST/app/build/test-results/testDebugUnitTest -name "*.xml" 2>/dev/null); do
             grep -A 60 "<failure\|<error" "$f" >> ci/logs/failures.txt 2>/dev/null || true
           done
-          # Keep only the tail of the Gradle log (download noise is useless)
-          tail -n 300 ci/logs/render.log > ci/logs/render.tail.log && mv -f ci/logs/render.tail.log ci/logs/render.log
           # Drop stale PNGs that were not produced by this run
           if [ -n "$(ls AetherST/app/build/outputs/roborazzi 2>/dev/null)" ]; then
             find AetherST/app/build/outputs/roborazzi -name "*.png" -printf "%f\n" > /tmp/produced.txt
@@ -114,10 +134,16 @@ jobs:
           git add -A ci
           if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
           git commit -m "ci: dashboard screenshots + render log [skip ci]"
+          authed="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          ok=0
           for attempt in 1 2 3; do
-            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break
+            if git pull --rebase "$authed" "$GITHUB_REF_NAME" && git push "$authed" "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
             echo "push attempt $attempt failed, retrying"; sleep 5
           done
+          if [ "$ok" -ne 1 ]; then
+            echo "::error title=Publish to branch failed::Could not push ci/ to ${GITHUB_REF_NAME} (token permissions or conflict). See step log."
+            exit 1
+          fi
 
       - name: Upload screenshots
         if: always()

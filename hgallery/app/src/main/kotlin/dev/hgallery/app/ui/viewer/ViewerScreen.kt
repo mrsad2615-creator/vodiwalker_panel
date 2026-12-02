@@ -437,6 +437,7 @@ private fun ZoomableImage(
 ) {
     var scale by remember(item.id) { mutableFloatStateOf(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
+    var gestureMoved by remember(item.id) { mutableStateOf(false) }
 
     DisposableEffect(item.id) { onDispose { onRemoved() } }
 
@@ -451,12 +452,19 @@ private fun ZoomableImage(
             .semantics { viewerZoom = scale }
             .pointerInput(item.id) {
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false)
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    gestureMoved = false
                     var transforming = false
                     try {
                         do {
                             val event = awaitPointerEvent()
                             val pressed = event.changes.count { it.pressed }
+                            if (pressed >= 2 || event.changes.any {
+                                    (it.position - down.position).getDistance() > viewConfiguration.touchSlop
+                                }
+                            ) {
+                                gestureMoved = true
+                            }
                             if (pressed >= 2 || scale > 1.01f || transforming) {
                                 if (!transforming) {
                                     transforming = true
@@ -486,7 +494,7 @@ private fun ZoomableImage(
             }
             .pointerInput(item.id) {
                 detectTapGestures(
-                    onTap = { onTap() },
+                    onTap = { if (!gestureMoved) onTap() },
                     onDoubleTap = {
                         if (scale > 1.05f) {
                             scale = 1f

@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -26,6 +27,7 @@ import dev.hgallery.app.ui.viewer.ViewerPageKey
 import dev.hgallery.app.ui.viewer.ViewerChromeKey
 import dev.hgallery.core.MediaItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -91,6 +93,15 @@ class ViewerInteractionTest {
         assertEquals(1f, zoomOf(0), 0.01f)
         rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeLeft() }
         rule.onNodeWithText("second.jpg").assertIsDisplayed()
+    }
+
+    @Test
+    fun singleTapStillTogglesTheControls() {
+        showViewer()
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { click(center) }
+        assertFalse(rule.onNodeWithTag(HgTestTags.VIEWER).fetchSemanticsNode().config[ViewerChromeKey])
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { click(center) }
+        assertTrue(rule.onNodeWithTag(HgTestTags.VIEWER).fetchSemanticsNode().config[ViewerChromeKey])
     }
 
     @Test

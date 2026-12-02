@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-and-publish-apk:
-    name: Assemble Signed HADAF v2.0.0 APK & Publish Direct Link
+    name: Assemble Signed HADAF v3.0.0 APK & Source Bundle
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -65,18 +65,21 @@ jobs:
                   print(f"::error::{ln[:450]}")
           PY
 
-      - name: Verify Air-Gap Manifest & Package Signed v2.0.0 Assets
+      - name: Verify Air-Gap Manifest & Package Signed v3.0.0 Assets + Source/Design ZIP
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v2.0.0-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v2.0.0-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v3.0.0-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v3.0.0-debug.apk
+
+          git archive --format=zip --prefix=HADAF-v3.0.0/ -o dist/HADAF-v3.0.0-Source-and-Designs.zip HEAD
+
           ls -lh dist/
-          sha256sum dist/HADAF-v2.0.0-release.apk dist/HADAF-v2.0.0-debug.apk | tee dist/SHA256SUMS.txt
+          sha256sum dist/HADAF-v3.0.0-release.apk dist/HADAF-v3.0.0-debug.apk dist/HADAF-v3.0.0-Source-and-Designs.zip | tee dist/SHA256SUMS.txt
 
           AAPT2="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 | sort -V | tail -n 1)"
           if [ -n "$AAPT2" ]; then
-            PERMS="$("$AAPT2" dump permissions dist/HADAF-v2.0.0-release.apk)"
+            PERMS="$("$AAPT2" dump permissions dist/HADAF-v3.0.0-release.apk)"
             echo "$PERMS"
             if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
               echo "::error::SECURITY GATE FAILURE: android.permission.INTERNET found in APK!"
@@ -87,30 +90,32 @@ jobs:
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: HADAF-v2.0.0-apk-bundle
+          name: HADAF-v3.0.0-bundle
           path: dist/*
           retention-days: 30
 
-      - name: Publish Direct One-Click APK Release Asset
+      - name: Publish Direct One-Click APK & Source ZIP Release Assets
         run: |
           set -euo pipefail
           SHORT_SHA="${GITHUB_SHA::7}"
-          TAG="hadaf-v2.0.0-${SHORT_SHA}"
-          REL_SHA256="$(sha256sum dist/HADAF-v2.0.0-release.apk | cut -d' ' -f1)"
-          DBG_SHA256="$(sha256sum dist/HADAF-v2.0.0-debug.apk | cut -d' ' -f1)"
+          TAG="hadaf-v3.0.0-${SHORT_SHA}"
+          REL_SHA256="$(sha256sum dist/HADAF-v3.0.0-release.apk | cut -d' ' -f1)"
+          ZIP_SHA256="$(sha256sum dist/HADAF-v3.0.0-Source-and-Designs.zip | cut -d' ' -f1)"
 
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
-              dist/HADAF-v2.0.0-release.apk \
-              dist/HADAF-v2.0.0-debug.apk \
+              dist/HADAF-v3.0.0-release.apk \
+              dist/HADAF-v3.0.0-debug.apk \
+              dist/HADAF-v3.0.0-Source-and-Designs.zip \
               dist/SHA256SUMS.txt \
               --target "${GITHUB_SHA}" \
               --prerelease \
               --latest=false \
-              --title "HADAF (هدف) v2.0.0 · Complete UX & Gameplay Overhaul (${SHORT_SHA})" \
-              --notes "Complete v2.0.0 UX, Typography, RTL Spatial Lock & Interactive Gameplay Overhaul:
+              --title "HADAF (هدف) v3.0.0 · Atelier Raw & Multi-Layered Flagship Edition (${SHORT_SHA})" \
+              --notes "HADAF v3.0.0 Atelier Raw Cashmere & Warm Velvet Flagship Edition:
 
-          - **Release APK (R8 Optimized, Signed):** \`HADAF-v2.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
-          - **Debug APK:** \`HADAF-v2.0.0-debug.apk\` (SHA-256: \`${DBG_SHA256}\`)
-          - **Network Permissions:** \`0\` (Verified via \`aapt2 dump permissions\`)"
+          - **Release APK (R8 Optimized, Signed):** \`HADAF-v3.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
+          - **Source + 9 Design Previews (.zip):** \`HADAF-v3.0.0-Source-and-Designs.zip\` (SHA-256: \`${ZIP_SHA256}\`)
+          - **Zero Spinning Core, Zero Robotic Blue, Custom Multi-Layered Shadowed Icons & Smooth Scroll UX**
+          - **Network Permissions:** \`0\` (100% Air-Gapped)"
           fi

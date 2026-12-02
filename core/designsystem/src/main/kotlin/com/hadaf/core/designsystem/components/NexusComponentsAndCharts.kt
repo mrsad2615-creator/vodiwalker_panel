@@ -7,6 +7,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -39,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -102,7 +105,68 @@ fun SpatialLtrContainer(
 }
 
 /**
- * Bespoke geometric Canvas vector iconography.
+ * Multi-layered, soft-shadowed Atelier Medallion Icon for studio cards, headers, and feature rows.
+ */
+@Composable
+fun NexusShadowedIconMedallion(
+    glyph: NexusGlyph,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    boxSize: Dp = 48.dp,
+    iconSize: Dp = 24.dp,
+    cornerRadius: Dp = 16.dp
+) {
+    val colors = NexusTheme.colors
+    val shape = RoundedCornerShape(cornerRadius)
+    val cushionBrush = Brush.linearGradient(
+        colors = if (colors.isDark) {
+            listOf(
+                accentColor.copy(alpha = 0.28f),
+                accentColor.copy(alpha = 0.12f)
+            )
+        } else {
+            listOf(
+                Color.White,
+                accentColor.copy(alpha = 0.18f)
+            )
+        }
+    )
+
+    Box(
+        modifier = modifier
+            .size(boxSize)
+            .shadow(
+                elevation = if (colors.isDark) 8.dp else 6.dp,
+                shape = shape,
+                ambientColor = accentColor.copy(alpha = 0.38f),
+                spotColor = accentColor.copy(alpha = 0.46f)
+            )
+            .clip(shape)
+            .background(cushionBrush)
+            .border(
+                BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (colors.isDark) 0.22f else 0.90f),
+                            accentColor.copy(alpha = 0.34f)
+                        )
+                    )
+                ),
+                shape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        NexusVectorIcon(
+            glyph = glyph,
+            tint = accentColor,
+            modifier = Modifier.size(iconSize)
+        )
+    }
+}
+
+/**
+ * Bespoke multi-layered Canvas vector iconography with subtle depth shadow pass and organic curves.
  */
 @Composable
 fun NexusVectorIcon(
@@ -116,123 +180,161 @@ fun NexusVectorIcon(
         val cx = w * 0.5f
         val cy = h * 0.5f
         val r = minOf(w, h) * 0.42f
-        val stroke = Stroke(width = minOf(w, h) * 0.095f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val strokeW = minOf(w, h) * 0.095f
+        val shadowDy = h * 0.06f
+        val shadowCol = tint.copy(alpha = 0.22f)
+        val softFill = tint.copy(alpha = 0.16f)
+        val stroke = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
 
         when (glyph) {
             NexusGlyph.NEXUS_HUB -> {
-                val hex = Path()
-                for (i in 0..5) {
-                    val a = (PI / 3.0 * i - PI / 6.0).toFloat()
-                    val px = cx + r * cos(a)
-                    val py = cy + r * sin(a)
-                    if (i == 0) hex.moveTo(px, py) else hex.lineTo(px, py)
+                // Organic Sanctuary Arch & Warm Hearth Dot (Zero robotic hexagon)
+                val arch = Path().apply {
+                    moveTo(cx - r * 0.82f, cy + r * 0.78f)
+                    lineTo(cx - r * 0.82f, cy - r * 0.05f)
+                    quadraticTo(cx, cy - r * 1.05f, cx + r * 0.82f, cy - r * 0.05f)
+                    lineTo(cx + r * 0.82f, cy + r * 0.78f)
+                    close()
                 }
-                hex.close()
-                drawPath(hex, color = tint, style = stroke)
-                drawCircle(color = tint, radius = r * 0.25f, center = Offset(cx, cy))
+                drawCircle(shadowCol, r * 0.36f, Offset(cx, cy + r * 0.22f + shadowDy))
+                drawPath(arch, color = softFill)
+                drawPath(arch, color = tint, style = stroke)
+                drawCircle(color = tint, radius = r * 0.24f, center = Offset(cx, cy + r * 0.18f))
             }
             NexusGlyph.VISION -> {
                 val eye = Path().apply {
                     moveTo(cx - r, cy)
-                    quadraticTo(cx, cy - r * 0.85f, cx + r, cy)
-                    quadraticTo(cx, cy + r * 0.85f, cx - r, cy)
+                    quadraticTo(cx, cy - r * 0.88f, cx + r, cy)
+                    quadraticTo(cx, cy + r * 0.88f, cx - r, cy)
                     close()
                 }
+                drawCircle(shadowCol, r * 0.42f, Offset(cx, cy + shadowDy))
+                drawPath(eye, color = softFill)
                 drawPath(eye, color = tint, style = stroke)
                 drawCircle(color = tint, radius = r * 0.30f, center = Offset(cx, cy))
+                drawCircle(color = Color.White.copy(alpha = 0.75f), radius = r * 0.10f, center = Offset(cx - r * 0.10f, cy - r * 0.10f))
             }
             NexusGlyph.TYPE -> {
+                // 3D Tactile Sculpted Keycap
+                drawRoundRect(
+                    color = shadowCol,
+                    topLeft = Offset(cx - r * 0.96f, cy - r * 0.58f + shadowDy * 1.4f),
+                    size = Size(r * 1.92f, r * 1.42f),
+                    cornerRadius = CornerRadius(r * 0.32f, r * 0.32f)
+                )
+                drawRoundRect(
+                    color = softFill,
+                    topLeft = Offset(cx - r * 0.96f, cy - r * 0.72f),
+                    size = Size(r * 1.92f, r * 1.42f),
+                    cornerRadius = CornerRadius(r * 0.32f, r * 0.32f)
+                )
                 drawRoundRect(
                     color = tint,
-                    topLeft = Offset(cx - r, cy - r * 0.72f),
-                    size = Size(r * 2f, r * 1.44f),
-                    cornerRadius = CornerRadius(r * 0.24f, r * 0.24f),
+                    topLeft = Offset(cx - r * 0.96f, cy - r * 0.72f),
+                    size = Size(r * 1.92f, r * 1.42f),
+                    cornerRadius = CornerRadius(r * 0.32f, r * 0.32f),
                     style = stroke
                 )
-                drawLine(tint, Offset(cx - r * 0.5f, cy + r * 0.3f), Offset(cx + r * 0.5f, cy + r * 0.3f), stroke.width)
-                drawCircle(tint, r * 0.12f, Offset(cx - r * 0.45f, cy - r * 0.2f))
-                drawCircle(tint, r * 0.12f, Offset(cx, cy - r * 0.2f))
-                drawCircle(tint, r * 0.12f, Offset(cx + r * 0.45f, cy - r * 0.2f))
+                drawLine(tint, Offset(cx - r * 0.46f, cy + r * 0.28f), Offset(cx + r * 0.46f, cy + r * 0.28f), strokeW)
+                drawCircle(tint, r * 0.12f, Offset(cx - r * 0.44f, cy - r * 0.20f))
+                drawCircle(tint, r * 0.12f, Offset(cx, cy - r * 0.20f))
+                drawCircle(tint, r * 0.12f, Offset(cx + r * 0.44f, cy - r * 0.20f))
             }
             NexusGlyph.READ -> {
-                drawLine(tint, Offset(cx, cy - r * 0.75f), Offset(cx, cy + r * 0.8f), stroke.width)
-                val leftPage = Path().apply {
-                    moveTo(cx, cy - r * 0.7f)
-                    lineTo(cx - r, cy - r * 0.85f)
-                    lineTo(cx - r, cy + r * 0.65f)
-                    lineTo(cx, cy + r * 0.8f)
-                }
-                val rightPage = Path().apply {
-                    moveTo(cx, cy - r * 0.7f)
-                    lineTo(cx + r, cy - r * 0.85f)
-                    lineTo(cx + r, cy + r * 0.65f)
-                    lineTo(cx, cy + r * 0.8f)
-                }
-                drawPath(leftPage, tint, style = stroke)
-                drawPath(rightPage, tint, style = stroke)
-            }
-            NexusGlyph.BRAIN -> {
-                drawCircle(tint, r * 0.88f, Offset(cx, cy), style = stroke)
-                drawLine(tint, Offset(cx, cy - r * 0.85f), Offset(cx, cy + r * 0.85f), stroke.width)
-                drawCircle(tint, r * 0.18f, Offset(cx - r * 0.42f, cy - r * 0.22f))
-                drawCircle(tint, r * 0.18f, Offset(cx + r * 0.42f, cy - r * 0.22f))
-                drawCircle(tint, r * 0.18f, Offset(cx - r * 0.36f, cy + r * 0.35f))
-                drawCircle(tint, r * 0.18f, Offset(cx + r * 0.36f, cy + r * 0.35f))
-            }
-            NexusGlyph.ANALYTICS -> {
-                drawLine(tint, Offset(cx - r, cy + r * 0.8f), Offset(cx + r, cy + r * 0.8f), stroke.width)
-                val trend = Path().apply {
-                    moveTo(cx - r * 0.85f, cy + r * 0.45f)
-                    lineTo(cx - r * 0.25f, cy - r * 0.1f)
-                    lineTo(cx + r * 0.25f, cy + r * 0.18f)
-                    lineTo(cx + r * 0.85f, cy - r * 0.68f)
-                }
-                drawPath(trend, tint, style = stroke)
-            }
-            NexusGlyph.ASSESSMENT -> {
-                val diamond = Path().apply {
-                    moveTo(cx, cy - r)
-                    lineTo(cx + r, cy)
-                    lineTo(cx, cy + r)
-                    lineTo(cx - r, cy)
+                val book = Path().apply {
+                    moveTo(cx, cy - r * 0.68f)
+                    quadraticTo(cx - r * 0.55f, cy - r * 0.92f, cx - r * 0.96f, cy - r * 0.72f)
+                    lineTo(cx - r * 0.96f, cy + r * 0.66f)
+                    quadraticTo(cx - r * 0.50f, cy + r * 0.50f, cx, cy + r * 0.78f)
+                    quadraticTo(cx + r * 0.50f, cy + r * 0.50f, cx + r * 0.96f, cy + r * 0.66f)
+                    lineTo(cx + r * 0.96f, cy - r * 0.72f)
+                    quadraticTo(cx + r * 0.55f, cy - r * 0.92f, cx, cy - r * 0.68f)
                     close()
                 }
-                drawPath(diamond, tint, style = stroke)
-                drawCircle(tint, r * 0.24f, Offset(cx, cy))
+                drawPath(book, softFill)
+                drawPath(book, tint, style = stroke)
+                drawLine(tint, Offset(cx, cy - r * 0.66f), Offset(cx, cy + r * 0.76f), strokeW)
+            }
+            NexusGlyph.BRAIN -> {
+                drawCircle(shadowCol, r * 0.88f, Offset(cx, cy + shadowDy))
+                drawCircle(softFill, r * 0.86f, Offset(cx, cy))
+                drawCircle(tint, r * 0.86f, Offset(cx, cy), style = stroke)
+                val curve = Path().apply {
+                    moveTo(cx, cy - r * 0.84f)
+                    quadraticTo(cx + r * 0.22f, cy, cx, cy + r * 0.84f)
+                }
+                drawPath(curve, tint, style = stroke)
+                drawCircle(tint, r * 0.16f, Offset(cx - r * 0.40f, cy - r * 0.22f))
+                drawCircle(tint, r * 0.16f, Offset(cx + r * 0.40f, cy - r * 0.22f))
+                drawCircle(tint, r * 0.16f, Offset(cx - r * 0.34f, cy + r * 0.32f))
+                drawCircle(tint, r * 0.16f, Offset(cx + r * 0.34f, cy + r * 0.32f))
+            }
+            NexusGlyph.ANALYTICS -> {
+                val area = Path().apply {
+                    moveTo(cx - r * 0.86f, cy + r * 0.75f)
+                    lineTo(cx - r * 0.86f, cy + r * 0.42f)
+                    quadraticTo(cx - r * 0.30f, cy - r * 0.15f, cx + r * 0.18f, cy + r * 0.12f)
+                    quadraticTo(cx + r * 0.55f, cy - r * 0.35f, cx + r * 0.86f, cy - r * 0.66f)
+                    lineTo(cx + r * 0.86f, cy + r * 0.75f)
+                    close()
+                }
+                drawPath(area, softFill)
+                val trend = Path().apply {
+                    moveTo(cx - r * 0.86f, cy + r * 0.42f)
+                    quadraticTo(cx - r * 0.30f, cy - r * 0.15f, cx + r * 0.18f, cy + r * 0.12f)
+                    quadraticTo(cx + r * 0.55f, cy - r * 0.35f, cx + r * 0.86f, cy - r * 0.66f)
+                }
+                drawPath(trend, tint, style = stroke)
+                drawCircle(tint, r * 0.20f, Offset(cx + r * 0.86f, cy - r * 0.66f))
+            }
+            NexusGlyph.ASSESSMENT -> {
+                val seal = Path().apply {
+                    moveTo(cx, cy - r * 0.94f)
+                    lineTo(cx + r * 0.90f, cy)
+                    lineTo(cx, cy + r * 0.94f)
+                    lineTo(cx - r * 0.90f, cy)
+                    close()
+                }
+                drawPath(seal, softFill)
+                drawPath(seal, tint, style = stroke)
+                drawCircle(tint, r * 0.25f, Offset(cx, cy))
             }
             NexusGlyph.LIBRARY -> {
                 drawRoundRect(
+                    color = softFill,
+                    topLeft = Offset(cx - r * 0.82f, cy - r * 0.90f),
+                    size = Size(r * 1.64f, r * 1.80f),
+                    cornerRadius = CornerRadius(r * 0.26f, r * 0.26f)
+                )
+                drawRoundRect(
                     color = tint,
-                    topLeft = Offset(cx - r * 0.8f, cy - r * 0.9f),
-                    size = Size(r * 1.6f, r * 1.8f),
-                    cornerRadius = CornerRadius(r * 0.18f, r * 0.18f),
+                    topLeft = Offset(cx - r * 0.82f, cy - r * 0.90f),
+                    size = Size(r * 1.64f, r * 1.80f),
+                    cornerRadius = CornerRadius(r * 0.26f, r * 0.26f),
                     style = stroke
                 )
-                drawLine(tint, Offset(cx - r * 0.45f, cy - r * 0.35f), Offset(cx + r * 0.45f, cy - r * 0.35f), stroke.width)
-                drawLine(tint, Offset(cx - r * 0.45f, cy + r * 0.10f), Offset(cx + r * 0.45f, cy + r * 0.10f), stroke.width)
+                drawLine(tint, Offset(cx - r * 0.42f, cy - r * 0.32f), Offset(cx + r * 0.42f, cy - r * 0.32f), strokeW)
+                drawLine(tint, Offset(cx - r * 0.42f, cy + r * 0.14f), Offset(cx + r * 0.26f, cy + r * 0.14f), strokeW)
             }
             NexusGlyph.SETTINGS -> {
-                drawCircle(tint, r * 0.52f, Offset(cx, cy), style = stroke)
-                for (i in 0..7) {
-                    val a = (PI / 4.0 * i).toFloat()
-                    drawLine(
-                        tint,
-                        Offset(cx + r * 0.62f * cos(a), cy + r * 0.62f * sin(a)),
-                        Offset(cx + r * 0.92f * cos(a), cy + r * 0.92f * sin(a)),
-                        stroke.width
-                    )
-                }
+                // Tactile Studio Sliders (Calm & Human, non-robotic)
+                drawLine(tint, Offset(cx - r * 0.82f, cy - r * 0.42f), Offset(cx + r * 0.82f, cy - r * 0.42f), strokeW)
+                drawCircle(softFill, r * 0.28f, Offset(cx + r * 0.28f, cy - r * 0.42f))
+                drawCircle(tint, r * 0.24f, Offset(cx + r * 0.28f, cy - r * 0.42f))
+
+                drawLine(tint, Offset(cx - r * 0.82f, cy + r * 0.42f), Offset(cx + r * 0.82f, cy + r * 0.42f), strokeW)
+                drawCircle(softFill, r * 0.28f, Offset(cx - r * 0.28f, cy + r * 0.42f))
+                drawCircle(tint, r * 0.24f, Offset(cx - r * 0.28f, cy + r * 0.42f))
             }
             NexusGlyph.SHIELD_AIRGAP -> {
                 val shield = Path().apply {
-                    moveTo(cx, cy - r)
-                    lineTo(cx + r * 0.82f, cy - r * 0.55f)
-                    lineTo(cx + r * 0.68f, cy + r * 0.35f)
-                    lineTo(cx, cy + r)
-                    lineTo(cx - r * 0.68f, cy + r * 0.35f)
-                    lineTo(cx - r * 0.82f, cy - r * 0.55f)
+                    moveTo(cx, cy - r * 0.95f)
+                    lineTo(cx + r * 0.82f, cy - r * 0.52f)
+                    quadraticTo(cx + r * 0.78f, cy + r * 0.46f, cx, cy + r * 0.96f)
+                    quadraticTo(cx - r * 0.78f, cy + r * 0.46f, cx - r * 0.82f, cy - r * 0.52f)
                     close()
                 }
+                drawPath(shield, softFill)
                 drawPath(shield, tint, style = stroke)
             }
         }
@@ -246,7 +348,7 @@ fun NexusVectorIcon(
 fun NexusSpecularCard(
     modifier: Modifier = Modifier,
     accentBorderOverride: Color? = null,
-    cornerRadius: Dp = 20.dp,
+    cornerRadius: Dp = 22.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -255,26 +357,41 @@ fun NexusSpecularCard(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && onClick != null) 0.985f else 1.0f,
+        targetValue = if (isPressed && onClick != null) 0.982f else 1.0f,
         animationSpec = NexusMotion.responsiveTactileSpring(),
         label = "cardSpringScale"
     )
 
-    val bgBrush = if (accentBorderOverride != null && colors.isDark) {
+    val bgBrush = if (accentBorderOverride != null) {
         Brush.verticalGradient(
             colors = listOf(
-                accentBorderOverride.copy(alpha = 0.09f),
+                if (colors.isDark) accentBorderOverride.copy(alpha = 0.11f) else Color.White,
                 colors.surfaceElevated
             )
         )
     } else {
         Brush.verticalGradient(
-            colors = listOf(colors.surfaceElevated, colors.surfaceElevated)
+            colors = listOf(
+                if (colors.isDark) Color(0xFF28231F) else Color.White,
+                colors.surfaceElevated
+            )
         )
     }
 
+    val shadowTint = accentBorderOverride ?: Color(0xFF2B221A)
     val borderModifier = if (accentBorderOverride != null) {
-        Modifier.border(1.dp, accentBorderOverride.copy(alpha = 0.42f), shape)
+        Modifier.border(
+            BorderStroke(
+                1.dp,
+                Brush.verticalGradient(
+                    listOf(
+                        accentBorderOverride.copy(alpha = 0.45f),
+                        accentBorderOverride.copy(alpha = 0.18f)
+                    )
+                )
+            ),
+            shape
+        )
     } else {
         Modifier.border(BorderStroke(1.dp, colors.specularBorderBrush()), shape)
     }
@@ -295,6 +412,12 @@ fun NexusSpecularCard(
     Column(
         modifier = modifier
             .scale(scale)
+            .shadow(
+                elevation = if (colors.isDark) 8.dp else 5.dp,
+                shape = shape,
+                ambientColor = shadowTint.copy(alpha = if (colors.isDark) 0.42f else 0.16f),
+                spotColor = shadowTint.copy(alpha = if (colors.isDark) 0.50f else 0.22f)
+            )
             .clip(shape)
             .background(bgBrush)
             .then(borderModifier)
@@ -305,7 +428,7 @@ fun NexusSpecularCard(
 }
 
 /**
- * High-contrast, >=48dp tactile action button.
+ * Tactile multi-layered action button with soft colored shadow and warm raw contrast.
  */
 @Composable
 fun NexusActionButton(
@@ -320,40 +443,45 @@ fun NexusActionButton(
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled) 0.96f else 1.0f,
+        targetValue = if (isPressed && enabled) 0.965f else 1.0f,
         animationSpec = NexusMotion.responsiveTactileSpring(),
         label = "btnSpring"
     )
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(16.dp)
     val bgColor = when {
         !enabled -> colors.surfaceRecessed
-        outlined -> accentColor.copy(alpha = 0.10f)
+        outlined -> accentColor.copy(alpha = if (colors.isDark) 0.14f else 0.10f)
         else -> accentColor
     }
-    val isBrightFill = accentColor == NexusPalette.ChampagneGold ||
-        accentColor == NexusPalette.AmberReadGold ||
-        accentColor == NexusPalette.CryoIceBlue ||
-        accentColor == NexusPalette.LaserMint ||
-        accentColor == NexusPalette.StroopYellow
 
     val textColor = when {
         !enabled -> colors.inkMuted
         outlined -> if (colors.isDark) accentColor else colors.inkPrimary
-        isBrightFill -> Color(0xFF07090F)
-        else -> Color.White
+        accentColor == NexusPalette.StroopYellow -> Color(0xFF231E1A)
+        else -> Color(0xFFFFFCF7)
     }
 
     Box(
         modifier = modifier
             .scale(scale)
             .defaultMinSize(minWidth = 52.dp, minHeight = 48.dp)
+            .then(
+                if (enabled && !outlined) {
+                    Modifier.shadow(
+                        elevation = 5.dp,
+                        shape = shape,
+                        ambientColor = accentColor.copy(alpha = 0.36f),
+                        spotColor = accentColor.copy(alpha = 0.45f)
+                    )
+                } else Modifier
+            )
             .clip(shape)
             .background(bgColor)
             .border(
                 width = 1.dp,
                 color = if (!enabled) colors.inkMuted.copy(alpha = 0.2f)
-                else if (outlined) accentColor.copy(alpha = 0.65f)
-                else accentColor,
+                else if (outlined) accentColor.copy(alpha = 0.55f)
+                else Color.White.copy(alpha = 0.24f),
                 shape = shape
             )
             .clickable(
@@ -363,7 +491,7 @@ fun NexusActionButton(
                 role = Role.Button,
                 onClick = onClick
             )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -856,7 +984,7 @@ data class NavDestinationItem(
 )
 
 /**
- * Sleek Floating Bottom Navigation Pill Bar.
+ * Multi-Layered Cashmere & Velvet Floating Navigation Dock with Spring Scale & Shadowed Icons.
  */
 @Composable
 fun NexusFloatingNavigationBar(
@@ -867,28 +995,47 @@ fun NexusFloatingNavigationBar(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val shape = RoundedCornerShape(26.dp)
+    val shape = RoundedCornerShape(28.dp)
 
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 8.dp)
+            .shadow(
+                elevation = if (colors.isDark) 14.dp else 10.dp,
+                shape = shape,
+                ambientColor = Color(0xFF231E1A).copy(alpha = if (colors.isDark) 0.55f else 0.18f),
+                spotColor = Color(0xFF231E1A).copy(alpha = if (colors.isDark) 0.65f else 0.24f)
+            )
             .clip(shape)
-            .background(colors.surfaceElevated.copy(alpha = 0.97f))
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        if (colors.isDark) Color(0xFF2A2420) else Color.White,
+                        colors.surfaceElevated
+                    )
+                )
+            )
             .border(BorderStroke(1.dp, colors.specularBorderBrush()), shape)
-            .padding(horizontal = 6.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 7.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
         items.forEach { item ->
             val selected = selectedRoute.startsWith(item.route)
-            val tint = if (selected) colors.luminousHighlight else colors.inkMuted
+            val activeAccent = colors.kineticAccent
+            val itemScale by animateFloatAsState(
+                targetValue = if (selected) 1.04f else 1.0f,
+                animationSpec = NexusMotion.responsiveTactileSpring(),
+                label = "navItemScale"
+            )
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .defaultMinSize(minHeight = 50.dp)
+                    .scale(itemScale)
+                    .defaultMinSize(minHeight = 52.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(if (selected) colors.luminousHighlight.copy(alpha = 0.14f) else Color.Transparent)
+                    .background(if (selected) activeAccent.copy(alpha = 0.14f) else Color.Transparent)
                     .clickable(role = Role.Tab) { onSelectRoute(item.route) }
                     .padding(horizontal = 4.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -896,8 +1043,8 @@ fun NexusFloatingNavigationBar(
             ) {
                 NexusVectorIcon(
                     glyph = item.glyph,
-                    tint = tint,
-                    modifier = Modifier.size(20.dp)
+                    tint = if (selected) activeAccent else colors.inkMuted,
+                    modifier = Modifier.size(21.dp)
                 )
                 Spacer(modifier = Modifier.height(3.dp))
                 Text(

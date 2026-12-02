@@ -4,8 +4,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,8 +57,8 @@ import com.hadaf.core.designsystem.components.NavDestinationItem
 import com.hadaf.core.designsystem.components.NexusActionButton
 import com.hadaf.core.designsystem.components.NexusFloatingNavigationBar
 import com.hadaf.core.designsystem.components.NexusGlyph
+import com.hadaf.core.designsystem.components.NexusShadowedIconMedallion
 import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.spatial.NexusCore3DViewport
 import com.hadaf.core.designsystem.theme.HadafNexusTheme
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.model.AppLanguage
@@ -120,6 +125,10 @@ class RootShellViewModel @Inject constructor(
         viewModelScope.launch { repository.updateLanguage(language) }
     }
 
+    fun setDarkTheme(dark: Boolean) {
+        viewModelScope.launch { repository.updateDarkTheme(dark) }
+    }
+
     fun finishOnboarding(
         displayName: String,
         language: AppLanguage,
@@ -155,7 +164,7 @@ fun HadafRootApp(
     val shellState by viewModel.uiState.collectAsStateWithLifecycle()
     val pref = shellState.preferences
     val lang = pref?.language ?: AppLanguage.FA
-    val darkTheme = pref?.darkThemeEnabled ?: true
+    val darkTheme = pref?.darkThemeEnabled ?: false
     val fontScale = pref?.fontScaleMultiplier ?: 1.0f
     val tier = pref?.renderingTier ?: RenderingTier.ULTRA
 
@@ -171,7 +180,9 @@ fun HadafRootApp(
         if (shellState.isReady && profile != null && !profile.onboardingCompleted) {
             SleekWelcomeScreen(
                 currentLanguage = lang,
+                isDarkTheme = darkTheme,
                 onSelectLanguage = viewModel::setLanguage,
+                onSelectDarkTheme = viewModel::setDarkTheme,
                 onCompleteOnboarding = { name, focusLab ->
                     viewModel.finishOnboarding(name, lang, darkTheme, focusLab)
                 }
@@ -236,7 +247,14 @@ fun HadafRootApp(
                 ) {
                     NavHost(
                         navController = navController,
-                        startDestination = HomeRoute
+                        startDestination = HomeRoute,
+                        enterTransition = {
+                            fadeIn(animationSpec = tween(220)) +
+                                slideInVertically(animationSpec = tween(240), initialOffsetY = { it / 22 })
+                        },
+                        exitTransition = { fadeOut(animationSpec = tween(160)) },
+                        popEnterTransition = { fadeIn(animationSpec = tween(200)) },
+                        popExitTransition = { fadeOut(animationSpec = tween(160)) }
                     ) {
                         composable<HomeRoute> {
                             HomeNexusHubScreen(
@@ -287,12 +305,14 @@ fun HadafRootApp(
 @Composable
 private fun SleekWelcomeScreen(
     currentLanguage: AppLanguage,
+    isDarkTheme: Boolean,
     onSelectLanguage: (AppLanguage) -> Unit,
+    onSelectDarkTheme: (Boolean) -> Unit,
     onCompleteOnboarding: (displayName: String, focusLab: LaboratoryId) -> Unit
 ) {
     val colors = NexusTheme.colors
     var nameInput by remember { mutableStateOf("") }
-    var selectedFocus by remember { mutableStateOf(LaboratoryId.BRAIN) }
+    var selectedFocus by remember { mutableStateOf(LaboratoryId.VISION) }
 
     Column(
         modifier = Modifier
@@ -304,20 +324,16 @@ private fun SleekWelcomeScreen(
             .verticalScroll(rememberScrollState())
             .padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(18.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(155.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            NexusCore3DViewport(
-                modifier = Modifier.fillMaxSize(),
-                focusedLab = selectedFocus,
-                isPrecision2DLocked = false
-            )
-        }
+        Spacer(modifier = Modifier.height(6.dp))
+        NexusShadowedIconMedallion(
+            glyph = NexusGlyph.NEXUS_HUB,
+            accentColor = colors.kineticAccent,
+            boxSize = 78.dp,
+            iconSize = 38.dp,
+            cornerRadius = 26.dp
+        )
 
         Text(
             text = BilingualText("به «هدف» خوش آمدید", "Welcome to HADAF").resolve(currentLanguage),
@@ -327,15 +343,15 @@ private fun SleekWelcomeScreen(
         )
         Text(
             text = BilingualText(
-                "باشگاه ۱۰۰٪ آفلاین برای تقویت سرعت دید، تایپ دوزبانه، تندخوانی و تمرکز ذهن",
-                "100% offline studio for visual speed, bilingual typing, guided reading, and focus"
+                "آتلیه ۱۰۰٪ آفلاین با طراحی آرام و چندلایه برای تقویت سرعت دید، تایپ هوشمند، تندخوانی و تمرکز ذهن",
+                "100% offline tactile studio for visual acuity, bilingual typing, guided speed-reading, and deep focus"
             ).resolve(currentLanguage),
             style = NexusTheme.typography.bodyPrimary,
             color = colors.inkSecondary,
             textAlign = TextAlign.Center
         )
 
-        // Language Choice
+        // Language & Soft Palette Choice
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -343,20 +359,40 @@ private fun SleekWelcomeScreen(
             NexusActionButton(
                 text = "فارسی",
                 outlined = currentLanguage != AppLanguage.FA,
-                accentColor = colors.luminousHighlight,
+                accentColor = colors.kineticAccent,
                 modifier = Modifier.weight(1f),
                 onClick = { onSelectLanguage(AppLanguage.FA) }
             )
             NexusActionButton(
                 text = "English",
                 outlined = currentLanguage != AppLanguage.EN,
-                accentColor = colors.luminousHighlight,
+                accentColor = colors.kineticAccent,
                 modifier = Modifier.weight(1f),
                 onClick = { onSelectLanguage(AppLanguage.EN) }
             )
         }
 
-        // Optional Name & Primary Goal
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            NexusActionButton(
+                text = BilingualText("کتان خام لطیف (روشن)", "Raw Cashmere Linen").resolve(currentLanguage),
+                outlined = isDarkTheme,
+                accentColor = colors.luminousHighlight,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelectDarkTheme(false) }
+            )
+            NexusActionButton(
+                text = BilingualText("شب مخملی گرم", "Warm Velvet Dusk").resolve(currentLanguage),
+                outlined = !isDarkTheme,
+                accentColor = colors.prestigeGold,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelectDarkTheme(true) }
+            )
+        }
+
+        // Optional Name & Primary Studio Selection with Shadowed Icons
         NexusSpecularCard(modifier = Modifier.fillMaxWidth()) {
             Text(
                 text = BilingualText("نام شما (اختیاری)", "Your Name (Optional)").resolve(currentLanguage),
@@ -367,14 +403,14 @@ private fun SleekWelcomeScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(colors.surfaceRecessed)
-                    .border(1.dp, colors.inkMuted.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
+                    .border(1.dp, colors.inkMuted.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
                     .padding(12.dp)
             ) {
                 if (nameInput.isEmpty()) {
                     Text(
-                        text = BilingualText("مثلاً: علی، سارا...", "e.g. Alex...").resolve(currentLanguage),
+                        text = BilingualText("مثلاً: سارا، امیر...", "e.g. Sara, Amir...").resolve(currentLanguage),
                         style = NexusTheme.typography.bodyPrimary,
                         color = colors.inkMuted
                     )
@@ -383,14 +419,14 @@ private fun SleekWelcomeScreen(
                     value = nameInput,
                     onValueChange = { nameInput = it },
                     textStyle = NexusTheme.typography.bodyPrimary.copy(color = colors.inkPrimary),
-                    cursorBrush = SolidColor(colors.luminousHighlight),
+                    cursorBrush = SolidColor(colors.kineticAccent),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = BilingualText("اولویت اصلی تمرین شما:", "Your Primary Focus:").resolve(currentLanguage),
+                text = BilingualText("کدام بخش برایتان در اولویت است؟", "Choose Your Starting Focus:").resolve(currentLanguage),
                 style = NexusTheme.typography.captionLabel,
                 color = colors.inkSecondary
             )
@@ -403,21 +439,51 @@ private fun SleekWelcomeScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     pair.forEach { lab ->
-                        NexusActionButton(
-                            text = lab.title.resolve(currentLanguage),
-                            outlined = selectedFocus != lab,
-                            accentColor = colors.accentForLab(lab),
-                            modifier = Modifier.weight(1f),
-                            onClick = { selectedFocus = lab }
-                        )
+                        val glyph = when (lab) {
+                            LaboratoryId.VISION -> NexusGlyph.VISION
+                            LaboratoryId.TYPE -> NexusGlyph.TYPE
+                            LaboratoryId.READ -> NexusGlyph.READ
+                            LaboratoryId.BRAIN -> NexusGlyph.BRAIN
+                        }
+                        val labAccent = colors.accentForLab(lab)
+                        val selected = selectedFocus == lab
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (selected) labAccent.copy(alpha = 0.14f) else colors.surfaceRecessed)
+                                .border(
+                                    width = if (selected) 1.5.dp else 1.dp,
+                                    color = if (selected) labAccent else colors.inkMuted.copy(alpha = 0.22f),
+                                    shape = RoundedCornerShape(16.dp)
+                                )
+                                .clickable { selectedFocus = lab }
+                                .padding(horizontal = 10.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            NexusShadowedIconMedallion(
+                                glyph = glyph,
+                                accentColor = labAccent,
+                                boxSize = 34.dp,
+                                iconSize = 18.dp,
+                                cornerRadius = 11.dp
+                            )
+                            Text(
+                                text = lab.title.resolve(currentLanguage),
+                                style = NexusTheme.typography.captionLabel,
+                                color = colors.inkPrimary,
+                                maxLines = 1
+                            )
+                        }
                     }
                 }
             }
         }
 
         NexusActionButton(
-            text = BilingualText("ورود به هدف و شروع تمرین ◀", "Enter HADAF ▶").resolve(currentLanguage),
-            accentColor = colors.luminousHighlight,
+            text = BilingualText("ورود به آتلیه هدف", "Enter HADAF Studio").resolve(currentLanguage),
+            accentColor = colors.kineticAccent,
             modifier = Modifier.fillMaxWidth(),
             onClick = { onCompleteOnboarding(nameInput, selectedFocus) }
         )

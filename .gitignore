@@ -46,3 +46,5 @@ __pycache__/
 
 # Packaged archives
 *.zip
+
+.local/

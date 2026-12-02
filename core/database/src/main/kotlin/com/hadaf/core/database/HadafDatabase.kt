@@ -252,7 +252,7 @@ object HadafDatabaseSeeder {
                     preferenceId = HadafDatabase.DEFAULT_PREF_ID,
                     profileId = HadafDatabase.DEFAULT_PROFILE_ID,
                     language = AppLanguage.FA,
-                    darkThemeEnabled = true,
+                    darkThemeEnabled = false,
                     renderingTier = RenderingTier.ULTRA,
                     fontScaleMultiplier = 1.0f,
                     tactileSfxVolume = 0.75f,

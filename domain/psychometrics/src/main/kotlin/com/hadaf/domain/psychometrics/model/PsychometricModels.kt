@@ -38,8 +38,8 @@ enum class LaboratoryId(
             "سرعت تشخیص، ردیابی اشیاء و میدان دید پیرامونی",
             "Visual Speed, Object Tracking & Peripheral Focus"
         ),
-        primaryAccentHex = 0xFF38BDF8L,
-        secondaryAccentHex = 0xFF0EA5E9L
+        primaryAccentHex = 0xFFD4725CL,
+        secondaryAccentHex = 0xFFE28A74L
     ),
     TYPE(
         code = "TYPE",
@@ -48,8 +48,8 @@ enum class LaboratoryId(
             "سرعت، دقت و روانی تایپ فارسی و انگلیسی",
             "Speed, Accuracy & Bilingual Keystroke Flow"
         ),
-        primaryAccentHex = 0xFF10B981L,
-        secondaryAccentHex = 0xFF2DD4BFL
+        primaryAccentHex = 0xFF548C73L,
+        secondaryAccentHex = 0xFF6DA68CL
     ),
     READ(
         code = "READ",
@@ -58,8 +58,8 @@ enum class LaboratoryId(
             "مطالعه سریع، هدایت چشم و یادآوری عمیق متن",
             "Guided Pacing, RSVP Focus & Deep Comprehension"
         ),
-        primaryAccentHex = 0xFFF59E0BL,
-        secondaryAccentHex = 0xFFD8B66EL
+        primaryAccentHex = 0xFFC88B3EL,
+        secondaryAccentHex = 0xFFDBA258L
     ),
     BRAIN(
         code = "BRAIN",
@@ -68,8 +68,8 @@ enum class LaboratoryId(
             "حافظه کاری، کنترل تکانه، محاسبه و استدلال",
             "Working Memory, Impulse Control & Logic"
         ),
-        primaryAccentHex = 0xFFA855F7L,
-        secondaryAccentHex = 0xFF7546F5L
+        primaryAccentHex = 0xFF8B6A9FL,
+        secondaryAccentHex = 0xFFA485B8L
     )
 }
 

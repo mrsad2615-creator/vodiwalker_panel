@@ -32,38 +32,46 @@ import com.hadaf.domain.psychometrics.model.RenderingTier
 import java.util.Locale
 
 /**
- * NEXUS v2.0 Flagship Palette Tokens — Distinct Domain Signatures & High-Contrast Carbon/Ivory Surfaces.
+ * HADAF v3.0 Atelier Raw Cashmere & Warm Velvet Palette Tokens.
+ * Completely eliminates cold robotic neon-blue in favor of multi-layered raw linen,
+ * porcelain silk, warm espresso-umber, and soft botanical-terracotta pigments.
  */
 object NexusPalette {
-    val ObsidianBlack = Color(0xFF07090F)
-    val DeepViolet = Color(0xFF111624)
-    val ElectricViolet = Color(0xFFA855F7)
-    val SoftLavender = Color(0xFFC4B5FD)
-    val ChampagneGold = Color(0xFFF59E0B)
-    val WarmIvory = Color(0xFFF6F4EE)
+    val ObsidianBlack = Color(0xFF161311)       // Warm Velvet Espresso (0% blue)
+    val DeepViolet = Color(0xFF221E1B)          // Warm Umber Surface
+    val ElectricViolet = Color(0xFF8B6A9F)      // Dusty Plum Mauve
+    val SoftLavender = Color(0xFFC9B6D6)        // Soft Iris Mist
+    val ChampagneGold = Color(0xFFC88B3E)       // Raw Honey Ochre
+    val WarmIvory = Color(0xFFF4EFE6)           // Unbleached Raw Linen Canvas
 
-    // Distinct Signature Accents for the 4 Laboratories
-    val CryoIceBlue = Color(0xFF38BDF8)     // VISION
-    val LaserMint = Color(0xFF10B981)       // TYPE
-    val AmberReadGold = Color(0xFFF59E0B)   // READ
-    val BrainRoyalViolet = Color(0xFFA855F7)// BRAIN
+    // Soft Raw Organic Signature Accents for the 4 Studios (Zero Neon Blue)
+    val RawTerracotta = Color(0xFFD4725C)       // VISION — Warm Clay Terracotta
+    val BotanicalSage = Color(0xFF548C73)       // TYPE   — Muted Botanical Sage
+    val WarmHoneyOchre = Color(0xFFC88B3E)      // READ   — Raw Honey Ochre
+    val DustyPlumMauve = Color(0xFF8B6A9F)      // BRAIN  — Dusty Mauve Plum
 
-    val DeepIndigo = Color(0xFF131A38)
-    val AnodizedGraphite = Color(0xFF1A2032)
-    val DeepEspressoInk = Color(0xFF111520)
-    val WarmParchmentElevated = Color(0xFFFFFFFF)
-    val IvorySurfaceSecondary = Color(0xFFECE9E0)
+    // Semantic aliases preserved for cross-module binary/source compatibility
+    val CryoIceBlue = RawTerracotta
+    val LaserMint = BotanicalSage
+    val AmberReadGold = WarmHoneyOchre
+    val BrainRoyalViolet = DustyPlumMauve
 
-    // Stroop & Semantic High-Contrast Diagnostic Colors
-    val VerifiedEmerald = Color(0xFF10B981)
-    val CautionAmber = Color(0xFFF59E0B)
-    val GuardrailCrimson = Color(0xFFF43F5E)
-    val CrimsonLightMode = Color(0xFFDC2626)
+    val DeepIndigo = Color(0xFF2B2521)
+    val AnodizedGraphite = Color(0xFF2E2823)
+    val DeepEspressoInk = Color(0xFF231E1A)
+    val WarmParchmentElevated = Color(0xFFFCF9F4)
+    val IvorySurfaceSecondary = Color(0xFFE9E1D4)
 
-    val StroopRed = Color(0xFFEF4444)
-    val StroopBlue = Color(0xFF38BDF8)
-    val StroopGreen = Color(0xFF10B981)
-    val StroopYellow = Color(0xFFFACC15)
+    // Semantic & Stroop Ink Test Colors
+    val VerifiedEmerald = Color(0xFF548C73)
+    val CautionAmber = Color(0xFFC88B3E)
+    val GuardrailCrimson = Color(0xFFC95B50)
+    val CrimsonLightMode = Color(0xFFB84A3E)
+
+    val StroopRed = Color(0xFFD15249)
+    val StroopBlue = Color(0xFF4E7D8E)          // Muted Mineral Slate-Teal (solely for Stroop ink test)
+    val StroopGreen = Color(0xFF548C73)
+    val StroopYellow = Color(0xFFD49B38)
 }
 
 /**
@@ -143,52 +151,52 @@ data class NexusColorTokens(
     )
 
     fun accentForLab(lab: LaboratoryId): Color = when (lab) {
-        LaboratoryId.VISION -> if (isDark) NexusPalette.CryoIceBlue else Color(0xFF0284C7)
-        LaboratoryId.TYPE -> if (isDark) NexusPalette.LaserMint else Color(0xFF059669)
-        LaboratoryId.READ -> if (isDark) NexusPalette.AmberReadGold else Color(0xFFD97706)
-        LaboratoryId.BRAIN -> if (isDark) NexusPalette.BrainRoyalViolet else Color(0xFF7C3AED)
+        LaboratoryId.VISION -> if (isDark) Color(0xFFE0826B) else NexusPalette.RawTerracotta
+        LaboratoryId.TYPE -> if (isDark) Color(0xFF6DA68C) else NexusPalette.BotanicalSage
+        LaboratoryId.READ -> if (isDark) Color(0xFFDBA258) else NexusPalette.WarmHoneyOchre
+        LaboratoryId.BRAIN -> if (isDark) Color(0xFFA485B8) else NexusPalette.DustyPlumMauve
     }
 
     fun secondaryForLab(lab: LaboratoryId): Color = when (lab) {
-        LaboratoryId.VISION -> Color(0xFF0EA5E9)
-        LaboratoryId.TYPE -> Color(0xFF34D399)
-        LaboratoryId.READ -> Color(0xFFFBBF24)
-        LaboratoryId.BRAIN -> Color(0xFFC084FC)
+        LaboratoryId.VISION -> Color(0xFFE69A86)
+        LaboratoryId.TYPE -> Color(0xFF83B8A0)
+        LaboratoryId.READ -> Color(0xFFE5B675)
+        LaboratoryId.BRAIN -> Color(0xFFBCA0CE)
     }
 }
 
 val DarkObsidianColorTokens = NexusColorTokens(
     isDark = true,
-    canvasPrimary = Color(0xFF07090F),
-    surfaceElevated = Color(0xFF111624),
-    surfaceRecessed = Color(0xFF0B0E18),
-    inkPrimary = Color(0xFFF8FAFC),
-    inkSecondary = Color(0xFFCBD5E1),
-    inkMuted = Color(0xFF94A3B8),
-    kineticAccent = Color(0xFF6366F1),
-    luminousHighlight = Color(0xFF38BDF8),
-    prestigeGold = Color(0xFFF59E0B),
-    specularEdgeTop = Color(0x3894A3B8),
-    specularEdgeBottom = Color(0x1494A3B8),
+    canvasPrimary = Color(0xFF161311),
+    surfaceElevated = Color(0xFF221E1B),
+    surfaceRecessed = Color(0xFF110E0C),
+    inkPrimary = Color(0xFFF5EFE6),
+    inkSecondary = Color(0xFFBFB3A6),
+    inkMuted = Color(0xFF8C8074),
+    kineticAccent = Color(0xFFE0826B),
+    luminousHighlight = Color(0xFF6DA68C),
+    prestigeGold = Color(0xFFDBA258),
+    specularEdgeTop = Color(0x38F5EFE6),
+    specularEdgeBottom = Color(0x14BFB3A6),
     errorCrimson = NexusPalette.GuardrailCrimson,
-    verifiedMint = NexusPalette.LaserMint
+    verifiedMint = Color(0xFF6DA68C)
 )
 
 val LightEditorialIvoryTokens = NexusColorTokens(
     isDark = false,
-    canvasPrimary = NexusPalette.WarmIvory,
-    surfaceElevated = NexusPalette.WarmParchmentElevated,
-    surfaceRecessed = NexusPalette.IvorySurfaceSecondary,
-    inkPrimary = NexusPalette.DeepEspressoInk,
-    inkSecondary = Color(0xFF334155),
-    inkMuted = Color(0xFF64748B),
-    kineticAccent = Color(0xFF4F46E5),
-    luminousHighlight = Color(0xFF0284C7),
-    prestigeGold = Color(0xFFD97706),
-    specularEdgeTop = Color(0x260F172A),
-    specularEdgeBottom = Color(0x120F172A),
-    errorCrimson = Color(0xFFDC2626),
-    verifiedMint = Color(0xFF059669)
+    canvasPrimary = Color(0xFFF4EFE6),
+    surfaceElevated = Color(0xFFFCF9F4),
+    surfaceRecessed = Color(0xFFE9E1D4),
+    inkPrimary = Color(0xFF231E1A),
+    inkSecondary = Color(0xFF665B50),
+    inkMuted = Color(0xFF94877A),
+    kineticAccent = NexusPalette.RawTerracotta,
+    luminousHighlight = NexusPalette.BotanicalSage,
+    prestigeGold = NexusPalette.WarmHoneyOchre,
+    specularEdgeTop = Color(0xCCFFFFFF),
+    specularEdgeBottom = Color(0x28231E1A),
+    errorCrimson = NexusPalette.CrimsonLightMode,
+    verifiedMint = NexusPalette.BotanicalSage
 )
 
 object NexusFontFamilies {
@@ -315,7 +323,7 @@ object NexusMotion {
     )
 }
 
-val LocalNexusColors = staticCompositionLocalOf { DarkObsidianColorTokens }
+val LocalNexusColors = staticCompositionLocalOf { LightEditorialIvoryTokens }
 val LocalNexusTypography = staticCompositionLocalOf { buildNexusTypography(AppLanguage.FA) }
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.FA }
 val LocalRenderingTier = staticCompositionLocalOf { RenderingTier.ULTRA }

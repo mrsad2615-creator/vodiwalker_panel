@@ -36,6 +36,9 @@ const CHANGE_LABELS = {
 
 export function CommandCenter() {
   const [query, setQuery] = useState('');
+  const [companionMood, setCompanionMood] = useState<'calm' | 'focus' | 'bright'>('calm');
+  const [companionPose, setCompanionPose] = useState<'hero' | 'standing' | 'seated'>('hero');
+  const commandInputRef = useRef<HTMLInputElement>(null);
   const [readError, setReadError] = useState('');
   const lastReadTopic = useRef<ReadTopic | null>(null);
   const resultRef = useRef<HTMLDivElement>(null);
@@ -298,6 +301,36 @@ export function CommandCenter() {
           <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
         </div>
       </header>
+      <section className="companion-studio" aria-label="استودیوی همراه کایروس" data-mood={companionMood}>
+        <div className="companion-studio__art" aria-hidden="true">
+          <img key={companionPose} src={companionPose === 'standing' ? '/companion-luna-standing.webp' : companionPose === 'seated' ? '/companion-luna-seated.webp' : '/companion-luna.webp'} alt="" width="300" height="375" fetchPriority="high" />
+          <span className="companion-studio__orbit companion-studio__orbit--one" />
+          <span className="companion-studio__orbit companion-studio__orbit--two" />
+          <span className="companion-studio__spark companion-studio__spark--one">✦</span>
+          <span className="companion-studio__spark companion-studio__spark--two">✧</span>
+        </div>
+        <div className="companion-studio__content">
+          <p className="eyebrow">KAIROS · COMPANION STUDIO</p>
+          <h2>همراه برنامه‌ریزی تو</h2>
+          <p className="companion-studio__message" aria-live="polite">
+            {companionMood === 'calm' ? 'سلام، خوش اومدی. از یک قدم کوچک شروع کنیم؟' : companionMood === 'focus' ? 'حالت تمرکز آماده است؛ یک کار را انتخاب کن و با خیال راحت پیش برو.' : 'همین قدم‌های کوچک هم پیشرفت‌اند؛ ادامه بده، من برنامه‌ات را مرور می‌کنم.'}
+          </p>
+          <div className="companion-studio__moods" role="group" aria-label="حالت نمایشی همراه">
+            <button type="button" aria-pressed={companionMood === 'calm'} onClick={() => setCompanionMood('calm')}>آرام</button>
+            <button type="button" aria-pressed={companionMood === 'focus'} onClick={() => setCompanionMood('focus')}>تمرکز</button>
+            <button type="button" aria-pressed={companionMood === 'bright'} onClick={() => setCompanionMood('bright')}>دلگرمی</button>
+          </div>
+          <div className="companion-studio__poses" role="group" aria-label="ژست همراه">
+            <button type="button" aria-pressed={companionPose === 'hero'} onClick={() => setCompanionPose('hero')}>پرتره</button>
+            <button type="button" aria-pressed={companionPose === 'standing'} onClick={() => setCompanionPose('standing')}>تمام‌قد</button>
+            <button type="button" aria-pressed={companionPose === 'seated'} onClick={() => setCompanionPose('seated')}>نشسته</button>
+          </div>
+          <button type="button" className="companion-studio__start" onClick={() => { setQuery(QUICK_COMMANDS[0] ?? ''); commandInputRef.current?.focus(); }}>
+            شروع با یک پرسش <span aria-hidden="true">←</span>
+          </button>
+          <p className="companion-studio__note">حالت‌ها فقط نمایشی‌اند؛ پاسخ‌های دستیار با قواعد محلی و داده‌های خودت ساخته می‌شوند.</p>
+        </div>
+      </section>
       <div className="assistant-safety-note">
         <span className="assistant-safety-note__dot" aria-hidden="true" />
         <span>فرمان‌های محلی · تغییرهای پشتیبانی‌شده با تأیید تو</span>
@@ -320,7 +353,7 @@ export function CommandCenter() {
           <Brain aria-hidden="true" size={20} />
         </div>
         <form onSubmit={(event) => { event.preventDefault(); submit(query); }} className="assistant-composer__form">
-          <input value={query} maxLength={4000} disabled={saving} onChange={(event) => setQuery(event.target.value)}
+          <input ref={commandInputRef} value={query} maxLength={4000} disabled={saving} onChange={(event) => setQuery(event.target.value)}
             placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" className="luxury-input assistant-composer__input" />
           <button type="submit" disabled={saving || !query.trim()} className="btn-royal assistant-composer__submit">بپرس</button>
         </form>

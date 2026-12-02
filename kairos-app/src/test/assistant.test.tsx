@@ -320,6 +320,22 @@ describe('command centre', () => {
 });
 
 describe('assistant workspace', () => {
+  it('offers an original companion studio with honest, interactive display modes', async () => {
+    await boot();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));
+    const studio = await screen.findByRole('region', { name: 'استودیوی همراه کایروس' });
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna.webp');
+    expect(within(studio).getByText(/فقط نمایشی‌اند/)).toBeInTheDocument();
+    fireEvent.click(within(studio).getByRole('button', { name: 'تمام‌قد' }));
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna-standing.webp');
+    expect(within(studio).getByRole('button', { name: 'تمام‌قد' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(studio).getByRole('button', { name: 'تمرکز' }));
+    expect(within(studio).getByRole('button', { name: 'تمرکز' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(studio).getByText(/حالت تمرکز آماده است/)).toBeInTheDocument();
+    fireEvent.click(within(studio).getByRole('button', { name: /شروع با یک پرسش/ }));
+    expect(within(screen.getByRole('region', { name: 'پرسش از داده‌های کایروس' })).getByRole('textbox', { name: 'فرمان' })).toHaveFocus();
+  });
+
   it('keeps common commands accessible and makes changes opt-in', async () => {
     await boot();
     fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));

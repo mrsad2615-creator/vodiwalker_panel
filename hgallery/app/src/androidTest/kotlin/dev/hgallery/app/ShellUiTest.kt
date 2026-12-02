@@ -55,9 +55,9 @@ class ShellUiTest {
     }
 
     @Test
-    fun anUnimplementedTabSaysSoInsteadOfShowingFakeContent() {
+    fun highlightsShowsItsLocalLibraryDescription() {
         rule.onNodeWithTag(HgTestTags.tab("Highlights")).performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Highlights is not implemented yet").assertIsDisplayed()
+        rule.onNodeWithText("Your local library, grouped by month").assertIsDisplayed()
     }
 }

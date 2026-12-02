@@ -87,7 +87,7 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: cd hgallery && bash -o pipefail -c './gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.hgallery.app.ViewerInteractionTest,dev.hgallery.app.ShareIntentTest 2>&1 | tee ui-test.log'
+          script: cd hgallery && bash -o pipefail -c './gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.hgallery.app.ViewerInteractionTest,dev.hgallery.app.ShareIntentTest,dev.hgallery.app.LocalCollectionsTest 2>&1 | tee ui-test.log'
       - name: Surface emulator failure details
         if: failure()
         run: |

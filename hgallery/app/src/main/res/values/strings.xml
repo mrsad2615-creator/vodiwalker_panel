@@ -123,4 +123,8 @@
     </plurals>
     <string name="viewer_previous">Previous photo</string>
     <string name="viewer_next">Next photo</string>
+    <string name="highlights_description">Your local library, grouped by month</string>
+    <string name="discover_description">Explore your local photos and videos</string>
+    <string name="discover_all">All</string>
+    <string name="collection_empty">No media in this collection</string>
 </resources>

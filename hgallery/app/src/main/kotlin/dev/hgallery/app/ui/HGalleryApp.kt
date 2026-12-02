@@ -17,14 +17,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.hgallery.app.R
 import dev.hgallery.app.data.AppContainer
 import dev.hgallery.app.ui.albums.AlbumDetailScreen
 import dev.hgallery.app.ui.albums.AlbumsScreen
 import dev.hgallery.app.ui.photos.PhotosScreen
-import dev.hgallery.app.ui.placeholder.PlaceholderScreen
+import dev.hgallery.app.ui.collections.DiscoverScreen
+import dev.hgallery.app.ui.collections.HighlightsScreen
 import dev.hgallery.app.ui.search.SearchScreen
 import dev.hgallery.app.ui.shell.HgBottomBar
 import dev.hgallery.app.ui.shell.HgTab
@@ -126,8 +125,8 @@ fun HGalleryApp(container: AppContainer) {
                                 onOpenAlbum = { openAlbum = it },
                                 onSearch = { searchOpen = true },
                             )
-                            HgTab.Highlights -> PlaceholderScreen(stringResource(R.string.tab_highlights))
-                            HgTab.Discover -> PlaceholderScreen(stringResource(R.string.tab_discover))
+                            HgTab.Highlights -> HighlightsScreen(container, items, openItem)
+                            HgTab.Discover -> DiscoverScreen(container, items, openItem)
                         }
                     }
                 }

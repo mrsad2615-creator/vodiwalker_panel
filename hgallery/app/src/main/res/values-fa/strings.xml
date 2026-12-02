@@ -128,4 +128,8 @@
     </plurals>
     <string name="viewer_previous">عکس قبلی</string>
     <string name="viewer_next">عکس بعدی</string>
+    <string name="highlights_description">کتابخانهٔ محلی شما، دسته‌بندی‌شده بر اساس ماه</string>
+    <string name="discover_description">عکس‌ها و ویدیوهای محلی خود را بررسی کنید</string>
+    <string name="discover_all">همه</string>
+    <string name="collection_empty">رسانه‌ای در این مجموعه نیست</string>
 </resources>

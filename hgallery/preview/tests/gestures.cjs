@@ -52,6 +52,27 @@ const { chromium } = require('playwright-core');
     await touch('touchStart', [[1, x, y]]); await touch('touchEnd', []);
     await touch('touchStart', [[1, x, y]]); await touch('touchEnd', []);
     assert.match(await page.locator('.photo-surface img').getAttribute('style'), /scale\(2\)/, 'double tap zooms');
-    console.log('Browser gesture checks passed: diagonal touch, mouse, pinch, pan, buttons, double click and double tap.');
+    // Repeat the diagonal gesture at a phone-sized viewport.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await page.setInputFiles('#files', [
+      { name: 'one.png', mimeType: 'image/png', buffer: png },
+      { name: 'two.png', mimeType: 'image/png', buffer: png },
+    ]);
+    await page.locator('.tile').first().click();
+    const phoneFirst = await name();
+    const phone = await page.locator('.photo-surface').boundingBox();
+    const px = phone.x + phone.width * .25, py = phone.y + phone.height * .5;
+    await touch('touchStart', [[1, px, py]]);
+    await touch('touchMove', [[1, px + 2, py + 18]]);
+    await touch('touchMove', [[1, px + 90, py + 20]]);
+    await touch('touchEnd', []);
+    assert.notEqual(await name(), phoneFirst, 'phone-sized diagonal swipe changes photo');
+    const phoneSecond = await name();
+    await touch('touchStart', [[1, px, py]]);
+    await touch('touchMove', [[1, px + 5, py + 90]]);
+    await touch('touchEnd', []);
+    assert.equal(await name(), phoneSecond, 'vertical drag must not change photo');
+    console.log('Browser gesture checks passed on desktop and phone-sized views.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -27,6 +27,7 @@ import { buildDailyBrief, buildWeeklyReview, type ManagerInput } from './coach';
  */
 
 export type CommandIntent =
+  | 'task.status'
   | 'today.tasks'
   | 'tomorrow.tasks'
   | 'focus.day'
@@ -142,6 +143,7 @@ const RULES: { intent: CommandIntent; patterns: RegExp[] }[] = [
     patterns: [/وضعیت پروژه/, /پروژه [^ ]+ چطور/, /پیشرفت پروژه/],
   },
   { intent: 'projects.risk', patterns: [/پروژه/, /project/] },
+  { intent: 'task.status', patterns: [/وضعیت (?:وظیفه|کار) /, /(?:وظیفه|کار) .+ چه وضعیتی/, /(?:وظیفه|کار) .+ (?:چطور|چگونه) است/] },
   { intent: 'overdue.tasks', patterns: [/(?:وظیفه|وظایف|کارها|کارهای|task).*(?:عقب افتاده|دیرکرد|موعد.*گذشته|overdue)/, /(?:عقب افتاده|دیرکرد|overdue).*(?:وظیفه|وظایف|کارها|کارهای|task)/] },
   { intent: 'plan.today', patterns: [/برنامه/, /plan/, /بچین/, /چیدمان/] },
   { intent: 'focus.week', patterns: [/تمرکز/, /focus/, /پومودورو/] },
@@ -169,6 +171,7 @@ const HELP_LINES = [
   '«بریف امروز» — مدیر چه می‌گوید',
   '«این هفته چطور بودم؟» — مرور هفته',
   '«وضعیت پروژه کتاب» — با نام پروژه',
+  '«وضعیت وظیفه گزارش» — با نام وظیفه',
   '«وظایف امروز من چیست؟»',
   '«کدام کارها عقب افتاده؟»',
   '«کدام پروژه عقب افتاده؟»',
@@ -286,6 +289,18 @@ export function runCommand(raw: string, context: CommandContext): CommandAnswer 
   if (intent === 'review.week' && (previousWeek || otherPeriod || yesterday || tomorrow)) return unsupportedPeriod();
 
   switch (intent) {
+    case 'task.status': {
+      const matches = matchByName(raw, tasks, (task) => task.title);
+      if (matches.length > 1) return { intent, title: 'کدام وظیفه را می‌گویی؟', lines: ['چند وظیفه با این نام تطبیق دارند؛ برای جلوگیری از اشتباه آن را در بخش وظایف انتخاب کن.'], action: { label: 'دیدن وظایف', tab: 'tasks' } };
+      const task = matches[0];
+      if (!task) return { intent, title: 'نام کدام وظیفه را می‌گویی؟', lines: ['نام کامل وظیفه را بنویس؛ موردی را حدس نمی‌زنم.'], action: { label: 'دیدن وظایف', tab: 'tasks' } };
+      const status = task.status === 'completed' ? 'تکمیل‌شده' : task.status === 'in_progress' ? 'در حال انجام' : 'باز';
+      const priority = task.priority === 'high' ? 'بالا' : task.priority === 'low' ? 'کم' : 'متوسط';
+      const due = task.dueDate ? formatJalaaliFull(task.dueDate).compact : 'بدون تاریخ';
+      return { intent, title: `«${task.title}» · ${status}`,
+        lines: [`موعد: ${due}${task.dueTime ? `، ساعت ${fa(task.dueTime)}` : ''}.`, `اولویت ثبت‌شده: ${priority}.`, ...(task.archived ? ['این وظیفه بایگانی شده است.'] : [])],
+        action: { label: 'دیدن وظایف', tab: 'tasks' } };
+    }
     case 'tomorrow.tasks': {
       const day = addDays(todayKey, 1);
       const open = tasks.filter((task) => !task.archived && task.status !== 'completed' && task.dueDate === day)

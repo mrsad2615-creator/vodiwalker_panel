@@ -9,7 +9,8 @@ import { domainDecision } from '@/lib/localModel';
 import { resolveReadFollowup, type ReadTopic } from '@/lib/assistantFollowup';
 import { buildDailySeries } from '@/lib/homeMetrics';
 import { formatJalaaliFull, getTodayKey } from '@/lib/date';
-import { createConfirmedTodayTasks, parseTaskLines, validateTaskTitles, wantsTodayTaskList } from '@/lib/assistantTaskDraft';
+import { archiveAssistantBatch, assistantBatchTasks, createConfirmedTodayTasks, parseTaskLines, validateTaskTitles, wantsTodayTaskList } from '@/lib/assistantTaskDraft';
+import type { UndoEntry } from '@/lib/undo';
 import { QUICK_COMMANDS, runCommand, type CommandAnswer } from '@/lib/commands';
 import { applyConfirmedChange, interpretAssistantRequest, previewChange, revertAssistantChange, type AssistantRequest, type ChangePreview } from '@/lib/assistantActions';
 import { buildDailyBrief } from '@/lib/coach';
@@ -26,7 +27,7 @@ import type { AssistantHistoryEntry, NavTab } from '@/types/domain';
  * local rows and reports when a request is outside the supported vocabulary.
  */
 
-const EMPTY_SNAPSHOT: AssistantSnapshot = { tasks: [], habits: [], habitLogs: [], goals: [], projects: [], stages: [], sessions: [], lastChange: null };
+const EMPTY_SNAPSHOT: AssistantSnapshot = { tasks: [], habits: [], habitLogs: [], goals: [], projects: [], stages: [], sessions: [], lastChange: null, lastBatch: null };
 
 const CHANGE_LABELS = {
   'task.complete': 'تکمیل وظیفه', 'task.today': 'انتقال موعد به امروز', 'task.tomorrow': 'انتقال موعد به فردا',
@@ -62,8 +63,11 @@ export function CommandCenter() {
   const savingRef = useRef(false);
 
   const snapshot = useLiveQuery(readAssistantSnapshot);
-  const { tasks, habits, habitLogs, goals, projects, stages, sessions, lastChange } = snapshot ?? EMPTY_SNAPSHOT;
-  const { activeTab, setActiveTab, pushToast } = useApp();
+  const { tasks, habits, habitLogs, goals, projects, stages, sessions, lastChange, lastBatch } = snapshot ?? EMPTY_SNAPSHOT;
+  const { activeTab, setActiveTab, pushToast, focus } = useApp();
+  const [batchReview, setBatchReview] = useState<UndoEntry | null>(null);
+  const batchReviewRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (batchReview) batchReviewRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' }); }, [batchReview]);
   const hasVisibleSample = [...tasks, ...habits, ...habitLogs, ...goals, ...projects, ...stages, ...sessions].some((row) => row.sample === true);
   const visibleCandidates = request?.candidates.filter((candidate) =>
     candidate.kind === 'task' ? tasks.some((task) => task.id === candidate.id) : projects.some((project) => project.id === candidate.id)
@@ -208,7 +212,7 @@ export function CommandCenter() {
     setSaving(true);
     try {
       const created = await createConfirmedTodayTasks(preview.titles, preview.dateKey, true);
-      recordHistory({ intent: 'today.tasks', title: 'وظایف ساخته شدند', lines: [`${created.length} وظیفه برای امروز ثبت شد.`, 'بدون زمان و یادآوری؛ اولویت متوسط و دستهٔ شخصی. بازگردانی خودکار ساخت این فهرست پشتیبانی نمی‌شود؛ برای اصلاح یا حذف به وظایف برو.'], action: { label: 'دیدن وظایف', tab: 'tasks' } });
+      recordHistory({ intent: 'today.tasks', title: 'وظایف ساخته شدند', lines: [`${created.length} وظیفه برای امروز ثبت شد.`, 'بدون زمان و یادآوری؛ اولویت متوسط و دستهٔ شخصی. اگر موارد دست‌نخورده باشند می‌توانی فهرست را با تأیید بایگانی کنی.'], action: { label: 'دیدن وظایف', tab: 'tasks' } });
       setDraftOpen(false); setDraftText(''); setPreview(null); setDraftError('');
     } catch {
       setDraftError('ثبت انجام نشد. ممکن است تاریخ روز عوض شده باشد؛ دوباره پیش‌نمایش بگیر.');
@@ -241,6 +245,19 @@ export function CommandCenter() {
     try { await revertAssistantChange(lastChange.id); recordHistory({ intent: 'help', title: 'تغییر بازگردانده شد', lines: ['دادهٔ قبلی بازیابی شد.'] }); }
     catch (error) { setChangeError(error instanceof Error ? error.message : 'بازگشت انجام نشد.'); }
     finally { savingRef.current = false; setSaving(false); }
+  };
+
+  const confirmBatchArchive = async () => {
+    if (!batchReview || savingRef.current || !lastBatch || batchReview.id !== lastBatch.id) return;
+    savingRef.current = true; setSaving(true); setChangeError('');
+    try {
+      await archiveAssistantBatch(batchReview, true, focus.linkedTaskId);
+      setBatchReview(null);
+      recordHistory({ intent: 'help', title: 'فهرست بایگانی شد', lines: ['وظایف حذف نشده‌اند. از بخش وظایف یا بازگردانی عمومی می‌توانی آن‌ها را بازیابی کنی.'] });
+    } catch (error) {
+      setBatchReview(null);
+      setChangeError(error instanceof Error ? error.message : 'بایگانی فهرست انجام نشد.');
+    } finally { savingRef.current = false; setSaving(false); }
   };
 
   const clearSavedHistory = async () => {
@@ -329,7 +346,7 @@ export function CommandCenter() {
               {preview && <div role="region" aria-label="پیش‌نمایش وظایف" className="rounded-xl bg-[var(--surface-2)] p-3">
                 <p className="text-xs font-semibold text-[var(--text)]">پیش‌نمایش · {formatJalaaliFull(preview.dateKey).compact}</p>
                 <ul className="mt-2 list-inside list-disc space-y-1 text-xs leading-6 text-[var(--text-2)]">{preview.titles.map((title) => <li key={title}>{title}</li>)}</ul>
-                <p className="mt-2 text-xs leading-5 text-[var(--text-3)]">بدون ساعت و یادآوری، اولویت متوسط، دستهٔ شخصی. پیش از تأیید عنوان‌ها را تغییر بده؛ موارد مشابه قبلی حذف یا جایگزین نمی‌شوند. ساخت این فهرست بازگردانی خودکار ندارد؛ برای اصلاح یا حذف به وظایف برو.</p>
+                <p className="mt-2 text-xs leading-5 text-[var(--text-3)]">بدون ساعت و یادآوری، اولویت متوسط، دستهٔ شخصی. پیش از تأیید عنوان‌ها را تغییر بده؛ موارد مشابه قبلی حذف یا جایگزین نمی‌شوند. پس از ساخت، اگر موارد تغییر نکرده باشند می‌توانی با تأیید آن‌ها را بایگانی کنی.</p>
               </div>}
               <div className="flex flex-wrap gap-2">
                 {!preview ? <button type="button" disabled={saving} onClick={previewDraft} className="btn-royal rounded-xl px-4 py-2 text-xs">پیش‌نمایش</button> :
@@ -365,6 +382,15 @@ export function CommandCenter() {
             <p className="text-xs leading-6 text-[var(--text-2)]">آخرین ویرایش دستیار: {typeof (lastChange.after as { title?: unknown } | null)?.title === 'string' ? (lastChange.after as { title: string }).title : 'مورد انتخاب‌شده'} · اگر داده بعداً تغییر کرده باشد، بازگردانی انجام نمی‌شود.</p>
             <button type="button" disabled={saving} onClick={() => void revertChange()} className="min-h-11 text-xs text-[var(--accent-fg)]">بازگرداندن این ویرایش دستیار</button>
           </div>}
+          {lastBatch && <section aria-label="بازگردانی ساخت فهرست" className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
+            <p className="text-xs leading-6 text-[var(--text-2)]">آخرین فهرست ساخته‌شده با دستیار: {assistantBatchTasks(lastBatch)?.length} وظیفه. بازگردانی، موارد دست‌نخورده را بایگانی می‌کند و حذف نمی‌کند.</p>
+            {batchReview && batchReview.id === lastBatch.id ? <div ref={batchReviewRef} role="region" aria-label="تأیید بایگانی فهرست" className="assistant-results mt-2 space-y-2">
+              <p className="text-xs leading-6">این موارد بایگانی شوند؟ اگر یکی تغییر کرده یا مرتبط باشد، هیچ موردی بایگانی نمی‌شود.</p>
+              <ul className="list-inside list-disc text-xs leading-6">{assistantBatchTasks(batchReview)?.map((row) => <li key={row.id}>{row.title}</li>)}</ul>
+              <button type="button" disabled={saving} onClick={() => void confirmBatchArchive()} className="btn-royal min-h-11 rounded-xl px-4 text-xs">تأیید بایگانی فهرست</button>
+              <button type="button" disabled={saving} onClick={() => setBatchReview(null)} className="ms-2 min-h-11 px-3 text-xs">انصراف</button>
+            </div> : <button type="button" disabled={saving} onClick={() => { setChangeError(''); setBatchReview(lastBatch); }} className="min-h-11 text-xs text-[var(--accent-fg)]">بازگردانی ساخت فهرست</button>}
+          </section>}
           {pendingHistory.some((item) => item.failed) && <div role="alert" className="rounded-xl border border-[var(--danger)]/40 p-3 text-xs leading-6 text-[var(--text)]">
             بخشی از گفت‌وگو ذخیره نشده و با بستن صفحه از دست می‌رود.
             <button type="button" className="ms-2 underline" onClick={() => {

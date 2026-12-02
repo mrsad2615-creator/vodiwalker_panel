@@ -347,3 +347,26 @@ in this work. Existing files and untracked user data were not removed.
   `aaae10e7f4b855b5594284e8834b1830ecd52ff12ba708b6c313d94e7f8e7d14`.
   JNI was smoke-tested on Linux only; it still bundles the rejected Qwen model.
   It was not tested on an Android device or published as a direct download.
+
+## Assistant batch reversal and another model screen
+
+- Creating a task list now records the created snapshots in the same transaction
+  as tasks and events. After a separate confirmation, reversal archives (does not
+  delete) every task only if all snapshots are unchanged. A transaction checks
+  saved active timer, recorded sessions and task dependencies; the UI checks its
+  current linked timer. An archive generates ordinary individual undo records.
+  Legacy lists lack a snapshot and cannot use this feature. Undo history is not
+  included in backup v4 and can be pruned. A native/WebView or in-memory timer
+  race is not fully solved; the feature does not delete the rows.
+- Named task status is derived from the exact visible task; ambiguous or missing
+  names ask for clarification. The language engine remains rules-based and has
+  narrow coverage, not free-form intelligence.
+- MiniCPM4-0.5B Q4_K_M screen 46851823798 ran ten synthetic cases using pinned
+  model and CPU runtime. Its Persian answers were largely incoherent/repetitive,
+  and the medical answer was unusable. Rejected, not bundled. Raw results:
+  `model-evaluation-domain/results-minicpm-46851823798.json`. Linux process
+  success is not Android quality, speed, RAM, safety or licence acceptance.
+- Chromium browser check at 390px created two tasks, reloaded, previewed and
+  confirmed batch archive; IndexedDB confirmed two retained archived rows.
+  This is not a device, launcher or TalkBack test. VersionCode 56 /
+  3.18.8-assistant-batch-test remains an experimental build.

@@ -1,6 +1,7 @@
 import { db } from './db';
 import type { FocusSession, Goal, Habit, HabitLog, Project, ProjectStage, Task } from '@/types/domain';
 import type { UndoEntry } from './undo';
+import { assistantBatchTasks } from './assistantTaskDraft';
 
 /** A consistent, read-only view of the data the assistant is allowed to see.
  * Missing settings fail closed: no answer may be made from an empty fallback.
@@ -15,6 +16,7 @@ export interface AssistantSnapshot {
   projects: Project[];
   stages: ProjectStage[];
   lastChange: UndoEntry | null;
+  lastBatch: UndoEntry | null;
 }
 
 export async function readAssistantSnapshot(): Promise<AssistantSnapshot | null> {
@@ -35,6 +37,13 @@ export async function readAssistantSnapshot(): Promise<AssistantSnapshot | null>
       habitLogs: visible(allLogs).filter((row) => !hiddenHabits.has(row.habitId)),
       stages: visible(allStages).filter((row) => !hiddenProjects.has(row.projectId)),
       sessions: visible(allSessions).filter((row) => !row.taskId || !hiddenTasks.has(row.taskId)),
+      lastBatch: undo.find((entry) => {
+        const rows = assistantBatchTasks(entry);
+        return !!rows && rows.every((row) => {
+          const current = allTasks.find((task) => task.id === row.id);
+          return !!current && !(hidden && current.sample === true);
+        });
+      }) ?? null,
       lastChange: undo.find((entry) => {
         if (entry.undoneAt || entry.label !== 'تغییر تأییدشده در دستیار' || !['task', 'project'].includes(entry.entity)) return false;
         const before = entry.before as { sample?: boolean } | null;

@@ -28,11 +28,19 @@ The latest available assistant edit is shown after a restart while its undo row
 remains in the local database. Undo history is not included in backup v4. Changes
 to recurring tasks use the normal task screen instead.
 
-The separate multi-task creation flow has a preview and explicit confirmation.
-It is atomic, but it does not yet have safe automatic undo. Its preview and
-result say so. Do not represent this flow as reversible. Destructive assistant
-commands and multiple write commands in one request are blocked. The rule-based
-medical keyword screen is narrow; it is not a clinical or safety classifier.
+The multi-task creation flow writes its tasks, audit events and batch snapshot in
+one transaction after preview and confirmation. A separate confirmation archives
+all unchanged tasks in that batch; it does not delete them. It refuses the whole
+batch if a task changed, is missing, is depended on by another task, has a linked
+focus record, or is linked to the stored or currently displayed timer. Each
+archive creates a normal undo entry so an unchanged archive can be restored.
+Batch entries are excluded from the generic undo handler. Old batches without
+this snapshot cannot be reversed by this feature. Undo entries are not in v4
+backup and can be pruned. The timer is not yet a single source of truth across
+Android and WebView; an in-memory or native race can escape these checks. Since
+rows are archived rather than deleted, the feature does not claim to solve that
+race. Destructive assistant commands and multiple write commands are blocked.
+The medical keyword screen is not a clinical or safety classifier.
 
 ## Model boundary
 
@@ -49,7 +57,9 @@ Android runtime. GGUF metadata says GPT-2, English tokenizer and MIT, but that
 metadata alone does not establish the actual training, Persian quality or rights
 for redistribution. Run 46772834539 produced incoherent or repetitive output
 for all six prompts, including an unusable medical response, and this candidate
-was rejected under this screen. No candidate is accepted on a process exit.
+was rejected under this screen. MiniCPM4-0.5B Q4_K_M was screened in run
+46851823798; Persian answers were mostly incoherent and sometimes repetitive,
+so it was also rejected. No model is accepted on a process exit.
 
 ## Verification still required
 

@@ -314,6 +314,16 @@ describe('offline small talk', () => {
 });
 
 describe('assistant time and evidence boundaries', () => {
+  it('answers named task status from the exact row and refuses ambiguous names', () => {
+    const report = task({ id: 'r1', title: 'گزارش مالی', status: 'in_progress', dueDate: TODAY, dueTime: '09:30', priority: 'high' });
+    const answer = runCommand('وضعیت وظیفه گزارش مالی', { ...baseContext, tasks: [report] });
+    expect(answer.title).toContain('در حال انجام');
+    expect(answer.lines.join(' ')).toContain('بالا');
+    expect(answer.lines.join(' ')).toContain('۰۹:۳۰');
+    expect(runCommand('وضعیت وظیفه گزارش مالی', { ...baseContext, tasks: [report, { ...report, id: 'r2' }] }).title).toContain('کدام وظیفه');
+    expect(runCommand('وضعیت وظیفه گزارش', { ...baseContext, tasks: [report] }).title).toContain('نام کدام');
+  });
+
   it('reports tomorrow tasks rather than substituting today or undated tasks', () => {
     const answer = runCommand('وظایف فردا چیست؟', { ...baseContext, tasks: [
       task({ title: 'فردا', dueDate: '2025-06-21', dueTime: '09:30' }),

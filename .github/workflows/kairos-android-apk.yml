@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '3.18.7-assistant-core-test'
-  TAG: 'kairos-v3.18.7-assistant-core-test'
+  VERSION: '3.18.8-assistant-batch-test'
+  TAG: 'kairos-v3.18.8-assistant-batch-test'
 
 jobs:
   build-android-apk:

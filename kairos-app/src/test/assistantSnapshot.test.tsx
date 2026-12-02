@@ -7,6 +7,7 @@ import { readAssistantSnapshot } from '@/lib/assistantSnapshot';
 import * as snapshotModule from '@/lib/assistantSnapshot';
 import { addDays, getTodayKey } from '@/lib/date';
 import { applyConfirmedChange, previewChange } from '@/lib/assistantActions';
+import { createConfirmedTodayTasks } from '@/lib/assistantTaskDraft';
 
 async function makeTask(title: string, sample = false) {
   return createTask({ title, sample, description: '', dueDate: null, dueTime: null, priority: 'medium', quadrant: 'q2', category: 'work', tags: [], status: 'todo', subtasks: [], recurrence: 'none', reminderEnabled: false, reminderOffsetMin: 0 });
@@ -52,6 +53,19 @@ describe('assistant local snapshot and recovery', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'بازگرداندن این ویرایش دستیار' }));
     await waitFor(async () => expect(await db.tasks.get(original.id)).toEqual(original));
     expect((await db.undoHistory.get(id))?.undoneAt).toBeTruthy();
+  });
+
+  it('offers batch reversal after remount without deleting tasks', async () => {
+    await ensureSettings();
+    const tasks = await createConfirmedTodayTasks(['کار اول', 'کار دوم'], getTodayKey(), true);
+    const first = render(<AppProvider><CommandCenter /></AppProvider>);
+    expect(await screen.findByRole('button', { name: 'بازگردانی ساخت فهرست' })).toBeInTheDocument();
+    first.unmount();
+    render(<AppProvider><CommandCenter /></AppProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'بازگردانی ساخت فهرست' }));
+    fireEvent.click(screen.getByRole('button', { name: 'تأیید بایگانی فهرست' }));
+    await waitFor(async () => expect((await db.tasks.bulkGet(tasks.map((row) => row.id))).every((row) => row?.archived)).toBe(true));
+    expect(await db.tasks.count()).toBe(2);
   });
 
   it('does not expose a hidden sample through the persisted undo label', async () => {

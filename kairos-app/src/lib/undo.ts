@@ -19,6 +19,7 @@ import type { Task } from '@/types/domain';
  */
 
 export type UndoKind =
+  | 'assistant.task.batch'
   | 'task.update'
   | 'task.status'
   | 'task.archive'
@@ -73,6 +74,8 @@ export function isRestorable(kind: string): kind is UndoKind {
 
 function tableFor(kind: UndoKind) {
   switch (kind) {
+    case 'assistant.task.batch':
+      throw new Error('batch-requires-assistant-handler');
     case 'task.update':
     case 'task.status':
     case 'task.archive':

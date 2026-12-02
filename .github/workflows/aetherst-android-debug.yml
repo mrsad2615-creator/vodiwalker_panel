@@ -51,6 +51,7 @@ jobs:
             AetherST/app/build/outputs/apk/debug/**/*arm64-v8a*.apk
             AetherST/app/build/outputs/apk/debug/**/*universal*.apk
           if-no-files-found: error
+          retention-days: 7
 
   screenshots:
     name: UI screenshots (Roborazzi)
@@ -77,12 +78,47 @@ jobs:
       - name: Render screenshots
         run: |
           chmod +x gradlew
-          mkdir -p build/ci-logs
+          mkdir -p ../ci/logs ../ci/screenshots
           set -o pipefail
-          ./gradlew :app:testDebugUnitTest --tests "*Screenshots*" -Proborazzi.test.record=true --no-daemon --stacktrace 2>&1 | tee build/ci-logs/render.log
+          ./gradlew :app:testDebugUnitTest --tests "*Screenshots*" -Proborazzi.test.record=true --no-daemon --stacktrace 2>&1 | tee ../ci/logs/render.log
 
-      # Always upload: PNGs on success, Gradle output + JUnit XML on failure
-      # (the sandbox can't read the Actions log stream, only artifacts).
+      # The design-review loop reads results from the branch (CI artifacts and the
+      # Actions log stream are not reachable from everywhere), so publish the PNGs
+      # plus a trimmed log / JUnit failure summary as a bot commit. The `ci/`
+      # folder is outside the workflow's path filter and the message carries
+      # [skip ci], so this never re-triggers a build.
+      - name: Publish screenshots + log to branch
+        if: always()
+        working-directory: .
+        run: |
+          set -u
+          mkdir -p ci/screenshots ci/logs
+          find AetherST/app/build/outputs/roborazzi -name "*.png" -exec cp -f {} ci/screenshots/ \; 2>/dev/null || true
+          # JUnit failure messages (if any)
+          : > ci/logs/failures.txt
+          for f in $(find AetherST/app/build/test-results/testDebugUnitTest -name "*.xml" 2>/dev/null); do
+            grep -A 60 "<failure\|<error" "$f" >> ci/logs/failures.txt 2>/dev/null || true
+          done
+          # Keep only the tail of the Gradle log (download noise is useless)
+          tail -n 300 ci/logs/render.log > ci/logs/render.tail.log && mv -f ci/logs/render.tail.log ci/logs/render.log
+          # Drop stale PNGs that were not produced by this run
+          if [ -n "$(ls AetherST/app/build/outputs/roborazzi 2>/dev/null)" ]; then
+            find AetherST/app/build/outputs/roborazzi -name "*.png" -printf "%f\n" > /tmp/produced.txt
+            for p in ci/screenshots/*.png; do
+              [ -e "$p" ] || continue
+              grep -qx "$(basename "$p")" /tmp/produced.txt || rm -f "$p"
+            done
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A ci
+          if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
+          git commit -m "ci: dashboard screenshots + render log [skip ci]"
+          for attempt in 1 2 3; do
+            git pull --rebase origin "$GITHUB_REF_NAME" && git push origin "HEAD:$GITHUB_REF_NAME" && break
+            echo "push attempt $attempt failed, retrying"; sleep 5
+          done
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5
@@ -90,6 +126,5 @@ jobs:
           name: AetherST-ui-screenshots
           path: |
             AetherST/app/build/outputs/roborazzi/**/*.png
-            AetherST/build/ci-logs/**
-            AetherST/app/build/test-results/testDebugUnitTest/**/*.xml
           if-no-files-found: warn
+          retention-days: 7

@@ -17,7 +17,7 @@ permissions:
 
 jobs:
   report-diagnostics:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_run != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_run != '' && inputs.diagnostic_run != 'preview' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -31,6 +31,24 @@ jobs:
         run: |
           gh run download "$RUN_ID" --repo "$GITHUB_REPOSITORY" --name hgallery-emulator-reports --dir /tmp/hgallery-report
           python3 -c 'import glob,html,re; files=glob.glob("/tmp/hgallery-report/**/*.html",recursive=True); blocks=[html.unescape(re.sub("<[^>]+>","",b)) for f in files for b in re.findall("<pre[^>]*>(.*?)</pre>",open(f,encoding="utf-8").read(),re.S)]; lines=[l.strip() for b in blocks if "ViewerInteractionTest.kt:" in b for l in b.splitlines()[:45]]; [print("::notice title=viewer-test::"+l[:700].replace("%","%25")) for l in lines]; print("::notice title=viewer-report::"+str(len(files))+" report files")'
+  preview-browser:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.diagnostic_run == '' || inputs.diagnostic_run == 'preview' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Test browser gestures
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/hgallery-browser-test" --no-save --ignore-scripts playwright-core@1.56.1
+          python3 hgallery/preview/server.py > "$RUNNER_TEMP/hgallery-preview.log" 2>&1 &
+          NODE_PATH="$RUNNER_TEMP/hgallery-browser-test/node_modules" CHROME_PATH=/usr/bin/google-chrome node hgallery/preview/tests/gestures.cjs 2>&1 | tee "$RUNNER_TEMP/preview-test.log"
+      - name: Surface browser failure
+        if: failure()
+        run: |
+          if [ -f "$RUNNER_TEMP/preview-test.log" ]; then
+            while IFS= read -r line; do echo "::error title=preview-test::$line"; done < "$RUNNER_TEMP/preview-test.log"
+          fi
   build:
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.diagnostic_run == '' }}
     runs-on: ubuntu-latest

@@ -1122,8 +1122,8 @@ fun IosStatusHeroCard(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = IosGroupBg
+                        shape = RoundedCornerShape(Design.radiusSm),
+                        color = Design.inset
                     ) {
                         val protocolText = if (config.protocol == AetherProtocol.MASQUE) {
                             if (config.h2Mode) "MASQUE (H2)" else "MASQUE (H3)"
@@ -1213,8 +1213,8 @@ fun IosStatusHeroCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(IosGroupBg)
+                            .clip(RoundedCornerShape(Design.radiusSm))
+                            .background(Design.inset)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -1244,7 +1244,7 @@ fun IosStatusHeroCard(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(RoundedCornerShape(Design.radiusSm))
                         .combinedClickable(
                             onClick = { onRefreshIpInfo() },
                             onLongClick = {
@@ -1253,7 +1253,7 @@ fun IosStatusHeroCard(
                                 }
                             }
                         ),
-                    color = IosGroupBg
+                    color = Design.inset
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
@@ -1335,8 +1335,8 @@ fun IosStatusHeroCard(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(IosGroupBg)
+                            .clip(RoundedCornerShape(Design.radiusSm))
+                            .background(Design.inset)
                             .padding(6.dp),
                         horizontalArrangement = Arrangement.SpaceAround
                     ) {

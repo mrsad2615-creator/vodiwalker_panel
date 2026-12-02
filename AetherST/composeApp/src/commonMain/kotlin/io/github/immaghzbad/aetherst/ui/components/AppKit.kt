@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.i18n.StringsFa
 import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
+import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import io.github.immaghzbad.aetherst.shared.ui.theme.appColors
 
 @Composable
@@ -68,12 +69,7 @@ fun SectionCard(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = appColors().surfaceRaised,
-        shape = RoundedCornerShape(16.dp),
-        tonalElevation = 0.dp,
-    ) {
+    GlassCard(modifier = modifier.fillMaxWidth(), cornerRadius = Design.radiusMd, elevation = 10.dp) {
         Column(modifier = Modifier.padding(16.dp), content = content)
     }
 }
@@ -109,7 +105,7 @@ fun IosPresetItem(icon: ImageVector, iconBg: Color, title: String, subtitle: Str
 }
 
 @Composable
-fun IosGroupCard(content: @Composable () -> Unit) { Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = IosCardBg), elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)) { content() } }
+fun IosGroupCard(content: @Composable () -> Unit) { GlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = Design.radiusMd, elevation = 10.dp) { content() } }
 
 @Composable
 fun IosIconBadge(icon: ImageVector, backgroundColor: Color, scaleFactor: Float = 1f) { Box(modifier = Modifier.size((30 * scaleFactor).dp).clip(RoundedCornerShape((8 * scaleFactor).dp)).background(backgroundColor), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Color.White, modifier = Modifier.size((18 * scaleFactor).dp)) } }

@@ -15,7 +15,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -149,7 +151,11 @@ fun GlassCard(
             )
             .topHighlight(),
     ) {
-        content()
+        // Material Card/Surface provide a content colour; mirror that so any Text
+        // without an explicit colour stays light on the dark glass.
+        CompositionLocalProvider(LocalContentColor provides Design.white) {
+            content()
+        }
     }
 }
 

@@ -69,18 +69,20 @@ export function ShareReportCard({ tasks, habitLogs, focusSessions }: ShareReport
           { label: 'روز فعال', value: report.activeDays },
         ].map((metric) => (
           <div key={metric.label} className="text-center">
-            <Numeric
+            <dt className="text-xs text-[var(--text-2)]">{metric.label}</dt>
+            <dd><Numeric
               value={metric.value}
               suffix={metric.suffix}
               className="num-geo text-[13px] font-semibold text-[var(--text)]"
-            />
-            <dt className="mt-0.5 text-[9px] text-[var(--text-3)]">{metric.label}</dt>
+            /></dd>
           </div>
         ))}
       </dl>
 
       <pre
         dir="rtl"
+        tabIndex={0}
+        aria-label="متن گزارش این هفته"
         className="mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-3 font-sans text-[10.5px] leading-relaxed text-[var(--text-2)]"
       >
         {text}
@@ -89,7 +91,7 @@ export function ShareReportCard({ tasks, habitLogs, focusSessions }: ShareReport
       <button
         type="button"
         onClick={() => void share()}
-        className="mt-2 flex items-center gap-1.5 text-[10px] text-[var(--text-3)] hover:text-[var(--text-2)]"
+        className="mt-2 flex min-h-11 items-center gap-1.5 text-xs text-[var(--text-3)] hover:text-[var(--text-2)]"
       >
         <Copy className="h-3 w-3" />
         <span>کپی متن گزارش</span>

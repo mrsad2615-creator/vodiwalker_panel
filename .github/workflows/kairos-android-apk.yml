@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '3.19.0-model-free-assistant'
-  TAG: 'kairos-v3.19.0-model-free-assistant'
+  VERSION: '3.19.1-design-audit'
+  TAG: 'kairos-v3.19.1-design-audit'
 
 jobs:
   build-android-apk:

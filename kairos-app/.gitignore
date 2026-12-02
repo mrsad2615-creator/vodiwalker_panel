@@ -8,3 +8,5 @@ android/build/
 android/local.properties
 android/captures/
 coverage/
+
+design-audit-output/

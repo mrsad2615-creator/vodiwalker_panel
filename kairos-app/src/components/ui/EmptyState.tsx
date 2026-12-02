@@ -13,7 +13,7 @@ export function EmptyState({ icon, title, description, action }: EmptyStateProps
       <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--accent-fg)]/18 bg-[var(--surface-3)]/75 text-[var(--accent-fg)]">
         {icon}
       </div>
-      <h3 className="text-sm font-semibold text-[var(--text)]">{title}</h3>
+      <h2 className="text-sm font-semibold text-[var(--text)]">{title}</h2>
       <p className="mt-1.5 max-w-[270px] text-xs leading-6 text-[var(--text-2)]">{description}</p>
       {action && <div className="mt-4">{action}</div>}
     </div>

@@ -941,9 +941,9 @@ export function HabitsPage() {
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
-                          <h3 className="truncate text-[13.5px] font-bold text-[var(--text)]">
+                          <h2 className="truncate text-[13.5px] font-bold text-[var(--text)]">
                             {habit.name}
-                          </h3>
+                          </h2>
                         </div>
 
                         <div className="mt-1 flex flex-wrap items-center gap-2 text-[10.5px] text-[var(--text-2)]">

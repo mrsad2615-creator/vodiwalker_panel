@@ -311,8 +311,9 @@ export function SettingsPage() {
         </div>
 
         <div>
-          <label className="mb-1.5 block text-[11px] text-[var(--text-2)]">نام نمایشی در داشبورد</label>
+          <label htmlFor="settings-display-name" className="mb-1.5 block text-xs text-[var(--text-2)]">نام نمایشی در داشبورد</label>
           <input
+            id="settings-display-name"
             type="text"
             dir="auto"
             value={displayName}
@@ -323,8 +324,9 @@ export function SettingsPage() {
 
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="mb-1.5 block text-[11px] text-[var(--text-2)]">هدف تمرکز روزانه (دقیقه)</label>
+            <p className="mb-1.5 block text-xs text-[var(--text-2)]">هدف تمرکز روزانه (دقیقه)</p>
             <NumericInput
+              ariaLabel="هدف تمرکز روزانه (دقیقه)"
               min={15}
               max={720}
               fallback={120}
@@ -334,8 +336,9 @@ export function SettingsPage() {
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-[11px] text-[var(--text-2)]">هدف وظایف روزانه</label>
+            <p className="mb-1.5 block text-xs text-[var(--text-2)]">هدف وظایف روزانه</p>
             <NumericInput
+              ariaLabel="هدف وظایف روزانه"
               min={1}
               max={50}
               fallback={6}
@@ -383,6 +386,7 @@ export function SettingsPage() {
             <button
               type="button"
               role="switch"
+              aria-label="یادآوری وظایف و پایان تمرکز"
               aria-checked={settings.notificationsEnabled}
               onClick={() =>
                 updateSettings({ notificationsEnabled: !settings.notificationsEnabled })
@@ -407,6 +411,7 @@ export function SettingsPage() {
             <button
               type="button"
               role="switch"
+              aria-label="صدای زنگ آرام تمرکز"
               aria-checked={settings.soundEnabled}
               onClick={() => updateSettings({ soundEnabled: !settings.soundEnabled })}
               className={`relative h-6 w-11 rounded-full transition-colors ${
@@ -429,6 +434,7 @@ export function SettingsPage() {
             <button
               type="button"
               role="switch"
+              aria-label="بازخورد لمسی"
               aria-checked={settings.hapticsEnabled}
               onClick={() => updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
               className={`relative h-6 w-11 rounded-full transition-colors ${

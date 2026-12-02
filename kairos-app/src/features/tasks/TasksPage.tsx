@@ -151,13 +151,13 @@ export function TasksPage() {
           onClick={() => void handleStatusChange(task, isDone ? 'todo' : 'completed')}
           aria-label={isDone ? `بازگرداندن ${task.title}` : `تکمیل ${task.title}`}
           aria-pressed={isDone}
-          className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors ${
-            isDone
-              ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-on)]'
-              : 'border-white/20 text-transparent hover:border-[var(--accent-fg)]'
-          }`}
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]"
         >
-          <Check className="h-3 w-3" strokeWidth={3} />
+          <span className={`grid h-[20px] w-[20px] place-items-center rounded-[5px] border transition-colors ${isDone
+            ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-on)]'
+            : 'border-white/30 text-transparent'}`}>
+            <Check className="h-3 w-3" strokeWidth={3} />
+          </span>
         </button>
 
         <span
@@ -169,16 +169,16 @@ export function TasksPage() {
         <button
           type="button"
           onClick={() => openEditTask(task)}
-          className="min-w-0 flex-1 text-start"
+          className="min-h-11 min-w-0 flex-1 text-start"
         >
           <span
-            className={`block truncate text-[12.5px] ${
+            className={`block line-clamp-2 text-[13px] leading-5 ${
               isDone ? 'text-[var(--text-3)] line-through' : 'text-[var(--text)]'
             }`}
           >
             {task.title}
           </span>
-          <span className="mt-0.5 flex items-center gap-1.5 text-[9.5px] text-[var(--text-3)]">
+          <span className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[var(--text-2)]">
             <span style={{ color: cat.badgeText }}>{cat.label}</span>
             {dueInfo?.label && (
               <>

@@ -1,0 +1,3614 @@
+{
+  "tool": "axe-core 4.10.3 + Playwright Chromium",
+  "url": "http://localhost:5198",
+  "capturedAt": "2026-12-02T10:36:25.098Z",
+  "rows": [
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "home",
+      "label": "خانه",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2257,
+        "controls": 41,
+        "under24": [
+          {
+            "label": "دیدن وظایف ←",
+            "width": 61.4,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "همهٔ وظایف",
+            "width": 21,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "همهٔ وظایف",
+            "width": 18,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 200.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 200.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 200.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "همه",
+            "width": 18,
+            "height": 15,
+            "disabled": false
+          }
+        ],
+        "under44Count": 15,
+        "textNodes": 111,
+        "fontUnder12": 68
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 26
+          }
+        ]
+      },
+      "screenshot": "sample-320-home.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "assistant",
+      "label": "دستیار",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1970,
+        "controls": 37,
+        "under24": [],
+        "under44Count": 10,
+        "textNodes": 54,
+        "fontUnder12": 6
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "count": 1
+          },
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 1
+          }
+        ]
+      },
+      "screenshot": "sample-320-assistant.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "tasks",
+      "label": "وظایف",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2422,
+        "controls": 62,
+        "under24": [
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · مرتب‌سازی آرشیو فایل‌های ابری و بکاپ‌گیری",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · جلسه نقد طراحی و بهینه‌سازی تجربه کاربری",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · انجام نخستین قدم",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · چکاپ ورزشی و تنظیم برنامه دویدن ماه آینده",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تعریف محدودهٔ پروژه",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی معماری سیستم طراحی نسخه جدید",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بررسی بودجه ماهانه و سرمایه‌گذاری منظم",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          }
+        ],
+        "under44Count": 50,
+        "textNodes": 140,
+        "fontUnder12": 87
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 11
+          }
+        ]
+      },
+      "screenshot": "sample-320-tasks.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "habits",
+      "label": "عادت‌ها",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 3051,
+        "controls": 476,
+        "under24": [
+          {
+            "label": "مرتب‌سازی عادت‌ها",
+            "width": 90,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "1404",
+            "width": 43.6,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "1405",
+            "width": 43.6,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "نمای عمودی تقویم",
+            "width": 66,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "نمای افقی تقویم",
+            "width": 56,
+            "height": 23.8,
+            "disabled": false
+          }
+        ],
+        "under44Count": 461,
+        "textNodes": 580,
+        "fontUnder12": 553
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "heading-order",
+            "impact": "moderate",
+            "description": "Ensure the order of headings is semantically correct",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/heading-order?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".border-\\[var\\(--accent\\)\\]\\/40.luxury-card.space-y-3\\.5:nth-child(1) > .gap-2\\.5.items-start.justify-between > .gap-3.text-right.flex-1 > .flex-1.min-w-0 > .gap-1\\.5 > .truncate.text-\\[13\\.5px\\]"
+                ],
+                "html": "<h3 class=\"truncate text-[13.5px] font-bold text-[var(--text)]\">نمونه · کار عمیق صبحگاهی</h3>",
+                "summary": "Fix any of the following:\n  Heading order invalid"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 18
+          }
+        ]
+      },
+      "screenshot": "sample-320-habits.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "focus",
+      "label": "تمرکز",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2656,
+        "controls": 86,
+        "under24": [
+          {
+            "label": "صدای کلی",
+            "width": 44,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 13,
+            "height": 14.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 35,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "باران — روشن",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح باران",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "اقیانوس — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح اقیانوس",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "باد — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح باد",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "آتش — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح آتش",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "پرندگان — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح پرندگان",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "کافه — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح کافه",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز قهوه‌ای — روشن",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز قهوه‌ای",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز صورتی — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز صورتی",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز سفید — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز سفید",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "درون عمیق — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح درون عمیق",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "بیت دوگوشی — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح بیت دوگوشی",
+            "width": 122,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 22,
+            "height": 14.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 79,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 72,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 64,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "تمرکز آزاد\nنمونه · انجام نخستین قدم\nنمونه · جلسه نقد طراحی و بهینه‌سازی تجربه کاربری\nنمونه",
+            "width": 210,
+            "height": 20,
+            "disabled": false
+          },
+          {
+            "label": "ادامهٔ خودکار بخش‌ها",
+            "width": 36,
+            "height": 20,
+            "disabled": false
+          }
+        ],
+        "under44Count": 44,
+        "textNodes": 199,
+        "fontUnder12": 123
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 15
+          }
+        ]
+      },
+      "screenshot": "sample-320-focus.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "projects",
+      "label": "پروژه‌ها",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 844,
+        "controls": 9,
+        "under24": [],
+        "under44Count": 1,
+        "textNodes": 29,
+        "fontUnder12": 11
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-320-projects.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "calendar",
+      "label": "تقویم",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1665,
+        "controls": 69,
+        "under24": [
+          {
+            "label": "امروز",
+            "width": 22,
+            "height": 15.8,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          }
+        ],
+        "under44Count": 61,
+        "textNodes": 83,
+        "fontUnder12": 35
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-320-calendar.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "analytics",
+      "label": "تحلیل عملکرد",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2428,
+        "controls": 14,
+        "under24": [
+          {
+            "label": "کپی متن گزارش",
+            "width": 78,
+            "height": 15,
+            "disabled": false
+          }
+        ],
+        "under44Count": 5,
+        "textNodes": 75,
+        "fontUnder12": 39
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "definition-list",
+            "impact": "serious",
+            "description": "Ensure <dl> elements are structured correctly",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/definition-list?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "dl"
+                ],
+                "html": "<dl class=\"mt-3 grid grid-cols-4 gap-2 border-y border-[var(--border)] py-2.5\">",
+                "summary": "Fix all of the following:\n  dl element has direct children that are not allowed: div > span"
+              }
+            ]
+          },
+          {
+            "id": "scrollable-region-focusable",
+            "impact": "serious",
+            "description": "Ensure elements that have scrollable content are accessible by keyboard",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/scrollable-region-focusable?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "pre"
+                ],
+                "html": "<pre dir=\"rtl\" class=\"mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-3 font-sans text-[10.5px] leading-relaxed text-[var(--text-2)]\">",
+                "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 21
+          }
+        ]
+      },
+      "screenshot": "sample-320-analytics.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "motivation",
+      "label": "انگیزه",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1301,
+        "controls": 17,
+        "under24": [],
+        "under44Count": 1,
+        "textNodes": 23,
+        "fontUnder12": 6
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "count": 1
+          },
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 5
+          }
+        ]
+      },
+      "screenshot": "sample-320-motivation.png"
+    },
+    {
+      "scenario": {
+        "width": 320,
+        "height": 844,
+        "sample": true
+      },
+      "id": "settings",
+      "label": "تنظیمات",
+      "metrics": {
+        "documentWidth": 320,
+        "documentScrollWidth": 320,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 3221,
+        "controls": 47,
+        "under24": [
+          {
+            "label": "INPUT",
+            "width": 20,
+            "height": 20,
+            "disabled": false
+          },
+          {
+            "label": "INPUT",
+            "width": 13,
+            "height": 13,
+            "disabled": false
+          },
+          {
+            "label": "حاشیهٔ بالای دستی",
+            "width": 254,
+            "height": 6,
+            "disabled": false
+          },
+          {
+            "label": "حاشیهٔ پایین دستی",
+            "width": 254,
+            "height": 6,
+            "disabled": false
+          }
+        ],
+        "under44Count": 31,
+        "textNodes": 79,
+        "fontUnder12": 53
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "button-name",
+            "impact": "critical",
+            "description": "Ensure buttons have discernible text",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/button-name?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(1) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(2) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(3) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          },
+          {
+            "id": "label",
+            "impact": "critical",
+            "description": "Ensure every form element has a label",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/label?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "input[dir=\"auto\"]"
+                ],
+                "html": "<input dir=\"auto\" class=\"luxury-input text-xs\" type=\"text\" value=\"کاربر کایروس\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  "input[value=\"120\"]"
+                ],
+                "html": "<input inputmode=\"numeric\" pattern=\"[0-9]*\" dir=\"ltr\" class=\"luxury-input num-geo text-center text-xs\" type=\"text\" value=\"120\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  "input[value=\"6\"]"
+                ],
+                "html": "<input inputmode=\"numeric\" pattern=\"[0-9]*\" dir=\"ltr\" class=\"luxury-input num-geo text-center text-xs\" type=\"text\" value=\"6\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-320-settings.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "home",
+      "label": "خانه",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2226,
+        "controls": 41,
+        "under24": [
+          {
+            "label": "دیدن وظایف ←",
+            "width": 61.4,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "همهٔ وظایف",
+            "width": 21,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "همهٔ وظایف",
+            "width": 18,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 270.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 270.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 270.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "همه",
+            "width": 18,
+            "height": 15,
+            "disabled": false
+          }
+        ],
+        "under44Count": 15,
+        "textNodes": 111,
+        "fontUnder12": 68
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 26
+          }
+        ]
+      },
+      "screenshot": "sample-390-home.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "assistant",
+      "label": "دستیار",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1738,
+        "controls": 37,
+        "under24": [],
+        "under44Count": 10,
+        "textNodes": 54,
+        "fontUnder12": 6
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "count": 1
+          },
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 1
+          }
+        ]
+      },
+      "screenshot": "sample-390-assistant.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "tasks",
+      "label": "وظایف",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2398,
+        "controls": 62,
+        "under24": [
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · مرتب‌سازی آرشیو فایل‌های ابری و بکاپ‌گیری",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · جلسه نقد طراحی و بهینه‌سازی تجربه کاربری",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · انجام نخستین قدم",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · چکاپ ورزشی و تنظیم برنامه دویدن ماه آینده",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تعریف محدودهٔ پروژه",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی معماری سیستم طراحی نسخه جدید",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بررسی بودجه ماهانه و سرمایه‌گذاری منظم",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          }
+        ],
+        "under44Count": 50,
+        "textNodes": 140,
+        "fontUnder12": 87
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 11
+          }
+        ]
+      },
+      "screenshot": "sample-390-tasks.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "habits",
+      "label": "عادت‌ها",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2730,
+        "controls": 476,
+        "under24": [
+          {
+            "label": "مرتب‌سازی عادت‌ها",
+            "width": 90,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "1404",
+            "width": 43.6,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "1405",
+            "width": 43.6,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "نمای عمودی تقویم",
+            "width": 66,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "نمای افقی تقویم",
+            "width": 56,
+            "height": 23.8,
+            "disabled": false
+          }
+        ],
+        "under44Count": 462,
+        "textNodes": 580,
+        "fontUnder12": 553
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "heading-order",
+            "impact": "moderate",
+            "description": "Ensure the order of headings is semantically correct",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/heading-order?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".border-\\[var\\(--accent\\)\\]\\/40.luxury-card.space-y-3\\.5:nth-child(1) > .gap-2\\.5.items-start.justify-between > .gap-3.text-right.flex-1 > .flex-1.min-w-0 > .gap-1\\.5 > .truncate.text-\\[13\\.5px\\]"
+                ],
+                "html": "<h3 class=\"truncate text-[13.5px] font-bold text-[var(--text)]\">نمونه · کار عمیق صبحگاهی</h3>",
+                "summary": "Fix any of the following:\n  Heading order invalid"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 25
+          }
+        ]
+      },
+      "screenshot": "sample-390-habits.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "focus",
+      "label": "تمرکز",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2609,
+        "controls": 86,
+        "under24": [
+          {
+            "label": "صدای کلی",
+            "width": 114,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 13,
+            "height": 14.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 35,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "باران — روشن",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح باران",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "اقیانوس — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح اقیانوس",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "باد — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح باد",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "آتش — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح آتش",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "پرندگان — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح پرندگان",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "کافه — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح کافه",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز قهوه‌ای — روشن",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز قهوه‌ای",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز صورتی — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز صورتی",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز سفید — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز سفید",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "درون عمیق — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح درون عمیق",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "بیت دوگوشی — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح بیت دوگوشی",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 22,
+            "height": 14.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 79,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 72,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 64,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "تمرکز آزاد\nنمونه · انجام نخستین قدم\nنمونه · جلسه نقد طراحی و بهینه‌سازی تجربه کاربری\nنمونه",
+            "width": 280,
+            "height": 20,
+            "disabled": false
+          },
+          {
+            "label": "ادامهٔ خودکار بخش‌ها",
+            "width": 36,
+            "height": 20,
+            "disabled": false
+          }
+        ],
+        "under44Count": 44,
+        "textNodes": 199,
+        "fontUnder12": 123
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 15
+          }
+        ]
+      },
+      "screenshot": "sample-390-focus.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "projects",
+      "label": "پروژه‌ها",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 844,
+        "controls": 9,
+        "under24": [],
+        "under44Count": 1,
+        "textNodes": 29,
+        "fontUnder12": 11
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-390-projects.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "calendar",
+      "label": "تقویم",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1629,
+        "controls": 69,
+        "under24": [
+          {
+            "label": "امروز",
+            "width": 22,
+            "height": 15.8,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          }
+        ],
+        "under44Count": 61,
+        "textNodes": 83,
+        "fontUnder12": 35
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-390-calendar.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "analytics",
+      "label": "تحلیل عملکرد",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2363,
+        "controls": 14,
+        "under24": [
+          {
+            "label": "کپی متن گزارش",
+            "width": 78,
+            "height": 15,
+            "disabled": false
+          }
+        ],
+        "under44Count": 5,
+        "textNodes": 75,
+        "fontUnder12": 39
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "definition-list",
+            "impact": "serious",
+            "description": "Ensure <dl> elements are structured correctly",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/definition-list?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "dl"
+                ],
+                "html": "<dl class=\"mt-3 grid grid-cols-4 gap-2 border-y border-[var(--border)] py-2.5\">",
+                "summary": "Fix all of the following:\n  dl element has direct children that are not allowed: div > span"
+              }
+            ]
+          },
+          {
+            "id": "scrollable-region-focusable",
+            "impact": "serious",
+            "description": "Ensure elements that have scrollable content are accessible by keyboard",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/scrollable-region-focusable?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "pre"
+                ],
+                "html": "<pre dir=\"rtl\" class=\"mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-3 font-sans text-[10.5px] leading-relaxed text-[var(--text-2)]\">",
+                "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 21
+          }
+        ]
+      },
+      "screenshot": "sample-390-analytics.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "motivation",
+      "label": "انگیزه",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1235,
+        "controls": 17,
+        "under24": [],
+        "under44Count": 1,
+        "textNodes": 23,
+        "fontUnder12": 6
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "count": 1
+          },
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 5
+          }
+        ]
+      },
+      "screenshot": "sample-390-motivation.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": true
+      },
+      "id": "settings",
+      "label": "تنظیمات",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 3062,
+        "controls": 47,
+        "under24": [
+          {
+            "label": "INPUT",
+            "width": 20,
+            "height": 20,
+            "disabled": false
+          },
+          {
+            "label": "INPUT",
+            "width": 13,
+            "height": 13,
+            "disabled": false
+          },
+          {
+            "label": "حاشیهٔ بالای دستی",
+            "width": 324,
+            "height": 6,
+            "disabled": false
+          },
+          {
+            "label": "حاشیهٔ پایین دستی",
+            "width": 324,
+            "height": 6,
+            "disabled": false
+          }
+        ],
+        "under44Count": 31,
+        "textNodes": 79,
+        "fontUnder12": 53
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "button-name",
+            "impact": "critical",
+            "description": "Ensure buttons have discernible text",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/button-name?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(1) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(2) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(3) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          },
+          {
+            "id": "label",
+            "impact": "critical",
+            "description": "Ensure every form element has a label",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/label?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "input[dir=\"auto\"]"
+                ],
+                "html": "<input dir=\"auto\" class=\"luxury-input text-xs\" type=\"text\" value=\"کاربر کایروس\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  "input[value=\"120\"]"
+                ],
+                "html": "<input inputmode=\"numeric\" pattern=\"[0-9]*\" dir=\"ltr\" class=\"luxury-input num-geo text-center text-xs\" type=\"text\" value=\"120\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  "input[value=\"6\"]"
+                ],
+                "html": "<input inputmode=\"numeric\" pattern=\"[0-9]*\" dir=\"ltr\" class=\"luxury-input num-geo text-center text-xs\" type=\"text\" value=\"6\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-390-settings.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "home",
+      "label": "خانه",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2187,
+        "controls": 41,
+        "under24": [
+          {
+            "label": "دیدن وظایف ←",
+            "width": 61.4,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "همهٔ وظایف",
+            "width": 21,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "همهٔ وظایف",
+            "width": 18,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 360.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 360.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 16,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 360.4,
+            "height": 16.5,
+            "disabled": false
+          },
+          {
+            "label": "همه",
+            "width": 18,
+            "height": 15,
+            "disabled": false
+          }
+        ],
+        "under44Count": 15,
+        "textNodes": 111,
+        "fontUnder12": 68
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 26
+          }
+        ]
+      },
+      "screenshot": "sample-768-home.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "assistant",
+      "label": "دستیار",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1621,
+        "controls": 37,
+        "under24": [],
+        "under44Count": 10,
+        "textNodes": 54,
+        "fontUnder12": 6
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "count": 1
+          },
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 1
+          }
+        ]
+      },
+      "screenshot": "sample-768-assistant.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "tasks",
+      "label": "وظایف",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2379,
+        "controls": 62,
+        "under24": [
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · مرتب‌سازی آرشیو فایل‌های ابری و بکاپ‌گیری",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · تکمیل گزارش استراتژی فصل پاییز",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · طراحی ساختار یادداشت‌های مطالعه ماهانه",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · پاسخ به ایمیل‌ها و هماهنگی جلسه فردا",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · جلسه نقد طراحی و بهینه‌سازی تجربه کاربری",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · انجام نخستین قدم",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "تکمیل نمونه · چکاپ ورزشی و تنظیم برنامه دویدن ماه آینده",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تعریف محدودهٔ پروژه",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · تسویه صورت‌حساب‌ها و بررسی جریان نقدی",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی اسپرینت و اولویت‌بندی بک‌لاگ",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · طراحی وایرفریم ماژول گزارش‌های هوشمند",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بازبینی معماری سیستم طراحی نسخه جدید",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          },
+          {
+            "label": "بازگرداندن نمونه · بررسی بودجه ماهانه و سرمایه‌گذاری منظم",
+            "width": 18,
+            "height": 18,
+            "disabled": false
+          }
+        ],
+        "under44Count": 50,
+        "textNodes": 140,
+        "fontUnder12": 87
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 11
+          }
+        ]
+      },
+      "screenshot": "sample-768-tasks.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "habits",
+      "label": "عادت‌ها",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2691,
+        "controls": 476,
+        "under24": [
+          {
+            "label": "مرتب‌سازی عادت‌ها",
+            "width": 90,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "1404",
+            "width": 43.6,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "1405",
+            "width": 43.6,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "نمای عمودی تقویم",
+            "width": 66,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "نمای افقی تقویم",
+            "width": 56,
+            "height": 23.8,
+            "disabled": false
+          }
+        ],
+        "under44Count": 462,
+        "textNodes": 580,
+        "fontUnder12": 553
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "heading-order",
+            "impact": "moderate",
+            "description": "Ensure the order of headings is semantically correct",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/heading-order?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".border-\\[var\\(--accent\\)\\]\\/40.luxury-card.space-y-3\\.5:nth-child(1) > .gap-2\\.5.items-start.justify-between > .gap-3.text-right.flex-1 > .flex-1.min-w-0 > .gap-1\\.5 > .truncate.text-\\[13\\.5px\\]"
+                ],
+                "html": "<h3 class=\"truncate text-[13.5px] font-bold text-[var(--text)]\">نمونه · کار عمیق صبحگاهی</h3>",
+                "summary": "Fix any of the following:\n  Heading order invalid"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 25
+          }
+        ]
+      },
+      "screenshot": "sample-768-habits.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "focus",
+      "label": "تمرکز",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2566,
+        "controls": 86,
+        "under24": [
+          {
+            "label": "صدای کلی",
+            "width": 204,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 13,
+            "height": 14.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 35,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "باران — روشن",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح باران",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "اقیانوس — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح اقیانوس",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "باد — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح باد",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "آتش — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح آتش",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "پرندگان — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح پرندگان",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "کافه — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح کافه",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز قهوه‌ای — روشن",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز قهوه‌ای",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز صورتی — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز صورتی",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز سفید — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز سفید",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "درون عمیق — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح درون عمیق",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "بیت دوگوشی — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح بیت دوگوشی",
+            "width": 282,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 22,
+            "height": 14.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 79,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 72,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 64,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "تمرکز آزاد\nنمونه · انجام نخستین قدم\nنمونه · جلسه نقد طراحی و بهینه‌سازی تجربه کاربری\nنمونه",
+            "width": 370,
+            "height": 20,
+            "disabled": false
+          },
+          {
+            "label": "ادامهٔ خودکار بخش‌ها",
+            "width": 36,
+            "height": 20,
+            "disabled": false
+          }
+        ],
+        "under44Count": 44,
+        "textNodes": 199,
+        "fontUnder12": 123
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 15
+          }
+        ]
+      },
+      "screenshot": "sample-768-focus.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "projects",
+      "label": "پروژه‌ها",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 844,
+        "controls": 9,
+        "under24": [],
+        "under44Count": 1,
+        "textNodes": 29,
+        "fontUnder12": 11
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-768-projects.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "calendar",
+      "label": "تقویم",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1590,
+        "controls": 69,
+        "under24": [
+          {
+            "label": "امروز",
+            "width": 22,
+            "height": 15.8,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          },
+          {
+            "label": "تغییر وضعیت وظیفه",
+            "width": 22,
+            "height": 22,
+            "disabled": false
+          }
+        ],
+        "under44Count": 31,
+        "textNodes": 83,
+        "fontUnder12": 35
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-768-calendar.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "analytics",
+      "label": "تحلیل عملکرد",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2285,
+        "controls": 14,
+        "under24": [
+          {
+            "label": "کپی متن گزارش",
+            "width": 78,
+            "height": 15,
+            "disabled": false
+          }
+        ],
+        "under44Count": 5,
+        "textNodes": 75,
+        "fontUnder12": 39
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "definition-list",
+            "impact": "serious",
+            "description": "Ensure <dl> elements are structured correctly",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/definition-list?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "dl"
+                ],
+                "html": "<dl class=\"mt-3 grid grid-cols-4 gap-2 border-y border-[var(--border)] py-2.5\">",
+                "summary": "Fix all of the following:\n  dl element has direct children that are not allowed: div > span"
+              }
+            ]
+          },
+          {
+            "id": "scrollable-region-focusable",
+            "impact": "serious",
+            "description": "Ensure elements that have scrollable content are accessible by keyboard",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/scrollable-region-focusable?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "pre"
+                ],
+                "html": "<pre dir=\"rtl\" class=\"mt-3 max-h-40 overflow-y-auto whitespace-pre-wrap rounded-xl border border-[var(--border)] bg-[var(--surface-2)]/60 p-3 font-sans text-[10.5px] leading-relaxed text-[var(--text-2)]\">",
+                "summary": "Fix any of the following:\n  Element should have focusable content\n  Element should be focusable"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 21
+          }
+        ]
+      },
+      "screenshot": "sample-768-analytics.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "motivation",
+      "label": "انگیزه",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1197,
+        "controls": 17,
+        "under24": [],
+        "under44Count": 1,
+        "textNodes": 23,
+        "fontUnder12": 6
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "count": 1
+          },
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 5
+          }
+        ]
+      },
+      "screenshot": "sample-768-motivation.png"
+    },
+    {
+      "scenario": {
+        "width": 768,
+        "height": 844,
+        "sample": true
+      },
+      "id": "settings",
+      "label": "تنظیمات",
+      "metrics": {
+        "documentWidth": 768,
+        "documentScrollWidth": 768,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2963,
+        "controls": 47,
+        "under24": [
+          {
+            "label": "INPUT",
+            "width": 20,
+            "height": 20,
+            "disabled": false
+          },
+          {
+            "label": "INPUT",
+            "width": 13,
+            "height": 13,
+            "disabled": false
+          },
+          {
+            "label": "حاشیهٔ بالای دستی",
+            "width": 414,
+            "height": 6,
+            "disabled": false
+          },
+          {
+            "label": "حاشیهٔ پایین دستی",
+            "width": 414,
+            "height": 6,
+            "disabled": false
+          }
+        ],
+        "under44Count": 23,
+        "textNodes": 79,
+        "fontUnder12": 53
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "button-name",
+            "impact": "critical",
+            "description": "Ensure buttons have discernible text",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/button-name?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(1) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(2) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(3) > .h-6.w-11.transition-colors"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          },
+          {
+            "id": "label",
+            "impact": "critical",
+            "description": "Ensure every form element has a label",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/label?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "input[dir=\"auto\"]"
+                ],
+                "html": "<input dir=\"auto\" class=\"luxury-input text-xs\" type=\"text\" value=\"کاربر کایروس\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  "input[value=\"120\"]"
+                ],
+                "html": "<input inputmode=\"numeric\" pattern=\"[0-9]*\" dir=\"ltr\" class=\"luxury-input num-geo text-center text-xs\" type=\"text\" value=\"120\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  "input[value=\"6\"]"
+                ],
+                "html": "<input inputmode=\"numeric\" pattern=\"[0-9]*\" dir=\"ltr\" class=\"luxury-input num-geo text-center text-xs\" type=\"text\" value=\"6\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "sample-768-settings.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "home",
+      "label": "خانه",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1777,
+        "controls": 31,
+        "under24": [
+          {
+            "label": "تحلیل کامل ←",
+            "width": 58.4,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "همهٔ وظایف",
+            "width": 21,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "کاری برای امروز پیدا نکردم؛ اگر چیزی هست اضافه‌اش کن.",
+            "width": 264,
+            "height": 16,
+            "disabled": false
+          },
+          {
+            "label": "همهٔ وظایف",
+            "width": 18,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "همه",
+            "width": 18,
+            "height": 15,
+            "disabled": false
+          },
+          {
+            "label": "هنوز عادتی نساخته‌ای؛ اولین عادت را بساز.",
+            "width": 175,
+            "height": 15.8,
+            "disabled": false
+          }
+        ],
+        "under44Count": 11,
+        "textNodes": 87,
+        "fontUnder12": 48
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 27
+          }
+        ]
+      },
+      "screenshot": "empty-390-home.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "assistant",
+      "label": "دستیار",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1331,
+        "controls": 36,
+        "under24": [],
+        "under44Count": 10,
+        "textNodes": 51,
+        "fontUnder12": 6
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "count": 1
+          },
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 1
+          }
+        ]
+      },
+      "screenshot": "empty-390-assistant.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "tasks",
+      "label": "وظایف",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 844,
+        "controls": 15,
+        "under24": [],
+        "under44Count": 3,
+        "textNodes": 23,
+        "fontUnder12": 8
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "heading-order",
+            "impact": "moderate",
+            "description": "Ensure the order of headings is semantically correct",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/heading-order?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".luxury-card-subtle > h3"
+                ],
+                "html": "<h3 class=\"text-sm font-semibold text-[var(--text)]\">وظیفه‌ای مطابق فیلتر فعلی یافت نشد</h3>",
+                "summary": "Fix any of the following:\n  Heading order invalid"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "empty-390-tasks.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "habits",
+      "label": "عادت‌ها",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1592,
+        "controls": 403,
+        "under24": [
+          {
+            "label": "مرتب‌سازی عادت‌ها",
+            "width": 90,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "1404",
+            "width": 43.6,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "1405",
+            "width": 43.6,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "نمای عمودی تقویم",
+            "width": 66,
+            "height": 23.8,
+            "disabled": false
+          },
+          {
+            "label": "نمای افقی تقویم",
+            "width": 56,
+            "height": 23.8,
+            "disabled": false
+          }
+        ],
+        "under44Count": 394,
+        "textNodes": 462,
+        "fontUnder12": 445
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "heading-order",
+            "impact": "moderate",
+            "description": "Ensure the order of headings is semantically correct",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/heading-order?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".luxury-card-subtle > h3"
+                ],
+                "html": "<h3 class=\"text-sm font-semibold text-[var(--text)]\">هنوز عادتی تعریف نکرده‌اید</h3>",
+                "summary": "Fix any of the following:\n  Heading order invalid"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 18
+          }
+        ]
+      },
+      "screenshot": "empty-390-habits.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "focus",
+      "label": "تمرکز",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1823,
+        "controls": 78,
+        "under24": [
+          {
+            "label": "صدای کلی",
+            "width": 114,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 13,
+            "height": 14.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 35,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 31,
+            "height": 18.3,
+            "disabled": false
+          },
+          {
+            "label": "باران — روشن",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح باران",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "اقیانوس — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح اقیانوس",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "باد — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح باد",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "آتش — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح آتش",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "پرندگان — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح پرندگان",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "کافه — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح کافه",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز قهوه‌ای — روشن",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز قهوه‌ای",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز صورتی — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز صورتی",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "نویز سفید — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح نویز سفید",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "درون عمیق — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح درون عمیق",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "بیت دوگوشی — خاموش",
+            "width": 92,
+            "height": 19,
+            "disabled": false
+          },
+          {
+            "label": "سطح بیت دوگوشی",
+            "width": 192,
+            "height": 4,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 22,
+            "height": 14.3,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 79,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 72,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "BUTTON",
+            "width": 64,
+            "height": 19.5,
+            "disabled": false
+          },
+          {
+            "label": "تمرکز آزاد",
+            "width": 280,
+            "height": 20,
+            "disabled": false
+          },
+          {
+            "label": "ادامهٔ خودکار بخش‌ها",
+            "width": 36,
+            "height": 20,
+            "disabled": false
+          }
+        ],
+        "under44Count": 44,
+        "textNodes": 155,
+        "fontUnder12": 101
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 15
+          }
+        ]
+      },
+      "screenshot": "empty-390-focus.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "projects",
+      "label": "پروژه‌ها",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 844,
+        "controls": 9,
+        "under24": [],
+        "under44Count": 1,
+        "textNodes": 15,
+        "fontUnder12": 9
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "empty-390-projects.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "calendar",
+      "label": "تقویم",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1015,
+        "controls": 47,
+        "under24": [
+          {
+            "label": "امروز",
+            "width": 22,
+            "height": 15.8,
+            "disabled": false
+          }
+        ],
+        "under44Count": 39,
+        "textNodes": 52,
+        "fontUnder12": 13
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "empty-390-calendar.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "analytics",
+      "label": "تحلیل عملکرد",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1005,
+        "controls": 14,
+        "under24": [
+          {
+            "label": "کپی متن گزارش",
+            "width": 78,
+            "height": 15,
+            "disabled": false
+          }
+        ],
+        "under44Count": 5,
+        "textNodes": 24,
+        "fontUnder12": 10
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "definition-list",
+            "impact": "serious",
+            "description": "Ensure <dl> elements are structured correctly",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/definition-list?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "dl"
+                ],
+                "html": "<dl class=\"mt-3 grid grid-cols-4 gap-2 border-y border-[var(--border)] py-2.5\">",
+                "summary": "Fix all of the following:\n  dl element has direct children that are not allowed: div > span"
+              }
+            ]
+          },
+          {
+            "id": "heading-order",
+            "impact": "moderate",
+            "description": "Ensure the order of headings is semantically correct",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/heading-order?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".luxury-card-subtle > h3"
+                ],
+                "html": "<h3 class=\"text-sm font-semibold text-[var(--text)]\">داده‌ای در آذر 1405 ثبت نشده است</h3>",
+                "summary": "Fix any of the following:\n  Heading order invalid"
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "empty-390-analytics.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "motivation",
+      "label": "انگیزه",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 1149,
+        "controls": 17,
+        "under24": [],
+        "under44Count": 1,
+        "textNodes": 23,
+        "fontUnder12": 6
+      },
+      "axe": {
+        "violations": [],
+        "incomplete": [
+          {
+            "id": "aria-prohibited-attr",
+            "impact": "serious",
+            "count": 1
+          },
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 5
+          }
+        ]
+      },
+      "screenshot": "empty-390-motivation.png"
+    },
+    {
+      "scenario": {
+        "width": 390,
+        "height": 844,
+        "sample": false
+      },
+      "id": "settings",
+      "label": "تنظیمات",
+      "metrics": {
+        "documentWidth": 390,
+        "documentScrollWidth": 390,
+        "mainClientHeight": 844,
+        "mainScrollHeight": 2857,
+        "controls": 47,
+        "under24": [
+          {
+            "label": "INPUT",
+            "width": 20,
+            "height": 20,
+            "disabled": false
+          },
+          {
+            "label": "INPUT",
+            "width": 13,
+            "height": 13,
+            "disabled": false
+          },
+          {
+            "label": "حاشیهٔ بالای دستی",
+            "width": 324,
+            "height": 6,
+            "disabled": false
+          },
+          {
+            "label": "حاشیهٔ پایین دستی",
+            "width": 324,
+            "height": 6,
+            "disabled": false
+          }
+        ],
+        "under44Count": 31,
+        "textNodes": 77,
+        "fontUnder12": 51
+      },
+      "axe": {
+        "violations": [
+          {
+            "id": "button-name",
+            "impact": "critical",
+            "description": "Ensure buttons have discernible text",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/button-name?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(1) > .h-6.bg-\\[var\\(--accent\\)\\][role=\"switch\"]"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(2) > .h-6.bg-\\[var\\(--accent\\)\\][role=\"switch\"]"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  ".justify-between.items-center.flex:nth-child(3) > .h-6.bg-\\[var\\(--accent\\)\\][role=\"switch\"]"
+                ],
+                "html": "<button type=\"button\" role=\"switch\" aria-checked=\"true\" class=\"relative h-6 w-11 rounded-full transition-colors bg-[var(--accent)]\"><span class=\"absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all left-0.5\"></span></button>",
+                "summary": "Fix any of the following:\n  Element does not have inner text that is visible to screen readers\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          },
+          {
+            "id": "label",
+            "impact": "critical",
+            "description": "Ensure every form element has a label",
+            "helpUrl": "https://dequeuniversity.com/rules/axe/4.10/label?application=axeAPI",
+            "nodes": [
+              {
+                "target": [
+                  "input[dir=\"auto\"]"
+                ],
+                "html": "<input dir=\"auto\" class=\"luxury-input text-xs\" type=\"text\" value=\"کاربر کایروس\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  "input[value=\"120\"]"
+                ],
+                "html": "<input inputmode=\"numeric\" pattern=\"[0-9]*\" dir=\"ltr\" class=\"luxury-input num-geo text-center text-xs\" type=\"text\" value=\"120\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              },
+              {
+                "target": [
+                  "input[value=\"6\"]"
+                ],
+                "html": "<input inputmode=\"numeric\" pattern=\"[0-9]*\" dir=\"ltr\" class=\"luxury-input num-geo text-center text-xs\" type=\"text\" value=\"6\">",
+                "summary": "Fix any of the following:\n  Element does not have an implicit (wrapped) <label>\n  Element does not have an explicit <label>\n  aria-label attribute does not exist or is empty\n  aria-labelledby attribute does not exist, references elements that do not exist or references elements that are empty\n  Element has no title attribute\n  Element has no placeholder attribute\n  Element's default semantics were not overridden with role=\"none\" or role=\"presentation\""
+              }
+            ]
+          }
+        ],
+        "incomplete": [
+          {
+            "id": "color-contrast",
+            "impact": "serious",
+            "count": 3
+          }
+        ]
+      },
+      "screenshot": "empty-390-settings.png"
+    }
+  ]
+}

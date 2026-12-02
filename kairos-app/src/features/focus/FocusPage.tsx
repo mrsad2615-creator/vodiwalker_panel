@@ -415,6 +415,7 @@ export function FocusPage() {
             <div key={field.label}>
               <label className="mb-1 block text-[9.5px] text-[var(--text-3)]">{field.label}</label>
               <NumericInput
+                ariaLabel={field.label}
                 min={field.min}
                 max={field.max}
                 fallback={field.fallback}
@@ -468,48 +469,6 @@ export function FocusPage() {
           />
         </div>
 
-        {/* Fine-tune: presets as text on the rule, invisible while running */}
-        {focus.mode === 'pomodoro' && !hasProgress(focus) && focus.phase === 'focus' && (
-          <div className="relative mt-4 flex items-center justify-center gap-0">
-            <button
-              type="button"
-              onClick={() => adjustFocusMinutes(-5)}
-              aria-label="کاهش ۵ دقیقه"
-              className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-[var(--text-2)] transition hover:text-[var(--text)]"
-            >
-              <Minus className="h-3 w-3" />
-            </button>
-            {PRESET_DURATIONS.map((mins) => {
-              const active = focus.focusMinutes === mins;
-              return (
-                <button
-                  key={mins}
-                  type="button"
-                  onClick={() => {
-                    setChronoConfig({ focusMinutes: mins });
-                  }}
-                  aria-pressed={active}
-                  className={`num-geo min-h-11 min-w-9 rounded-full px-1.5 py-1 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-[color-mix(in_srgb,var(--accent)_26%,transparent)] text-[var(--text)]'
-                      : 'text-[var(--text-3)] hover:text-[var(--text-2)]'
-                  }`}
-                >
-                  {mins}
-                </button>
-              );
-            })}
-            <button
-              type="button"
-              onClick={() => adjustFocusMinutes(5)}
-              aria-label="افزایش ۵ دقیقه"
-              className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-[var(--text-2)] transition hover:text-[var(--text)]"
-            >
-              <Plus className="h-3 w-3" />
-            </button>
-          </div>
-        )}
-
         {/* Transport */}
         <div className="relative mt-4 flex items-center justify-center gap-4">
           <button
@@ -561,6 +520,48 @@ export function FocusPage() {
             </button>
           )}
         </div>
+
+        {/* Fine-tune: presets as text on the rule, invisible while running */}
+        {focus.mode === 'pomodoro' && !hasProgress(focus) && focus.phase === 'focus' && (
+          <div className="relative mt-4 flex items-center justify-center gap-0">
+            <button
+              type="button"
+              onClick={() => adjustFocusMinutes(-5)}
+              aria-label="کاهش ۵ دقیقه"
+              className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-[var(--text-2)] transition hover:text-[var(--text)]"
+            >
+              <Minus className="h-3 w-3" />
+            </button>
+            {PRESET_DURATIONS.map((mins) => {
+              const active = focus.focusMinutes === mins;
+              return (
+                <button
+                  key={mins}
+                  type="button"
+                  onClick={() => {
+                    setChronoConfig({ focusMinutes: mins });
+                  }}
+                  aria-pressed={active}
+                  className={`num-geo min-h-11 min-w-9 rounded-full px-1.5 py-1 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-[color-mix(in_srgb,var(--accent)_26%,transparent)] text-[var(--text)]'
+                      : 'text-[var(--text-3)] hover:text-[var(--text-2)]'
+                  }`}
+                >
+                  {mins}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => adjustFocusMinutes(5)}
+              aria-label="افزایش ۵ دقیقه"
+              className="grid h-11 w-9 shrink-0 place-items-center rounded-full text-[var(--text-2)] transition hover:text-[var(--text)]"
+            >
+              <Plus className="h-3 w-3" />
+            </button>
+          </div>
+        )}
 
         {focus.elapsedSeconds >= 60 && focus.phase === 'focus' && (
           <button

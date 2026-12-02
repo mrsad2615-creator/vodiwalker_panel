@@ -401,3 +401,17 @@ Earlier model APKs are unchanged; no remote files are deleted by this change.
   and 768 CSS pixels found no horizontal overflow and the empty suggestion card
   appeared. Device installation, update and phone accessibility remain untested;
   public debug/test signing key remains unsuitable for production distribution.
+
+## Measured UI/accessibility review
+
+Reproducible Chromium/axe review for 10 sections, synthetic sample at three
+viewport widths and empty state at 390 (40 per run). `DESIGN_AUDIT_FA.md`
+records baseline, methodology, concrete unresolved issues and limitations;
+`design-audit-evidence/` has raw JSON, not user data. The task list now has a
+44px completion target and two-line titles; focus controls appear before the
+presets, exposing start at tested viewport heights. Settings inputs/switches
+were named, report semantics fixed, and empty/ habit headings corrected. After
+recheck axe reported no definite violations in those states, but contrast and
+other incomplete/manual checks remain and this is not a WCAG conformance claim.
+Local 86 files / 500 tests, build, typecheck and lint passed. Browser start,
+pause and task completion tested at 320 and 390; Android device not tested.

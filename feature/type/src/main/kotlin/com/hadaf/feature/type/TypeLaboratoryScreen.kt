@@ -929,7 +929,7 @@ private fun TypeTelemetryReport(
                     )
                     TypeStatColumn(
                         label = BilingualText("دقت کلیدزنی", "Accuracy").resolve(lang),
-                        value = NexusFormat.percent(summary.characterAccuracy, lang),
+                        value = NexusFormat.percent(summary.accuracy, lang),
                         tint = colors.prestigeGold
                     )
                     TypeStatColumn(
@@ -939,9 +939,9 @@ private fun TypeTelemetryReport(
                     )
                 }
 
-                if (summary.perKeyHeatmap.isNotEmpty()) {
+                if (summary.keyHeatmap.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(14.dp))
-                    KeystrokeHeatmapPanel(cells = summary.perKeyHeatmap)
+                    KeystrokeHeatmapPanel(cells = summary.keyHeatmap)
                 }
             }
         }

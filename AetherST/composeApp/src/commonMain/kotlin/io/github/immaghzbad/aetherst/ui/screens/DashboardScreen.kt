@@ -236,9 +236,10 @@ fun DashboardScreen(
                     Column {
                         Text(
                             text = strings.APP_TITLE,
-                            style = MaterialTheme.typography.headlineMedium,
+                            style = MaterialTheme.typography.headlineMedium.copy(
+                                brush = Brush.linearGradient(listOf(Color.White, Color(0xFFC9D1E0)))
+                            ),
                             fontWeight = FontWeight.Bold,
-                            color = Color.White,
                             fontSize = (26 * scaleFactor).sp,
                             lineHeight = (30 * scaleFactor).sp
                         )
@@ -285,7 +286,7 @@ fun DashboardScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = IosGroupBg,
+                            color = Design.inset,
                             modifier = Modifier.clickable {
                                 supportDialogAuto = false
                                 showSupportDialog = true
@@ -1967,17 +1968,15 @@ fun IosProtocolSegmentedControl(
     allowedProtocols: Set<AetherProtocol>? = null,
     scaleFactor: Float = 1f
 ) {
-    Surface(
+    GlassCard(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(28.dp),
-            color = IosCardBg,
-            shadowElevation = 8.dp,
-            tonalElevation = 0.dp
+            cornerRadius = Design.radiusXl,
+            containerColor = Design.glassFillStrong,
+            elevation = 12.dp
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(IosCardBg)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -1985,13 +1984,13 @@ fun IosProtocolSegmentedControl(
                 AetherProtocol.entries.forEach { proto ->
                     val selected = proto == selectedProtocol
                     val itemEnabled = enabled && (allowedProtocols == null || proto in allowedProtocols)
-                    val bg by animateColorAsState(
-                        targetValue = if (selected) IosActiveBlue else Color.Transparent,
-                        animationSpec = tween(250), label = "protoBg"
-                    )
                     val textColor by animateColorAsState(
                         targetValue = if (selected) Color.White else IosSecondaryLabel,
                         animationSpec = tween(250), label = "protoText"
+                    )
+                    val pillAlpha by animateFloatAsState(
+                        targetValue = if (selected) 1f else 0f,
+                        animationSpec = tween(250), label = "protoPillAlpha"
                     )
                     val label = if (proto == AetherProtocol.ZERO_TRUST) "Z-TRUST" else proto.displayName.split(" ")[0].uppercase()
                     Box(
@@ -1999,7 +1998,6 @@ fun IosProtocolSegmentedControl(
                             .weight(1f)
                             .height((36 * scaleFactor).dp)
                             .clip(RoundedCornerShape(50))
-                            .background(bg)
                             .shadow(
                                 elevation = if (selected) 10.dp else 0.dp,
                                 shape = RoundedCornerShape(50),
@@ -2012,10 +2010,17 @@ fun IosProtocolSegmentedControl(
                             .testTag("protocol_${proto.rawValue}"),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (selected) {
+                        if (pillAlpha > 0.01f) {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .graphicsLayer { alpha = pillAlpha }
+                                    .background(Brush.horizontalGradient(Design.accentGradient))
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = pillAlpha }
                                     .background(
                                         Brush.verticalGradient(
                                             listOf(

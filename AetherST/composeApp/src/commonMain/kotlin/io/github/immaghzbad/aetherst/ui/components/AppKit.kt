@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -108,7 +110,7 @@ fun IosPresetItem(icon: ImageVector, iconBg: Color, title: String, subtitle: Str
 fun IosGroupCard(content: @Composable () -> Unit) { GlassCard(modifier = Modifier.fillMaxWidth(), cornerRadius = Design.radiusMd, elevation = 10.dp) { content() } }
 
 @Composable
-fun IosIconBadge(icon: ImageVector, backgroundColor: Color, scaleFactor: Float = 1f) { Box(modifier = Modifier.size((30 * scaleFactor).dp).clip(RoundedCornerShape((8 * scaleFactor).dp)).background(backgroundColor), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Color.White, modifier = Modifier.size((18 * scaleFactor).dp)) } }
+fun IosIconBadge(icon: ImageVector, backgroundColor: Color, scaleFactor: Float = 1f) { Box(modifier = Modifier.size((30 * scaleFactor).dp).clip(RoundedCornerShape((9 * scaleFactor).dp)).background(Brush.linearGradient(listOf(backgroundColor, lerp(backgroundColor, Color.Black, 0.35f)))).topHighlight(strength = 0.18f), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Color.White, modifier = Modifier.size((18 * scaleFactor).dp)) } }
 
 @Composable
 fun IosSwitchRow(icon: ImageVector, iconBg: Color, title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit, testTag: String, scaleFactor: Float = 1f) {

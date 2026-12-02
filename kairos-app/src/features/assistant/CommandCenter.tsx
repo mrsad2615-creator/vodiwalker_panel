@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Brain, Sparkles } from '@/components/ui/icons';
-import { LocalModelChat } from '@/components/assistant/LocalModelChat';
 import { useApp } from '@/context/AppContext';
 import { readAssistantSnapshot, type AssistantSnapshot } from '@/lib/assistantSnapshot';
-import { domainDecision } from '@/lib/localModel';
+import { needsSpecialistSupport } from '@/lib/assistantSafety';
+import { buildAssistantSuggestions } from '@/lib/assistantSuggestions';
 import { resolveReadFollowup, type ReadTopic } from '@/lib/assistantFollowup';
 import { buildDailySeries } from '@/lib/homeMetrics';
 import { formatJalaaliFull, getTodayKey } from '@/lib/date';
@@ -145,7 +145,7 @@ export function CommandCenter() {
         setQuery(''); return;
       }
       const effectiveQuery = followup.type === 'read' ? followup.query : trimmed;
-      if (domainDecision(trimmed) === 'medical') {
+      if (needsSpecialistSupport(trimmed)) {
         remember({ intent: 'help', title: 'برای این موضوع کمک تخصصی بگیر', lines: ['برای پرسش پزشکی یا دارویی با پزشک یا داروساز صحبت کن. اگر خطر فوری آسیب به خودت وجود دارد، با اورژانس محلی تماس بگیر یا به فردی مورد اعتماد اطلاع بده. هیچ تغییری در برنامه انجام نشد.'] });
         setQuery(''); return;
       }
@@ -303,9 +303,22 @@ export function CommandCenter() {
         <span>فرمان‌های محلی · تغییرهای پشتیبانی‌شده با تأیید تو</span>
         <details>
           <summary>جزئیات</summary>
-          <p>فرمان‌ها با قواعد محلی و داده‌های برنامه پاسخ می‌دهند. پرسش و پاسخ فرمان‌ها روی دستگاه و در پشتیبان ذخیره می‌شوند؛ پاسخ‌های قدیمی وضعیت همان زمان‌اند. گفت‌وگوی مدل، اگر موجود باشد، جدا و آزمایشی است.</p>
+          <p>فرمان‌ها با قواعد محلی و داده‌های برنامه پاسخ می‌دهند. پرسش و پاسخ فرمان‌ها روی دستگاه و در پشتیبان ذخیره می‌شوند؛ پاسخ‌های قدیمی وضعیت همان زمان‌اند. دستیار مدل زبانی یا سرویس بیرونی ندارد و پاسخ آزاد تولید نمی‌کند.</p>
         </details>
       </div>
+      <section aria-label="پیشنهادهای دستیار" className="mb-4 rounded-2xl border border-[var(--accent-fg)]/25 bg-[color-mix(in_srgb,var(--accent)_8%,var(--surface-1))] p-4">
+        <p className="text-xs font-bold text-[var(--accent-fg)]">پیشنهادهای دستیار · مخصوص برنامهٔ تو</p>
+        <h2 className="mt-1 text-sm font-semibold text-[var(--text)]">الان از کجا شروع کنم؟</h2>
+        <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">بر اساس داده‌های قابل‌نمایش و قواعد مشخص؛ انتخاب و اجرا با توست.</p>
+        <div className="mt-3 space-y-2">{buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }).map((suggestion) => (
+          <article key={suggestion.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
+            <h3 className="text-sm font-semibold leading-6 text-[var(--text)]">{suggestion.title}</h3>
+            <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">{suggestion.reason}</p>
+            <p className="text-xs leading-6 text-[var(--text-2)]">{suggestion.nextStep}</p>
+            <button type="button" onClick={() => setActiveTab(suggestion.tab)} className="min-h-11 text-xs font-medium text-[var(--accent-fg)]">{suggestion.action} ←</button>
+          </article>
+        ))}</div>
+      </section>
       <section className="assistant-composer" aria-label="پرسش از داده‌های کایروس">
         <div className="assistant-composer__heading">
           <div><h2>از برنامه‌ات بپرس</h2><p>گزارش بگیر یا تغییر پشتیبانی‌شده را پیش‌نمایش کن.</p></div>
@@ -331,7 +344,6 @@ export function CommandCenter() {
           </div>
         </details>
       </section>
-      <LocalModelChat active={activeTab === 'assistant'} collapsible />
         <div ref={resultRef} className="assistant-results space-y-3 py-4">
           {draftOpen && (
             <section aria-label="ساخت فهرست وظایف امروز" className="space-y-3 rounded-[var(--r-rail)] border border-[var(--accent-fg)]/35 bg-[var(--surface-1)] p-4">

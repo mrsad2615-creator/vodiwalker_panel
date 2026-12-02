@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AppProvider } from '@/context/AppContext';
 import { CommandCenter } from '@/features/assistant/CommandCenter';
 import { createTask, db, ensureSettings, updateSettings } from '@/lib/db';
@@ -40,6 +40,24 @@ describe('assistant local snapshot and recovery', () => {
     expect(snapshot?.tasks).toHaveLength(2);
     expect(snapshot?.sessions).toHaveLength(1);
     expect(await db.focusSessions.count()).toBe(1);
+  });
+
+  it('shows live, model-free suggestions without leaking hidden sample data or changing tasks', async () => {
+    await ensureSettings();
+    const hidden = await makeTask('نمونه محرمانه', true);
+    await db.tasks.update(hidden.id, { dueDate: getTodayKey() });
+    const task = await makeTask('کار واقعی');
+    await db.tasks.update(task.id, { dueDate: getTodayKey() });
+    await updateSettings({ sampleVisible: false });
+    render(<AppProvider><CommandCenter /></AppProvider>);
+    const panel = await screen.findByRole('region', { name: 'پیشنهادهای دستیار' });
+    expect(within(panel).getByText(/کار واقعی/)).toBeInTheDocument();
+    expect(within(panel).queryByText(/نمونه محرمانه/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'گفت‌وگوی مدل محلی' })).not.toBeInTheDocument();
+    expect((await db.tasks.get(task.id))?.status).toBe('todo');
+    await db.tasks.update(task.id, { status: 'completed' });
+    await waitFor(() => expect(within(panel).queryByText(/کار واقعی/)).not.toBeInTheDocument());
+    expect(within(panel).getByText('از یک قدم کوچک شروع کن')).toBeInTheDocument();
   });
 
   it('offers a guarded assistant edit undo after remount, not only in memory', async () => {

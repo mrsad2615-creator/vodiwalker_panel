@@ -42,30 +42,23 @@ rows are archived rather than deleted, the feature does not claim to solve that
 race. Destructive assistant commands and multiple write commands are blocked.
 The medical keyword screen is not a clinical or safety classifier.
 
-## Model boundary
+## Model-free assistant (current version)
 
-The optional local model receives no application rows and has no write tools.
-The current packaged model failed a small Persian evaluation and is explicitly
-marked as unreliable. Its answers are not proof of facts or completed actions.
-Its input routing and output filters are narrow heuristics, not a safety guarantee.
-The model is not a multi-turn agent: each generation is independent. The limited
-read-only follow-up described above belongs to the separate command assistant.
+The model UI, Capacitor plugin, native inference engine, model assets and opt-in
+model APK workflow have been removed. Build CI inspects the APK for model weights
+and the former inference library. Past experiment results remain as research
+records, not as a model included in the app. Earlier APKs are unchanged.
 
-`model-evaluation-domain/persian_gpt2_screen.py` screens a different candidate
-on synthetic data only. Its plain completion prompt and Linux CPU are not the
-Android runtime. GGUF metadata says GPT-2, English tokenizer and MIT, but that
-metadata alone does not establish the actual training, Persian quality or rights
-for redistribution. Run 46772834539 produced incoherent or repetitive output
-for all six prompts, including an unusable medical response, and this candidate
-was rejected under this screen. MiniCPM4-0.5B Q4_K_M was screened in run
-46851823798; Persian answers were mostly incoherent and sometimes repetitive,
-so it was also rejected. No model is accepted on a process exit.
+The assistant is a local rule-based feature, not free-form generative AI. Its
+suggestion cards use the same sample-filtered snapshot as the command center:
+open and overdue tasks, task dependencies, undated tasks and recorded habit
+patterns. They explain their evidence, link to the relevant screen and never
+change records automatically. Missing dependencies are treated conservatively.
+Recommendations are not predictions, and unrecorded habits do not prove failure.
+The medical keyword screen is narrow and not a safety classifier.
 
 ## Verification still required
 
-Test the model and application on a 6–8 GB Android device. Measure response
-quality, speed, memory, heat, cancellation, interruption and installation. Test
-TalkBack, launcher widgets, data migration and backup recovery on devices. Verify
-a direct download and signed APK size below 400,000,000 bytes. Review the model
-and dependency licences. The current public test keystore is not a production
-signing identity. These checks are not established by web tests or Linux CI.
+Test installation, upgrade, backup recovery, TalkBack and launcher widgets on
+physical Android devices. The public test keystore is not a production signing
+identity. Web tests and CI builds do not establish device behavior.

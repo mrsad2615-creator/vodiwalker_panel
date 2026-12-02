@@ -1,8 +1,5 @@
 apply plugin: 'com.android.application'
 
-// The normal build remains model-free; the opt-in build fails closed without its pinned asset.
-def localModelEnabled = project.hasProperty('kairosLocalModel')
-
 android {
     namespace = "app.kairos.productivity"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -10,8 +7,8 @@ android {
         applicationId "app.kairos.productivity"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 56
-        versionName "3.18.8-assistant-batch-test"
+        versionCode 57
+        versionName "3.19.0-model-free-assistant"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -19,18 +16,6 @@ android {
             noCompress 'ogg'
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
-    }
-    if (localModelEnabled) {
-        ndkVersion '27.2.12479018'
-        if (!file('src/main/assets/local_model/model.gguf').exists()) {
-            throw new GradleException('Pinned local model asset is missing')
-        }
-        defaultConfig {
-            ndk { abiFilters 'arm64-v8a', 'x86_64' }
-            externalNativeBuild { cmake { arguments '-DANDROID_STL=c++_shared' } }
-        }
-        externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
-        androidResources { noCompress += 'gguf' }
     }
     /*
      * One signing identity, forever.
@@ -54,8 +39,6 @@ android {
 
     buildTypes {
         release {
-            // Internal experiment only; production must use a private signing key.
-            if (localModelEnabled) signingConfig signingConfigs.debug
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

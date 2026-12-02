@@ -378,3 +378,16 @@ in this work. Existing files and untracked user data were not removed.
   it still contains the previously rejected Qwen model. The JNI smoke test is
   Linux only, not Android. Neither APK was directly published; artifacts require
   GitHub Actions access. No device install or upgrade test was performed.
+
+## Model-free assistant direction
+
+At the user's request, the optional local-model UI, Android bridge, native
+inference sources, model notices and model-build/research workflows were removed.
+Historical evaluation results are retained only as records; no weights are in
+this source tree. CI checks the assembled APK for GGUF/model runtime files.
+The assistant remains an offline deterministic rule engine, not open-ended AI.
+Its suggestion panel uses the visible snapshot, explains task dates/dependencies
+and undated work, can surface a recorded habit pattern, and links to the relevant
+screen without changing data. Hidden samples and missing dependencies are handled
+conservatively. This is not a prediction or professional medical advice.
+Earlier model APKs are unchanged; no remote files are deleted by this change.

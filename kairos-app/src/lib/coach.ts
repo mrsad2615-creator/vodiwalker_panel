@@ -168,10 +168,16 @@ function recommendNext(params: {
   capacityUnknown: boolean;
 }): Recommendation | null {
   const { plan, overdue, dueToday, noDate, risks, riskyHabits, tasks, sessions } = params;
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  // A hidden, missing or unfinished dependency is not evidence that a task is ready.
+  const ready = (task: Task) => (task.dependsOn ?? []).every((id) => byId.get(id)?.status === 'completed');
+  const readyOverdue = overdue.filter(ready);
+  const readyToday = dueToday.filter(ready);
+  const readyUndated = noDate.filter(ready);
 
   // 1) The most expensive thing that is already late.
-  if (overdue.length > 0) {
-    const worst = [...overdue].sort((a, b) => (b.postponeCount ?? 0) - (a.postponeCount ?? 0))[0];
+  if (readyOverdue.length > 0) {
+    const worst = [...readyOverdue].sort((a, b) => (b.postponeCount ?? 0) - (a.postponeCount ?? 0))[0];
     const pushed = (worst.postponeCount ?? 0) > 1;
     return {
       text: `اول «${worst.title}»؛ ${worst.estimateMin ? `${fa(worst.estimateMin)} دقیقه` : 'یک بلوک کوتاه'} برایش کنار بگذار.`,
@@ -191,7 +197,7 @@ function recommendNext(params: {
       text: `به «${risks[0].title}» یک مرحلهٔ کوچک اضافه کن یا مرحله‌ای را ببند.`,
       reason:
         risks[0].reason === 'overdue'
-          ? 'موعد این پروژه گذشته و درصد پیشرفتش حرکت نمی‌کند.'
+          ? 'موعد این پروژه گذشته و پروژه کامل نشده است.'
           : 'بیش از ده روز است که در این پروژه حرکتی ثبت نشده.',
       confidence: 'medium',
       tab: 'projects',
@@ -209,7 +215,7 @@ function recommendNext(params: {
   }
 
   // 4) Something due today that also fits the measured capacity.
-  const first = plan.blocks[0];
+  const first = plan.blocks.find((block) => { const task = byId.get(block.taskId); return task ? ready(task) : false; });
   if (first) {
     return {
       text: `با «${first.title}» شروع کن — ${fa(first.minutes)} دقیقه.`,
@@ -220,9 +226,9 @@ function recommendNext(params: {
   }
 
   // 5) Nothing dated: name the honest next step instead of inventing urgency.
-  if (noDate.length > 0) {
+  if (readyUndated.length > 0) {
     return {
-      text: `«${noDate[0].title}» را برای امروز تاریخ بگذار تا از صف بی‌تاریخ بیرون بیاید.`,
+      text: `«${readyUndated[0].title}» را برای امروز تاریخ بگذار تا از صف بی‌تاریخ بیرون بیاید.`,
       reason: `${fa(noDate.length)} کار بدون تاریخ داری؛ کار بی‌تاریخ هیچ‌وقت «امروز» نمی‌شود.`,
       confidence: 'medium',
       tab: 'tasks',
@@ -230,7 +236,11 @@ function recommendNext(params: {
   }
 
   // 6) No plan but there is at least one task: point at the estimate that is missing.
-  const unestimated = tasks.filter(open).find((task) => !task.estimateMin);
+  const blocked = tasks.filter(open).filter((task) => !ready(task));
+  if (blocked.length > 0) {
+    return { text: 'وابستگی کارهای باز را بررسی کن.', reason: `${fa(blocked.length)} وظیفه وابستگی کامل‌نشده یا نامشخص دارد.`, confidence: 'medium', tab: 'tasks' };
+  }
+  const unestimated = tasks.filter(open).find((task) => ready(task) && !task.estimateMin);
   if (unestimated) {
     return {
       text: `برای «${unestimated.title}» یک تخمین دقیقه بگذار.`,
@@ -249,9 +259,9 @@ function recommendNext(params: {
     };
   }
 
-  if (dueToday.length > 0) {
+  if (readyToday.length > 0) {
     return {
-      text: `«${dueToday[0].title}» را ببند.`,
+      text: `«${readyToday[0].title}» را ببند.`,
       reason: 'موعدش امروز است و در ظرفیت امروز هم جا می‌شود.',
       confidence: 'medium',
       tab: 'tasks',

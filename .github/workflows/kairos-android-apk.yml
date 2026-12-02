@@ -15,8 +15,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  VERSION: '3.18.8-assistant-batch-test'
-  TAG: 'kairos-v3.18.8-assistant-batch-test'
+  VERSION: '3.19.0-model-free-assistant'
+  TAG: 'kairos-v3.19.0-model-free-assistant'
 
 jobs:
   build-android-apk:
@@ -104,6 +104,12 @@ jobs:
           SHORT_SHA="${GITHUB_SHA::7}"
           BUILD_FILE="KAIROS-${VERSION}-b${GITHUB_RUN_NUMBER}-${SHORT_SHA}"
           mkdir -p ../artifacts
+          python3 - <<'PYCODE'
+          import zipfile
+          with zipfile.ZipFile('app/build/outputs/apk/debug/app-debug.apk') as apk:
+              bad = [name for name in apk.namelist() if name.lower().endswith('.gguf') or 'kairos_local_model' in name.lower() or '/local_model/' in name.lower()]
+              if bad: raise SystemExit(f'Model assets/runtime must not be packaged: {bad}')
+          PYCODE
           APK_SIZE=$(stat -c%s app/build/outputs/apk/debug/app-debug.apk)
           echo "APK size: ${APK_SIZE} bytes (limit: 400000000 bytes)"
           if [ "$APK_SIZE" -gt 400000000 ]; then echo "APK exceeds 400 MB limit" >&2; exit 1; fi

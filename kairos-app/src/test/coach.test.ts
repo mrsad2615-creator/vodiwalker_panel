@@ -82,6 +82,14 @@ describe('daily brief', () => {
     expect(brief.lines[0]).toContain('ظرفیت امروز');
   });
 
+  it('does not recommend starting an overdue task with an unfinished or hidden dependency', () => {
+    const blocked = task({ id: 'blocked', title: 'کار وابسته', dueDate: addDays(today, -5), dependsOn: ['missing'] });
+    const ready = task({ id: 'ready', title: 'کار آماده', dueDate: today });
+    const brief = buildDailyBrief({ ...base, tasks: [blocked, ready], sessions: [] });
+    expect(brief.recommendation?.text).not.toContain('کار وابسته');
+    expect(buildDailyBrief({ ...base, tasks: [blocked], sessions: [] }).recommendation?.text).toContain('وابستگی');
+  });
+
   it('calls an overloaded day overloaded instead of calling it a plan', () => {
     const tasks = Array.from({ length: 6 }, (_, index) =>
       task({ id: `t${index}`, title: `کار ${index}`, dueDate: today, estimateMin: 60 })

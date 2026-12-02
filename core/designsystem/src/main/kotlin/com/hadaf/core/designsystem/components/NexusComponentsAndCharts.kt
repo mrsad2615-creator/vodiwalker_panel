@@ -108,7 +108,10 @@ enum class NexusGlyph {
     UNDO,
     SLIDER_TUNE,
     SPATIAL_NODE,
-    SYMBOL_SPARK
+    SYMBOL_SPARK,
+    TARGET_CROSSHAIR,
+    THEME_CONTRAST,
+    GLOBE_LANG
 }
 
 /**
@@ -514,6 +517,41 @@ fun NexusVectorIcon(
                 }
                 drawPath(p, softFill)
                 drawPath(p, tint, style = stroke)
+            }
+
+            NexusGlyph.TARGET_CROSSHAIR -> {
+                drawCircle(softFill, r * 0.72f, Offset(cx, cy))
+                drawCircle(tint, r * 0.72f, Offset(cx, cy), style = stroke)
+                drawCircle(tint, r * 0.20f, Offset(cx, cy))
+                drawLine(tint, Offset(cx, cy - r * 0.98f), Offset(cx, cy - r * 0.46f), strokeW, StrokeCap.Round)
+                drawLine(tint, Offset(cx, cy + r * 0.46f), Offset(cx, cy + r * 0.98f), strokeW, StrokeCap.Round)
+                drawLine(tint, Offset(cx - r * 0.98f, cy), Offset(cx - r * 0.46f, cy), strokeW, StrokeCap.Round)
+                drawLine(tint, Offset(cx + r * 0.46f, cy), Offset(cx + r * 0.98f, cy), strokeW, StrokeCap.Round)
+            }
+
+            NexusGlyph.THEME_CONTRAST -> {
+                drawCircle(softFill, r * 0.84f, Offset(cx, cy))
+                drawCircle(tint, r * 0.84f, Offset(cx, cy), style = stroke)
+                drawArc(
+                    color = tint,
+                    startAngle = -90f,
+                    sweepAngle = 180f,
+                    useCenter = true,
+                    topLeft = Offset(cx - r * 0.84f, cy - r * 0.84f),
+                    size = Size(r * 1.68f, r * 1.68f)
+                )
+            }
+
+            NexusGlyph.GLOBE_LANG -> {
+                drawCircle(softFill, r * 0.86f, Offset(cx, cy))
+                drawCircle(tint, r * 0.86f, Offset(cx, cy), style = stroke)
+                drawLine(tint, Offset(cx - r * 0.84f, cy), Offset(cx + r * 0.84f, cy), strokeW * 0.85f, StrokeCap.Round)
+                drawOval(
+                    color = tint,
+                    topLeft = Offset(cx - r * 0.42f, cy - r * 0.86f),
+                    size = Size(r * 0.84f, r * 1.72f),
+                    style = stroke
+                )
             }
         }
     }

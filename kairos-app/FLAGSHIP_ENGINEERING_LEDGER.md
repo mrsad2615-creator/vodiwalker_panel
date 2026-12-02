@@ -421,3 +421,20 @@ pause and task completion tested at 320 and 390; Android device not tested.
   Dropbox content hash matched after upload. CI inspected the APK for the former
   model files. Device installation, upgrade and Android TalkBack are untested.
   The temporary transfer workflow was removed after use.
+
+## Flagship visual/accessibility iteration (assistant, charts, scroll, touch)
+
+- Reworked the assistant's recommendation area to lead with one concise action;
+  rationale and additional suggestions are progressively disclosed.
+- Added keyboard operation and descriptive values to the three interactive chart
+  primitives; localized bar-chart axis digits.
+- Refined shared card/hover/focus styling, optional entry motion, reduced-motion
+  handling, scroll behavior, and 44px touch areas across habit heatmap cells,
+  calendar controls, sound mixer, settings switches, and common actions.
+- Final local Playwright/Chromium + axe run: 40 screen/viewport/data states,
+  zero axe violations, zero horizontal document overflow. This is not a WCAG
+  certification; 427 color-contrast results remain incomplete for human review.
+- `npm test`: 86 files / 501 tests passed. Build, typecheck and lint passed.
+  Build retains the pre-existing >500KB chunk warning and import warnings.
+- Full manual audit, real device, TalkBack, and complete per-screen redesign remain
+  outstanding; see `FLAGSHIP_REDESIGN_PROGRESS_FA.md`.

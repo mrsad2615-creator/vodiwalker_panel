@@ -1,0 +1,3 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Feature module :feature:library — strictly air-gapped -->
+</manifest>

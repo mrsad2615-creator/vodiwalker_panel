@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- NEXUS CORE Geodesic Diamond & Champagne Gold Target Focal Point -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#7546F5"
+        android:strokeWidth="3.2"
+        android:pathData="M54,24 L84,54 L54,84 L24,54 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#B99AFF"
+        android:strokeWidth="1.8"
+        android:pathData="M34,34 L74,34 L74,74 L34,74 Z" />
+    <path
+        android:fillColor="#D8B66E"
+        android:pathData="M54,46 A8,8 0 1,1 53.99,46 Z" />
+</vector>

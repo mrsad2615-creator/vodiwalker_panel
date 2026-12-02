@@ -1,7 +1,6 @@
 package com.hadaf.feature.brain
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,8 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -52,15 +51,14 @@ import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
-import com.hadaf.core.designsystem.components.EvidenceBadgeChip
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
-import com.hadaf.core.designsystem.components.LabTopAppBar
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
+import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusRtHistogramChart
 import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.components.QuickDifficultySelector
+import com.hadaf.core.designsystem.components.NexusVectorIcon
 import com.hadaf.core.designsystem.components.RecentLabRunUi
 import com.hadaf.core.designsystem.components.SpatialLtrContainer
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
@@ -99,6 +97,7 @@ enum class BrainStageMode {
 data class BrainLabUiState(
     val stage: BrainStageMode = BrainStageMode.OVERVIEW,
     val exercises: List<ExerciseDefinition> = emptyList(),
+    val totalSessionCount: Int = 0,
     val recentSessions: List<SessionWithTelemetryRelation> = emptyList(),
     val selectedExercise: ExerciseId = ExerciseId.BRAIN_DUAL_N_BACK,
     val activeDifficulty: Int = 2,
@@ -123,6 +122,7 @@ class BrainLaboratoryViewModel @Inject constructor(
     ) { local, dbEx, history ->
         local.copy(
             exercises = dbEx,
+            totalSessionCount = history.size,
             recentSessions = history.take(10)
         )
     }.stateIn(
@@ -162,8 +162,8 @@ class BrainLaboratoryViewModel @Inject constructor(
 
     private fun prepareAndCountdown(exerciseId: ExerciseId, difficulty: Int, isPractice: Boolean) {
         val domain = if (isPractice) StimulusSeedDomain.PRACTICE else StimulusSeedDomain.ADAPTIVE_TRAINING
-        val countOverride = if (isPractice) 5 else null
-        val ordinal = uiState.value.recentSessions.size + 1
+        val countOverride = if (isPractice) 6 else null
+        val ordinal = uiState.value.totalSessionCount + 1
         val seed = LaboratoryTrialGenerators.deriveDeterministicSeed(exerciseId, difficulty, ordinal, domain)
         val generated = LaboratoryTrialGenerators.generateBrainTrials(
             exerciseId = exerciseId,
@@ -259,16 +259,16 @@ private fun brainQuickRule(exerciseId: ExerciseId): BilingualText = when (exerci
         "Memorize the flashed sequence and enter it in Forward or Reverse order."
     )
     ExerciseId.BRAIN_DEDUCTIVE_RELATIONAL -> BilingualText(
-        "دو گزاره را بخوان و مشخص کن آیا نتیجه‌گیری منطقاً درست است یا مغالطه دارد.",
-        "Read the premises and judge whether the conclusion logically follows."
+        "مقدمات را دقیق بخوان و تشخیص بده آیا نتیجه پیشنهادی الزاماً از مقدمات برمی‌آید یا خیر.",
+        "Read the premises carefully and judge whether the candidate conclusion necessarily follows."
     )
     ExerciseId.BRAIN_FLUID_PATTERN -> BilingualText(
-        "رابطه بین عددها را کشف کن و عدد بعدی دنباله را انتخاب کن.",
-        "Find the progression rule and choose the next number in the sequence."
+        "قاعده ریاضی دنباله را کشف کن و عدد بعدی را از میان چهار گزینه انتخاب کن.",
+        "Discover the progression rule and choose the next number in the sequence."
     )
     ExerciseId.BRAIN_MENTAL_ARITHMETIC -> BilingualText(
-        "عبارت ریاضی داخل پرانتز را ذهنی حساب کن و پاسخ دقیق را بزن.",
-        "Compute the chained expression mentally and tap the exact result."
+        "عبارت ریاضی چندمرحله‌ای را ذهنی حساب کن و پاسخ دقیق را انتخاب کن.",
+        "Compute the multi-step expression mentally and tap the exact result."
     )
     else -> BilingualText(
         "فقط وقتی نماد «◈» همراه با یک عدد «زوج» ظاهر شد دکمه هدف را بزن!",
@@ -282,6 +282,7 @@ fun BrainLaboratoryScreen(
     viewModel: BrainLaboratoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = NexusTheme.colors
     val lang = NexusTheme.language
     val context = LocalContext.current
     val feedback = remember(context) { SynestheticFeedbackController(context) }
@@ -311,7 +312,7 @@ fun BrainLaboratoryScreen(
         BrainStageMode.COUNTDOWN -> ArenaCountdownOverlay(
             exerciseTitle = spec.name.resolve(lang),
             quickRule = brainQuickRule(state.selectedExercise).resolve(lang),
-            accentColor = NexusPalette.BrainRoyalViolet,
+            accentColor = colors.accentForLab(LaboratoryId.BRAIN),
             onFinished = viewModel::enterActiveArenaAfterCountdown,
             onCancel = viewModel::returnToOverview
         )
@@ -358,7 +359,7 @@ private fun BrainOverviewContent(
     LaboratoryProtocolDeck(
         laboratoryId = LaboratoryId.BRAIN,
         difficultyByExerciseId = diffMap,
-        totalLabSessions = state.recentSessions.size,
+        totalLabSessions = state.totalSessionCount,
         meanAccuracyRatio = meanAcc,
         primaryAggregateValue = if (meanRt > 0.0) NexusFormat.ms(meanRt, lang) else "—",
         primaryAggregateLabel = BilingualText("میانه واکنش", "Median RT").resolve(lang),
@@ -401,7 +402,7 @@ private fun BrainExecutiveArena(
     if (trials.isEmpty()) return
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.BrainRoyalViolet
+    val accent = colors.accentForLab(LaboratoryId.BRAIN)
     val spec = HadafScientificCatalog.protocolFor(exerciseId)
 
     val startedWallMs = remember(trials) { System.currentTimeMillis() }
@@ -411,15 +412,14 @@ private fun BrainExecutiveArena(
     var index by remember(trials) { mutableIntStateOf(0) }
     var streak by remember(trials) { mutableIntStateOf(0) }
     var lastFeedback by remember(trials) { mutableStateOf<Boolean?>(null) }
+    var lastRationaleNote by remember(trials) { mutableStateOf<String?>(null) }
     var onsetNs by remember(trials) { mutableLongStateOf(0L) }
 
-    // Sequence Span states
     var spanRevealFinished by remember(trials) { mutableStateOf(false) }
     var spanCurrentToken by remember(trials) { mutableStateOf("") }
     var spanRevealIdx by remember(trials) { mutableIntStateOf(0) }
     val spanUserBuffer = remember(trials) { mutableStateListOf<String>() }
 
-    // Dual N-Back streaming states
     var nBackPickedSpatial by remember(trials) { mutableStateOf(false) }
     var nBackPickedSymbol by remember(trials) { mutableStateOf(false) }
     var nBackTimerFraction by remember(trials) { mutableFloatStateOf(1f) }
@@ -434,12 +434,14 @@ private fun BrainExecutiveArena(
         isCorrect: Boolean,
         conditionTag: String,
         setSize: Int = 4,
-        recordFeedback: Boolean = true
+        recordFeedback: Boolean = true,
+        rationaleText: String? = null
     ) {
         if (onsetNs == 0L) return
         val capturedOnset = onsetNs
         onsetNs = 0L
         if (recordFeedback) {
+            lastRationaleNote = rationaleText
             if (isCorrect) {
                 streak++
                 lastFeedback = true
@@ -500,7 +502,6 @@ private fun BrainExecutiveArena(
             onsetNs = frameNs
         }
 
-        // Auto-streaming timer for Dual N-Back!
         if (currentTrial is BrainTrialSpec.DualNBackStep) {
             val isEncodingOnly = index < currentTrial.nLevel
             val stepMs = if (isEncodingOnly) 1_750L else currentTrial.presentationDurationMs.coerceIn(2_200L, 3_200L)
@@ -539,7 +540,6 @@ private fun BrainExecutiveArena(
             }
         }
 
-        // Auto-withhold timer for No-Go Stop trials
         if (currentTrial is BrainTrialSpec.InhibitoryFlankerTrial && currentTrial.isNoGoStopTrial) {
             delay(1_450L)
             if (onsetNs > 0L) {
@@ -565,7 +565,7 @@ private fun BrainExecutiveArena(
             ArenaPrecisionHeader(
                 labTitle = LaboratoryId.BRAIN.title.resolve(lang),
                 exerciseName = spec.name.resolve(lang),
-                progressLabel = "${index + 1} / ${trials.size}",
+                progressLabel = "${NexusFormat.int(index + 1, lang)} / ${NexusFormat.int(trials.size, lang)}",
                 accentColor = accent,
                 onAbort = onAbort,
                 progressFraction = (index + 1).toFloat() / trials.size.toFloat()
@@ -574,36 +574,47 @@ private fun BrainExecutiveArena(
                 lastWasCorrect = lastFeedback,
                 streakCount = streak
             )
+            if (!lastRationaleNote.isNullOrBlank() && lastFeedback == false) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceElevated)
+                        .border(1.dp, colors.errorCrimson.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                ) {
+                    Text(
+                        text = lastRationaleNote.orEmpty(),
+                        style = NexusTheme.typography.captionLabel,
+                        color = colors.inkSecondary
+                    )
+                }
+            }
         }
 
         when (val t = currentTrial) {
             is BrainTrialSpec.DualNBackStep -> {
                 val isEncoding = index < t.nLevel
+                val spatialAccent = colors.accentForLab(LaboratoryId.VISION)
+                val symbolAccent = colors.accentForLab(LaboratoryId.READ)
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     NexusSpecularCard(accentBorderOverride = accent) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (isEncoding) {
-                                    BilingualText(
-                                        "به خاطر بسپار (مقایسه با ${NexusFormat.int(t.nLevel, lang)} گام قبل)",
-                                        "Memorize (${t.nLevel}-Back)"
-                                    ).resolve(lang)
-                                } else {
-                                    BilingualText(
-                                        "آیا با ${NexusFormat.int(t.nLevel, lang)} گام قبل یکی است؟",
-                                        "Matches ${t.nLevel} steps ago?"
-                                    ).resolve(lang)
-                                },
-                                style = NexusTheme.typography.titleMedium,
-                                color = colors.inkPrimary
-                            )
-                        }
+                        Text(
+                            text = if (isEncoding) {
+                                BilingualText(
+                                    "به خاطر بسپار (مقایسه با ${NexusFormat.int(t.nLevel, lang)} گام قبل)",
+                                    "Memorize (${t.nLevel}-Back)"
+                                ).resolve(lang)
+                            } else {
+                                BilingualText(
+                                    "آیا با ${NexusFormat.int(t.nLevel, lang)} گام قبل یکی است؟",
+                                    "Matches ${t.nLevel} steps ago?"
+                                ).resolve(lang)
+                            },
+                            style = NexusTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
                         Spacer(modifier = Modifier.height(8.dp))
-                        // Step timer bar
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -621,7 +632,6 @@ private fun BrainExecutiveArena(
                         }
                         Spacer(modifier = Modifier.height(14.dp))
 
-                        // 3x3 Spatial Grid with LARGE symbol drawn directly inside the active glowing cell!
                         SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 for (r in 0 until 3) {
@@ -638,11 +648,11 @@ private fun BrainExecutiveArena(
                                                     .height(74.dp)
                                                     .clip(RoundedCornerShape(14.dp))
                                                     .background(
-                                                        if (active) accent.copy(alpha = 0.28f) else colors.surfaceRecessed
+                                                        if (active) accent.copy(alpha = 0.24f) else colors.surfaceRecessed
                                                     )
                                                     .border(
-                                                        width = if (active) 2.5.dp else 1.dp,
-                                                        color = if (active) accent else colors.inkMuted.copy(alpha = 0.25f),
+                                                        width = if (active) 2.2.dp else 1.dp,
+                                                        color = if (active) accent else colors.metallicBorder,
                                                         shape = RoundedCornerShape(14.dp)
                                                     ),
                                                 contentAlignment = Alignment.Center
@@ -668,12 +678,10 @@ private fun BrainExecutiveArena(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             NexusActionButton(
-                                text = BilingualText(
-                                    if (nBackPickedSpatial) "✓ مکان یکسان" else "📍 مکان یکسان",
-                                    if (nBackPickedSpatial) "✓ Position Match" else "📍 Position Match"
-                                ).resolve(lang),
+                                text = BilingualText("مکان یکسان", "Position Match").resolve(lang),
+                                leadingGlyph = if (nBackPickedSpatial) NexusGlyph.CHECK else NexusGlyph.TARGET_CROSSHAIR,
                                 outlined = !nBackPickedSpatial,
-                                accentColor = NexusPalette.CryoIceBlue,
+                                accentColor = spatialAccent,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
                                     if (nBackFirstTapNs == null) nBackFirstTapNs = SystemClock.elapsedRealtimeNanos()
@@ -681,12 +689,10 @@ private fun BrainExecutiveArena(
                                 }
                             )
                             NexusActionButton(
-                                text = BilingualText(
-                                    if (nBackPickedSymbol) "✓ نماد یکسان" else "✦ نماد یکسان",
-                                    if (nBackPickedSymbol) "✓ Symbol Match" else "✦ Symbol Match"
-                                ).resolve(lang),
+                                text = BilingualText("نماد یکسان", "Symbol Match").resolve(lang),
+                                leadingGlyph = if (nBackPickedSymbol) NexusGlyph.CHECK else NexusGlyph.SYMBOL_SPARK,
                                 outlined = !nBackPickedSymbol,
-                                accentColor = NexusPalette.AmberReadGold,
+                                accentColor = symbolAccent,
                                 modifier = Modifier.weight(1f),
                                 onClick = {
                                     if (nBackFirstTapNs == null) nBackFirstTapNs = SystemClock.elapsedRealtimeNanos()
@@ -701,12 +707,21 @@ private fun BrainExecutiveArena(
             }
 
             is BrainTrialSpec.StroopColorTrial -> {
-                val paletteColors = listOf(
-                    NexusPalette.StroopRed,
-                    NexusPalette.StroopBlue,
-                    NexusPalette.StroopGreen,
-                    NexusPalette.StroopYellow
-                )
+                val paletteColors = if (colors.isDark) {
+                    listOf(
+                        NexusPalette.StroopRed,
+                        NexusPalette.StroopBlue,
+                        NexusPalette.StroopGreen,
+                        NexusPalette.StroopYellow
+                    )
+                } else {
+                    listOf(
+                        Color(0xFFC22B3B),
+                        Color(0xFF1E5CB8),
+                        Color(0xFF1A7A4C),
+                        Color(0xFFB57B00)
+                    )
+                }
                 val colorNames = listOf(
                     BilingualText("قرمز", "Red"),
                     BilingualText("آبی", "Blue"),
@@ -795,7 +810,6 @@ private fun BrainExecutiveArena(
                     }
                 }
 
-                // Physical LTR so Left is ALWAYS on physical left!
                 SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         NexusActionButton(
@@ -833,12 +847,17 @@ private fun BrainExecutiveArena(
             }
 
             is BrainTrialSpec.TaskSwitchingTrial -> {
-                val ruleAccent = if (t.activeRule.name == "PARITY") NexusPalette.CryoIceBlue else NexusPalette.AmberReadGold
+                val ruleAccent = if (t.activeRule.name == "PARITY") {
+                    colors.accentForLab(LaboratoryId.VISION)
+                } else {
+                    colors.accentForLab(LaboratoryId.READ)
+                }
                 NexusSpecularCard(accentBorderOverride = ruleAccent) {
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(ruleAccent.copy(alpha = 0.18f))
+                            .background(ruleAccent.copy(alpha = 0.16f))
+                            .border(1.dp, ruleAccent.copy(alpha = 0.5f), CircleShape)
                             .padding(horizontal = 14.dp, vertical = 6.dp)
                     ) {
                         Text(
@@ -876,6 +895,7 @@ private fun BrainExecutiveArena(
                         )
                         NexusActionButton(
                             text = t.activeRule.rightButton.resolve(lang),
+                            outlined = true,
                             accentColor = ruleAccent,
                             modifier = Modifier.weight(1f),
                             onClick = {
@@ -906,18 +926,24 @@ private fun BrainExecutiveArena(
                                 BilingualText("به همان ترتیب وارد کن", "Enter in SAME order").resolve(lang)
                             },
                             style = NexusTheme.typography.titleMedium,
-                            color = if (t.reverseRequired && spanRevealFinished) NexusPalette.AmberReadGold else colors.inkPrimary
+                            color = if (t.reverseRequired && spanRevealFinished) colors.prestigeGold else colors.inkPrimary,
+                            modifier = Modifier.weight(1f)
                         )
                         if (spanRevealFinished && spanUserBuffer.isNotEmpty()) {
-                            Box(
+                            Row(
                                 modifier = Modifier
+                                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                     .clip(CircleShape)
                                     .background(colors.surfaceRecessed)
-                                    .clickable { spanUserBuffer.removeAt(spanUserBuffer.lastIndex) }
-                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    .border(1.dp, colors.prestigeGold.copy(alpha = 0.45f), CircleShape)
+                                    .clickable(role = Role.Button) { spanUserBuffer.removeAt(spanUserBuffer.lastIndex) }
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                NexusVectorIcon(NexusGlyph.UNDO, tint = colors.prestigeGold, modifier = Modifier.size(15.dp))
                                 Text(
-                                    text = BilingualText("⌫ پاک‌کردن", "⌫ Undo").resolve(lang),
+                                    text = BilingualText("اصلاح", "Undo").resolve(lang),
                                     style = NexusTheme.typography.captionLabel,
                                     color = colors.prestigeGold
                                 )
@@ -1003,6 +1029,12 @@ private fun BrainExecutiveArena(
             is BrainTrialSpec.DeductiveSyllogismTrial -> {
                 NexusSpecularCard(accentBorderOverride = accent) {
                     Text(
+                        text = BilingualText("مقدمات منطقی:", "Premises:").resolve(lang),
+                        style = NexusTheme.typography.captionLabel,
+                        color = colors.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
                         text = t.premises.resolve(lang),
                         style = NexusTheme.typography.bodyReading,
                         color = colors.inkPrimary
@@ -1013,28 +1045,49 @@ private fun BrainExecutiveArena(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .background(colors.surfaceRecessed)
+                            .border(1.dp, colors.prestigeGold.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
                             .padding(12.dp)
                     ) {
                         Text(
                             text = t.candidateConclusion.resolve(lang),
                             style = NexusTheme.typography.titleMedium,
-                            color = NexusPalette.AmberReadGold
+                            color = colors.prestigeGold
                         )
                     }
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NexusActionButton(
-                        text = BilingualText("✓ نتیجه‌گیری معتبر", "✓ Valid").resolve(lang),
-                        accentColor = NexusPalette.LaserMint,
+                        text = BilingualText("استنتاج معتبر", "Valid Deduction").resolve(lang),
+                        leadingGlyph = NexusGlyph.CHECK,
+                        accentColor = colors.verifiedMint,
                         modifier = Modifier.weight(1f),
-                        onClick = { commitObservationAndAdvance(SystemClock.elapsedRealtimeNanos(), t.isValidConclusion, true, t.isValidConclusion, "SYLLOGISM") }
+                        onClick = {
+                            commitObservationAndAdvance(
+                                responseNs = SystemClock.elapsedRealtimeNanos(),
+                                isSignal = t.isValidConclusion,
+                                respondedSignal = true,
+                                isCorrect = t.isValidConclusion,
+                                conditionTag = "SYLLOGISM",
+                                rationaleText = t.rationale.resolve(lang)
+                            )
+                        }
                     )
                     NexusActionButton(
-                        text = BilingualText("✕ نامعتبر / مغالطه", "✕ Invalid").resolve(lang),
+                        text = BilingualText("نامعتبر", "Invalid").resolve(lang),
+                        leadingGlyph = NexusGlyph.CLOSE,
                         outlined = true,
                         accentColor = colors.errorCrimson,
                         modifier = Modifier.weight(1f),
-                        onClick = { commitObservationAndAdvance(SystemClock.elapsedRealtimeNanos(), t.isValidConclusion, false, !t.isValidConclusion, "SYLLOGISM") }
+                        onClick = {
+                            commitObservationAndAdvance(
+                                responseNs = SystemClock.elapsedRealtimeNanos(),
+                                isSignal = t.isValidConclusion,
+                                respondedSignal = false,
+                                isCorrect = !t.isValidConclusion,
+                                conditionTag = "SYLLOGISM",
+                                rationaleText = t.rationale.resolve(lang)
+                            )
+                        }
                     )
                 }
             }
@@ -1047,7 +1100,6 @@ private fun BrainExecutiveArena(
                         color = colors.inkSecondary
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    // Strictly LTR so arrows and question mark NEVER reverse in Persian BiDi!
                     SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
                         Box(
                             modifier = Modifier
@@ -1097,7 +1149,6 @@ private fun BrainExecutiveArena(
                         color = colors.inkSecondary
                     )
                     Spacer(modifier = Modifier.height(16.dp))
-                    // Strictly LTR so math parentheses ((a + b) x c) - d NEVER scramble in Persian BiDi!
                     SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
                         Box(
                             modifier = Modifier
@@ -1169,13 +1220,14 @@ private fun BrainExecutiveArena(
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NexusActionButton(
-                        text = BilingualText("✓ هدف است!", "✓ Target!").resolve(lang),
-                        accentColor = NexusPalette.LaserMint,
+                        text = BilingualText("هدف است", "Target").resolve(lang),
+                        leadingGlyph = NexusGlyph.CHECK,
+                        accentColor = colors.verifiedMint,
                         modifier = Modifier.weight(1f),
                         onClick = { commitObservationAndAdvance(SystemClock.elapsedRealtimeNanos(), t.isCriticalTarget, true, t.isCriticalTarget, "VIGILANCE") }
                     )
                     NexusActionButton(
-                        text = BilingualText("رد شدن", "Skip / Non-Target").resolve(lang),
+                        text = BilingualText("رد شدن", "Non-Target").resolve(lang),
                         outlined = true,
                         accentColor = colors.inkSecondary,
                         modifier = Modifier.weight(1f),
@@ -1196,7 +1248,7 @@ private fun BrainTelemetryReport(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.BrainRoyalViolet
+    val accent = colors.accentForLab(LaboratoryId.BRAIN)
     val summary = state.lastOutcome?.psychometricSummary
 
     Column(
@@ -1225,7 +1277,7 @@ private fun BrainTelemetryReport(
                     BrainStatColumn(
                         label = BilingualText("دقت کل", "Accuracy").resolve(lang),
                         value = NexusFormat.percent(summary.accuracy, lang),
-                        tint = NexusPalette.LaserMint
+                        tint = colors.verifiedMint
                     )
                     BrainStatColumn(
                         label = BilingualText("سرعت واکنش", "Median Speed").resolve(lang),
@@ -1274,6 +1326,7 @@ private fun BrainTelemetryReport(
             )
             NexusActionButton(
                 text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
+                leadingGlyph = NexusGlyph.CHECK,
                 accentColor = accent,
                 modifier = Modifier.weight(1f),
                 onClick = onDone

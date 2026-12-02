@@ -201,7 +201,8 @@ fun LaboratoryProtocolDeck(
                     }
                     Spacer(modifier = Modifier.width(8.dp))
                     PrecisionButton(
-                        text = BilingualText("شروع ◀", "Run ▶").resolve(lang),
+                        text = BilingualText("شروع", "Run").resolve(lang),
+                        leadingGlyph = NexusGlyph.PLAY,
                         accentColor = accent,
                         onClick = { onQuickStartProtocol(exId) }
                     )
@@ -385,7 +386,11 @@ fun LaboratoryBriefingDeck(
                         )
                     }
                 }
-                Text(if (showScience) "▴" else "▾", style = NexusTheme.typography.titleLarge, color = accent)
+                NexusVectorIcon(
+                    glyph = if (showScience) NexusGlyph.CLOSE else NexusGlyph.CHEVRON_FORWARD,
+                    tint = accent,
+                    modifier = Modifier.size(18.dp)
+                )
             }
             AnimatedVisibility(visible = showScience) {
                 Column(
@@ -419,7 +424,8 @@ fun LaboratoryBriefingDeck(
                 onClick = onStartPractice
             )
             PrecisionButton(
-                text = BilingualText("شروع جلسه کالیبره ◀", "Start Calibrated Run ▶").resolve(lang),
+                text = BilingualText("شروع جلسه کالیبره", "Start Calibrated Run").resolve(lang),
+                leadingGlyph = NexusGlyph.PLAY,
                 accentColor = accent,
                 modifier = Modifier.weight(1.35f),
                 onClick = onStartFullSession

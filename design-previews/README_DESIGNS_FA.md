@@ -1,37 +1,36 @@
-# راهنمای تصاویر طراحی رابط کاربری و معماری سورس کد هدف (HADAF v2.0.0)
+# راهنمای تصاویر طراحی پرچمدار و معماری سورس کد هدف (HADAF v5.0.0 — NEXUS CORE)
 
-این پوشه شامل تصاویر طراحی با کیفیت بالا (`1080×2280` و نمای کلی پانورامای `2640×1680`) از تمامی بخش‌ها و آزمایشگاه‌های اپلیکیشن **هدف (HADAF v2.0.0)** است:
+این پوشه شامل ۹ رندر سوپرسامپل ۲ برابری (`2x SSAA`) با کیفیت بالا (`900×1860` و نمای کلی پانورامای `2400×1500`) از هر دو پوسته **ابسیدین تیره (Obsidian Dark)** و **عاج تحریری گرم (Warm Editorial Ivory)** در نسخه **HADAF v5.0.0** است:
 
-| فایل تصویر | بخش و توضیح طراحی |
+| فایل تصویر | بخش و مشخصات کالیبراسیون نسخه ۵.۰ |
 |---|---|
-| `00_HADAF_v2_Full_Design_Overview.png` | نمای کلی پانورامای ۶ صفحه اصلی و بخش‌های چهارگانه |
-| `01_Home_Hub_FA.png` | صفحه خانه، کارت آمادگی ذهنی روزانه، بخش‌های چهارگانه و برنامه پیشنهادی |
-| `02_Vision_Lab_UFOV_DirectTouch.png` | بخش بینایی و توجه: تمرین گسترش میدان دید پیرامونی (UFOV) با لمس مستقیم |
-| `03_Vision_MOT_Tracking.png` | بخش بینایی و توجه: ردیابی چندگانه اشیاء متحرک (MOT) با فیزیک برخورد زنده |
-| `04_Type_Lab_Persian_Sprint.png` | بخش تایپ هوشمند: تایپ زمان‌دار فارسی، نیم‌فاصله هوشمند و نقشه گرمایی کلیدها |
-| `05_Read_Lab_RSVP_SpeedReader.png` | بخش تندخوانی و درک: نمایش تک‌واژه‌ای (RSVP) با چسبندگی صحیح حروف فارسی و آزمون درک مطلب |
-| `06_Brain_Lab_DualNBack_and_Stroop.png` | بخش تمرکز و حافظه: جریان خودکار Dual 2-Back و آزمون رنگ استروپ ۴ رنگ |
-| `07_Analytics_Progress_Center.png` | بخش آمار و پیشرفت: نمودار راداری ۴ مهارت، روند زمانی امتیازها و تاریخچه تمرین‌ها |
-| `08_Plan_and_Offline_Settings.png` | بخش برنامه ۷ روزه و تنظیمات آفلاین (پشتیبان‌گیری رمزنگاری‌شده AES-256-GCM) |
+| `00_HADAF_v2_Full_Design_Overview.png` | پانورامای کامل ۸ صفحه اصلی هدف v5.0.0 با کنتراست تأییدشده WCAG 2.2 AA/AAA |
+| `01_Home_Hub_FA.png` | مرکز فرماندهی نکسوس (ابسیدین): شاخص آمادگی کالیبره، باتری ۴ مرحله‌ای، بنتوی ۴ آزمایشگاه و رادار شناختی |
+| `02_Vision_Lab_UFOV_DirectTouch.png` | آزمایشگاه بینایی (عاج تحریری گرم): میدان دید مفید پیرامونی ۸ قطاعی (UFOV) با کنتراست ۱۵.۶:۱ |
+| `03_Vision_MOT_Tracking.png` | تعقیب چندهدف هم‌زمان ۶۰ هرتز (Pylyshyn MOT) در قرنطینه کرونومتریک VSYNC + پشتیبانی کاهش حرکت |
+| `04_Type_Lab_Persian_Sprint.png` | آزمایشگاه تایپ فارسی، کلید نیم‌فاصله استاندارد و نقشه حرارتی واقعی دقت و تأخیر کلیدها (IKI ms) |
+| `05_Read_Lab_RSVP_SpeedReader.png` | تندخوانی کانونی ORP RSVP، کارت‌های ۴گزینه‌ای چندخطی تصادفی و گاردریل ضدسرخوانی ERR |
+| `06_Brain_Lab_DualNBack_and_Stroop.png` | آزمایشگاه ذهن: ماتریس Dual 3-Back، استدلال قیاسی بدون اسپویلر و بازداری پاسخ Flanker No-Go |
+| `07_Analytics_Progress_Center.png` | هوش تحلیلی، نمودار روند تعاملی QUEST+، ماتریس پیوستگی ۲۸ روزه و دسترس‌پذیری صفحه‌خوان |
+| `08_Plan_and_Offline_Settings.png` | برنامه‌ریز تطبیقی ۷ روزه، اسلایدرهای دوجهته RTL و گاوصندوق رمزنگاری آفلاین AES-256-GCM |
 
 ---
 
-## ساختار ماژول‌های کد سورس (۱۶ ماژول Gradle)
+## ساختار ۱۶ ماژول Gradle در نسخه v5.0.0
 
-- `app/` — نقطه ورود برنامه، ناوبری ۴ تب، صفحه خوش‌آمدگویی (`SleekWelcomeScreen`) و تزریق وابستگی Hilt
-- `core/designsystem/` — سیستم طراحی `NexusTheme`، فونت‌های آفلاین وزیرمتن (`vazirmatn_wght.ttf`)، کامپوننت‌های مشترک، نمودارها و کانتینر قفل فضایی `SpatialLtrContainer`
+- `app/` — نقطه ورود برنامه (`versionCode = 50000`, `versionName = "5.0.0"`)، ناوبری ۴ تب، پذیرش دسترس‌پذیر و Hilt
+- `core/designsystem/` — سیستم طراحی کالیبره `NexusTheme` نسخه ۵، محاسبه خودکار کنتراست `NexusColorMath.optimalOnColor`، ۲۰ آیکون برداری `NexusVectorIcon`، کارت ۴گزینه‌ای `PsychometricQuestionOptionCard` و اسلایدر دوطرفه RTL
 - `core/chronometry/` — موتور زمان‌سنجی یکنواخت نانوثانیه‌ای (`ChronometricEngine`)
-- `core/database/` — پایگاه داده آفلاین Room نسخه ۲ (`۱۹` جدول + اسکیمای کامل در `schemas/` + پشتیبان‌گیری تراکنشی `TransactionalBackupManager`)
+- `core/database/` — پایگاه داده آفلاین Room نسخه ۲ (`۱۹` جدول + پشتیبان‌گیری تراکنشی `TransactionalBackupManager`)
 - `core/security/` — موتور رمزنگاری آفلاین `AES-256-GCM` با مشتق‌سازی کلید `PBKDF2-HMAC-SHA256`
-- `domain/psychometrics/` — کاتالوگ ۳۱ تمرین دوزبانه (`HadafScientificCatalog`)، موتورهای سایکوفیزیک (`QUEST+`، `d'`، `EZ-Diffusion`)، ژنراتورهای تمرین، تندخوانی و تحلیلگر تایپ فارسی به همراه تست‌های واحد
-- `feature/home/` — صفحه خانه و شروع سریع تمرین روزانه (`HomeNexusHubScreen`)
-- `feature/vision/` — آزمایشگاه بینایی و توجه (`۷` بازی تعاملی شامل UFOV لمسی و MOT)
-- `feature/type/` — آزمایشگاه تایپ هوشمند فارسی و انگلیسی (`۹` بازی تعاملی با کیبورد خودکار و نقشه گرمایی کلیدها)
-- `feature/read/` — آزمایشگاه تندخوانی و درک مطلب (`۷` بازی تعاملی با RSVP و آزمون درک مطلب)
-- `feature/brain/` — آزمایشگاه تمرکز، حافظه کاری و استدلال (`۸` بازی تعاملی شامل Dual N-Back خودکار و استروپ ۴ رنگ)
-- `feature/analytics/` — داشبورد نمودارهای پیشرفت و تاریخچه (`PerformanceCenterScreen`)
-- `feature/assessment/` — آزمون تعیین سطح اولیه ۴ دقیقه‌ای (`StandardizedAssessmentScreen`)
-- `feature/library/` — کتابخانه متون فارسی و انگلیسی آفلاین و برنامه ۷ روزه (`ScientificLibraryAndPlannerScreen`)
-- `feature/settings/` — تنظیمات زبان، تم (تاریک، روشن، AMOLED) و پشتیبان‌گیری آفلاین (`DataSovereigntySettingsScreen`)
+- `domain/psychometrics/` — کاتالوگ ۳۱ پروتکل دوزبانه، بانک پرسش‌های درک مطلب متوازن و جایگشت‌پذیر، ۱۶ قیاس منطقی بدون اسپویلر همراه با تشریح صوری، و موتورهای سایکوفیزیک (`QUEST+`، `d'`، `EZ-Diffusion`)
+- `feature/home/` — مرکز فرماندهی نکسوس (`HomeNexusHubScreen`)
+- `feature/vision/` — آزمایشگاه بینایی (`۷` پروتکل تعاملی با دکمه اصلاح Undo استاندارد ۴۸dp)
+- `feature/type/` — آزمایشگاه تایپ (`۹` پروتکل با تله‌متری واقعی دقت هر کلید و میانگین IKI ms)
+- `feature/read/` — آزمایشگاه تندخوانی (`۷` پروتکل با آزمون ۴گزینه‌ای تصادفی، نمایش تشریح پاسخ و گاردریل ERR)
+- `feature/brain/` — آزمایشگاه ذهن (`۸` پروتکل شامل استروپ سازگار با پوسته، سوئیچ قاعده و قیاس بدون اسپویلر)
+- `feature/analytics/` — داشبورد تحلیلی و ماتریس ۲۸ روزه (`PerformanceCenterScreen`)
+- `feature/assessment/` — باتری ارزیابی استاندارد ۴ مرحله‌ای واقعی (`StandardizedAssessmentScreen`)
+- `feature/library/` — برنامه‌ریز تطبیقی ۷ روزه و تک‌نگاری‌های علمی (`ScientificLibraryAndPlannerScreen`)
+- `feature/settings/` — تنظیمات پوسته، دسترس‌پذیری و گاوصندوق رمزنگاری‌شده (`DataSovereigntySettingsScreen`)
 - `benchmark/` — بنچمارک Macrobenchmark زمان راه‌اندازی و نرخ فریم
-- `docs/` — ۱۸ سند فنی معماری، دیتابیس، امنیت و سایکوفیزیک

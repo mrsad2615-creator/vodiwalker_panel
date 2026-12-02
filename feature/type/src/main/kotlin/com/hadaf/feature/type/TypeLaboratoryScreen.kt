@@ -1,7 +1,6 @@
 package com.hadaf.feature.type
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +41,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -54,20 +51,18 @@ import com.hadaf.core.database.entity.ExerciseDefinition
 import com.hadaf.core.database.repository.CommittedSessionOutcome
 import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
-import com.hadaf.core.designsystem.components.EvidenceBadgeChip
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
 import com.hadaf.core.designsystem.components.KeystrokeHeatmapPanel
-import com.hadaf.core.designsystem.components.LabTopAppBar
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
+import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.components.QuickDifficultySelector
 import com.hadaf.core.designsystem.components.RecentLabRunUi
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
+import com.hadaf.core.designsystem.theme.NexusColorMath
 import com.hadaf.core.designsystem.theme.NexusFormat
-import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
@@ -102,6 +97,7 @@ enum class TypeStageMode {
 data class TypeLabUiState(
     val stage: TypeStageMode = TypeStageMode.OVERVIEW,
     val exercises: List<ExerciseDefinition> = emptyList(),
+    val totalSessionCount: Int = 0,
     val recentSessions: List<SessionWithTelemetryRelation> = emptyList(),
     val selectedExercise: ExerciseId = ExerciseId.TYPE_CHRONOMETRIC_SPRINT,
     val activeDifficulty: Int = 2,
@@ -128,6 +124,7 @@ class TypeLaboratoryViewModel @Inject constructor(
     ) { local, dbExercises, history, pref ->
         local.copy(
             exercises = dbExercises,
+            totalSessionCount = history.size,
             recentSessions = history.take(10),
             customCorpusText = pref?.customTypingCorpus.orEmpty()
         )
@@ -175,7 +172,7 @@ class TypeLaboratoryViewModel @Inject constructor(
     private fun launchDrill(exerciseId: ExerciseId, difficulty: Int, language: AppLanguage, isPractice: Boolean) {
         val current = uiState.value
         val domain = if (isPractice) StimulusSeedDomain.PRACTICE else StimulusSeedDomain.ADAPTIVE_TRAINING
-        val ordinal = current.recentSessions.size + 1
+        val ordinal = current.totalSessionCount + 1
         val seed = LaboratoryTrialGenerators.deriveDeterministicSeed(exerciseId, difficulty, ordinal, domain)
         val drill = LaboratoryTrialGenerators.generateTypingDrill(
             exerciseId = exerciseId,
@@ -269,7 +266,7 @@ private fun typeQuickRule(exerciseId: ExerciseId): BilingualText = when (exercis
         "Targeted drill focusing on your slowest two-letter transitions."
     )
     ExerciseId.TYPE_METRONOMIC_RHYTHM -> BilingualText(
-        "هماهنگ با نبض سبز بالای صفحه، با ریتم یکنواخت و بدون شتاب‌زدگی تایپ کن.",
+        "هماهنگ با نبض روشن بالای صفحه، با ریتم یکنواخت و بدون شتاب‌زدگی تایپ کن.",
         "Keep a steady typing cadence aligned with the rhythmic pulse indicator."
     )
     ExerciseId.TYPE_BLIND_MASKED -> BilingualText(
@@ -281,7 +278,7 @@ private fun typeQuickRule(exerciseId: ExerciseId): BilingualText = when (exercis
         "Type high-frequency core words in smooth bursts."
     )
     ExerciseId.TYPE_SYNTACTIC_ORTHOGRAPHY -> BilingualText(
-        "تمرین تایپ استاندارد فارسی با رعایت دقیق «نیم‌فاصله» (دکمه نیم‌فاصله بالای کیبورد است).",
+        "تمرین تایپ استاندارد فارسی با رعایت دقیق «نیم‌فاصله» (کلید نیم‌فاصله پایین کادر قرار دارد).",
         "Master proper Persian half-space (ZWNJ) and punctuation placement."
     )
     ExerciseId.TYPE_ERROR_RECOVERY -> BilingualText(
@@ -372,7 +369,7 @@ private fun TypeOverviewContent(
     LaboratoryProtocolDeck(
         laboratoryId = LaboratoryId.TYPE,
         difficultyByExerciseId = diffMap,
-        totalLabSessions = state.recentSessions.size,
+        totalLabSessions = state.totalSessionCount,
         meanAccuracyRatio = meanAcc,
         primaryAggregateValue = if (peakWpm > 0.0) NexusFormat.int(peakWpm.toInt(), lang) else "—",
         primaryAggregateLabel = BilingualText("اوج سرعت (WPM)", "Peak WPM").resolve(lang),
@@ -446,7 +443,7 @@ private fun TypeChronometricArena(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.LaserMint
+    val accent = colors.accentForLab(LaboratoryId.TYPE)
     val spec = HadafScientificCatalog.protocolFor(drill.exerciseId)
     val normTarget = remember(drill.targetText) {
         PersianOrthographyNormalizer.normalizeText(drill.targetText)
@@ -462,7 +459,6 @@ private fun TypeChronometricArena(
     val startedWallMs = remember(drill) { System.currentTimeMillis() }
     val keystrokes = remember(drill) { mutableStateListOf<KeystrokeEventRecord>() }
 
-    // Auto-open the Android keyboard immediately upon entering the arena!
     LaunchedEffect(drill) {
         delay(150L)
         runCatching {
@@ -520,7 +516,6 @@ private fun TypeChronometricArena(
             val pos = normNew.lastIndex
             val expected = normTarget.getOrNull(pos)
 
-            // Smart mobile Persian keyboard assist: when not in strict ZWNJ drill, allow regular Space to satisfy ZWNJ
             if (!drill.requiresZwnjPrecision && expected == PersianOrthographyNormalizer.ZWNJ && addedChar == ' ') {
                 addedChar = PersianOrthographyNormalizer.ZWNJ
                 normNew = normNew.dropLast(1) + PersianOrthographyNormalizer.ZWNJ
@@ -553,7 +548,6 @@ private fun TypeChronometricArena(
         }
     }
 
-    // Live WPM & Accuracy calculation
     val liveDurationMin = if (firstKeyNanos > 0L) {
         ((SystemClock.elapsedRealtimeNanos() - firstKeyNanos).coerceAtLeast(500_000_000L) / 60_000_000_000.0)
     } else {
@@ -563,15 +557,16 @@ private fun TypeChronometricArena(
     val liveWpm = if (liveDurationMin > 0.01) (correctCount / 5.0) / liveDurationMin else 0.0
     val liveAcc = if (typedValue.isEmpty()) 1.0 else correctCount.toDouble() / typedValue.length.toDouble()
     val nextExpectedIsZwnj = normTarget.getOrNull(typedValue.length) == PersianOrthographyNormalizer.ZWNJ
+    val blindMaskColor = colors.accentForLab(LaboratoryId.BRAIN)
 
-    // CRITICAL FIX: Build AnnotatedString on the SINGLE UNBROKEN normTarget string so Persian cursive letters NEVER split!
+    // Single unbroken string preserves 100% of Persian cursive ligatures
     val highlightedTarget = buildAnnotatedString {
         append(normTarget)
         for (i in normTarget.indices) {
             val charColor = when {
                 i > typedValue.length -> colors.inkSecondary
                 i == typedValue.length -> colors.prestigeGold
-                drill.maskedBlindEcho -> NexusPalette.SoftLavender
+                drill.maskedBlindEcho -> blindMaskColor
                 typedValue[i] == normTarget[i] -> accent
                 else -> colors.errorCrimson
             }
@@ -604,12 +599,12 @@ private fun TypeChronometricArena(
             progressFraction = typedValue.length.toFloat() / normTarget.length.coerceAtLeast(1).toFloat()
         )
 
-        // Compact Live Speed & Accuracy Strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(colors.surfaceElevated)
+                .border(1.dp, colors.metallicBorder, RoundedCornerShape(12.dp))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -634,13 +629,12 @@ private fun TypeChronometricArena(
                     Text(
                         text = BilingualText("ریتم", "Beat").resolve(lang),
                         style = NexusTheme.typography.captionLabel,
-                        color = if (metronomeBeatOn) NexusPalette.ObsidianBlack else colors.inkMuted
+                        color = if (metronomeBeatOn) NexusColorMath.optimalOnColor(accent) else colors.inkMuted
                     )
                 }
             }
         }
 
-        // Reference Prompt Card with 100% Intact Persian Cursive Shaping!
         NexusSpecularCard(
             accentBorderOverride = accent,
             onClick = {
@@ -653,7 +647,7 @@ private fun TypeChronometricArena(
                     modifier = Modifier
                         .padding(bottom = 6.dp)
                         .clip(CircleShape)
-                        .background(colors.prestigeGold.copy(alpha = 0.18f))
+                        .background(colors.prestigeGold.copy(alpha = 0.16f))
                         .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
                     Text(
@@ -669,7 +663,6 @@ private fun TypeChronometricArena(
             )
         }
 
-        // Active Input Box
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -714,7 +707,6 @@ private fun TypeChronometricArena(
             )
         }
 
-        // Thumb-Accessible Action Bar right above the soft keyboard
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -729,7 +721,8 @@ private fun TypeChronometricArena(
                 )
             }
             NexusActionButton(
-                text = BilingualText("ثبت و پایان ✓", "Finish ✓").resolve(lang),
+                text = BilingualText("ثبت و پایان", "Finish").resolve(lang),
+                leadingGlyph = NexusGlyph.CHECK,
                 accentColor = accent,
                 enabled = typedValue.isNotEmpty(),
                 modifier = Modifier.weight(1f),
@@ -752,7 +745,7 @@ private fun TypeTelemetryReport(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.LaserMint
+    val accent = colors.accentForLab(LaboratoryId.TYPE)
     val summary = state.lastOutcome?.typingSummary
 
     Column(
@@ -791,7 +784,7 @@ private fun TypeTelemetryReport(
                     TypeStatColumn(
                         label = BilingualText("فاصله کلیدها", "Mean Key Delay").resolve(lang),
                         value = NexusFormat.ms(summary.meanIkiMs, lang),
-                        tint = NexusPalette.CryoIceBlue
+                        tint = colors.accentForLab(LaboratoryId.VISION)
                     )
                 }
 
@@ -821,6 +814,7 @@ private fun TypeTelemetryReport(
             )
             NexusActionButton(
                 text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
+                leadingGlyph = NexusGlyph.CHECK,
                 accentColor = accent,
                 modifier = Modifier.weight(1f),
                 onClick = onDone

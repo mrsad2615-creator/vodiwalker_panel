@@ -15,8 +15,8 @@ android {
         applicationId = "com.hadaf.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 40000
-        versionName = "4.0.0"
+        versionCode = 50000
+        versionName = "5.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

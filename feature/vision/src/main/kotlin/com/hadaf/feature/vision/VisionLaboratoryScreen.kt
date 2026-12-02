@@ -1,7 +1,6 @@
 package com.hadaf.feature.vision
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,11 +38,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -58,20 +60,18 @@ import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
-import com.hadaf.core.designsystem.components.EvidenceBadgeChip
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
-import com.hadaf.core.designsystem.components.LabTopAppBar
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
+import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusRtHistogramChart
 import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.components.QuickDifficultySelector
+import com.hadaf.core.designsystem.components.NexusVectorIcon
 import com.hadaf.core.designsystem.components.RecentLabRunUi
 import com.hadaf.core.designsystem.components.SpatialLtrContainer
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
 import com.hadaf.core.designsystem.theme.NexusFormat
-import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
@@ -110,6 +110,7 @@ enum class VisionStageMode {
 data class VisionLabUiState(
     val stage: VisionStageMode = VisionStageMode.OVERVIEW,
     val exercises: List<ExerciseDefinition> = emptyList(),
+    val totalSessionCount: Int = 0,
     val recentSessions: List<SessionWithTelemetryRelation> = emptyList(),
     val selectedExercise: ExerciseId = ExerciseId.VISION_VISUAL_SEARCH,
     val activeDifficulty: Int = 2,
@@ -134,6 +135,7 @@ class VisionLaboratoryViewModel @Inject constructor(
     ) { local, dbExercises, history ->
         local.copy(
             exercises = dbExercises,
+            totalSessionCount = history.size,
             recentSessions = history.take(10)
         )
     }.stateIn(
@@ -173,7 +175,7 @@ class VisionLaboratoryViewModel @Inject constructor(
 
     private fun prepareTrialsAndCountdown(exerciseId: ExerciseId, difficulty: Int, isPractice: Boolean) {
         val domain = if (isPractice) StimulusSeedDomain.PRACTICE else StimulusSeedDomain.ADAPTIVE_TRAINING
-        val ordinal = uiState.value.recentSessions.size + 1
+        val ordinal = uiState.value.totalSessionCount + 1
         val seed = LaboratoryTrialGenerators.deriveDeterministicSeed(exerciseId, difficulty, ordinal, domain)
         val trials = LaboratoryTrialGenerators.generateVisionTrials(
             exerciseId = exerciseId,
@@ -252,8 +254,8 @@ class VisionLaboratoryViewModel @Inject constructor(
 
 private fun visionQuickRule(exerciseId: ExerciseId): BilingualText = when (exerciseId) {
     ExerciseId.VISION_VISUAL_SEARCH -> BilingualText(
-        "خط آبی مورب (╱) را بین خطوط پیدا کن؛ اگر بود «دارد» و اگر نبود «ندارد» را بزن.",
-        "Spot the 45° Cyan bar (╱) among distractors and tap Present or Absent."
+        "خط مورب هدف (╱) را بین خطوط پیدا کن؛ اگر بود «دارد» و اگر نبود «ندارد» را بزن.",
+        "Spot the 45° target bar (╱) among distractors and tap Present or Absent."
     )
     ExerciseId.VISION_MOT -> BilingualText(
         "گوی‌های طلایی را به خاطر بسپار، در حین حرکت با چشم دنبال کن و در پایان انتخابشان کن.",
@@ -272,8 +274,8 @@ private fun visionQuickRule(exerciseId: ExerciseId): BilingualText = when (exerc
         "Find the pattern rule across rows and columns and choose the missing '?' symbol."
     )
     ExerciseId.VISION_ATTENTION_SWITCHING -> BilingualText(
-        "فریب فلش راهنما را نخور؛ هر سمت که دایره آبی ظاهر شد همان سمت را سریع بزن.",
-        "Tap the actual side where the Cyan circle appears as fast as possible."
+        "فریب فلش راهنما را نخور؛ هر سمت که دایره هدف ظاهر شد همان سمت را سریع بزن.",
+        "Tap the actual side where the target circle appears as fast as possible."
     )
     else -> BilingualText(
         "ترتیب روشن شدن خانه‌ها را به خاطر بسپار و دقیقاً همان مسیر را تکرار کن.",
@@ -287,6 +289,7 @@ fun VisionLaboratoryScreen(
     viewModel: VisionLaboratoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val colors = NexusTheme.colors
     val lang = NexusTheme.language
     val context = LocalContext.current
     val feedback = remember(context) { SynestheticFeedbackController(context) }
@@ -322,7 +325,7 @@ fun VisionLaboratoryScreen(
         VisionStageMode.COUNTDOWN -> ArenaCountdownOverlay(
             exerciseTitle = spec.name.resolve(lang),
             quickRule = visionQuickRule(state.selectedExercise).resolve(lang),
-            accentColor = NexusPalette.CryoIceBlue,
+            accentColor = colors.accentForLab(LaboratoryId.VISION),
             onFinished = viewModel::enterActiveArenaAfterCountdown,
             onCancel = viewModel::returnToOverview
         )
@@ -369,7 +372,7 @@ private fun VisionOverviewContent(
     LaboratoryProtocolDeck(
         laboratoryId = LaboratoryId.VISION,
         difficultyByExerciseId = diffMap,
-        totalLabSessions = state.recentSessions.size,
+        totalLabSessions = state.totalSessionCount,
         meanAccuracyRatio = meanAcc,
         primaryAggregateValue = if (meanRt > 0.0) NexusFormat.ms(meanRt, lang) else "—",
         primaryAggregateLabel = BilingualText("میانه واکنش", "Median RT").resolve(lang),
@@ -411,7 +414,7 @@ private fun VisionChronometricArena(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.CryoIceBlue
+    val accent = colors.accentForLab(LaboratoryId.VISION)
     val spec = HadafScientificCatalog.protocolFor(exerciseId)
 
     val startedWallMs = remember { System.currentTimeMillis() }
@@ -484,7 +487,7 @@ private fun VisionChronometricArena(
         ArenaPrecisionHeader(
             labTitle = LaboratoryId.VISION.title.resolve(lang),
             exerciseName = spec.name.resolve(lang),
-            progressLabel = "${currentIndex + 1} / ${trials.size}",
+            progressLabel = "${NexusFormat.int(currentIndex + 1, lang)} / ${NexusFormat.int(trials.size, lang)}",
             accentColor = accent,
             onAbort = onAbort,
             progressFraction = (currentIndex + 1).toFloat() / trials.size.toFloat()
@@ -599,24 +602,27 @@ private fun VisualSearchTrialView(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = colors.accentForLab(LaboratoryId.VISION)
+    val secondaryStimulus = colors.accentForLab(LaboratoryId.BRAIN)
+
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        // Visual Preview Badge showing the exact angled cyan target bar!
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(colors.surfaceElevated)
+                .border(1.dp, colors.metallicBorder, RoundedCornerShape(12.dp))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Canvas(modifier = Modifier.size(28.dp)) {
+            Canvas(modifier = Modifier.size(28.dp).clearAndSetSemantics {}) {
                 val rad = (45.0 * PI / 180.0).toFloat()
                 val r = size.minDimension * 0.38f
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.5f
                 drawLine(
-                    color = NexusPalette.CryoIceBlue,
+                    color = accent,
                     start = Offset(cx - r * cos(rad), cy - r * sin(rad)),
                     end = Offset(cx + r * cos(rad), cy + r * sin(rad)),
                     strokeWidth = 6f,
@@ -625,14 +631,15 @@ private fun VisualSearchTrialView(
             }
             Text(
                 text = BilingualText(
-                    "آیا این خط آبی مورب در صفحه زیر وجود دارد؟",
-                    "Is this angled Cyan bar present in the field?"
+                    "آیا این خط مورب در صفحه زیر وجود دارد؟",
+                    "Is this angled target bar present in the field?"
                 ).resolve(lang),
                 style = NexusTheme.typography.bodyPrimary,
                 color = colors.inkPrimary
             )
         }
 
+        val canvasDesc = BilingualText("میدان جستجوی دیداری", "Visual search stimulus field").resolve(lang)
         SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
             Canvas(
                 modifier = Modifier
@@ -640,7 +647,8 @@ private fun VisualSearchTrialView(
                     .height(290.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(colors.surfaceRecessed)
-                    .border(1.dp, NexusPalette.CryoIceBlue.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                    .semantics { contentDescription = canvasDesc }
             ) {
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.5f
@@ -654,7 +662,7 @@ private fun VisualSearchTrialView(
                     val halfLen = 20f
                     val dx = halfLen * cos(rad)
                     val dy = halfLen * sin(rad)
-                    val c = if (item.colorVariant == 0) NexusPalette.CryoIceBlue else NexusPalette.ElectricViolet
+                    val c = if (item.colorVariant == 0) accent else secondaryStimulus
                     drawLine(
                         color = c,
                         start = Offset(px - dx, py - dy),
@@ -671,13 +679,15 @@ private fun VisualSearchTrialView(
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             NexusActionButton(
-                text = BilingualText("✓ بله، دارد", "✓ Present").resolve(lang),
-                accentColor = NexusPalette.LaserMint,
+                text = BilingualText("بله، دارد", "Present").resolve(lang),
+                leadingGlyph = NexusGlyph.CHECK,
+                accentColor = colors.verifiedMint,
                 modifier = Modifier.weight(1f),
                 onClick = { onAnswer(true) }
             )
             NexusActionButton(
-                text = BilingualText("✕ خیر، ندارد", "✕ Absent").resolve(lang),
+                text = BilingualText("خیر، ندارد", "Absent").resolve(lang),
+                leadingGlyph = NexusGlyph.CLOSE,
                 outlined = true,
                 accentColor = colors.errorCrimson,
                 modifier = Modifier.weight(1f),
@@ -694,9 +704,11 @@ private fun MotTrialView(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = colors.accentForLab(LaboratoryId.VISION)
+    val cueGold = colors.prestigeGold
     val scope = rememberCoroutineScope()
     var bodies by remember(trial) { mutableStateOf(trial.initialBodies) }
-    var phase by remember(trial) { mutableStateOf("CUE") } // CUE -> TRACK -> SELECT -> REVEAL
+    var phase by remember(trial) { mutableStateOf("CUE") }
     val selected = remember(trial) { mutableStateListOf<Int>() }
 
     LaunchedEffect(trial) {
@@ -737,9 +749,10 @@ private fun MotTrialView(
                 ).resolve(lang)
             },
             style = NexusTheme.typography.titleMedium,
-            color = if (phase == "CUE") NexusPalette.AmberReadGold else colors.inkPrimary
+            color = if (phase == "CUE") cueGold else colors.inkPrimary
         )
 
+        val motDesc = BilingualText("میدان تعقیب چندهدف", "Multiple object tracking arena").resolve(lang)
         SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
             Canvas(
                 modifier = Modifier
@@ -747,7 +760,8 @@ private fun MotTrialView(
                     .height(315.dp)
                     .clip(RoundedCornerShape(18.dp))
                     .background(colors.surfaceRecessed)
-                    .border(1.dp, NexusPalette.CryoIceBlue.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                    .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                    .semantics { contentDescription = motDesc }
                     .pointerInput(phase, bodies) {
                         if (phase == "SELECT") {
                             detectTapGestures { tapOffset ->
@@ -773,12 +787,12 @@ private fun MotTrialView(
                     val rPx = b.radius * minOf(size.width, size.height)
                     val center = Offset(b.x * size.width, b.y * size.height)
                     val fillColor = when {
-                        phase == "CUE" && b.isTarget -> NexusPalette.AmberReadGold
-                        phase == "REVEAL" && b.isTarget && b.id in selected -> NexusPalette.LaserMint
-                        phase == "REVEAL" && b.isTarget -> NexusPalette.AmberReadGold
+                        phase == "CUE" && b.isTarget -> cueGold
+                        phase == "REVEAL" && b.isTarget && b.id in selected -> colors.verifiedMint
+                        phase == "REVEAL" && b.isTarget -> cueGold
                         phase == "REVEAL" && b.id in selected -> colors.errorCrimson
-                        phase == "SELECT" && b.id in selected -> NexusPalette.LaserMint
-                        else -> NexusPalette.CryoIceBlue
+                        phase == "SELECT" && b.id in selected -> colors.verifiedMint
+                        else -> accent
                     }
                     drawCircle(color = fillColor.copy(alpha = 0.24f), radius = rPx * 1.32f, center = center)
                     drawCircle(color = fillColor, radius = rPx, center = center)
@@ -795,6 +809,9 @@ private fun DiscriminationTrialView(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = colors.accentForLab(LaboratoryId.VISION)
+    val gaborDesc = BilingualText("مقایسه زاویه گابور", "Gabor orientation comparison").resolve(lang)
+
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
             text = BilingualText(
@@ -812,7 +829,8 @@ private fun DiscriminationTrialView(
                         .height(235.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(colors.surfaceRecessed)
-                        .border(1.dp, NexusPalette.CryoIceBlue.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                        .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                        .semantics { contentDescription = gaborDesc }
                 ) {
                     fun drawGrating(center: Offset, angleDeg: Float, contrast: Float) {
                         val r = minOf(size.width, size.height) * 0.30f
@@ -827,7 +845,7 @@ private fun DiscriminationTrialView(
                             val ox = center.x + nx * offsetDist
                             val oy = center.y + ny * offsetDist
                             drawLine(
-                                color = NexusPalette.CryoIceBlue.copy(alpha = contrast),
+                                color = accent.copy(alpha = contrast),
                                 start = Offset(ox - lx * r * 0.72f, oy - ly * r * 0.72f),
                                 end = Offset(ox + lx * r * 0.72f, oy + ly * r * 0.72f),
                                 strokeWidth = 5.5f,
@@ -839,18 +857,17 @@ private fun DiscriminationTrialView(
                     drawGrating(Offset(size.width * 0.72f, size.height * 0.5f), trial.probeAngleDeg, trial.contrastLevel)
                 }
 
-                // Strictly physical Left = Counter-Clockwise, physical Right = Clockwise
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     NexusActionButton(
                         text = BilingualText("↺ چرخش به چپ", "↺ Tilt Left").resolve(lang),
                         outlined = true,
-                        accentColor = NexusPalette.CryoIceBlue,
+                        accentColor = accent,
                         modifier = Modifier.weight(1f),
                         onClick = { onSelectTiltClockwise(false) }
                     )
                     NexusActionButton(
                         text = BilingualText("چرخش به راست ↻", "Tilt Right ↻").resolve(lang),
-                        accentColor = NexusPalette.CryoIceBlue,
+                        accentColor = accent,
                         modifier = Modifier.weight(1f),
                         onClick = { onSelectTiltClockwise(true) }
                     )
@@ -860,9 +877,6 @@ private fun DiscriminationTrialView(
     }
 }
 
-/**
- * Direct-Touch Radial UFOV Arena — tap directly on the outer circle where the peripheral flash appeared!
- */
 @Composable
 private fun PeripheralUfovTrialView(
     trial: VisionTrialSpec.PeripheralUfovTrial,
@@ -870,7 +884,9 @@ private fun PeripheralUfovTrialView(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = colors.accentForLab(LaboratoryId.VISION)
     var flashVisible by remember(trial) { mutableStateOf(true) }
+    val ufovDesc = BilingualText("حلقه دید پیرامونی ۸ جهته", "8-sector peripheral UFOV ring").resolve(lang)
 
     LaunchedEffect(trial) {
         flashVisible = true
@@ -881,7 +897,7 @@ private fun PeripheralUfovTrialView(
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(
             text = if (flashVisible) {
-                BilingualText("به نقطه طلایی وسط نگاه کن...", "Keep eyes on the center gold dot...").resolve(lang)
+                BilingualText("به نقطه کانونی وسط نگاه کن...", "Keep eyes on the center focal dot...").resolve(lang)
             } else {
                 BilingualText("روی دایره‌ای که چشمک زد مستقیم ضربه بزن!", "Tap directly on the circle that flashed!").resolve(lang)
             },
@@ -896,7 +912,8 @@ private fun PeripheralUfovTrialView(
                     .height(330.dp)
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surfaceRecessed)
-                    .border(1.dp, NexusPalette.CryoIceBlue.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                    .semantics { contentDescription = ufovDesc }
                     .pointerInput(trial, flashVisible) {
                         if (!flashVisible) {
                             detectTapGestures { tap ->
@@ -927,7 +944,7 @@ private fun PeripheralUfovTrialView(
                 val r = minOf(size.width, size.height) * 0.37f
 
                 drawCircle(colors.inkMuted.copy(alpha = 0.14f), r, Offset(cx, cy), style = Stroke(1.5f))
-                drawCircle(NexusPalette.AmberReadGold, 11f, Offset(cx, cy))
+                drawCircle(colors.prestigeGold, 11f, Offset(cx, cy))
 
                 for (s in 0 until 8) {
                     val a = (s * PI / 4.0 - PI / 2.0).toFloat()
@@ -936,12 +953,12 @@ private fun PeripheralUfovTrialView(
                     val isFlashing = flashVisible && s == trial.radialSector
 
                     if (isFlashing) {
-                        drawCircle(NexusPalette.CryoIceBlue.copy(alpha = 0.32f), 36f, Offset(px, py))
-                        drawCircle(NexusPalette.CryoIceBlue, 22f, Offset(px, py))
+                        drawCircle(accent.copy(alpha = 0.32f), 36f, Offset(px, py))
+                        drawCircle(accent, 22f, Offset(px, py))
                     } else {
                         drawCircle(colors.surfaceElevated, 26f, Offset(px, py))
                         drawCircle(
-                            color = if (!flashVisible) NexusPalette.CryoIceBlue.copy(alpha = 0.65f) else colors.inkMuted.copy(alpha = 0.30f),
+                            color = if (!flashVisible) accent.copy(alpha = 0.65f) else colors.inkMuted.copy(alpha = 0.30f),
                             radius = 26f,
                             center = Offset(px, py),
                             style = Stroke(2.5f)
@@ -960,6 +977,7 @@ private fun PatternMatrixTrialView(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = colors.accentForLab(LaboratoryId.VISION)
     val glyphs = listOf("◈", "▲", "●", "■", "✦", "⬢", "⊕", "⊗")
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -986,10 +1004,10 @@ private fun PatternMatrixTrialView(
                                     .weight(1f)
                                     .height(58.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (cell < 0) NexusPalette.AmberReadGold.copy(alpha = 0.14f) else colors.surfaceElevated)
+                                    .background(if (cell < 0) colors.prestigeGold.copy(alpha = 0.14f) else colors.surfaceElevated)
                                     .border(
                                         1.dp,
-                                        if (cell < 0) NexusPalette.AmberReadGold else NexusPalette.CryoIceBlue.copy(alpha = 0.35f),
+                                        if (cell < 0) colors.prestigeGold else accent.copy(alpha = 0.35f),
                                         RoundedCornerShape(12.dp)
                                     ),
                                 contentAlignment = Alignment.Center
@@ -997,7 +1015,7 @@ private fun PatternMatrixTrialView(
                                 Text(
                                     text = if (cell < 0) "؟" else glyphs[cell % glyphs.size],
                                     style = NexusTheme.typography.titleLarge,
-                                    color = if (cell < 0) NexusPalette.AmberReadGold else NexusPalette.CryoIceBlue
+                                    color = if (cell < 0) colors.prestigeGold else accent
                                 )
                             }
                         }
@@ -1011,7 +1029,7 @@ private fun PatternMatrixTrialView(
                 trial.candidateOptions.forEachIndexed { idx, optVal ->
                     NexusActionButton(
                         text = glyphs[optVal % glyphs.size],
-                        accentColor = NexusPalette.CryoIceBlue,
+                        accentColor = accent,
                         outlined = true,
                         modifier = Modifier.weight(1f),
                         onClick = { onSelectOption(idx) }
@@ -1029,7 +1047,9 @@ private fun AttentionCueingTrialView(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = colors.accentForLab(LaboratoryId.VISION)
     var showTarget by remember(trial) { mutableStateOf(false) }
+    val cueDesc = BilingualText("میدان توجه فضایی چپ و راست", "Spatial attention cueing field").resolve(lang)
 
     LaunchedEffect(trial) {
         showTarget = false
@@ -1040,8 +1060,8 @@ private fun AttentionCueingTrialView(
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
             text = BilingualText(
-                "هر سمت که دایره آبی ظاهر شد، همان سمت را سریع لمس کن!",
-                "Tap the side where the Cyan circle appears!"
+                "هر سمت که دایره هدف ظاهر شد، همان سمت را سریع لمس کن!",
+                "Tap the side where the target circle appears!"
             ).resolve(lang),
             style = NexusTheme.typography.bodyPrimary,
             color = colors.inkPrimary
@@ -1055,7 +1075,8 @@ private fun AttentionCueingTrialView(
                         .height(230.dp)
                         .clip(RoundedCornerShape(18.dp))
                         .background(colors.surfaceRecessed)
-                        .border(1.dp, NexusPalette.CryoIceBlue.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                        .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
+                        .semantics { contentDescription = cueDesc }
                         .pointerInput(trial, showTarget) {
                             if (showTarget) {
                                 detectTapGestures { tap ->
@@ -1076,31 +1097,30 @@ private fun AttentionCueingTrialView(
                         if (trial.isEndogenousCentralCue) {
                             val tipX = if (trial.cuedSideLeft) cx - 32f else cx + 32f
                             val tailX = if (trial.cuedSideLeft) cx + 32f else cx - 32f
-                            drawLine(NexusPalette.AmberReadGold, Offset(tailX, cy), Offset(tipX, cy), 6f, cap = StrokeCap.Round)
-                            drawCircle(NexusPalette.AmberReadGold, 7f, Offset(tipX, cy))
+                            drawLine(colors.prestigeGold, Offset(tailX, cy), Offset(tipX, cy), 6f, cap = StrokeCap.Round)
+                            drawCircle(colors.prestigeGold, 7f, Offset(tipX, cy))
                         } else {
                             val cueX = if (trial.cuedSideLeft) lx else rx
-                            drawCircle(NexusPalette.AmberReadGold, 50f, Offset(cueX, cy), style = Stroke(5f))
+                            drawCircle(colors.prestigeGold, 50f, Offset(cueX, cy), style = Stroke(5f))
                         }
                     } else {
                         val tx = if (trial.targetSideLeft) lx else rx
-                        drawCircle(NexusPalette.CryoIceBlue.copy(alpha = 0.28f), 40f, Offset(tx, cy))
-                        drawCircle(NexusPalette.CryoIceBlue, 28f, Offset(tx, cy))
+                        drawCircle(accent.copy(alpha = 0.28f), 40f, Offset(tx, cy))
+                        drawCircle(accent, 28f, Offset(tx, cy))
                     }
                 }
 
-                // Strictly physical Left on Left, physical Right on Right!
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     NexusActionButton(
                         text = BilingualText("← چپ", "← Left").resolve(lang),
-                        accentColor = NexusPalette.CryoIceBlue,
+                        accentColor = accent,
                         enabled = showTarget,
                         modifier = Modifier.weight(1f),
                         onClick = { onRespondLeft(true) }
                     )
                     NexusActionButton(
                         text = BilingualText("راست →", "Right →").resolve(lang),
-                        accentColor = NexusPalette.CryoIceBlue,
+                        accentColor = accent,
                         enabled = showTarget,
                         modifier = Modifier.weight(1f),
                         onClick = { onRespondLeft(false) }
@@ -1118,6 +1138,7 @@ private fun CorsiSequenceTrialView(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = colors.accentForLab(LaboratoryId.VISION)
     var activeLitBlock by remember(trial) { mutableIntStateOf(-1) }
     var inputEnabled by remember(trial) { mutableStateOf(false) }
     val userTaps = remember(trial) { mutableStateListOf<Int>() }
@@ -1156,19 +1177,24 @@ private fun CorsiSequenceTrialView(
                     ).resolve(lang)
                 },
                 style = NexusTheme.typography.titleMedium,
-                color = if (trial.reverseOrderRequired && inputEnabled) NexusPalette.AmberReadGold else colors.inkPrimary,
+                color = if (trial.reverseOrderRequired && inputEnabled) colors.prestigeGold else colors.inkPrimary,
                 modifier = Modifier.weight(1f)
             )
             if (inputEnabled && userTaps.isNotEmpty()) {
-                Box(
+                Row(
                     modifier = Modifier
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                         .clip(CircleShape)
                         .background(colors.surfaceElevated)
-                        .clickable { userTaps.removeAt(userTaps.lastIndex) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .border(1.dp, colors.prestigeGold.copy(alpha = 0.45f), CircleShape)
+                        .clickable(role = Role.Button) { userTaps.removeAt(userTaps.lastIndex) }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    NexusVectorIcon(NexusGlyph.UNDO, tint = colors.prestigeGold, modifier = Modifier.size(15.dp))
                     Text(
-                        text = BilingualText("⌫ اصلاح", "⌫ Undo").resolve(lang),
+                        text = BilingualText("اصلاح", "Undo").resolve(lang),
                         style = NexusTheme.typography.captionLabel,
                         color = colors.prestigeGold
                     )
@@ -1185,6 +1211,10 @@ private fun CorsiSequenceTrialView(
                             val isLit = activeLitBlock == idx
                             val tapOrder = userTaps.indexOf(idx)
                             val isTapped = tapOrder >= 0
+                            val cellLabel = BilingualText(
+                                "بلوک ${NexusFormat.int(idx + 1, lang)}",
+                                "Block ${idx + 1}"
+                            ).resolve(lang)
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
@@ -1193,33 +1223,34 @@ private fun CorsiSequenceTrialView(
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(
                                         when {
-                                            isLit -> NexusPalette.CryoIceBlue
-                                            isTapped -> NexusPalette.LaserMint.copy(alpha = 0.28f)
+                                            isLit -> accent
+                                            isTapped -> colors.verifiedMint.copy(alpha = 0.24f)
                                             else -> colors.surfaceElevated
                                         }
                                     )
                                     .border(
                                         width = if (isLit || isTapped) 2.dp else 1.dp,
                                         color = when {
-                                            isLit -> NexusPalette.CryoIceBlue
-                                            isTapped -> NexusPalette.LaserMint
-                                            else -> NexusPalette.CryoIceBlue.copy(alpha = 0.30f)
+                                            isLit -> accent
+                                            isTapped -> colors.verifiedMint
+                                            else -> accent.copy(alpha = 0.30f)
                                         },
                                         shape = RoundedCornerShape(16.dp)
                                     )
-                                    .clickable(enabled = inputEnabled) {
+                                    .clickable(enabled = inputEnabled, role = Role.Button) {
                                         userTaps.add(idx)
                                         if (userTaps.size >= trial.targetSequence.size) {
                                             onSequenceEntered(userTaps.toList())
                                         }
-                                    },
+                                    }
+                                    .semantics { contentDescription = cellLabel },
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (isTapped) {
                                     Text(
                                         text = NexusFormat.int(tapOrder + 1, lang),
                                         style = NexusTheme.typography.titleLarge,
-                                        color = NexusPalette.LaserMint
+                                        color = colors.verifiedMint
                                     )
                                 }
                             }
@@ -1240,7 +1271,7 @@ private fun VisionTelemetryReport(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.CryoIceBlue
+    val accent = colors.accentForLab(LaboratoryId.VISION)
     val summary = state.lastOutcome?.psychometricSummary
 
     Column(
@@ -1269,7 +1300,7 @@ private fun VisionTelemetryReport(
                     StatColumn(
                         label = BilingualText("دقت پاسخ", "Accuracy").resolve(lang),
                         value = NexusFormat.percent(summary.accuracy, lang),
-                        tint = NexusPalette.LaserMint
+                        tint = colors.verifiedMint
                     )
                     StatColumn(
                         label = BilingualText("سرعت واکنش", "Median Speed").resolve(lang),
@@ -1318,6 +1349,7 @@ private fun VisionTelemetryReport(
             )
             NexusActionButton(
                 text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
+                leadingGlyph = NexusGlyph.CHECK,
                 accentColor = accent,
                 modifier = Modifier.weight(1f),
                 onClick = onDone
@@ -1328,7 +1360,7 @@ private fun VisionTelemetryReport(
 }
 
 @Composable
-private fun StatColumn(label: String, value: String, tint: androidx.compose.ui.graphics.Color) {
+private fun StatColumn(label: String, value: String, tint: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(text = value, style = NexusTheme.typography.titleLarge, color = tint)
         Text(text = label, style = NexusTheme.typography.captionLabel, color = NexusTheme.colors.inkSecondary)

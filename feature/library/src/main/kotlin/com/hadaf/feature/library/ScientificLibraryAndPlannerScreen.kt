@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -46,6 +47,8 @@ import com.hadaf.core.designsystem.components.HonestTransferExpectationBanner
 import com.hadaf.core.designsystem.components.InteractiveTimeline
 import com.hadaf.core.designsystem.components.LaboratoryHeader
 import com.hadaf.core.designsystem.components.MotionProgressIndicator
+import com.hadaf.core.designsystem.components.NexusGlyph
+import com.hadaf.core.designsystem.components.NexusVectorIcon
 import com.hadaf.core.designsystem.components.PrecisionButton
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.components.TimelineSlotModel
@@ -483,11 +486,21 @@ fun ScientificLibraryAndPlannerScreen(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            Text(
-                                text = BilingualText("مشاهده تک‌نگاری ←", "Inspect Monograph →").resolve(lang),
-                                style = NexusTheme.typography.captionLabel,
-                                color = labAccent
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    text = BilingualText("مشاهده تک‌نگاری", "Inspect Monograph").resolve(lang),
+                                    style = NexusTheme.typography.captionLabel,
+                                    color = labAccent
+                                )
+                                NexusVectorIcon(
+                                    glyph = NexusGlyph.CHEVRON_FORWARD,
+                                    tint = labAccent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
                 }

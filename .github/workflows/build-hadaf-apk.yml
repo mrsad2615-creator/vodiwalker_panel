@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-and-publish-apk:
-    name: Assemble Signed HADAF v4.0.0 APK & Source Bundle
+    name: Assemble Signed HADAF v5.0.0 Flagship APK & Source Bundle
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -36,7 +36,7 @@ jobs:
       - name: Set up Gradle Cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Unit Tests & Assemble Signed Release + Debug APKs
+      - name: Run Unit Tests, Lint & Assemble Signed Release + Debug APKs
         run: |
           set +e
           ./gradlew \
@@ -45,6 +45,7 @@ jobs:
             :core:security:testDebugUnitTest \
             :core:database:testDebugUnitTest \
             :core:designsystem:testDebugUnitTest \
+            :app:lintDebug \
             :app:assembleRelease \
             :app:assembleDebug \
             --no-daemon --stacktrace --console=plain > build.log 2>&1
@@ -52,34 +53,34 @@ jobs:
           tail -n 120 build.log
           exit $status
 
-      - name: Emit Compiler / KSP / R8 Diagnostics on Failure
+      - name: Emit Compiler / KSP / Lint / R8 Diagnostics on Failure
         if: failure()
         run: |
           python3 - <<'PY'
           import os, re
           if os.path.exists("build.log"):
               lines = open("build.log", errors="replace").read().splitlines()
-              pat = re.compile(r"^(e: |w: )?file:///|^e: |^w: |^FAILURE|^\* What went wrong|^> Task .*FAILED|^Caused by|error:|Unresolved reference|Type mismatch|Execution failed")
+              pat = re.compile(r"^(e: |w: )?file:///|^e: |^w: |^FAILURE|^\* What went wrong|^> Task .*FAILED|^Caused by|error:|Error:|Unresolved reference|Type mismatch|Execution failed")
               matches = [ln for ln in lines if pat.search(ln)]
               for ln in matches[:120]:
                   print(f"::error::{ln[:450]}")
           PY
 
-      - name: Verify Air-Gap Manifest & Package Signed v4.0.0 Assets + Source/Design ZIP
+      - name: Verify Air-Gap Manifest & Package Signed v5.0.0 Assets + Source/Design ZIP
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v4.0.0-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v4.0.0-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v5.0.0-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v5.0.0-debug.apk
 
-          git archive --format=zip --prefix=HADAF-v4.0.0/ -o dist/HADAF-v4.0.0-Source-and-Designs.zip HEAD
+          git archive --format=zip --prefix=HADAF-v5.0.0/ -o dist/HADAF-v5.0.0-Source-and-Designs.zip HEAD
 
           ls -lh dist/
-          sha256sum dist/HADAF-v4.0.0-release.apk dist/HADAF-v4.0.0-debug.apk dist/HADAF-v4.0.0-Source-and-Designs.zip | tee dist/SHA256SUMS.txt
+          sha256sum dist/HADAF-v5.0.0-release.apk dist/HADAF-v5.0.0-debug.apk dist/HADAF-v5.0.0-Source-and-Designs.zip | tee dist/SHA256SUMS.txt
 
           AAPT2="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 | sort -V | tail -n 1)"
           if [ -n "$AAPT2" ]; then
-            PERMS="$("$AAPT2" dump permissions dist/HADAF-v4.0.0-release.apk)"
+            PERMS="$("$AAPT2" dump permissions dist/HADAF-v5.0.0-release.apk)"
             echo "$PERMS"
             if echo "$PERMS" | grep -E "android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE"; then
               echo "::error::SECURITY GATE FAILURE: Network permission found in APK!"
@@ -103,7 +104,7 @@ jobs:
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: HADAF-v4.0.0-bundle
+          name: HADAF-v5.0.0-bundle
           path: dist/*
           retention-days: 30
 
@@ -111,24 +112,25 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="${GITHUB_SHA::7}"
-          TAG="hadaf-v4.0.0-${SHORT_SHA}"
-          REL_SHA256="$(sha256sum dist/HADAF-v4.0.0-release.apk | cut -d' ' -f1)"
-          ZIP_SHA256="$(sha256sum dist/HADAF-v4.0.0-Source-and-Designs.zip | cut -d' ' -f1)"
+          TAG="hadaf-v5.0.0-${SHORT_SHA}"
+          REL_SHA256="$(sha256sum dist/HADAF-v5.0.0-release.apk | cut -d' ' -f1)"
+          ZIP_SHA256="$(sha256sum dist/HADAF-v5.0.0-Source-and-Designs.zip | cut -d' ' -f1)"
 
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
-              dist/HADAF-v4.0.0-release.apk \
-              dist/HADAF-v4.0.0-debug.apk \
-              dist/HADAF-v4.0.0-Source-and-Designs.zip \
+              dist/HADAF-v5.0.0-release.apk \
+              dist/HADAF-v5.0.0-debug.apk \
+              dist/HADAF-v5.0.0-Source-and-Designs.zip \
               dist/SHA256SUMS.txt \
               --target "${GITHUB_SHA}" \
               --prerelease \
               --latest=false \
-              --title "HADAF (هدف) v4.0.0 · NEXUS CORE Cinematic Scientific Luxury (${SHORT_SHA})" \
-              --notes "HADAF v4.0.0 NEXUS CORE Flagship Edition:
+              --title "HADAF (هدف) v5.0.0 · Flagship Cognitive Observatory (${SHORT_SHA})" \
+              --notes "HADAF v5.0.0 Flagship Cognitive Observatory:
 
-          - **Release APK (R8 Optimized, Signed):** \`HADAF-v4.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
-          - **Source + 9 Design Previews (.zip):** \`HADAF-v4.0.0-Source-and-Designs.zip\` (SHA-256: \`${ZIP_SHA256}\`)
-          - **6-Layer Spatial Architecture:** OBSIDIAN Dark + WARM EDITORIAL IVORY Light, 31 Verified Psychometric Protocols, Touch-Interactive Telemetry, QUEST Missions, AES-256-GCM Sovereign Vault
+          - **Release APK (R8 Optimized, Signed):** \`HADAF-v5.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
+          - **Debug APK:** \`HADAF-v5.0.0-debug.apk\`
+          - **Source + 9 Supersampled HD Design Previews (.zip):** \`HADAF-v5.0.0-Source-and-Designs.zip\` (SHA-256: \`${ZIP_SHA256}\`)
+          - **v5.0 Flagship Overhaul:** WCAG 2.2 AA/AAA sRGB Contrast Engine, Multi-Plane Optical Shadows & Specular Rims, 20-Glyph 24x24 Geometric Icon System, Rebalanced Shuffled Psychometric Question Banks with Cognitive Types & Explanations, Zero-Spoiler Deductive Logic, 4-Stage Real Standardized Battery, Full TalkBack/48dp/RTL Accessibility
           - **Network Permissions:** \`0\` (100% Air-Gapped)"
           fi

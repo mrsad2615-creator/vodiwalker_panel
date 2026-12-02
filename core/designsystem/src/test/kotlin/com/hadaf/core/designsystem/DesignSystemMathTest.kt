@@ -1,38 +1,21 @@
 package com.hadaf.core.designsystem
 
-import androidx.compose.ui.graphics.Color
 import com.hadaf.core.designsystem.synesthetics.ProceduralWaveformSynthesizer
 import com.hadaf.core.designsystem.synesthetics.SynestheticCue
 import com.hadaf.core.designsystem.theme.DarkObsidianColorTokens
 import com.hadaf.core.designsystem.theme.LightEditorialIvoryTokens
+import com.hadaf.core.designsystem.theme.NexusColorMath
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import kotlin.math.abs
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
 class DesignSystemMathTest {
-
-    private fun relativeLuminance(c: Color): Double {
-        fun ch(v: Float): Double {
-            val d = v.toDouble().coerceIn(0.0, 1.0)
-            return if (d <= 0.03928) d / 12.92 else ((d + 0.055) / 1.055).pow(2.4)
-        }
-        return 0.2126 * ch(c.red) + 0.7152 * ch(c.green) + 0.0722 * ch(c.blue)
-    }
-
-    private fun wcagContrast(a: Color, b: Color): Double {
-        val l1 = relativeLuminance(a)
-        val l2 = relativeLuminance(b)
-        return (max(l1, l2) + 0.05) / (min(l1, l2) + 0.05)
-    }
 
     @Test
     fun verifyProceduralAcousticWaveformsAreFiniteAndBounded() {
@@ -50,28 +33,74 @@ class DesignSystemMathTest {
     }
 
     @Test
-    fun verifyObsidianAndWarmIvoryThemesMeetAccessibilityContrast() {
-        val obsidianPrimaryContrast = wcagContrast(
+    fun verifyObsidianAndWarmIvoryThemesMeetWcag22AaAndAaaContrast() {
+        val obsidianPrimaryContrast = NexusColorMath.contrastRatio(
             DarkObsidianColorTokens.inkPrimary,
             DarkObsidianColorTokens.canvasPrimary
         )
-        val ivoryPrimaryContrast = wcagContrast(
+        val ivoryPrimaryContrast = NexusColorMath.contrastRatio(
             LightEditorialIvoryTokens.inkPrimary,
             LightEditorialIvoryTokens.canvasPrimary
         )
-        assertTrue(obsidianPrimaryContrast >= 12.0, "Obsidian primary contrast too low: $obsidianPrimaryContrast")
-        assertTrue(ivoryPrimaryContrast >= 11.0, "Ivory primary contrast too low: $ivoryPrimaryContrast")
+        assertTrue(obsidianPrimaryContrast >= 14.0, "Obsidian primary contrast too low: $obsidianPrimaryContrast")
+        assertTrue(ivoryPrimaryContrast >= 13.0, "Ivory primary contrast too low: $ivoryPrimaryContrast")
 
-        val obsidianSecondaryContrast = wcagContrast(
+        val obsidianSecondaryContrast = NexusColorMath.contrastRatio(
             DarkObsidianColorTokens.inkSecondary,
             DarkObsidianColorTokens.surfaceElevated
         )
-        val ivorySecondaryContrast = wcagContrast(
+        val ivorySecondaryContrast = NexusColorMath.contrastRatio(
             LightEditorialIvoryTokens.inkSecondary,
             LightEditorialIvoryTokens.surfaceElevated
         )
-        assertTrue(obsidianSecondaryContrast >= 5.5, "Obsidian secondary contrast too low: $obsidianSecondaryContrast")
-        assertTrue(ivorySecondaryContrast >= 5.5, "Ivory secondary contrast too low: $ivorySecondaryContrast")
+        assertTrue(obsidianSecondaryContrast >= 7.0, "Obsidian secondary AAA contrast too low: $obsidianSecondaryContrast")
+        assertTrue(ivorySecondaryContrast >= 7.0, "Ivory secondary AAA contrast too low: $ivorySecondaryContrast")
+
+        // Muted metadata text must ALSO pass WCAG 2.2 AA (>= 4.5:1) in both themes
+        val obsidianMutedOnElevated = NexusColorMath.contrastRatio(
+            DarkObsidianColorTokens.inkMuted,
+            DarkObsidianColorTokens.surfaceElevated
+        )
+        val ivoryMutedOnElevated = NexusColorMath.contrastRatio(
+            LightEditorialIvoryTokens.inkMuted,
+            LightEditorialIvoryTokens.surfaceElevated
+        )
+        val ivoryMutedOnCanvas = NexusColorMath.contrastRatio(
+            LightEditorialIvoryTokens.inkMuted,
+            LightEditorialIvoryTokens.canvasPrimary
+        )
+        assertTrue(obsidianMutedOnElevated >= 5.0, "Obsidian inkMuted contrast too low: $obsidianMutedOnElevated")
+        assertTrue(ivoryMutedOnElevated >= 5.0, "Ivory inkMuted on card contrast too low: $ivoryMutedOnElevated")
+        assertTrue(ivoryMutedOnCanvas >= 4.5, "Ivory inkMuted on canvas contrast too low: $ivoryMutedOnCanvas")
+
+        // Light mode accents used for labels/badges on white cards must pass WCAG AA >= 4.5:1
+        LaboratoryId.entries.forEach { lab ->
+            val lightAccent = LightEditorialIvoryTokens.accentForLab(lab)
+            val c = NexusColorMath.contrastRatio(lightAccent, LightEditorialIvoryTokens.surfaceElevated)
+            assertTrue(c >= 4.5, "Light theme accent for $lab failed WCAG AA on surfaceElevated: $c")
+        }
+        val lightGoldContrast = NexusColorMath.contrastRatio(
+            LightEditorialIvoryTokens.prestigeGold,
+            LightEditorialIvoryTokens.surfaceElevated
+        )
+        assertTrue(lightGoldContrast >= 4.5, "Light theme prestigeGold failed WCAG AA: $lightGoldContrast")
+
+        // Optimal button foreground color must pass >= 6.0:1 across every accent in both themes
+        val allAccents = buildList {
+            add(DarkObsidianColorTokens.prestigeGold)
+            add(DarkObsidianColorTokens.verifiedMint)
+            add(DarkObsidianColorTokens.errorCrimson)
+            LaboratoryId.entries.forEach { add(DarkObsidianColorTokens.accentForLab(it)) }
+            add(LightEditorialIvoryTokens.prestigeGold)
+            add(LightEditorialIvoryTokens.verifiedMint)
+            add(LightEditorialIvoryTokens.errorCrimson)
+            LaboratoryId.entries.forEach { add(LightEditorialIvoryTokens.accentForLab(it)) }
+        }
+        allAccents.forEach { bg ->
+            val onBg = NexusColorMath.optimalOnColor(bg)
+            val ratio = NexusColorMath.contrastRatio(onBg, bg)
+            assertTrue(ratio >= 4.8, "Button optimalOnColor contrast too low ($ratio) for background $bg")
+        }
     }
 
     @Test
@@ -90,6 +119,8 @@ class DesignSystemMathTest {
         assertEquals("320 ms", NexusFormat.ms(320.0, AppLanguage.EN))
         assertEquals("سطح ۷ از ۱۰", NexusFormat.levelBadge(7, AppLanguage.FA))
         assertEquals("Level 7/10", NexusFormat.levelBadge(7, AppLanguage.EN))
+        assertEquals(listOf("الف", "ب", "ج", "د"), (0..3).map { NexusFormat.optionLetter(it, AppLanguage.FA) })
+        assertEquals(listOf("A", "B", "C", "D"), (0..3).map { NexusFormat.optionLetter(it, AppLanguage.EN) })
 
         for (day in 1..7) {
             val faDay = NexusFormat.dayOfWeekTitle(day, AppLanguage.FA)

@@ -9,10 +9,12 @@ import com.hadaf.domain.psychometrics.model.OutcomeEvidenceSpec
 import com.hadaf.domain.psychometrics.model.ScientificReferenceSpec
 import com.hadaf.domain.psychometrics.model.TransferScope
 
-enum class QuestionCognitiveType {
-    MAIN_IDEA,
-    INFERENCE,
-    DETAIL_VERIFICATION
+import kotlin.random.Random
+
+enum class QuestionCognitiveType(val label: BilingualText) {
+    MAIN_IDEA(BilingualText("ایده محوری", "Main Idea")),
+    INFERENCE(BilingualText("استنباط منطقی", "Logical Inference")),
+    DETAIL_VERIFICATION(BilingualText("دقت در جزئیات", "Detail Verification"))
 }
 
 data class ReadingComprehensionQuestionSpec(
@@ -23,7 +25,21 @@ data class ReadingComprehensionQuestionSpec(
     val options: List<String>,
     val correctOptionIndex: Int,
     val explanation: String
-)
+) {
+    /**
+     * Deterministically permutes answer choices using [rng] so option position (A/B/C/D)
+     * never leaks or biases the correct answer across sessions.
+     */
+    fun shuffled(rng: Random): ReadingComprehensionQuestionSpec {
+        if (options.size <= 1) return this
+        val indexed = options.mapIndexed { idx, text -> idx to text }.shuffled(rng)
+        val newCorrectIdx = indexed.indexOfFirst { it.first == correctOptionIndex }.coerceAtLeast(0)
+        return copy(
+            options = indexed.map { it.second },
+            correctOptionIndex = newCorrectIdx
+        )
+    }
+}
 
 data class ReadingCorpusPassageSpec(
     val passageId: String,
@@ -1115,8 +1131,13 @@ object HadafScientificCatalog {
                     passageId = "READ_EN_01",
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "Roughly what proportion of eye movements during careful reading are backward regressions?",
-                    options = listOf("1% to 2%", "10% to 15%", "45% to 50%", "75% to 80%"),
-                    correctOptionIndex = 1,
+                    options = listOf(
+                        "1% to 2%",
+                        "45% to 50%",
+                        "10% to 15%",
+                        "75% to 80%"
+                    ),
+                    correctOptionIndex = 2,
                     explanation = "The passage explicitly states 10% to 15% of eye movements are regressions."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1125,12 +1146,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "Why do systems that completely forbid backward re-reading risk lowering comprehension on dense text?",
                     options = listOf(
-                        "Because readers lose the mechanism to resolve syntactic ambiguity when reanalysis is needed",
                         "Because foveal vision shuts down above two hundred words per minute",
+                        "Because readers lose the mechanism to resolve syntactic ambiguity when reanalysis is needed",
                         "Because regressions are the only moment when letters enter the retina",
                         "Because parafoveal vision only operates backward"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 1,
                     explanation = "Regressions serve to resolve syntactic ambiguity and integrate dense clauses."
                 )
             )
@@ -1152,12 +1173,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "Why does Signal Detection Theory outperform raw hit percentage in perceptual measurement?",
                     options = listOf(
-                        "It decouples true sensory sensitivity from an observer's strategic response bias",
                         "It eliminates the need to include noise-only trials during testing",
                         "It replaces reaction time measurement with verbal confidence ratings",
-                        "It guarantees zero false alarms across all participants"
+                        "It guarantees zero false alarms across all participants",
+                        "It decouples true sensory sensitivity from an observer's strategic response bias"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 3,
                     explanation = "SDT separates d' (sensory discriminability) from decision criterion bias."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1166,12 +1187,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "If an observer becomes far more willing to press 'Target Present' without improving sensory acuity, what happens?",
                     options = listOf(
-                        "Both hits and false alarms rise while underlying sensitivity remains essentially unchanged",
                         "Hits increase while false alarms drop to zero",
                         "Sensitivity doubles while response criterion stays neutral",
+                        "Both hits and false alarms rise while underlying sensitivity remains essentially unchanged",
                         "Both misses and false alarms increase simultaneously"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 2,
                     explanation = "Shifting to a liberal criterion raises both hits and false alarms without altering d'."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1180,12 +1201,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "What mathematical purpose does log-linear smoothing serve in finite sessions?",
                     options = listOf(
-                        "Preventing 0% or 100% proportions from driving normal z-scores to infinity",
                         "Converting reaction times from milliseconds into nanoseconds",
                         "Sorting trials chronologically by circadian phase",
-                        "Removing all false alarms from the raw event ledger"
+                        "Removing all false alarms from the raw event ledger",
+                        "Preventing 0% or 100% proportions from driving normal z-scores to infinity"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 3,
                     explanation = "Hautus log-linear adjustment adds 0.5/(N+1) so extreme proportions remain finite."
                 )
             )
@@ -1221,12 +1242,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "What is 'rollover typing' as described in keystroke telemetry research?",
                     options = listOf(
-                        "Initiating the next key press before the previous key has been fully released",
                         "Rotating wrists ninety degrees between consecutive sentences",
+                        "Initiating the next key press before the previous key has been fully released",
                         "Deleting an entire word whenever a single typo occurs",
                         "Repeating the same letter with alternating thumbs"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 1,
                     explanation = "Rollover occurs when upcoming key depression overlaps with prior key release."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1235,12 +1256,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "Which character transition would typically produce the slowest inter-keystroke interval?",
                     options = listOf(
-                        "Two distinct keys struck sequentially by the exact same finger",
                         "Two keys struck in alternation by index fingers of opposite hands",
                         "A word boundary followed by an alternating-hand vowel",
-                        "Any transition involving rollover preparation"
+                        "Any transition involving rollover preparation",
+                        "Two distinct keys struck sequentially by the exact same finger"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 3,
                     explanation = "Same-finger sequential transitions preclude parallel bimanual preparation and incur the highest latency."
                 )
             )
@@ -1262,12 +1283,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "What overarching principle governs cognitive transfer in controlled research?",
                     options = listOf(
-                        "Transfer scales with shared computational mechanisms and vanishes for distant general intelligence claims",
                         "Practicing any single puzzle automatically elevates every unrelated cognitive faculty",
+                        "Transfer scales with shared computational mechanisms and vanishes for distant general intelligence claims",
                         "Passive no-contact control groups are superior to active control groups",
                         "Memorizing stimulus sequences proves fluid intelligence growth"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 1,
                     explanation = "Transfer depends on overlapping cognitive mechanisms; broad far transfer shrinks to near zero under active controls."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1276,12 +1297,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "Why are active control groups essential in cognitive intervention trials?",
                     options = listOf(
-                        "They match participant engagement and expectation to rule out placebo inflation",
                         "They double the sample size without collecting baseline measurements",
                         "They ensure control participants never touch a computer screen",
+                        "They match participant engagement and expectation to rule out placebo inflation",
                         "They replace statistical meta-analysis with anecdotal self-reports"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 2,
                     explanation = "Active placebo controls isolate genuine training effects from expectancy and engagement artifacts."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1331,12 +1352,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "When can massed passive restudying briefly appear superior to retrieval practice?",
                     options = listOf(
-                        "On an immediate test administered roughly five minutes after study",
                         "One full month after initial exposure",
                         "Whenever passages contain technical vocabulary",
+                        "On an immediate test administered roughly five minutes after study",
                         "During spaced multi-week retention checks"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 2,
                     explanation = "Massed restudying can slightly edge recall after 5 minutes, before reversing sharply at delayed intervals."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1345,12 +1366,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "Why do learners frequently prefer rereading despite its inferior long-term durability?",
                     options = listOf(
-                        "Processing fluency of visible text creates a misleading subjective illusion of mastery",
                         "Active recall physically prevents semantic networks from forming",
+                        "Processing fluency of visible text creates a misleading subjective illusion of mastery",
                         "Spaced retrieval requires zero cognitive effort",
                         "Rereading completely suppresses foveal fixation"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 1,
                     explanation = "Perceptual familiarity while viewing open text is misattributed as durable recall strength."
                 )
             )
@@ -1374,12 +1395,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "بر اساس متن، بخش اصلی زمان مطالعه معنادار صرف چه فرآیندی می‌شود؟",
                     options = listOf(
-                        "بازیابی واژگانی، تحلیل نحوی و یکپارچه‌سازی معنایی (حدود نود درصد زمان)",
                         "انقباض عضلات بیرونی چشم در پرش‌های بلند سطر به سطر",
                         "تطبیق مردمک با نور پس‌زمینه کاغذ یا نمایشگر",
-                        "شمارش آگاهانه تک‌تک حروف بی‌صدا در هر واژه"
+                        "شمارش آگاهانه تک‌تک حروف بی‌صدا در هر واژه",
+                        "بازیابی واژگانی، تحلیل نحوی و یکپارچه‌سازی معنایی (حدود نود درصد زمان)"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 3,
                     explanation = "متن تصریح می‌کند ۹۰ درصد زمان مطالعه صرف پردازش واژگانی و معنایی می‌شود."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1387,8 +1408,13 @@ object HadafScientificCatalog {
                     passageId = "READ_FA_01",
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "در مطالعه دقیق، چه درصدی از حرکات چشم را بازگشت‌های به عقب تشکیل می‌دهند؟",
-                    options = listOf("۱ تا ۲ درصد", "۱۰ تا ۱۵ درصد", "۴۰ تا ۵۰ درصد", "بیش از ۷۰ درصد"),
-                    correctOptionIndex = 1,
+                    options = listOf(
+                        "۱ تا ۲ درصد",
+                        "۴۰ تا ۵۰ درصد",
+                        "۱۰ تا ۱۵ درصد",
+                        "بیش از ۷۰ درصد"
+                    ),
+                    correctOptionIndex = 2,
                     explanation = "طبق متن، حدود ده تا پانزده درصد حرکات چشم بازگشت به عقب برای رفع ابهام است."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1397,12 +1423,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "چرا سرعت بسیار بالا در روش‌هایی که امکان بازگشت چشمی را کاملاً سلب می‌کنند می‌تواند آسیب‌زا باشد؟",
                     options = listOf(
-                        "زیرا در جملات پیچیده فرصت بازتحلیل نحوی از دست می‌رود و درک مطلب سقوط می‌کند",
                         "زیرا لکه زرد شبکیه در سرعت بالا دیگر نور دریافت نمی‌کند",
                         "زیرا مغز فقط در هنگام بازگشت به عقب واژه‌ها را می‌بیند",
-                        "زیرا نیم‌فاصله‌ها در سرعت بالا به فاصله کامل تبدیل می‌شوند"
+                        "زیرا نیم‌فاصله‌ها در سرعت بالا به فاصله کامل تبدیل می‌شوند",
+                        "زیرا در جملات پیچیده فرصت بازتحلیل نحوی از دست می‌رود و درک مطلب سقوط می‌کند"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 3,
                     explanation = "حذف بازگشت‌ها مانع رفع ابهام نحوی در جملات سنگین شده و مطالعه را به مرور سطحی تقلیل می‌دهد."
                 )
             )
@@ -1438,12 +1464,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "اگر کاربری بدون تغییر توان بینایی، در اکثر مراحل دکمه «حضور هدف» را بزند چه رخ می‌دهد؟",
                     options = listOf(
-                        "هم تشخیص‌های درست و هم هشدارهای کاذب بالا می‌روند اما حساسیت پایه تغییر محسوسی نمی‌کند",
                         "هشدارهای کاذب به صفر می‌رسند و دی‌پرایم دو برابر می‌شود",
+                        "هم تشخیص‌های درست و هم هشدارهای کاذب بالا می‌روند اما حساسیت پایه تغییر محسوسی نمی‌کند",
                         "همه پاسخ‌ها به خطای حذف تبدیل می‌شوند",
                         "توزیع نویز به طور کامل ناپدید می‌گردد"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 1,
                     explanation = "اتخاذ معیار سهل‌گیرانه هم نرخ اصابت و هم هشدار کاذب را افزایش می‌دهد بی‌آنکه حساسیت واقعی رشد کند."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1452,12 +1478,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "تصحیح لگاریتمی-خطی در محاسبه دی‌پرایم چه نقشی ایفا می‌کند؟",
                     options = listOf(
-                        "جلوگیری از میل کردن امتیاز استاندارد به بی‌نهایت در نرخ‌های صفر یا صد درصد",
                         "تبدیل میلی‌ثانیه به دقیقه در فرمول سرعت تایپ",
                         "حذف آزمایش‌های دارای زمان واکنش زیر صد میلی‌ثانیه",
-                        "افزایش مصنوعی نمره نهایی کاربر در پایان جلسه"
+                        "افزایش مصنوعی نمره نهایی کاربر در پایان جلسه",
+                        "جلوگیری از میل کردن امتیاز استاندارد به بی‌نهایت در نرخ‌های صفر یا صد درصد"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 3,
                     explanation = "تصحیح Hautus مانع واگرایی تابع معکوس نرمال در نسبت‌های حدی ۰ و ۱ می‌شود."
                 )
             )
@@ -1479,12 +1505,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "کارکرد اصلی نویسه نیم‌فاصله در خط معیار فارسی چیست؟",
                     options = listOf(
-                        "جلوگیری از چسبیدن ناخواسته تکواژها ضمن حفظ یکپارچگی دیداری واژه",
                         "ایجاد مکث طولانی‌تر از فاصله معمولی در پایان جملات",
+                        "جلوگیری از چسبیدن ناخواسته تکواژها ضمن حفظ یکپارچگی دیداری واژه",
                         "تبدیل خودکار ارقام لاتین به ارقام فارسی",
                         "حذف نیاز به علائم سجاوندی مانند ویرگول و نقطه‌ویرگول"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 1,
                     explanation = "نیم‌فاصله اتصال گرافیکی حروف را قطع می‌کند اما واژه مرکب یا وند را گسسته نمی‌سازد."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1493,12 +1519,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "چرا نرمال‌سازی نویسه‌های «ی» و «ک» در سامانه سنجش تایپ فارسی ضروری است؟",
                     options = listOf(
-                        "برای جلوگیری از ثبت خطای کاذب ناشی از تفاوت کدهای عربی و فارسی در صفحه‌کلیدهای گوناگون",
                         "برای حذف کامل حرف کاف از متون تمرینی",
                         "برای کاهش تعداد کل واژگان متن به نصف",
+                        "برای جلوگیری از ثبت خطای کاذب ناشی از تفاوت کدهای عربی و فارسی در صفحه‌کلیدهای گوناگون",
                         "برای جایگزین کردن تمام فاصله‌ها با خط تیره"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 2,
                     explanation = "برخی صفحه‌کلیدها کد عربی تولید می‌کنند که بدون یکسان‌سازی به شکل ناعادلانه خطا شمرده می‌شود."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1548,12 +1574,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "«انتقال نزدیک» در چه شرایطی مشاهده می‌شود؟",
                     options = listOf(
-                        "زمانی که تکلیف جدید با تکلیف تمرین‌شده سازوکار شناختی مشترک و ساختار مشابه داشته باشد",
                         "زمانی که دو تکلیف هیچ شباهت حسی یا اجرایی با یکدیگر نداشته باشند",
                         "فقط زمانی که آزمون بدون زمان‌سنجی انجام شود",
+                        "زمانی که تکلیف جدید با تکلیف تمرین‌شده سازوکار شناختی مشترک و ساختار مشابه داشته باشد",
                         "هنگامی که کاربر دستورالعمل تکلیف را نخوانده باشد"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 2,
                     explanation = "انتقال نزدیک مستلزم هم‌پوشانی سازوکارهای پردازشی میان تکلیف تمرین و آزمون است."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1562,12 +1588,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "چرا گزارش شفاف محدودیت‌های علمی نشانه اعتبار یک ابزار سنجش شناختی است؟",
                     options = listOf(
-                        "زیرا کاربر را از وعده‌های شبه‌علمی دور نگه می‌دارد و بر مهارت‌های قابل اندازه‌گیری واقعی متمرکز می‌سازد",
                         "زیرا باعث می‌شود کاربر نیازی به دقت در آزمایش‌ها نداشته باشد",
+                        "زیرا کاربر را از وعده‌های شبه‌علمی دور نگه می‌دارد و بر مهارت‌های قابل اندازه‌گیری واقعی متمرکز می‌سازد",
                         "زیرا محاسبه خطاهای زمان واکنش را حذف می‌کند",
                         "زیرا جایگزین ذخیره‌سازی داده‌های خام می‌شود"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 1,
                     explanation = "صداقت علمی مرز میان یادگیری مهارتی واقعی و ادعاهای تجاری بی‌اساس را مشخص می‌کند."
                 )
             )
@@ -1589,12 +1615,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "پیام اصلی پژوهش‌های «اثر آزمون» در یادگیری متن چیست؟",
                     options = listOf(
-                        "تلاش برای بازیابی فعال مطالب از حافظه، ماندگاری بلندمدت را بسیار بیشتر از بازخوانی غیرفعال تقویت می‌کند",
                         "روخوانی مکرر متن بدون بستن کتاب بهترین راه جلوگیری از فراموشی یک‌ماهه است",
                         "آزمون گرفتن صرفاً ابزار نمره‌دهی است و اثری بر حافظه ندارد",
-                        "فاصله انداختن بین جلسات مطالعه باعث تخریب کامل یادگیری می‌شود"
+                        "فاصله انداختن بین جلسات مطالعه باعث تخریب کامل یادگیری می‌شود",
+                        "تلاش برای بازیابی فعال مطالب از حافظه، ماندگاری بلندمدت را بسیار بیشتر از بازخوانی غیرفعال تقویت می‌کند"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 3,
                     explanation = "بازیابی فعال مسیرهای معنایی را بازتثبیت کرده و فراموشی بلندمدت را کاهش می‌دهد."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1603,12 +1629,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "در چه فاصله زمانی کوتاهی ممکن است بازخوانی فشرده به ظاهر نتیجه بهتری از آزمون نشان دهد؟",
                     options = listOf(
-                        "حدود پنج دقیقه پس از مطالعه اولیه",
                         "یک هفته کامل پس از مطالعه",
                         "یک ماه پس از آخرین مرور",
+                        "حدود پنج دقیقه پس از مطالعه اولیه",
                         "در تمام آزمون‌های تاخیری بلندمدت"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 2,
                     explanation = "در فاصله بسیار کوتاه پنج‌دقیقه‌ای بازخوانی فشرده گاه برتری ظاهری دارد اما در هفته بعد به شدت افت می‌کند."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1617,12 +1643,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "چرا مرور فاصله‌دار در روزهای جداگانه اثربخش‌تر از تکرار پی‌درپی در یک ساعت است؟",
                     options = listOf(
-                        "زیرا فراموشی جزئی میان جلسات، مغز را وادار به بازسازی عمیق‌تر سرنخ‌های بازیابی می‌کند",
                         "زیرا تعداد واژگان متن در روزهای بعد کمتر می‌شود",
                         "زیرا در تکرار فاصله‌دار نیازی به درک معنا نیست",
-                        "زیرا سرعت حرکت چشم در روز دوم به صفر می‌رسد"
+                        "زیرا سرعت حرکت چشم در روز دوم به صفر می‌رسد",
+                        "زیرا فراموشی جزئی میان جلسات، مغز را وادار به بازسازی عمیق‌تر سرنخ‌های بازیابی می‌کند"
                     ),
-                    correctOptionIndex = 0,
+                    correctOptionIndex = 3,
                     explanation = "تلاش بازسازنده پس از فاصله زمانی، قدرت رد حافظه و دسترسی‌پذیری آن را افزایش می‌دهد."
                 )
             )

@@ -47,6 +47,7 @@ import com.hadaf.core.designsystem.components.HonestTransferExpectationBanner
 import com.hadaf.core.designsystem.components.MotionProgressIndicator
 import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusShadowedIconMedallion
+import com.hadaf.core.designsystem.components.NexusVectorIcon
 import com.hadaf.core.designsystem.components.PrecisionButton
 import com.hadaf.core.designsystem.components.ScientificMetricDisplay
 import com.hadaf.core.designsystem.components.SpatialPanel
@@ -293,19 +294,25 @@ fun HomeNexusHubScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        // One-Tap Obsidian / Ivory Theme Switch
-                        Box(
+                        // One-Tap Obsidian / Ivory Theme Switch (48dp WCAG Target)
+                        Row(
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(CircleShape)
                                 .background(colors.surfaceRecessed)
-                                .border(1.dp, colors.prestigeGold.copy(alpha = 0.45f), CircleShape)
+                                .border(1.dp, colors.prestigeGold.copy(alpha = 0.48f), CircleShape)
                                 .clickable(role = Role.Button) {
                                     viewModel.dispatch(HomeNexusIntent.ToggleTheme, lang, colors.isDark)
                                 }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            NexusVectorIcon(
+                                glyph = NexusGlyph.THEME_CONTRAST,
+                                tint = colors.prestigeGold,
+                                modifier = Modifier.size(15.dp)
+                            )
                             Text(
                                 text = if (colors.isDark) {
                                     BilingualText("عاج", "Ivory").resolve(lang)
@@ -317,19 +324,25 @@ fun HomeNexusHubScreen(
                             )
                         }
 
-                        // One-Tap FA / EN Language Switch
-                        Box(
+                        // One-Tap FA / EN Language Switch (48dp WCAG Target)
+                        Row(
                             modifier = Modifier
-                                .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp)
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                 .clip(CircleShape)
                                 .background(colors.surfaceRecessed)
                                 .border(1.dp, colors.metallicBorder, CircleShape)
                                 .clickable(role = Role.Button) {
                                     viewModel.dispatch(HomeNexusIntent.ToggleLanguage, lang, colors.isDark)
                                 }
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            NexusVectorIcon(
+                                glyph = NexusGlyph.GLOBE_LANG,
+                                tint = colors.inkPrimary,
+                                modifier = Modifier.size(15.dp)
+                            )
                             Text(
                                 text = if (lang == AppLanguage.FA) "EN" else "فا",
                                 style = NexusTheme.typography.captionLabel,
@@ -461,7 +474,8 @@ fun HomeNexusHubScreen(
                             )
                         }
                         PrecisionButton(
-                            text = BilingualText("اجرا ◀", "Launch ▶").resolve(lang),
+                            text = BilingualText("اجرا", "Launch").resolve(lang),
+                            leadingGlyph = NexusGlyph.PLAY,
                             accentColor = recAccent,
                             onClick = { onOpenLaboratory(recommendedLab) }
                         )
@@ -530,10 +544,12 @@ fun HomeNexusHubScreen(
                                     )
                                     Box(
                                         modifier = Modifier
+                                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                                             .clip(CircleShape)
                                             .background(labAccent.copy(alpha = 0.14f))
-                                            .clickable { inspectedLab = lab }
-                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                            .clickable(role = Role.Button) { inspectedLab = lab }
+                                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = BilingualText(
@@ -654,12 +670,26 @@ fun HomeNexusHubScreen(
                             style = NexusTheme.typography.titleMedium,
                             color = colors.inkPrimary
                         )
-                        Text(
-                            text = BilingualText("مشاهده مأموریت‌ها ←", "Open Quest & Plan →").resolve(lang),
-                            style = NexusTheme.typography.captionLabel,
-                            color = colors.prestigeGold,
-                            modifier = Modifier.clickable { onOpenLibrary() }
-                        )
+                        Row(
+                            modifier = Modifier
+                                .defaultMinSize(minHeight = 48.dp)
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button) { onOpenLibrary() }
+                                .padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = BilingualText("مشاهده مأموریت‌ها", "Open Quest & Plan").resolve(lang),
+                                style = NexusTheme.typography.captionLabel,
+                                color = colors.prestigeGold
+                            )
+                            NexusVectorIcon(
+                                glyph = NexusGlyph.CHEVRON_FORWARD,
+                                tint = colors.prestigeGold,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -702,10 +732,11 @@ fun HomeNexusHubScreen(
                                 }
                                 PrecisionButton(
                                     text = if (slot.completed) {
-                                        BilingualText("انجام شد ✓", "Done ✓").resolve(lang)
+                                        BilingualText("انجام شد", "Done").resolve(lang)
                                     } else {
                                         BilingualText("ورود", "Start").resolve(lang)
                                     },
+                                    leadingGlyph = if (slot.completed) NexusGlyph.CHECK else NexusGlyph.PLAY,
                                     accentColor = if (slot.completed) colors.verifiedMint else slotAccent,
                                     outlined = slot.completed,
                                     onClick = { onOpenLaboratory(slot.exerciseId.laboratory) }

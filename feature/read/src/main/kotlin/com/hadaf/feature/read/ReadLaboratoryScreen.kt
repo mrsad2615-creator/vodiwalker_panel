@@ -1,10 +1,8 @@
 package com.hadaf.feature.read
 
 import android.os.SystemClock
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,10 +36,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -53,18 +53,17 @@ import com.hadaf.core.database.entity.ExerciseDefinition
 import com.hadaf.core.database.repository.CommittedSessionOutcome
 import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
-import com.hadaf.core.designsystem.components.EvidenceBadgeChip
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
-import com.hadaf.core.designsystem.components.LabTopAppBar
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
+import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.components.QuickDifficultySelector
+import com.hadaf.core.designsystem.components.PsychometricQuestionOptionCard
+import com.hadaf.core.designsystem.components.QuestionOptionVisualState
 import com.hadaf.core.designsystem.components.RecentLabRunUi
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
 import com.hadaf.core.designsystem.theme.NexusFormat
-import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
@@ -99,6 +98,7 @@ enum class ReadStageMode {
 data class ReadLabUiState(
     val stage: ReadStageMode = ReadStageMode.OVERVIEW,
     val exercises: List<ExerciseDefinition> = emptyList(),
+    val totalSessionCount: Int = 0,
     val recentSessions: List<SessionWithTelemetryRelation> = emptyList(),
     val selectedExercise: ExerciseId = ExerciseId.READ_PACED_CONTROLLED,
     val activeDifficulty: Int = 2,
@@ -122,6 +122,7 @@ class ReadLaboratoryViewModel @Inject constructor(
     ) { local, dbEx, history ->
         local.copy(
             exercises = dbEx,
+            totalSessionCount = history.size,
             recentSessions = history.take(10)
         )
     }.stateIn(
@@ -166,7 +167,7 @@ class ReadLaboratoryViewModel @Inject constructor(
         isPractice: Boolean
     ) {
         val domain = if (isPractice) StimulusSeedDomain.PRACTICE else StimulusSeedDomain.ADAPTIVE_TRAINING
-        val ordinal = uiState.value.recentSessions.size + 1
+        val ordinal = uiState.value.totalSessionCount + 1
         val seed = LaboratoryTrialGenerators.deriveDeterministicSeed(exerciseId, difficulty, ordinal, domain)
         val sessionSpec = LaboratoryTrialGenerators.generateReadingSession(
             exerciseId = exerciseId,
@@ -264,7 +265,7 @@ private fun readQuickRule(exerciseId: ExerciseId): BilingualText = when (exercis
     )
     ExerciseId.READ_RSVP_ORP -> BilingualText(
         "تندخوانی تک‌واژه‌ای: نگاهت را روی نشانه وسط ثابت نگه دار؛ واژه‌ها یکی‌یکی نمایش داده می‌شوند!",
-        "Single-word rapid stream: fixate on the gold focal letter as words stream automatically."
+        "Single-word rapid stream: fixate on the focal letter as words stream automatically."
     )
     ExerciseId.READ_ADAPTIVE_PACE -> BilingualText(
         "سرعت حرکت متن را در حین مطالعه با دکمه‌های + و − مطابق توانت تنظیم کن.",
@@ -354,7 +355,7 @@ private fun ReadOverviewContent(
     LaboratoryProtocolDeck(
         laboratoryId = LaboratoryId.READ,
         difficultyByExerciseId = diffMap,
-        totalLabSessions = state.recentSessions.size,
+        totalLabSessions = state.totalSessionCount,
         meanAccuracyRatio = meanAcc,
         primaryAggregateValue = if (peakErr > 0.0) NexusFormat.int(peakErr.toInt(), lang) else "—",
         primaryAggregateLabel = BilingualText("اوج تندخوانی مؤثر", "Peak ERR").resolve(lang),
@@ -395,7 +396,7 @@ private fun ReadChronometricArena(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.AmberReadGold
+    val accent = colors.accentForLab(LaboratoryId.READ)
     val protocol = HadafScientificCatalog.protocolFor(sessionSpec.exerciseId)
 
     val startedWallMs = remember(sessionSpec) { System.currentTimeMillis() }
@@ -411,6 +412,7 @@ private fun ReadChronometricArena(
     var delayRemainingSec by remember(sessionSpec) { mutableIntStateOf(sessionSpec.recallDelaySeconds) }
     var recallInput by remember(sessionSpec) { mutableStateOf("") }
     var qIndex by remember(sessionSpec) { mutableIntStateOf(0) }
+    var selectedOptionForCurrentQ by remember(sessionSpec, qIndex) { mutableStateOf<Int?>(null) }
     val qOutcomes = remember(sessionSpec) { mutableStateListOf<Boolean>() }
 
     val words = remember(sessionSpec.passage.bodyText) {
@@ -421,7 +423,6 @@ private fun ReadChronometricArena(
         ReadingPsychometricsEngine.tokenizeForRsvp(sessionSpec.passage.bodyText, liveWpm)
     }
 
-    // RSVP ORP progression loop with live Play/Pause & Speed control!
     LaunchedEffect(phase, sessionSpec.exerciseId, liveWpm, isPaused) {
         if (phase == "READING" && sessionSpec.exerciseId == ExerciseId.READ_RSVP_ORP && !isPaused) {
             while (rsvpIndex < liveRsvpTokens.size) {
@@ -433,7 +434,6 @@ private fun ReadChronometricArena(
         }
     }
 
-    // Spotlight word-pacing loop with live Play/Pause!
     LaunchedEffect(phase, sessionSpec.spotlightLinePacingEnabled, liveWpm, isPaused) {
         if (phase == "READING" && sessionSpec.spotlightLinePacingEnabled && !isPaused) {
             while (spotlightWordIndex < words.size) {
@@ -506,15 +506,14 @@ private fun ReadChronometricArena(
                     ) {
                         Text(
                             text = BilingualText(
-                                "نگاهت را روی حرف طلایی در مرکز کادر ثابت نگه دار",
-                                "Keep your eyes fixed on the Gold focal letter"
+                                "نگاهت را روی حرف کانونی در مرکز کادر ثابت نگه دار",
+                                "Keep your eyes fixed on the highlighted focal letter"
                             ).resolve(lang),
                             style = NexusTheme.typography.captionLabel,
                             color = colors.inkSecondary
                         )
                         Spacer(modifier = Modifier.height(18.dp))
 
-                        // RSVP Focal Viewport with top/bottom reticle guides & 100% Intact Persian Cursive Shaping!
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -533,7 +532,6 @@ private fun ReadChronometricArena(
                             ) {
                                 if (token != null && token.rawWord.isNotEmpty()) {
                                     val safeIdx = token.focalLogicalIndex.coerceIn(0, token.rawWord.length - 1)
-                                    // Single unbroken string append preserves 100% of Persian cursive ligatures!
                                     val rsvpStyled = buildAnnotatedString {
                                         append(token.rawWord)
                                         addStyle(
@@ -564,7 +562,6 @@ private fun ReadChronometricArena(
                         )
                     }
 
-                    // Live RSVP Controls: Speed -, Pause/Resume, Speed +
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -578,10 +575,11 @@ private fun ReadChronometricArena(
                         )
                         NexusActionButton(
                             text = if (isPaused) {
-                                BilingualText("ادامه ◀", "Resume ▶").resolve(lang)
+                                BilingualText("ادامه", "Resume").resolve(lang)
                             } else {
-                                BilingualText("مکث ⏸", "Pause ⏸").resolve(lang)
+                                BilingualText("مکث", "Pause").resolve(lang)
                             },
+                            leadingGlyph = if (isPaused) NexusGlyph.PLAY else NexusGlyph.PAUSE,
                             accentColor = accent,
                             modifier = Modifier.weight(1f),
                             onClick = { isPaused = !isPaused }
@@ -610,7 +608,7 @@ private fun ReadChronometricArena(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         if (sessionSpec.peripheralDistractorsEnabled) {
-                            val noiseTokens = listOf("◈ ۷۳ Δ", "Ψ ۱۹ Ω", "Λ ۸۴ Θ", "Φ ۴۲ ✦")
+                            val noiseTokens = listOf("◈ ۷۳ Δ", "Ψ ۱۹ Ω", "Λ ۸۴ Θ", "Φ ۴۲ ⊕")
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -665,6 +663,7 @@ private fun ReadChronometricArena(
                                 )
                                 NexusActionButton(
                                     text = if (isPaused) BilingualText("ادامه", "Resume").resolve(lang) else BilingualText("مکث", "Pause").resolve(lang),
+                                    leadingGlyph = if (isPaused) NexusGlyph.PLAY else NexusGlyph.PAUSE,
                                     outlined = true,
                                     accentColor = accent,
                                     modifier = Modifier.weight(1f),
@@ -681,7 +680,8 @@ private fun ReadChronometricArena(
                         }
 
                         NexusActionButton(
-                            text = BilingualText("پایان مطالعه و پاسخ به سؤالات ◀", "Finish Reading → Questions ▶").resolve(lang),
+                            text = BilingualText("پایان مطالعه و پاسخ به پرسش‌ها", "Finish Reading & Answer Questions").resolve(lang),
+                            leadingGlyph = NexusGlyph.PLAY,
                             accentColor = accent,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = ::transitionOutOfReading
@@ -736,7 +736,8 @@ private fun ReadChronometricArena(
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     NexusActionButton(
-                        text = BilingualText("ادامه به پرسش‌های چهارگزینه‌ای ◀", "Continue to Quiz ▶").resolve(lang),
+                        text = BilingualText("ادامه به پرسش‌های چهارگزینه‌ای", "Continue to 4-Option Quiz").resolve(lang),
+                        leadingGlyph = NexusGlyph.PLAY,
                         accentColor = accent,
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { phase = "QUESTIONS" }
@@ -748,34 +749,119 @@ private fun ReadChronometricArena(
                 val questions = sessionSpec.passage.questions
                 val currentQ = questions.getOrNull(qIndex)
                 if (currentQ != null) {
-                    NexusSpecularCard(accentBorderOverride = accent) {
-                        Text(
-                            text = if (lang == AppLanguage.FA) {
-                                "پرسش ${NexusFormat.int(qIndex + 1, lang)} از ${NexusFormat.int(questions.size, lang)}"
-                            } else {
-                                "Question ${qIndex + 1} of ${questions.size}"
-                            },
-                            style = NexusTheme.typography.metricTabularSmall,
-                            color = accent
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        Text(
-                            text = currentQ.prompt,
-                            style = NexusTheme.typography.titleMedium,
-                            color = colors.inkPrimary
-                        )
-                        Spacer(modifier = Modifier.height(14.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            currentQ.options.forEachIndexed { optIdx, optText ->
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        NexusSpecularCard(accentBorderOverride = accent) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = if (lang == AppLanguage.FA) {
+                                        "پرسش ${NexusFormat.int(qIndex + 1, lang)} از ${NexusFormat.int(questions.size, lang)}"
+                                    } else {
+                                        "Question ${qIndex + 1} of ${questions.size}"
+                                    },
+                                    style = NexusTheme.typography.metricTabularSmall,
+                                    color = accent
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(accent.copy(alpha = 0.14f))
+                                        .border(1.dp, accent.copy(alpha = 0.45f), CircleShape)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = currentQ.cognitiveType.label.resolve(lang),
+                                        style = NexusTheme.typography.captionLabel,
+                                        color = accent
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = currentQ.prompt,
+                                style = NexusTheme.typography.titleMedium,
+                                color = colors.inkPrimary
+                            )
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                currentQ.options.forEachIndexed { optIdx, optText ->
+                                    val picked = selectedOptionForCurrentQ
+                                    val visState = when {
+                                        picked == null -> QuestionOptionVisualState.IDLE
+                                        optIdx == picked && optIdx == currentQ.correctOptionIndex ->
+                                            QuestionOptionVisualState.SELECTED_CORRECT
+                                        optIdx == picked && optIdx != currentQ.correctOptionIndex ->
+                                            QuestionOptionVisualState.SELECTED_WRONG
+                                        optIdx == currentQ.correctOptionIndex ->
+                                            QuestionOptionVisualState.REVEALED_CORRECT
+                                        else -> QuestionOptionVisualState.DIMMED
+                                    }
+                                    PsychometricQuestionOptionCard(
+                                        optionIndex = optIdx,
+                                        optionText = optText,
+                                        accentColor = accent,
+                                        visualState = visState,
+                                        enabled = picked == null,
+                                        onClick = {
+                                            if (selectedOptionForCurrentQ == null) {
+                                                val ok = optIdx == currentQ.correctOptionIndex
+                                                if (ok) feedback.triggerTargetLocked() else feedback.triggerCognitiveError()
+                                                selectedOptionForCurrentQ = optIdx
+                                                qOutcomes.add(ok)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
+
+                            if (selectedOptionForCurrentQ != null) {
+                                val wasRight = selectedOptionForCurrentQ == currentQ.correctOptionIndex
+                                val statusCol = if (wasRight) colors.verifiedMint else colors.errorCrimson
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(statusCol.copy(alpha = 0.10f))
+                                        .border(1.dp, statusCol.copy(alpha = 0.48f), RoundedCornerShape(14.dp))
+                                        .semantics { liveRegion = LiveRegionMode.Polite }
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = if (wasRight) {
+                                            BilingualText("پاسخ دقیق و منطبق با متن", "Verified Comprehension").resolve(lang)
+                                        } else {
+                                            BilingualText("نکته تحلیلی متن", "Analytical Explanation").resolve(lang)
+                                        },
+                                        style = NexusTheme.typography.captionLabel.copy(fontWeight = FontWeight.Bold),
+                                        color = statusCol
+                                    )
+                                    Text(
+                                        text = currentQ.explanation,
+                                        style = NexusTheme.typography.bodyPrimary,
+                                        color = colors.inkPrimary
+                                    )
+                                }
+                                Spacer(modifier = Modifier.height(12.dp))
                                 NexusActionButton(
-                                    text = optText,
-                                    outlined = true,
+                                    text = if (qIndex + 1 >= questions.size) {
+                                        BilingualText("مشاهده کارنامه تندخوانی", "View Session Telemetry").resolve(lang)
+                                    } else {
+                                        BilingualText("پرسش بعدی", "Next Question").resolve(lang)
+                                    },
+                                    leadingGlyph = if (qIndex + 1 >= questions.size) NexusGlyph.CHECK else NexusGlyph.PLAY,
                                     accentColor = accent,
                                     modifier = Modifier.fillMaxWidth(),
                                     onClick = {
-                                        val ok = optIdx == currentQ.correctOptionIndex
-                                        if (ok) feedback.triggerTargetLocked() else feedback.triggerCognitiveError()
-                                        qOutcomes.add(ok)
                                         if (qIndex + 1 >= questions.size) {
                                             onComplete(startedWallMs, capturedReadingNanos, qOutcomes.toList(), recallInput)
                                         } else {
@@ -801,7 +887,7 @@ private fun ReadTelemetryReport(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.AmberReadGold
+    val accent = colors.accentForLab(LaboratoryId.READ)
     val summary = state.lastOutcome?.readingSummary
 
     Column(
@@ -842,7 +928,7 @@ private fun ReadTelemetryReport(
                     ReadStatColumn(
                         label = BilingualText("درک مطلب", "Comprehension").resolve(lang),
                         value = NexusFormat.percent(summary.comprehensionAccuracy, lang),
-                        tint = NexusPalette.LaserMint
+                        tint = colors.verifiedMint
                     )
                     ReadStatColumn(
                         label = BilingualText("سرعت خام", "Raw Speed").resolve(lang),
@@ -879,6 +965,7 @@ private fun ReadTelemetryReport(
             )
             NexusActionButton(
                 text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
+                leadingGlyph = NexusGlyph.CHECK,
                 accentColor = accent,
                 modifier = Modifier.weight(1f),
                 onClick = onDone

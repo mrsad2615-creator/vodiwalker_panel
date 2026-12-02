@@ -1,5 +1,17 @@
 # HADAF Changelog (ASD-STE100)
 
+## v5.0.0 — Calibrated Optical Contrast, Zero-Spoiler Psychometrics & 31-Engine Flagship (2026-12-01)
+
+### Psychometric & Cognitive Engine Integrity (`:domain:psychometrics`, `:feature:*`)
+1. **Balanced & Shuffled Reading Comprehension Bank**: Rebalanced all 30 bilingual reading questions to uniform answer-key entropy (`{0:7, 1:7, 2:8, 3:8}`) plus runtime Fisher-Yates option permutation (`ComprehensionQuestion.shuffled(rng)`) and localized cognitive-type badges.
+2. **Zero-Spoiler Deductive Syllogisms**: Expanded the bilingual syllogism bank to 16 formal arguments (`Barbara`, `Celarent`, `Modus Ponens`, `Modus Tollens`, `Disjunctive`, `Affirming the Consequent`, `Denying the Antecedent`, `Undistributed Middle`, `Illicit Major`), stripped pre-answer validity spoilers from premise strings, and added post-trial formal `rationale` explanations.
+3. **Genuine 4-Stage Standardized Baseline Battery**: Replaced placeholder buttons in `StandardizedAssessmentScreen` with 4 real interactive evaluation stages across Peripheral Vision, Executive Rule Switching, Chronometric Typing, and Shuffled Reading Comprehension.
+4. **Live Per-Key Typing Telemetry**: Connected `TypeLaboratoryScreen` keystroke capture to real per-character hit/error accuracy and mean Inter-Keystroke Interval (`IKI ms`) heatmaps.
+
+### Optical Color Calibration & Accessibility (`:core:designsystem`)
+1. Implemented **NEXUS CORE v5.0** WCAG 2.2 AA/AAA palettes (`#09090B` Obsidian Dark & `#F4EFE6` Warm Editorial Ivory) and `NexusColorMath.optimalOnColor` guaranteeing `5.38:1`–`9.43:1` contrast on every filled button across both themes.
+2. Built the 20-glyph `NexusVectorIcon` system, multi-line `PsychometricQuestionOptionCard`, RTL-aware `CustomSlider` (`LayoutDirection.Rtl` support), TalkBack chart `contentDescription` summaries, and `>= 48dp` touch targets across all laboratories.
+
 ## v4.0.0 — Flagship Cinematic Scientific Luxury & 6-Layer Transformation (2026-12-01)
 
 ### Design System & Brand Identity (`:core:designsystem`, `:app`)

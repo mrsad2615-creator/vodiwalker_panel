@@ -70,6 +70,43 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # One-click download links: keep a rolling pre-release tagged "dev" whose assets
+      # are overwritten on every build, so the URLs never change:
+      #   https://github.com/<owner>/<repo>/releases/download/dev/AetherST-dev-arm64-v8a.apk
+      # Requires Settings > Actions > General > Workflow permissions = Read and write.
+      - name: Publish rolling "dev" pre-release (stable APK links)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: AetherST/app/build/outputs/apk/debug
+        run: |
+          set -e
+          mkdir -p dist
+          for apk in *.apk; do
+            case "$apk" in
+              *arm64-v8a*)   cp -f "$apk" dist/AetherST-dev-arm64-v8a.apk ;;
+              *universal*)   cp -f "$apk" dist/AetherST-dev-universal.apk ;;
+              *armeabi-v7a*) cp -f "$apk" dist/AetherST-dev-armeabi-v7a.apk ;;
+              *x86_64*)      cp -f "$apk" dist/AetherST-dev-x86_64.apk ;;
+            esac
+          done
+          ls -la dist
+          short="${GITHUB_SHA::7}"
+          notes="Rolling development build (debug-signed) — commit ${short}.
+          Updated automatically on every push.
+
+          * arm64-v8a (most phones): AetherST-dev-arm64-v8a.apk
+          * universal (all CPUs): AetherST-dev-universal.apk
+          * armeabi-v7a / x86_64: also attached"
+
+          if ! gh release view dev --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create dev --repo "$GITHUB_REPOSITORY" --prerelease --title "AetherST Dev Build" --target "$GITHUB_SHA" --notes "$notes"
+          else
+            gh release edit dev --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "$notes"
+          fi
+          gh release upload dev dist/*.apk --clobber --repo "$GITHUB_REPOSITORY"
+          echo "::notice title=APK published::https://github.com/${GITHUB_REPOSITORY}/releases/tag/dev"
+
   screenshots:
     name: UI screenshots (Roborazzi)
     runs-on: ubuntu-latest

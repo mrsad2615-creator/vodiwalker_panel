@@ -79,6 +79,13 @@ describe('design system standards', () => {
     expect(CSS).toMatch(/--ease-out: cubic-bezier/);
   });
 
+  it('keeps decorative micro-delights optional and off for reduced-motion users', () => {
+    expect(CSS).toContain('.empty-state__icon::before');
+    expect(CSS).toContain('.assistant-hero__mark::after');
+    expect(CSS).toMatch(/@media \(prefers-reduced-motion:reduce\)[\s\S]*?\.empty-state__icon::before \{ animation:none; \}/);
+    expect(CSS).toContain('@media (hover:hover) and (prefers-reduced-motion:no-preference)');
+  });
+
   it('never lets the grain layer become full-screen static', () => {
     const grains = [...CSS.matchAll(/--atmosphere-grain:\s*([\d.]+)/g)].map((m) => Number(m[1]));
     expect(grains.length).toBeGreaterThan(4);

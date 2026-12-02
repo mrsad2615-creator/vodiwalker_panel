@@ -84,6 +84,9 @@ class DynovaSettingsDataStore(
     private val dataStore = dataStoreOverride ?: context.applicationContext.dynovaPreferencesDataStore
 
     private object Keys {
+        val LUNA_VISIBLE = booleanPreferencesKey("luna_visible_v1")
+        val LUNA_MOTION = booleanPreferencesKey("luna_motion_v1")
+        val LUNA_SCENE = intPreferencesKey("luna_scene_v1")
         val SCHEDULED_FOCUS = booleanPreferencesKey("scheduled_focus_enabled_v1")
         val SCHEDULED_FOCUS_START = intPreferencesKey("scheduled_focus_start_hour_v1")
         val SCHEDULED_FOCUS_START_MINUTE = intPreferencesKey("scheduled_focus_start_minute_v1")
@@ -355,6 +358,7 @@ class DynovaSettingsDataStore(
     }
 
     private fun DynovaSettings.sanitized(): DynovaSettings = copy(
+        lunaScene = lunaScene.coerceIn(0, 2),
         titanium = titanium.sanitized(), legacyAdditions = legacyAdditions.sanitized(),
         scheduledFocusStartHour = scheduledFocusStartHour.coerceIn(0, 23),
         scheduledFocusEndHour = scheduledFocusEndHour.coerceIn(0, 23),
@@ -385,6 +389,9 @@ class DynovaSettingsDataStore(
     private fun Preferences.toDomainSettings(): DynovaSettings {
         val defaults = DynovaSettings()
         return DynovaSettings(
+            lunaVisible = this[Keys.LUNA_VISIBLE] ?: defaults.lunaVisible,
+            lunaMotion = this[Keys.LUNA_MOTION] ?: defaults.lunaMotion,
+            lunaScene = this[Keys.LUNA_SCENE] ?: defaults.lunaScene,
             islandEnabled = this[Keys.ISLAND_ENABLED] ?: defaults.islandEnabled,
             temporarilyHidden = this[Keys.TEMPORARILY_HIDDEN] ?: defaults.temporarilyHidden,
             overlayEngineMode = enumOrDefault(this[Keys.OVERLAY_ENGINE_MODE], defaults.overlayEngineMode),
@@ -489,6 +496,9 @@ class DynovaSettingsDataStore(
     }
 
     private fun MutablePreferences.writeDomainSettings(s: DynovaSettings) {
+        this[Keys.LUNA_VISIBLE] = s.lunaVisible
+        this[Keys.LUNA_MOTION] = s.lunaMotion
+        this[Keys.LUNA_SCENE] = s.lunaScene
         this[Keys.TITANIUM] = encodeTitanium(s.titanium)
         this[Keys.LEGACY_ADDITIONS] = encodeLegacyAdditions(s.legacyAdditions)
         this[Keys.ISLAND_ENABLED] = s.islandEnabled

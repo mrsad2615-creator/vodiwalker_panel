@@ -73,6 +73,9 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
+        item(key = "luna_home") {
+            LunaHomeCard(settings = settings, screenOn = screenOn, onOpenStudio = { onNavigate(DynovaScreen.LUNA_STUDIO) })
+        }
         item(key = "status") {
             GlassHeroCard {
                 DynovaLiveIdentity(activity = presentation.primaryActivity, enabled = settings.islandEnabled,

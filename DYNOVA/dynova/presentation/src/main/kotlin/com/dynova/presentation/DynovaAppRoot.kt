@@ -72,6 +72,7 @@ import kotlinx.coroutines.launch
 
 enum class DynovaScreen(val isPrimaryTab: Boolean) {
     DASHBOARD(true),
+    LUNA_STUDIO(false),
     APPEARANCE(true),
     MUSIC(true),
     NOTIFICATIONS(true),
@@ -183,7 +184,7 @@ fun DynovaAppRoot(deps: DynovaAppDependencies) {
             )
         }
         val activeTabId = when (currentScreen) {
-            DynovaScreen.DASHBOARD -> DynovaScreen.DASHBOARD.name
+            DynovaScreen.DASHBOARD, DynovaScreen.LUNA_STUDIO -> DynovaScreen.DASHBOARD.name
             DynovaScreen.ACTIVITIES -> DynovaScreen.ACTIVITIES.name
             else -> DynovaScreen.SETTINGS.name
         }
@@ -366,6 +367,7 @@ private fun ScreenRouter(
         label = "screenTransition"
     ) { target ->
         when (target) {
+            DynovaScreen.LUNA_STUDIO -> LunaStudioScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.DASHBOARD) })
             DynovaScreen.DASHBOARD -> SimpleHomeScreen(deps = deps, bottomInset = bottomInset,
                 onNavigate = onNavigate, onToggleMaster = onToggleMaster)
             DynovaScreen.SETTINGS -> SimpleSettingsScreen(bottomInset = bottomInset, onNavigate = onNavigate)

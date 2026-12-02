@@ -282,6 +282,9 @@ data class LegacyIslandAdditions(
 }
 
 data class DynovaSettings(
+    val lunaVisible: Boolean = true,
+    val lunaMotion: Boolean = true,
+    val lunaScene: Int = 0,
     val titanium: TitaniumIslandSettings = TitaniumIslandSettings(),
     val legacyAdditions: LegacyIslandAdditions = LegacyIslandAdditions(),
     // Master & Multi-Engine Overlay Architecture (v6.0 True Auto-Hide & Smart Auto-Collapse Standards)

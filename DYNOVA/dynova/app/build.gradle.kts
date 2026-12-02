@@ -34,8 +34,8 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".flagship.preview"
-            versionNameSuffix = "-flagship-preview-debug"
+            applicationIdSuffix = ".lunapreview"
+            versionNameSuffix = "-luna-preview-debug"
             isMinifyEnabled = false
         }
         release {

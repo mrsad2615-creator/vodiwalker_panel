@@ -136,7 +136,7 @@ jobs:
           git add -A ci || { echo "::warning title=Publish::git add failed"; exit 0; }
           if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
           out=$(git commit -m "ci: dashboard screenshots + render log [skip ci]" 2>&1) || { echo "::warning title=Publish::git commit failed: ${out:0:600}"; exit 0; }
-          perm=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}" | grep -o '"push": *[a-z]*' | head -n 1)
+          perm=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}" | grep -o '"push": *[a-z]*' | head -n 1 | grep -o '[a-z]*$')
           echo "workflow token repo permission: ${perm:-unknown}"
           authed="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           ok=0

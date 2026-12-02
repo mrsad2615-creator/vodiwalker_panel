@@ -47,6 +47,11 @@ const { chromium } = require('playwright-core');
     assert.equal(await name(), first, 'previous button must still work');
     await page.locator('.photo-surface img').dblclick();
     assert.match(await page.locator('.photo-surface img').getAttribute('style'), /scale\(2\)/);
-    console.log('Browser gesture checks passed: diagonal touch, mouse, pinch, pan, buttons and double click.');
+    await page.locator('.photo-surface img').dblclick();
+    assert.equal(await page.locator('.photo-surface img').getAttribute('style'), null, 'second double click resets zoom');
+    await touch('touchStart', [[1, x, y]]); await touch('touchEnd', []);
+    await touch('touchStart', [[1, x, y]]); await touch('touchEnd', []);
+    assert.match(await page.locator('.photo-surface img').getAttribute('style'), /scale\(2\)/, 'double tap zooms');
+    console.log('Browser gesture checks passed: diagonal touch, mouse, pinch, pan, buttons, double click and double tap.');
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

@@ -133,7 +133,7 @@
     if (event.target.id === 'search-input') { state.query = event.target.value; render(); }
   });
   app.addEventListener('dblclick', event => {
-    if (event.target.matches('[data-action="zoom"]')) {
+    if (event.target.closest('.photo-surface')) {
       state.zoom = !state.zoom;
       state.scale = state.zoom ? 2 : 1;
       state.panX = state.panY = 0;

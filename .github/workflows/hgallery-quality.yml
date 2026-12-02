@@ -64,10 +64,8 @@ jobs:
           test -f /tmp/hgallery-debug/app-debug.apk
           sha256sum /tmp/hgallery-debug/app-debug.apk | sed 's|/tmp/hgallery-debug/||' > /tmp/hgallery-debug/SHA256SUMS.txt
           tag="hgallery-debug-${source_sha:0:7}"
-          gh release create "$tag" /tmp/hgallery-debug/app-debug.apk /tmp/hgallery-debug/SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --target "$source_sha" --prerelease \
-            --title "HGallery debug preview (${source_sha:0:7})" \
-            --notes "Debug build for testing only. This is not a signed production release. Source: $source_sha. Tested workflow run: https://github.com/$GITHUB_REPOSITORY/actions/runs/$run_id. Install app-debug.apk on an Android device that permits installs from this source."
+          gh release upload "$tag" /tmp/hgallery-debug/app-debug.apk /tmp/hgallery-debug/SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY"
           echo "::notice title=debug-apk::https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/app-debug.apk"
       - name: Surface publication errors
         if: failure()

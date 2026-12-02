@@ -43,3 +43,6 @@ captures/
 __pycache__/
 *.pyc
 .venv/
+
+# Packaged archives
+*.zip

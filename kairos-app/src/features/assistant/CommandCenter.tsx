@@ -306,18 +306,14 @@ export function CommandCenter() {
           <p>فرمان‌ها با قواعد محلی و داده‌های برنامه پاسخ می‌دهند. پرسش و پاسخ فرمان‌ها روی دستگاه و در پشتیبان ذخیره می‌شوند؛ پاسخ‌های قدیمی وضعیت همان زمان‌اند. دستیار مدل زبانی یا سرویس بیرونی ندارد و پاسخ آزاد تولید نمی‌کند.</p>
         </details>
       </div>
-      <section aria-label="پیشنهادهای دستیار" className="mb-4 rounded-2xl border border-[var(--accent-fg)]/25 bg-[color-mix(in_srgb,var(--accent)_8%,var(--surface-1))] p-4">
-        <p className="text-xs font-bold text-[var(--accent-fg)]">پیشنهادهای دستیار · مخصوص برنامهٔ تو</p>
-        <h2 className="mt-1 text-sm font-semibold text-[var(--text)]">الان از کجا شروع کنم؟</h2>
-        <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">بر اساس داده‌های قابل‌نمایش و قواعد مشخص؛ انتخاب و اجرا با توست.</p>
-        <div className="mt-3 space-y-2">{buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }).map((suggestion) => (
-          <article key={suggestion.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
-            <h3 className="text-sm font-semibold leading-6 text-[var(--text)]">{suggestion.title}</h3>
-            <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">{suggestion.reason}</p>
-            <p className="text-xs leading-6 text-[var(--text-2)]">{suggestion.nextStep}</p>
-            <button type="button" onClick={() => setActiveTab(suggestion.tab)} className="min-h-11 text-xs font-medium text-[var(--accent-fg)]">{suggestion.action} ←</button>
-          </article>
-        ))}</div>
+      <section aria-label="پیشنهادهای دستیار" className="assistant-insight">
+        <div className="assistant-insight__top"><span className="assistant-insight__signal" aria-hidden="true" /><p className="assistant-insight__eyebrow">یک قدم پیشنهادی</p><span className="assistant-insight__basis">بر پایهٔ دادهٔ محلی</span></div>
+        {(() => { const suggestions = buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }); const lead = suggestions[0]; return <>
+          <h2 className="assistant-insight__title">{lead.title}</h2>
+          <p className="assistant-insight__reason">{lead.reason}</p>
+          <p className="assistant-insight__next">{lead.nextStep}</p>
+          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action} ←</button>{suggestions.length > 1 && <details className="assistant-insight__more"><summary>پیشنهادهای دیگر ({suggestions.length - 1})</summary><div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action} ←</button></article>)}</div></details>}</div>
+        </>; })()}
       </section>
       <section className="assistant-composer" aria-label="پرسش از داده‌های کایروس">
         <div className="assistant-composer__heading">

@@ -1014,3 +1014,23 @@ button.rail-row:active {
 .assistant-more-commands summary { font-size: .75rem; }
 .assistant-more-commands__list { margin-top: 0; }
 @media (max-width: 340px) { .assistant-composer__form { flex-wrap: wrap; } .assistant-composer__input { flex-basis: 100%; } .assistant-composer__submit { width: 100%; } }
+
+/* Assistant: one decisive insight first; secondary routes are progressively disclosed. */
+.assistant-insight { margin-block: .25rem 1rem; padding: 1rem; border: 1px solid var(--border-strong); border-radius: var(--r-hero); background: linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,var(--surface-1)),var(--surface-1) 66%); }
+.assistant-insight__top { display:flex; align-items:center; gap:.45rem; }
+.assistant-insight__signal { width:.45rem;height:.45rem;border-radius:50%;background:var(--accent-fg);box-shadow:0 0 0 4px var(--accent-soft); }
+.assistant-insight__eyebrow { color:var(--accent-fg);font-size:.72rem;font-weight:750; }
+.assistant-insight__basis { margin-inline-start:auto;color:var(--text-3);font-size:.62rem; }
+.assistant-insight__title { margin-top:.75rem;color:var(--text);font-size:1rem;font-weight:750;line-height:1.7; }
+.assistant-insight__reason,.assistant-insight__next { margin-top:.25rem;color:var(--text-2);font-size:.75rem;line-height:1.85; }
+.assistant-insight__next { padding-inline-start:.65rem;border-inline-start:2px solid var(--accent-fg); }
+.assistant-insight__actions { display:flex;align-items:center;gap:.75rem;flex-wrap:wrap;margin-top:.55rem; }
+.assistant-insight__action,.assistant-insight__alternatives button { min-height:44px;color:var(--accent-fg);font-size:.75rem;font-weight:700; }
+.assistant-insight__more summary { min-height:44px;display:flex;align-items:center;color:var(--text-3);font-size:.7rem;cursor:pointer; }
+.assistant-insight__alternatives { display:grid;gap:.4rem;flex-basis:100%;width:100%; }
+.assistant-insight__alternatives article { padding:.65rem .75rem;border:1px solid var(--border);border-radius:var(--r-field);background:var(--surface-1); }
+.assistant-insight__alternatives h3 {font-size:.75rem;font-weight:700;color:var(--text)}
+.assistant-insight__alternatives p {margin-top:.2rem;font-size:.68rem;line-height:1.7;color:var(--text-2)}
+.assistant-more-commands { margin-top:.2rem;border-top:1px solid var(--border); }
+.assistant-more-commands summary { color:var(--text-2); }
+.assistant-example { color:var(--text); }

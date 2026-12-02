@@ -81,8 +81,8 @@ export function LuxuryBarChart({
         viewBox={`0 0 ${width} ${height}`}
         className="w-full"
         style={{ height }}
-        role="img"
-        aria-label="نمودار ستونی"
+        role="group"
+        aria-label="نمودار ستونی؛ برای مرور ستون‌ها از کلیدهای جهت‌دار استفاده کن"
       >
         <defs>
           <linearGradient id={`${gradientId}-peak`} x1="0" y1="0" x2="0" y2="1">
@@ -134,6 +134,24 @@ export function LuxuryBarChart({
           return (
             <g
               key={item.key}
+              role="button"
+              tabIndex={0}
+              aria-label={`${item.label}: ${item.value}${unitSuffix}`}
+              aria-pressed={isActive}
+              data-chart-index={index}
+              onFocus={() => setActiveKey(item.key)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setActiveKey(isActive ? null : item.key);
+                }
+                if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+                  event.preventDefault();
+                  const direction = event.key === 'ArrowRight' ? 1 : -1;
+                  const next = (index + direction + data.length) % data.length;
+                  (event.currentTarget.parentElement?.querySelector(`[data-chart-index="${next}"]`) as SVGGElement | null)?.focus();
+                }
+              }}
               onPointerEnter={() => setActiveKey(item.key)}
               onPointerDown={() => setActiveKey(item.key)}
               onClick={() => setActiveKey(isActive ? null : item.key)}

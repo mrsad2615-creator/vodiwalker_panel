@@ -14,8 +14,11 @@ const days = [
 describe('charts', () => {
   it('renders the bar chart with an axis and every label', () => {
     render(<LuxuryBarChart data={days} unitSuffix="m" />);
-    expect(screen.getByRole('img', { name: 'نمودار ستونی' })).toBeInTheDocument();
-    days.forEach((day) => expect(screen.getByText(day.label)).toBeInTheDocument());
+    expect(screen.getByRole('group', { name: /نمودار ستونی/ })).toBeInTheDocument();
+    days.forEach((day) => {
+      expect(screen.getByText(day.label)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: `${day.label}: ${day.value}m` })).toHaveAttribute('tabindex', '0');
+    });
   });
 
   it('renders the area chart with axis ticks and the peak readout', () => {

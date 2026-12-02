@@ -1303,3 +1303,26 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
 .companion-studio__art { animation:companion-art-drift 7s ease-in-out infinite; }
 [data-motion='standard'] .companion-studio__art { animation:none; }
 @media (prefers-reduced-motion:reduce) { .companion-studio__art { animation:none; } }
+/* Studio controls are touch-first: never trade the pose gallery's polish for
+   undersized chips. Allow the panel to grow rather than clipping controls. */
+.companion-studio { min-height:320px; }
+.companion-studio__art { min-height:320px; }
+.companion-studio__moods button,.companion-studio__poses button { min-height:44px; }
+@media (max-width:370px) {
+  .companion-studio { min-height:370px; }
+  .companion-studio__art { min-height:370px; }
+}
+.companion-studio__title-row { display:flex;align-items:center;justify-content:space-between;gap:.4rem; }
+.companion-studio__title-row h2 { min-width:0; }
+.companion-studio__expand { flex:none;min-height:36px;padding:.25rem .55rem;border:1px solid var(--border-strong);border-radius:9px;background:color-mix(in srgb,var(--surface-2) 82%,transparent);color:var(--accent-fg);font-size:.63rem;font-weight:700; }
+.companion-studio[data-expanded='true'] { min-height:450px;border-color:color-mix(in srgb,hsl(var(--companion-hue) 100% 70%) 62%,var(--border)); }
+.companion-studio[data-expanded='true'] .companion-studio__art { min-height:450px; }
+.companion-studio[data-expanded='true'] .companion-studio__art img { object-position:center 25%; }
+.companion-studio__art img { animation:companion-portrait-in 300ms var(--ease-out) both,companion-portrait-breathe 8s 300ms ease-in-out infinite; }
+@keyframes companion-portrait-breathe { 0%,100% { transform:scale(1); } 50% { transform:scale(1.018); } }
+[data-motion='standard'] .companion-studio__art img { animation:companion-portrait-in 180ms ease-out both; }
+@media (max-width:370px) {
+  .companion-studio[data-expanded='true'] { min-height:470px; }
+  .companion-studio[data-expanded='true'] .companion-studio__art { min-height:470px; }
+}
+@media (prefers-reduced-motion:reduce) { .companion-studio__art img { animation:none; } }

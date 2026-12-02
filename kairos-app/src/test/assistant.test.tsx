@@ -334,6 +334,10 @@ describe('assistant workspace', () => {
     fireEvent.click(within(studio).getByRole('button', { name: 'تمرکز' }));
     expect(within(studio).getByRole('button', { name: 'تمرکز' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(studio).getByText(/حالت تمرکز آماده است/)).toBeInTheDocument();
+    const expandStudio = within(studio).getByRole('button', { name: 'نمای بزرگ' });
+    fireEvent.click(expandStudio);
+    expect(expandStudio).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(within(studio).getByRole('button', { name: 'بستن' }));
     fireEvent.click(within(studio).getByRole('button', { name: /شروع با یک پرسش/ }));
     expect(within(screen.getByRole('region', { name: 'پرسش از داده‌های کایروس' })).getByRole('textbox', { name: 'فرمان' })).toHaveFocus();
   });

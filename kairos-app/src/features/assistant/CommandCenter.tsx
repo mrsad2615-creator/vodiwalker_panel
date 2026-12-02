@@ -38,6 +38,7 @@ export function CommandCenter() {
   const [query, setQuery] = useState('');
   const [companionMood, setCompanionMood] = useState<'calm' | 'focus' | 'bright'>('calm');
   const [companionPose, setCompanionPose] = useState<'hero' | 'portrait' | 'seated' | 'reclined' | 'turned'>('hero');
+  const [companionExpanded, setCompanionExpanded] = useState(false);
   const commandInputRef = useRef<HTMLInputElement>(null);
   const [readError, setReadError] = useState('');
   const lastReadTopic = useRef<ReadTopic | null>(null);
@@ -301,7 +302,7 @@ export function CommandCenter() {
           <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
         </div>
       </header>
-      <section className="companion-studio" aria-label="استودیوی همراه کایروس" data-mood={companionMood}>
+      <section className="companion-studio" aria-label="استودیوی همراه کایروس" data-mood={companionMood} data-expanded={companionExpanded}>
         <div className="companion-studio__art" aria-hidden="true">
           <img key={companionPose} src={companionPose === 'portrait' ? '/companion-luna-portrait.webp' : companionPose === 'seated' ? '/companion-luna-seated.webp' : companionPose === 'reclined' ? '/companion-luna-recline.webp' : companionPose === 'turned' ? '/companion-luna-turn.webp' : '/companion-luna.webp'} alt="" width="300" height="375" fetchPriority="high" />
           <span className="companion-studio__orbit companion-studio__orbit--one" />
@@ -311,7 +312,12 @@ export function CommandCenter() {
         </div>
         <div className="companion-studio__content">
           <p className="eyebrow">KAIROS · COMPANION STUDIO</p>
-          <h2>همراه برنامه‌ریزی تو</h2>
+          <div className="companion-studio__title-row">
+            <h2>همراه برنامه‌ریزی تو</h2>
+            <button type="button" className="companion-studio__expand" aria-expanded={companionExpanded} onClick={() => setCompanionExpanded((expanded) => !expanded)}>
+              {companionExpanded ? 'بستن' : 'نمای بزرگ'}
+            </button>
+          </div>
           <p className="companion-studio__message" aria-live="polite">
             {companionMood === 'calm' ? 'سلام، خوش اومدی. از یک قدم کوچک شروع کنیم؟' : companionMood === 'focus' ? 'حالت تمرکز آماده است؛ یک کار را انتخاب کن و با خیال راحت پیش برو.' : 'همین قدم‌های کوچک هم پیشرفت‌اند؛ ادامه بده، من برنامه‌ات را مرور می‌کنم.'}
           </p>

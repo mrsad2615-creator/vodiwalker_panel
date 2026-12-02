@@ -68,7 +68,7 @@ jobs:
             AetherST/app/build/outputs/apk/debug/**/*arm64-v8a*.apk
             AetherST/app/build/outputs/apk/debug/**/*universal*.apk
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
       # One-click download links: keep a rolling pre-release tagged "dev" whose assets
       # are overwritten on every build, so the URLs never change:
@@ -80,6 +80,9 @@ jobs:
         working-directory: AetherST/app/build/outputs/apk/debug
         run: |
           set -e
+          # Definitive readout of the repo-level "Workflow permissions" setting for this run
+          perm=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}" | grep -o '"push": *[a-z]*' | head -n 1 | grep -o '[a-z]*$')
+          echo "::notice title=Workflow token permission::repo push=${perm:-unknown} (false = Settings > Actions > General > Workflow permissions is still read-only)"
           mkdir -p dist
           for apk in *.apk; do
             case "$apk" in
@@ -200,4 +203,4 @@ jobs:
           path: |
             AetherST/app/build/roborazzi-screens/**/*.png
           if-no-files-found: warn
-          retention-days: 7
+          retention-days: 14

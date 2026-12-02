@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f7">
+  <title>HGallery — پیش‌نمایش</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="page">
+    <header class="site-header">
+      <a href="./" class="brand" aria-label="HGallery"><span class="brand-mark">H</span><span>HGallery<small>PREVIEW</small></span></a>
+      <div class="header-right"><span class="version">SOURCE 0.1.99</span><span class="status"><i></i> پیش‌نمایش مرورگر</span></div>
+    </header>
+
+    <main class="layout">
+      <section class="intro" aria-labelledby="page-title">
+        <div class="eyebrow"><span></span> فضایی برای لحظه‌های شما</div>
+        <h1 id="page-title">گالری شما،<br><em>یک نگاه نزدیک‌تر.</em></h1>
+        <p class="lead">نمایی تعاملی از رابط فعلی HGallery. بخش‌ها را مرور کنید و با عکس‌های خودتان آن را امتحان کنید.</p>
+        <div class="intro-rule"></div>
+        <div class="steps">
+          <div><span class="step-num">01</span><p><strong>عکس اضافه کنید</strong><small>از دستگاه خودتان چند تصویر یا ویدیو انتخاب کنید.</small></p></div>
+          <div><span class="step-num">02</span><p><strong>در گالری بگردید</strong><small>بین تصاویر، آلبوم‌ها، برجسته‌ها و کشف جابه‌جا شوید.</small></p></div>
+          <div><span class="step-num">03</span><p><strong>رابط واقعی را ببینید</strong><small>تصویر ثبت‌شده از اجرای اندروید هم در دسترس است.</small></p></div>
+        </div>
+        <div class="intro-actions">
+          <button class="primary" id="choose-files" type="button"><span class="plus">+</span> انتخاب عکس و ویدیو</button>
+          <button class="secondary" id="show-capture" type="button">نمای واقعی شبیه‌ساز <span aria-hidden="true">↗</span></button>
+          <input id="files" type="file" accept="image/*,video/*" multiple hidden>
+        </div>
+        <p class="privacy"><span>✳</span> فایل‌ها فقط در همین مرورگر نمایش داده می‌شوند و آپلود نمی‌شوند.</p>
+        <div class="disclaimer"><span>i</span><p><strong>دربارهٔ این پیش‌نمایش</strong>این صفحه شبیه‌سازی مرورگری است، نه خود برنامهٔ اندروید. فایل‌های انتخاب‌شده فقط تا زمان بستن صفحه باقی می‌مانند.</p></div>
+      </section>
+
+      <section class="stage" aria-label="پیش‌نمایش تعاملی گالری">
+        <div class="stage-top"><span>INTERACTIVE PREVIEW</span><span class="stage-index">01 / 01</span></div>
+        <div class="device-wrap">
+          <div class="device">
+            <div class="screen">
+              <div class="system-bar" aria-hidden="true"><span>9:41</span><span class="system-icons">● ▰ ▴</span></div>
+              <div id="app" class="app" dir="rtl"></div>
+              <div class="gesture-bar" aria-hidden="true"><span></span></div>
+            </div>
+          </div>
+          <div class="device-note"><span></span> برای تعامل، روی صفحه لمس کنید</div>
+        </div>
+        <div class="stage-bottom"><span>HGALLERY / ANDROID</span><span>LOCAL FIRST · 2026</span></div>
+      </section>
+    </main>
+    <footer><span>HGallery <b>—</b> حافظه‌ای برای لحظه‌ها</span><span>PREVIEW, NOT AN APK</span></footer>
+  </div>
+
+  <dialog id="capture-dialog" aria-labelledby="capture-title">
+    <div class="dialog-header"><div><span class="dialog-kicker">EMULATOR CAPTURE</span><h2 id="capture-title">نمای واقعی برنامه</h2></div><button class="close-dialog" type="button" aria-label="بستن">×</button></div>
+    <p>تصویر صفحهٔ تصاویر با کتابخانهٔ خالی، ثبت‌شده پیش از بازطراحی اخیر از شبیه‌ساز اندروید. این تصویر تعاملی نیست.</p>
+    <img src="./emulator-photos.png" alt="تصویر واقعی صفحه تصاویر HGallery در شبیه‌ساز اندروید">
+  </dialog>
+  <script src="./app.js"></script>
+</body>
+</html>

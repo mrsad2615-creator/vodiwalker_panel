@@ -1,6 +1,8 @@
 package dev.hgallery.app.ui.viewer
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -172,8 +174,10 @@ fun ViewerScreen(
 
         AnimatedVisibility(
             visible = chromeVisible,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it },
+            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                slideInVertically(tween(200, easing = FastOutSlowInEasing)) { -it / 6 },
+            exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { -it / 6 },
             modifier = Modifier.align(Alignment.TopCenter),
         ) {
             Column(
@@ -257,8 +261,10 @@ fun ViewerScreen(
 
         AnimatedVisibility(
             visible = chromeVisible,
-            enter = fadeIn() + slideInVertically { it },
-            exit = fadeOut() + slideOutVertically { it },
+            enter = fadeIn(tween(200, easing = FastOutSlowInEasing)) +
+                slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 6 },
+            exit = fadeOut(tween(160, easing = FastOutSlowInEasing)) +
+                slideOutVertically(tween(160, easing = FastOutSlowInEasing)) { it / 6 },
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             Column(

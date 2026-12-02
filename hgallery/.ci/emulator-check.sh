@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ./gradlew --no-daemon --stacktrace :app:connectedDebugAndroidTest \
-  -Pandroid.testInstrumentationRunnerArguments.class=dev.hgallery.app.ViewerInteractionTest,dev.hgallery.app.ShareIntentTest,dev.hgallery.app.LocalCollectionsTest \
+  -Pandroid.testInstrumentationRunnerArguments.class=dev.hgallery.app.ViewerInteractionTest,dev.hgallery.app.ShareIntentTest,dev.hgallery.app.LocalCollectionsTest,dev.hgallery.app.BottomNavigationTest \
   2>&1 | tee ui-test.log
 
 # Capture an actual rendered app screen. This is not a substitute for a full

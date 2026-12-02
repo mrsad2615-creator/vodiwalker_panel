@@ -2,6 +2,7 @@ package dev.hgallery.app.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -111,7 +112,10 @@ fun HGalleryApp(container: AppContainer) {
                 } else {
                     AnimatedContent(
                         targetState = tab,
-                        transitionSpec = { fadeIn(tween(120)) togetherWith fadeOut(tween(120)) },
+                        transitionSpec = {
+                            fadeIn(tween(220, easing = FastOutSlowInEasing)) togetherWith
+                                fadeOut(tween(140, easing = FastOutSlowInEasing))
+                        },
                         label = "tab",
                     ) { current ->
                         when (current) {

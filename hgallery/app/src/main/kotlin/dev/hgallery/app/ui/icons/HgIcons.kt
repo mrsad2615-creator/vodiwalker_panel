@@ -46,90 +46,74 @@ object HgIcons {
             path(fill = SolidColor(Color.Black), pathBuilder = build)
         }.build()
 
-    /** Photos: a rounded picture frame with a sun and a hill. */
+    /** The four navigation icons share a 24 dp grid and rounded strokes. */
     val Photos: ImageVector = icon("HG.Photos") {
-        moveTo(3.2f, 6.2f)
-        arcToRelative(1.6f, 1.6f, 0f, false, true, 1.6f, -1.6f)
-        horizontalLineToRelative(14.4f)
-        arcToRelative(1.6f, 1.6f, 0f, false, true, 1.6f, 1.6f)
-        verticalLineToRelative(11.6f)
-        arcToRelative(1.6f, 1.6f, 0f, false, true, -1.6f, 1.6f)
-        horizontalLineToRelative(-14.4f)
-        arcToRelative(1.6f, 1.6f, 0f, false, true, -1.6f, -1.6f)
+        moveTo(5.5f, 5f)
+        horizontalLineTo(18.5f)
+        curveTo(19.9f, 5f, 21f, 6.1f, 21f, 7.5f)
+        verticalLineTo(16.5f)
+        curveTo(21f, 17.9f, 19.9f, 19f, 18.5f, 19f)
+        horizontalLineTo(5.5f)
+        curveTo(4.1f, 19f, 3f, 17.9f, 3f, 16.5f)
+        verticalLineTo(7.5f)
+        curveTo(3f, 6.1f, 4.1f, 5f, 5.5f, 5f)
         close()
-        moveTo(3.2f, 16.2f)
-        lineTo(8.6f, 11f)
-        curveTo(9.2f, 10.4f, 10.1f, 10.4f, 10.7f, 11f)
-        lineTo(15.4f, 15.6f)
-        lineTo(17.8f, 13.4f)
-        curveTo(18.4f, 12.8f, 19.3f, 12.8f, 19.9f, 13.4f)
-        lineTo(20.8f, 14.3f)
-        moveTo(15.4f, 9.2f)
-        arcToRelative(1.05f, 1.05f, 0f, true, false, 0.001f, 0f)
+        moveTo(3.5f, 16.5f)
+        lineTo(8.2f, 11.9f)
+        curveTo(8.8f, 11.3f, 9.7f, 11.3f, 10.3f, 11.9f)
+        lineTo(14.1f, 15.6f)
+        lineTo(15.8f, 14f)
+        curveTo(16.4f, 13.4f, 17.3f, 13.4f, 17.9f, 14f)
+        lineTo(20.5f, 16.5f)
+        moveTo(16.7f, 9f)
+        arcToRelative(1.1f, 1.1f, 0f, true, true, -2.2f, 0f)
+        arcToRelative(1.1f, 1.1f, 0f, true, true, 2.2f, 0f)
         close()
     }
 
-    /** Albums: an open folder. */
     val Albums: ImageVector = icon("HG.Albums") {
-        moveTo(3f, 8.4f)
-        curveTo(3f, 7.5f, 3.7f, 6.8f, 4.6f, 6.8f)
-        horizontalLineToRelative(3.6f)
-        lineTo(10.4f, 4.6f)
-        horizontalLineToRelative(4.4f)
-        curveTo(15.8f, 4.6f, 16.5f, 5.3f, 16.5f, 6.2f)
-        verticalLineToRelative(1.4f)
-        moveTo(3f, 8.4f)
-        verticalLineToRelative(8.4f)
-        curveTo(3f, 17.7f, 3.7f, 18.4f, 4.6f, 18.4f)
-        horizontalLineToRelative(12.9f)
-        curveTo(18.4f, 18.4f, 19.1f, 17.7f, 19.1f, 16.8f)
-        verticalLineToRelative(-6.9f)
-        curveTo(19.1f, 9.0f, 18.4f, 8.3f, 17.5f, 8.3f)
+        moveTo(7f, 7f)
+        verticalLineTo(6f)
+        curveTo(7f, 4.9f, 7.9f, 4f, 9f, 4f)
+        horizontalLineTo(18f)
+        curveTo(19.1f, 4f, 20f, 4.9f, 20f, 6f)
+        verticalLineTo(15f)
+        curveTo(20f, 16.1f, 19.1f, 17f, 18f, 17f)
+        horizontalLineTo(17f)
+        moveTo(5f, 8f)
+        horizontalLineTo(15f)
+        curveTo(16.1f, 8f, 17f, 8.9f, 17f, 10f)
+        verticalLineTo(18f)
+        curveTo(17f, 19.1f, 16.1f, 20f, 15f, 20f)
+        horizontalLineTo(5f)
+        curveTo(3.9f, 20f, 3f, 19.1f, 3f, 18f)
+        verticalLineTo(10f)
+        curveTo(3f, 8.9f, 3.9f, 8f, 5f, 8f)
         close()
-        moveTo(19.1f, 10.6f)
-        lineTo(21f, 16.2f)
-        curveTo(21.2f, 16.9f, 20.7f, 17.6f, 20f, 17.6f)
     }
 
-    /**
-     * Discover. The reference uses a faceted spherical mark; a circle crossed by
-     * two shallow arcs reads as the same object at 24 dp.
-     */
-    /**
-     * Discover: a four-pointed compass star in a ring.
-     *
-     * The previous drawing was a circle with two bowed vertical lines, which read
-     * unmistakably as a tennis ball. A compass is the convention for "explore a
-     * place", which is what this tab does, and the long-pointed star is legible at
-     * 24 dp where a fine map or globe is not.
-     */
+    val Highlights: ImageVector = icon("HG.Highlights") {
+        moveTo(11f, 3.3f)
+        curveTo(11.5f, 7.5f, 13.4f, 9.4f, 17.6f, 9.9f)
+        curveTo(13.4f, 10.4f, 11.5f, 12.3f, 11f, 16.5f)
+        curveTo(10.5f, 12.3f, 8.6f, 10.4f, 4.4f, 9.9f)
+        curveTo(8.6f, 9.4f, 10.5f, 7.5f, 11f, 3.3f)
+        close()
+        moveTo(18.7f, 15.1f)
+        verticalLineTo(20.1f)
+        moveTo(16.2f, 17.6f)
+        horizontalLineTo(21.2f)
+    }
+
     val Discover: ImageVector = icon("HG.Discover") {
         moveTo(20.8f, 12f)
         arcToRelative(8.8f, 8.8f, 0f, true, true, -17.6f, 0f)
         arcToRelative(8.8f, 8.8f, 0f, true, true, 17.6f, 0f)
         close()
-        // The needle: one narrow kite running north-east to south-west. An earlier
-        // version added an extra spine to imply a half-filled needle, and at 24 dp
-        // the result read as a stray tick rather than a compass.
-        moveTo(16.4f, 7.6f)
-        lineTo(13.4f, 13.4f)
-        lineTo(7.6f, 16.4f)
-        lineTo(10.6f, 10.6f)
-        close()
-    }
-
-    /** Highlights: a five-point star, Huawei's favourites mark. */
-    val Highlights: ImageVector = icon("HG.Highlights") {
-        moveTo(12f, 3.6f)
-        lineTo(14.5f, 9.4f)
-        lineTo(20.8f, 10f)
-        lineTo(16.1f, 14.2f)
-        lineTo(17.5f, 20.4f)
-        lineTo(12f, 17.1f)
-        lineTo(6.5f, 20.4f)
-        lineTo(7.9f, 14.2f)
-        lineTo(3.2f, 10f)
-        lineTo(9.5f, 9.4f)
+        moveTo(16.2f, 7.8f)
+        lineTo(13.7f, 13.7f)
+        lineTo(7.8f, 16.2f)
+        lineTo(10.3f, 10.3f)
         close()
     }
 
@@ -243,8 +227,9 @@ object HgIcons {
     }
 
     val Info: ImageVector = icon("HG.Info") {
-        moveTo(12f, 20.8f)
-        arcToRelative(8.8f, 8.8f, 0f, true, false, 0.001f, 0f)
+        moveTo(20.8f, 12f)
+        arcToRelative(8.8f, 8.8f, 0f, true, true, -17.6f, 0f)
+        arcToRelative(8.8f, 8.8f, 0f, true, true, 17.6f, 0f)
         close()
         moveTo(12f, 11f)
         verticalLineToRelative(5.4f)

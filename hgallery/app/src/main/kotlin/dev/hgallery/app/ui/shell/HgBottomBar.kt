@@ -1,10 +1,10 @@
 package dev.hgallery.app.ui.shell
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,16 +15,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -44,14 +47,7 @@ enum class HgTab(@StringRes val label: Int, val icon: ImageVector) {
     Discover(R.string.tab_discover, HgIcons.Discover),
 }
 
-/**
- * Bottom navigation, matched to reference R2.
- *
- * A 24 dp icon above a 10 sp label, the active tab in the accent blue and the
- * rest in secondary grey. The bar has no elevation and no pill indicator: the
- * reference distinguishes the active tab by colour alone, and adding a Material
- * navigation-bar bubble would be a visible deviation.
- */
+/** Navigation with a visible selected state and standard touch feedback. */
 @Composable
 fun HgBottomBar(
     selected: HgTab,
@@ -96,10 +92,19 @@ private fun TabItem(
     val palette = hgPalette
     val tint by animateColorAsState(
         targetValue = if (selected) palette.accent else palette.textSecondary,
-        animationSpec = tween(durationMillis = 150),
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "tabTint",
     )
-    val interaction = remember { MutableInteractionSource() }
+    val indicator by animateColorAsState(
+        targetValue = if (selected) palette.accentMuted else Color.Transparent,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "tabIndicator",
+    )
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.94f,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "tabIconScale",
+    )
 
     Column(
         modifier = modifier
@@ -109,20 +114,23 @@ private fun TabItem(
                 selected = selected,
                 onClick = onClick,
                 role = Role.Tab,
-                interactionSource = interaction,
-                indication = null,
             )
-            .padding(top = 8.dp),
+            .padding(top = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Top,
     ) {
-        Icon(
-            imageVector = tab.icon,
-            contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(23.dp),
-        )
-        Spacer(Modifier.height(3.dp))
+        Box(
+            modifier = Modifier.width(48.dp).height(28.dp).background(indicator, RoundedCornerShape(50)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = tab.icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(22.dp).graphicsLayer(scaleX = iconScale, scaleY = iconScale),
+            )
+        }
+        Spacer(Modifier.height(2.dp))
         Text(
             text = stringResource(tab.label),
             style = MaterialTheme.typography.labelSmall,

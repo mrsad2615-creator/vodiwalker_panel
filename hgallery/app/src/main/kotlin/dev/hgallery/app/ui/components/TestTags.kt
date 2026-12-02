@@ -14,6 +14,7 @@ object HgTestTags {
     fun thumbnail(id: Long) = "$thumbPrefix$id"
     fun album(name: String) = "album-$name"
     const val VIEWER = "viewer"
+    fun viewerImage(id: Long) = "viewer-image-$id"
     const val VIEWER_PREVIOUS = "viewer-previous"
     const val VIEWER_NEXT = "viewer-next"
     const val PHOTOS_GRID = "photos-grid"

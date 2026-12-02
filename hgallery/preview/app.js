@@ -17,7 +17,7 @@
   const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`;
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const labels = { photos: 'تصاویر', albums: 'آلبوم‌ها', highlights: 'برجسته‌ها', discover: 'کشف' };
-  const state = { tab: 'photos', media: [], filter: 'all', search: false, query: '', month: false, viewer: null, zoom: false, album: null };
+  const state = { tab: 'photos', media: [], filter: 'all', search: false, query: '', month: false, viewer: null, zoom: false, panX: 0, panY: 0, album: null };
   const app = document.querySelector('#app');
   const picker = document.querySelector('#files');
   const capture = document.querySelector('#capture-dialog');
@@ -82,13 +82,29 @@
     const results = displayResults();
     return `${header(labels.discover, 'عکس‌ها و ویدیوهای محلی خود را بررسی کنید')}${chips}<div class="app-scroll">${results.length ? grid(results) : empty('رسانه‌ای در این مجموعه نیست')}</div>${nav()}`;
   }
+  const viewerItems = () => {
+    const current = state.media.find(item => item.id === state.viewer);
+    return current?.video ? [current] : state.media.filter(item => !item.video);
+  };
+  const moveViewer = delta => {
+    const items = viewerItems();
+    const index = items.findIndex(item => item.id === state.viewer);
+    const next = items[index + delta];
+    if (!next) return false;
+    state.viewer = next.id;
+    state.zoom = false;
+    state.panX = state.panY = 0;
+    return true;
+  };
   const viewer = () => {
     if (state.viewer === null) return '';
-    const index = state.media.findIndex(item => item.id === state.viewer);
+    const items = viewerItems();
+    const index = items.findIndex(item => item.id === state.viewer);
     if (index < 0) return '';
-    const item = state.media[index];
-    const media = item.video ? `<video src="${item.url}" controls playsinline></video>` : `<img src="${item.url}" class="${state.zoom ? 'zoomed' : ''}" alt="${esc(item.file.name)}" data-action="zoom" title="برای زوم دو بار کلیک کنید">`;
-    return `<div class="viewer" role="dialog" aria-label="نمایشگر تصویر"><div class="viewer-bar">${button('close-viewer','close','بستن')}<span>${index + 1} / ${state.media.length}</span><span style="width:32px"></span></div><div class="viewer-name">${esc(item.file.name)}</div><div class="viewer-media">${media}</div><div class="viewer-controls">${button('previous','next','قبلی')}${button('next','back','بعدی')}</div><div class="viewer-actions">${button('favorite','heart',item.favorite ? 'حذف از موردعلاقه‌ها' : 'افزودن به موردعلاقه‌ها',item.favorite ? 'favorite' : '')}${button('details','info','جزئیات')}</div></div>`;
+    const item = items[index];
+    const transform = state.zoom ? ` style="transform:translate(${state.panX}px,${state.panY}px) scale(2)"` : '';
+    const media = item.video ? `<video src="${item.url}" controls playsinline></video>` : `<img src="${item.url}" class="${state.zoom ? 'zoomed' : ''}"${transform} alt="${esc(item.file.name)}" data-action="zoom" title="برای زوم دو بار کلیک کنید" draggable="false">`;
+    return `<div class="viewer" role="dialog" aria-label="نمایشگر تصویر"><div class="viewer-bar">${button('close-viewer','close','بستن')}<span>${index + 1} / ${items.length}</span><span style="width:32px"></span></div><div class="viewer-name">${esc(item.file.name)}</div><div class="viewer-media ${state.zoom ? 'is-zoomed' : ''}">${media}</div><div class="viewer-controls">${button('previous','next','قبلی')}${button('next','back','بعدی')}</div><div class="viewer-actions">${button('favorite','heart',item.favorite ? 'حذف از موردعلاقه‌ها' : 'افزودن به موردعلاقه‌ها',item.favorite ? 'favorite' : '')}${button('details','info','جزئیات')}</div></div>`;
   };
   function render(motion = false) {
     const focused = document.activeElement?.id === 'search-input';
@@ -116,8 +132,44 @@
     if (event.target.id === 'search-input') { state.query = event.target.value; render(); }
   });
   app.addEventListener('dblclick', event => {
-    if (event.target.matches('[data-action="zoom"]')) { state.zoom = !state.zoom; render(); }
+    if (event.target.matches('[data-action="zoom"]')) {
+      state.zoom = !state.zoom;
+      state.panX = state.panY = 0;
+      render();
+    }
   });
+  // Only the image surface handles paging. Video controls retain their own gestures.
+  let pointer = null;
+  const activePointers = new Set();
+  app.addEventListener('pointerdown', event => {
+    if (!event.target.closest('.viewer-media') || event.target.closest('video')) return;
+    activePointers.add(event.pointerId);
+    if (activePointers.size !== 1) { if (pointer) pointer.multi = true; return; }
+    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, panX: state.panX, panY: state.panY };
+    event.target.setPointerCapture?.(event.pointerId);
+  });
+  app.addEventListener('pointermove', event => {
+    if (!pointer || pointer.id !== event.pointerId || pointer.multi || !state.zoom) return;
+    const area = app.querySelector('.viewer-media');
+    const image = area?.querySelector('img');
+    if (!image) return;
+    state.panX = Math.max(-area.clientWidth / 2, Math.min(area.clientWidth / 2, pointer.panX + event.clientX - pointer.x));
+    state.panY = Math.max(-area.clientHeight / 2, Math.min(area.clientHeight / 2, pointer.panY + event.clientY - pointer.y));
+    image.style.transform = `translate(${state.panX}px,${state.panY}px) scale(2)`;
+  });
+  const finishPointer = (event, cancelled = false) => {
+    activePointers.delete(event.pointerId);
+    if (!pointer || pointer.id !== event.pointerId) return;
+    const dx = event.clientX - pointer.x;
+    const dy = event.clientY - pointer.y;
+    if (!cancelled && !pointer.multi && !state.zoom && Math.abs(dx) >= 45 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+      const next = app.dir === 'rtl' ? dx > 0 : dx < 0;
+      if (moveViewer(next ? 1 : -1)) render();
+    }
+    pointer = null;
+  };
+  app.addEventListener('pointerup', event => finishPointer(event));
+  app.addEventListener('pointercancel', event => finishPointer(event, true));
   app.addEventListener('click', event => {
     const target = event.target.closest('[data-action]'); if (!target) return;
     const action = target.dataset.action;
@@ -131,9 +183,7 @@
     if (action === 'open') { state.viewer = target.dataset.id; state.zoom = false; }
     if (action === 'close-viewer') { state.viewer = null; state.zoom = false; }
     if (action === 'previous' || action === 'next') {
-      const index = state.media.findIndex(item => item.id === state.viewer);
-      const nextIndex = index + (action === 'previous' ? -1 : 1);
-      if (nextIndex >= 0 && nextIndex < state.media.length) { state.viewer = state.media[nextIndex].id; state.zoom = false; }
+      moveViewer(action === 'previous' ? -1 : 1);
     }
     if (action === 'favorite') { const item = state.media.find(x => x.id === state.viewer); if (item) item.favorite = !item.favorite; }
     if (action === 'details') { const item = state.media.find(x => x.id === state.viewer); if (item) alert(`${item.file.name}\n${item.file.type || '—'}\n${(item.file.size / 1024 / 1024).toFixed(2)} MB`); }

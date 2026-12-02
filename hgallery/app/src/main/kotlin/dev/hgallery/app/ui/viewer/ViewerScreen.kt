@@ -9,7 +9,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,6 +36,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -47,8 +52,12 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.hgallery.app.data.AppContainer
@@ -71,13 +80,18 @@ import androidx.compose.ui.platform.LocalContext
 /** One log tag for this screen, so the harness can isolate its lines from logcat. */
 private const val TAG = "HGalleryViewer"
 
+/** Exposes zoom state to automated tests without replacing the image description. */
+val ViewerZoomKey = SemanticsPropertyKey<Float>("ViewerZoom")
+var SemanticsPropertyReceiver.viewerZoom by ViewerZoomKey
+
 /**
  * Full-screen viewer.
  *
  * Behaviour taken from the reference and from what a Huawei user expects:
  *  - the photo sits on black, with the status bar hidden while chrome is hidden;
  *  - a single tap toggles the bars, it never closes the viewer;
- *  - explicit previous/next controls move between items; drags do not;
+ *  - horizontal swipes or previous/next controls move between photos;
+ *  - a zoomed photo consumes pan gestures rather than changing page;
  *  - pinch and double-tap zoom, with panning only once zoomed in;
  *  - the action row is Share / Favourite / Edit / Delete / More, at the bottom.
  *
@@ -134,6 +148,8 @@ fun ViewerScreen(
     }
     val pagerState = rememberPagerState(initialPage = initialIndex) { items.size }
     var chromeVisible by remember { mutableStateOf(true) }
+    val zoomedItems = remember { mutableStateMapOf<Long, Boolean>() }
+    var transformingId by remember { mutableStateOf<Long?>(null) }
     var pendingDelete by remember { mutableStateOf<MediaItem?>(null) }
     var detailsVisible by remember { mutableStateOf(false) }
     var awaitingDeleteId by remember { mutableStateOf<Long?>(null) }
@@ -162,13 +178,26 @@ fun ViewerScreen(
         HorizontalPager(
             state = pagerState,
             pageSpacing = 0.dp,
-            userScrollEnabled = false,
+            userScrollEnabled = current?.let { zoomedItems[it.id] != true && transformingId != it.id } ?: true,
             beyondViewportPageCount = 1,
             modifier = Modifier.fillMaxSize(),
         ) { page ->
             val item = items.getOrNull(page)
             if (item != null) {
-                ZoomableImage(item, container) { chromeVisible = !chromeVisible }
+                ZoomableImage(
+                    item = item,
+                    container = container,
+                    onTap = { chromeVisible = !chromeVisible },
+                    onZoomChanged = { zoomed -> zoomedItems[item.id] = zoomed },
+                    onTransformChanged = { active ->
+                        if (active) transformingId = item.id
+                        else if (transformingId == item.id) transformingId = null
+                    },
+                    onRemoved = {
+                        zoomedItems.remove(item.id)
+                        if (transformingId == item.id) transformingId = null
+                    },
+                )
             }
         }
 
@@ -390,9 +419,18 @@ private fun MediaDetailsDialog(item: MediaItem, onDismiss: () -> Unit) {
  * difference between a smooth pinch and a janky one.
  */
 @Composable
-private fun ZoomableImage(item: MediaItem, container: AppContainer, onTap: () -> Unit) {
+private fun ZoomableImage(
+    item: MediaItem,
+    container: AppContainer,
+    onTap: () -> Unit,
+    onZoomChanged: (Boolean) -> Unit,
+    onTransformChanged: (Boolean) -> Unit,
+    onRemoved: () -> Unit,
+) {
     var scale by remember(item.id) { mutableFloatStateOf(1f) }
     var offset by remember(item.id) { mutableStateOf(Offset.Zero) }
+
+    DisposableEffect(item.id) { onDispose { onRemoved() } }
 
     val maxScale = 5f
     val doubleTapScale = 2.5f
@@ -401,21 +439,40 @@ private fun ZoomableImage(item: MediaItem, container: AppContainer, onTap: () ->
         modifier = Modifier
             .fillMaxSize()
             .clipToBounds()
+            .testTag(HgTestTags.viewerImage(item.id))
+            .semantics { viewerZoom = scale }
             .pointerInput(item.id) {
-                detectTransformGestures { _, pan, zoom, _ ->
-                    val next = (scale * zoom).coerceIn(1f, maxScale)
-                    scale = next
-                    offset = if (next <= 1.01f) {
-                        Offset.Zero
-                    } else {
-                        // Pan is bounded by how far the enlarged image overhangs
-                        // the viewport, so the photo can never be dragged offscreen.
-                        val maxX = (size.width * (next - 1f)) / 2f
-                        val maxY = (size.height * (next - 1f)) / 2f
-                        Offset(
-                            x = (offset.x + pan.x).coerceIn(-maxX, maxX),
-                            y = (offset.y + pan.y).coerceIn(-maxY, maxY),
-                        )
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false)
+                    var transforming = false
+                    try {
+                        do {
+                            val event = awaitPointerEvent()
+                            val pressed = event.changes.count { it.pressed }
+                            if (pressed >= 2 || scale > 1.01f || transforming) {
+                                if (!transforming) {
+                                    transforming = true
+                                    onTransformChanged(true)
+                                }
+                                val next = (scale * event.calculateZoom()).coerceIn(1f, maxScale)
+                                val pan = event.calculatePan()
+                                scale = next
+                                onZoomChanged(next > 1.01f)
+                                offset = if (next <= 1.01f) {
+                                    Offset.Zero
+                                } else {
+                                    val maxX = (size.width * (next - 1f)) / 2f
+                                    val maxY = (size.height * (next - 1f)) / 2f
+                                    Offset(
+                                        x = (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                        y = (offset.y + pan.y).coerceIn(-maxY, maxY),
+                                    )
+                                }
+                                event.changes.forEach { if (it.positionChanged()) it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    } finally {
+                        if (transforming) onTransformChanged(false)
                     }
                 }
             }
@@ -429,6 +486,7 @@ private fun ZoomableImage(item: MediaItem, container: AppContainer, onTap: () ->
                         } else {
                             scale = doubleTapScale
                         }
+                        onZoomChanged(scale > 1.01f)
                     },
                 )
             },

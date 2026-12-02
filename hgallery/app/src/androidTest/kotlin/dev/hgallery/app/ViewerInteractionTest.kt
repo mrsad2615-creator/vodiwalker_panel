@@ -1,6 +1,7 @@
 package dev.hgallery.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -10,13 +11,17 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.hgallery.app.data.AppContainer
 import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.ui.theme.HgTheme
 import dev.hgallery.app.ui.viewer.ViewerScreen
+import dev.hgallery.app.ui.viewer.ViewerZoomKey
 import dev.hgallery.core.MediaItem
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,32 +31,68 @@ class ViewerInteractionTest {
     @get:Rule
     val rule = createAndroidComposeRule<ComponentActivity>()
 
-    @Test
-    fun gesturesDoNotChangePhotosAndButtonsDo() {
-        val items = listOf("first.jpg", "second.jpg").mapIndexed { index, name ->
-            MediaItem(
-                id = index.toLong(), uri = "content://invalid/$index", displayName = name,
-                mimeType = "image/jpeg", sizeBytes = 0, dateTakenMs = 0, width = 1, height = 1,
-            )
-        }
+    private val items = listOf("first.jpg", "second.jpg").mapIndexed { index, name ->
+        MediaItem(
+            id = index.toLong(), uri = "content://invalid/$index", displayName = name,
+            mimeType = "image/jpeg", sizeBytes = 0, dateTakenMs = 0, width = 1, height = 1,
+        )
+    }
+
+    private fun showViewer() {
         rule.setContent {
-            HgTheme {
-                ViewerScreen(AppContainer(rule.activity), items.first().id, items, onClose = {})
-            }
+            HgTheme { ViewerScreen(AppContainer(rule.activity), items.first().id, items, onClose = {}) }
         }
+    }
+
+    private fun zoomOf(id: Long): Float =
+        rule.onNodeWithTag(HgTestTags.viewerImage(id)).fetchSemanticsNode().config[ViewerZoomKey]
+
+    @Test
+    fun horizontalSwipesChangeImagesAndVerticalSwipeDoesNot() {
+        showViewer()
         rule.onNodeWithText("first.jpg").assertIsDisplayed()
-        rule.onNodeWithContentDescription("Details").performClick()
-        rule.onNodeWithText("image/jpeg").assertIsDisplayed()
-        rule.onNodeWithText("Close").performClick()
-        rule.onNodeWithTag(HgTestTags.VIEWER).performTouchInput { swipeLeft() }
-        rule.onNodeWithTag(HgTestTags.VIEWER).performTouchInput { swipeUp() }
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeUp() }
         rule.onNodeWithText("first.jpg").assertIsDisplayed()
-        rule.onNodeWithTag(HgTestTags.VIEWER).performTouchInput { doubleClick(center) }
-        rule.onNodeWithTag(HgTestTags.VIEWER).performTouchInput { swipeLeft() }
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeLeft() }
+        rule.onNodeWithText("second.jpg").assertIsDisplayed()
+        rule.onNodeWithTag(HgTestTags.viewerImage(1)).performTouchInput { swipeRight() }
         rule.onNodeWithText("first.jpg").assertIsDisplayed()
         rule.onNodeWithTag(HgTestTags.VIEWER_NEXT).performClick()
         rule.onNodeWithText("second.jpg").assertIsDisplayed()
         rule.onNodeWithTag(HgTestTags.VIEWER_PREVIOUS).performClick()
+        rule.onNodeWithText("first.jpg").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Details").performClick()
+        rule.onNodeWithText("image/jpeg").assertIsDisplayed()
+    }
+
+    @Test
+    fun zoomedPanDoesNotPageAndDoubleTapRestoresSwipe() {
+        showViewer()
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { doubleClick(center) }
+        assertTrue(zoomOf(0) > 1f)
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeLeft() }
+        rule.onNodeWithText("first.jpg").assertIsDisplayed()
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeRight() }
+        rule.onNodeWithText("first.jpg").assertIsDisplayed()
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { doubleClick(center) }
+        assertEquals(1f, zoomOf(0), 0.01f)
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeLeft() }
+        rule.onNodeWithText("second.jpg").assertIsDisplayed()
+    }
+
+    @Test
+    fun pinchZoomDoesNotChangePhotos() {
+        showViewer()
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput {
+            down(0, center + Offset(-30f, 0f))
+            down(1, center + Offset(30f, 0f))
+            moveTo(0, center + Offset(-90f, 0f))
+            moveTo(1, center + Offset(90f, 0f))
+            move()
+            up(1)
+            up(0)
+        }
+        assertTrue(zoomOf(0) > 1f)
         rule.onNodeWithText("first.jpg").assertIsDisplayed()
     }
 }

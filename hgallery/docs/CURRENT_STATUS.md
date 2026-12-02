@@ -10,7 +10,8 @@ may not reflect later changes. This file records the current development status.
 - Search filters local metadata. It does not upload files.
 - Highlights groups dated local media by month. It does not infer memories.
 - Discover filters local media by type, size, and favourite status.
-- The image viewer uses buttons for previous and next. It does not page on drag.
+- The image viewer supports horizontal swipes and previous/next buttons.
+  When zoomed, drags pan the image instead of changing photos.
 - The viewer displays basic metadata. It does not provide EXIF editing.
 - Video playback uses Media3. It pauses when the activity stops.
 - Deletion requires system approval where Android provides a trash request.

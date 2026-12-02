@@ -93,6 +93,11 @@ jobs:
       - name: Surface emulator failure details
         if: failure()
         run: |
+          for log in hgallery/activity-start.log hgallery/activity-focus.log hgallery/activity-logcat.log; do
+            if [ -f "$log" ]; then
+              tail -60 "$log" | while IFS= read -r line; do echo "::error title=device::$line"; done
+            fi
+          done
           if [ -f hgallery/ui-test.log ]; then
             grep -E -C 3 '(^e:| error:| FAILED| FAILURE:| What went wrong|Exception|failed)' hgallery/ui-test.log | tail -100 | while IFS= read -r line; do
               echo "::error title=emulator::$line"
@@ -101,7 +106,7 @@ jobs:
             echo "::error title=emulator::The emulator runner failed before the Gradle command started."
           fi
       - name: Make the screenshot available for visual review
-        if: success()
+        if: always() && hashFiles('hgallery/emulator-photos.png') != ''
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -116,4 +121,5 @@ jobs:
           path: |
             hgallery/app/build/reports/androidTests/**
             hgallery/emulator-photos.png
+            hgallery/activity-*.log
           if-no-files-found: warn

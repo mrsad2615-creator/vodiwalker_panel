@@ -6,3 +6,4 @@ local.properties
 emulator-photos.png
 ui-test.log
 build.log
+activity-*.log

@@ -9,6 +9,13 @@ set -euo pipefail
 # visual or accessibility review. The emulator contains no personal media.
 adb shell pm grant dev.hgallery.app.debug android.permission.READ_MEDIA_IMAGES
 adb shell pm grant dev.hgallery.app.debug android.permission.READ_MEDIA_VIDEO
-adb shell am start -n dev.hgallery.app.debug/dev.hgallery.app.MainActivity
+adb logcat -c
+adb shell am start -W -n dev.hgallery.app.debug/dev.hgallery.app.MainActivity | tee activity-start.log
 sleep 3
+adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp' | tee activity-focus.log || true
+adb logcat -d -s AndroidRuntime:E ActivityTaskManager:I > activity-logcat.log
 adb exec-out screencap -p > emulator-photos.png
+if ! grep -q 'dev.hgallery.app.debug' activity-focus.log; then
+  echo "The app did not retain foreground focus" >&2
+  exit 1
+fi

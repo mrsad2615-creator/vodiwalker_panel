@@ -338,6 +338,11 @@ describe('assistant workspace', () => {
     fireEvent.click(within(studio).getByRole('button', { name: 'تعامل لمسی با همراه' }));
     expect(studio).toHaveAttribute('data-animation', 'dance');
     expect(within(studio).getByRole('button', { name: /یک لحظهٔ شاد/ })).toBeDisabled();
+    const art = studio.querySelector('.companion-studio__art')!;
+    art.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 180, clientY: 180 }));
+    art.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 90, clientY: 182 }));
+    await waitFor(() => expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna.webp'));
+    expect(within(studio).getByText('ژست همراه عوض شد')).toBeInTheDocument();
     const expandStudio = within(studio).getByRole('button', { name: 'نمای بزرگ' });
     fireEvent.click(expandStudio);
     expect(expandStudio).toHaveAttribute('aria-expanded', 'true');

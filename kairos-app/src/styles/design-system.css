@@ -1254,7 +1254,9 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
   background-image:radial-gradient(rgba(255,255,255,.6) .7px,transparent .9px);
   background-size:31px 31px;mask-image:linear-gradient(90deg,#000,transparent 75%);
 }
-.companion-studio__art { position:relative;align-self:stretch;min-height:218px;overflow:hidden; }
+.companion-studio__art { position:relative;align-self:stretch;min-height:218px;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab; }
+.companion-studio__art:active { cursor:grabbing; }
+.companion-studio__interaction { margin:-2px 0 6px;color:var(--text-3);font-size:10px;letter-spacing:.01em; }
 .companion-studio__art::before {
   content:'';position:absolute;z-index:-1;width:170px;aspect-ratio:1;left:50%;top:48%;transform:translate(-50%,-50%);
   border-radius:50%;background:color-mix(in srgb,hsl(var(--companion-hue) 100% 58%) 20%,transparent);

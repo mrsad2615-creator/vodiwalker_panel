@@ -40,6 +40,43 @@ export function CommandCenter() {
   const [companionPose, setCompanionPose] = useState<'hero' | 'portrait' | 'seated' | 'reclined' | 'turned'>('hero');
   const [companionExpanded, setCompanionExpanded] = useState(false);
   const [companionDance, setCompanionDance] = useState(false);
+  const [companionInteraction, setCompanionInteraction] = useState('لمس: واکنش · نگه‌داشتن: جشن · کشیدن: تغییر ژست');
+  const gestureStart = useRef<{ x: number; y: number; longPress: boolean } | null>(null);
+  const gestureTimer = useRef<number | null>(null);
+  const companionPoses = ['hero', 'portrait', 'seated', 'reclined', 'turned'] as const;
+  const beginCompanionGesture = (event: React.PointerEvent<HTMLDivElement>) => {
+    if ((event.target as HTMLElement).closest('button')) return;
+    gestureStart.current = { x: event.clientX, y: event.clientY, longPress: false };
+    gestureTimer.current = window.setTimeout(() => {
+      if (!gestureStart.current) return;
+      gestureStart.current.longPress = true;
+      setCompanionDance(true);
+      setCompanionMood('smile');
+      setCompanionInteraction('جشن کوتاه!');
+      void triggerHaptic('light');
+    }, 520);
+  };
+  const endCompanionGesture = (event: React.PointerEvent<HTMLDivElement>) => {
+    const start = gestureStart.current;
+    if (!start) return;
+    if (gestureTimer.current !== null) window.clearTimeout(gestureTimer.current);
+    gestureTimer.current = null;
+    gestureStart.current = null;
+    if (start.longPress) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
+      const current = companionPoses.indexOf(companionPose);
+      setCompanionPose(companionPoses[(current + (dx < 0 ? 1 : companionPoses.length - 1)) % companionPoses.length]);
+      setCompanionInteraction('ژست همراه عوض شد');
+      void triggerHaptic('light');
+    } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
+      setCompanionMood((mood) => mood === 'soft' ? 'smile' : 'soft');
+      setCompanionInteraction('واکنش همراه تغییر کرد');
+      void triggerHaptic('light');
+    }
+  };
+  useEffect(() => () => { if (gestureTimer.current !== null) window.clearTimeout(gestureTimer.current); }, []);
   useEffect(() => {
     if (!companionDance) return;
     const timeout = window.setTimeout(() => setCompanionDance(false), 1700);
@@ -309,7 +346,7 @@ export function CommandCenter() {
         </div>
       </header>
       <section className="companion-studio" aria-label="استودیوی همراه کایروس" data-mood={companionMood} data-expanded={companionExpanded} data-animation={companionDance ? 'dance' : 'idle'}>
-        <div className="companion-studio__art">
+        <div className="companion-studio__art" onPointerDown={beginCompanionGesture} onPointerUp={endCompanionGesture} onPointerCancel={() => { if (gestureTimer.current !== null) window.clearTimeout(gestureTimer.current); gestureStart.current = null; }}>
           <img key={companionPose} className="companion-studio__figure" src={companionPose === 'portrait' ? '/companion-luna-portrait.webp' : companionPose === 'seated' ? '/companion-luna-seated.webp' : companionPose === 'reclined' ? '/companion-luna-recline.webp' : companionPose === 'turned' ? '/companion-luna-turn.webp' : '/companion-luna.webp'} alt="" width="300" height="375" fetchPriority="high" />
           <img key={companionMood} className="companion-studio__expression-portrait" src={`/companion-expression-${companionMood}.webp`} alt="" />
           <span aria-hidden="true" className="companion-studio__orbit companion-studio__orbit--one" />
@@ -329,6 +366,7 @@ export function CommandCenter() {
           <p className="companion-studio__message" aria-live="polite">
             {companionMood === 'soft' ? 'سلام، خوش اومدی. از یک قدم کوچک شروع کنیم؟' : companionMood === 'smile' ? 'آفرین! پیشرفتت از چیزی که فکر می‌کردی بیشتره.' : companionMood === 'wink' ? 'یه قدم دیگه؛ بعدش جشن کوچولو با من!' : 'اوه! این اتفاق غیرمنتظره بود؛ با هم از پسش برمیایم.'}
           </p>
+          <p className="companion-studio__interaction" aria-live="polite">{companionInteraction}</p>
           <p className="companion-studio__section-label">حالت چهره</p>
           <div className="companion-studio__expressions" role="group" aria-label="انتخاب حالت چهره">
             <button type="button" aria-label="حالت آرام" aria-pressed={companionMood === 'soft'} onClick={() => setCompanionMood('soft')}><img src="/companion-expression-soft.webp" alt="" /><span>آرام</span></button>

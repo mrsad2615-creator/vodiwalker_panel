@@ -370,3 +370,11 @@ in this work. Existing files and untracked user data were not removed.
   confirmed batch archive; IndexedDB confirmed two retained archived rows.
   This is not a device, launcher or TalkBack test. VersionCode 56 /
   3.18.8-assistant-batch-test remains an experimental build.
+- Final local suite on the stable sources: 85 files / 503 tests passed; build,
+  typecheck and lint passed. Android CI for code commit `8e09400`: ordinary
+  build run 46853985101 and model build run 46853985088 both passed. The model
+  APK is 375,849,530 bytes, SHA-256
+  `0e0c5430bde21e6b4d4bfcc5092ea9e072a64f94a325135ba239813feaadddad`;
+  it still contains the previously rejected Qwen model. The JNI smoke test is
+  Linux only, not Android. Neither APK was directly published; artifacts require
+  GitHub Actions access. No device install or upgrade test was performed.

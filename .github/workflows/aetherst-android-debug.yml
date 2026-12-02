@@ -47,7 +47,9 @@ jobs:
         uses: actions/upload-artifact@v5
         with:
           name: AetherST-debug-apks
-          path: AetherST/app/build/outputs/apk/debug/**/*.apk
+          path: |
+            AetherST/app/build/outputs/apk/debug/**/*arm64-v8a*.apk
+            AetherST/app/build/outputs/apk/debug/**/*universal*.apk
           if-no-files-found: error
 
   screenshots:
@@ -75,20 +77,19 @@ jobs:
       - name: Render screenshots
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --tests "*Screenshots*" --no-daemon --stacktrace
+          mkdir -p build/ci-logs
+          set -o pipefail
+          ./gradlew :app:testDebugUnitTest --tests "*Screenshots*" -Proborazzi.test.record=true --no-daemon --stacktrace 2>&1 | tee build/ci-logs/render.log
 
+      # Always upload: PNGs on success, Gradle output + JUnit XML on failure
+      # (the sandbox can't read the Actions log stream, only artifacts).
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5
         with:
           name: AetherST-ui-screenshots
-          path: AetherST/app/build/outputs/roborazzi/**/*.png
+          path: |
+            AetherST/app/build/outputs/roborazzi/**/*.png
+            AetherST/build/ci-logs/**
+            AetherST/app/build/test-results/testDebugUnitTest/**/*.xml
           if-no-files-found: warn
-
-      - name: Upload test report (on failure)
-        if: failure()
-        uses: actions/upload-artifact@v5
-        with:
-          name: AetherST-ui-screenshots-report
-          path: AetherST/app/build/reports/tests/testDebugUnitTest/**
-          if-no-files-found: ignore

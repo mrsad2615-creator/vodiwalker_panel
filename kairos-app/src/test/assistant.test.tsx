@@ -326,9 +326,11 @@ describe('assistant workspace', () => {
     const studio = await screen.findByRole('region', { name: 'استودیوی همراه کایروس' });
     expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna.webp');
     expect(within(studio).getByText(/فقط نمایشی‌اند/)).toBeInTheDocument();
-    fireEvent.click(within(studio).getByRole('button', { name: 'تمام‌قد' }));
-    expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna-standing.webp');
-    expect(within(studio).getByRole('button', { name: 'تمام‌قد' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(studio).getByRole('button', { name: 'لمیده' }));
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna-recline.webp');
+    expect(within(studio).getByRole('button', { name: 'لمیده' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(studio).getByRole('button', { name: 'از پشت' }));
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna-turn.webp');
     fireEvent.click(within(studio).getByRole('button', { name: 'تمرکز' }));
     expect(within(studio).getByRole('button', { name: 'تمرکز' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(studio).getByText(/حالت تمرکز آماده است/)).toBeInTheDocument();

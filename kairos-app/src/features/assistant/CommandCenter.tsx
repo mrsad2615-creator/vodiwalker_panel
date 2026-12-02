@@ -37,7 +37,7 @@ const CHANGE_LABELS = {
 export function CommandCenter() {
   const [query, setQuery] = useState('');
   const [companionMood, setCompanionMood] = useState<'calm' | 'focus' | 'bright'>('calm');
-  const [companionPose, setCompanionPose] = useState<'hero' | 'standing' | 'seated'>('hero');
+  const [companionPose, setCompanionPose] = useState<'hero' | 'portrait' | 'seated' | 'reclined' | 'turned'>('hero');
   const commandInputRef = useRef<HTMLInputElement>(null);
   const [readError, setReadError] = useState('');
   const lastReadTopic = useRef<ReadTopic | null>(null);
@@ -303,7 +303,7 @@ export function CommandCenter() {
       </header>
       <section className="companion-studio" aria-label="استودیوی همراه کایروس" data-mood={companionMood}>
         <div className="companion-studio__art" aria-hidden="true">
-          <img key={companionPose} src={companionPose === 'standing' ? '/companion-luna-standing.webp' : companionPose === 'seated' ? '/companion-luna-seated.webp' : '/companion-luna.webp'} alt="" width="300" height="375" fetchPriority="high" />
+          <img key={companionPose} src={companionPose === 'portrait' ? '/companion-luna-portrait.webp' : companionPose === 'seated' ? '/companion-luna-seated.webp' : companionPose === 'reclined' ? '/companion-luna-recline.webp' : companionPose === 'turned' ? '/companion-luna-turn.webp' : '/companion-luna.webp'} alt="" width="300" height="375" fetchPriority="high" />
           <span className="companion-studio__orbit companion-studio__orbit--one" />
           <span className="companion-studio__orbit companion-studio__orbit--two" />
           <span className="companion-studio__spark companion-studio__spark--one">✦</span>
@@ -321,9 +321,11 @@ export function CommandCenter() {
             <button type="button" aria-pressed={companionMood === 'bright'} onClick={() => setCompanionMood('bright')}>دلگرمی</button>
           </div>
           <div className="companion-studio__poses" role="group" aria-label="ژست همراه">
-            <button type="button" aria-pressed={companionPose === 'hero'} onClick={() => setCompanionPose('hero')}>پرتره</button>
-            <button type="button" aria-pressed={companionPose === 'standing'} onClick={() => setCompanionPose('standing')}>تمام‌قد</button>
+            <button type="button" aria-pressed={companionPose === 'hero'} onClick={() => setCompanionPose('hero')}>ایستاده</button>
+            <button type="button" aria-pressed={companionPose === 'portrait'} onClick={() => setCompanionPose('portrait')}>پرتره</button>
             <button type="button" aria-pressed={companionPose === 'seated'} onClick={() => setCompanionPose('seated')}>نشسته</button>
+            <button type="button" aria-pressed={companionPose === 'reclined'} onClick={() => setCompanionPose('reclined')}>لمیده</button>
+            <button type="button" aria-pressed={companionPose === 'turned'} onClick={() => setCompanionPose('turned')}>از پشت</button>
           </div>
           <button type="button" className="companion-studio__start" onClick={() => { setQuery(QUICK_COMMANDS[0] ?? ''); commandInputRef.current?.focus(); }}>
             شروع با یک پرسش <span aria-hidden="true">←</span>

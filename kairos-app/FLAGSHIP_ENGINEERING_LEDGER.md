@@ -415,3 +415,9 @@ recheck axe reported no definite violations in those states, but contrast and
 other incomplete/manual checks remain and this is not a WCAG conformance claim.
 Local 86 files / 500 tests, build, typecheck and lint passed. Browser start,
 pause and task completion tested at 320 and 390; Android device not tested.
+- Android 58 / `3.19.1-design-audit` CI run 46864738927 passed for code
+  `21d882e`. Model-free APK verified 16,965,017 bytes, SHA-256
+  `2a584bafc2fd692ea0f33fbf11f6f88a206b5b45ad8b00e8d7384225aa3105e0`;
+  Dropbox content hash matched after upload. CI inspected the APK for the former
+  model files. Device installation, upgrade and Android TalkBack are untested.
+  The temporary transfer workflow was removed after use.

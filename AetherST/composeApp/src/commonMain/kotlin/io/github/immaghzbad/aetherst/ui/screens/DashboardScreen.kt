@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.shared.ui.screens
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
+import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import io.github.immaghzbad.aetherst.shared.ui.components.*
 
 import androidx.compose.animation.AnimatedVisibility
@@ -195,10 +196,11 @@ fun DashboardScreen(
         }
     }
 
+    // The ambient background (gradient + aurora) is painted once by MainScreen behind the pager.
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Transparent)
     ) {
         val screenWidth = this.maxWidth
         val screenHeight = this.maxHeight
@@ -429,10 +431,10 @@ fun DashboardScreen(
                         if (config.chainProvider == ChainProvider.TOR) {
                         val torAllowed = config.protocol != AetherProtocol.ZERO_TRUST
                         val torOn = config.torEnabled && torAllowed
-                        Card(
+                        GlassCard(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = if (torOn) RoundedCornerShape(20.dp) else RoundedCornerShape(50.dp),
-                            colors = CardDefaults.cardColors(containerColor = IosCardBg)
+                            cornerRadius = if (torOn) Design.radiusLg else 50.dp,
+                            containerColor = Design.glassFillStrong,
                         ) {
                             Column {
                             Row(
@@ -479,10 +481,10 @@ fun DashboardScreen(
                         } else {
                         val psiphonAllowed = config.protocol != AetherProtocol.ZERO_TRUST
                         val psiphonOn = config.psiphonEnabled && psiphonAllowed
-                        Card(
+                        GlassCard(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = if (psiphonOn) RoundedCornerShape(20.dp) else RoundedCornerShape(50.dp),
-                            colors = CardDefaults.cardColors(containerColor = IosCardBg)
+                            cornerRadius = if (psiphonOn) Design.radiusLg else 50.dp,
+                            containerColor = Design.glassFillStrong,
                         ) {
                             Column {
                             Row(
@@ -1067,13 +1069,12 @@ fun IosStatusHeroCard(
         label = "statusColor"
     )
 
-    Card(
+    GlassCard(
         modifier = Modifier
             .fillMaxWidth()
             .testTag("status_hero_card"),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = IosCardBg),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        cornerRadius = Design.radiusLg,
+        glowColor = statusColor.copy(alpha = 0.20f),
     ) {
         Box(
             modifier = Modifier
@@ -1081,7 +1082,7 @@ fun IosStatusHeroCard(
                 .background(
                     Brush.verticalGradient(
                         colors = listOf(
-                            statusColor.copy(alpha = 0.12f),
+                            statusColor.copy(alpha = 0.18f),
                             Color.Transparent
                         )
                     )
@@ -1095,13 +1096,12 @@ fun IosStatusHeroCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size((7 * scaleFactor).dp)
-                                .clip(CircleShape)
-                                .background(statusColor)
+                        PulsingDot(
+                            color = statusColor,
+                            size = (7 * scaleFactor).dp,
+                            glow = connectionStatus != ConnectionStatus.STOPPED
                         )
-                        Spacer(modifier = Modifier.width((5 * scaleFactor).dp))
+                        Spacer(modifier = Modifier.width((2 * scaleFactor).dp))
                                 Text(
                                     text = when (connectionStatus) {
                                         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE
@@ -1151,10 +1151,10 @@ fun IosStatusHeroCard(
                     Column {
                         Text(
                             text = formatTime(elapsedSeconds),
-                            style = MaterialTheme.typography.headlineLarge,
+                            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
-                            fontSize = (28 * scaleFactor).sp
+                            fontSize = (30 * scaleFactor).sp
                         )
                     }
 
@@ -1676,7 +1676,12 @@ fun WindowsSwipeSwitch(
         modifier = modifier
             .widthIn(min = (280 * sf).dp, max = (360 * sf).dp)
             .height((64 * sf).dp.coerceIn(52.dp, 72.dp))
-            .shadow(12.dp, RoundedCornerShape(36.dp), spotColor = trackColor.copy(alpha = 0.3f))
+            .shadow(
+                elevation = if (isConnected) 28.dp else 14.dp,
+                shape = RoundedCornerShape(36.dp),
+                ambientColor = trackColor.copy(alpha = 0.25f),
+                spotColor = trackColor.copy(alpha = if (isConnected) 0.75f else 0.35f),
+            )
             .clip(RoundedCornerShape(36.dp))
             .background(Color.Transparent),
         contentAlignment = Alignment.Center
@@ -1713,11 +1718,20 @@ fun WindowsSwipeSwitch(
             }
         }
 
+        val trackEnd = when {
+            isConnected -> Design.mint
+            isWorking -> Design.orange
+            isError -> Design.crimson
+            else -> Design.trackIdle
+        }
+        val trackBrush = Brush.horizontalGradient(
+            colors = listOf(effectiveTrackColor, lerp(effectiveTrackColor, trackEnd, 0.65f))
+        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(36.dp))
-                .background(effectiveTrackColor.copy(alpha = if (isConnected || isDisconnectDrag) 1f else 0.95f)),
+                .background(trackBrush),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if (strings is StringsFa) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) {
@@ -1745,9 +1759,9 @@ fun WindowsSwipeSwitch(
                 .padding(horizontal = horizontalPadding)
                 .offset { androidx.compose.ui.unit.IntOffset((offsetX.value + hintOffset).toInt(), 0) }
                 .size(thumbSize)
-                .shadow(8.dp, CircleShape, clip = false)
+                .shadow(10.dp, CircleShape, clip = false, spotColor = trackColor.copy(alpha = 0.6f))
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFE6E6F0))))
                 .pointerInput(canSwipe, maxDrag) {
                         if (!canSwipe) return@pointerInput
                         detectHorizontalDragGestures(
@@ -1821,7 +1835,7 @@ fun WindowsSwipeSwitch(
                     Icon(
                         imageVector = if (isConnected || isWorking) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = IosActiveBlue,
+                        tint = if (isConnected) Design.greenDeep else if (isError) Design.red else IosActiveBlue,
                         modifier = Modifier.size(24.dp)
                     )
                 }

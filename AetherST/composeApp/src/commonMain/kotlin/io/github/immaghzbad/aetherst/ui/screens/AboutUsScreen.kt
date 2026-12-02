@@ -44,7 +44,7 @@ fun AboutUsScreen(
     val strings = LocalAppStrings.current
     val uriHandler = LocalUriHandler.current
     val colors = appColors()
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
         val topPadding = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + if (isDesktop) 16.dp else 12.dp
         LazyColumn(
             modifier = Modifier

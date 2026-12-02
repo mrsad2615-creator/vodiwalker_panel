@@ -94,7 +94,7 @@ fun LogsScreen(
     bottomContentPadding: Dp = 0.dp
 ) {
     val strings = LocalAppStrings.current
-    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize().background(Color.Transparent)) {
         val screenWidth = this.maxWidth
         val scaleFactor = (screenWidth.value / 411f).coerceIn(0.7f, 1.1f)
         val horizontalPadding = if (screenWidth < 360.dp) 10.dp else 16.dp

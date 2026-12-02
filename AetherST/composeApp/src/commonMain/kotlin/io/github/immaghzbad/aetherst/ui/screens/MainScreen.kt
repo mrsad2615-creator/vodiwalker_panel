@@ -1,4 +1,4 @@
-﻿package io.github.immaghzbad.aetherst.shared.ui.screens
+package io.github.immaghzbad.aetherst.shared.ui.screens
 
 import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
 import androidx.compose.animation.core.Spring
@@ -59,7 +59,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
@@ -89,10 +91,13 @@ import io.github.immaghzbad.aetherst.platform.getSystemUtils
 import io.github.immaghzbad.aetherst.platform.getDeviceModel
 import io.github.immaghzbad.aetherst.platform.getOsVersion
 import io.github.immaghzbad.aetherst.shared.desktop.TrayState
+import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.ui.AetherViewModel
 import io.github.immaghzbad.aetherst.shared.ui.OnboardingViewModel
+import io.github.immaghzbad.aetherst.shared.ui.components.AuroraBackground
 import io.github.immaghzbad.aetherst.shared.ui.components.IosToast
 import io.github.immaghzbad.aetherst.shared.ui.components.PlatformBackHandler
+import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
 import kotlin.math.roundToInt
 
@@ -261,7 +266,21 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val totalNavBarHeight = BarContentHeight + navBarPadding
 
+    // Ambient light field shared by every top-level tab; colour follows the connection state.
+    val auroraTone = when (connectionStatus) {
+        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> Design.green
+        ConnectionStatus.ERROR, ConnectionStatus.FAILED -> Design.red
+        ConnectionStatus.STOPPED -> Design.accent
+        else -> Design.amber
+    }
+
     Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Brush.verticalGradient(listOf(Design.baseTop, Design.baseBottom)))
+        )
+        AuroraBackground(tone = auroraTone, modifier = Modifier.fillMaxSize())
         NavHost(
             navController = navController,
             startDestination = Screen.None.route,
@@ -717,6 +736,28 @@ private fun CurvedNavBar(
                     label = "iconScale"
                 )
 
+                // Soft halo bleeding out of the notch around the floating button.
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .drawBehind {
+                            val glowRadius = scaledButtonSize.toPx() * 1.35f
+                            drawCircle(
+                                brush = Brush.radialGradient(
+                                    colors = listOf(
+                                        IosNavActiveBlue.copy(alpha = 0.55f),
+                                        IosNavActiveBlue.copy(alpha = 0.16f),
+                                        Color.Transparent
+                                    ),
+                                    center = center,
+                                    radius = glowRadius
+                                ),
+                                radius = glowRadius,
+                                center = center
+                            )
+                        }
+                )
+
                 Box(
                     modifier = Modifier
                         .size(scaledButtonSize)
@@ -725,7 +766,10 @@ private fun CurvedNavBar(
                             shape = CircleShape,
                             spotColor = IosNavActiveBlue.copy(alpha = 0.8f)
                         )
-                        .background(IosNavActiveBlue, CircleShape)
+                        .background(
+                            Brush.linearGradient(listOf(Color(0xFF4DA3FF), IosNavActiveBlue, AppPalette.accentVariant)),
+                            CircleShape
+                        )
                         .border(
                             width = (1.5 * scaleFactor).dp,
                             color = Color.White.copy(alpha = 0.35f),

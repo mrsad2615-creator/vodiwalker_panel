@@ -1,0 +1,39 @@
+name: Screen MiniCPM4 Persian candidate (research only)
+on:
+  push:
+    branches: ['arena/33c8480b-vodiwalker-panel']
+    paths:
+      - '.github/workflows/kairos-minicpm-screen.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned runtime and model
+        shell: bash
+        run: |
+          set -euo pipefail
+          git init -q "$RUNNER_TEMP/llama.cpp"
+          git -C "$RUNNER_TEMP/llama.cpp" fetch -q --depth 1 https://github.com/ggml-org/llama.cpp.git a43d06ef90598b075210208f4f21a2a6f00e05d4
+          git -C "$RUNNER_TEMP/llama.cpp" checkout -q --detach FETCH_HEAD
+          test "$(git -C "$RUNNER_TEMP/llama.cpp" rev-parse HEAD)" = a43d06ef90598b075210208f4f21a2a6f00e05d4
+          curl --fail --location --retry 3 --retry-all-errors 'https://huggingface.co/mradermacher/MiniCPM4-0.5B-GGUF/resolve/232b2c20f1350b2dc667684f88c0737d7a070c2f/MiniCPM4-0.5B.Q4_K_M.gguf?download=true' -o "$RUNNER_TEMP/candidate.gguf"
+          echo 'c77c0e149683e2d29c5537128b7679fa7e3c6205c91021dc11f465b9424ac231  '"$RUNNER_TEMP/candidate.gguf" | sha256sum -c -
+      - name: Build pinned CPU inference engine
+        run: |
+          cmake -S "$RUNNER_TEMP/llama.cpp" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release -DLLAMA_CURL=OFF -DLLAMA_BUILD_TESTS=OFF -DGGML_NATIVE=OFF
+          cmake --build "$RUNNER_TEMP/build" --target llama-completion -j 2
+      - name: Screen synthetic KAIROS questions (not an acceptance test)
+        env:
+          KAIROS_MODEL_FAMILY: qwen2
+        run: python3 kairos-app/model-evaluation-domain/evaluate.py "$RUNNER_TEMP/build/bin/llama-completion" "$RUNNER_TEMP/candidate.gguf" results
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: minicpm-persian-screen-${{ github.run_number }}
+          path: results/
+          if-no-files-found: warn

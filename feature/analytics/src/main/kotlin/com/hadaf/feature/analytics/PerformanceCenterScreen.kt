@@ -2,260 +2,331 @@ package com.hadaf.feature.analytics
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import com.hadaf.core.database.dao.SessionWithTelemetryRelation
+import com.hadaf.core.database.dao.SessionWithMetricsRelation
 import com.hadaf.core.database.entity.AdaptationDecision
-import com.hadaf.core.database.entity.BaselineRecord
 import com.hadaf.core.database.repository.HadafRepository
-import com.hadaf.core.designsystem.components.HonestTransferExpectationBanner
-import com.hadaf.core.designsystem.components.NexusActionButton
-import com.hadaf.core.designsystem.components.NexusLongitudinalTrendChart
-import com.hadaf.core.designsystem.components.NexusQuadDomainRadarChart
-import com.hadaf.core.designsystem.components.NexusRtHistogramChart
-import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.components.NexusSpeedAccuracyChart
+import com.hadaf.core.designsystem.components.ConsistencyMatrixChart
+import com.hadaf.core.designsystem.components.ContextualControlPanel
+import com.hadaf.core.designsystem.components.DifficultyHistoryChart
+import com.hadaf.core.designsystem.components.EmptyStateIllustration
+import com.hadaf.core.designsystem.components.FourDomainRadarChart
+import com.hadaf.core.designsystem.components.InteractiveDataChart
+import com.hadaf.core.designsystem.components.LaboratoryComparisonBars
+import com.hadaf.core.designsystem.components.LaboratoryHeader
+import com.hadaf.core.designsystem.components.PrecisionButton
+import com.hadaf.core.designsystem.components.ReactionTimeHistogram
+import com.hadaf.core.designsystem.components.ScientificMetricDisplay
+import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.NexusFormat
-import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.model.BilingualText
+import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import javax.inject.Inject
 
 @Immutable
-data class PerformanceCenterUiState(
-    val selectedFilterLab: LaboratoryId = LaboratoryId.VISION,
-    val allSessions: List<SessionWithTelemetryRelation> = emptyList(),
-    val baselines: List<BaselineRecord> = emptyList(),
+data class AnalyticsUiState(
+    val allSessions: List<SessionWithMetricsRelation> = emptyList(),
     val adaptationLog: List<AdaptationDecision> = emptyList(),
-    val currentRadarScores: Map<LaboratoryId, Float> = emptyMap()
+    val domainScores: Map<LaboratoryId, Double> = emptyMap(),
+    val domainSessionCounts: Map<LaboratoryId, Int> = emptyMap()
 )
 
 @HiltViewModel
-class PerformanceCenterViewModel @Inject constructor(
+class AnalyticsViewModel @Inject constructor(
     repository: HadafRepository
 ) : ViewModel() {
 
-    private val filterLab = MutableStateFlow(LaboratoryId.VISION)
-
-    val uiState: StateFlow<PerformanceCenterUiState> = combine(
-        filterLab,
+    val uiState: StateFlow<AnalyticsUiState> = combine(
         repository.observeAllCompletedSessions(),
-        repository.observeBaselines(),
         repository.observeAdaptationDecisions()
-    ) { lab, sessions, baselines, decisions ->
-        val currentMap = LaboratoryId.entries.associateWith { domain ->
-            val domainSessions = sessions.filter { it.session.laboratoryId == domain }
-            if (domainSessions.isEmpty()) {
-                val baseRec = baselines.firstOrNull { it.laboratoryId == domain }
-                ((baseRec?.baselinePrimaryScore ?: 35.0) / 100.0).toFloat().coerceIn(0.18f, 1.0f)
-            } else {
-                domainSessions.mapNotNull { it.metric?.accuracy?.toFloat() }.average().toFloat().coerceIn(0.18f, 1.0f)
-            }
+    ) { sessions, decisions ->
+        val domainCounts = LaboratoryId.entries.associateWith { lab ->
+            sessions.count { it.session.laboratoryId == lab }
         }
-        PerformanceCenterUiState(
-            selectedFilterLab = lab,
+        val domainMap = LaboratoryId.entries.associateWith { lab ->
+            val labScores = sessions
+                .filter { it.session.laboratoryId == lab }
+                .mapNotNull { it.metric?.primaryScore }
+            if (labScores.isEmpty()) 0.0 else labScores.average().coerceIn(0.0, 100.0)
+        }
+        AnalyticsUiState(
             allSessions = sessions,
-            baselines = baselines,
             adaptationLog = decisions,
-            currentRadarScores = currentMap
+            domainScores = domainMap,
+            domainSessionCounts = domainCounts
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
-        initialValue = PerformanceCenterUiState()
+        initialValue = AnalyticsUiState()
     )
-
-    fun setFilterLab(lab: LaboratoryId) {
-        filterLab.update { lab }
-    }
 }
 
 @Composable
 fun PerformanceCenterScreen(
-    onOpenAssessmentBattery: () -> Unit,
-    viewModel: PerformanceCenterViewModel = hiltViewModel()
+    onOpenAssessmentBattery: () -> Unit = {},
+    viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    var selectedLab by remember { mutableStateOf<LaboratoryId?>(null) }
 
-    val labSessions = state.allSessions
-        .filter { it.session.laboratoryId == state.selectedFilterLab }
-        .reversed()
-
-    val longitudinalSeries = labSessions.mapNotNull { rel ->
-        rel.metric?.primaryScore?.toFloat()
+    val filtered = remember(state.allSessions, selectedLab) {
+        if (selectedLab == null) {
+            state.allSessions
+        } else {
+            state.allSessions.filter { it.session.laboratoryId == selectedLab }
+        }
     }
 
-    val satPoints = labSessions.mapNotNull { rel ->
-        val m = rel.metric ?: return@mapNotNull null
-        val speedVal = (m.netWpm ?: m.effectiveReadingRate ?: (1000.0 / (m.medianRtMs ?: 500.0).coerceAtLeast(100.0) * 60.0)).toFloat()
-        speedVal to m.accuracy.toFloat()
+    val filteredDecisions = remember(state.adaptationLog, selectedLab) {
+        val chronological = state.adaptationLog.reversed()
+        if (selectedLab == null) {
+            chronological
+        } else {
+            chronological.filter { dec ->
+                ExerciseId.fromId(dec.exerciseId)?.laboratory == selectedLab
+            }
+        }
     }
 
-    val rtSamples = labSessions.mapNotNull { it.metric?.medianRtMs }
+    val activeAccent = selectedLab?.let { colors.accentForLab(it) } ?: colors.luminousHighlight
+    val chronologicalFiltered = remember(filtered) { filtered.reversed() }
+    val primaryTrajectory = chronologicalFiltered.mapNotNull { it.metric?.primaryScore }
+    val trajectoryLabels = chronologicalFiltered.map { NexusFormat.exerciseTitle(it.session.exerciseId, lang) }
+    val accuracyTrajectory = chronologicalFiltered.mapNotNull { it.metric?.accuracy?.times(100.0) }
+    val medianRts = filtered.mapNotNull { it.metric?.medianRtMs }.filter { it > 0.0 }
+    val allTimestamps = state.allSessions.map { it.session.completedAtEpochMs }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
+    val meanAccuracy = filtered.mapNotNull { it.metric?.accuracy }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+    val meanRt = medianRts.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+    val bestScore = primaryTrajectory.maxOrNull() ?: 0.0
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        NexusSpecularCard(accentBorderOverride = colors.luminousHighlight) {
-            Text(
-                text = BilingualText("آمار و نمودار پیشرفت شما", "Performance & Progress").resolve(lang),
-                style = NexusTheme.typography.editorialDisplay,
-                color = colors.inkPrimary
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = BilingualText(
-                    "روند دقت، سرعت واکنش و تعادل چهار مهارت خود را در طول زمان دنبال کنید.",
-                    "Track your accuracy, reaction speed, and four-domain balance over time."
+        // 1. HEADER
+        item(key = "analytics_header") {
+            LaboratoryHeader(
+                laboratoryId = selectedLab,
+                title = BilingualText("هوش تحلیلی و عملکرد", "Performance Intelligence").resolve(lang),
+                subtitle = BilingualText(
+                    "روند پیشرفت، توزیع زمان واکنش، ماتریس پیوستگی و تطبیق QUEST+",
+                    "Real longitudinal trajectories, RT distributions, consistency & QUEST+ history"
                 ).resolve(lang),
-                style = NexusTheme.typography.captionLabel,
-                color = colors.inkSecondary
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            NexusActionButton(
-                text = BilingualText("آزمون جامع تعیین سطح", "Run Baseline Assessment").resolve(lang),
-                accentColor = colors.prestigeGold,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = onOpenAssessmentBattery
+                accentColor = activeAccent,
+                protocolSummaryBadge = "${NexusFormat.int(filtered.size, lang)} " +
+                    BilingualText("جلسه", "sessions").resolve(lang)
             )
         }
 
-        // 4-Domain Radar Chart
-        NexusSpecularCard {
-            Text(
-                text = BilingualText("توازن چهار مهارت اصلی", "Four-Domain Balance").resolve(lang),
-                style = NexusTheme.typography.titleMedium,
-                color = colors.inkPrimary
+        // 2. DOMAIN FILTER CONTROL PANEL
+        item(key = "analytics_domain_filter") {
+            val filterOptions: List<Pair<LaboratoryId?, String>> = listOf(
+                null to BilingualText("همه", "All").resolve(lang),
+                LaboratoryId.VISION to BilingualText("بینایی", "Vision").resolve(lang),
+                LaboratoryId.TYPE to BilingualText("تایپ", "Type").resolve(lang),
+                LaboratoryId.READ to BilingualText("تندخوانی", "Read").resolve(lang),
+                LaboratoryId.BRAIN to BilingualText("ذهن", "Brain").resolve(lang)
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            NexusQuadDomainRadarChart(
-                domainScoresNormalized = state.currentRadarScores,
-                modifier = Modifier.fillMaxWidth().height(210.dp)
+            ContextualControlPanel(
+                title = BilingualText("فیلتر قلمرو شناختی", "Filter Cognitive Domain").resolve(lang),
+                options = filterOptions,
+                selected = selectedLab,
+                accentColor = activeAccent,
+                onSelect = { selectedLab = it }
             )
         }
 
-        // Laboratory Filter Selector using human localized names!
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            LaboratoryId.entries.forEach { lab ->
-                val selected = lab == state.selectedFilterLab
-                val shortLabel = when (lab) {
-                    LaboratoryId.VISION -> BilingualText("بینایی", "Vision").resolve(lang)
-                    LaboratoryId.TYPE -> BilingualText("تایپ", "Type").resolve(lang)
-                    LaboratoryId.READ -> BilingualText("مطالعه", "Read").resolve(lang)
-                    LaboratoryId.BRAIN -> BilingualText("تمرکز", "Brain").resolve(lang)
+        // 3. SUMMARY METRIC CARDS OR HONEST EMPTY STATE
+        if (filtered.isEmpty()) {
+            item(key = "analytics_empty_state") {
+                EmptyStateIllustration(
+                    title = BilingualText(
+                        "داده تحلیلی برای این بخش ثبت نشده است",
+                        "No Verified Sessions in Selected Scope"
+                    ).resolve(lang),
+                    description = BilingualText(
+                        "هدف هرگز از نمودارهای ساختگی استفاده نمی‌کند. یک جلسه تمرینی یا باتری استاندارد اجرا کنید تا تحلیل دقیق ثبت شود.",
+                        "HADAF renders strictly real psychometric observations. Run a laboratory protocol or baseline battery to unlock analytics."
+                    ).resolve(lang),
+                    accentColor = activeAccent,
+                    actionLabel = BilingualText("اجرای باتری استاندارد", "Launch Standardized Battery").resolve(lang),
+                    onAction = onOpenAssessmentBattery
+                )
+            }
+        } else {
+            item(key = "analytics_kpi_strip") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ScientificMetricDisplay(
+                        label = BilingualText("رکورد برتر", "Peak Score").resolve(lang),
+                        value = NexusFormat.decimal(bestScore, 1, lang),
+                        accentColor = activeAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ScientificMetricDisplay(
+                        label = BilingualText("میانگین دقت", "Mean Acc").resolve(lang),
+                        value = NexusFormat.percent(meanAccuracy, lang),
+                        accentColor = colors.verifiedMint,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ScientificMetricDisplay(
+                        label = BilingualText("میانه واکنش", "Median RT").resolve(lang),
+                        value = if (meanRt > 0.0) NexusFormat.int(meanRt.toInt(), lang) else "—",
+                        unit = if (meanRt > 0.0) BilingualText("م‌ث", "ms").resolve(lang) else null,
+                        accentColor = colors.prestigeGold,
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-                NexusActionButton(
-                    text = shortLabel,
-                    outlined = !selected,
-                    accentColor = colors.accentForLab(lab),
-                    modifier = Modifier.weight(1f),
-                    onClick = { viewModel.setFilterLab(lab) }
+            }
+
+            // 4. INTERACTIVE TOUCH-INSPECTABLE TRAJECTORY CHART
+            item(key = "interactive_score_chart") {
+                InteractiveDataChart(
+                    title = BilingualText("مسیر تعاملی شاخص عملکرد", "Interactive Composite Score Trajectory").resolve(lang),
+                    unitLabel = BilingualText("امتیاز", "pts").resolve(lang),
+                    points = primaryTrajectory.takeLast(24),
+                    pointLabels = trajectoryLabels.takeLast(24),
+                    accentColor = activeAccent
+                )
+            }
+
+            // 5. ACCURACY DISTRIBUTION TRAJECTORY
+            item(key = "interactive_accuracy_chart") {
+                InteractiveDataChart(
+                    title = BilingualText("روند دقت پاسخ‌دهی در جلسات", "Session Accuracy Distribution (%)").resolve(lang),
+                    unitLabel = if (lang.isRtl) "٪" else "%",
+                    points = accuracyTrajectory.takeLast(24),
+                    pointLabels = trajectoryLabels.takeLast(24),
+                    accentColor = colors.verifiedMint
+                )
+            }
+
+            // 6. REACTION TIME HISTOGRAM
+            if (medianRts.isNotEmpty()) {
+                item(key = "rt_histogram_panel") {
+                    SpatialPanel(elevated = false) {
+                        Text(
+                            text = BilingualText("توزیع میانه زمان واکنش (میلی‌ثانیه)", "Median Reaction-Time Distribution (ms)").resolve(lang),
+                            style = NexusTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        ReactionTimeHistogram(
+                            reactionTimesMs = medianRts,
+                            barColor = activeAccent,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+
+            // 7. ADAPTIVE DIFFICULTY HISTORY (QUEST+)
+            item(key = "quest_difficulty_history") {
+                DifficultyHistoryChart(
+                    levels = filteredDecisions.map { it.recommendedDifficulty }.takeLast(20),
+                    accentColor = colors.prestigeGold
                 )
             }
         }
 
-        // Longitudinal Time-Series Chart
-        NexusSpecularCard {
-            Text(
-                text = "${state.selectedFilterLab.title.resolve(lang)} • ${BilingualText("روند پیشرفت امتیاز", "Score Trend").resolve(lang)}",
-                style = NexusTheme.typography.titleMedium,
-                color = colors.inkPrimary
+        // 8. 28-DAY CONSISTENCY MATRIX & CROSS-LAB RADAR + BARS
+        item(key = "consistency_matrix") {
+            ConsistencyMatrixChart(
+                sessionTimestampsEpochMs = allTimestamps,
+                accentColor = colors.prestigeGold
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            if (longitudinalSeries.isEmpty()) {
-                Text(
-                    text = BilingualText("هنوز تمرینی در این بخش ثبت نشده است.", "No sessions recorded in this studio yet.").resolve(lang),
-                    style = NexusTheme.typography.captionLabel,
-                    color = colors.inkMuted
-                )
-            } else {
-                NexusLongitudinalTrendChart(
-                    series = longitudinalSeries,
-                    accentColor = colors.accentForLab(state.selectedFilterLab),
-                    modifier = Modifier.fillMaxWidth().height(140.dp)
-                )
-            }
         }
 
-        if (satPoints.isNotEmpty()) {
-            NexusSpecularCard {
-                Text(
-                    text = BilingualText("تعادل سرعت و دقت", "Speed vs. Accuracy").resolve(lang),
-                    style = NexusTheme.typography.titleMedium,
-                    color = colors.inkPrimary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                NexusSpeedAccuracyChart(
-                    pointsSpeedVsAccuracy = satPoints,
-                    modifier = Modifier.fillMaxWidth().height(130.dp)
-                )
-            }
-        }
-
-        if (rtSamples.isNotEmpty()) {
-            NexusSpecularCard {
-                Text(
-                    text = BilingualText("توزیع سرعت واکنش", "Reaction Time Distribution").resolve(lang),
-                    style = NexusTheme.typography.titleMedium,
-                    color = colors.inkPrimary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                NexusRtHistogramChart(
-                    reactionTimesMs = rtSamples,
-                    accentColor = NexusPalette.CryoIceBlue,
-                    modifier = Modifier.fillMaxWidth().height(110.dp)
-                )
-            }
+        item(key = "cross_lab_comparison") {
+            LaboratoryComparisonBars(
+                domainScores = state.domainScores,
+                domainSessionCounts = state.domainSessionCounts
+            )
         }
 
         if (state.allSessions.isNotEmpty()) {
-            Text(
-                text = BilingualText("تاریخچه تمرین‌های اخیر", "Recent Sessions").resolve(lang),
-                style = NexusTheme.typography.titleLarge,
-                color = colors.inkPrimary
-            )
-            state.allSessions.take(10).forEach { rel ->
-                val accStr = NexusFormat.percent(rel.metric?.accuracy ?: 0.0, lang)
-                val rtStr = rel.metric?.medianRtMs?.let { NexusFormat.ms(it, lang) }
-                    ?: rel.metric?.netWpm?.let { NexusFormat.wpm(it, lang) }
-                    ?: rel.metric?.effectiveReadingRate?.let { NexusFormat.wpm(it, lang) }
-                    ?: "—"
-                NexusSpecularCard(cornerRadius = 14.dp) {
+            item(key = "radar_and_battery_cta") {
+                SpatialPanel(elevated = false, accentRim = colors.prestigeGold) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = BilingualText("توازن چهار قلمرو شناختی", "4-Domain Psychometric Balance").resolve(lang),
+                                style = NexusTheme.typography.titleMedium,
+                                color = colors.inkPrimary
+                            )
+                            Text(
+                                text = BilingualText("مقایسه با باتری استاندارد مستقل", "Compare against independent battery").resolve(lang),
+                                style = NexusTheme.typography.captionLabel,
+                                color = colors.inkSecondary
+                            )
+                        }
+                        PrecisionButton(
+                            text = BilingualText("باتری معیار", "Benchmark").resolve(lang),
+                            accentColor = colors.prestigeGold,
+                            outlined = true,
+                            onClick = onOpenAssessmentBattery
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    FourDomainRadarChart(
+                        scoresZeroToHundred = state.domainScores,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // 9. RECENT VERIFIED LEDGER
+        if (filtered.isNotEmpty()) {
+            item(key = "ledger_header") {
+                Text(
+                    text = BilingualText("دفتر کل جلسات تأییدشده", "Verified Session Telemetry Ledger").resolve(lang),
+                    style = NexusTheme.typography.titleLarge,
+                    color = colors.inkPrimary
+                )
+            }
+            items(filtered.take(15), key = { it.session.sessionId }) { rel ->
+                val labAccent = colors.accentForLab(rel.session.laboratoryId)
+                SpatialPanel(elevated = false, cornerRadius = 16.dp, accentRim = labAccent.copy(alpha = 0.4f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -264,28 +335,34 @@ fun PerformanceCenterScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = NexusFormat.exerciseTitle(rel.session.exerciseId, lang),
-                                style = NexusTheme.typography.bodyPrimary,
-                                color = colors.inkPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                style = NexusTheme.typography.titleMedium,
+                                color = colors.inkPrimary
                             )
                             Text(
-                                text = rel.session.laboratoryId.title.resolve(lang),
+                                text = "${rel.session.laboratoryId.title.resolve(lang)} • ${NexusFormat.levelBadge(rel.session.difficultyLevel, lang)}",
                                 style = NexusTheme.typography.captionLabel,
-                                color = colors.accentForLab(rel.session.laboratoryId)
+                                color = colors.inkSecondary
                             )
                         }
-                        Text(
-                            text = "$accStr • $rtStr",
-                            style = NexusTheme.typography.metricTabularSmall,
-                            color = colors.prestigeGold
-                        )
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = NexusFormat.percent(rel.metric?.accuracy ?: 0.0, lang),
+                                style = NexusTheme.typography.metricTabularSmall,
+                                color = labAccent
+                            )
+                            Text(
+                                text = NexusFormat.ms(rel.metric?.medianRtMs ?: 0.0, lang),
+                                style = NexusTheme.typography.captionLabel,
+                                color = colors.inkMuted
+                            )
+                        }
                     }
                 }
             }
         }
 
-        HonestTransferExpectationBanner()
-        Spacer(modifier = Modifier.height(84.dp))
+        item(key = "analytics_bottom_spacer") {
+            Spacer(modifier = Modifier.height(84.dp))
+        }
     }
 }

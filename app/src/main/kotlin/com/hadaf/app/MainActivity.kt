@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -53,12 +54,17 @@ import androidx.navigation.compose.rememberNavController
 import com.hadaf.core.database.entity.UserPreference
 import com.hadaf.core.database.entity.UserProfile
 import com.hadaf.core.database.repository.HadafRepository
-import com.hadaf.core.designsystem.components.NavDestinationItem
-import com.hadaf.core.designsystem.components.NexusActionButton
-import com.hadaf.core.designsystem.components.NexusFloatingNavigationBar
+import com.hadaf.core.designsystem.components.CinematicNavDestination
+import com.hadaf.core.designsystem.components.CinematicNavigationBar
+import com.hadaf.core.designsystem.components.ContextualControlPanel
+import com.hadaf.core.designsystem.components.EnvironmentalBackdrop
+import com.hadaf.core.designsystem.components.HadafBrandSymbol
+import com.hadaf.core.designsystem.components.LoadingSequence
+import com.hadaf.core.designsystem.components.NavIconKind
 import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusShadowedIconMedallion
-import com.hadaf.core.designsystem.components.NexusSpecularCard
+import com.hadaf.core.designsystem.components.PrecisionButton
+import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.HadafNexusTheme
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.model.AppLanguage
@@ -164,7 +170,7 @@ fun HadafRootApp(
     val shellState by viewModel.uiState.collectAsStateWithLifecycle()
     val pref = shellState.preferences
     val lang = pref?.language ?: AppLanguage.FA
-    val darkTheme = pref?.darkThemeEnabled ?: false
+    val darkTheme = pref?.darkThemeEnabled ?: true
     val fontScale = pref?.fontScaleMultiplier ?: 1.0f
     val tier = pref?.renderingTier ?: RenderingTier.ULTRA
 
@@ -174,19 +180,32 @@ fun HadafRootApp(
         renderingTier = tier,
         fontScaleMultiplier = fontScale
     ) {
+        if (!shellState.isReady) {
+            LoadingSequence(
+                statusText = BilingualText(
+                    "در حال کالیبراسیون پایگاه آفلاین و موتور کرونومتریک...",
+                    "Calibrating offline psychometric vault & chronometric engine..."
+                ).resolve(lang)
+            )
+            return@HadafNexusTheme
+        }
+
         val navController = rememberNavController()
         val profile = shellState.profile
+        val colors = NexusTheme.colors
 
-        if (shellState.isReady && profile != null && !profile.onboardingCompleted) {
-            SleekWelcomeScreen(
-                currentLanguage = lang,
-                isDarkTheme = darkTheme,
-                onSelectLanguage = viewModel::setLanguage,
-                onSelectDarkTheme = viewModel::setDarkTheme,
-                onCompleteOnboarding = { name, focusLab ->
-                    viewModel.finishOnboarding(name, lang, darkTheme, focusLab)
-                }
-            )
+        if (profile != null && !profile.onboardingCompleted) {
+            EnvironmentalBackdrop(accentColor = colors.prestigeGold) {
+                CinematicOnboardingFlow(
+                    currentLanguage = lang,
+                    isDarkTheme = darkTheme,
+                    onSelectLanguage = viewModel::setLanguage,
+                    onSelectDarkTheme = viewModel::setDarkTheme,
+                    onCompleteOnboarding = { name, focusLab ->
+                        viewModel.finishOnboarding(name, lang, darkTheme, focusLab)
+                    }
+                )
+            }
         } else {
             val backStackEntry by navController.currentBackStackEntryAsState()
             val currentDest = backStackEntry?.destination
@@ -197,6 +216,15 @@ fun HadafRootApp(
                 currentDest?.hasRoute<BrainRoute>() == true ||
                 currentDest?.hasRoute<AssessmentRoute>() == true
 
+            val ambientAccent = when {
+                currentDest?.hasRoute<VisionRoute>() == true -> colors.accentForLab(LaboratoryId.VISION)
+                currentDest?.hasRoute<TypeRoute>() == true -> colors.accentForLab(LaboratoryId.TYPE)
+                currentDest?.hasRoute<ReadRoute>() == true -> colors.accentForLab(LaboratoryId.READ)
+                currentDest?.hasRoute<BrainRoute>() == true -> colors.accentForLab(LaboratoryId.BRAIN)
+                currentDest?.hasRoute<AnalyticsRoute>() == true -> colors.luminousHighlight
+                else -> colors.prestigeGold
+            }
+
             val selectedKey = when {
                 currentDest?.hasRoute<AnalyticsRoute>() == true -> "analytics"
                 currentDest?.hasRoute<LibraryRoute>() == true -> "library"
@@ -204,97 +232,133 @@ fun HadafRootApp(
                 else -> "home"
             }
 
-            val dockItems = remember {
-                listOf(
-                    NavDestinationItem("home", BilingualText("خانه", "Home"), NexusGlyph.NEXUS_HUB),
-                    NavDestinationItem("analytics", BilingualText("پیشرفت", "Progress"), NexusGlyph.ANALYTICS),
-                    NavDestinationItem("library", BilingualText("برنامه", "Plan"), NexusGlyph.LIBRARY),
-                    NavDestinationItem("settings", BilingualText("تنظیمات", "Settings"), NexusGlyph.SETTINGS)
+            val dockItems = listOf(
+                CinematicNavDestination(
+                    route = "home",
+                    label = BilingualText("فرماندهی", "Command"),
+                    iconKind = NavIconKind.HOME_HUB,
+                    accentColor = colors.prestigeGold
+                ),
+                CinematicNavDestination(
+                    route = "analytics",
+                    label = BilingualText("تحلیل عملکرد", "Analytics"),
+                    iconKind = NavIconKind.ANALYTICS,
+                    accentColor = colors.luminousHighlight
+                ),
+                CinematicNavDestination(
+                    route = "library",
+                    label = BilingualText("مأموریت و برنامه", "Quest & Plan"),
+                    iconKind = NavIconKind.QUEST_LIBRARY,
+                    accentColor = colors.accentForLab(LaboratoryId.BRAIN)
+                ),
+                CinematicNavDestination(
+                    route = "settings",
+                    label = BilingualText("پروفایل و گاوصندوق", "Profile & Vault"),
+                    iconKind = NavIconKind.PROFILE_SETTINGS,
+                    accentColor = colors.kineticAccent
                 )
-            }
+            )
 
-            Scaffold(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(NexusTheme.colors.canvasPrimary)
-                    .statusBarsPadding(),
-                containerColor = NexusTheme.colors.canvasPrimary,
-                bottomBar = {
-                    if (!isImmersiveStudio) {
-                        NexusFloatingNavigationBar(
-                            items = dockItems,
-                            selectedRoute = selectedKey,
-                            onSelectRoute = { key ->
-                                when (key) {
-                                    "home" -> navController.navigate(HomeRoute) {
-                                        popUpTo(HomeRoute) { inclusive = false }
-                                        launchSingleTop = true
-                                    }
-                                    "analytics" -> navController.navigate(AnalyticsRoute) { launchSingleTop = true }
-                                    "library" -> navController.navigate(LibraryRoute) { launchSingleTop = true }
-                                    "settings" -> navController.navigate(SettingsRoute) { launchSingleTop = true }
-                                }
-                            },
-                            modifier = Modifier.navigationBarsPadding()
-                        )
-                    }
-                }
-            ) { innerPadding ->
-                Box(
+            EnvironmentalBackdrop(
+                accentColor = ambientAccent,
+                isChronometricQuarantined = isImmersiveStudio
+            ) {
+                Scaffold(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding)
-                ) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = HomeRoute,
-                        enterTransition = {
-                            fadeIn(animationSpec = tween(220)) +
-                                slideInVertically(animationSpec = tween(240), initialOffsetY = { it / 22 })
-                        },
-                        exitTransition = { fadeOut(animationSpec = tween(160)) },
-                        popEnterTransition = { fadeIn(animationSpec = tween(200)) },
-                        popExitTransition = { fadeOut(animationSpec = tween(160)) }
-                    ) {
-                        composable<HomeRoute> {
-                            HomeNexusHubScreen(
-                                onOpenLaboratory = { lab ->
-                                    when (lab) {
-                                        LaboratoryId.VISION -> navController.navigate(VisionRoute)
-                                        LaboratoryId.TYPE -> navController.navigate(TypeRoute)
-                                        LaboratoryId.READ -> navController.navigate(ReadRoute)
-                                        LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
+                        .statusBarsPadding(),
+                    containerColor = Color.Transparent,
+                    bottomBar = {
+                        if (!isImmersiveStudio) {
+                            CinematicNavigationBar(
+                                items = dockItems,
+                                selectedRoute = selectedKey,
+                                onSelect = { key ->
+                                    when (key) {
+                                        "home" -> navController.navigate(HomeRoute) {
+                                            popUpTo(HomeRoute) { inclusive = false }
+                                            launchSingleTop = true
+                                        }
+                                        "analytics" -> navController.navigate(AnalyticsRoute) { launchSingleTop = true }
+                                        "library" -> navController.navigate(LibraryRoute) { launchSingleTop = true }
+                                        "settings" -> navController.navigate(SettingsRoute) { launchSingleTop = true }
                                     }
                                 },
-                                onOpenAssessment = { navController.navigate(AssessmentRoute) },
-                                onOpenLibrary = { navController.navigate(LibraryRoute) },
-                                onOpenSettings = { navController.navigate(SettingsRoute) }
+                                modifier = Modifier.navigationBarsPadding()
                             )
                         }
-                        composable<VisionRoute> {
-                            VisionLaboratoryScreen(onBack = { navController.popBackStack() })
+                    }
+                ) { innerPadding ->
+                    val reducedMotion = NexusTheme.isReducedMotion
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(innerPadding)
+                    ) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = HomeRoute,
+                            enterTransition = {
+                                if (reducedMotion) fadeIn(tween(0)) else {
+                                    fadeIn(animationSpec = tween(220)) +
+                                        slideInVertically(animationSpec = tween(240), initialOffsetY = { it / 24 })
+                                }
+                            },
+                            exitTransition = { fadeOut(animationSpec = tween(if (reducedMotion) 0 else 150)) },
+                            popEnterTransition = { fadeIn(animationSpec = tween(if (reducedMotion) 0 else 200)) },
+                            popExitTransition = { fadeOut(animationSpec = tween(if (reducedMotion) 0 else 150)) }
+                        ) {
+                            composable<HomeRoute> {
+                                HomeNexusHubScreen(
+                                    onOpenLaboratory = { lab ->
+                                        when (lab) {
+                                            LaboratoryId.VISION -> navController.navigate(VisionRoute)
+                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute)
+                                            LaboratoryId.READ -> navController.navigate(ReadRoute)
+                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
+                                        }
+                                    },
+                                    onOpenAssessment = { navController.navigate(AssessmentRoute) },
+                                    onOpenLibrary = { navController.navigate(LibraryRoute) },
+                                    onOpenSettings = { navController.navigate(SettingsRoute) }
+                                )
+                            }
+                            composable<VisionRoute> {
+                                VisionLaboratoryScreen(onBack = { navController.popBackStack() })
+                            }
+                            composable<TypeRoute> {
+                                TypeLaboratoryScreen(onBack = { navController.popBackStack() })
+                            }
+                            composable<ReadRoute> {
+                                ReadLaboratoryScreen(onBack = { navController.popBackStack() })
+                            }
+                            composable<BrainRoute> {
+                                BrainLaboratoryScreen(onBack = { navController.popBackStack() })
+                            }
+                            composable<AnalyticsRoute> {
+                                PerformanceCenterScreen(
+                                    onOpenAssessmentBattery = { navController.navigate(AssessmentRoute) }
+                                )
+                            }
+                            composable<AssessmentRoute> {
+                                StandardizedAssessmentScreen(
+                                    onBack = { navController.popBackStack() }
+                                )
+                            }
+                            composable<LibraryRoute> {
+                                ScientificLibraryAndPlannerScreen(
+                                    onLaunchProtocolLab = { lab ->
+                                        when (lab) {
+                                            LaboratoryId.VISION -> navController.navigate(VisionRoute)
+                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute)
+                                            LaboratoryId.READ -> navController.navigate(ReadRoute)
+                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
+                                        }
+                                    }
+                                )
+                            }
+                            composable<SettingsRoute> { DataSovereigntySettingsScreen() }
                         }
-                        composable<TypeRoute> {
-                            TypeLaboratoryScreen(onBack = { navController.popBackStack() })
-                        }
-                        composable<ReadRoute> {
-                            ReadLaboratoryScreen(onBack = { navController.popBackStack() })
-                        }
-                        composable<BrainRoute> {
-                            BrainLaboratoryScreen(onBack = { navController.popBackStack() })
-                        }
-                        composable<AnalyticsRoute> {
-                            PerformanceCenterScreen(
-                                onOpenAssessmentBattery = { navController.navigate(AssessmentRoute) }
-                            )
-                        }
-                        composable<AssessmentRoute> {
-                            StandardizedAssessmentScreen(
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-                        composable<LibraryRoute> { ScientificLibraryAndPlannerScreen() }
-                        composable<SettingsRoute> { DataSovereigntySettingsScreen() }
                     }
                 }
             }
@@ -303,7 +367,7 @@ fun HadafRootApp(
 }
 
 @Composable
-private fun SleekWelcomeScreen(
+private fun CinematicOnboardingFlow(
     currentLanguage: AppLanguage,
     isDarkTheme: Boolean,
     onSelectLanguage: (AppLanguage) -> Unit,
@@ -317,7 +381,6 @@ private fun SleekWelcomeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(colors.canvasPrimary)
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -326,76 +389,50 @@ private fun SleekWelcomeScreen(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Spacer(modifier = Modifier.height(6.dp))
-        NexusShadowedIconMedallion(
-            glyph = NexusGlyph.NEXUS_HUB,
-            accentColor = colors.kineticAccent,
-            boxSize = 78.dp,
-            iconSize = 38.dp,
-            cornerRadius = 26.dp
-        )
+        Spacer(modifier = Modifier.height(8.dp))
+        HadafBrandSymbol(size = 82.dp, accentColor = colors.prestigeGold)
 
         Text(
-            text = BilingualText("به «هدف» خوش آمدید", "Welcome to HADAF").resolve(currentLanguage),
-            style = NexusTheme.typography.editorialDisplay,
+            text = BilingualText("آزمایشگاه شناختی هدف", "HADAF Cognitive Observatory").resolve(currentLanguage),
+            style = NexusTheme.typography.displayHero,
             color = colors.inkPrimary,
             textAlign = TextAlign.Center
         )
         Text(
             text = BilingualText(
-                "آتلیه ۱۰۰٪ آفلاین با طراحی آرام و چندلایه برای تقویت سرعت دید، تایپ هوشمند، تندخوانی و تمرکز ذهن",
-                "100% offline tactile studio for visual acuity, bilingual typing, guided speed-reading, and deep focus"
+                "سکوی ۱۰۰٪ آفلاین روان‌سنجی و ارتقای عملکرد دیداری، تایپ دو‌زبانه، تندخوانی کنترل‌شده و کارکردهای اجرایی",
+                "100% air-gapped scientific instrument for visual acuity, bilingual typing, anti-skimming speed reading, and executive cognition"
             ).resolve(currentLanguage),
             style = NexusTheme.typography.bodyPrimary,
             color = colors.inkSecondary,
             textAlign = TextAlign.Center
         )
 
-        // Language & Soft Palette Choice
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            NexusActionButton(
-                text = "فارسی",
-                outlined = currentLanguage != AppLanguage.FA,
-                accentColor = colors.kineticAccent,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelectLanguage(AppLanguage.FA) }
-            )
-            NexusActionButton(
-                text = "English",
-                outlined = currentLanguage != AppLanguage.EN,
-                accentColor = colors.kineticAccent,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelectLanguage(AppLanguage.EN) }
-            )
-        }
+        ContextualControlPanel(
+            title = BilingualText("زبان رابط و تایپوگرافی", "Interface Language & Script").resolve(currentLanguage),
+            options = listOf(
+                AppLanguage.FA to "فارسی (RTL)",
+                AppLanguage.EN to "English (LTR)"
+            ),
+            selected = currentLanguage,
+            accentColor = colors.prestigeGold,
+            onSelect = onSelectLanguage
+        )
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            NexusActionButton(
-                text = BilingualText("کتان خام لطیف (روشن)", "Raw Cashmere Linen").resolve(currentLanguage),
-                outlined = isDarkTheme,
-                accentColor = colors.luminousHighlight,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelectDarkTheme(false) }
-            )
-            NexusActionButton(
-                text = BilingualText("شب مخملی گرم", "Warm Velvet Dusk").resolve(currentLanguage),
-                outlined = !isDarkTheme,
-                accentColor = colors.prestigeGold,
-                modifier = Modifier.weight(1f),
-                onClick = { onSelectDarkTheme(true) }
-            )
-        }
+        ContextualControlPanel(
+            title = BilingualText("پالت معماری نور و سطح", "Material & Lighting Palette").resolve(currentLanguage),
+            options = listOf(
+                true to BilingualText("ابسیدین و طلای شامپاینی", "OBSIDIAN Dark").resolve(currentLanguage),
+                false to BilingualText("عاج تحریری گرم", "WARM IVORY Light").resolve(currentLanguage)
+            ),
+            selected = isDarkTheme,
+            accentColor = colors.prestigeGold,
+            onSelect = onSelectDarkTheme
+        )
 
-        // Optional Name & Primary Studio Selection with Shadowed Icons
-        NexusSpecularCard(modifier = Modifier.fillMaxWidth()) {
+        SpatialPanel(elevated = true, accentRim = colors.prestigeGold) {
             Text(
-                text = BilingualText("نام شما (اختیاری)", "Your Name (Optional)").resolve(currentLanguage),
+                text = BilingualText("نام پژوهشگر / کاربر (اختیاری)", "Observer Name (Optional)").resolve(currentLanguage),
                 style = NexusTheme.typography.captionLabel,
                 color = colors.inkSecondary
             )
@@ -405,12 +442,12 @@ private fun SleekWelcomeScreen(
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
                     .background(colors.surfaceRecessed)
-                    .border(1.dp, colors.inkMuted.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
-                    .padding(12.dp)
+                    .border(1.dp, colors.metallicBorder, RoundedCornerShape(14.dp))
+                    .padding(13.dp)
             ) {
                 if (nameInput.isEmpty()) {
                     Text(
-                        text = BilingualText("مثلاً: سارا، امیر...", "e.g. Sara, Amir...").resolve(currentLanguage),
+                        text = BilingualText("مثلاً: سارا، امیر، پژوهشگر...", "e.g. Sara, Amir, Researcher...").resolve(currentLanguage),
                         style = NexusTheme.typography.bodyPrimary,
                         color = colors.inkMuted
                     )
@@ -419,14 +456,14 @@ private fun SleekWelcomeScreen(
                     value = nameInput,
                     onValueChange = { nameInput = it },
                     textStyle = NexusTheme.typography.bodyPrimary.copy(color = colors.inkPrimary),
-                    cursorBrush = SolidColor(colors.kineticAccent),
+                    cursorBrush = SolidColor(colors.prestigeGold),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = BilingualText("کدام بخش برایتان در اولویت است؟", "Choose Your Starting Focus:").resolve(currentLanguage),
+                text = BilingualText("آزمایشگاه کانونی آغازین", "Primary Starting Laboratory").resolve(currentLanguage),
                 style = NexusTheme.typography.captionLabel,
                 color = colors.inkSecondary
             )
@@ -451,10 +488,10 @@ private fun SleekWelcomeScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(16.dp))
-                                .background(if (selected) labAccent.copy(alpha = 0.14f) else colors.surfaceRecessed)
+                                .background(if (selected) labAccent.copy(alpha = 0.16f) else colors.surfaceRecessed)
                                 .border(
                                     width = if (selected) 1.5.dp else 1.dp,
-                                    color = if (selected) labAccent else colors.inkMuted.copy(alpha = 0.22f),
+                                    color = if (selected) labAccent else colors.metallicBorder,
                                     shape = RoundedCornerShape(16.dp)
                                 )
                                 .clickable { selectedFocus = lab }
@@ -465,9 +502,9 @@ private fun SleekWelcomeScreen(
                             NexusShadowedIconMedallion(
                                 glyph = glyph,
                                 accentColor = labAccent,
-                                boxSize = 34.dp,
-                                iconSize = 18.dp,
-                                cornerRadius = 11.dp
+                                boxSize = 36.dp,
+                                iconSize = 19.dp,
+                                cornerRadius = 12.dp
                             )
                             Text(
                                 text = lab.title.resolve(currentLanguage),
@@ -481,9 +518,9 @@ private fun SleekWelcomeScreen(
             }
         }
 
-        NexusActionButton(
-            text = BilingualText("ورود به آتلیه هدف", "Enter HADAF Studio").resolve(currentLanguage),
-            accentColor = colors.kineticAccent,
+        PrecisionButton(
+            text = BilingualText("ورود به مرکز فرماندهی هدف", "Initialize HADAF Command Center").resolve(currentLanguage),
+            accentColor = colors.prestigeGold,
             modifier = Modifier.fillMaxWidth(),
             onClick = { onCompleteOnboarding(nameInput, selectedFocus) }
         )

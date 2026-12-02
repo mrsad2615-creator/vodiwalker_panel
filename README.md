@@ -1,31 +1,37 @@
-# HADAF (هدف) — Offline Bilingual Psychometric & Motor-Cognitive Laboratory
+# HADAF (هدف) — v4.0.0 NEXUS CORE
 
-**Platform:** Android 8.0+ (`minSdk 26`, `targetSdk 35`) • **Architecture:** 16-Module Clean Architecture + MVI • **Privacy:** 100% Air-Gapped (`0` Network Permissions)
+**100% Air-Gapped Psychometric Instrument & Cognitive Performance Observatory for Android**
 
-**HADAF (`هدف`)** is a research-grounded, bilingual (**Persian RTL** + **English LTR**) Android cognitive-motor instrument built around four specialized laboratories and **31 playable, chronometrically instrumented protocols**:
+HADAF (`v4.0.0`, `versionCode = 40000`) is a native Kotlin + Jetpack Compose multi-module Android platform engineered with **Cinematic Scientific Luxury** (**OBSIDIAN** Dark + **WARM EDITORIAL IVORY** Light themes), sub-millisecond `elapsedRealtimeNanos` chronometry, Bayesian `QUEST+` adaptive difficulty, Room SQLite immutability, and `AES-256-GCM` sovereign encrypted backups.
 
-1. **LAB 1 — VISION (7 Protocols):** Feature & Conjunction Visual Search, Elastic Multiple Object Tracking (MOT), Orientation/Contrast Discrimination, Peripheral UFOV Detection, Spatial Matrix Induction, Posner Endogenous/Exogenous Cueing, and Corsi-Block Sequence Recall.
-2. **LAB 2 — TYPE (9 Protocols):** Zero-Error Precision, 60s Chronometric Sprint, Algorithmic Weak-Digraph Practice, Metronomic Cadence (`IKI CV`), Blind/Masked Typing, Lexical Fluency, Persian ZWNJ (`U+200C`, نیم‌فاصله) & Orthography Normalization (`ي/ك` $\to$ `ی/ک`), Error-Recovery Latency, and Custom Local Corpus Practice.
-3. **LAB 3 — READ (7 Protocols):** Spotlight Paced Reading, Deep Comprehension, Consolidation-Buffered Recall, Distractor-Resilient Reading, Script-Aware Optimal Recognition Point (`ORP`) RSVP, Live Adaptive Pace, and Long-Term Retention — protected by the mandatory `<60%` comprehension **Anti-Skimming Guardrail** ($\text{ERR} = \text{WPM} \times \text{Comprehension}\%$).
-4. **LAB 4 — BRAIN (8 Protocols):** Dual Spatial-Symbolic N-Back, Go/No-Go & Eriksen Flanker Inhibitory Control, Monsell Task Switching, Forward/Backward Sequence Span, Deductive Syllogisms, Fluid Pattern Induction, Chained Mental Arithmetic, and Sustained Divided Vigilance.
+---
 
-## Key Engineering Highlights
+## Key Capabilities
 
-- **Hardware Monotonic Chronometry (`:core:chronometry`):** Uses `SystemClock.elapsedRealtimeNanos()` + `withFrameNanos` VSYNC onset capture, append-only `TrialEvent` SQLite immutability triggers, and non-destructive `<100ms` anticipatory & `>3 MAD` (`1.4826 * MAD`) outlier classification.
-- **Glass-Box Bayesian Adaptation (`:domain:psychometrics`):** Hybrid Transformed 3-Down/1-Up Staircase + Weibull Bayesian QUEST threshold estimator with bilingual factor breakdowns and 1-tap `Inspect / Accept / Override` user governance.
-- **NEXUS CORE Spatial Design System (`:core:designsystem`):** Obsidian (`#090911`) & Warm Editorial Ivory (`#F1E8D6`) lighting themes (WCAG 2.2 AAA `10.23:1 – 18.38:1`), bundled variable `Vazirmatn`, `Space Grotesk` (`tnum`), and `Fraunces` fonts, interactive 3D geodesic lattice + AGSL `RuntimeShader` (automatically locked to a flat 2D plane during active timed trials), critically damped springs, and procedural 44.1 kHz PCM audio/haptics.
-- **19-Entity Room Database & AES-256-GCM SAF Vault (`:core:database`, `:core:security`):** Pre-seeded offline catalog (`20` verified DOIs/PMIDs, `31` protocols, `62` `E1–E4` evidence records, `10` bilingual passages, `30` comprehension questions) and `PBKDF2-HMAC-SHA256` (`210,000` iterations) + `AES-256-GCM` authenticated backups (`*.hdfbak`) with two-phase transactional Restore Preview.
+1. **Four Specialized Cognitive Laboratories — 31 Verified Protocols (`7 + 9 + 7 + 8 = 31`)**:
+   - **LAB 01 — VISION (7 Protocols):** Conjunction Visual Search, Multiple Object Tracking (`MOT`), Gabor Tilt Discrimination, Peripheral `UFOV`, Matrix Pattern Completion, Posner Spatial Cueing, and Corsi Block Sequence Recall.
+   - **LAB 02 — TYPE (9 Protocols):** Zero-Error Precision, Chronometric Sprint, Weak Digraph Remediation, Metronomic Cadence, Blind Masked Typing, Lexical Fluency, Persian `ZWNJ` Orthography, Error Recovery, and Custom Offline Corpus.
+   - **LAB 03 — READ (7 Protocols):** Guided Word-Spotlight, Deep Comprehension, Delayed Keyword Recall, Distractor-Resilient Reading, `ORP` Focal `RSVP`, Adaptive Live Pace, and Long-Term Retention — protected by the **Anti-Skimming Guardrail** (`ERR = WPM × Comprehension`).
+   - **LAB 04 — BRAIN (8 Protocols):** `3x3` Dual N-Back, Unified Inhibitory Control (**Go/No-Go**, **Eriksen Flanker**, and **Stroop**), Executive Task Switching, Forward/Reverse Sequence Span, Deductive Syllogisms, Fluid Pattern Induction, Chained Mental Arithmetic, and Sustained Divided Vigilance.
+2. **NEXUS CORE v4.0 Six-Layer Spatial Architecture**:
+   - Layer 01 `EnvironmentalBackdrop` (API 33+ AGSL `RuntimeShader` + API 26–32 Canvas fallback, automatically quarantined during timed trials).
+   - Dual WCAG AAA color systems (**OBSIDIAN** `#0C0B0A` + Champagne Gold `#D8B572` and **WARM EDITORIAL IVORY** `#F5F0E6` + Espresso Ink `#1E1A17`).
+   - Full bilingual **Persian (`RTL`, Vazirmatn)** and **English (`LTR`, Space Grotesk + Fraunces)** support with tabular numerals (`tnum`) and zero synthetic data.
+3. **100% Sovereign Offline Privacy**:
+   - `0` network permissions (`INTERNET` and `ACCESS_NETWORK_STATE` absent from merged APK manifest).
+   - `AES-256-GCM` + `PBKDF2-HMAC-SHA256` (`120,000` iterations) encrypted backup and atomic transactional restore.
 
-## Building & Verifying
+---
 
-In a Maven-connected Android Studio Ladybug+ or CI environment (`JDK 21`):
+## Documentation Index (ASD-STE100)
 
-```bash
-./gradlew testDebugUnitTest assembleRelease
-```
-
-## Complete Specification Index (`/docs`)
-
-- Product & Design: [`PRODUCT_REQUIREMENTS.md`](docs/PRODUCT_REQUIREMENTS.md) • [`PRODUCT_ARCHITECTURE.md`](docs/PRODUCT_ARCHITECTURE.md) • [`DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) • [`BRAND_IDENTITY.md`](docs/BRAND_IDENTITY.md)
-- Science & Psychometrics: [`SCIENTIFIC_FOUNDATION.md`](docs/SCIENTIFIC_FOUNDATION.md) • [`EVIDENCE_REGISTER.md`](docs/EVIDENCE_REGISTER.md) • [`EXERCISE_PROTOCOLS.md`](docs/EXERCISE_PROTOCOLS.md) • [`MEASUREMENT_SPECIFICATION.md`](docs/MEASUREMENT_SPECIFICATION.md) • [`SCIENTIFIC_LIMITATIONS.md`](docs/SCIENTIFIC_LIMITATIONS.md) • [`RESEARCH_CHANGELOG.md`](docs/RESEARCH_CHANGELOG.md)
-- Data, Security & QA: [`DATA_MODEL.md`](docs/DATA_MODEL.md) • [`SECURITY_MODEL.md`](docs/SECURITY_MODEL.md) • [`ACCESSIBILITY_AUDIT.md`](docs/ACCESSIBILITY_AUDIT.md) • [`PERFORMANCE_REPORT.md`](docs/PERFORMANCE_REPORT.md) • [`TEST_PLAN.md`](docs/TEST_PLAN.md) • [`TEST_RESULTS.md`](docs/TEST_RESULTS.md) • [`RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) • [`CHANGELOG.md`](docs/CHANGELOG.md)
+- [System Architecture](docs/PRODUCT_ARCHITECTURE.md)
+- [NEXUS CORE v4.0 Design System](docs/DESIGN_SYSTEM.md)
+- [Motion & AGSL Shader Specification](docs/MOTION_AND_SHADER_SPECIFICATION.md)
+- [31 Laboratory Protocol Specifications](docs/EXERCISE_PROTOCOLS.md)
+- [Chronometric & Psychometric Measurement](docs/MEASUREMENT_SPECIFICATION.md)
+- [Database Schema & Non-Destructive Migration](docs/DATA_MODEL.md)
+- [Security & AES-256-GCM Backup Vault](docs/SECURITY_MODEL.md)
+- [Accessibility & Bilingual Localization](docs/ACCESSIBILITY_AUDIT.md)
+- [Build & Verification Guide](docs/BUILD_AND_VERIFICATION.md)
+- [Changelog](docs/CHANGELOG.md)

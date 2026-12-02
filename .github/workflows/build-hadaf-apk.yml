@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-and-publish-apk:
-    name: Assemble Signed HADAF v3.0.0 APK & Source Bundle
+    name: Assemble Signed HADAF v4.0.0 APK & Source Bundle
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -49,7 +49,7 @@ jobs:
             :app:assembleDebug \
             --no-daemon --stacktrace --console=plain > build.log 2>&1
           status=$?
-          tail -n 100 build.log
+          tail -n 120 build.log
           exit $status
 
       - name: Emit Compiler / KSP / R8 Diagnostics on Failure
@@ -61,36 +61,49 @@ jobs:
               lines = open("build.log", errors="replace").read().splitlines()
               pat = re.compile(r"^(e: |w: )?file:///|^e: |^w: |^FAILURE|^\* What went wrong|^> Task .*FAILED|^Caused by|error:|Unresolved reference|Type mismatch|Execution failed")
               matches = [ln for ln in lines if pat.search(ln)]
-              for ln in matches[:100]:
+              for ln in matches[:120]:
                   print(f"::error::{ln[:450]}")
           PY
 
-      - name: Verify Air-Gap Manifest & Package Signed v3.0.0 Assets + Source/Design ZIP
+      - name: Verify Air-Gap Manifest & Package Signed v4.0.0 Assets + Source/Design ZIP
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v3.0.0-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v3.0.0-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v4.0.0-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v4.0.0-debug.apk
 
-          git archive --format=zip --prefix=HADAF-v3.0.0/ -o dist/HADAF-v3.0.0-Source-and-Designs.zip HEAD
+          git archive --format=zip --prefix=HADAF-v4.0.0/ -o dist/HADAF-v4.0.0-Source-and-Designs.zip HEAD
 
           ls -lh dist/
-          sha256sum dist/HADAF-v3.0.0-release.apk dist/HADAF-v3.0.0-debug.apk dist/HADAF-v3.0.0-Source-and-Designs.zip | tee dist/SHA256SUMS.txt
+          sha256sum dist/HADAF-v4.0.0-release.apk dist/HADAF-v4.0.0-debug.apk dist/HADAF-v4.0.0-Source-and-Designs.zip | tee dist/SHA256SUMS.txt
 
           AAPT2="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 | sort -V | tail -n 1)"
           if [ -n "$AAPT2" ]; then
-            PERMS="$("$AAPT2" dump permissions dist/HADAF-v3.0.0-release.apk)"
+            PERMS="$("$AAPT2" dump permissions dist/HADAF-v4.0.0-release.apk)"
             echo "$PERMS"
-            if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
-              echo "::error::SECURITY GATE FAILURE: android.permission.INTERNET found in APK!"
+            if echo "$PERMS" | grep -E "android.permission.INTERNET|android.permission.ACCESS_NETWORK_STATE"; then
+              echo "::error::SECURITY GATE FAILURE: Network permission found in APK!"
               exit 1
             fi
           fi
 
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total, failed = 0, 0
+          for f in sorted(glob.glob("**/build/test-results/**/*.xml", recursive=True)):
+              root = ET.parse(f).getroot()
+              t = int(root.attrib.get("tests", 0))
+              fl = int(root.attrib.get("failures", 0)) + int(root.attrib.get("errors", 0))
+              total += t
+              failed += fl
+              print(f"Suite {root.attrib.get('name')}: {t} tests, {fl} failures")
+          print(f"TOTAL AUTOMATED UNIT TESTS EXECUTED: {total} (Failures: {failed})")
+          PY
+
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: HADAF-v3.0.0-bundle
+          name: HADAF-v4.0.0-bundle
           path: dist/*
           retention-days: 30
 
@@ -98,24 +111,24 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="${GITHUB_SHA::7}"
-          TAG="hadaf-v3.0.0-${SHORT_SHA}"
-          REL_SHA256="$(sha256sum dist/HADAF-v3.0.0-release.apk | cut -d' ' -f1)"
-          ZIP_SHA256="$(sha256sum dist/HADAF-v3.0.0-Source-and-Designs.zip | cut -d' ' -f1)"
+          TAG="hadaf-v4.0.0-${SHORT_SHA}"
+          REL_SHA256="$(sha256sum dist/HADAF-v4.0.0-release.apk | cut -d' ' -f1)"
+          ZIP_SHA256="$(sha256sum dist/HADAF-v4.0.0-Source-and-Designs.zip | cut -d' ' -f1)"
 
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
-              dist/HADAF-v3.0.0-release.apk \
-              dist/HADAF-v3.0.0-debug.apk \
-              dist/HADAF-v3.0.0-Source-and-Designs.zip \
+              dist/HADAF-v4.0.0-release.apk \
+              dist/HADAF-v4.0.0-debug.apk \
+              dist/HADAF-v4.0.0-Source-and-Designs.zip \
               dist/SHA256SUMS.txt \
               --target "${GITHUB_SHA}" \
               --prerelease \
               --latest=false \
-              --title "HADAF (هدف) v3.0.0 · Atelier Raw & Multi-Layered Flagship Edition (${SHORT_SHA})" \
-              --notes "HADAF v3.0.0 Atelier Raw Cashmere & Warm Velvet Flagship Edition:
+              --title "HADAF (هدف) v4.0.0 · NEXUS CORE Cinematic Scientific Luxury (${SHORT_SHA})" \
+              --notes "HADAF v4.0.0 NEXUS CORE Flagship Edition:
 
-          - **Release APK (R8 Optimized, Signed):** \`HADAF-v3.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
-          - **Source + 9 Design Previews (.zip):** \`HADAF-v3.0.0-Source-and-Designs.zip\` (SHA-256: \`${ZIP_SHA256}\`)
-          - **Zero Spinning Core, Zero Robotic Blue, Custom Multi-Layered Shadowed Icons & Smooth Scroll UX**
+          - **Release APK (R8 Optimized, Signed):** \`HADAF-v4.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
+          - **Source + 9 Design Previews (.zip):** \`HADAF-v4.0.0-Source-and-Designs.zip\` (SHA-256: \`${ZIP_SHA256}\`)
+          - **6-Layer Spatial Architecture:** OBSIDIAN Dark + WARM EDITORIAL IVORY Light, 31 Verified Psychometric Protocols, Touch-Interactive Telemetry, QUEST Missions, AES-256-GCM Sovereign Vault
           - **Network Permissions:** \`0\` (100% Air-Gapped)"
           fi

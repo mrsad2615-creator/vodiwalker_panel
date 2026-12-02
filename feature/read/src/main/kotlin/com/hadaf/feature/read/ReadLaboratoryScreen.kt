@@ -56,9 +56,12 @@ import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.EvidenceBadgeChip
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
 import com.hadaf.core.designsystem.components.LabTopAppBar
+import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
+import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
 import com.hadaf.core.designsystem.components.NexusSpecularCard
 import com.hadaf.core.designsystem.components.QuickDifficultySelector
+import com.hadaf.core.designsystem.components.RecentLabRunUi
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusPalette
@@ -334,113 +337,33 @@ private fun ReadOverviewContent(
     onSelect: (ExerciseId) -> Unit,
     onQuickStart: (ExerciseId) -> Unit
 ) {
-    val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.AmberReadGold
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        LabTopAppBar(
-            title = LaboratoryId.READ.title.resolve(lang),
-            subtitle = LaboratoryId.READ.subtitle.resolve(lang),
-            accentColor = accent,
-            onBack = onBack
-        )
-
-        ExerciseId.byLaboratory(LaboratoryId.READ).forEach { exId ->
-            val spec = HadafScientificCatalog.protocolFor(exId)
-            val lvl = state.exercises.firstOrNull { it.exerciseId == exId.id }?.currentDifficultyLevel ?: 2
-            NexusSpecularCard(
-                accentBorderOverride = accent,
-                onClick = { onSelect(exId) }
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = spec.name.resolve(lang),
-                            style = NexusTheme.typography.titleMedium,
-                            color = colors.inkPrimary
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = readQuickRule(exId).resolve(lang),
-                            style = NexusTheme.typography.captionLabel,
-                            color = colors.inkSecondary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(accent)
-                            .clickable { onQuickStart(exId) }
-                            .padding(horizontal = 14.dp, vertical = 9.dp)
-                    ) {
-                        Text(
-                            text = BilingualText("شروع ◀", "Play ▶").resolve(lang),
-                            style = NexusTheme.typography.captionLabel,
-                            color = NexusPalette.ObsidianBlack
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = NexusFormat.levelBadge(lvl, lang),
-                        style = NexusTheme.typography.metricTabularSmall,
-                        color = accent
-                    )
-                    EvidenceBadgeChip(tier = exId.defaultEvidenceTier)
-                }
-            }
-        }
-
-        if (state.recentSessions.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = BilingualText("نتایج اخیر مطالعه", "Recent Reading Runs").resolve(lang),
-                style = NexusTheme.typography.titleMedium,
-                color = colors.inkPrimary
-            )
-            state.recentSessions.take(4).forEach { rel ->
-                val errStr = NexusFormat.wpm(rel.metric?.effectiveReadingRate ?: 0.0, lang)
-                val compStr = NexusFormat.percent(rel.metric?.accuracy ?: 0.0, lang)
-                NexusSpecularCard(cornerRadius = 14.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = NexusFormat.exerciseTitle(rel.session.exerciseId, lang),
-                            style = NexusTheme.typography.bodyPrimary,
-                            color = colors.inkPrimary,
-                            modifier = Modifier.weight(1f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text("$errStr • $compStr", style = NexusTheme.typography.metricTabularSmall, color = accent)
-                    }
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(32.dp))
+    val diffMap = remember(state.exercises) {
+        state.exercises.associate { it.exerciseId to it.currentDifficultyLevel }
     }
+    val meanAcc = state.recentSessions.mapNotNull { it.metric?.accuracy }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+    val peakErr = state.recentSessions.mapNotNull { it.metric?.effectiveReadingRate }.maxOrNull() ?: 0.0
+    val recentRuns = state.recentSessions.map { rel ->
+        RecentLabRunUi(
+            sessionId = rel.session.sessionId,
+            protocolTitle = NexusFormat.exerciseTitle(rel.session.exerciseId, lang),
+            trailingMetricSummary = "${NexusFormat.wpm(rel.metric?.effectiveReadingRate ?: 0.0, lang)} • ${NexusFormat.percent(rel.metric?.accuracy ?: 0.0, lang)}"
+        )
+    }
+
+    LaboratoryProtocolDeck(
+        laboratoryId = LaboratoryId.READ,
+        difficultyByExerciseId = diffMap,
+        totalLabSessions = state.recentSessions.size,
+        meanAccuracyRatio = meanAcc,
+        primaryAggregateValue = if (peakErr > 0.0) NexusFormat.int(peakErr.toInt(), lang) else "—",
+        primaryAggregateLabel = BilingualText("اوج تندخوانی مؤثر", "Peak ERR").resolve(lang),
+        quickRuleProvider = ::readQuickRule,
+        recentRuns = recentRuns,
+        onBack = onBack,
+        onSelectProtocol = onSelect,
+        onQuickStartProtocol = onQuickStart
+    )
 }
 
 @Composable
@@ -452,87 +375,15 @@ private fun ReadBriefingContent(
     onStartPractice: () -> Unit,
     onStartFull: () -> Unit
 ) {
-    val spec = HadafScientificCatalog.protocolFor(exerciseId)
-    val colors = NexusTheme.colors
-    val lang = NexusTheme.language
-    val accent = NexusPalette.AmberReadGold
-    var showScience by remember { mutableStateOf(false) }
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        LabTopAppBar(
-            title = spec.name.resolve(lang),
-            subtitle = BilingualText("آماده‌سازی و تنظیم سرعت پایه", "Setup & Speed Selection").resolve(lang),
-            accentColor = accent,
-            onBack = onBack
-        )
-
-        NexusSpecularCard(accentBorderOverride = accent) {
-            Text(
-                text = BilingualText("روش انجام تمرین", "How to Play").resolve(lang),
-                style = NexusTheme.typography.titleMedium,
-                color = accent
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = readQuickRule(exerciseId).resolve(lang),
-                style = NexusTheme.typography.bodyReading,
-                color = colors.inkPrimary
-            )
-        }
-
-        QuickDifficultySelector(
-            level = difficulty,
-            accentColor = accent,
-            onLevelChange = onDifficultyChange
-        )
-
-        NexusSpecularCard(
-            cornerRadius = 16.dp,
-            onClick = { showScience = !showScience }
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = BilingualText("توضیحات علمی و مبنای سنجش", "Scientific Background").resolve(lang),
-                    style = NexusTheme.typography.captionLabel,
-                    color = colors.inkSecondary
-                )
-                Text(if (showScience) "▴" else "▾", style = NexusTheme.typography.titleMedium, color = accent)
-            }
-            AnimatedVisibility(visible = showScience) {
-                Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    EvidenceBadgeChip(tier = exerciseId.defaultEvidenceTier)
-                    Text(spec.cognitiveMechanism.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkSecondary)
-                    Text(spec.limitationSummary.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkMuted)
-                }
-            }
-        }
-
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NexusActionButton(
-                text = BilingualText("دست‌گرمی", "Warm-up").resolve(lang),
-                outlined = true,
-                accentColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onStartPractice
-            )
-            NexusActionButton(
-                text = BilingualText("شروع مطالعه ◀", "Start Reading ▶").resolve(lang),
-                accentColor = accent,
-                modifier = Modifier.weight(1.3f),
-                onClick = onStartFull
-            )
-        }
-    }
+    LaboratoryBriefingDeck(
+        exerciseId = exerciseId,
+        difficulty = difficulty,
+        quickRule = readQuickRule(exerciseId),
+        onDifficultyChange = onDifficultyChange,
+        onBack = onBack,
+        onStartPractice = onStartPractice,
+        onStartFullSession = onStartFull
+    )
 }
 
 @Composable

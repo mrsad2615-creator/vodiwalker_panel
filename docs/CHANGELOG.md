@@ -1,16 +1,20 @@
-# HADAF (هدف) — Product Changelog
+# HADAF Changelog (ASD-STE100)
 
-**Document Standard:** ASD-STE100 Simplified Technical English
+## v4.0.0 — Flagship Cinematic Scientific Luxury & 6-Layer Transformation (2026-12-01)
 
-## [1.0.0] — 2026-12-01
+### Design System & Brand Identity (`:core:designsystem`, `:app`)
+1. Implemented **NEXUS CORE v4.0** dual material systems: **OBSIDIAN** (`#0C0B0A` + Champagne Gold `#D8B572`) and **WARM EDITORIAL IVORY** (`#F5F0E6` + Espresso Ink `#1E1A17` + Burnished Champagne `#B5853B`).
+2. Built the 6-layer spatial architecture (`EnvironmentalBackdrop` with API 33+ AGSL `RuntimeShader` and API 26–32 Canvas fallback, `SpatialPanel`, `AdaptiveGlassSurface`, `DynamicLightingSurface`, `PrecisionButton`, `CinematicNavigationBar`, `LaboratoryHeader`, `AnimatedStatusIndicator`, `CustomSlider`, `ContextualControlPanel`, `ExerciseTimer`, `AdaptiveBottomSheet`, `CustomDialog`, `LoadingSequence`, `EmptyStateIllustration`, `AnimatedAchievement`, and `InteractiveTimeline`).
+3. Enforced automatic VSYNC timing quarantine (`isChronometricQuarantined = true`) across all active psychometric routes and full `RenderingTier.CHRONOMETRIC_PURE` reduced-motion support.
+4. Upgraded adaptive launcher icons (`ic_launcher_background.xml`, `ic_launcher_foreground.xml`, and Android 13+ `ic_launcher_monochrome.xml`) to the HADAF Concentric Focal Aperture & Champagne Gold Prism mark.
 
-### Added
-- **Multi-Module Flagship Architecture:** Delivered 16 Gradle modules (`:app`, `:domain:psychometrics`, `:core:chronometry`, `:core:security`, `:core:database`, `:core:designsystem`, `:feature:home`, `:feature:vision`, `:feature:type`, `:feature:read`, `:feature:brain`, `:feature:analytics`, `:feature:assessment`, `:feature:library`, `:feature:settings`, `:benchmark`).
-- **31 Playable Psychometric & Motor-Cognitive Protocols:**
-  - `VISION` (7): Conjunction Search, Elastic MOT, Orientation/Contrast Discrimination, Peripheral UFOV, Spatial Matrix Induction, Posner Cueing, Corsi Sequence Recall.
-  - `TYPE` (9): Zero-Error Precision, 60s Chronometric Sprint, Weak-Digraph Generator, Metronomic Cadence, Blind/Masked Typing, Lexical Fluency, Persian ZWNJ (`U+200C`) Orthography, Error-Recovery Mechanics, Custom Offline Corpus.
-  - `READ` (7): Spotlight Paced Reading, Deep Comprehension, Immediate/Delayed Recall, Distractor-Resilient Reading, Script-Aware ORP RSVP, Live Adaptive Pace, Long-Term Retention (`ERR` + `<60%` skimming guardrail).
-  - `BRAIN` (8): Dual Spatial-Symbolic N-Back, Go/No-Go + Eriksen Flanker, Monsell Task Switching, Forward/Backward Sequence Span, Deductive Syllogisms, Fluid Pattern Induction, Chained Mental Arithmetic, Dual Vigilance.
-- **NEXUS CORE Spatial Design System:** Dual Obsidian/Ivory lighting palettes, bundled `Vazirmatn`/`Space Grotesk`/`Fraunces` variable fonts, AGSL procedural nebula shader + 24-vertex 3D geodesic lattice with automatic 2D trial lock, and procedural 44.1 kHz PCM synesthetic audio + haptics.
-- **19-Entity Room Persistence & AES-256-GCM SAF Vault:** Exported v2 Room schema JSON, SQLite append-only `trial_events` trigger, first-launch bilingual seeding, and authenticated `HDF1` encrypted backup with Restore Preview.
-- **18 ASD-STE100 Technical & Scientific Specifications** in `/docs`.
+### Screen-by-Screen Transformation (`:feature:*`)
+1. **HOME Command Center (`:feature:home`)**: Redesigned with floating glass header, one-tap Obsidian/Ivory & FA/EN switches, strictly real readiness KPIs (removed synthetic `42%` empty fallback), recommended next protocol spotlight, 2x2 laboratory Bento grid with protocol monograph inspector sheet, and honest zero-session empty state.
+2. **ANALYTICS Performance Intelligence (`:feature:analytics`)**: Added touch-scrubbable `InteractiveDataChart` trajectories, 28-day `ConsistencyMatrixChart`, real `QUEST+` `DifficultyHistoryChart`, `LaboratoryComparisonBars`, and localized empty states.
+3. **QUEST, Regimen Planner & Monograph Library (`:feature:library`)**: Built 3-tab observatory with `AnimatedAchievement` crests, 4 laboratory expeditions, `CustomSlider` weekly regimen synthesizer, `InteractiveTimeline`, and searchable 31-protocol scientific library with zero raw English leakage in Persian mode.
+4. **PROFILE & Sovereign Vault (`:feature:settings`)**: Added persistent observer identity & focus-lab editor (`updateProfileIdentity`), continuous typography scale & acoustic/haptic `CustomSlider` mixers, reduced-motion tier selector, `AES-256-GCM` vault inspector, and `CustomDialog` purge confirmation.
+5. **VISION, TYPE, READ & BRAIN Laboratories + Standardized Battery**: Upgraded all 4 studio overviews and briefing decks to `LaboratoryProtocolDeck` and `LaboratoryBriefingDeck` while preserving 100% of all **31 verified protocols**, ORP RSVP, Anti-Skimming Guardrail, Persian ZWNJ normalization, and distinct cognitive arenas.
+
+### Verification & Documentation
+1. Expanded `:core:designsystem` unit tests (`DesignSystemMathTest`) to verify WCAG AAA contrast (`> 12:1`), 4-lab pigment distinctness, and bilingual Persian/English formatting across all 31 protocols.
+2. Rewrote `/docs` technical specifications in **ASD-STE100 Simplified Technical English**.

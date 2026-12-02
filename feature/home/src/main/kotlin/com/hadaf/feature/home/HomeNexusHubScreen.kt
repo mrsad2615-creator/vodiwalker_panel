@@ -1,49 +1,33 @@
 package com.hadaf.feature.home
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -52,13 +36,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.hadaf.core.database.repository.HadafRepository
+import com.hadaf.core.designsystem.components.AdaptiveBottomSheet
+import com.hadaf.core.designsystem.components.AdaptiveGlassSurface
+import com.hadaf.core.designsystem.components.AnimatedStatusIndicator
+import com.hadaf.core.designsystem.components.DynamicLightingSurface
+import com.hadaf.core.designsystem.components.EmptyStateIllustration
+import com.hadaf.core.designsystem.components.FourDomainRadarChart
+import com.hadaf.core.designsystem.components.HadafBrandSymbol
 import com.hadaf.core.designsystem.components.HonestTransferExpectationBanner
-import com.hadaf.core.designsystem.components.NexusActionButton
+import com.hadaf.core.designsystem.components.MotionProgressIndicator
 import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusShadowedIconMedallion
-import com.hadaf.core.designsystem.components.NexusSpecularCard
+import com.hadaf.core.designsystem.components.PrecisionButton
+import com.hadaf.core.designsystem.components.ScientificMetricDisplay
+import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.NexusFormat
-import com.hadaf.core.designsystem.theme.NexusMotion
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.model.AppLanguage
@@ -82,15 +74,29 @@ data class DailyProtocolSlotUi(
 )
 
 @Immutable
+data class RecentSessionDigestUi(
+    val sessionId: String,
+    val exerciseId: ExerciseId,
+    val laboratoryId: LaboratoryId,
+    val accuracy: Double,
+    val primaryScore: Double,
+    val medianRtMs: Double
+)
+
+@Immutable
 data class HomeNexusUiState(
     val observerName: String = "",
+    val primaryFocusLab: LaboratoryId = LaboratoryId.VISION,
     val baselineCompleted: Boolean = false,
     val totalVerifiedSessions: Int = 0,
     val activeDayStreak: Int = 0,
     val averageAccuracyRatio: Double = 0.0,
-    val overallMasteryNormalized: Float = 0.35f,
+    val overallReadinessScore: Double = 0.0,
     val labSessionCounts: Map<LaboratoryId, Int> = emptyMap(),
-    val dailyProtocolSlots: List<DailyProtocolSlotUi> = emptyList()
+    val labMeanScores: Map<LaboratoryId, Double> = emptyMap(),
+    val dailyProtocolSlots: List<DailyProtocolSlotUi> = emptyList(),
+    val recentSessions: List<RecentSessionDigestUi> = emptyList(),
+    val unlockedMilestonesCount: Int = 0
 )
 
 sealed interface HomeNexusIntent {
@@ -107,17 +113,28 @@ class HomeNexusViewModel @Inject constructor(
     val uiState: StateFlow<HomeNexusUiState> = combine(
         repository.observePrimaryProfile(),
         repository.observeAllCompletedSessions(),
-        repository.observeActiveTrainingPlan()
-    ) { profile, sessions, planRelation ->
+        repository.observeActiveTrainingPlan(),
+        repository.observeMilestones()
+    ) { profile, sessions, planRelation, milestones ->
         val dayBuckets = sessions
             .map { it.session.completedAtEpochMs / 86_400_000L }
             .distinct()
             .sortedDescending()
         val streak = computeConsecutiveDays(dayBuckets)
+
         val labCounts = LaboratoryId.entries.associateWith { lab ->
             sessions.count { it.session.laboratoryId == lab }
         }
+        val labMeans = LaboratoryId.entries.associateWith { lab ->
+            val scores = sessions
+                .filter { it.session.laboratoryId == lab }
+                .mapNotNull { it.metric?.primaryScore }
+            if (scores.isEmpty()) 0.0 else scores.average().coerceIn(0.0, 100.0)
+        }
         val avgAcc = sessions.mapNotNull { it.metric?.accuracy }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
+        val measuredLabs = labMeans.values.filter { it > 0.0 }
+        val overallScore = if (measuredLabs.isEmpty()) 0.0 else measuredLabs.average()
+
         val slots = planRelation?.items.orEmpty().take(4).mapNotNull { item ->
             val ex = ExerciseId.fromId(item.exerciseId) ?: return@mapNotNull null
             DailyProtocolSlotUi(
@@ -127,15 +144,32 @@ class HomeNexusViewModel @Inject constructor(
                 completed = item.completedThisCycle
             )
         }
+
+        val recent = sessions.take(5).mapNotNull { rel ->
+            val ex = ExerciseId.fromId(rel.session.exerciseId) ?: return@mapNotNull null
+            RecentSessionDigestUi(
+                sessionId = rel.session.sessionId,
+                exerciseId = ex,
+                laboratoryId = rel.session.laboratoryId,
+                accuracy = rel.metric?.accuracy ?: 0.0,
+                primaryScore = rel.metric?.primaryScore ?: 0.0,
+                medianRtMs = rel.metric?.medianRtMs ?: 0.0
+            )
+        }
+
         HomeNexusUiState(
             observerName = profile?.displayName.orEmpty(),
+            primaryFocusLab = profile?.primaryFocusLab ?: LaboratoryId.VISION,
             baselineCompleted = profile?.baselineCompleted == true,
             totalVerifiedSessions = sessions.size,
             activeDayStreak = streak,
             averageAccuracyRatio = avgAcc,
-            overallMasteryNormalized = if (sessions.isEmpty()) 0.42f else avgAcc.toFloat().coerceIn(0.24f, 1.0f),
+            overallReadinessScore = overallScore,
             labSessionCounts = labCounts,
-            dailyProtocolSlots = slots
+            labMeanScores = labMeans,
+            dailyProtocolSlots = slots,
+            recentSessions = recent,
+            unlockedMilestonesCount = milestones.count { it.unlockedAtEpochMs != null }
         )
     }.stateIn(
         scope = viewModelScope,
@@ -174,6 +208,25 @@ class HomeNexusViewModel @Inject constructor(
     }
 }
 
+private fun studioCapabilitiesSummary(lab: LaboratoryId): BilingualText = when (lab) {
+    LaboratoryId.VISION -> BilingualText(
+        "۷ پروتکل: جستجوی دیداری، تعقیب چندهدف، تفکیک گابور، دید پیرامونی و حافظه فضایی",
+        "7 Protocols: Visual Search, MOT, Gabor Tilt, UFOV Peripheral & Corsi Span"
+    )
+    LaboratoryId.TYPE -> BilingualText(
+        "۹ پروتکل: تایپ دقیق، اسپرینت، دیگراف‌های کند، ریتم مترونومیک، تایپ کور و نیم‌فاصله",
+        "9 Protocols: Precision, Sprint, Weak Digraphs, Metronome, Blind & ZWNJ Mastery"
+    )
+    LaboratoryId.READ -> BilingualText(
+        "۷ پروتکل: هدایت چشمی، RSVP کانونی، درک عمیق، یادآوری کلیدواژه و گاردریل ضدسرخوانی",
+        "7 Protocols: Guided Spotlight, ORP RSVP, Deep Inference & Anti-Skimming Guardrail"
+    )
+    LaboratoryId.BRAIN -> BilingualText(
+        "۸ پروتکل: ان‌بک دوگانه، مهار تداخل (استروپ/فلنکر/گو-نوگو)، سوئیچ قاعده، قیاس و حساب ذهنی",
+        "8 Protocols: Dual N-Back, Inhibitory Control, Rule Switch, Syllogism & Arithmetic"
+    )
+}
+
 @Composable
 fun HomeNexusHubScreen(
     onOpenLaboratory: (LaboratoryId) -> Unit,
@@ -185,444 +238,354 @@ fun HomeNexusHubScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val scroll = rememberScrollState()
-    val isScrolled by remember { derivedStateOf { scroll.value > 24 } }
+    var inspectedLab by remember { mutableStateOf<LaboratoryId?>(null) }
 
-    var selectedDurationMin by rememberSaveable { mutableIntStateOf(10) }
-    var selectedModeIdx by rememberSaveable { mutableIntStateOf(1) }
-    var explorerFilterCode by rememberSaveable { mutableStateOf("ALL") }
+    val recommendedNextSlot = state.dailyProtocolSlots.firstOrNull { !it.completed }
+        ?: state.dailyProtocolSlots.firstOrNull()
+    val recommendedLab = recommendedNextSlot?.exerciseId?.laboratory ?: state.primaryFocusLab
 
-    val nextSlotLab = state.dailyProtocolSlots.firstOrNull { !it.completed }?.exerciseId?.laboratory
-        ?: LaboratoryId.VISION
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(colors.canvasPrimary)
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Scroll-reactive Sticky Header with Soft Multi-Layered Shadow
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isScrolled) {
-                        Modifier.shadow(
-                            elevation = 6.dp,
-                            ambientColor = Color(0xFF231E1A).copy(alpha = 0.14f),
-                            spotColor = Color(0xFF231E1A).copy(alpha = 0.20f)
-                        )
-                    } else Modifier
-                )
-                .background(if (isScrolled) colors.surfaceElevated else colors.canvasPrimary)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                NexusShadowedIconMedallion(
-                    glyph = NexusGlyph.NEXUS_HUB,
-                    accentColor = colors.kineticAccent,
-                    boxSize = 44.dp,
-                    iconSize = 22.dp,
-                    cornerRadius = 14.dp
-                )
-                Column {
-                    Text(
-                        text = BilingualText("هدف", "HADAF").resolve(lang),
-                        style = NexusTheme.typography.editorialDisplay,
-                        color = colors.inkPrimary
-                    )
-                    val greetingName = state.observerName.takeIf {
-                        it.isNotBlank() && !it.startsWith("Observer")
-                    }
-                    Text(
-                        text = if (greetingName != null) {
-                            BilingualText("خوش آمدی، $greetingName", "Welcome, $greetingName").resolve(lang)
-                        } else {
-                            BilingualText("آتلیه آرام تمرین ذهن، تندخوانی و تایپ", "Calm Studio for Vision, Reading & Focus").resolve(lang)
-                        },
-                        style = NexusTheme.typography.captionLabel,
-                        color = colors.inkSecondary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                CompactPillToggle(
-                    text = if (colors.isDark) {
-                        BilingualText("کتان روشن", "Linen").resolve(lang)
-                    } else {
-                        BilingualText("شب مخملی", "Velvet").resolve(lang)
-                    },
-                    onClick = { viewModel.dispatch(HomeNexusIntent.ToggleTheme, lang, colors.isDark) }
-                )
-                CompactPillToggle(
-                    text = if (lang == AppLanguage.FA) "EN" else "فارسی",
-                    onClick = { viewModel.dispatch(HomeNexusIntent.ToggleLanguage, lang, colors.isDark) }
-                )
-            }
-        }
-
-        // Smooth Momentum-Scrollable Sanctuary Content
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scroll)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            // 1. Multi-Layered Daily Sanctuary Card (Zero Spinning Core — Calm 4-Ring Harmony Crest + Session Customizer)
-            NexusSpecularCard(
-                modifier = Modifier.fillMaxWidth(),
-                accentBorderOverride = colors.kineticAccent
-            ) {
+        // 1. FLOATING GLASS COMMAND HEADER
+        item(key = "command_header") {
+            AdaptiveGlassSurface(accentTint = colors.prestigeGold, cornerRadius = 24.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1.35f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = BilingualText("برنامه آرام و هدفمند امروز", "Today's Mindful Practice").resolve(lang),
-                            style = NexusTheme.typography.titleLarge,
-                            color = colors.inkPrimary
-                        )
-                        Text(
-                            text = BilingualText(
-                                "زمان و ریتم دلخواهت را انتخاب کن؛ موتور تطبیقی سطح هر تمرین را متناسب با دقت تو تنظیم می‌کند.",
-                                "Pick your preferred pace and duration; adaptive psychometrics tailors every step."
-                            ).resolve(lang),
-                            style = NexusTheme.typography.bodyPrimary,
-                            color = colors.inkSecondary
-                        )
-                    }
-
-                    HarmonyRingsEmblem(
-                        visionAccent = colors.accentForLab(LaboratoryId.VISION),
-                        typeAccent = colors.accentForLab(LaboratoryId.TYPE),
-                        readAccent = colors.accentForLab(LaboratoryId.READ),
-                        brainAccent = colors.accentForLab(LaboratoryId.BRAIN),
-                        progress = state.overallMasteryNormalized
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                // Interactive Session Duration & Mode Customizer
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceRecessed)
-                        .padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Text(
-                            text = BilingualText("مدت جلسه تمرین", "Session Duration").resolve(lang),
-                            style = NexusTheme.typography.captionLabel,
-                            color = colors.inkSecondary
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf(5, 10, 15).forEach { mins ->
-                                val active = selectedDurationMin == mins
-                                SelectableChip(
-                                    label = if (lang == AppLanguage.FA) "${NexusFormat.int(mins, lang)} دقیقه" else "${mins}m",
-                                    selected = active,
-                                    accentColor = colors.kineticAccent,
-                                    onClick = { selectedDurationMin = mins }
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = BilingualText("ریتم پیشروی", "Training Pace").resolve(lang),
-                            style = NexusTheme.typography.captionLabel,
-                            color = colors.inkSecondary
-                        )
-                        val modes = listOf(
-                            BilingualText("ملایم", "Gentle"),
-                            BilingualText("تطبیقی", "Adaptive"),
-                            BilingualText("متمرکز", "Deep")
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            modes.forEachIndexed { idx, label ->
-                                SelectableChip(
-                                    label = label.resolve(lang),
-                                    selected = selectedModeIdx == idx,
-                                    accentColor = colors.luminousHighlight,
-                                    onClick = { selectedModeIdx = idx }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.surfaceRecessed)
-                        .padding(vertical = 10.dp, horizontal = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly
-                ) {
-                    TelemetryPill(
-                        label = BilingualText("نوبت‌های کامل", "Sessions").resolve(lang),
-                        value = NexusFormat.int(state.totalVerifiedSessions, lang)
-                    )
-                    TelemetryPill(
-                        label = BilingualText("پیوستگی", "Streak").resolve(lang),
-                        value = if (lang == AppLanguage.FA) {
-                            "${NexusFormat.int(state.activeDayStreak, lang)} روز"
-                        } else {
-                            "${state.activeDayStreak}d"
-                        }
-                    )
-                    TelemetryPill(
-                        label = BilingualText("میانگین دقت", "Accuracy").resolve(lang),
-                        value = if (state.totalVerifiedSessions == 0) "—" else NexusFormat.percent(state.averageAccuracyRatio, lang)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    NexusActionButton(
-                        text = BilingualText("شروع جلسه امروز", "Begin Session").resolve(lang),
-                        accentColor = colors.kineticAccent,
-                        modifier = Modifier.weight(1.35f),
-                        onClick = { onOpenLaboratory(nextSlotLab) }
-                    )
-                    NexusActionButton(
-                        text = BilingualText("تعیین سطح", "Baseline").resolve(lang),
-                        outlined = true,
-                        accentColor = colors.prestigeGold,
-                        modifier = Modifier.weight(0.85f),
-                        onClick = onOpenAssessment
-                    )
-                }
-            }
-
-            // 2. Four Multi-Layered Studios Grid with Custom Shadowed Medallion Icons
-            Text(
-                text = BilingualText("بخش‌های چهارگانه مهارت", "Four Skill Studios").resolve(lang),
-                style = NexusTheme.typography.titleLarge,
-                color = colors.inkPrimary
-            )
-
-            LaboratoryId.entries.chunked(2).forEach { pair ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    pair.forEach { lab ->
-                        val glyph = when (lab) {
-                            LaboratoryId.VISION -> NexusGlyph.VISION
-                            LaboratoryId.TYPE -> NexusGlyph.TYPE
-                            LaboratoryId.READ -> NexusGlyph.READ
-                            LaboratoryId.BRAIN -> NexusGlyph.BRAIN
-                        }
-                        val labAccent = colors.accentForLab(lab)
-                        val totalInLab = ExerciseId.byLaboratory(lab).size
-                        val doneCount = state.labSessionCounts[lab] ?: 0
-                        val progressFill by animateFloatAsState(
-                            targetValue = ((doneCount % 10) / 10f).coerceAtLeast(0.22f),
-                            animationSpec = NexusMotion.criticallyDampedSpring(),
-                            label = "labProgress"
-                        )
-
-                        NexusSpecularCard(
-                            modifier = Modifier.weight(1f),
-                            accentBorderOverride = labAccent,
-                            onClick = { onOpenLaboratory(lab) }
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                NexusShadowedIconMedallion(
-                                    glyph = glyph,
-                                    accentColor = labAccent,
-                                    boxSize = 46.dp,
-                                    iconSize = 23.dp,
-                                    cornerRadius = 15.dp
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(labAccent.copy(alpha = 0.14f))
-                                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                                ) {
-                                    Text(
-                                        text = if (lang == AppLanguage.FA) {
-                                            "${NexusFormat.int(totalInLab, lang)} تمرین"
-                                        } else {
-                                            "$totalInLab drills"
-                                        },
-                                        style = NexusTheme.typography.captionLabel,
-                                        color = labAccent
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.height(12.dp))
+                        HadafBrandSymbol(size = 46.dp, accentColor = colors.prestigeGold)
+                        Column {
                             Text(
-                                text = lab.title.resolve(lang),
-                                style = NexusTheme.typography.titleMedium,
+                                text = if (state.observerName.isNotBlank()) {
+                                    BilingualText(
+                                        "درود، ${state.observerName}",
+                                        "Welcome back, ${state.observerName}"
+                                    ).resolve(lang)
+                                } else {
+                                    BilingualText("مرکز فرماندهی هدف", "HADAF Command Center").resolve(lang)
+                                },
+                                style = NexusTheme.typography.titleLarge,
                                 color = colors.inkPrimary,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = lab.subtitle.resolve(lang),
+                                text = BilingualText(
+                                    "۳۱ پروتکل علمی کالیبره‌شده • ۱۰۰٪ آفلاین",
+                                    "31 Verified Psychometric Protocols • 100% Air-Gapped"
+                                ).resolve(lang),
                                 style = NexusTheme.typography.captionLabel,
-                                color = colors.inkSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis
+                                color = colors.inkSecondary
                             )
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(5.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.surfaceRecessed)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .fillMaxWidth(progressFill)
-                                        .height(5.dp)
-                                        .clip(CircleShape)
-                                        .background(labAccent)
-                                )
-                            }
                         }
                     }
-                }
-            }
 
-            // 3. Interactive 31-Exercise Filter & Quick Selector
-            NexusSpecularCard(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = BilingualText("انتخاب مستقیم از ۳۱ تمرین تخصصی", "Explore All 31 Specialized Exercises").resolve(lang),
-                    style = NexusTheme.typography.titleMedium,
-                    color = colors.inkPrimary
-                )
-                Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        // One-Tap Obsidian / Ivory Theme Switch
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceRecessed)
+                                .border(1.dp, colors.prestigeGold.copy(alpha = 0.45f), CircleShape)
+                                .clickable(role = Role.Button) {
+                                    viewModel.dispatch(HomeNexusIntent.ToggleTheme, lang, colors.isDark)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (colors.isDark) {
+                                    BilingualText("عاج", "Ivory").resolve(lang)
+                                } else {
+                                    BilingualText("شب", "Obsidian").resolve(lang)
+                                },
+                                style = NexusTheme.typography.captionLabel,
+                                color = colors.prestigeGold
+                            )
+                        }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    val filters = listOf(
-                        "ALL" to BilingualText("همه (۳۱)", "All (31)"),
-                        "VISION" to BilingualText("بینایی (۷)", "Vision (7)"),
-                        "TYPE" to BilingualText("تایپ (۹)", "Typing (9)"),
-                        "READ" to BilingualText("تندخوانی (۷)", "Reading (7)"),
-                        "BRAIN" to BilingualText("تمرکز (۸)", "Brain (8)")
-                    )
-                    filters.forEach { (code, title) ->
-                        SelectableChip(
-                            label = title.resolve(lang),
-                            selected = explorerFilterCode == code,
-                            accentColor = colors.kineticAccent,
-                            onClick = { explorerFilterCode = code }
-                        )
+                        // One-Tap FA / EN Language Switch
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 44.dp, minHeight = 40.dp)
+                                .clip(CircleShape)
+                                .background(colors.surfaceRecessed)
+                                .border(1.dp, colors.metallicBorder, CircleShape)
+                                .clickable(role = Role.Button) {
+                                    viewModel.dispatch(HomeNexusIntent.ToggleLanguage, lang, colors.isDark)
+                                }
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (lang == AppLanguage.FA) "EN" else "فا",
+                                style = NexusTheme.typography.captionLabel,
+                                color = colors.inkPrimary
+                            )
+                        }
                     }
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AnimatedStatusIndicator(
+                        label = BilingualText("قرنطینه آفلاین فعال • ۰ مجوز شبکه", "Air-Gap Verified • 0 Net Perms").resolve(lang),
+                        statusColor = colors.verifiedMint
+                    )
+                    Text(
+                        text = if (state.baselineCompleted) {
+                            BilingualText("خط پایه کالیبره شد ✦", "Baseline Calibrated ✦").resolve(lang)
+                        } else {
+                            BilingualText("خط پایه ثبت نشده", "Baseline Pending").resolve(lang)
+                        },
+                        style = NexusTheme.typography.captionLabel,
+                        color = if (state.baselineCompleted) colors.prestigeGold else colors.inkMuted
+                    )
+                }
+            }
+        }
 
-                AnimatedContent(
-                    targetState = explorerFilterCode,
-                    transitionSpec = { fadeIn() togetherWith fadeOut() },
-                    label = "catalogFilterAnim"
-                ) { filterCode ->
-                    val filteredProtocols = remember(filterCode) {
-                        HadafScientificCatalog.exerciseProtocols.filter {
-                            filterCode == "ALL" || it.exerciseId.laboratory.code == filterCode
-                        }.take(6)
+        // 2. ASYMMETRIC HERO TELEMETRY & RECOMMENDED NEXT PROTOCOL MODULE
+        item(key = "hero_readiness_bento") {
+            SpatialPanel(elevated = true, accentRim = colors.prestigeGold, cornerRadius = 24.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = BilingualText("آمادگی شناختی و تله‌متری واقعی", "Live Cognitive Readiness").resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.prestigeGold
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = if (state.totalVerifiedSessions > 0) {
+                                BilingualText(
+                                    "شاخص ترکیبی: ${NexusFormat.decimal(state.overallReadinessScore, 1, lang)} از ۱۰۰",
+                                    "Composite Readiness: ${NexusFormat.decimal(state.overallReadinessScore, 1, lang)} / 100"
+                                ).resolve(lang)
+                            } else {
+                                BilingualText(
+                                    "آماده اولین کالیبراسیون شما",
+                                    "Ready for Initial Calibration"
+                                ).resolve(lang)
+                            },
+                            style = NexusTheme.typography.editorialDisplay,
+                            color = colors.inkPrimary
+                        )
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        filteredProtocols.forEach { spec ->
-                            val lab = spec.exerciseId.laboratory
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // 3-Column Tabular Scientific Metrics (100% Real Stored Data)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ScientificMetricDisplay(
+                        label = BilingualText("جلسات ثبت‌شده", "Sessions").resolve(lang),
+                        value = NexusFormat.int(state.totalVerifiedSessions, lang),
+                        accentColor = colors.prestigeGold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ScientificMetricDisplay(
+                        label = BilingualText("پیوستگی", "Streak").resolve(lang),
+                        value = NexusFormat.int(state.activeDayStreak, lang),
+                        unit = BilingualText("روز", "d").resolve(lang),
+                        accentColor = colors.luminousHighlight,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ScientificMetricDisplay(
+                        label = BilingualText("میانگین دقت", "Accuracy").resolve(lang),
+                        value = if (state.totalVerifiedSessions > 0) {
+                            NexusFormat.percent(state.averageAccuracyRatio, lang)
+                        } else {
+                            "—"
+                        },
+                        accentColor = colors.kineticAccent,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Next Recommended Action Split CTA
+                val recAccent = colors.accentForLab(recommendedLab)
+                val recProtocolName = recommendedNextSlot?.let {
+                    HadafScientificCatalog.protocolFor(it.exerciseId).name.resolve(lang)
+                } ?: recommendedLab.title.resolve(lang)
+
+                DynamicLightingSurface(
+                    isIlluminated = true,
+                    lightColor = recAccent,
+                    cornerRadius = 18.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { onOpenLaboratory(recommendedLab) }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = BilingualText("پروتکل پیشنهادی بعدی", "Recommended Next Session").resolve(lang),
+                                style = NexusTheme.typography.captionLabel,
+                                color = recAccent
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = recProtocolName,
+                                style = NexusTheme.typography.titleMedium,
+                                color = colors.inkPrimary
+                            )
+                        }
+                        PrecisionButton(
+                            text = BilingualText("اجرا ◀", "Launch ▶").resolve(lang),
+                            accentColor = recAccent,
+                            onClick = { onOpenLaboratory(recommendedLab) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // 3. FOUR DISTINCT LABORATORY MODULES (ASYMMETRIC 2x2 BENTO + INSPECT BRIEF)
+        item(key = "laboratories_header") {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = BilingualText("چهار آزمایشگاه تخصصی", "Specialized Cognitive Laboratories").resolve(lang),
+                    style = NexusTheme.typography.titleLarge,
+                    color = colors.inkPrimary
+                )
+                Text(
+                    text = BilingualText("۷ + ۹ + ۷ + ۸ پروتکل", "7 + 9 + 7 + 8 Protocols").resolve(lang),
+                    style = NexusTheme.typography.metricTabularSmall,
+                    color = colors.prestigeGold
+                )
+            }
+        }
+
+        item(key = "laboratories_bento_grid") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LaboratoryId.entries.chunked(2).forEach { pair ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        pair.forEach { lab ->
                             val labAccent = colors.accentForLab(lab)
+                            val count = state.labSessionCounts[lab] ?: 0
+                            val meanScore = state.labMeanScores[lab] ?: 0.0
+                            val protocolCount = ExerciseId.byLaboratory(lab).size
                             val glyph = when (lab) {
                                 LaboratoryId.VISION -> NexusGlyph.VISION
                                 LaboratoryId.TYPE -> NexusGlyph.TYPE
                                 LaboratoryId.READ -> NexusGlyph.READ
                                 LaboratoryId.BRAIN -> NexusGlyph.BRAIN
                             }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(16.dp))
-                                    .background(colors.surfaceRecessed)
-                                    .clickable { onOpenLaboratory(lab) }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+
+                            SpatialPanel(
+                                elevated = true,
+                                cornerRadius = 22.dp,
+                                accentRim = labAccent,
+                                modifier = Modifier.weight(1f),
+                                onClick = { onOpenLaboratory(lab) }
                             ) {
-                                NexusShadowedIconMedallion(
-                                    glyph = glyph,
-                                    accentColor = labAccent,
-                                    boxSize = 38.dp,
-                                    iconSize = 19.dp,
-                                    cornerRadius = 12.dp
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = spec.name.resolve(lang),
-                                        style = NexusTheme.typography.titleMedium,
-                                        color = colors.inkPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    NexusShadowedIconMedallion(
+                                        glyph = glyph,
+                                        accentColor = labAccent,
+                                        boxSize = 46.dp,
+                                        iconSize = 23.dp,
+                                        cornerRadius = 15.dp
                                     )
-                                    Text(
-                                        text = spec.tagline.resolve(lang),
-                                        style = NexusTheme.typography.captionLabel,
-                                        color = colors.inkSecondary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(labAccent.copy(alpha = 0.14f))
+                                            .clickable { inspectedLab = lab }
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = BilingualText(
+                                                "${NexusFormat.int(protocolCount, lang)} تمرین",
+                                                "$protocolCount drills"
+                                            ).resolve(lang),
+                                            style = NexusTheme.typography.metricTabularSmall,
+                                            color = labAccent
+                                        )
+                                    }
                                 }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(labAccent.copy(alpha = 0.16f))
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
+
+                                Spacer(modifier = Modifier.height(12.dp))
+                                Text(
+                                    text = lab.title.resolve(lang),
+                                    style = NexusTheme.typography.titleLarge,
+                                    color = colors.inkPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = studioCapabilitiesSummary(lab).resolve(lang),
+                                    style = NexusTheme.typography.captionLabel,
+                                    color = colors.inkSecondary,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.height(12.dp))
+                                MotionProgressIndicator(
+                                    progress = if (count > 0) (meanScore / 100.0).toFloat() else 0f,
+                                    accentColor = labAccent,
+                                    height = 6.dp
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Text(
-                                        text = BilingualText("ورود", "Open").resolve(lang),
-                                        style = NexusTheme.typography.captionLabel,
-                                        color = labAccent
+                                        text = if (count > 0) {
+                                            "${NexusFormat.int(count, lang)} " + BilingualText("جلسه", "sessions").resolve(lang)
+                                        } else {
+                                            BilingualText("شروع نشده", "New").resolve(lang)
+                                        },
+                                        style = NexusTheme.typography.metricTabularSmall,
+                                        color = if (count > 0) labAccent else colors.inkMuted
+                                    )
+                                    Text(
+                                        text = if (count > 0) NexusFormat.decimal(meanScore, 0, lang) else "—",
+                                        style = NexusTheme.typography.metricTabularSmall,
+                                        color = colors.inkPrimary
                                     )
                                 }
                             }
@@ -630,223 +593,225 @@ fun HomeNexusHubScreen(
                     }
                 }
             }
+        }
 
-            // 4. Daily Suggested Plan Checklist
-            if (state.dailyProtocolSlots.isNotEmpty()) {
-                NexusSpecularCard(modifier = Modifier.fillMaxWidth()) {
+        // 4. STANDARDIZED BATTERY & QUEST DAILY PLANNER MODULE
+        item(key = "assessment_and_daily_plan") {
+            SpatialPanel(elevated = false, cornerRadius = 22.dp, accentRim = colors.prestigeGold) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = BilingualText("باتری سنجش استاندارد چهارگانه", "Standardized 4-Domain Battery").resolve(lang),
+                            style = NexusTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
+                        Text(
+                            text = BilingualText(
+                                "بذر تصادفی قرنطینه‌شده برای سنجش خط پایه و بازآزمون مستقل",
+                                "Quarantined deterministic seed for baseline & test-retest verification"
+                            ).resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.inkSecondary
+                        )
+                    }
+                    PrecisionButton(
+                        text = if (state.baselineCompleted) {
+                            BilingualText("بازآزمون", "Retest").resolve(lang)
+                        } else {
+                            BilingualText("ثبت پایه", "Calibrate").resolve(lang)
+                        },
+                        accentColor = colors.prestigeGold,
+                        outlined = state.baselineCompleted,
+                        onClick = onOpenAssessment
+                    )
+                }
+
+                if (state.totalVerifiedSessions > 0) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    FourDomainRadarChart(
+                        scoresZeroToHundred = state.labMeanScores,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            }
+        }
+
+        // 5. DAILY PROTOCOL CHECKLIST + RECENT SESSIONS OR HONEST EMPTY STATE
+        if (state.dailyProtocolSlots.isNotEmpty()) {
+            item(key = "daily_protocol_slots") {
+                SpatialPanel(elevated = false, cornerRadius = 20.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = BilingualText("گام‌های پیشنهادی امروز", "Today's Scheduled Steps").resolve(lang),
+                            text = BilingualText("برنامه تمرینی امروز شما", "Today's Scheduled Regimen").resolve(lang),
                             style = NexusTheme.typography.titleMedium,
                             color = colors.inkPrimary
                         )
                         Text(
-                            text = BilingualText("برنامه کامل ۷ روزه", "Full 7-Day Plan").resolve(lang),
+                            text = BilingualText("مشاهده مأموریت‌ها ←", "Open Quest & Plan →").resolve(lang),
                             style = NexusTheme.typography.captionLabel,
-                            color = colors.kineticAccent,
+                            color = colors.prestigeGold,
                             modifier = Modifier.clickable { onOpenLibrary() }
                         )
                     }
                     Spacer(modifier = Modifier.height(10.dp))
-                    state.dailyProtocolSlots.forEach { slot ->
-                        val protocol = HadafScientificCatalog.protocolFor(slot.exerciseId)
-                        val labAccent = colors.accentForLab(slot.exerciseId.laboratory)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 5.dp)
-                                .clip(RoundedCornerShape(15.dp))
-                                .background(colors.surfaceRecessed)
-                                .clickable { onOpenLaboratory(slot.exerciseId.laboratory) }
-                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = protocol.name.resolve(lang),
-                                    style = NexusTheme.typography.titleMedium,
-                                    color = colors.inkPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = if (lang == AppLanguage.FA) {
-                                        "${slot.exerciseId.laboratory.title.resolve(lang)} • ${NexusFormat.int(slot.targetMinutes, lang)} دقیقه"
-                                    } else {
-                                        "${slot.exerciseId.laboratory.title.resolve(lang)} • ${slot.targetMinutes} min"
-                                    },
-                                    style = NexusTheme.typography.captionLabel,
-                                    color = colors.inkSecondary
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.dailyProtocolSlots.forEach { slot ->
+                            val spec = HadafScientificCatalog.protocolFor(slot.exerciseId)
+                            val slotAccent = colors.accentForLab(slot.exerciseId.laboratory)
+                            Row(
                                 modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (slot.completed) colors.verifiedMint.copy(alpha = 0.18f) else labAccent)
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.surfaceRecessed)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (slot.completed) colors.verifiedMint else slotAccent.copy(alpha = 0.35f),
+                                        shape = RoundedCornerShape(14.dp)
+                                    )
                                     .clickable {
                                         viewModel.dispatch(
                                             HomeNexusIntent.TogglePlanItem(slot.itemId, !slot.completed),
                                             lang,
                                             colors.isDark
                                         )
-                                        if (!slot.completed) {
-                                            onOpenLaboratory(slot.exerciseId.laboratory)
-                                        }
                                     }
-                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = spec.name.resolve(lang),
+                                        style = NexusTheme.typography.titleMedium,
+                                        color = colors.inkPrimary
+                                    )
+                                    Text(
+                                        text = "${slot.exerciseId.laboratory.title.resolve(lang)} • " +
+                                            BilingualText("${NexusFormat.int(slot.targetMinutes, lang)} دقیقه", "${slot.targetMinutes} min").resolve(lang),
+                                        style = NexusTheme.typography.captionLabel,
+                                        color = colors.inkSecondary
+                                    )
+                                }
+                                PrecisionButton(
                                     text = if (slot.completed) {
-                                        BilingualText("تکمیل شد", "Completed").resolve(lang)
+                                        BilingualText("انجام شد ✓", "Done ✓").resolve(lang)
                                     } else {
-                                        BilingualText("اجرا", "Start").resolve(lang)
+                                        BilingualText("ورود", "Start").resolve(lang)
                                     },
-                                    style = NexusTheme.typography.captionLabel,
-                                    color = if (slot.completed) colors.verifiedMint else Color(0xFFFFFCF7)
+                                    accentColor = if (slot.completed) colors.verifiedMint else slotAccent,
+                                    outlined = slot.completed,
+                                    onClick = { onOpenLaboratory(slot.exerciseId.laboratory) }
                                 )
                             }
                         }
                     }
                 }
             }
-
-            HonestTransferExpectationBanner()
-            Spacer(modifier = Modifier.height(88.dp))
         }
-    }
-}
 
-/**
- * Calm, non-spinning 4-Ring Organic Harmony Medallion replacing the removed wireframe 3D core.
- */
-@Composable
-private fun HarmonyRingsEmblem(
-    visionAccent: Color,
-    typeAccent: Color,
-    readAccent: Color,
-    brainAccent: Color,
-    progress: Float
-) {
-    val colors = NexusTheme.colors
-    val shape = RoundedCornerShape(24.dp)
-    Box(
-        modifier = Modifier
-            .size(92.dp)
-            .shadow(
-                elevation = 6.dp,
-                shape = shape,
-                ambientColor = visionAccent.copy(alpha = 0.25f),
-                spotColor = visionAccent.copy(alpha = 0.32f)
-            )
-            .clip(shape)
-            .background(colors.surfaceRecessed)
-            .border(1.dp, visionAccent.copy(alpha = 0.24f), shape),
-        contentAlignment = Alignment.Center
-    ) {
-        Canvas(modifier = Modifier.size(72.dp)) {
-            val strokeW = 5.dp.toPx()
-            val rings = listOf(visionAccent, typeAccent, readAccent, brainAccent)
-            rings.forEachIndexed { idx, col ->
-                val inset = idx * (strokeW + 2.5.dp.toPx())
-                val d = size.minDimension - inset * 2f
-                if (d > 8f) {
-                    drawArc(
-                        color = col.copy(alpha = 0.18f),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = Size(d, d),
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
+        // 6. RECENT VERIFIED SESSIONS OR HONEST ZERO-DATA ILLUSTRATION
+        item(key = "recent_or_empty") {
+            if (state.recentSessions.isEmpty()) {
+                EmptyStateIllustration(
+                    title = BilingualText(
+                        "هنوز جلسه تمرینی ثبت نشده است",
+                        "Zero Recorded Sessions Yet"
+                    ).resolve(lang),
+                    description = BilingualText(
+                        "تمامی شاخص‌های هدف از داده‌های واقعی شما محاسبه می‌شوند. با اجرای اولین تمرین یا باتری استاندارد، نمودارهای تحلیلی فعال می‌شوند.",
+                        "HADAF never displays synthetic metrics. Complete your first protocol or baseline battery to populate live telemetry."
+                    ).resolve(lang),
+                    accentColor = colors.prestigeGold,
+                    actionLabel = BilingualText("شروع سنجش استاندارد", "Run Baseline Battery").resolve(lang),
+                    onAction = onOpenAssessment
+                )
+            } else {
+                SpatialPanel(elevated = false, cornerRadius = 20.dp) {
+                    Text(
+                        text = BilingualText("آخرین جلسات تأییدشده", "Latest Verified Telemetry").resolve(lang),
+                        style = NexusTheme.typography.titleMedium,
+                        color = colors.inkPrimary
                     )
-                    drawArc(
-                        color = col,
-                        startAngle = -90f,
-                        sweepAngle = (260f * progress.coerceIn(0.25f, 1f)) - idx * 18f,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = Size(d, d),
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        state.recentSessions.forEach { rec ->
+                            val accent = colors.accentForLab(rec.laboratoryId)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(colors.surfaceRecessed)
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = HadafScientificCatalog.protocolFor(rec.exerciseId).name.resolve(lang),
+                                        style = NexusTheme.typography.titleMedium,
+                                        color = colors.inkPrimary
+                                    )
+                                    Text(
+                                        text = rec.laboratoryId.title.resolve(lang),
+                                        style = NexusTheme.typography.captionLabel,
+                                        color = accent
+                                    )
+                                }
+                                Text(
+                                    text = "${NexusFormat.percent(rec.accuracy, lang)} • ${NexusFormat.ms(rec.medianRtMs, lang)}",
+                                    style = NexusTheme.typography.metricTabularSmall,
+                                    color = accent
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
-    }
-}
 
-@Composable
-private fun SelectableChip(
-    label: String,
-    selected: Boolean,
-    accentColor: Color,
-    onClick: () -> Unit
-) {
-    val colors = NexusTheme.colors
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(if (selected) accentColor else colors.surfaceElevated)
-            .border(
-                width = 1.dp,
-                color = if (selected) accentColor else colors.inkMuted.copy(alpha = 0.28f),
-                shape = CircleShape
+        item(key = "scientific_honesty_footer") {
+            HonestTransferExpectationBanner()
+            Spacer(modifier = Modifier.height(84.dp))
+        }
+    }
+
+    AdaptiveBottomSheet(
+        visible = inspectedLab != null,
+        onDismiss = { inspectedLab = null },
+        accentColor = inspectedLab?.let { colors.accentForLab(it) } ?: colors.prestigeGold
+    ) {
+        inspectedLab?.let { lab ->
+            val accent = colors.accentForLab(lab)
+            Text(text = lab.title.resolve(lang), style = NexusTheme.typography.titleLarge, color = accent)
+            Text(text = lab.subtitle.resolve(lang), style = NexusTheme.typography.bodyPrimary, color = colors.inkSecondary)
+            ExerciseId.byLaboratory(lab).forEach { ex ->
+                val spec = HadafScientificCatalog.protocolFor(ex)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(text = "• ${spec.name.resolve(lang)}", style = NexusTheme.typography.captionLabel, color = colors.inkPrimary)
+                    Text(text = spec.primaryMetricLabel.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkMuted)
+                }
+            }
+            PrecisionButton(
+                text = BilingualText("ورود به آزمایشگاه", "Enter Laboratory").resolve(lang),
+                accentColor = accent,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    val target = lab
+                    inspectedLab = null
+                    onOpenLaboratory(target)
+                }
             )
-            .clickable(role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            style = NexusTheme.typography.captionLabel,
-            color = if (selected) Color(0xFFFFFCF7) else colors.inkSecondary
-        )
-    }
-}
-
-@Composable
-private fun CompactPillToggle(
-    text: String,
-    onClick: () -> Unit
-) {
-    val colors = NexusTheme.colors
-    Box(
-        modifier = Modifier
-            .height(38.dp)
-            .shadow(2.dp, CircleShape, ambientColor = Color(0xFF231E1A).copy(alpha = 0.12f))
-            .clip(CircleShape)
-            .background(colors.surfaceElevated)
-            .border(1.dp, colors.inkMuted.copy(alpha = 0.28f), CircleShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            style = NexusTheme.typography.captionLabel,
-            color = colors.inkPrimary
-        )
-    }
-}
-
-@Composable
-private fun TelemetryPill(label: String, value: String) {
-    val colors = NexusTheme.colors
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-            text = value,
-            style = NexusTheme.typography.titleLarge,
-            color = colors.inkPrimary
-        )
-        Text(
-            text = label,
-            style = NexusTheme.typography.captionLabel,
-            color = colors.inkMuted
-        )
+        }
     }
 }

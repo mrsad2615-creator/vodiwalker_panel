@@ -1,41 +1,60 @@
 package com.hadaf.feature.library
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.hadaf.core.database.dao.TrainingPlanWithItemsRelation
-import com.hadaf.core.database.entity.Achievement
-import com.hadaf.core.database.entity.EvidenceRecord
-import com.hadaf.core.database.entity.ScientificReference
+import com.hadaf.core.database.entity.AchievementMilestone
 import com.hadaf.core.database.repository.HadafRepository
+import com.hadaf.core.designsystem.components.AdaptiveBottomSheet
+import com.hadaf.core.designsystem.components.AnimatedAchievement
+import com.hadaf.core.designsystem.components.ContextualControlPanel
+import com.hadaf.core.designsystem.components.CustomSlider
 import com.hadaf.core.designsystem.components.EvidenceBadgeChip
 import com.hadaf.core.designsystem.components.HonestTransferExpectationBanner
-import com.hadaf.core.designsystem.components.NexusActionButton
-import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.theme.NexusPalette
+import com.hadaf.core.designsystem.components.InteractiveTimeline
+import com.hadaf.core.designsystem.components.LaboratoryHeader
+import com.hadaf.core.designsystem.components.MotionProgressIndicator
+import com.hadaf.core.designsystem.components.PrecisionButton
+import com.hadaf.core.designsystem.components.SpatialPanel
+import com.hadaf.core.designsystem.components.TimelineSlotModel
+import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
+import com.hadaf.domain.psychometrics.catalog.ProtocolSpecification
 import com.hadaf.domain.psychometrics.model.BilingualText
+import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
@@ -44,31 +63,40 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
+
+private enum class QuestHubTab {
+    QUEST_MISSIONS,
+    WEEKLY_PLANNER,
+    SCIENTIFIC_CORPUS
+}
 
 @Immutable
 data class LibraryPlannerUiState(
-    val references: List<ScientificReference> = emptyList(),
-    val evidenceRecords: List<EvidenceRecord> = emptyList(),
     val activePlan: TrainingPlanWithItemsRelation? = null,
-    val achievements: List<Achievement> = emptyList()
+    val milestones: List<AchievementMilestone> = emptyList(),
+    val labSessionCounts: Map<LaboratoryId, Int> = emptyMap(),
+    val totalSessions: Int = 0
 )
 
 @HiltViewModel
-class ScientificLibraryViewModel @Inject constructor(
+class LibraryPlannerViewModel @Inject constructor(
     private val repository: HadafRepository
 ) : ViewModel() {
 
     val uiState: StateFlow<LibraryPlannerUiState> = combine(
-        repository.observeScientificReferences(),
-        repository.observeEvidenceRecords(),
         repository.observeActiveTrainingPlan(),
-        repository.observeAchievements()
-    ) { refs, ev, plan, ach ->
+        repository.observeMilestones(),
+        repository.observeAllCompletedSessions()
+    ) { plan, milestones, sessions ->
+        val counts = LaboratoryId.entries.associateWith { lab ->
+            sessions.count { it.session.laboratoryId == lab }
+        }
         LibraryPlannerUiState(
-            references = refs,
-            evidenceRecords = ev,
             activePlan = plan,
-            achievements = ach
+            milestones = milestones,
+            labSessionCounts = counts,
+            totalSessions = sessions.size
         )
     }.stateIn(
         scope = viewModelScope,
@@ -76,226 +104,429 @@ class ScientificLibraryViewModel @Inject constructor(
         initialValue = LibraryPlannerUiState()
     )
 
-    fun buildFocusedPlan(focusLab: LaboratoryId, daysPerWeek: Int) {
+    fun rebuildWeeklyPlan(focusLab: LaboratoryId, daysPerWeek: Int) {
         viewModelScope.launch {
-            repository.saveTrainingPlanWithRestEnforcement(
-                goalFocusLab = focusLab,
-                requestedDaysPerWeek = daysPerWeek,
-                restDayLabel = "FRIDAY"
-            )
-        }
-    }
-
-    fun togglePlanItem(itemId: String, completed: Boolean) {
-        viewModelScope.launch {
-            repository.toggleTrainingPlanItemCompleted(itemId, completed)
+            repository.updateWeeklyPlanFocus(focusLab, daysPerWeek)
         }
     }
 }
 
 @Composable
 fun ScientificLibraryAndPlannerScreen(
-    viewModel: ScientificLibraryViewModel = hiltViewModel()
+    onLaunchProtocolLab: (LaboratoryId) -> Unit = {},
+    viewModel: LibraryPlannerViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    var activeTab by remember { mutableIntStateOf(0) } // 0=Evidence, 1=Planner, 2=Milestones
+    val accent = colors.accentForLab(LaboratoryId.BRAIN)
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+    var activeTab by remember { mutableStateOf(QuestHubTab.QUEST_MISSIONS) }
+    var selectedFocus by remember(state.activePlan) {
+        mutableStateOf(state.activePlan?.plan?.focusLaboratory ?: LaboratoryId.VISION)
+    }
+    var selectedDays by remember(state.activePlan) {
+        mutableIntStateOf(state.activePlan?.plan?.daysPerWeek ?: 5)
+    }
+    var searchQuery by remember { mutableStateOf("") }
+    var corpusDomainFilter by remember { mutableStateOf<LaboratoryId?>(null) }
+    var inspectedProtocol by remember { mutableStateOf<ProtocolSpecification?>(null) }
+
+    val unlockedCount = state.milestones.count { it.unlockedAtEpochMs != null }
+    val totalMilestones = state.milestones.size.coerceAtLeast(1)
+
+    val filteredProtocols = remember(searchQuery, corpusDomainFilter, lang) {
+        HadafScientificCatalog.allProtocols.filter { spec ->
+            val matchesLab = corpusDomainFilter == null || spec.id.laboratory == corpusDomainFilter
+            val q = searchQuery.trim()
+            val matchesQuery = q.isEmpty() ||
+                spec.name.fa.contains(q, ignoreCase = true) ||
+                spec.name.en.contains(q, ignoreCase = true) ||
+                spec.scientificCitation.contains(q, ignoreCase = true) ||
+                spec.measuredConstruct.resolve(lang).contains(q, ignoreCase = true)
+            matchesLab && matchesQuery
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text(
-            text = BilingualText("کتابخانه علمی، برنامه‌ساز و نقاط عطف", "Scientific Library, Protocol Builder & Milestones").resolve(lang),
-            style = NexusTheme.typography.editorialDisplay,
-            color = colors.inkPrimary
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            NexusActionButton(
-                text = BilingualText("شواهد علمی", "Evidence").resolve(lang),
-                outlined = activeTab != 0,
-                accentColor = colors.kineticAccent,
-                modifier = Modifier.weight(1f),
-                onClick = { activeTab = 0 }
-            )
-            NexusActionButton(
-                text = BilingualText("برنامه‌ساز", "Planner").resolve(lang),
-                outlined = activeTab != 1,
+        item(key = "quest_header") {
+            LaboratoryHeader(
+                laboratoryId = null,
+                title = BilingualText("مأموریت، برنامه و کتابخانه علمی", "Quest, Regimen & Monograph Library").resolve(lang),
+                subtitle = BilingualText(
+                    "مسیرهای تسلط شناختی، تقویم تمرینی هوشمند و مستندات ۳۱ پروتکل",
+                    "Mastery progression quests, adaptive weekly calendar & 31 peer-reviewed monographs"
+                ).resolve(lang),
                 accentColor = colors.prestigeGold,
-                modifier = Modifier.weight(1f),
-                onClick = { activeTab = 1 }
+                protocolSummaryBadge = "${NexusFormat.int(unlockedCount, lang)}/${NexusFormat.int(state.milestones.size, lang)} ✦"
             )
-            NexusActionButton(
-                text = BilingualText("نقاط عطف", "Milestones").resolve(lang),
-                outlined = activeTab != 2,
-                accentColor = NexusPalette.LaserMint,
-                modifier = Modifier.weight(1f),
-                onClick = { activeTab = 2 }
+        }
+
+        item(key = "quest_tab_selector") {
+            ContextualControlPanel(
+                options = listOf(
+                    QuestHubTab.QUEST_MISSIONS to BilingualText("مأموریت‌ها", "Quests").resolve(lang),
+                    QuestHubTab.WEEKLY_PLANNER to BilingualText("برنامه هفتگی", "Planner").resolve(lang),
+                    QuestHubTab.SCIENTIFIC_CORPUS to BilingualText("کتابخانه (۳۱)", "Library (31)").resolve(lang)
+                ),
+                selected = activeTab,
+                accentColor = colors.prestigeGold,
+                onSelect = { activeTab = it }
             )
         }
 
         when (activeTab) {
-            0 -> {
-                HonestTransferExpectationBanner()
-
-                Text(
-                    text = BilingualText("مراجع داوری‌شده علمی (${state.references.size} منبع)", "Peer-Reviewed Bibliography (${state.references.size} Citations)").resolve(lang),
-                    style = NexusTheme.typography.titleLarge,
-                    color = colors.inkPrimary
-                )
-                state.references.forEach { ref ->
-                    NexusSpecularCard {
+            QuestHubTab.QUEST_MISSIONS -> {
+                // Campaign Mastery Overview
+                item(key = "quest_campaign_banner") {
+                    SpatialPanel(elevated = true, accentRim = colors.prestigeGold) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "${ref.authors} (${ref.publicationYear})",
-                                style = NexusTheme.typography.titleMedium,
-                                color = colors.prestigeGold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            EvidenceBadgeChip(tier = ref.evidenceTier)
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(ref.title, style = NexusTheme.typography.bodyPrimary, color = colors.inkPrimary)
-                        Text(
-                            text = "${ref.journal} • DOI: ${ref.doi}" + (ref.pmid?.let { " • PMID: $it" } ?: ""),
-                            style = NexusTheme.typography.metricTabularSmall,
-                            color = colors.kineticAccent
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (lang.isRtl) ref.keyFindingFa else ref.keyFindingEn,
-                            style = NexusTheme.typography.captionLabel,
-                            color = colors.inkSecondary
-                        )
-                    }
-                }
-
-                Text(
-                    text = BilingualText("ثبت ادعاها و سطح شواهد (${state.evidenceRecords.size} رکورد)", "Evidence Claim Register (${state.evidenceRecords.size} Records)").resolve(lang),
-                    style = NexusTheme.typography.titleLarge,
-                    color = colors.inkPrimary
-                )
-                state.evidenceRecords.take(20).forEach { ev ->
-                    NexusSpecularCard {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("${ev.exerciseId} • ${ev.transferScope.name}", style = NexusTheme.typography.metricTabularSmall, color = colors.inkMuted, modifier = Modifier.weight(1f))
-                            EvidenceBadgeChip(tier = ev.evidenceTier)
-                        }
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (lang.isRtl) ev.outcomeNameFa else ev.outcomeNameEn,
-                            style = NexusTheme.typography.titleMedium,
-                            color = colors.inkPrimary
-                        )
-                        Text(
-                            text = if (lang.isRtl) ev.limitationNoteFa else ev.limitationNoteEn,
-                            style = NexusTheme.typography.captionLabel,
-                            color = colors.inkSecondary
-                        )
-                    }
-                }
-            }
-
-            1 -> {
-                NexusSpecularCard(accentBorderOverride = colors.prestigeGold) {
-                    Text(
-                        text = BilingualText("طراحی پروتکل با چرخه استراحت الزامی (حداکثر ۶ روز فعال)", "Training Plan Builder (Mandatory Recovery Day Enforced)").resolve(lang),
-                        style = NexusTheme.typography.titleMedium,
-                        color = colors.prestigeGold
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LaboratoryId.entries.forEach { lab ->
-                            NexusActionButton(
-                                text = lab.code,
-                                outlined = true,
-                                accentColor = colors.accentForLab(lab),
-                                modifier = Modifier.weight(1f),
-                                onClick = { viewModel.buildFocusedPlan(lab, daysPerWeek = 5) }
-                            )
-                        }
-                    }
-                }
-
-                state.activePlan?.let { rel ->
-                    NexusSpecularCard(accentBorderOverride = NexusPalette.LaserMint) {
-                        Text(
-                            text = if (lang.isRtl) rel.plan.titleFa else rel.plan.titleEn,
-                            style = NexusTheme.typography.titleMedium,
-                            color = colors.inkPrimary
-                        )
-                        Text(
-                            text = "${rel.plan.targetDaysPerWeek} days/wk • Recovery Rest: ${rel.plan.restDaysMask.joinToString()}",
-                            style = NexusTheme.typography.metricTabularSmall,
-                            color = colors.prestigeGold
-                        )
-                        Spacer(modifier = Modifier.height(8.dp))
-                        rel.items.sortedWith(compareBy({ it.dayOfWeek }, { it.slotOrder })).forEach { item ->
-                            val mark = if (item.completedThisCycle) "✓" else "○"
-                            NexusSpecularCard(
-                                modifier = Modifier.padding(vertical = 3.dp),
-                                onClick = { viewModel.togglePlanItem(item.itemId, !item.completedThisCycle) }
-                            ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "$mark Day ${item.dayOfWeek} Slot ${item.slotOrder}: ${item.exerciseId} (${item.targetMinutes} min)",
+                                    text = BilingualText("پیشرفت کمپین تسلط شناختی", "Cognitive Mastery Campaign").resolve(lang),
+                                    style = NexusTheme.typography.titleMedium,
+                                    color = colors.inkPrimary
+                                )
+                                Text(
+                                    text = BilingualText(
+                                        "${NexusFormat.int(state.totalSessions, lang)} جلسه تأییدشده • ${NexusFormat.int(unlockedCount, lang)} نشان بازشده",
+                                        "${state.totalSessions} verified sessions • $unlockedCount milestones unlocked"
+                                    ).resolve(lang),
                                     style = NexusTheme.typography.captionLabel,
-                                    color = if (item.completedThisCycle) NexusPalette.LaserMint else colors.inkPrimary
+                                    color = colors.inkSecondary
                                 )
                             }
+                            Text(
+                                text = NexusFormat.percent(unlockedCount.toDouble() / totalMilestones.toDouble(), lang),
+                                style = NexusTheme.typography.metricTabularLarge,
+                                color = colors.prestigeGold
+                            )
                         }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        MotionProgressIndicator(
+                            progress = unlockedCount.toFloat() / totalMilestones.toFloat(),
+                            accentColor = colors.prestigeGold,
+                            height = 8.dp
+                        )
                     }
                 }
-            }
 
-            2 -> {
-                state.achievements.forEach { ach ->
-                    val unlocked = ach.unlockedAtEpochMs != null
-                    NexusSpecularCard(
-                        accentBorderOverride = if (unlocked) NexusPalette.ChampagneGold else null
+                // 4 Domain Expedition Quests (Real Room session counts)
+                item(key = "domain_expeditions_title") {
+                    Text(
+                        text = BilingualText("مأموریت‌های چهار آزمایشگاه", "Active Laboratory Expeditions").resolve(lang),
+                        style = NexusTheme.typography.titleLarge,
+                        color = colors.inkPrimary
+                    )
+                }
+
+                items(LaboratoryId.entries, key = { "expedition_${it.name}" }) { lab ->
+                    val labCount = state.labSessionCounts[lab] ?: 0
+                    val targetCount = 5
+                    val labAccent = colors.accentForLab(lab)
+                    SpatialPanel(
+                        elevated = false,
+                        accentRim = labAccent.copy(alpha = 0.5f),
+                        onClick = { onLaunchProtocolLab(lab) }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = if (lang.isRtl) ach.titleFa else ach.titleEn,
-                                style = NexusTheme.typography.titleMedium,
-                                color = if (unlocked) NexusPalette.ChampagneGold else colors.inkPrimary,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = if (unlocked) "UNLOCKED" else "${(ach.progressRatio * 100).toInt()}%",
-                                style = NexusTheme.typography.metricTabularSmall,
-                                color = if (unlocked) NexusPalette.LaserMint else colors.inkMuted
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = lab.title.resolve(lang),
+                                    style = NexusTheme.typography.titleMedium,
+                                    color = labAccent
+                                )
+                                Text(
+                                    text = BilingualText(
+                                        "هدف مرحله: تکمیل ${NexusFormat.int(targetCount, lang)} جلسه کالیبره در این آزمایشگاه",
+                                        "Expedition Goal: Complete $targetCount calibrated sessions in this laboratory"
+                                    ).resolve(lang),
+                                    style = NexusTheme.typography.captionLabel,
+                                    color = colors.inkSecondary
+                                )
+                            }
+                            PrecisionButton(
+                                text = BilingualText("ورود", "Enter").resolve(lang),
+                                accentColor = labAccent,
+                                outlined = labCount >= targetCount,
+                                onClick = { onLaunchProtocolLab(lab) }
                             )
                         }
-                        Spacer(modifier = Modifier.height(4.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
+                        MotionProgressIndicator(
+                            progress = (labCount.toFloat() / targetCount.toFloat()).coerceIn(0f, 1f),
+                            accentColor = labAccent,
+                            height = 6.dp
+                        )
+                    }
+                }
+
+                // Real Persisted Achievement Milestones
+                if (state.milestones.isNotEmpty()) {
+                    item(key = "milestones_header") {
                         Text(
-                            text = if (lang.isRtl) ach.criterionFa else ach.criterionEn,
-                            style = NexusTheme.typography.bodyPrimary,
-                            color = colors.inkSecondary
+                            text = BilingualText("نشان‌های علمی ثبت‌شده", "Verified Psychometric Milestones").resolve(lang),
+                            style = NexusTheme.typography.titleLarge,
+                            color = colors.inkPrimary
+                        )
+                    }
+                    items(state.milestones, key = { it.milestoneId }) { ms ->
+                        AnimatedAchievement(
+                            title = if (lang.isRtl) ms.titleFa else ms.titleEn,
+                            description = if (lang.isRtl) ms.descriptionFa else ms.descriptionEn,
+                            currentValue = ms.currentValue,
+                            targetThreshold = ms.targetThreshold,
+                            unlocked = ms.unlockedAtEpochMs != null,
+                            accentColor = colors.prestigeGold
                         )
                     }
                 }
             }
+
+            QuestHubTab.WEEKLY_PLANNER -> {
+                item(key = "planner_generator_panel") {
+                    SpatialPanel(elevated = true, accentRim = accent) {
+                        Text(
+                            text = BilingualText("طراح هوشمند برنامه هفتگی", "Adaptive Weekly Regimen Generator").resolve(lang),
+                            style = NexusTheme.typography.titleLarge,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = BilingualText(
+                                "آزمایشگاه کانونی و تعداد روزهای تمرین در هفته را تنظیم کنید تا چرخه متوازن ساخته شود.",
+                                "Select your primary focus laboratory and weekly cadence to synthesize a balanced regimen."
+                            ).resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.inkSecondary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        ContextualControlPanel(
+                            title = BilingualText("آزمایشگاه کانونی", "Primary Focus Laboratory").resolve(lang),
+                            options = LaboratoryId.entries.map { lab ->
+                                lab to when (lab) {
+                                    LaboratoryId.VISION -> BilingualText("بینایی", "Vision").resolve(lang)
+                                    LaboratoryId.TYPE -> BilingualText("تایپ", "Type").resolve(lang)
+                                    LaboratoryId.READ -> BilingualText("تندخوانی", "Read").resolve(lang)
+                                    LaboratoryId.BRAIN -> BilingualText("ذهن", "Brain").resolve(lang)
+                                }
+                            },
+                            selected = selectedFocus,
+                            accentColor = colors.accentForLab(selectedFocus),
+                            onSelect = { selectedFocus = it }
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        CustomSlider(
+                            label = BilingualText("تعداد روزهای تمرین در هفته", "Training Days per Week").resolve(lang),
+                            value = selectedDays.toFloat(),
+                            valueRange = 3f..7f,
+                            steps = 3,
+                            formattedValue = BilingualText(
+                                "${NexusFormat.int(selectedDays, lang)} روز در هفته",
+                                "$selectedDays days / week"
+                            ).resolve(lang),
+                            accentColor = colors.prestigeGold,
+                            onValueChange = { selectedDays = it.roundToInt().coerceIn(3, 7) }
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        PrecisionButton(
+                            text = BilingualText("ساخت و ثبت برنامه هفتگی", "Synthesize Weekly Regimen").resolve(lang),
+                            accentColor = colors.prestigeGold,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { viewModel.rebuildWeeklyPlan(selectedFocus, selectedDays) }
+                        )
+                    }
+                }
+
+                item(key = "interactive_regimen_timeline") {
+                    val itemsList = state.activePlan?.items.orEmpty()
+                    val timelineSlots = itemsList.mapNotNull { item ->
+                        val ex = ExerciseId.fromId(item.exerciseId) ?: return@mapNotNull null
+                        TimelineSlotModel(
+                            dayTitle = NexusFormat.dayOfWeekTitle(item.dayOfWeekIndex, lang),
+                            slotNumber = item.slotOrder,
+                            protocolTitle = NexusFormat.exerciseTitle(item.exerciseId, lang),
+                            laboratoryId = ex.laboratory,
+                            targetMinutes = item.targetMinutes,
+                            completed = item.completedThisCycle
+                        )
+                    }
+                    if (timelineSlots.isNotEmpty()) {
+                        Text(
+                            text = BilingualText("جدول زمانی پروتکل‌های هفته", "Scheduled Weekly Protocol Timeline").resolve(lang),
+                            style = NexusTheme.typography.titleLarge,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        InteractiveTimeline(
+                            slots = timelineSlots,
+                            onSelectSlot = { slot -> onLaunchProtocolLab(slot.laboratoryId) }
+                        )
+                    }
+                }
+            }
+
+            QuestHubTab.SCIENTIFIC_CORPUS -> {
+                item(key = "scientific_honesty_banner") {
+                    HonestTransferExpectationBanner()
+                }
+
+                item(key = "corpus_search_and_filter") {
+                    SpatialPanel(elevated = false) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(colors.surfaceRecessed)
+                                .border(1.dp, colors.metallicBorder, RoundedCornerShape(14.dp))
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                        ) {
+                            if (searchQuery.isEmpty()) {
+                                Text(
+                                    text = BilingualText(
+                                        "جستجو در نام پروتکل، سازه شناختی یا مرجع علمی...",
+                                        "Search protocol title, construct, or scientific citation..."
+                                    ).resolve(lang),
+                                    style = NexusTheme.typography.bodyPrimary,
+                                    color = colors.inkMuted
+                                )
+                            }
+                            BasicTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                textStyle = NexusTheme.typography.bodyPrimary.copy(color = colors.inkPrimary),
+                                cursorBrush = SolidColor(colors.prestigeGold),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        val filterOpts: List<Pair<LaboratoryId?, String>> = listOf(
+                            null to BilingualText("همه (۳۱)", "All (31)").resolve(lang),
+                            LaboratoryId.VISION to BilingualText("بینایی (۷)", "Vision (7)").resolve(lang),
+                            LaboratoryId.TYPE to BilingualText("تایپ (۹)", "Type (9)").resolve(lang),
+                            LaboratoryId.READ to BilingualText("تندخوانی (۷)", "Read (7)").resolve(lang),
+                            LaboratoryId.BRAIN to BilingualText("ذهن (۸)", "Brain (8)").resolve(lang)
+                        )
+                        ContextualControlPanel(
+                            options = filterOpts,
+                            selected = corpusDomainFilter,
+                            accentColor = corpusDomainFilter?.let { colors.accentForLab(it) } ?: colors.prestigeGold,
+                            onSelect = { corpusDomainFilter = it }
+                        )
+                    }
+                }
+
+                items(filteredProtocols, key = { it.id.id }) { spec ->
+                    val labAccent = colors.accentForLab(spec.id.laboratory)
+                    SpatialPanel(
+                        elevated = false,
+                        accentRim = labAccent.copy(alpha = 0.42f),
+                        onClick = { inspectedProtocol = spec }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = spec.id.laboratory.title.resolve(lang),
+                                    style = NexusTheme.typography.captionLabel,
+                                    color = labAccent
+                                )
+                                Text(
+                                    text = spec.name.resolve(lang),
+                                    style = NexusTheme.typography.titleMedium,
+                                    color = colors.inkPrimary
+                                )
+                            }
+                            EvidenceBadgeChip(tier = spec.id.defaultEvidenceTier)
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = spec.measuredConstruct.resolve(lang),
+                            style = NexusTheme.typography.bodyPrimary,
+                            color = colors.inkSecondary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = spec.scientificCitation,
+                                style = NexusTheme.typography.technicalMetadata,
+                                color = colors.prestigeGold
+                            )
+                            Text(
+                                text = BilingualText("مشاهده تک‌نگاری ←", "Inspect Monograph →").resolve(lang),
+                                style = NexusTheme.typography.captionLabel,
+                                color = labAccent
+                            )
+                        }
+                    }
+                }
+            }
         }
-        Spacer(modifier = Modifier.height(80.dp))
+
+        item(key = "quest_bottom_spacer") {
+            Spacer(modifier = Modifier.height(84.dp))
+        }
+    }
+
+    AdaptiveBottomSheet(
+        visible = inspectedProtocol != null,
+        onDismiss = { inspectedProtocol = null },
+        accentColor = inspectedProtocol?.let { colors.accentForLab(it.id.laboratory) } ?: colors.prestigeGold
+    ) {
+        inspectedProtocol?.let { spec ->
+            val labAccent = colors.accentForLab(spec.id.laboratory)
+            Text(text = spec.name.resolve(lang), style = NexusTheme.typography.titleLarge, color = labAccent)
+            Text(text = spec.scientificCitation, style = NexusTheme.typography.technicalMetadata, color = colors.prestigeGold)
+            EvidenceBadgeChip(tier = spec.id.defaultEvidenceTier)
+            Text(
+                text = BilingualText("سازه اندازه‌گیری‌شده:", "Measured Construct:").resolve(lang) + " " + spec.measuredConstruct.resolve(lang),
+                style = NexusTheme.typography.bodyPrimary,
+                color = colors.inkPrimary
+            )
+            Text(
+                text = BilingualText("انتقال نزدیک (مورد انتظار):", "Expected Near-Transfer:").resolve(lang) + " " + spec.nearTransferStatement.resolve(lang),
+                style = NexusTheme.typography.captionLabel,
+                color = colors.inkSecondary
+            )
+            Text(
+                text = BilingualText("شفافیت علمی انتقال دور:", "Far-Transfer Honesty:").resolve(lang) + " " + spec.farTransferHonestyNote.resolve(lang),
+                style = NexusTheme.typography.captionLabel,
+                color = colors.inkMuted
+            )
+            PrecisionButton(
+                text = BilingualText("ورود به آزمایشگاه این پروتکل", "Launch Protocol Laboratory").resolve(lang),
+                accentColor = labAccent,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = {
+                    val targetLab = spec.id.laboratory
+                    inspectedProtocol = null
+                    onLaunchProtocolLab(targetLab)
+                }
+            )
+        }
     }
 }

@@ -1,41 +1,65 @@
-# HADAF (هدف) — NEXUS CORE Design System Specification
+# NEXUS CORE v4.0 Design System Specification (ASD-STE100)
 
-**Document Standard:** ASD-STE100 Simplified Technical English  
-**Design Paradigm:** Spatial Precision Instrument (`NEXUS CORE`)
+**Document Version:** 4.0.0  
+**Aesthetic Direction:** Cinematic Scientific Luxury  
+**Module:** `:core:designsystem`
 
-## 1. Dual Atmospheric Lighting Palettes
+---
 
-HADAF implements two distinct optical lighting models rather than simple color inversion:
+## 1. Six-Layer Spatial Architecture
 
-### 1.1 Obsidian Dark Mode (`DarkObsidianColorTokens`)
-- **Primary Canvas (`ObsidianBlack`):** `#090911` (minimizes OLED pixel halation during visual psychophysics).
-- **Elevated Surface (`DeepViolet`):** `#171326` with 1dp linear-gradient specular borders (`#47B99AFF` to `#1FD8B66E`).
-- **Recessed Arena Well:** `#100E1B`.
-- **Primary Ink:** `#F7F5FF` (`18.38:1` WCAG 2.2 AAA contrast against `#090911`).
-- **Kinetic Accent (`ElectricViolet`):** `#7546F5`.
-- **Luminous Highlight (`SoftLavender`):** `#B99AFF`.
-- **Prestige Mastery (`ChampagneGold`):** `#D8B66E` (`10.23:1` AAA contrast against `#090911`).
+Every non-quarantined screen in HADAF v4.0.0 composes up to six purposeful visual layers:
 
-### 1.2 Editorial Ivory Light Mode (`LightEditorialIvoryTokens`)
-- **Primary Canvas (`WarmIvory`):** `#F1E8D6` (calibrated low-glare paper luminance for sustained reading).
-- **Elevated Surface (`WarmParchmentElevated`):** `#F9F4EA`.
-- **Primary Ink (`DeepEspressoInk`):** `#1A1412` (`14.97:1` WCAG 2.2 AAA contrast against `#F1E8D6`).
+1. **Layer 01 — `EnvironmentalBackdrop`**: Renders a subtle radial focal light field, calibrated horizontal coordinate hairlines, and micro-grain.
+2. **Layer 02 — `SpatialPanel` & `AdaptiveGlassSurface`**: Separates matte anodized/porcelain content containers from controlled frosted-glass floating headers and docks.
+3. **Layer 03 — Editorial Content Hierarchy**: Organizes hero readiness metrics, 2x2 laboratory Bento cards, and scientific charts without uniform card repetition.
+4. **Layer 04 — Precision Interactive Instruments**: Provides `PrecisionButton`, `CustomSlider`, `ContextualControlPanel`, and `CinematicNavigationBar` with `>= 48dp` touch targets.
+5. **Layer 05 — `DynamicLightingSurface`**: Applies state-driven top-rim illumination to active recommendations and unlocked `AnimatedAchievement` crests.
+6. **Layer 06 — Tactile Micro-Interactions**: Pairs critically damped spring scale feedback with procedural PCM audio and crisp haptic actuation.
 
-### 1.3 Laboratory Signature Accents
-- **VISION:** Cryo Ice Blue (`#38BDF8`) + Electric Violet (`#7546F5`).
-- **TYPE:** Electric Violet (`#7546F5`) + Laser Mint (`#2DD4BF`) on Anodized Graphite (`#1E1E2A`).
-- **READ:** Champagne Gold (`#D8B66E`) + Warm Ivory (`#F1E8D6`) + Deep Espresso Ink (`#1A1412`).
-- **BRAIN:** Champagne Gold (`#D8B66E`) + Soft Lavender (`#B99AFF`) on Obsidian (`#090911`).
+---
 
-## 2. Bundled Offline Typography
+## 2. Dual Architectural Color Systems
 
-All font binaries and SIL Open Font Licenses reside locally in `core/designsystem/src/main/res/font/`:
-- **Persian Primary (`Vazirmatn`):** Variable weight (`300`–`900`), `includeFontPadding = false`, optimized for dense Persian diacritics and ZWNJ legibility.
-- **English & Tabular Telemetry (`Space Grotesk`):** Variable weight (`300`–`700`) with OpenType `fontFeatureSettings = "tnum"` preventing horizontal jitter in live timers and metrics.
-- **Editorial Headers & Prose Titles (`Fraunces`):** Optical-size variable serif providing literary authority in READ and Scientific Library headers.
+HADAF provides two complete color and material systems with verified WCAG AAA primary text contrast (`>= 11:1`):
 
-## 3. Spatial 3D Viewport, AGSL Shaders, and 2D Trial Lock
+### 2.1 OBSIDIAN (Dark Mode — `DarkObsidianColorTokens`)
+- **Primary Canvas:** `#0C0B0A` (Deep Obsidian Black)
+- **Matte Surface:** `#151412` (Layered Charcoal)
+- **Elevated Surface:** `#1E1C19` (Controlled Graphite)
+- **Primary Accent:** `#D8B572` (Champagne Gold)
+- **Primary Ink:** `#F6F2EA` (Warm Alabaster — contrast `> 16:1`)
 
-- **Menu & Hub State:** `NexusCore3DViewport` renders an interactive 24-vertex truncated-octahedron geodesic lattice projected via perspective 3D rotation matrices (`Rx * Ry`) over an Android 13+ (API 33) `RuntimeShader` AGSL procedural nebula field (with deterministic radial Canvas fallback on API 26–32).
-- **Active Trial Lock (`isPrecision2DLocked = true`):** The instant any timed cognitive trial begins, 3D rotation and background shaders suspend completely, locking the arena onto a flat, zero-distraction 2D orthographic plane.
-- **Critically Damped Motion:** Linear easing (`LinearEasing`) is banned across the codebase. All UI transitions use `Spring.DampingRatioNoBouncy` (`zeta = 1.0`).
+### 2.2 WARM EDITORIAL IVORY (Light Mode — `LightEditorialIvoryTokens`)
+- **Primary Canvas:** `#F5F0E6` (Warm Editorial Ivory)
+- **Matte Surface:** `#FCF9F3` (Porcelain Matte)
+- **Elevated Surface:** `#FFFFFF` (Pure Alabaster)
+- **Primary Accent:** `#B5853B` (Burnished Champagne Bronze)
+- **Primary Ink:** `#1E1A17` (Deep Espresso Ink — contrast `> 14:1`)
+
+### 2.3 Laboratory Accent Identities
+- **LAB 01 (`VISION`):** Mineral Coral-Terracotta (`#E3866B` dark / `#C66247` light)
+- **LAB 02 (`TYPE`):** Kinetic Jade Sage (`#6BA88C` dark / `#428065` light)
+- **LAB 03 (`READ`):** Editorial Focus Ochre (`#DFAC5E` dark / `#B57D2C` light)
+- **LAB 04 (`BRAIN`):** Cognitive Amethyst Mauve (`#AC8CC4` dark / `#7D5C96` light)
+
+---
+
+## 3. Typography & Bilingual Numerals
+
+1. **Persian RTL (`AppLanguage.FA`):** Bundled offline `Vazirmatn` variable font (`vazirmatn_wght.ttf`) with localized Persian digits (`۰`–`۹`) via `NexusFormat`.
+2. **English LTR (`AppLanguage.EN`):** Bundled offline `Space Grotesk` (`space_grotesk_wght.ttf`) for UI/tabular metrics and `Fraunces` (`fraunces_variable.ttf`) for editorial display headers.
+3. **Tabular Figures:** All chronometric timers, reaction times, and scores enable OpenType `tnum` (`fontFeatureSettings = "tnum"`) to prevent horizontal jitter.
+
+---
+
+## 4. Reusable Component Inventory
+
+`:core:designsystem` exports the following production Composables:
+- `EnvironmentalBackdrop`, `HadafBrandSymbol`, `LoadingSequence`
+- `SpatialPanel`, `AdaptiveGlassSurface`, `DynamicLightingSurface`
+- `CinematicNavigationBar`, `LaboratoryHeader`, `AnimatedStatusIndicator`
+- `PrecisionButton`, `MotionProgressIndicator`, `ScientificMetricDisplay`, `ExerciseTimer`
+- `CustomSlider`, `ContextualControlPanel`, `AdaptiveBottomSheet`, `CustomDialog`
+- `AnimatedAchievement`, `InteractiveTimeline`, `EmptyStateIllustration`
+- `InteractiveDataChart`, `ConsistencyMatrixChart`, `DifficultyHistoryChart`, `LaboratoryComparisonBars`, `FourDomainRadarChart`, `ReactionTimeHistogram`, `KeystrokeHeatmapPanel`

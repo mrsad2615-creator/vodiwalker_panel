@@ -1,30 +1,31 @@
-# HADAF (هدف) — Security & Data Sovereignty Threat Model
+# Sovereign Security & Encrypted Backup Specification (ASD-STE100)
 
-**Document Standard:** ASD-STE100 Simplified Technical English  
-**Compliance Baseline:** OWASP MASVS (`MASVS-STORAGE`, `MASVS-CRYPTO`, `MASVS-NETWORK`)
+**Document Version:** 4.0.0  
+**Modules:** `:core:security`, `:core:database`
 
-## 1. Zero-Network Air-Gap Architecture (`MASVS-NETWORK`)
+---
 
-1. **Compile-Time Manifest Quarantine:** None of the 15 `AndroidManifest.xml` files declare `android.permission.INTERNET`, `ACCESS_NETWORK_STATE`, or `ACCESS_WIFI_STATE`. The only hardware permission declared is `android.permission.VIBRATE` for tactile feedback.
-2. **Cloud Backup Exclusion:** `app/src/main/AndroidManifest.xml` sets `android:allowBackup="false"`, `android:fullBackupContent="false"`, and binds `@xml/data_extraction_rules` excluding `root`, `database`, `sharedpref`, and `file` domains from unconsented OS cloud sync.
-3. **Runtime Self-Audit:** On `HadafApplication.onCreate()`, `AirGapSecurityAuditor.auditInstalledContext(this)` inspects `PackageManager.GET_PERMISSIONS` and aborts execution if any forbidden network permission was injected downstream.
+## 1. Hardware Air-Gap Guarantee
 
-## 2. Cryptographic Backup Envelope (`HDF1` Format, `MASVS-CRYPTO`)
+1. HADAF declares **zero** network permissions (`0` `INTERNET`, `0` `ACCESS_NETWORK_STATE`).
+2. `DataSovereigntyViewModel` audits `PackageManager.GET_PERMISSIONS` at runtime and displays live verification in Profile & Settings.
+3. CI workflow `.github/workflows/build-hadaf-apk.yml` inspects the final R8-shrunk release APK with `aapt dump permissions` and fails the build if any network permission exists.
 
-User-initiated Storage Access Framework (`SAF`) backups (`*.hdfbak`) never write plaintext JSON or raw SQLite files to shared storage. `HadafEncryptedBackupCodec` constructs an authenticated binary envelope:
+---
 
-```text
-Offset  Size   Field
-0       4 B    Magic Signature: ASCII "HDF1"
-4       4 B    Envelope Format Version (Big-Endian Int = 1)
-8       4 B    Room Schema Version (Big-Endian Int = 2)
-12      8 B    Export Timestamp Epoch Millis (Big-Endian Long)
-20      32 B   Plaintext SHA-256 Digest
-52      16 B   Cryptographic Random Salt (SecureRandom)
-68      12 B   AES-GCM Initialization Vector (96-bit Nonce)
-80      N B    AES-256-GCM Ciphertext + 128-bit Authentication Tag
-```
+## 2. AES-256-GCM Vault Format
 
-- **Key Derivation:** `PBKDF2WithHmacSHA256` with `210,000` iterations (OWASP 2023+ recommendation), `128-bit` random salt, deriving a `256-bit` AES key. Passphrase `CharArray` buffers are zeroed (`Arrays.fill(..., '\u0000')`) inside `finally` blocks.
-- **Header Authentication (AAD):** All `80 bytes` of the `HDF1` header are bound into `Cipher.updateAAD(headerBytes)` prior to `doFinal`. Modifying a single byte of the schema version, timestamp, SHA-256 digest, salt, IV, or ciphertext causes `AEADBadTagException` (`GCM_AUTH_TAG_FAILED`) before any JSON parser executes.
-- **Two-Phase Transactional Restore:** `TransactionalBackupManager.previewEncryptedBackupInMemory` decrypts, authenticates, and parses the snapshot strictly in memory (`RestorePreviewOutcome.ReadyForRestore`) so the user inspects record counts and SHA-256 digest before `commitTransactionalRestore` replaces database state inside a single ACID Room transaction.
+Follow this cryptographic pipeline for all exported `.hvlt` backup files:
+
+1. Generate a `16-byte` cryptographic salt and a `12-byte` GCM initialization vector via `SecureRandom`.
+2. Derive a `256-bit` key from the user passphrase using `PBKDF2WithHmacSHA256` (`120,000` iterations).
+3. Serialize the complete Room database snapshot to UTF-8 JSON and compute its `SHA-256` digest.
+4. Encrypt and authenticate the payload with `AES/GCM/NoPadding` (`128-bit` authentication tag).
+5. Zeroize passphrase character arrays after key derivation.
+
+---
+
+## 3. Atomic Transactional Restore
+
+1. `previewEncryptedVault` decrypts and verifies the `AES-GCM` authentication tag and `SHA-256` payload hash in memory before touching SQLite.
+2. `restoreEncryptedVaultTransactionally` executes inside Room `withTransaction { ... }`. If any constraint or write error occurs, SQLite rolls back the entire transaction so existing user data is never partially overwritten.

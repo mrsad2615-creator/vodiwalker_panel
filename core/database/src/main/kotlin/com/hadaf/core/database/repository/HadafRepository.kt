@@ -159,6 +159,20 @@ class HadafRepository @Inject constructor(
 
     suspend fun updateLanguage(language: AppLanguage) = mutatePreference { it.copy(language = language) }
 
+    suspend fun updateProfileIdentity(displayName: String, primaryFocusLab: LaboratoryId) =
+        withContext(Dispatchers.IO) {
+            HadafDatabaseSeeder.ensureSeeded(database)
+            val current = database.profileDao().getPrimaryProfile() ?: return@withContext
+            val cleanName = displayName.trim().ifBlank { current.displayName }
+            database.profileDao().upsertProfile(
+                current.copy(
+                    displayName = cleanName,
+                    primaryFocusLab = primaryFocusLab,
+                    lastActiveEpochMs = System.currentTimeMillis()
+                )
+            )
+        }
+
     suspend fun updateDarkTheme(enabled: Boolean) = mutatePreference { it.copy(darkThemeEnabled = enabled) }
 
     suspend fun updateRenderingTier(tier: RenderingTier) = mutatePreference { it.copy(renderingTier = tier) }

@@ -4,18 +4,49 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- NEXUS CORE Geodesic Diamond & Champagne Gold Target Focal Point -->
+    <!-- Outer Calibrated Concentric Aperture Ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#7546F5"
-        android:strokeWidth="3.2"
-        android:pathData="M54,24 L84,54 L54,84 L24,54 Z" />
+        android:strokeColor="#D8B572"
+        android:strokeWidth="2.4"
+        android:pathData="M54,28 A26,26 0 1,1 53.99,28 Z" />
+    <!-- Inner Precision Reticle Ring -->
     <path
         android:fillColor="#00000000"
-        android:strokeColor="#B99AFF"
-        android:strokeWidth="1.8"
-        android:pathData="M34,34 L74,34 L74,74 L34,74 Z" />
+        android:strokeColor="#8E7548"
+        android:strokeWidth="1.4"
+        android:pathData="M54,35 A19,19 0 1,1 53.99,35 Z" />
+    <!-- Four Cardinal Calibration Ticks (4 Laboratories) -->
     <path
-        android:fillColor="#D8B66E"
-        android:pathData="M54,46 A8,8 0 1,1 53.99,46 Z" />
+        android:strokeColor="#E3866B"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M54,24 L54,31" />
+    <path
+        android:strokeColor="#6BA88C"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M84,54 L77,54" />
+    <path
+        android:strokeColor="#DFAC5E"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M54,84 L54,77" />
+    <path
+        android:strokeColor="#AC8CC4"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:pathData="M24,54 L31,54" />
+    <!-- Central HADAF Champagne Gold Focal Prism -->
+    <path
+        android:fillColor="#D8B572"
+        android:pathData="M54,41 L67,54 L54,67 L41,54 Z" />
+    <!-- Crisp Alabaster Specular Top Facet -->
+    <path
+        android:fillColor="#F6F2EA"
+        android:pathData="M54,41 L60.5,47.5 L54,54 L47.5,47.5 Z" />
+    <!-- Obsidian Pinpoint Focal Center -->
+    <path
+        android:fillColor="#0C0B0A"
+        android:pathData="M54,51.2 A2.8,2.8 0 1,1 53.99,51.2 Z" />
 </vector>

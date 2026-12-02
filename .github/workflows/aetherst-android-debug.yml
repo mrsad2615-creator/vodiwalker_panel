@@ -133,9 +133,9 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A ci || { echo "::error title=Publish::git add failed"; exit 1; }
+          git add -A ci || { echo "::warning title=Publish::git add failed"; exit 0; }
           if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
-          out=$(git commit -m "ci: dashboard screenshots + render log [skip ci]" 2>&1) || { echo "::error title=Publish::git commit failed: ${out:0:600}"; exit 1; }
+          out=$(git commit -m "ci: dashboard screenshots + render log [skip ci]" 2>&1) || { echo "::warning title=Publish::git commit failed: ${out:0:600}"; exit 0; }
           authed="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           ok=0
           for attempt in 1 2 3; do
@@ -144,8 +144,8 @@ jobs:
             echo "push attempt $attempt failed: $out"; sleep 5
           done
           if [ "$ok" -ne 1 ]; then
-            echo "::error title=Publish to branch failed::${out:0:1200}"
-            exit 1
+            echo "::warning title=Publish to branch skipped::${out:0:1200} — enable Settings > Actions > General > Workflow permissions = Read and write"
+            exit 0
           fi
 
       - name: Upload screenshots

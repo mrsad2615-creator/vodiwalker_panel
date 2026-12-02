@@ -1131,3 +1131,98 @@ button.focus-switch:focus-visible { outline:2px solid var(--accent-fg);outline-o
   .assistant-hero__mark::after,.empty-state__icon,.empty-state__icon::before { animation:none; }
   .btn-royal::after { display:none; }
 }
+
+/* Flagship craft pass — consistent, quiet feedback across every room.
+   Motion is transform/opacity only; no layout shifts and no information encoded
+   by animation. Hover is limited to real hover devices. */
+:root {
+  --ease-spring: cubic-bezier(.2,.8,.2,1.18);
+  --shadow-interactive: 0 8px 24px -18px color-mix(in srgb,var(--accent) 72%,transparent);
+}
+
+/* Give every native action the same tactile response, including icon-only
+   controls and actions in feature pages that do not use a shared button class. */
+button:not(:disabled), [role='button']:not([aria-disabled='true']) {
+  transition-property: color,background-color,border-color,box-shadow,transform;
+  transition-duration: var(--dur-base);
+  transition-timing-function: var(--ease-out);
+}
+button:not(:disabled):active, [role='button']:not([aria-disabled='true']):active {
+  transform: scale(.975);
+}
+button:disabled { cursor: not-allowed; }
+button:focus-visible, a:focus-visible, [role='button']:focus-visible {
+  outline: 2px solid var(--accent-fg);
+  outline-offset: 3px;
+}
+
+/* Tactile list rows and selectable options are consistent from tasks through
+   habits, projects, calendar and settings. */
+button.rail-row, .assistant-example, .segmented > button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+button.rail-row::after, .assistant-example::after, .segmented > button::after {
+  content:'';
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  opacity:0;
+  background:linear-gradient(100deg,transparent,color-mix(in srgb,var(--accent) 8%,transparent),transparent);
+  transform:translateX(-35%);
+  transition:transform 420ms var(--ease-out),opacity var(--dur-base) ease;
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  button.rail-row:hover::after, .assistant-example:hover::after, .segmented > button:hover::after {
+    opacity:1;transform:translateX(35%);
+  }
+  .comparison-card:hover, .motivation-letter__action:hover {
+    border-color:color-mix(in srgb,var(--accent-fg) 35%,var(--border));
+    box-shadow:var(--shadow-interactive);
+  }
+}
+
+/* Selected controls get a crisp accent edge rather than a loud glow. */
+.segmented > button[data-active='true'] {
+  box-shadow:inset 0 -2px 0 var(--accent-fg), inset 0 1px 0 color-mix(in srgb,var(--text) 8%,transparent);
+}
+.kairos-nav-item[data-active='true'] .kairos-nav-icon {
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 0 0 1px color-mix(in srgb,var(--accent-fg) 16%,transparent),0 6px 16px -10px var(--accent-glow);
+}
+.kairos-nav-item:hover .kairos-nav-icon { transform:translateY(-1px); }
+.kairos-nav-item:active .kairos-nav-icon { transform:translateY(0) scale(.94); }
+
+/* Inputs feel responsive without changing their geometry. */
+.luxury-input, input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select {
+  transition:border-color var(--dur-base) var(--ease-out),box-shadow var(--dur-base) var(--ease-out),background-color var(--dur-base) var(--ease-out);
+}
+.luxury-input:focus, input:not([type='checkbox']):not([type='radio']):not([type='range']):focus, textarea:focus, select:focus {
+  border-color:color-mix(in srgb,var(--accent-fg) 72%,var(--border-strong));
+  box-shadow:0 0 0 3px var(--accent-soft);
+}
+
+/* Subtle live signal for timers and in-progress focus; static in standard mode. */
+.focus-live-dot { box-shadow:0 0 0 0 var(--accent-glow); animation:kairos-live-breathe 2.4s ease-out infinite; }
+@keyframes kairos-live-breathe {
+  0%,100% { box-shadow:0 0 0 0 var(--accent-glow); }
+  50% { box-shadow:0 0 0 5px transparent; }
+}
+
+/* Page-level reveal only in Ultra: cinematic baseline stays calm and no content
+   is hidden before hydration. */
+[data-motion='ultra'] .app-safe-content > div:not([hidden]) {
+  animation:kairos-room-arrive 300ms var(--ease-out) both;
+}
+@keyframes kairos-room-arrive {
+  from { opacity:.82; transform:translateY(5px); }
+  to { opacity:1; transform:translateY(0); }
+}
+[data-motion='standard'] .focus-live-dot { animation:none; }
+[data-motion='standard'] button:not(:disabled), [data-motion='standard'] [role='button']:not([aria-disabled='true']) {
+  transition-duration:80ms;
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { scroll-behavior:auto !important; animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; }
+  button:not(:disabled):active, [role='button']:not([aria-disabled='true']):active { transform:none; }
+}

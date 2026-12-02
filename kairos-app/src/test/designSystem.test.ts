@@ -79,6 +79,14 @@ describe('design system standards', () => {
     expect(CSS).toMatch(/--ease-out: cubic-bezier/);
   });
 
+  it('provides consistent room-wide tactile feedback without layout movement', () => {
+    expect(CSS).toContain('button.rail-row::after');
+    expect(CSS).toContain('.kairos-nav-item:hover .kairos-nav-icon');
+    expect(CSS).toContain('.focus-live-dot');
+    expect(CSS).toContain("[data-motion='ultra'] .app-safe-content > div:not([hidden])");
+    expect(CSS).toContain('prefers-reduced-motion:reduce');
+  });
+
   it('keeps decorative micro-delights optional and off for reduced-motion users', () => {
     expect(CSS).toContain('.empty-state__icon::before');
     expect(CSS).toContain('.assistant-hero__mark::after');

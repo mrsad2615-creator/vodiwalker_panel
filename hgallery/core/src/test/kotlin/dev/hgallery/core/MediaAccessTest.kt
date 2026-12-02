@@ -6,17 +6,18 @@ import kotlin.test.assertEquals
 class MediaAccessTest {
     @Test
     fun classifiesAllPermissionCombinations() {
-        for (images in listOf(false, true)) {
-            for (videos in listOf(false, true)) {
-                for (selected in listOf(false, true)) {
-                    val expected = when {
-                        images && videos -> MediaAccess.FULL
-                        images || videos || selected -> MediaAccess.PARTIAL
-                        else -> MediaAccess.NONE
-                    }
-                    assertEquals(expected, mediaAccess(images, videos, selected))
-                }
-            }
+        val cases = listOf(
+            Triple(false, false, false) to MediaAccess.NONE,
+            Triple(false, false, true) to MediaAccess.PARTIAL,
+            Triple(false, true, false) to MediaAccess.PARTIAL,
+            Triple(false, true, true) to MediaAccess.PARTIAL,
+            Triple(true, false, false) to MediaAccess.PARTIAL,
+            Triple(true, false, true) to MediaAccess.PARTIAL,
+            Triple(true, true, false) to MediaAccess.FULL,
+            Triple(true, true, true) to MediaAccess.FULL,
+        )
+        cases.forEach { (permissions, expected) ->
+            assertEquals(expected, mediaAccess(permissions.first, permissions.second, permissions.third))
         }
     }
 }

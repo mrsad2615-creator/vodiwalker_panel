@@ -82,7 +82,7 @@ fun AlbumsScreen(
 
     Column(modifier = modifier.fillMaxSize().background(palette.page)) {
         Spacer(Modifier.statusBarsPadding())
-        HgToolbar(onSearch = onSearch, onMore = {}, modifier = Modifier.padding(end = 6.dp))
+        HgToolbar(onSearch = onSearch, onMore = null, modifier = Modifier.padding(end = 6.dp))
         HgScreenTitle(title = stringResource(R.string.tab_albums))
         Spacer(Modifier.height(18.dp))
 

@@ -26,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,6 +133,7 @@ fun ViewerScreen(
     val pagerState = rememberPagerState(initialPage = initialIndex) { items.size }
     var chromeVisible by remember { mutableStateOf(true) }
     var pendingDelete by remember { mutableStateOf<MediaItem?>(null) }
+    var detailsVisible by remember { mutableStateOf(false) }
     var awaitingDeleteId by remember { mutableStateOf<Long?>(null) }
     val deleteConsent = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartIntentSenderForResult(),
@@ -201,13 +204,7 @@ fun ViewerScreen(
                         color = Color.White,
                     )
                     Spacer(Modifier.weight(1f))
-                    HgIconButton(
-                        icon = HgIcons.More,
-                        contentDescription = stringResource(R.string.more_options),
-                        onClick = {},
-                        enabled = false,
-                        tint = Color.White.copy(alpha = 0.35f),
-                    )
+                    Spacer(Modifier.size(48.dp))
                 }
                 if (current != null) {
                     Text(
@@ -220,6 +217,10 @@ fun ViewerScreen(
                     )
                 }
             }
+        }
+
+        if (detailsVisible && current != null) {
+            MediaDetailsDialog(current) { detailsVisible = false }
         }
 
         val queued = pendingDelete
@@ -275,7 +276,9 @@ fun ViewerScreen(
                         HgIconButton(
                             icon = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.viewer_previous),
-                            onClick = { coroutine.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) } },
+                            onClick = {
+                                coroutine.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
+                            },
                             enabled = pagerState.currentPage > 0,
                             tint = Color.White,
                             modifier = Modifier.testTag(HgTestTags.VIEWER_PREVIOUS),
@@ -283,7 +286,9 @@ fun ViewerScreen(
                         HgIconButton(
                             icon = Icons.AutoMirrored.Filled.ArrowForward,
                             contentDescription = stringResource(R.string.viewer_next),
-                            onClick = { coroutine.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) } },
+                            onClick = {
+                                coroutine.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
+                            },
                             enabled = pagerState.currentPage < items.lastIndex,
                             tint = Color.White,
                             modifier = Modifier.testTag(HgTestTags.VIEWER_NEXT),
@@ -297,10 +302,7 @@ fun ViewerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceEvenly,
                     ) {
-                        // Edit and Details are not implemented yet. They are
-                        // disabled rather than silently doing nothing when
-                        // tapped, because a control that looks usable and is not
-                        // is worse than one that reads as unavailable.
+                        // Edit is disabled until a real editor is available.
                         // Sharing one item is the same code path as sharing a
                         // selection, so it is genuinely wired, not a placeholder.
                         HgIconButton(
@@ -341,15 +343,37 @@ fun ViewerScreen(
                         HgIconButton(
                             icon = HgIcons.Info,
                             contentDescription = stringResource(R.string.details),
-                            onClick = {},
-                            enabled = false,
-                            tint = Color.White.copy(alpha = 0.35f),
+                            onClick = { detailsVisible = true },
+                            tint = Color.White,
                         )
                     }
                 }
             }
         }
     }
+}
+
+/** Shows only metadata available from the local media provider. */
+@Composable
+private fun MediaDetailsDialog(item: MediaItem, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.details)) },
+        text = {
+            Column {
+                Text(item.displayName)
+                Text(item.mimeType)
+                Text(android.text.format.Formatter.formatFileSize(context, item.sizeBytes))
+                if (item.width > 0 && item.height > 0) Text("${item.width} × ${item.height}")
+                if (item.dateTakenMs > 0L) {
+                    val formatted = java.text.DateFormat.getDateTimeInstance().format(java.util.Date(item.dateTakenMs))
+                    Text(formatted)
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
+    )
 }
 
 /**

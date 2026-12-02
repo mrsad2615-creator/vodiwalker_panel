@@ -1,5 +1,6 @@
 package dev.hgallery.app
 
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
@@ -100,8 +101,8 @@ class SelectionTest {
         val height = rule.onNodeWithTag(HgTestTags.SELECTION_BAR)
             .fetchSemanticsNode().size.height
         assertTrue(
-            height > 40 * rule.density.density,
             "the selection action bar was $height px tall, so it is not really on screen",
+            height > 40 * rule.density.density,
         )
     }
 

@@ -157,7 +157,7 @@ private fun SelectionAwarePhotos(
         Column(Modifier.fillMaxWidth()) {
             HgToolbar(
                 onSearch = onSearch,
-                onMore = {},
+                onMore = null,
                 viewAction = {
                     // Selection is reachable without a long press, so the feature
                     // is discoverable and can be driven by a test.

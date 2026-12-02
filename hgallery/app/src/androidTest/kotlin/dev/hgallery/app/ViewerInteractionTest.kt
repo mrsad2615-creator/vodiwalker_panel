@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,6 +40,9 @@ class ViewerInteractionTest {
             }
         }
         rule.onNodeWithText("first.jpg").assertIsDisplayed()
+        rule.onNodeWithContentDescription("Details").performClick()
+        rule.onNodeWithText("image/jpeg").assertIsDisplayed()
+        rule.onNodeWithText("Close").performClick()
         rule.onNodeWithTag(HgTestTags.VIEWER).performTouchInput { swipeLeft() }
         rule.onNodeWithTag(HgTestTags.VIEWER).performTouchInput { swipeUp() }
         rule.onNodeWithText("first.jpg").assertIsDisplayed()

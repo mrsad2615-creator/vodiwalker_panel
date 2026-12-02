@@ -83,6 +83,8 @@ private const val TAG = "HGalleryViewer"
 /** Exposes zoom state to automated tests without replacing the image description. */
 val ViewerZoomKey = SemanticsPropertyKey<Float>("ViewerZoom")
 var SemanticsPropertyReceiver.viewerZoom by ViewerZoomKey
+val ViewerPageKey = SemanticsPropertyKey<Int>("ViewerPage")
+var SemanticsPropertyReceiver.viewerPage by ViewerPageKey
 
 /**
  * Full-screen viewer.
@@ -172,6 +174,7 @@ fun ViewerScreen(
     Box(
         modifier = Modifier
             .testTag(HgTestTags.VIEWER)
+            .semantics { viewerPage = pagerState.currentPage }
             .fillMaxSize()
             .background(Color.Black),
     ) {

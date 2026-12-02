@@ -1,7 +1,10 @@
 package dev.hgallery.app
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,6 +22,7 @@ import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.ui.theme.HgTheme
 import dev.hgallery.app.ui.viewer.ViewerScreen
 import dev.hgallery.app.ui.viewer.ViewerZoomKey
+import dev.hgallery.app.ui.viewer.ViewerPageKey
 import dev.hgallery.core.MediaItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -47,6 +51,9 @@ class ViewerInteractionTest {
     private fun zoomOf(id: Long): Float =
         rule.onNodeWithTag(HgTestTags.viewerImage(id)).fetchSemanticsNode().config[ViewerZoomKey]
 
+    private fun currentPage(): Int =
+        rule.onNodeWithTag(HgTestTags.VIEWER).fetchSemanticsNode().config[ViewerPageKey]
+
     @Test
     fun horizontalSwipesChangeImagesAndVerticalSwipeDoesNot() {
         showViewer()
@@ -56,6 +63,7 @@ class ViewerInteractionTest {
         rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeLeft() }
         rule.onNodeWithText("second.jpg").assertIsDisplayed()
         rule.onNodeWithTag(HgTestTags.viewerImage(1)).performTouchInput { swipeRight() }
+        assertEquals("Swiping right should return to the previous photo", 0, currentPage())
         rule.onNodeWithText("first.jpg").assertIsDisplayed()
         rule.onNodeWithTag(HgTestTags.VIEWER_NEXT).performClick()
         rule.onNodeWithText("second.jpg").assertIsDisplayed()
@@ -78,6 +86,19 @@ class ViewerInteractionTest {
         assertEquals(1f, zoomOf(0), 0.01f)
         rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeLeft() }
         rule.onNodeWithText("second.jpg").assertIsDisplayed()
+    }
+
+    @Test
+    fun rtlSwipesFollowTheLayoutDirection() {
+        rule.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                HgTheme { ViewerScreen(AppContainer(rule.activity), items.first().id, items, onClose = {}) }
+            }
+        }
+        rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { swipeRight() }
+        assertEquals("RTL swipe should advance", 1, currentPage())
+        rule.onNodeWithTag(HgTestTags.viewerImage(1)).performTouchInput { swipeLeft() }
+        assertEquals("RTL swipe should go back", 0, currentPage())
     }
 
     @Test

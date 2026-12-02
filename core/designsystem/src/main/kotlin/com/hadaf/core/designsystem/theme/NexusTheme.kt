@@ -24,40 +24,103 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import com.hadaf.core.designsystem.R
+import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.model.AppLanguage
+import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.RenderingTier
+import java.util.Locale
 
 /**
- * Strictly enforced NEXUS CORE Palette Tokens (Section 7.1).
+ * NEXUS v2.0 Flagship Palette Tokens — Distinct Domain Signatures & High-Contrast Carbon/Ivory Surfaces.
  */
 object NexusPalette {
-    val ObsidianBlack = Color(0xFF090911)
-    val DeepViolet = Color(0xFF171326)
-    val ElectricViolet = Color(0xFF7546F5)
-    val SoftLavender = Color(0xFFB99AFF)
-    val ChampagneGold = Color(0xFFD8B66E)
-    val WarmIvory = Color(0xFFF1E8D6)
+    val ObsidianBlack = Color(0xFF07090F)
+    val DeepViolet = Color(0xFF111624)
+    val ElectricViolet = Color(0xFFA855F7)
+    val SoftLavender = Color(0xFFC4B5FD)
+    val ChampagneGold = Color(0xFFF59E0B)
+    val WarmIvory = Color(0xFFF6F4EE)
 
-    // Laboratory Signature Accents
-    val CryoIceBlue = Color(0xFF38BDF8)
+    // Distinct Signature Accents for the 4 Laboratories
+    val CryoIceBlue = Color(0xFF38BDF8)     // VISION
+    val LaserMint = Color(0xFF10B981)       // TYPE
+    val AmberReadGold = Color(0xFFF59E0B)   // READ
+    val BrainRoyalViolet = Color(0xFFA855F7)// BRAIN
+
     val DeepIndigo = Color(0xFF131A38)
-    val AnodizedGraphite = Color(0xFF1E1E2A)
-    val LaserMint = Color(0xFF2DD4BF)
-    val DeepEspressoInk = Color(0xFF1A1412)
-    val WarmParchmentElevated = Color(0xFFF9F4EA)
-    val IvorySurfaceSecondary = Color(0xFFE7DCC6)
+    val AnodizedGraphite = Color(0xFF1A2032)
+    val DeepEspressoInk = Color(0xFF111520)
+    val WarmParchmentElevated = Color(0xFFFFFFFF)
+    val IvorySurfaceSecondary = Color(0xFFECE9E0)
 
-    // Semantic High-Contrast Diagnostic Colors (WCAG 2.2 AAA calibrated)
-    val VerifiedEmerald = Color(0xFF34D399)
+    // Stroop & Semantic High-Contrast Diagnostic Colors
+    val VerifiedEmerald = Color(0xFF10B981)
     val CautionAmber = Color(0xFFF59E0B)
-    val GuardrailCrimson = Color(0xFFF87171)
-    val CrimsonLightMode = Color(0xFFB91C1C)
+    val GuardrailCrimson = Color(0xFFF43F5E)
+    val CrimsonLightMode = Color(0xFFDC2626)
+
+    val StroopRed = Color(0xFFEF4444)
+    val StroopBlue = Color(0xFF38BDF8)
+    val StroopGreen = Color(0xFF10B981)
+    val StroopYellow = Color(0xFFFACC15)
 }
 
 /**
- * Atmospheric Lighting Model Tokens (distinct Dark Obsidian vs Light Warm Ivory physics).
+ * Bilingual numeral, unit, and protocol title formatter ensuring zero English leakage in Persian mode.
  */
+object NexusFormat {
+    private val persianDigits = charArrayOf('۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹')
+
+    fun digits(input: String, language: AppLanguage): String {
+        if (language != AppLanguage.FA) return input
+        val sb = StringBuilder(input.length)
+        for (ch in input) {
+            if (ch in '0'..'9') {
+                sb.append(persianDigits[ch - '0'])
+            } else {
+                sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    fun int(value: Int, language: AppLanguage): String =
+        digits(value.toString(), language)
+
+    fun long(value: Long, language: AppLanguage): String =
+        digits(value.toString(), language)
+
+    fun decimal(value: Double, decimals: Int = 1, language: AppLanguage): String =
+        digits(String.format(Locale.US, "%.${decimals}f", value), language)
+
+    fun percent(ratioZeroToOne: Double, language: AppLanguage): String {
+        val pct = (ratioZeroToOne * 100.0).toInt().coerceIn(0, 100)
+        return if (language == AppLanguage.FA) "${int(pct, language)}٪" else "$pct%"
+    }
+
+    fun percentInt(pct: Int, language: AppLanguage): String =
+        if (language == AppLanguage.FA) "${int(pct, language)}٪" else "$pct%"
+
+    fun ms(milliseconds: Double, language: AppLanguage): String {
+        val rounded = String.format(Locale.US, "%.0f", milliseconds)
+        return if (language == AppLanguage.FA) "${digits(rounded, language)} م‌ث" else "$rounded ms"
+    }
+
+    fun wpm(rate: Double, language: AppLanguage): String {
+        val rounded = String.format(Locale.US, "%.0f", rate)
+        return if (language == AppLanguage.FA) "${digits(rounded, language)} کلمه/دقیقه" else "$rounded WPM"
+    }
+
+    fun levelBadge(level: Int, language: AppLanguage): String =
+        if (language == AppLanguage.FA) "سطح ${int(level, language)} از ۱۰" else "Level $level/10"
+
+    fun exerciseTitle(rawExerciseId: String, language: AppLanguage): String {
+        val ex = ExerciseId.fromId(rawExerciseId) ?: return rawExerciseId
+        return HadafScientificCatalog.protocolFor(ex).name.resolve(language)
+    }
+}
+
 @Immutable
 data class NexusColorTokens(
     val isDark: Boolean,
@@ -80,33 +143,33 @@ data class NexusColorTokens(
     )
 
     fun accentForLab(lab: LaboratoryId): Color = when (lab) {
-        LaboratoryId.VISION -> if (isDark) NexusPalette.CryoIceBlue else Color(0xFF0369A1)
-        LaboratoryId.TYPE -> NexusPalette.ElectricViolet
-        LaboratoryId.READ -> if (isDark) NexusPalette.ChampagneGold else Color(0xFF92600E)
-        LaboratoryId.BRAIN -> if (isDark) NexusPalette.ChampagneGold else NexusPalette.ElectricViolet
+        LaboratoryId.VISION -> if (isDark) NexusPalette.CryoIceBlue else Color(0xFF0284C7)
+        LaboratoryId.TYPE -> if (isDark) NexusPalette.LaserMint else Color(0xFF059669)
+        LaboratoryId.READ -> if (isDark) NexusPalette.AmberReadGold else Color(0xFFD97706)
+        LaboratoryId.BRAIN -> if (isDark) NexusPalette.BrainRoyalViolet else Color(0xFF7C3AED)
     }
 
     fun secondaryForLab(lab: LaboratoryId): Color = when (lab) {
-        LaboratoryId.VISION -> NexusPalette.ElectricViolet
-        LaboratoryId.TYPE -> if (isDark) NexusPalette.LaserMint else Color(0xFF0F766E)
-        LaboratoryId.READ -> if (isDark) NexusPalette.WarmIvory else NexusPalette.DeepEspressoInk
-        LaboratoryId.BRAIN -> if (isDark) NexusPalette.SoftLavender else Color(0xFF5B21B6)
+        LaboratoryId.VISION -> Color(0xFF0EA5E9)
+        LaboratoryId.TYPE -> Color(0xFF34D399)
+        LaboratoryId.READ -> Color(0xFFFBBF24)
+        LaboratoryId.BRAIN -> Color(0xFFC084FC)
     }
 }
 
 val DarkObsidianColorTokens = NexusColorTokens(
     isDark = true,
-    canvasPrimary = NexusPalette.ObsidianBlack,
-    surfaceElevated = NexusPalette.DeepViolet,
-    surfaceRecessed = Color(0xFF100E1B),
-    inkPrimary = Color(0xFFF7F5FF),
-    inkSecondary = Color(0xFFD0C8E8),
-    inkMuted = Color(0xFF8E85AB),
-    kineticAccent = NexusPalette.ElectricViolet,
-    luminousHighlight = NexusPalette.SoftLavender,
-    prestigeGold = NexusPalette.ChampagneGold,
-    specularEdgeTop = Color(0x47B99AFF),
-    specularEdgeBottom = Color(0x1FD8B66E),
+    canvasPrimary = Color(0xFF07090F),
+    surfaceElevated = Color(0xFF111624),
+    surfaceRecessed = Color(0xFF0B0E18),
+    inkPrimary = Color(0xFFF8FAFC),
+    inkSecondary = Color(0xFFCBD5E1),
+    inkMuted = Color(0xFF94A3B8),
+    kineticAccent = Color(0xFF6366F1),
+    luminousHighlight = Color(0xFF38BDF8),
+    prestigeGold = Color(0xFFF59E0B),
+    specularEdgeTop = Color(0x3894A3B8),
+    specularEdgeBottom = Color(0x1494A3B8),
     errorCrimson = NexusPalette.GuardrailCrimson,
     verifiedMint = NexusPalette.LaserMint
 )
@@ -117,23 +180,17 @@ val LightEditorialIvoryTokens = NexusColorTokens(
     surfaceElevated = NexusPalette.WarmParchmentElevated,
     surfaceRecessed = NexusPalette.IvorySurfaceSecondary,
     inkPrimary = NexusPalette.DeepEspressoInk,
-    inkSecondary = Color(0xFF423630),
-    inkMuted = Color(0xFF6E5E54),
-    kineticAccent = Color(0xFF5B2EF0),
-    luminousHighlight = Color(0xFF7546F5),
-    prestigeGold = Color(0xFF8F6214),
-    specularEdgeTop = Color(0x66FFFFFF),
-    specularEdgeBottom = Color(0x388F6214),
-    errorCrimson = Color(0xFFB91C1C),
-    verifiedMint = Color(0xFF0F766E)
+    inkSecondary = Color(0xFF334155),
+    inkMuted = Color(0xFF64748B),
+    kineticAccent = Color(0xFF4F46E5),
+    luminousHighlight = Color(0xFF0284C7),
+    prestigeGold = Color(0xFFD97706),
+    specularEdgeTop = Color(0x260F172A),
+    specularEdgeBottom = Color(0x120F172A),
+    errorCrimson = Color(0xFFDC2626),
+    verifiedMint = Color(0xFF059669)
 )
 
-/**
- * Bundled Local Font Families:
- * - Vazirmatn (Persian RTL primary)
- * - Space Grotesk (English geometric & `tnum` tabular numerals)
- * - Fraunces (Editorial scientific headers & reading titles)
- */
 object NexusFontFamilies {
     val Vazirmatn = FontFamily(
         Font(R.font.vazirmatn_wght, FontWeight.Light),
@@ -188,15 +245,15 @@ fun buildNexusTypography(language: AppLanguage): NexusTypographyTokens {
         editorialDisplay = TextStyle(
             fontFamily = editorialFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 28.sp,
-            lineHeight = 38.sp,
+            fontSize = 24.sp,
+            lineHeight = 34.sp,
             platformStyle = noPad
         ),
         titleLarge = TextStyle(
             fontFamily = primaryFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 21.sp,
-            lineHeight = 30.sp,
+            fontSize = 19.sp,
+            lineHeight = 28.sp,
             platformStyle = noPad
         ),
         titleMedium = TextStyle(
@@ -210,45 +267,42 @@ fun buildNexusTypography(language: AppLanguage): NexusTypographyTokens {
             fontFamily = primaryFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 14.sp,
-            lineHeight = 22.sp,
+            lineHeight = 23.sp,
             platformStyle = noPad
         ),
         bodyReading = TextStyle(
             fontFamily = primaryFamily,
             fontWeight = FontWeight.Normal,
             fontSize = 18.sp,
-            lineHeight = 28.sp, // >1.5x optimal reading line-height multiplier
+            lineHeight = 32.sp,
             platformStyle = noPad
         ),
         captionLabel = TextStyle(
             fontFamily = primaryFamily,
             fontWeight = FontWeight.Medium,
             fontSize = 12.sp,
-            lineHeight = 17.sp,
+            lineHeight = 18.sp,
             platformStyle = noPad
         ),
         metricTabularLarge = TextStyle(
-            fontFamily = NexusFontFamilies.SpaceGrotesk,
+            fontFamily = primaryFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = 26.sp,
+            fontSize = 24.sp,
             lineHeight = 32.sp,
             fontFeatureSettings = "tnum",
             platformStyle = noPad
         ),
         metricTabularSmall = TextStyle(
-            fontFamily = NexusFontFamilies.SpaceGrotesk,
+            fontFamily = primaryFamily,
             fontWeight = FontWeight.SemiBold,
             fontSize = 13.sp,
-            lineHeight = 18.sp,
+            lineHeight = 19.sp,
             fontFeatureSettings = "tnum",
             platformStyle = noPad
         )
     )
 }
 
-/**
- * Critically Damped Spring Physics — linear interpolations are strictly banned (Section 7.3).
- */
 object NexusMotion {
     fun <T> criticallyDampedSpring(): FiniteAnimationSpec<T> = spring(
         dampingRatio = Spring.DampingRatioNoBouncy,
@@ -262,7 +316,7 @@ object NexusMotion {
 }
 
 val LocalNexusColors = staticCompositionLocalOf { DarkObsidianColorTokens }
-val LocalNexusTypography = staticCompositionLocalOf { buildNexusTypography(AppLanguage.EN) }
+val LocalNexusTypography = staticCompositionLocalOf { buildNexusTypography(AppLanguage.FA) }
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.FA }
 val LocalRenderingTier = staticCompositionLocalOf { RenderingTier.ULTRA }
 

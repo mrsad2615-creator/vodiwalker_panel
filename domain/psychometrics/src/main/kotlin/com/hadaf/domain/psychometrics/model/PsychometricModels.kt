@@ -33,42 +33,42 @@ enum class LaboratoryId(
 ) {
     VISION(
         code = "VISION",
-        title = BilingualText("آزمایشگاه بینایی", "VISION LAB"),
+        title = BilingualText("بینایی و توجه", "VISION"),
         subtitle = BilingualText(
-            "توجه دیداری، سایکوفیزیک و ادراک پیرامونی",
-            "Visual Attention, Psychophysics & Peripheral Perception"
+            "سرعت تشخیص، ردیابی اشیاء و میدان دید پیرامونی",
+            "Visual Speed, Object Tracking & Peripheral Focus"
         ),
         primaryAccentHex = 0xFF38BDF8L,
-        secondaryAccentHex = 0xFF7546F5L
+        secondaryAccentHex = 0xFF0EA5E9L
     ),
     TYPE(
         code = "TYPE",
-        title = BilingualText("آزمایشگاه تایپ", "TYPE LAB"),
+        title = BilingualText("تایپ هوشمند", "TYPE"),
         subtitle = BilingualText(
-            "پویایی حرکتی-شناختی کلیدزنی و مهندسی خط فارسی/انگلیسی",
-            "Motor-Cognitive Keystroke Dynamics & Bilingual Ergonomics"
+            "سرعت، دقت و روانی تایپ فارسی و انگلیسی",
+            "Speed, Accuracy & Bilingual Keystroke Flow"
         ),
-        primaryAccentHex = 0xFF7546F5L,
+        primaryAccentHex = 0xFF10B981L,
         secondaryAccentHex = 0xFF2DD4BFL
     ),
     READ(
         code = "READ",
-        title = BilingualText("آزمایشگاه خواندن", "READ LAB"),
+        title = BilingualText("تندخوانی و درک", "READ"),
         subtitle = BilingualText(
-            "آهنگ حرکت چشم، پردازش واژگانی و درک عمیق متن",
-            "Oculomotor Pacing, Lexical Processing & Deep Comprehension"
+            "مطالعه سریع، هدایت چشم و یادآوری عمیق متن",
+            "Guided Pacing, RSVP Focus & Deep Comprehension"
         ),
-        primaryAccentHex = 0xFFD8B66EL,
-        secondaryAccentHex = 0xFFF1E8D6L
+        primaryAccentHex = 0xFFF59E0BL,
+        secondaryAccentHex = 0xFFD8B66EL
     ),
     BRAIN(
         code = "BRAIN",
-        title = BilingualText("آزمایشگاه کارکردهای اجرایی", "BRAIN LAB"),
+        title = BilingualText("تمرکز و حافظه", "BRAIN"),
         subtitle = BilingualText(
-            "حافظه کاری، مهار شناختی، انعطاف‌پذیری و استدلال سیال",
-            "Working Memory, Inhibitory Control & Executive Architecture"
+            "حافظه کاری، کنترل تکانه، محاسبه و استدلال",
+            "Working Memory, Impulse Control & Logic"
         ),
-        primaryAccentHex = 0xFFD8B66EL,
+        primaryAccentHex = 0xFFA855F7L,
         secondaryAccentHex = 0xFF7546F5L
     )
 }

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,9 +30,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -76,7 +79,6 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import javax.inject.Inject
 
-// Type-Safe Compose Navigation Routes
 @Serializable object HomeRoute
 @Serializable object VisionRoute
 @Serializable object TypeRoute
@@ -126,7 +128,7 @@ class RootShellViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             repository.completeOnboarding(
-                displayName = displayName.ifBlank { "پژوهشگر هدف" },
+                displayName = displayName.trim(),
                 language = language,
                 darkTheme = darkTheme,
                 focusLab = focusLab
@@ -167,19 +169,23 @@ fun HadafRootApp(
         val profile = shellState.profile
 
         if (shellState.isReady && profile != null && !profile.onboardingCompleted) {
-            NonCoerciveScientificOnboardingScreen(
+            SleekWelcomeScreen(
                 currentLanguage = lang,
                 onSelectLanguage = viewModel::setLanguage,
-                onCompleteOnboarding = { name, focusLab, runBaselineNow ->
+                onCompleteOnboarding = { name, focusLab ->
                     viewModel.finishOnboarding(name, lang, darkTheme, focusLab)
-                    if (runBaselineNow) {
-                        navController.navigate(AssessmentRoute)
-                    }
                 }
             )
         } else {
             val backStackEntry by navController.currentBackStackEntryAsState()
             val currentDest = backStackEntry?.destination
+
+            val isImmersiveStudio = currentDest?.hasRoute<VisionRoute>() == true ||
+                currentDest?.hasRoute<TypeRoute>() == true ||
+                currentDest?.hasRoute<ReadRoute>() == true ||
+                currentDest?.hasRoute<BrainRoute>() == true ||
+                currentDest?.hasRoute<AssessmentRoute>() == true
+
             val selectedKey = when {
                 currentDest?.hasRoute<AnalyticsRoute>() == true -> "analytics"
                 currentDest?.hasRoute<LibraryRoute>() == true -> "library"
@@ -189,10 +195,10 @@ fun HadafRootApp(
 
             val dockItems = remember {
                 listOf(
-                    NavDestinationItem("home", BilingualText("هسته هدف", "NEXUS"), NexusGlyph.NEXUS_HUB),
-                    NavDestinationItem("analytics", BilingualText("تحلیل", "TELEMETRY"), NexusGlyph.ANALYTICS),
-                    NavDestinationItem("library", BilingualText("علم و برنامه", "SCIENCE"), NexusGlyph.LIBRARY),
-                    NavDestinationItem("settings", BilingualText("حاکمیت داده", "VAULT"), NexusGlyph.SHIELD_AIRGAP)
+                    NavDestinationItem("home", BilingualText("خانه", "Home"), NexusGlyph.NEXUS_HUB),
+                    NavDestinationItem("analytics", BilingualText("پیشرفت", "Progress"), NexusGlyph.ANALYTICS),
+                    NavDestinationItem("library", BilingualText("برنامه", "Plan"), NexusGlyph.LIBRARY),
+                    NavDestinationItem("settings", BilingualText("تنظیمات", "Settings"), NexusGlyph.SETTINGS)
                 )
             }
 
@@ -203,22 +209,24 @@ fun HadafRootApp(
                     .statusBarsPadding(),
                 containerColor = NexusTheme.colors.canvasPrimary,
                 bottomBar = {
-                    NexusFloatingNavigationBar(
-                        items = dockItems,
-                        selectedRoute = selectedKey,
-                        onSelectRoute = { key ->
-                            when (key) {
-                                "home" -> navController.navigate(HomeRoute) {
-                                    popUpTo(HomeRoute) { inclusive = false }
-                                    launchSingleTop = true
+                    if (!isImmersiveStudio) {
+                        NexusFloatingNavigationBar(
+                            items = dockItems,
+                            selectedRoute = selectedKey,
+                            onSelectRoute = { key ->
+                                when (key) {
+                                    "home" -> navController.navigate(HomeRoute) {
+                                        popUpTo(HomeRoute) { inclusive = false }
+                                        launchSingleTop = true
+                                    }
+                                    "analytics" -> navController.navigate(AnalyticsRoute) { launchSingleTop = true }
+                                    "library" -> navController.navigate(LibraryRoute) { launchSingleTop = true }
+                                    "settings" -> navController.navigate(SettingsRoute) { launchSingleTop = true }
                                 }
-                                "analytics" -> navController.navigate(AnalyticsRoute) { launchSingleTop = true }
-                                "library" -> navController.navigate(LibraryRoute) { launchSingleTop = true }
-                                "settings" -> navController.navigate(SettingsRoute) { launchSingleTop = true }
-                            }
-                        },
-                        modifier = Modifier.navigationBarsPadding()
-                    )
+                            },
+                            modifier = Modifier.navigationBarsPadding()
+                        )
+                    }
                 }
             ) { innerPadding ->
                 Box(
@@ -245,10 +253,18 @@ fun HadafRootApp(
                                 onOpenSettings = { navController.navigate(SettingsRoute) }
                             )
                         }
-                        composable<VisionRoute> { VisionLaboratoryScreen() }
-                        composable<TypeRoute> { TypeLaboratoryScreen() }
-                        composable<ReadRoute> { ReadLaboratoryScreen() }
-                        composable<BrainRoute> { BrainLaboratoryScreen() }
+                        composable<VisionRoute> {
+                            VisionLaboratoryScreen(onBack = { navController.popBackStack() })
+                        }
+                        composable<TypeRoute> {
+                            TypeLaboratoryScreen(onBack = { navController.popBackStack() })
+                        }
+                        composable<ReadRoute> {
+                            ReadLaboratoryScreen(onBack = { navController.popBackStack() })
+                        }
+                        composable<BrainRoute> {
+                            BrainLaboratoryScreen(onBack = { navController.popBackStack() })
+                        }
                         composable<AnalyticsRoute> {
                             PerformanceCenterScreen(
                                 onOpenAssessmentBattery = { navController.navigate(AssessmentRoute) }
@@ -269,14 +285,14 @@ fun HadafRootApp(
 }
 
 @Composable
-private fun NonCoerciveScientificOnboardingScreen(
+private fun SleekWelcomeScreen(
     currentLanguage: AppLanguage,
     onSelectLanguage: (AppLanguage) -> Unit,
-    onCompleteOnboarding: (displayName: String, focusLab: LaboratoryId, runBaselineNow: Boolean) -> Unit
+    onCompleteOnboarding: (displayName: String, focusLab: LaboratoryId) -> Unit
 ) {
     val colors = NexusTheme.colors
     var nameInput by remember { mutableStateOf("") }
-    var selectedFocus by remember { mutableStateOf(LaboratoryId.VISION) }
+    var selectedFocus by remember { mutableStateOf(LaboratoryId.BRAIN) }
 
     Column(
         modifier = Modifier
@@ -284,128 +300,126 @@ private fun NonCoerciveScientificOnboardingScreen(
             .background(colors.canvasPrimary)
             .statusBarsPadding()
             .navigationBarsPadding()
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(22.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        NexusSpecularCard(accentBorderOverride = colors.prestigeGold) {
-            Box(modifier = Modifier.fillMaxWidth().height(160.dp)) {
-                NexusCore3DViewport(
-                    modifier = Modifier.fillMaxSize(),
-                    focusedLab = null,
-                    isPrecision2DLocked = false
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = BilingualText("به آزمایشگاه شناختی هدف (HADAF) خوش آمدید", "Welcome to HADAF Cognitive Instrument").resolve(currentLanguage),
-                style = NexusTheme.typography.editorialDisplay,
-                color = colors.prestigeGold
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = BilingualText(
-                    "ابزار روان‌سنجی ۱۰۰٪ آفلاین، دوزبانه و مبتنی بر شواهد داوری‌شده برای سنجش و پرورش دقت دیداری، تایپ دوخطی، مطالعه کنترل‌شده و کارکردهای اجرایی.",
-                    "100% air-gapped, bilingual psychometric laboratory for visual chronometry, dual-script typing dynamics, comprehension-verified reading, and executive control."
-                ).resolve(currentLanguage),
-                style = NexusTheme.typography.bodyPrimary,
-                color = colors.inkSecondary
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(155.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            NexusCore3DViewport(
+                modifier = Modifier.fillMaxSize(),
+                focusedLab = selectedFocus,
+                isPrecision2DLocked = false
             )
         }
+
+        Text(
+            text = BilingualText("به «هدف» خوش آمدید", "Welcome to HADAF").resolve(currentLanguage),
+            style = NexusTheme.typography.editorialDisplay,
+            color = colors.inkPrimary,
+            textAlign = TextAlign.Center
+        )
+        Text(
+            text = BilingualText(
+                "باشگاه ۱۰۰٪ آفلاین برای تقویت سرعت دید، تایپ دوزبانه، تندخوانی و تمرکز ذهن",
+                "100% offline studio for visual speed, bilingual typing, guided reading, and focus"
+            ).resolve(currentLanguage),
+            style = NexusTheme.typography.bodyPrimary,
+            color = colors.inkSecondary,
+            textAlign = TextAlign.Center
+        )
 
         // Language Choice
-        NexusSpecularCard {
-            Text(
-                text = BilingualText("۱. انتخاب زبان و جهت نوشتار", "1. Select Primary Script & Layout").resolve(currentLanguage),
-                style = NexusTheme.typography.titleMedium,
-                color = colors.inkPrimary
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            NexusActionButton(
+                text = "فارسی",
+                outlined = currentLanguage != AppLanguage.FA,
+                accentColor = colors.luminousHighlight,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelectLanguage(AppLanguage.FA) }
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                NexusActionButton(
-                    text = "فارسی (RTL)",
-                    outlined = currentLanguage != AppLanguage.FA,
-                    accentColor = colors.kineticAccent,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelectLanguage(AppLanguage.FA) }
-                )
-                NexusActionButton(
-                    text = "English (LTR)",
-                    outlined = currentLanguage != AppLanguage.EN,
-                    accentColor = colors.kineticAccent,
-                    modifier = Modifier.weight(1f),
-                    onClick = { onSelectLanguage(AppLanguage.EN) }
-                )
-            }
+            NexusActionButton(
+                text = "English",
+                outlined = currentLanguage != AppLanguage.EN,
+                accentColor = colors.luminousHighlight,
+                modifier = Modifier.weight(1f),
+                onClick = { onSelectLanguage(AppLanguage.EN) }
+            )
         }
 
-        // Scientific Honesty & Zero-Telemetry Pledge
-        NexusSpecularCard(accentBorderOverride = colors.kineticAccent) {
+        // Optional Name & Primary Goal
+        NexusSpecularCard(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = BilingualText("۲. منشور صداقت علمی و حاکمیت داده", "2. Scientific Honesty & Air-Gap Pledge").resolve(currentLanguage),
-                style = NexusTheme.typography.titleMedium,
-                color = colors.kineticAccent
+                text = BilingualText("نام شما (اختیاری)", "Your Name (Optional)").resolve(currentLanguage),
+                style = NexusTheme.typography.captionLabel,
+                color = colors.inkSecondary
             )
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = BilingualText(
-                    "• بدون حساب کاربری، بدون اینترنت و بدون هیچ‌گونه ردیابی تبلیغاتی.\n• تمایز شفاف میان بهبود در تکلیف (Task-Specific) و انتقال نزدیک؛ بدون ادعای شبه‌علمی افزایش IQ یا سن مغز.",
-                    "• Zero accounts, zero internet permission, zero cloud telemetry.\n• Transparent distinction between task-specific skill and near transfer; zero pseudoscientific 'IQ boost' or 'brain age' claims."
-                ).resolve(currentLanguage),
-                style = NexusTheme.typography.bodyPrimary,
-                color = colors.inkPrimary
-            )
-        }
-
-        // Optional Local Display Name & Focus Domain
-        NexusSpecularCard {
-            Text(
-                text = BilingualText("۳. عنوان محلی پروفایل و کانون تمرکز", "3. Local Profile Alias & Domain Focus").resolve(currentLanguage),
-                style = NexusTheme.typography.titleMedium,
-                color = colors.inkPrimary
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            BasicTextField(
-                value = nameInput,
-                onValueChange = { nameInput = it },
-                textStyle = NexusTheme.typography.bodyPrimary.copy(color = colors.inkPrimary),
-                cursorBrush = SolidColor(colors.prestigeGold),
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(12.dp))
                     .background(colors.surfaceRecessed)
-                    .border(1.dp, colors.inkMuted.copy(alpha = 0.4f), RoundedCornerShape(10.dp))
+                    .border(1.dp, colors.inkMuted.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
                     .padding(12.dp)
+            ) {
+                if (nameInput.isEmpty()) {
+                    Text(
+                        text = BilingualText("مثلاً: علی، سارا...", "e.g. Alex...").resolve(currentLanguage),
+                        style = NexusTheme.typography.bodyPrimary,
+                        color = colors.inkMuted
+                    )
+                }
+                BasicTextField(
+                    value = nameInput,
+                    onValueChange = { nameInput = it },
+                    textStyle = NexusTheme.typography.bodyPrimary.copy(color = colors.inkPrimary),
+                    cursorBrush = SolidColor(colors.luminousHighlight),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = BilingualText("اولویت اصلی تمرین شما:", "Your Primary Focus:").resolve(currentLanguage),
+                style = NexusTheme.typography.captionLabel,
+                color = colors.inkSecondary
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                LaboratoryId.entries.forEach { lab ->
-                    NexusActionButton(
-                        text = lab.code,
-                        outlined = selectedFocus != lab,
-                        accentColor = colors.accentForLab(lab),
-                        modifier = Modifier.weight(1f),
-                        onClick = { selectedFocus = lab }
-                    )
+            LaboratoryId.entries.chunked(2).forEach { pair ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    pair.forEach { lab ->
+                        NexusActionButton(
+                            text = lab.title.resolve(currentLanguage),
+                            outlined = selectedFocus != lab,
+                            accentColor = colors.accentForLab(lab),
+                            modifier = Modifier.weight(1f),
+                            onClick = { selectedFocus = lab }
+                        )
+                    }
                 }
             }
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NexusActionButton(
-                text = BilingualText("ورود مستقیم به هسته", "Enter Hub Directly").resolve(currentLanguage),
-                outlined = true,
-                accentColor = colors.kineticAccent,
-                modifier = Modifier.weight(1f),
-                onClick = { onCompleteOnboarding(nameInput, selectedFocus, false) }
-            )
-            NexusActionButton(
-                text = BilingualText("آغاز با کالیبراسیون پایه", "Calibrate Baseline Now").resolve(currentLanguage),
-                accentColor = colors.prestigeGold,
-                modifier = Modifier.weight(1f),
-                onClick = { onCompleteOnboarding(nameInput, selectedFocus, true) }
-            )
-        }
+        NexusActionButton(
+            text = BilingualText("ورود به هدف و شروع تمرین ◀", "Enter HADAF ▶").resolve(currentLanguage),
+            accentColor = colors.luminousHighlight,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { onCompleteOnboarding(nameInput, selectedFocus) }
+        )
     }
 }

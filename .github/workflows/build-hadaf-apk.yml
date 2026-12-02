@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-and-publish-apk:
-    name: Assemble Signed HADAF Release APK & Publish Direct Link
+    name: Assemble Signed HADAF v2.0.0 APK & Publish Direct Link
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -65,19 +65,18 @@ jobs:
                   print(f"::error::{ln[:450]}")
           PY
 
-      - name: Verify Air-Gap Manifest & Package Signed Release Assets
+      - name: Verify Air-Gap Manifest & Package Signed v2.0.0 Assets
         run: |
           set -euo pipefail
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v1.0.0-release.apk
-          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v1.0.0-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v2.0.0-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v2.0.0-debug.apk
           ls -lh dist/
-          sha256sum dist/HADAF-v1.0.0-release.apk dist/HADAF-v1.0.0-debug.apk | tee dist/SHA256SUMS.txt
+          sha256sum dist/HADAF-v2.0.0-release.apk dist/HADAF-v2.0.0-debug.apk | tee dist/SHA256SUMS.txt
 
-          # Verify zero INTERNET permission inside packaged binary APK via aapt2
           AAPT2="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 | sort -V | tail -n 1)"
           if [ -n "$AAPT2" ]; then
-            PERMS="$("$AAPT2" dump permissions dist/HADAF-v1.0.0-release.apk)"
+            PERMS="$("$AAPT2" dump permissions dist/HADAF-v2.0.0-release.apk)"
             echo "$PERMS"
             if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
               echo "::error::SECURITY GATE FAILURE: android.permission.INTERNET found in APK!"
@@ -88,7 +87,7 @@ jobs:
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: HADAF-v1.0.0-apk-bundle
+          name: HADAF-v2.0.0-apk-bundle
           path: dist/*
           retention-days: 30
 
@@ -96,22 +95,22 @@ jobs:
         run: |
           set -euo pipefail
           SHORT_SHA="${GITHUB_SHA::7}"
-          TAG="hadaf-v1.0.0-${SHORT_SHA}"
-          REL_SHA256="$(sha256sum dist/HADAF-v1.0.0-release.apk | cut -d' ' -f1)"
-          DBG_SHA256="$(sha256sum dist/HADAF-v1.0.0-debug.apk | cut -d' ' -f1)"
+          TAG="hadaf-v2.0.0-${SHORT_SHA}"
+          REL_SHA256="$(sha256sum dist/HADAF-v2.0.0-release.apk | cut -d' ' -f1)"
+          DBG_SHA256="$(sha256sum dist/HADAF-v2.0.0-debug.apk | cut -d' ' -f1)"
 
           if ! gh release view "$TAG" >/dev/null 2>&1; then
             gh release create "$TAG" \
-              dist/HADAF-v1.0.0-release.apk \
-              dist/HADAF-v1.0.0-debug.apk \
+              dist/HADAF-v2.0.0-release.apk \
+              dist/HADAF-v2.0.0-debug.apk \
               dist/SHA256SUMS.txt \
               --target "${GITHUB_SHA}" \
               --prerelease \
               --latest=false \
-              --title "HADAF (هدف) v1.0.0 · Air-Gapped Psychometric APK (${SHORT_SHA})" \
-              --notes "100% Air-Gapped Bilingual (Persian RTL + English LTR) Psychometric & Motor-Cognitive Android Instrument (31 Protocols across VISION, TYPE, READ, BRAIN).
+              --title "HADAF (هدف) v2.0.0 · Complete UX & Gameplay Overhaul (${SHORT_SHA})" \
+              --notes "Complete v2.0.0 UX, Typography, RTL Spatial Lock & Interactive Gameplay Overhaul:
 
-          - **Release APK (R8 Optimized, Signed):** \`HADAF-v1.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
-          - **Debug APK:** \`HADAF-v1.0.0-debug.apk\` (SHA-256: \`${DBG_SHA256}\`)
+          - **Release APK (R8 Optimized, Signed):** \`HADAF-v2.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
+          - **Debug APK:** \`HADAF-v2.0.0-debug.apk\` (SHA-256: \`${DBG_SHA256}\`)
           - **Network Permissions:** \`0\` (Verified via \`aapt2 dump permissions\`)"
           fi

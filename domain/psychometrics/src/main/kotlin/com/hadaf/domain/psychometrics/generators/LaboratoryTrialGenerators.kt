@@ -235,6 +235,15 @@ sealed interface BrainTrialSpec {
         val expectedDirectionLeft: Boolean? // null when No-Go trial requires withholding response
     ) : BrainTrialSpec
 
+    data class StroopColorTrial(
+        override val trialIndex: Int,
+        override val presentationDurationMs: Long,
+        val wordLabel: BilingualText,
+        val wordColorIndex: Int, // 0=Red, 1=Blue, 2=Emerald, 3=Amber
+        val inkColorIndex: Int,  // User must select inkColorIndex!
+        val isCongruent: Boolean
+    ) : BrainTrialSpec
+
     data class TaskSwitchingTrial(
         override val trialIndex: Int,
         override val presentationDurationMs: Long,
@@ -695,26 +704,48 @@ object LaboratoryTrialGenerators {
                 }
             }
 
-            ExerciseId.BRAIN_INHIBITORY_CONTROL -> List(count) { idx ->
-                val isNoGo = (idx % 6 == 5)
-                val targetLeft = rng.nextBoolean()
-                val congruent = rng.nextBoolean()
-                val centerArrow = if (targetLeft) "←" else "→"
-                val flankerArrow = if (congruent) centerArrow else if (targetLeft) "→" else "←"
-                val stimulus = if (isNoGo) {
-                    "✕ ✕ ■ ✕ ✕"
-                } else {
-                    "$flankerArrow $flankerArrow $centerArrow $flankerArrow $flankerArrow"
-                }
-                val dur = max(protocol.minStimulusDurationMs, protocol.stimulusDurationMsAtLevel1 - (level - 1) * 115L)
-                BrainTrialSpec.InhibitoryFlankerTrial(
-                    trialIndex = idx,
-                    presentationDurationMs = dur,
-                    stimulusString = stimulus,
-                    isCongruent = congruent && !isNoGo,
-                    isNoGoStopTrial = isNoGo,
-                    expectedDirectionLeft = if (isNoGo) null else targetLeft
+            ExerciseId.BRAIN_INHIBITORY_CONTROL -> {
+                val colorNames = listOf(
+                    BilingualText("قرمز", "RED"),
+                    BilingualText("آبی", "BLUE"),
+                    BilingualText("سبز", "GREEN"),
+                    BilingualText("زرد", "YELLOW")
                 )
+                val dur = max(protocol.minStimulusDurationMs, protocol.stimulusDurationMsAtLevel1 - (level - 1) * 115L)
+                List(count) { idx ->
+                    if (idx % 2 == 0) {
+                        val wordIdx = rng.nextInt(4)
+                        val congruent = rng.nextFloat() < 0.35f
+                        val inkIdx = if (congruent) wordIdx else ((wordIdx + rng.nextInt(1, 4)) % 4)
+                        BrainTrialSpec.StroopColorTrial(
+                            trialIndex = idx,
+                            presentationDurationMs = dur,
+                            wordLabel = colorNames[wordIdx],
+                            wordColorIndex = wordIdx,
+                            inkColorIndex = inkIdx,
+                            isCongruent = congruent
+                        )
+                    } else {
+                        val isNoGo = (idx % 6 == 5)
+                        val targetLeft = rng.nextBoolean()
+                        val congruent = rng.nextBoolean()
+                        val centerArrow = if (targetLeft) "←" else "→"
+                        val flankerArrow = if (congruent) centerArrow else if (targetLeft) "→" else "←"
+                        val stimulus = if (isNoGo) {
+                            "✕ ✕ ■ ✕ ✕"
+                        } else {
+                            "$flankerArrow $flankerArrow $centerArrow $flankerArrow $flankerArrow"
+                        }
+                        BrainTrialSpec.InhibitoryFlankerTrial(
+                            trialIndex = idx,
+                            presentationDurationMs = dur,
+                            stimulusString = stimulus,
+                            isCongruent = congruent && !isNoGo,
+                            isNoGoStopTrial = isNoGo,
+                            expectedDirectionLeft = if (isNoGo) null else targetLeft
+                        )
+                    }
+                }
             }
 
             ExerciseId.BRAIN_TASK_SWITCHING -> {

@@ -1,8 +1,10 @@
 package com.hadaf.feature.type
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
@@ -29,11 +34,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -47,10 +57,12 @@ import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.EvidenceBadgeChip
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
 import com.hadaf.core.designsystem.components.KeystrokeHeatmapPanel
+import com.hadaf.core.designsystem.components.LabTopAppBar
 import com.hadaf.core.designsystem.components.NexusActionButton
 import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.spatial.NexusCore3DViewport
+import com.hadaf.core.designsystem.components.QuickDifficultySelector
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
+import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
@@ -73,7 +85,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.Locale
 import javax.inject.Inject
 
 enum class TypeStageMode {
@@ -113,7 +124,7 @@ class TypeLaboratoryViewModel @Inject constructor(
     ) { local, dbExercises, history, pref ->
         local.copy(
             exercises = dbExercises,
-            recentSessions = history.take(12),
+            recentSessions = history.take(10),
             customCorpusText = pref?.customTypingCorpus.orEmpty()
         )
     }.stateIn(
@@ -135,26 +146,37 @@ class TypeLaboratoryViewModel @Inject constructor(
         }
     }
 
+    fun setManualDifficulty(level: Int) {
+        internalState.update { it.copy(activeDifficulty = level.coerceIn(1, 10)) }
+    }
+
     fun saveCustomCorpus(text: String) {
         viewModelScope.launch {
             repository.updateCustomTypingCorpus(text)
         }
     }
 
+    fun quickStartExercise(exerciseId: ExerciseId, language: AppLanguage) {
+        viewModelScope.launch {
+            val lvl = repository.getExerciseDifficulty(exerciseId)
+            launchDrill(exerciseId, lvl, language, isPractice = false)
+        }
+    }
+
     fun startDrill(language: AppLanguage, isPractice: Boolean) {
+        val current = internalState.value
+        launchDrill(current.selectedExercise, current.activeDifficulty, language, isPractice)
+    }
+
+    private fun launchDrill(exerciseId: ExerciseId, difficulty: Int, language: AppLanguage, isPractice: Boolean) {
         val current = uiState.value
         val domain = if (isPractice) StimulusSeedDomain.PRACTICE else StimulusSeedDomain.ADAPTIVE_TRAINING
         val ordinal = current.recentSessions.size + 1
-        val seed = LaboratoryTrialGenerators.deriveDeterministicSeed(
-            current.selectedExercise,
-            current.activeDifficulty,
-            ordinal,
-            domain
-        )
+        val seed = LaboratoryTrialGenerators.deriveDeterministicSeed(exerciseId, difficulty, ordinal, domain)
         val drill = LaboratoryTrialGenerators.generateTypingDrill(
-            exerciseId = current.selectedExercise,
+            exerciseId = exerciseId,
             language = language,
-            difficultyLevel = current.activeDifficulty,
+            difficultyLevel = difficulty,
             historicalWeakDigraphs = current.historicalWeakDigraphs,
             customUserCorpus = current.customCorpusText,
             seedDomain = domain,
@@ -163,6 +185,8 @@ class TypeLaboratoryViewModel @Inject constructor(
         internalState.update {
             it.copy(
                 stage = TypeStageMode.ACTIVE_ARENA,
+                selectedExercise = exerciseId,
+                activeDifficulty = difficulty,
                 isPracticeMode = isPractice,
                 activeSeed = seed,
                 activeDrillSpec = drill
@@ -227,8 +251,48 @@ class TypeLaboratoryViewModel @Inject constructor(
     }
 }
 
+private fun typeQuickRule(exerciseId: ExerciseId): BilingualText = when (exerciseId) {
+    ExerciseId.TYPE_PRECISION_ACCURACY -> BilingualText(
+        "بدون حتی یک اشتباه تایپ کن؛ با اولین خطا جمله از اول شروع می‌شود!",
+        "Zero-error precision mode: any typo resets the line immediately!"
+    )
+    ExerciseId.TYPE_CHRONOMETRIC_SPRINT -> BilingualText(
+        "جمله را با بیشترین سرعت و دقت تایپ کن؛ زمان با اولین کلید شروع می‌شود.",
+        "Type the passage as fast and cleanly as possible; timer starts on first key."
+    )
+    ExerciseId.TYPE_WEAK_DIGRAPH -> BilingualText(
+        "تمرین هدفمند روی ترکیب حروفی که در جلسات قبل کندتر تایپ کرده‌ای.",
+        "Targeted drill focusing on your slowest two-letter transitions."
+    )
+    ExerciseId.TYPE_METRONOMIC_RHYTHM -> BilingualText(
+        "هماهنگ با نبض سبز بالای صفحه، با ریتم یکنواخت و بدون شتاب‌زدگی تایپ کن.",
+        "Keep a steady typing cadence aligned with the rhythmic pulse indicator."
+    )
+    ExerciseId.TYPE_BLIND_MASKED -> BilingualText(
+        "حروف تایپ‌شده پنهان می‌شوند؛ به حافظه حرکتی دست‌هایت تکیه کن!",
+        "Typed characters are masked—rely on pure touch-typing muscle memory!"
+    )
+    ExerciseId.TYPE_LEXICAL_FLUENCY -> BilingualText(
+        "واژه‌های پرکاربرد پشت سر هم را روان و پیوسته تایپ کن.",
+        "Type high-frequency core words in smooth bursts."
+    )
+    ExerciseId.TYPE_SYNTACTIC_ORTHOGRAPHY -> BilingualText(
+        "تمرین تایپ استاندارد فارسی با رعایت دقیق «نیم‌فاصله» (دکمه نیم‌فاصله بالای کیبورد است).",
+        "Master proper Persian half-space (ZWNJ) and punctuation placement."
+    )
+    ExerciseId.TYPE_ERROR_RECOVERY -> BilingualText(
+        "اگر حرفی قرمز شد بلافاصله با Backspace اصلاحش کن و ادامه بده.",
+        "Spot and correct any mistyped character cleanly without losing flow."
+    )
+    else -> BilingualText(
+        "متن دلخواه خودت را وارد کن و سرعت تایپت را روی آن بسنج.",
+        "Paste or write your own custom offline text to practice."
+    )
+}
+
 @Composable
 fun TypeLaboratoryScreen(
+    onBack: () -> Unit = {},
     viewModel: TypeLaboratoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -239,13 +303,19 @@ fun TypeLaboratoryScreen(
     when (state.stage) {
         TypeStageMode.OVERVIEW -> TypeOverviewContent(
             state = state,
+            onBack = onBack,
             onSelect = {
                 feedback.triggerKeystroke()
                 viewModel.selectExercise(it)
+            },
+            onQuickStart = {
+                feedback.triggerKeystroke()
+                viewModel.quickStartExercise(it, lang)
             }
         )
         TypeStageMode.BRIEFING -> TypeBriefingContent(
             state = state,
+            onDifficultyChange = viewModel::setManualDifficulty,
             onSaveCustomCorpus = viewModel::saveCustomCorpus,
             onBack = viewModel::returnToOverview,
             onStartPractice = { viewModel.startDrill(lang, isPractice = true) },
@@ -258,9 +328,9 @@ fun TypeLaboratoryScreen(
                     drill = drill,
                     feedback = feedback,
                     onAbort = viewModel::returnToOverview,
-                    onComplete = { startMs, durNs, typed, events ->
+                    onComplete = { startMs, durNs, typed, ks ->
                         feedback.triggerMastery()
-                        viewModel.finishDrill(startMs, durNs, drill.targetText, typed, events)
+                        viewModel.finishDrill(startMs, durNs, drill.targetText, typed, ks)
                     }
                 )
             }
@@ -268,6 +338,7 @@ fun TypeLaboratoryScreen(
         TypeStageMode.POST_SESSION_TELEMETRY -> TypeTelemetryReport(
             state = state,
             onGovern = viewModel::governAdaptation,
+            onReplay = { viewModel.startDrill(lang, isPractice = false) },
             onDone = viewModel::returnToOverview
         )
     }
@@ -276,12 +347,13 @@ fun TypeLaboratoryScreen(
 @Composable
 private fun TypeOverviewContent(
     state: TypeLabUiState,
-    onSelect: (ExerciseId) -> Unit
+    onBack: () -> Unit,
+    onSelect: (ExerciseId) -> Unit,
+    onQuickStart: (ExerciseId) -> Unit
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.ElectricViolet
-    val mint = NexusPalette.LaserMint
+    val accent = NexusPalette.LaserMint
 
     Column(
         modifier = Modifier
@@ -290,24 +362,18 @@ private fun TypeOverviewContent(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        NexusSpecularCard(accentBorderOverride = accent) {
-            Box(modifier = Modifier.fillMaxWidth().height(145.dp)) {
-                NexusCore3DViewport(
-                    modifier = Modifier.fillMaxSize(),
-                    focusedLab = LaboratoryId.TYPE,
-                    isPrecision2DLocked = false
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(LaboratoryId.TYPE.title.resolve(lang), style = NexusTheme.typography.editorialDisplay, color = mint)
-            Text(LaboratoryId.TYPE.subtitle.resolve(lang), style = NexusTheme.typography.bodyPrimary, color = colors.inkSecondary)
-        }
+        LabTopAppBar(
+            title = LaboratoryId.TYPE.title.resolve(lang),
+            subtitle = LaboratoryId.TYPE.subtitle.resolve(lang),
+            accentColor = accent,
+            onBack = onBack
+        )
 
         ExerciseId.byLaboratory(LaboratoryId.TYPE).forEach { exId ->
             val spec = HadafScientificCatalog.protocolFor(exId)
             val lvl = state.exercises.firstOrNull { it.exerciseId == exId.id }?.currentDifficultyLevel ?: 2
             NexusSpecularCard(
-                accentBorderOverride = accent.copy(alpha = 0.5f),
+                accentBorderOverride = accent,
                 onClick = { onSelect(exId) }
             ) {
                 Row(
@@ -315,44 +381,89 @@ private fun TypeOverviewContent(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(spec.name.resolve(lang), style = NexusTheme.typography.titleMedium, color = colors.inkPrimary, modifier = Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = spec.name.resolve(lang),
+                            style = NexusTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = typeQuickRule(exId).resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.inkSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(accent)
+                            .clickable { onQuickStart(exId) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = BilingualText("شروع ◀", "Play ▶").resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = NexusPalette.ObsidianBlack
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = NexusFormat.levelBadge(lvl, lang),
+                        style = NexusTheme.typography.metricTabularSmall,
+                        color = accent
+                    )
                     EvidenceBadgeChip(tier = exId.defaultEvidenceTier)
                 }
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(spec.tagline.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkSecondary)
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Level $lvl/10 • ${exId.primaryMetricLabel.resolve(lang)}",
-                    style = NexusTheme.typography.metricTabularSmall,
-                    color = mint
-                )
             }
         }
 
         if (state.recentSessions.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = BilingualText("گزارش جلسات اخیر تایپ", "Recent TYPE Telemetry Log").resolve(lang),
-                style = NexusTheme.typography.titleLarge,
+                text = BilingualText("نتایج اخیر تایپ", "Recent Typing Runs").resolve(lang),
+                style = NexusTheme.typography.titleMedium,
                 color = colors.inkPrimary
             )
-            state.recentSessions.take(5).forEach { rel ->
-                val netWpm = String.format(Locale.US, "%.1f WPM", rel.metric?.netWpm ?: 0.0)
-                val accPct = ((rel.metric?.accuracy ?: 0.0) * 100).toInt()
-                NexusSpecularCard {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(rel.session.exerciseId, style = NexusTheme.typography.captionLabel, color = colors.inkSecondary)
-                        Text("$netWpm • $accPct%", style = NexusTheme.typography.metricTabularSmall, color = mint)
+            state.recentSessions.take(4).forEach { rel ->
+                val wpmStr = NexusFormat.wpm(rel.metric?.netWpm ?: 0.0, lang)
+                val accPct = NexusFormat.percent(rel.metric?.accuracy ?: 0.0, lang)
+                NexusSpecularCard(cornerRadius = 14.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = NexusFormat.exerciseTitle(rel.session.exerciseId, lang),
+                            style = NexusTheme.typography.bodyPrimary,
+                            color = colors.inkPrimary,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text("$wpmStr • $accPct", style = NexusTheme.typography.metricTabularSmall, color = accent)
                     }
                 }
             }
         }
-        Spacer(modifier = Modifier.height(80.dp))
+        Spacer(modifier = Modifier.height(32.dp))
     }
 }
 
 @Composable
 private fun TypeBriefingContent(
     state: TypeLabUiState,
+    onDifficultyChange: (Int) -> Unit,
     onSaveCustomCorpus: (String) -> Unit,
     onBack: () -> Unit,
     onStartPractice: () -> Unit,
@@ -361,36 +472,51 @@ private fun TypeBriefingContent(
     val spec = HadafScientificCatalog.protocolFor(state.selectedExercise)
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = NexusPalette.ElectricViolet
+    val accent = NexusPalette.LaserMint
     var customDraft by remember(state.customCorpusText) { mutableStateOf(state.customCorpusText) }
+    var showScience by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        LabTopAppBar(
+            title = spec.name.resolve(lang),
+            subtitle = BilingualText("آماده‌سازی و تنظیم سطح", "Setup & Level Selection").resolve(lang),
+            accentColor = accent,
+            onBack = onBack
+        )
+
         NexusSpecularCard(accentBorderOverride = accent) {
-            EvidenceBadgeChip(tier = state.selectedExercise.defaultEvidenceTier)
+            Text(
+                text = BilingualText("روش انجام تمرین", "How to Play").resolve(lang),
+                style = NexusTheme.typography.titleMedium,
+                color = accent
+            )
             Spacer(modifier = Modifier.height(8.dp))
-            Text(spec.name.resolve(lang), style = NexusTheme.typography.editorialDisplay, color = colors.inkPrimary)
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(spec.cognitiveMechanism.resolve(lang), style = NexusTheme.typography.bodyPrimary, color = colors.inkSecondary)
-            Spacer(modifier = Modifier.height(8.dp))
-            spec.instructions.forEachIndexed { idx, s ->
-                Text("${idx + 1}. ${s.resolve(lang)}", style = NexusTheme.typography.bodyPrimary, color = colors.inkPrimary)
-            }
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(spec.limitationSummary.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.prestigeGold)
+            Text(
+                text = typeQuickRule(state.selectedExercise).resolve(lang),
+                style = NexusTheme.typography.bodyReading,
+                color = colors.inkPrimary
+            )
         }
 
+        QuickDifficultySelector(
+            level = state.activeDifficulty,
+            accentColor = accent,
+            onLevelChange = onDifficultyChange
+        )
+
         if (state.selectedExercise == ExerciseId.TYPE_CUSTOM_CORPUS) {
-            NexusSpecularCard(accentBorderOverride = NexusPalette.LaserMint) {
+            NexusSpecularCard(accentBorderOverride = accent) {
                 Text(
-                    text = BilingualText("ورود متن دلخواه آفلاین (با نرمال‌سازی خودکار نیم‌فاصله)", "Custom Offline Corpus Input (Auto-ZWNJ Normalization)").resolve(lang),
+                    text = BilingualText("متن دلخواه خود را وارد کنید:", "Enter Custom Practice Text:").resolve(lang),
                     style = NexusTheme.typography.titleMedium,
-                    color = NexusPalette.LaserMint
+                    color = accent
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 BasicTextField(
@@ -400,40 +526,58 @@ private fun TypeBriefingContent(
                         onSaveCustomCorpus(it)
                     },
                     textStyle = NexusTheme.typography.bodyPrimary.copy(color = colors.inkPrimary),
-                    cursorBrush = SolidColor(NexusPalette.LaserMint),
+                    cursorBrush = SolidColor(accent),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(110.dp)
+                        .height(100.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(colors.surfaceRecessed)
-                        .border(1.dp, NexusPalette.LaserMint.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
                         .padding(12.dp)
                 )
             }
         }
 
+        NexusSpecularCard(
+            cornerRadius = 16.dp,
+            onClick = { showScience = !showScience }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = BilingualText("توضیحات علمی و مبنای سنجش", "Scientific Background").resolve(lang),
+                    style = NexusTheme.typography.captionLabel,
+                    color = colors.inkSecondary
+                )
+                Text(if (showScience) "▴" else "▾", style = NexusTheme.typography.titleMedium, color = accent)
+            }
+            AnimatedVisibility(visible = showScience) {
+                Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EvidenceBadgeChip(tier = state.selectedExercise.defaultEvidenceTier)
+                    Text(spec.cognitiveMechanism.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkSecondary)
+                    Text(spec.limitationSummary.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkMuted)
+                }
+            }
+        }
+
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             NexusActionButton(
-                text = BilingualText("تمرین آزمایشی", "Practice").resolve(lang),
+                text = BilingualText("دست‌گرمی", "Warm-up").resolve(lang),
                 outlined = true,
-                accentColor = NexusPalette.LaserMint,
+                accentColor = accent,
                 modifier = Modifier.weight(1f),
                 onClick = onStartPractice
             )
             NexusActionButton(
-                text = BilingualText("آغاز آزمون زمان‌سنجی", "Start Sprint").resolve(lang),
+                text = BilingualText("شروع تایپ ◀", "Start Sprint ▶").resolve(lang),
                 accentColor = accent,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1.3f),
                 onClick = onStartFull
             )
         }
-        NexusActionButton(
-            text = BilingualText("بازگشت", "Back").resolve(lang),
-            outlined = true,
-            accentColor = colors.inkMuted,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onBack
-        )
     }
 }
 
@@ -446,10 +590,14 @@ private fun TypeChronometricArena(
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = NexusPalette.LaserMint
     val spec = HadafScientificCatalog.protocolFor(drill.exerciseId)
     val normTarget = remember(drill.targetText) {
         PersianOrthographyNormalizer.normalizeText(drill.targetText)
     }
+
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var typedValue by remember(drill) { mutableStateOf("") }
     var firstKeyNanos by remember(drill) { mutableLongStateOf(0L) }
@@ -458,7 +606,15 @@ private fun TypeChronometricArena(
     val startedWallMs = remember(drill) { System.currentTimeMillis() }
     val keystrokes = remember(drill) { mutableStateListOf<KeystrokeEventRecord>() }
 
-    // Monotonic sprint timer starts strictly on first keystroke
+    // Auto-open the Android keyboard immediately upon entering the arena!
+    LaunchedEffect(drill) {
+        delay(150L)
+        runCatching {
+            focusRequester.requestFocus()
+            keyboardController?.show()
+        }
+    }
+
     LaunchedEffect(firstKeyNanos) {
         if (firstKeyNanos > 0L) {
             while (true) {
@@ -474,7 +630,6 @@ private fun TypeChronometricArena(
         }
     }
 
-    // Metronome rhythmic cadence pulse for TYPE_METRONOMIC_RHYTHM
     LaunchedEffect(drill.metronomeTargetIkiMs) {
         val beatMs = drill.metronomeTargetIkiMs ?: return@LaunchedEffect
         while (true) {
@@ -488,7 +643,7 @@ private fun TypeChronometricArena(
         if (firstKeyNanos == 0L && newRawText.isNotEmpty()) {
             firstKeyNanos = nowNs
         }
-        val normNew = PersianOrthographyNormalizer.normalizeText(newRawText)
+        var normNew = PersianOrthographyNormalizer.normalizeText(newRawText)
         val normOld = PersianOrthographyNormalizer.normalizeText(typedValue)
 
         if (normNew.length < normOld.length) {
@@ -505,9 +660,16 @@ private fun TypeChronometricArena(
             )
             typedValue = normNew
         } else if (normNew.length > normOld.length) {
-            val addedChar = normNew.last()
+            var addedChar = normNew.last()
             val pos = normNew.lastIndex
             val expected = normTarget.getOrNull(pos)
+
+            // Smart mobile Persian keyboard assist: when not in strict ZWNJ drill, allow regular Space to satisfy ZWNJ
+            if (!drill.requiresZwnjPrecision && expected == PersianOrthographyNormalizer.ZWNJ && addedChar == ' ') {
+                addedChar = PersianOrthographyNormalizer.ZWNJ
+                normNew = normNew.dropLast(1) + PersianOrthographyNormalizer.ZWNJ
+            }
+
             val isOk = expected == addedChar
             if (isOk) feedback.triggerKeystroke() else feedback.triggerCognitiveError()
 
@@ -522,7 +684,6 @@ private fun TypeChronometricArena(
                 )
             )
 
-            // Zero-error reset enforcement on TYPE_PRECISION_ACCURACY
             if (drill.zeroErrorResetEnabled && !isOk) {
                 typedValue = ""
                 return
@@ -536,74 +697,146 @@ private fun TypeChronometricArena(
         }
     }
 
+    // Live WPM & Accuracy calculation
+    val liveDurationMin = if (firstKeyNanos > 0L) {
+        ((SystemClock.elapsedRealtimeNanos() - firstKeyNanos).coerceAtLeast(500_000_000L) / 60_000_000_000.0)
+    } else {
+        0.0
+    }
+    val correctCount = typedValue.indices.count { i -> normTarget.getOrNull(i) == typedValue[i] }
+    val liveWpm = if (liveDurationMin > 0.01) (correctCount / 5.0) / liveDurationMin else 0.0
+    val liveAcc = if (typedValue.isEmpty()) 1.0 else correctCount.toDouble() / typedValue.length.toDouble()
+    val nextExpectedIsZwnj = normTarget.getOrNull(typedValue.length) == PersianOrthographyNormalizer.ZWNJ
+
+    // CRITICAL FIX: Build AnnotatedString on the SINGLE UNBROKEN normTarget string so Persian cursive letters NEVER split!
+    val highlightedTarget = buildAnnotatedString {
+        append(normTarget)
+        for (i in normTarget.indices) {
+            val charColor = when {
+                i > typedValue.length -> colors.inkSecondary
+                i == typedValue.length -> colors.prestigeGold
+                drill.maskedBlindEcho -> NexusPalette.SoftLavender
+                typedValue[i] == normTarget[i] -> accent
+                else -> colors.errorCrimson
+            }
+            val deco = if (i == typedValue.length) TextDecoration.Underline else TextDecoration.None
+            addStyle(
+                SpanStyle(color = charColor, textDecoration = deco),
+                start = i,
+                end = i + 1
+            )
+        }
+    }
+
+    val remSec = (drill.durationLimitSeconds - elapsedSec).coerceAtLeast(0L).toInt()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(colors.canvasPrimary)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         ArenaPrecisionHeader(
-            labTitle = "TYPE • KEYSTROKE CHRONOMETRY",
+            labTitle = LaboratoryId.TYPE.title.resolve(lang),
             exerciseName = spec.name.resolve(lang),
-            progressLabel = "${drill.durationLimitSeconds - elapsedSec}s",
-            accentColor = NexusPalette.LaserMint,
-            onAbort = onAbort
+            progressLabel = if (lang == AppLanguage.FA) "${NexusFormat.int(remSec, lang)} ثانیه" else "${remSec}s",
+            accentColor = accent,
+            onAbort = onAbort,
+            progressFraction = typedValue.length.toFloat() / normTarget.length.coerceAtLeast(1).toFloat()
         )
 
-        if (drill.metronomeTargetIkiMs != null) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Target Cadence IKI: ${drill.metronomeTargetIkiMs} ms",
-                    style = NexusTheme.typography.metricTabularSmall,
-                    color = NexusPalette.LaserMint
-                )
+        // Compact Live Speed & Accuracy Strip
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(colors.surfaceElevated)
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "${BilingualText("سرعت:", "Speed:").resolve(lang)} ${NexusFormat.wpm(liveWpm, lang)}",
+                style = NexusTheme.typography.metricTabularSmall,
+                color = accent
+            )
+            Text(
+                text = "${BilingualText("دقت:", "Accuracy:").resolve(lang)} ${NexusFormat.percent(liveAcc, lang)}",
+                style = NexusTheme.typography.metricTabularSmall,
+                color = if (liveAcc >= 0.90) accent else colors.prestigeGold
+            )
+            if (drill.metronomeTargetIkiMs != null) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (metronomeBeatOn) NexusPalette.LaserMint else colors.surfaceRecessed)
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
+                        .clip(CircleShape)
+                        .background(if (metronomeBeatOn) accent else colors.surfaceRecessed)
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
-                    Text("PULSE", style = NexusTheme.typography.metricTabularSmall, color = NexusPalette.ObsidianBlack)
+                    Text(
+                        text = BilingualText("ریتم", "Beat").resolve(lang),
+                        style = NexusTheme.typography.captionLabel,
+                        color = if (metronomeBeatOn) NexusPalette.ObsidianBlack else colors.inkMuted
+                    )
                 }
             }
         }
 
-        // Character-by-character highlighted reference prompt (ZWNJ visibly indicated with subtle gold marker)
-        val highlightedTarget = buildAnnotatedString {
-            for (i in normTarget.indices) {
-                val ch = normTarget[i]
-                val displayGlyph = if (ch == PersianOrthographyNormalizer.ZWNJ) "‌" else ch.toString()
-                val charColor = when {
-                    i >= typedValue.length -> colors.inkSecondary
-                    drill.maskedBlindEcho -> NexusPalette.SoftLavender
-                    typedValue[i] == ch -> NexusPalette.LaserMint
-                    else -> colors.errorCrimson
-                }
-                withStyle(SpanStyle(color = charColor)) {
-                    append(displayGlyph)
+        // Reference Prompt Card with 100% Intact Persian Cursive Shaping!
+        NexusSpecularCard(
+            accentBorderOverride = accent,
+            onClick = {
+                focusRequester.requestFocus()
+                keyboardController?.show()
+            }
+        ) {
+            if (nextExpectedIsZwnj && drill.requiresZwnjPrecision) {
+                Box(
+                    modifier = Modifier
+                        .padding(bottom = 6.dp)
+                        .clip(CircleShape)
+                        .background(colors.prestigeGold.copy(alpha = 0.18f))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                ) {
+                    Text(
+                        text = BilingualText("اکنون کلید «نیم‌فاصله» را بزنید", "Insert ZWNJ now").resolve(lang),
+                        style = NexusTheme.typography.captionLabel,
+                        color = colors.prestigeGold
+                    )
                 }
             }
-        }
-
-        NexusSpecularCard(accentBorderOverride = NexusPalette.ElectricViolet) {
             Text(
                 text = highlightedTarget,
                 style = NexusTheme.typography.bodyReading
             )
         }
 
-        // Input Arena Field (masked in Blind mode)
-        NexusSpecularCard(accentBorderOverride = NexusPalette.LaserMint) {
+        // Active Input Box
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(colors.surfaceElevated)
+                .border(1.5.dp, accent.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                .clickable {
+                    focusRequester.requestFocus()
+                    keyboardController?.show()
+                }
+                .padding(14.dp)
+        ) {
+            if (typedValue.isEmpty()) {
+                Text(
+                    text = BilingualText("اینجا تایپ کنید (زمان با اولین کلید آغاز می‌شود)...", "Start typing here...").resolve(lang),
+                    style = NexusTheme.typography.bodyPrimary,
+                    color = colors.inkMuted
+                )
+            }
             BasicTextField(
                 value = if (drill.maskedBlindEcho) "•".repeat(typedValue.length) else typedValue,
                 onValueChange = { incoming ->
                     if (drill.maskedBlindEcho) {
-                        // Reconstruct underlying delta when masked
                         if (incoming.length < typedValue.length) {
                             handleInputMutation(typedValue.dropLast(1))
                         } else if (incoming.length > typedValue.length) {
@@ -617,29 +850,31 @@ private fun TypeChronometricArena(
                     }
                 },
                 textStyle = NexusTheme.typography.bodyReading.copy(color = colors.inkPrimary),
-                cursorBrush = SolidColor(NexusPalette.LaserMint),
+                cursorBrush = SolidColor(accent),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(110.dp)
-                    .padding(4.dp)
+                    .height(68.dp)
+                    .focusRequester(focusRequester)
             )
         }
 
-        // Dedicated Persian ZWNJ (نیم‌فاصله U+200C) Instant Trigger Bar + Manual Finish
+        // Thumb-Accessible Action Bar right above the soft keyboard
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
+            if (lang == AppLanguage.FA) {
+                NexusActionButton(
+                    text = "نیم‌فاصله",
+                    outlined = !nextExpectedIsZwnj,
+                    accentColor = colors.prestigeGold,
+                    modifier = Modifier.weight(1f),
+                    onClick = { handleInputMutation(typedValue + PersianOrthographyNormalizer.ZWNJ) }
+                )
+            }
             NexusActionButton(
-                text = BilingualText("درج نیم‌فاصله (ZWNJ)", "Insert ZWNJ (U+200C)").resolve(lang),
-                outlined = true,
-                accentColor = colors.prestigeGold,
-                modifier = Modifier.weight(1f),
-                onClick = { handleInputMutation(typedValue + PersianOrthographyNormalizer.ZWNJ) }
-            )
-            NexusActionButton(
-                text = BilingualText("ثبت و پایان", "Finish").resolve(lang),
-                accentColor = NexusPalette.ElectricViolet,
+                text = BilingualText("ثبت و پایان ✓", "Finish ✓").resolve(lang),
+                accentColor = accent,
                 enabled = typedValue.isNotEmpty(),
                 modifier = Modifier.weight(1f),
                 onClick = {
@@ -656,10 +891,12 @@ private fun TypeChronometricArena(
 private fun TypeTelemetryReport(
     state: TypeLabUiState,
     onGovern: (AdaptationUserAction) -> Unit,
+    onReplay: () -> Unit,
     onDone: () -> Unit
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
+    val accent = NexusPalette.LaserMint
     val summary = state.lastOutcome?.typingSummary
 
     Column(
@@ -669,38 +906,42 @@ private fun TypeTelemetryReport(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        NexusSpecularCard(accentBorderOverride = NexusPalette.LaserMint) {
+        NexusSpecularCard(accentBorderOverride = accent) {
             Text(
-                text = BilingualText("گزارش پویایی کلیدزنی و ریتم حرکتی", "Keystroke Dynamics & Ergonomic Telemetry").resolve(lang),
+                text = BilingualText("نتیجه تمرین تایپ", "Typing Run Complete").resolve(lang),
                 style = NexusTheme.typography.editorialDisplay,
-                color = NexusPalette.LaserMint
+                color = accent
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
             if (summary != null) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("Net ${String.format(Locale.US, "%.1f", summary.netWpm)} WPM", style = NexusTheme.typography.metricTabularLarge, color = colors.prestigeGold)
-                    Text("${(summary.accuracy * 100).toInt()}% Acc", style = NexusTheme.typography.metricTabularLarge, color = NexusPalette.LaserMint)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.surfaceRecessed)
+                        .padding(14.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    TypeStatColumn(
+                        label = BilingualText("سرعت خالص", "Net Speed").resolve(lang),
+                        value = NexusFormat.wpm(summary.netWpm, lang),
+                        tint = accent
+                    )
+                    TypeStatColumn(
+                        label = BilingualText("دقت کلیدزنی", "Accuracy").resolve(lang),
+                        value = NexusFormat.percent(summary.characterAccuracy, lang),
+                        tint = colors.prestigeGold
+                    )
+                    TypeStatColumn(
+                        label = BilingualText("فاصله کلیدها", "Mean Key Delay").resolve(lang),
+                        value = NexusFormat.ms(summary.meanIkiMs, lang),
+                        tint = NexusPalette.CryoIceBlue
+                    )
                 }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Gross WPM: ${String.format(Locale.US, "%.1f", summary.grossWpm)} • CPM: ${String.format(Locale.US, "%.0f", summary.cpm)} • Efficiency: ${(summary.keystrokeEfficiency * 100).toInt()}%",
-                    style = NexusTheme.typography.metricTabularSmall,
-                    color = colors.inkPrimary
-                )
-                Text(
-                    text = "Median IKI: ${String.format(Locale.US, "%.0f", summary.medianIkiMs)} ms • IKI CV (Rhythm): ${String.format(Locale.US, "%.2f", summary.ikiCoefficientOfVariation)} • ZWNJ Fidelity: ${(summary.zwnjFidelity * 100).toInt()}%",
-                    style = NexusTheme.typography.captionLabel,
-                    color = colors.inkSecondary
-                )
-                Text(
-                    text = "Error Recovery Rate: ${(summary.errorRecoveryRate * 100).toInt()}% • Recovery Latency: ${String.format(Locale.US, "%.0f", summary.meanErrorRecoveryLatencyMs)} ms",
-                    style = NexusTheme.typography.captionLabel,
-                    color = colors.inkSecondary
-                )
 
-                if (summary.keyHeatmap.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    KeystrokeHeatmapPanel(cells = summary.keyHeatmap)
+                if (summary.perKeyHeatmap.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    KeystrokeHeatmapPanel(cells = summary.perKeyHeatmap)
                 }
             }
         }
@@ -714,12 +955,29 @@ private fun TypeTelemetryReport(
             )
         }
 
-        NexusActionButton(
-            text = BilingualText("بازگشت به آزمایشگاه تایپ", "Return to TYPE Lab").resolve(lang),
-            accentColor = NexusPalette.ElectricViolet,
-            modifier = Modifier.fillMaxWidth(),
-            onClick = onDone
-        )
-        Spacer(modifier = Modifier.height(80.dp))
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NexusActionButton(
+                text = BilingualText("تکرار تمرین", "Play Again").resolve(lang),
+                outlined = true,
+                accentColor = accent,
+                modifier = Modifier.weight(1f),
+                onClick = onReplay
+            )
+            NexusActionButton(
+                text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
+                accentColor = accent,
+                modifier = Modifier.weight(1f),
+                onClick = onDone
+            )
+        }
+        Spacer(modifier = Modifier.height(32.dp))
+    }
+}
+
+@Composable
+private fun TypeStatColumn(label: String, value: String, tint: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(text = value, style = NexusTheme.typography.titleMedium, color = tint)
+        Text(text = label, style = NexusTheme.typography.captionLabel, color = NexusTheme.colors.inkSecondary)
     }
 }

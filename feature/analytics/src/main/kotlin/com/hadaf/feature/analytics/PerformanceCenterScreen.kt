@@ -14,7 +14,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -31,6 +33,7 @@ import com.hadaf.core.designsystem.components.NexusQuadDomainRadarChart
 import com.hadaf.core.designsystem.components.NexusRtHistogramChart
 import com.hadaf.core.designsystem.components.NexusSpecularCard
 import com.hadaf.core.designsystem.components.NexusSpeedAccuracyChart
+import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.model.BilingualText
@@ -42,7 +45,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import java.util.Locale
 import javax.inject.Inject
 
 @Immutable
@@ -71,9 +73,9 @@ class PerformanceCenterViewModel @Inject constructor(
             val domainSessions = sessions.filter { it.session.laboratoryId == domain }
             if (domainSessions.isEmpty()) {
                 val baseRec = baselines.firstOrNull { it.laboratoryId == domain }
-                ((baseRec?.baselinePrimaryScore ?: 35.0) / 100.0).toFloat().coerceIn(0.15f, 1.0f)
+                ((baseRec?.baselinePrimaryScore ?: 35.0) / 100.0).toFloat().coerceIn(0.18f, 1.0f)
             } else {
-                domainSessions.mapNotNull { it.metric?.accuracy?.toFloat() }.average().toFloat().coerceIn(0.15f, 1.0f)
+                domainSessions.mapNotNull { it.metric?.accuracy?.toFloat() }.average().toFloat().coerceIn(0.18f, 1.0f)
             }
         }
         PerformanceCenterUiState(
@@ -126,46 +128,59 @@ fun PerformanceCenterScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        NexusSpecularCard(accentBorderOverride = colors.kineticAccent) {
+        NexusSpecularCard(accentBorderOverride = colors.luminousHighlight) {
             Text(
-                text = BilingualText("مرکز تحلیل روان‌سنجی و روند پیشرفت", "Psychometric Performance & Telemetry Center").resolve(lang),
+                text = BilingualText("آمار و نمودار پیشرفت شما", "Performance & Progress").resolve(lang),
                 style = NexusTheme.typography.editorialDisplay,
                 color = colors.inkPrimary
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = BilingualText(
+                    "روند دقت، سرعت واکنش و تعادل چهار مهارت خود را در طول زمان دنبال کنید.",
+                    "Track your accuracy, reaction speed, and four-domain balance over time."
+                ).resolve(lang),
+                style = NexusTheme.typography.captionLabel,
+                color = colors.inkSecondary
+            )
+            Spacer(modifier = Modifier.height(12.dp))
             NexusActionButton(
-                text = BilingualText("اجرای باتری استاندارد پایه / بازآزمون", "Launch Standardized Baseline / Retest Battery").resolve(lang),
+                text = BilingualText("آزمون جامع تعیین سطح", "Run Baseline Assessment").resolve(lang),
                 accentColor = colors.prestigeGold,
                 modifier = Modifier.fillMaxWidth(),
                 onClick = onOpenAssessmentBattery
             )
         }
 
-        HonestTransferExpectationBanner()
-
         // 4-Domain Radar Chart
         NexusSpecularCard {
             Text(
-                text = BilingualText("پروفایل چهاردامنه‌ای (VISION • TYPE • READ • BRAIN)", "Quad-Domain Psychometric Profile").resolve(lang),
+                text = BilingualText("توازن چهار مهارت اصلی", "Four-Domain Balance").resolve(lang),
                 style = NexusTheme.typography.titleMedium,
                 color = colors.inkPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
             NexusQuadDomainRadarChart(
                 domainScoresNormalized = state.currentRadarScores,
-                modifier = Modifier.fillMaxWidth().height(220.dp)
+                modifier = Modifier.fillMaxWidth().height(210.dp)
             )
         }
 
-        // Laboratory Filter Selector
+        // Laboratory Filter Selector using human localized names!
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             LaboratoryId.entries.forEach { lab ->
                 val selected = lab == state.selectedFilterLab
+                val shortLabel = when (lab) {
+                    LaboratoryId.VISION -> BilingualText("بینایی", "Vision").resolve(lang)
+                    LaboratoryId.TYPE -> BilingualText("تایپ", "Type").resolve(lang)
+                    LaboratoryId.READ -> BilingualText("مطالعه", "Read").resolve(lang)
+                    LaboratoryId.BRAIN -> BilingualText("تمرکز", "Brain").resolve(lang)
+                }
                 NexusActionButton(
-                    text = lab.code,
+                    text = shortLabel,
                     outlined = !selected,
                     accentColor = colors.accentForLab(lab),
                     modifier = Modifier.weight(1f),
@@ -177,37 +192,45 @@ fun PerformanceCenterScreen(
         // Longitudinal Time-Series Chart
         NexusSpecularCard {
             Text(
-                text = "${state.selectedFilterLab.code} • ${BilingualText("روند طولی امتیاز اصلی", "Longitudinal Primary Score").resolve(lang)}",
+                text = "${state.selectedFilterLab.title.resolve(lang)} • ${BilingualText("روند پیشرفت امتیاز", "Score Trend").resolve(lang)}",
                 style = NexusTheme.typography.titleMedium,
                 color = colors.inkPrimary
             )
             Spacer(modifier = Modifier.height(8.dp))
-            NexusLongitudinalTrendChart(
-                series = longitudinalSeries,
-                accentColor = colors.accentForLab(state.selectedFilterLab),
-                modifier = Modifier.fillMaxWidth().height(140.dp)
-            )
+            if (longitudinalSeries.isEmpty()) {
+                Text(
+                    text = BilingualText("هنوز تمرینی در این بخش ثبت نشده است.", "No sessions recorded in this studio yet.").resolve(lang),
+                    style = NexusTheme.typography.captionLabel,
+                    color = colors.inkMuted
+                )
+            } else {
+                NexusLongitudinalTrendChart(
+                    series = longitudinalSeries,
+                    accentColor = colors.accentForLab(state.selectedFilterLab),
+                    modifier = Modifier.fillMaxWidth().height(140.dp)
+                )
+            }
         }
 
-        // Speed-Accuracy Tradeoff Curve
-        NexusSpecularCard {
-            Text(
-                text = BilingualText("منحنی موازنه سرعت و دقت (SAT)", "Speed-Accuracy Tradeoff (SAT) Frontier").resolve(lang),
-                style = NexusTheme.typography.titleMedium,
-                color = colors.inkPrimary
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            NexusSpeedAccuracyChart(
-                pointsSpeedVsAccuracy = satPoints,
-                modifier = Modifier.fillMaxWidth().height(140.dp)
-            )
+        if (satPoints.isNotEmpty()) {
+            NexusSpecularCard {
+                Text(
+                    text = BilingualText("تعادل سرعت و دقت", "Speed vs. Accuracy").resolve(lang),
+                    style = NexusTheme.typography.titleMedium,
+                    color = colors.inkPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                NexusSpeedAccuracyChart(
+                    pointsSpeedVsAccuracy = satPoints,
+                    modifier = Modifier.fillMaxWidth().height(130.dp)
+                )
+            }
         }
 
-        // RT Distribution Histogram
         if (rtSamples.isNotEmpty()) {
             NexusSpecularCard {
                 Text(
-                    text = BilingualText("توزیع زمان واکنش (ms)", "Reaction-Time Distribution (ms)").resolve(lang),
+                    text = BilingualText("توزیع سرعت واکنش", "Reaction Time Distribution").resolve(lang),
                     style = NexusTheme.typography.titleMedium,
                     color = colors.inkPrimary
                 )
@@ -215,54 +238,54 @@ fun PerformanceCenterScreen(
                 NexusRtHistogramChart(
                     reactionTimesMs = rtSamples,
                     accentColor = NexusPalette.CryoIceBlue,
-                    modifier = Modifier.fillMaxWidth().height(120.dp)
+                    modifier = Modifier.fillMaxWidth().height(110.dp)
                 )
             }
         }
 
-        // Glass-Box Adaptation Audit Trail
-        if (state.adaptationLog.isNotEmpty()) {
+        if (state.allSessions.isNotEmpty()) {
             Text(
-                text = BilingualText("دفتر ثبت تصمیم‌های تطبیقی (Glass-Box)", "Glass-Box Adaptation Audit Trail").resolve(lang),
+                text = BilingualText("تاریخچه تمرین‌های اخیر", "Recent Sessions").resolve(lang),
                 style = NexusTheme.typography.titleLarge,
                 color = colors.inkPrimary
             )
-            state.adaptationLog.take(6).forEach { dec ->
-                NexusSpecularCard {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(dec.exerciseId, style = NexusTheme.typography.metricTabularSmall, color = colors.kineticAccent)
+            state.allSessions.take(10).forEach { rel ->
+                val accStr = NexusFormat.percent(rel.metric?.accuracy ?: 0.0, lang)
+                val rtStr = rel.metric?.medianRtMs?.let { NexusFormat.ms(it, lang) }
+                    ?: rel.metric?.netWpm?.let { NexusFormat.wpm(it, lang) }
+                    ?: rel.metric?.effectiveReadingRate?.let { NexusFormat.wpm(it, lang) }
+                    ?: "—"
+                NexusSpecularCard(cornerRadius = 14.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = NexusFormat.exerciseTitle(rel.session.exerciseId, lang),
+                                style = NexusTheme.typography.bodyPrimary,
+                                color = colors.inkPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = rel.session.laboratoryId.title.resolve(lang),
+                                style = NexusTheme.typography.captionLabel,
+                                color = colors.accentForLab(rel.session.laboratoryId)
+                            )
+                        }
                         Text(
-                            text = "L${dec.previousDifficulty} → L${dec.effectiveDifficulty} (${dec.userAction.name})",
+                            text = "$accStr • $rtStr",
                             style = NexusTheme.typography.metricTabularSmall,
                             color = colors.prestigeGold
                         )
                     }
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(
-                        text = if (lang.isRtl) dec.rationaleFa else dec.rationaleEn,
-                        style = NexusTheme.typography.captionLabel,
-                        color = colors.inkSecondary
-                    )
                 }
             }
         }
 
-        // Recent Chronometric Session History
-        Text(
-            text = BilingualText("تاریخچه جلسات آزمایشگاهی", "Chronometric Session Ledger").resolve(lang),
-            style = NexusTheme.typography.titleLarge,
-            color = colors.inkPrimary
-        )
-        state.allSessions.take(10).forEach { rel ->
-            val acc = ((rel.metric?.accuracy ?: 0.0) * 100).toInt()
-            val rt = rel.metric?.medianRtMs?.let { String.format(Locale.US, "%.0f ms", it) } ?: "—"
-            NexusSpecularCard {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("${rel.session.laboratoryId.code} • ${rel.session.exerciseId}", style = NexusTheme.typography.captionLabel, color = colors.inkPrimary)
-                    Text("$acc% • $rt", style = NexusTheme.typography.metricTabularSmall, color = colors.prestigeGold)
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(80.dp))
+        HonestTransferExpectationBanner()
+        Spacer(modifier = Modifier.height(84.dp))
     }
 }

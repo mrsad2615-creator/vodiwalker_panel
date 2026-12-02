@@ -99,8 +99,13 @@ class ViewerInteractionTest {
     fun singleTapStillTogglesTheControls() {
         showViewer()
         rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { click(center) }
+        // Single taps resolve after the double-tap window.
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
         assertFalse(rule.onNodeWithTag(HgTestTags.VIEWER).fetchSemanticsNode().config[ViewerChromeKey])
         rule.onNodeWithTag(HgTestTags.viewerImage(0)).performTouchInput { click(center) }
+        rule.mainClock.advanceTimeBy(500)
+        rule.waitForIdle()
         assertTrue(rule.onNodeWithTag(HgTestTags.VIEWER).fetchSemanticsNode().config[ViewerChromeKey])
     }
 

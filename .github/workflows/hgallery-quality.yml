@@ -15,10 +15,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: hgallery-quality-${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_run || github.ref }}
-  cancel-in-progress: true
-
 jobs:
   report-diagnostics:
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.diagnostic_run != '' }}

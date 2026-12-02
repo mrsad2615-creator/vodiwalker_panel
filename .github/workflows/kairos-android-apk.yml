@@ -138,8 +138,9 @@ jobs:
       # the reliable one, and it gives every build an immutable, unique URL — no
       # overwriting a shared asset, no stale download.
       - name: Publish to GitHub Release
-        # Working-branch builds are test artifacts, not public releases.
-        if: github.ref == 'refs/heads/main'
+        # Also publish the active Arena branch so its newest installable APK has
+        # a one-click public download while the work is being reviewed.
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/33c8480b-vodiwalker-panel'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

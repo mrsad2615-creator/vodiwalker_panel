@@ -331,9 +331,13 @@ describe('assistant workspace', () => {
     expect(within(studio).getByRole('button', { name: 'لمیده' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(studio).getByRole('button', { name: 'از پشت' }));
     expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna-turn.webp');
-    fireEvent.click(within(studio).getByRole('button', { name: 'تمرکز' }));
-    expect(within(studio).getByRole('button', { name: 'تمرکز' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(studio).getByText(/حالت تمرکز آماده است/)).toBeInTheDocument();
+    fireEvent.click(within(studio).getByRole('button', { name: 'چشمک' }));
+    expect(within(studio).getByRole('button', { name: 'چشمک' })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(studio).getByText(/یه قدم دیگه/)).toBeInTheDocument();
+    expect(studio.querySelector('.companion-studio__expression-portrait')).toHaveAttribute('src', '/companion-expression-wink.webp');
+    fireEvent.click(within(studio).getByRole('button', { name: 'تعامل لمسی با همراه' }));
+    expect(studio).toHaveAttribute('data-animation', 'dance');
+    expect(within(studio).getByRole('button', { name: /یک لحظهٔ شاد/ })).toBeDisabled();
     const expandStudio = within(studio).getByRole('button', { name: 'نمای بزرگ' });
     fireEvent.click(expandStudio);
     expect(expandStudio).toHaveAttribute('aria-expanded', 'true');

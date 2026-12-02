@@ -36,9 +36,15 @@ const CHANGE_LABELS = {
 
 export function CommandCenter() {
   const [query, setQuery] = useState('');
-  const [companionMood, setCompanionMood] = useState<'calm' | 'focus' | 'bright'>('calm');
+  const [companionMood, setCompanionMood] = useState<'soft' | 'smile' | 'wink' | 'surprise'>('soft');
   const [companionPose, setCompanionPose] = useState<'hero' | 'portrait' | 'seated' | 'reclined' | 'turned'>('hero');
   const [companionExpanded, setCompanionExpanded] = useState(false);
+  const [companionDance, setCompanionDance] = useState(false);
+  useEffect(() => {
+    if (!companionDance) return;
+    const timeout = window.setTimeout(() => setCompanionDance(false), 1700);
+    return () => window.clearTimeout(timeout);
+  }, [companionDance]);
   const commandInputRef = useRef<HTMLInputElement>(null);
   const [readError, setReadError] = useState('');
   const lastReadTopic = useRef<ReadTopic | null>(null);
@@ -302,13 +308,15 @@ export function CommandCenter() {
           <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
         </div>
       </header>
-      <section className="companion-studio" aria-label="استودیوی همراه کایروس" data-mood={companionMood} data-expanded={companionExpanded}>
-        <div className="companion-studio__art" aria-hidden="true">
-          <img key={companionPose} src={companionPose === 'portrait' ? '/companion-luna-portrait.webp' : companionPose === 'seated' ? '/companion-luna-seated.webp' : companionPose === 'reclined' ? '/companion-luna-recline.webp' : companionPose === 'turned' ? '/companion-luna-turn.webp' : '/companion-luna.webp'} alt="" width="300" height="375" fetchPriority="high" />
-          <span className="companion-studio__orbit companion-studio__orbit--one" />
-          <span className="companion-studio__orbit companion-studio__orbit--two" />
-          <span className="companion-studio__spark companion-studio__spark--one">✦</span>
-          <span className="companion-studio__spark companion-studio__spark--two">✧</span>
+      <section className="companion-studio" aria-label="استودیوی همراه کایروس" data-mood={companionMood} data-expanded={companionExpanded} data-animation={companionDance ? 'dance' : 'idle'}>
+        <div className="companion-studio__art">
+          <img key={companionPose} className="companion-studio__figure" src={companionPose === 'portrait' ? '/companion-luna-portrait.webp' : companionPose === 'seated' ? '/companion-luna-seated.webp' : companionPose === 'reclined' ? '/companion-luna-recline.webp' : companionPose === 'turned' ? '/companion-luna-turn.webp' : '/companion-luna.webp'} alt="" width="300" height="375" fetchPriority="high" />
+          <img key={companionMood} className="companion-studio__expression-portrait" src={`/companion-expression-${companionMood}.webp`} alt="" />
+          <span aria-hidden="true" className="companion-studio__orbit companion-studio__orbit--one" />
+          <span aria-hidden="true" className="companion-studio__orbit companion-studio__orbit--two" />
+          <span aria-hidden="true" className="companion-studio__spark companion-studio__spark--one">✦</span>
+          <span aria-hidden="true" className="companion-studio__spark companion-studio__spark--two">✧</span>
+          <button type="button" className="companion-studio__tap" aria-label="تعامل لمسی با همراه" onClick={() => { void triggerHaptic('light'); setCompanionDance(true); }}>♥</button>
         </div>
         <div className="companion-studio__content">
           <p className="eyebrow">KAIROS · COMPANION STUDIO</p>
@@ -319,12 +327,14 @@ export function CommandCenter() {
             </button>
           </div>
           <p className="companion-studio__message" aria-live="polite">
-            {companionMood === 'calm' ? 'سلام، خوش اومدی. از یک قدم کوچک شروع کنیم؟' : companionMood === 'focus' ? 'حالت تمرکز آماده است؛ یک کار را انتخاب کن و با خیال راحت پیش برو.' : 'همین قدم‌های کوچک هم پیشرفت‌اند؛ ادامه بده، من برنامه‌ات را مرور می‌کنم.'}
+            {companionMood === 'soft' ? 'سلام، خوش اومدی. از یک قدم کوچک شروع کنیم؟' : companionMood === 'smile' ? 'آفرین! پیشرفتت از چیزی که فکر می‌کردی بیشتره.' : companionMood === 'wink' ? 'یه قدم دیگه؛ بعدش جشن کوچولو با من!' : 'اوه! این اتفاق غیرمنتظره بود؛ با هم از پسش برمیایم.'}
           </p>
-          <div className="companion-studio__moods" role="group" aria-label="حالت نمایشی همراه">
-            <button type="button" aria-pressed={companionMood === 'calm'} onClick={() => setCompanionMood('calm')}>آرام</button>
-            <button type="button" aria-pressed={companionMood === 'focus'} onClick={() => setCompanionMood('focus')}>تمرکز</button>
-            <button type="button" aria-pressed={companionMood === 'bright'} onClick={() => setCompanionMood('bright')}>دلگرمی</button>
+          <p className="companion-studio__section-label">حالت چهره</p>
+          <div className="companion-studio__expressions" role="group" aria-label="انتخاب حالت چهره">
+            <button type="button" aria-label="حالت آرام" aria-pressed={companionMood === 'soft'} onClick={() => setCompanionMood('soft')}><img src="/companion-expression-soft.webp" alt="" /><span>آرام</span></button>
+            <button type="button" aria-label="لبخند" aria-pressed={companionMood === 'smile'} onClick={() => setCompanionMood('smile')}><img src="/companion-expression-smile.webp" alt="" /><span>لبخند</span></button>
+            <button type="button" aria-label="چشمک" aria-pressed={companionMood === 'wink'} onClick={() => setCompanionMood('wink')}><img src="/companion-expression-wink.webp" alt="" /><span>چشمک</span></button>
+            <button type="button" aria-label="تعجب" aria-pressed={companionMood === 'surprise'} onClick={() => setCompanionMood('surprise')}><img src="/companion-expression-surprise.webp" alt="" /><span>تعجب</span></button>
           </div>
           <div className="companion-studio__poses" role="group" aria-label="ژست همراه">
             <button type="button" aria-pressed={companionPose === 'hero'} onClick={() => setCompanionPose('hero')}>ایستاده</button>
@@ -333,6 +343,9 @@ export function CommandCenter() {
             <button type="button" aria-pressed={companionPose === 'reclined'} onClick={() => setCompanionPose('reclined')}>لمیده</button>
             <button type="button" aria-pressed={companionPose === 'turned'} onClick={() => setCompanionPose('turned')}>از پشت</button>
           </div>
+          <button type="button" className="companion-studio__dance" disabled={companionDance} onClick={() => setCompanionDance(true)}>
+            {companionDance ? 'یک لحظهٔ شاد ✨' : 'حرکت نمایشی کوتاه ✨'}
+          </button>
           <button type="button" className="companion-studio__start" onClick={() => { setQuery(QUICK_COMMANDS[0] ?? ''); commandInputRef.current?.focus(); }}>
             شروع با یک پرسش <span aria-hidden="true">←</span>
           </button>

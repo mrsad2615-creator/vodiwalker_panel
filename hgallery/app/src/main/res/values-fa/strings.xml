@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Persian. The directory name `values-fa` is what makes Android choose this file
+  on a Persian device, and it also switches the layout direction to RTL for the
+  whole activity, because `supportsRtl` is declared in the manifest.
+-->
+<resources>
+    <string name="app_name">گالری</string>
+
+    <string name="tab_photos">تصاویر</string>
+    <string name="tab_albums">آلبوم‌ها</string>
+    <string name="tab_highlights">برجسته‌ها</string>
+    <string name="tab_discover">کشف</string>
+
+    <string name="search">جستجو</string>
+    <string name="more_options">گزینه‌های بیشتر</string>
+    <string name="close">بستن</string>
+    <string name="back">بازگشت</string>
+    <string name="share">اشتراک‌گذاری</string>
+    <string name="delete">حذف</string>
+    <string name="edit">ویرایش</string>
+    <string name="details">جزئیات</string>
+    <string name="add_favourite">افزودن به موردعلاقه‌ها</string>
+    <string name="remove_favourite">حذف از موردعلاقه‌ها</string>
+
+    <string name="section_more_albums">آلبوم‌های بیشتر</string>
+    <string name="action_add_album">افزودن آلبوم</string>
+
+    <string name="empty_photos_title">هنوز تصویری نیست</string>
+    <string name="empty_photos_body">تصاویر و ویدیوهای این دستگاه اینجا نمایش داده می‌شوند</string>
+    <string name="error_media_title">خواندن رسانه‌های این دستگاه ممکن نشد</string>
+    <string name="not_implemented">%1$s هنوز پیاده‌سازی نشده است</string>
+
+    <plurals name="photo_count">
+        <item quantity="one">%1$d تصویر</item>
+        <item quantity="other">%1$d تصویر</item>
+    </plurals>
+    <plurals name="video_count">
+        <item quantity="one">%1$d ویدیو</item>
+        <item quantity="other">%1$d ویدیو</item>
+    </plurals>
+    <string name="media_summary">%1$s و %2$s</string>
+
+    <string name="viewer_position">%1$d از %2$d</string>
+    <string name="cancel">لغو</string>
+    <string name="view_month">نمای ماهانه</string>
+    <string name="view_day">نمای روزانه</string>
+
+    <!-- انتخاب چندگانه، مطابق تصویر مرجع R3 -->
+    <string name="select">انتخاب</string>
+    <string name="exit_selection">خروج از انتخاب</string>
+    <plurals name="items_selected">
+        <item quantity="one">%1$d مورد انتخاب شده</item>
+        <item quantity="other">%1$d مورد انتخاب شده</item>
+    </plurals>
+    <string name="select_all">انتخاب همه</string>
+    <string name="select_none">لغو انتخاب همه</string>
+
+    <plurals name="delete_selected_title">
+        <item quantity="one">%1$d مورد حذف شود؟</item>
+        <item quantity="other">%1$d مورد حذف شود؟</item>
+    </plurals>
+    <plurals name="delete_trash_body">
+        <item quantity="one">%1$d مورد به سبد بازیافت سیستم منتقل می‌شود و تا ۳۰ روز از سبد بازیافت همین گوشی قابل بازگردانی است.</item>
+        <item quantity="other">%1$d مورد به سبد بازیافت سیستم منتقل می‌شوند و تا ۳۰ روز از سبد بازیافت همین گوشی قابل بازگردانی هستند.</item>
+    </plurals>
+    <plurals name="delete_permanent_body">
+        <item quantity="one">%1$d مورد از این دستگاه حذف می‌شود. این کار برگشت‌پذیر نیست.</item>
+        <item quantity="other">%1$d مورد از این دستگاه حذف می‌شوند. این کار برگشت‌پذیر نیست.</item>
+    </plurals>
+
+    <plurals name="moved_to_trash">
+        <item quantity="one">%1$d مورد به سبد بازیافت منتقل شد</item>
+        <item quantity="other">%1$d مورد به سبد بازیافت منتقل شد</item>
+    </plurals>
+    <plurals name="deleted_permanently">
+        <item quantity="one">%1$d مورد حذف شد</item>
+        <item quantity="other">%1$d مورد حذف شد</item>
+    </plurals>
+    <plurals name="delete_partial">
+        <item quantity="one">%1$d از %2$d مورد حذف نشد</item>
+        <item quantity="other">%1$d از %2$d مورد حذف نشد</item>
+    </plurals>
+    <string name="delete_failed">هیچ موردی حذف نشد</string>
+    <string name="delete_needs_permission">برای حذف، دسترسی لازم است</string>
+    <string name="share_nothing">چیزی برای اشتراک‌گذاری نیست</string>
+
+    <!-- پخش‌کنندهٔ ویدیو -->
+    <string name="video_play">پخش</string>
+    <string name="video_pause">توقف</string>
+    <string name="video_replay">پخش دوباره</string>
+    <string name="video_rotate">چرخش</string>
+    <string name="video_fill_screen">پر کردن صفحه</string>
+    <string name="video_cannot_play">این ویدیو پخش نمی‌شود</string>
+    <string name="video_cannot_play_body">ممکن است کدک این فایل روی این دستگاه پشتیبانی نشود.</string>
+    <string name="video_speed">سرعت پخش</string>
+    <string name="media_desc_photo">عکس، %1$s</string>
+    <string name="media_desc_favourite_photo">عکس موردعلاقه، %1$s</string>
+    <string name="media_desc_video">ویدیو، %1$s، %2$s</string>
+    <string name="media_desc_video_no_length">ویدیو، %1$s</string>
+    <plurals name="media_length_seconds">
+        <item quantity="one">%d ثانیه</item>
+        <item quantity="other">%d ثانیه</item>
+    </plurals>
+    <plurals name="media_length_minutes">
+        <item quantity="one">%d دقیقه</item>
+        <item quantity="other">%d دقیقه</item>
+    </plurals>
+    <string name="search_hint">جستجوی عکس و ویدیو</string>
+    <string name="search_close">بستن جستجو</string>
+    <string name="search_no_results">موردی پیدا نشد</string>
+    <string name="search_no_results_body">چیزی با این نام در گالری شما نیست.</string>
+    <string name="search_no_results_filters">با این فیلترها چیزی پیدا نشد. یکی از فیلترها را بردارید.</string>
+    <string name="search_no_results_both">با این فیلترها چیزی با آن نام پیدا نشد. یکی را پاک کنید.</string>
+    <string name="search_clear_filters">پاک کردن فیلترها</string>
+    <string name="favourite_badge">موردعلاقه</string>
+    <string name="favourite_failed">تغییر موردعلاقه انجام نشد. کتابخانه اجازه نداد.</string>
+    <string name="filter_photos">عکس‌ها</string>
+    <string name="filter_videos">ویدیوها</string>
+    <string name="filter_favourites">موردعلاقه‌ها</string>
+    <string name="filter_small">کوچک</string>
+    <string name="filter_large">بزرگ</string>
+    <string name="filter_this_week">این هفته</string>
+    <string name="filter_this_year">امسال</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%d نتیجه</item>
+        <item quantity="other">%d نتیجه</item>
+    </plurals>
+    <string name="viewer_previous">عکس قبلی</string>
+    <string name="viewer_next">عکس بعدی</string>
+</resources>

@@ -444,7 +444,7 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(AppPalette.accentVariant), contentAlignment = Alignment.Center) {
+                                    Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(AppPalette.accent, AppPalette.accentVariant))), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.Shield, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -494,7 +494,7 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(AppPalette.accentVariant), contentAlignment = Alignment.Center) {
+                                    Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(AppPalette.accent, AppPalette.accentVariant))), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.Shield, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))

@@ -22,6 +22,10 @@ on:
         description: "Optional Google Drive resumable-upload session URL for the universal APK"
         type: string
         default: ""
+      drive_url_shots:
+        description: "Optional Google Drive resumable-upload session URL for the layout audit (audit.txt)"
+        type: string
+        default: ""
 
 concurrency:
   group: aetherst-android-${{ github.ref }}
@@ -240,6 +244,28 @@ jobs:
             exit 0
           fi
 
+      # Plain-text layout audit (text bounds / overlaps / luminance map) → Drive, when a
+      # resumable session URL is supplied. Text only, so it is tiny.
+      - name: Upload layout audit to Google Drive
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.drive_url_shots != '' && always() }}
+        working-directory: AetherST/app/build/roborazzi-screens
+        env:
+          URL_SHOTS: ${{ inputs.drive_url_shots }}
+        run: |
+          if [ ! -s audit.txt ]; then echo "::warning title=Layout audit::audit.txt missing or empty"; exit 0; fi
+          echo "audit.txt: $(wc -c < audit.txt) bytes, $(grep -c '^=== ' audit.txt) frames, $(grep -c 'OVERLAP:' audit.txt) overlaps, $(grep -c 'RENDER FAILED' audit.txt) failed renders"
+          hdr=$(mktemp); body=$(mktemp)
+          curl -sS -D "$hdr" -o "$body" -X PUT \
+            -H "X-Goog-Upload-Offset: 0" \
+            -H "X-Goog-Upload-Command: upload, finalize" \
+            -H "Content-Type: text/plain" \
+            --data-binary @audit.txt "$URL_SHOTS"
+          if grep -qi "x-goog-upload-status: final" "$hdr"; then
+            echo "::notice title=Audit uploaded::$(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)"
+          else
+            echo "::warning title=Audit upload failed::$(head -c 300 "$body" | tr '\n' ' ')"
+          fi
+
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v5
@@ -247,5 +273,6 @@ jobs:
           name: AetherST-ui-screenshots
           path: |
             AetherST/app/build/roborazzi-screens/**/*.png
+            AetherST/app/build/roborazzi-screens/audit.txt
           if-no-files-found: warn
           retention-days: 14

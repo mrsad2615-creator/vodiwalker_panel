@@ -1,0 +1,318 @@
+package io.github.immaghzbad.aetherst.screenshots
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Color as AndroidColor
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodes
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.github.takahirom.roborazzi.captureRoboImage
+import io.github.immaghzbad.aetherst.shared.data.IpInfo
+import io.github.immaghzbad.aetherst.shared.data.PingState
+import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
+import io.github.immaghzbad.aetherst.shared.i18n.StringsFa
+import io.github.immaghzbad.aetherst.shared.model.AetherConfig
+import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
+import io.github.immaghzbad.aetherst.shared.model.AetherScanMode
+import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
+import io.github.immaghzbad.aetherst.shared.model.OnboardingState
+import io.github.immaghzbad.aetherst.shared.model.OnboardingStep
+import io.github.immaghzbad.aetherst.shared.model.ProtocolAttemptResult
+import io.github.immaghzbad.aetherst.shared.model.ProtocolTestStatus
+import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
+import io.github.immaghzbad.aetherst.shared.ui.components.AmbientBackground
+import io.github.immaghzbad.aetherst.shared.ui.screens.DashboardScreen
+import io.github.immaghzbad.aetherst.shared.ui.screens.OnboardingScreen
+import io.github.immaghzbad.aetherst.shared.ui.theme.Design
+import java.io.File
+import org.junit.After
+import org.junit.BeforeClass
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * Numeric layout audit.
+ *
+ * Renders the screens a user actually sees on a small phone (360×760 dp) in
+ * Persian/RTL and English/LTR, at normal and large font scale, and records —
+ * as plain text — every text node's bounds, any overlapping or clipped text and
+ * a coarse luminance thumbnail of the render. The point is to catch "words run
+ * into each other" / clipped labels / wrong (light) backgrounds without having
+ * to transfer screenshots: `build/roborazzi-screens/audit.txt` is all text.
+ *
+ * Run with `./gradlew :app:testDebugUnitTest --tests "*Screenshots*"`.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "w360dp-h760dp-xxhdpi")
+class LayoutAuditScreenshots {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val noopUriHandler = object : UriHandler {
+        override fun openUri(uri: String) = Unit
+    }
+
+    private val section = StringBuilder()
+    private val dir = File("build/roborazzi-screens").apply { mkdirs() }
+    private val auditFile get() = File(dir, "audit.txt")
+
+    private data class TextBox(
+        val text: String,
+        val l: Float, val t: Float, val r: Float, val b: Float,
+        val clippedW: Boolean, val clippedH: Boolean,
+    )
+
+    // ------------------------------------------------------------------ frame
+
+    private fun frame(
+        name: String,
+        rtl: Boolean,
+        fa: Boolean,
+        fontScale: Float,
+        content: @Composable () -> Unit,
+    ) {
+        val density = composeTestRule.density
+        section.appendLine("=== $name  (rtl=$rtl fa=$fa fontScale=$fontScale, 360x760dp)")
+        try {
+            composeTestRule.mainClock.autoAdvance = false
+            composeTestRule.setContent {
+                val strings = if (fa) StringsFa else LocalAppStrings.current
+                CompositionLocalProvider(
+                    LocalUriHandler provides noopUriHandler,
+                    LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                    LocalAppStrings provides strings,
+                    LocalDensity provides Density(density.density, fontScale = fontScale),
+                ) {
+                    MaterialTheme(colorScheme = darkColorScheme(), typography = Typography()) {
+                        Box(modifier = Modifier.fillMaxSize().background(Color(0xFF05060A))) {
+                            // Same backdrop MainScreen paints behind everything.
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(Brush.verticalGradient(listOf(Design.baseTop, Design.baseBottom)))
+                            )
+                            AmbientBackground(tone = Design.accent, modifier = Modifier.fillMaxSize())
+                            content()
+                        }
+                    }
+                }
+            }
+            composeTestRule.mainClock.advanceTimeBy(1_500L)
+            composeTestRule.waitForIdle()
+            composeTestRule.onRoot().captureRoboImage(File(dir, "$name.png"))
+
+            val boxes = collectTextBoxes(density)
+            val overlaps = findOverlaps(boxes)
+            val clipped = boxes.count { it.clippedW || it.clippedH }
+            section.appendLine(thumbnail(name))
+            section.appendLine("-- text nodes: ${boxes.size}, overlapping pairs: ${overlaps.size}, clipped nodes: $clipped")
+            overlaps.take(40).forEach { (a, b) ->
+                section.appendLine("   OVERLAP: \"${a.text}\" [${fmt(a)}]  <->  \"${b.text}\" [${fmt(b)}]")
+            }
+            boxes.sortedBy { it.t }.take(140).forEach {
+                val flag = if (it.clippedW || it.clippedH) " CLIPPED" else ""
+                section.appendLine("   [${fmt(it)}]$flag \"${it.text}\"")
+            }
+        } catch (e: Throwable) {
+            section.appendLine("RENDER FAILED: ${e::class.java.simpleName}: ${e.message?.take(400)}")
+        } finally {
+            section.appendLine()
+        }
+    }
+
+    // ------------------------------------------------------------- semantics
+
+    private fun collectTextBoxes(density: Density): List<TextBox> {
+        val matcher = SemanticsMatcher("hasText") { it.config.contains(SemanticsProperties.Text) }
+        val nodes = composeTestRule.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes()
+        val d = density.density
+        return nodes.mapNotNull { n ->
+            val texts = n.config.getOrNull(SemanticsProperties.Text) ?: return@mapNotNull null
+            val label = texts.joinToString(" | ") { it.text }.replace('\n', ' ').trim()
+            if (label.isEmpty()) return@mapNotNull null
+            val b = n.boundsInRoot
+            TextBox(
+                text = label,
+                l = b.left / d, t = b.top / d, r = b.right / d, b = b.bottom / d,
+                clippedW = b.width < n.size.width - 2f,
+                clippedH = b.height < n.size.height - 2f,
+            )
+        }
+    }
+
+    private fun findOverlaps(boxes: List<TextBox>): List<Pair<TextBox, TextBox>> {
+        val out = mutableListOf<Pair<TextBox, TextBox>>()
+        for (i in boxes.indices) {
+            for (j in i + 1 until boxes.size) {
+                val a = boxes[i]
+                val b = boxes[j]
+                val ox = minOf(a.r, b.r) - maxOf(a.l, b.l)
+                val oy = minOf(a.b, b.b) - maxOf(a.t, b.t)
+                if (ox > 2f && oy > 2f) out += a to b
+            }
+        }
+        return out
+    }
+
+    private fun fmt(b: TextBox): String =
+        "%.0f,%.0f..%.0f,%.0f".format(b.l, b.t, b.r, b.b)
+
+    // ------------------------------------------------------------- thumbnail
+
+    /** 40×80 luminance map (' '=black … '@'=white) so the composition is readable as text. */
+    private fun thumbnail(name: String, cols: Int = 40, rows: Int = 80): String {
+        val bmp = BitmapFactory.decodeFile(File(dir, "$name.png").absolutePath)
+            ?: return "(thumbnail unavailable)"
+        val scaled = Bitmap.createScaledBitmap(bmp, cols, rows, true)
+        val ramp = " .:-=+*#%@"
+        val sb = StringBuilder()
+        var topLum = 0f
+        var topN = 0
+        var allLum = 0f
+        for (y in 0 until rows) {
+            for (x in 0 until cols) {
+                val c = scaled.getPixel(x, y)
+                val lum = (0.299f * AndroidColor.red(c) + 0.587f * AndroidColor.green(c) + 0.114f * AndroidColor.blue(c)) / 255f
+                if (y < rows / 8) { topLum += lum; topN++ }
+                allLum += lum
+                sb.append(ramp[(lum * (ramp.length - 1)).toInt().coerceIn(0, ramp.length - 1)])
+            }
+            sb.append('\n')
+        }
+        sb.insert(0, "-- luminance: top band %.2f, whole frame %.2f (0=black, 1=white)\n".format(topLum / maxOf(topN, 1), allLum / (cols * rows)))
+        return sb.toString()
+    }
+
+    // ---------------------------------------------------------------- screens
+
+    private fun config(fa: Boolean) = if (fa) AetherConfig(appLanguage = "fa") else AetherConfig(appLanguage = "en")
+
+    @Composable
+    private fun Dashboard(fa: Boolean, status: ConnectionStatus, elapsed: Long = 0L, traffic: SessionTraffic = SessionTraffic(), ip: IpInfo = IpInfo(), ping: PingState = PingState()) {
+        DashboardScreen(
+            config = config(fa),
+            connectionStatus = status,
+            elapsedSeconds = elapsed,
+            sessionTraffic = traffic,
+            ipInfo = ip,
+            pingState = ping,
+            appVersion = "1.7.1",
+            onToggleVpn = {},
+            onUpdateProtocol = {},
+            bottomContentPadding = 90.dp,
+        )
+    }
+
+    @Composable
+    private fun Onboarding(state: OnboardingState) {
+        OnboardingScreen(
+            state = state,
+            onGetStarted = {},
+            onRetryRegistration = {},
+            onCancelRegistration = {},
+            onUpdateScanMode = {},
+            onRequestVpnPermission = {},
+            onRequestNotificationPermission = {},
+            onRequestBatteryOptimization = {},
+            onFinish = {},
+            appLanguage = "fa",
+            onSelectLanguage = {},
+            onConfirmLanguage = {},
+        )
+    }
+
+    // ------------------------------------------------------------------ tests
+
+    @Test
+    fun audit_dashboard_fa_idle() = frame("audit_dashboard_fa_idle", rtl = true, fa = true, fontScale = 1f) {
+        Dashboard(fa = true, status = ConnectionStatus.STOPPED)
+    }
+
+    @Test
+    fun audit_dashboard_fa_connected() = frame("audit_dashboard_fa_connected", rtl = true, fa = true, fontScale = 1f) {
+        Dashboard(
+            fa = true,
+            status = ConnectionStatus.RUNNING,
+            elapsed = 2 * 3600L + 14 * 60L + 9L,
+            traffic = SessionTraffic(
+                uploadedBytes = 1_284_921_856L,
+                downloadedBytes = 7_916_418_432L,
+                uploadSpeedBps = 184_000.0,
+                downloadSpeedBps = 2_411_000.0,
+            ),
+            ip = IpInfo(ip = "104.28.212.9", country = "آلمان", countryCode = "DE"),
+            ping = PingState(ms = 38L),
+        )
+    }
+
+    @Test
+    fun audit_dashboard_fa_idle_bigfont() = frame("audit_dashboard_fa_idle_bigfont", rtl = true, fa = true, fontScale = 1.3f) {
+        Dashboard(fa = true, status = ConnectionStatus.STOPPED)
+    }
+
+    @Test
+    fun audit_dashboard_en_idle() = frame("audit_dashboard_en_idle", rtl = false, fa = false, fontScale = 1f) {
+        Dashboard(fa = false, status = ConnectionStatus.STOPPED)
+    }
+
+    @Test
+    fun audit_onboarding_fa_welcome() = frame("audit_onboarding_fa_welcome", rtl = true, fa = true, fontScale = 1f) {
+        Onboarding(OnboardingState(currentStep = OnboardingStep.WELCOME, selectedScanMode = AetherScanMode.TURBO))
+    }
+
+    @Test
+    fun audit_onboarding_fa_protocol_test() = frame("audit_onboarding_fa_protocol_test", rtl = true, fa = true, fontScale = 1f) {
+        Onboarding(
+            OnboardingState(
+                currentStep = OnboardingStep.PROTOCOL_TEST,
+                isProcessing = true,
+                activeProtocol = AetherProtocol.WG,
+                selectedScanMode = AetherScanMode.TURBO,
+                protocolResults = listOf(
+                    ProtocolAttemptResult(AetherProtocol.MASQUE, ProtocolTestStatus.FAILED, "Handshake incomplete"),
+                    ProtocolAttemptResult(AetherProtocol.WG, ProtocolTestStatus.REGISTERING),
+                ),
+            )
+        )
+    }
+
+    @After
+    fun appendSection() {
+        auditFile.appendText(section.toString())
+    }
+
+    companion object {
+        @JvmStatic
+        @BeforeClass
+        fun resetAuditFile() {
+            File("build/roborazzi-screens/audit.txt").delete()
+        }
+    }
+}

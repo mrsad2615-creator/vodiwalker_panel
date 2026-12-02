@@ -130,7 +130,7 @@ import io.github.immaghzbad.aetherst.shared.ui.components.IosSwitchRow
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
 
-private val IosCardBg = AppPalette.surfaceRaised
+private val IosCardBg = io.github.immaghzbad.aetherst.shared.ui.theme.Design.glassFill
 private val IosGroupBg = AppPalette.divider
 private val IosSecondaryLabel = AppPalette.textSecondary
 private val IosActiveBlue = AppPalette.accent

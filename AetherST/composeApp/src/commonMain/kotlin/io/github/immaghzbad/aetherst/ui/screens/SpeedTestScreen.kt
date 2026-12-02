@@ -107,7 +107,7 @@ import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
-private val IosCardBg = AppPalette.surfaceRaised
+private val IosCardBg = io.github.immaghzbad.aetherst.shared.ui.theme.Design.glassFill
 private val IosGroupBg = AppPalette.divider
 private val IosSecondaryLabel = AppPalette.textSecondary
 private val IosActiveGreen = AppPalette.statusConnected
@@ -145,7 +145,7 @@ fun SpeedTestScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Transparent)
     ) {
         Row(
             modifier = Modifier
@@ -231,7 +231,7 @@ fun SpeedTestScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.Black)
+                    .background(Color.Transparent)
                     .padding(horizontal = 16.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
@@ -256,7 +256,7 @@ fun SpeedTestScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.Black)
+                .background(Color.Transparent)
                 .padding(
                     start = 16.dp, end = 16.dp,
                     bottom = effectiveBottomPadding + 12.dp,

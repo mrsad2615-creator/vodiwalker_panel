@@ -79,7 +79,7 @@ import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.ui.components.LogsVerticalScrollbar
 import kotlinx.coroutines.launch
 
-private val IosCardBg = AppPalette.surfaceRaised
+private val IosCardBg = io.github.immaghzbad.aetherst.shared.ui.theme.Design.glassFill
 private val IosSecondaryLabel = AppPalette.textSecondary
 private val IosActiveBlue = AppPalette.accent
 private val IosActiveGreen = AppPalette.statusConnected

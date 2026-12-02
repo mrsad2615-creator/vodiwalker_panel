@@ -8,7 +8,7 @@ import androidx.compose.ui.unit.dp
  * Flagship design tokens for AetherST.
  *
  * These extend [AppPalette] with the richer, gradient-driven palette used by the
- * "glass + aurora" visual language: deep navy bases, translucent glass surfaces,
+ * "dark glass" visual language: deep navy bases, translucent glass surfaces,
  * state-coloured gradients and a consistent corner-radius scale.
  *
  * Everything here is a plain constant so it is safe to reference from both
@@ -30,9 +30,9 @@ object Design {
 
     // ---- Surfaces --------------------------------------------------------------
     /** Top of the app background gradient (deep navy). */
-    val baseTop: Color = Color(0xFF0C1020)
+    val baseTop: Color = Color(0xFF0B0F1A)
     /** Bottom of the app background gradient (near-black). */
-    val baseBottom: Color = Color(0xFF04050A)
+    val baseBottom: Color = Color(0xFF040508)
     /** Translucent glass surface used by cards (~90% opaque). */
     val glassFill: Color = Color(0xE61A1D2A)
     /** Slightly more opaque glass for cards that sit on top of other cards. */

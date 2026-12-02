@@ -21,7 +21,7 @@ import io.github.immaghzbad.aetherst.shared.data.PingState
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
-import io.github.immaghzbad.aetherst.shared.ui.components.AuroraBackground
+import io.github.immaghzbad.aetherst.shared.ui.components.AmbientBackground
 import io.github.immaghzbad.aetherst.shared.ui.screens.DashboardScreen
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import java.io.File
@@ -69,7 +69,7 @@ class DashboardScreenshots {
                                 .fillMaxSize()
                                 .background(Brush.verticalGradient(listOf(Design.baseTop, Design.baseBottom)))
                         )
-                        AuroraBackground(
+                        AmbientBackground(
                             tone = when (status) {
                                 ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> Design.green
                                 ConnectionStatus.ERROR, ConnectionStatus.FAILED -> Design.red

@@ -2,7 +2,6 @@ package io.github.immaghzbad.aetherst.shared.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -34,9 +33,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 // ---------------------------------------------------------------------------
 // Modifier helpers
@@ -160,19 +156,17 @@ fun GlassCard(
 }
 
 // ---------------------------------------------------------------------------
-// AuroraBackground
+// AmbientBackground
 // ---------------------------------------------------------------------------
 
 /**
- * Slowly drifting ambient light field that sits behind the dashboard. The two
- * brand blobs (indigo / violet) are constant; the third one takes [tone] and
- * is animated whenever the connection state changes colour.
- *
- * Rendering cost is three radial gradients per frame — cheap enough for a
- * 60 fps infinite transition, but keep [intensity] modest so content stays legible.
+ * Calm dark-mode backdrop. A static status-tinted light source sits just above
+ * the top edge, a faint brand tint warms the lower-left corner and a bottom
+ * vignette anchors the navigation bar. Nothing drifts or pulses here, so the
+ * surface never flickers and every screen rests on a true dark base.
  */
 @Composable
-fun AuroraBackground(
+fun AmbientBackground(
     tone: Color,
     modifier: Modifier = Modifier,
     intensity: Float = 1f,
@@ -180,65 +174,36 @@ fun AuroraBackground(
     val toneAnimated by animateColorAsState(
         targetValue = tone,
         animationSpec = tween(durationMillis = 900),
-        label = "auroraTone",
+        label = "ambientTone",
     )
-    val transition = rememberInfiniteTransition(label = "aurora")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "auroraPhase",
-    )
-
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        val p = phase * 2f * PI.toFloat()
         val i = intensity.coerceIn(0f, 1f)
 
-        fun blob(color: Color, cx: Float, cy: Float, radius: Float, alpha: Float) {
-            val center = Offset(cx, cy)
-            drawCircle(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        color.copy(alpha = color.alpha * alpha * i),
-                        color.copy(alpha = color.alpha * alpha * 0.35f * i),
-                        Color.Transparent,
-                    ),
-                    center = center,
-                    radius = radius,
-                ),
-                radius = radius,
-                center = center,
-            )
-        }
-
-        // Brand indigo — top-left, behind the title.
-        blob(
-            color = Design.indigo,
-            cx = w * (0.08f + 0.05f * sin(p)),
-            cy = h * (0.10f + 0.03f * cos(p)),
-            radius = w * 0.62f,
-            alpha = 0.50f,
+        // Status light — only its soft falloff reaches the content area.
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(toneAnimated.copy(alpha = 0.26f * i), Color.Transparent),
+                center = Offset(w * 0.5f, -h * 0.10f),
+                radius = w * 1.05f,
+            ),
         )
-        // Status tone — top-right, behind the hero card.
-        blob(
-            color = toneAnimated,
-            cx = w * (0.90f - 0.06f * sin(p + 1.3f)),
-            cy = h * (0.20f + 0.04f * cos(p + 0.7f)),
-            radius = w * 0.58f,
-            alpha = 0.42f,
+        // Brand tint — keeps the lower frame from reading as flat black.
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Design.indigo.copy(alpha = 0.12f * i), Color.Transparent),
+                center = Offset(w * 0.05f, h * 1.05f),
+                radius = w * 0.85f,
+            ),
         )
-        // Violet — lower half, behind the connect control.
-        blob(
-            color = Design.violet,
-            cx = w * (0.50f + 0.08f * cos(p + 2.1f)),
-            cy = h * (0.82f + 0.03f * sin(p + 2.1f)),
-            radius = w * 0.70f,
-            alpha = 0.26f,
+        // Vignette — deepens the bottom so the connect control and nav bar pop.
+        drawRect(
+            brush = Brush.verticalGradient(
+                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f * i)),
+                startY = h * 0.55f,
+                endY = h,
+            ),
         )
     }
 }

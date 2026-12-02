@@ -63,7 +63,7 @@ import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.ui.components.textOrNull
 import io.github.immaghzbad.aetherst.shared.model.*
 
-private val IosCardBg = AppPalette.surfaceRaised
+private val IosCardBg = io.github.immaghzbad.aetherst.shared.ui.theme.Design.glassFill
 private val IosGroupBg = AppPalette.divider
 private val IosSecondaryLabel = AppPalette.textSecondary
 private val IosActiveBlue = AppPalette.accent
@@ -217,7 +217,7 @@ fun RoutingRulesScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Transparent)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null

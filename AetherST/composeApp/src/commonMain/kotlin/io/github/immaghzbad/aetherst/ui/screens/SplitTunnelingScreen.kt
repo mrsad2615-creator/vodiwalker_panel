@@ -48,7 +48,7 @@ import io.github.immaghzbad.aetherst.platform.isDesktop
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.model.AppInfo
 
-private val IosCardBg = AppPalette.surfaceRaised
+private val IosCardBg = io.github.immaghzbad.aetherst.shared.ui.theme.Design.glassFill
 private val IosSecondaryLabel = AppPalette.textSecondary
 private val IosActiveBlue = AppPalette.accent
 private val IosActiveGreen = AppPalette.statusConnected
@@ -110,7 +110,7 @@ fun SplitTunnelingScreen(
         }.thenBy { it.name.lowercase() })
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }) {
+    Column(modifier = Modifier.fillMaxSize().background(Color.Transparent).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }) {
         Row(modifier = Modifier.fillMaxWidth().padding(start = (8 * scaleFactor).dp, end = (16 * scaleFactor).dp, top = if (isWindowsDesktop) 12.dp else 36.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.size((36 * scaleFactor).dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size((20 * scaleFactor).dp)) }
             Spacer(modifier = Modifier.width((4 * scaleFactor).dp))

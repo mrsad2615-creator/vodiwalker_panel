@@ -94,7 +94,7 @@ import io.github.immaghzbad.aetherst.shared.desktop.TrayState
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.ui.AetherViewModel
 import io.github.immaghzbad.aetherst.shared.ui.OnboardingViewModel
-import io.github.immaghzbad.aetherst.shared.ui.components.AuroraBackground
+import io.github.immaghzbad.aetherst.shared.ui.components.AmbientBackground
 import io.github.immaghzbad.aetherst.shared.ui.components.IosToast
 import io.github.immaghzbad.aetherst.shared.ui.components.PlatformBackHandler
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
@@ -132,14 +132,31 @@ fun MainScreen(viewModel: AetherViewModel, onboardingViewModel: OnboardingViewMo
     val updateInfo by viewModel.updateInfo.collectAsStateWithLifecycle()
     val crashLog by viewModel.crashLog.collectAsStateWithLifecycle()
     val toastState by viewModel.toastState.collectAsStateWithLifecycle()
+    val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
 
     LaunchedEffect(Unit) {
         viewModel.checkBatteryOptimizationStatus()
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    // Dark base + status-tinted ambient light shared by every top-level screen
+    // (onboarding, crash report, update prompt and the dashboard alike), so the
+    // whole app reads as one dark surface.
+    val ambientTone = when (connectionStatus) {
+        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> Design.green
+        ConnectionStatus.ERROR, ConnectionStatus.FAILED -> Design.red
+        ConnectionStatus.STOPPED -> Design.accent
+        else -> Design.amber
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Design.baseTop, Design.baseBottom)))
+    ) {
         val screenWidth = this.maxWidth
         val scaleFactor = (screenWidth.value / 411f).coerceIn(0.7f, 1.1f)
+
+        AmbientBackground(tone = ambientTone, modifier = Modifier.fillMaxSize())
 
         if (!isOnboardingComplete) {
             OnboardingScreen(
@@ -266,21 +283,7 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val totalNavBarHeight = BarContentHeight + navBarPadding
 
-    // Ambient light field shared by every top-level tab; colour follows the connection state.
-    val auroraTone = when (connectionStatus) {
-        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> Design.green
-        ConnectionStatus.ERROR, ConnectionStatus.FAILED -> Design.red
-        ConnectionStatus.STOPPED -> Design.accent
-        else -> Design.amber
-    }
-
     Box(modifier = Modifier.fillMaxSize()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(Design.baseTop, Design.baseBottom)))
-        )
-        AuroraBackground(tone = auroraTone, modifier = Modifier.fillMaxSize())
         NavHost(
             navController = navController,
             startDestination = Screen.None.route,

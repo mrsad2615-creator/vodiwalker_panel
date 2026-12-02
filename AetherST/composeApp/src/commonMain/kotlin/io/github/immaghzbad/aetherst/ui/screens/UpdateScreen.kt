@@ -24,7 +24,7 @@ import io.github.immaghzbad.aetherst.platform.isDesktop
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 
 private val IosActiveBlue = AppPalette.accent
-private val IosCardBg = AppPalette.surfaceRaised
+private val IosCardBg = io.github.immaghzbad.aetherst.shared.ui.theme.Design.glassFill
 private val IosSecondaryLabel = AppPalette.textSecondary
 
 @Composable
@@ -40,7 +40,7 @@ fun UpdateScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Transparent)
     ) {
         Column(
             modifier = Modifier
@@ -135,7 +135,7 @@ fun UpdateScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Color.Black)
+                .background(Color.Transparent)
                 .padding(horizontal = (24 * scaleFactor).dp)
                 .padding(bottom = (16 * scaleFactor).dp + navBarPadding),
             horizontalAlignment = Alignment.CenterHorizontally

@@ -102,6 +102,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
@@ -126,6 +127,7 @@ import io.github.immaghzbad.aetherst.platform.isDesktop
 import io.github.immaghzbad.aetherst.platform.isWindows
 import io.github.immaghzbad.aetherst.shared.data.IpInfo
 import io.github.immaghzbad.aetherst.shared.data.PingState
+import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.data.PsiphonEgressRegistry
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
@@ -134,6 +136,7 @@ import io.github.immaghzbad.aetherst.shared.model.TorMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
 import io.github.immaghzbad.aetherst.shared.model.PsiphonChainMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
+import io.github.immaghzbad.aetherst.shared.model.LogLevel
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
 import io.github.immaghzbad.aetherst.shared.ui.components.CountryFlag
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
@@ -141,7 +144,7 @@ import io.github.immaghzbad.aetherst.shared.i18n.StringsFa
 import io.github.immaghzbad.aetherst.shared.util.CountryNames
 import kotlinx.coroutines.launch
 
-private val IosCardBg = AppPalette.surfaceRaised
+private val IosCardBg = io.github.immaghzbad.aetherst.shared.ui.theme.Design.glassFill
 private val IosGroupBg = AppPalette.divider
 private val IosSecondaryLabel = AppPalette.textSecondary
 private val IosActiveGreen = AppPalette.statusConnected
@@ -347,6 +350,7 @@ fun DashboardScreen(
                                 Icon(Icons.Default.Refresh, null, tint = tint, modifier = Modifier.size(16.dp))
                             }
                             Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = if (isReconnecting) {
                                     if (config.smartReconnect) "${strings.RECONNECTING_AUTO} (${config.reconnectRetryLimit} ${strings.LABEL_COUNTED} • ${config.reconnectSecs}s)" else strings.STATUS_RECONNECTING
@@ -357,6 +361,22 @@ fun DashboardScreen(
                                 fontSize = (11 * scaleFactor).sp,
                                 fontWeight = FontWeight.Medium
                             )
+                            // Show *why* it failed: the most recent core/controller warning or error.
+                            if (!isReconnecting) {
+                                val logs by LogRepository.logs.collectAsStateWithLifecycle()
+                                val reason = logs.lastOrNull { it.level == LogLevel.WARN || it.level == LogLevel.ERROR }?.message
+                                if (!reason.isNullOrBlank()) {
+                                    Text(
+                                        text = reason.take(160),
+                                        color = tint.copy(alpha = 0.85f),
+                                        fontSize = (10 * scaleFactor).sp,
+                                        lineHeight = (13 * scaleFactor).sp,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
+                            }
                         }
                     }
                 }

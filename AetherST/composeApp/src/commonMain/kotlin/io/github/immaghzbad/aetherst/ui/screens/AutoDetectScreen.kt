@@ -89,7 +89,7 @@ import io.github.immaghzbad.aetherst.shared.model.ProtocolProbeResult
 import io.github.immaghzbad.aetherst.shared.model.ScanModeProbeResult
 import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
 
-private val IosCardBg = AppPalette.surfaceRaised
+private val IosCardBg = io.github.immaghzbad.aetherst.shared.ui.theme.Design.glassFill
 private val IosGroupBg = AppPalette.divider
 private val IosSecondaryLabel = AppPalette.textSecondary
 private val IosActiveGreen = AppPalette.statusConnected
@@ -138,7 +138,7 @@ fun AutoDetectScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black)
+            .background(Color.Transparent)
     ) {
         Row(
             modifier = Modifier

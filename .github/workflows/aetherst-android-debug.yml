@@ -117,15 +117,15 @@ jobs:
         run: |
           set -u
           mkdir -p ci/screenshots ci/logs
-          find AetherST/app/build/outputs/roborazzi -name "*.png" -exec cp -f {} ci/screenshots/ \; 2>/dev/null || true
+          find AetherST/app/build/roborazzi-screens -name "*.png" -exec cp -f {} ci/screenshots/ \; 2>/dev/null || true
           # JUnit failure messages (if any)
           : > ci/logs/failures.txt
           for f in $(find AetherST/app/build/test-results/testDebugUnitTest -name "*.xml" 2>/dev/null); do
             grep -A 60 "<failure\|<error" "$f" >> ci/logs/failures.txt 2>/dev/null || true
           done
           # Drop stale PNGs that were not produced by this run
-          if [ -n "$(ls AetherST/app/build/outputs/roborazzi 2>/dev/null)" ]; then
-            find AetherST/app/build/outputs/roborazzi -name "*.png" -printf "%f\n" > /tmp/produced.txt
+          if [ -n "$(ls AetherST/app/build/roborazzi-screens 2>/dev/null)" ]; then
+            find AetherST/app/build/roborazzi-screens -name "*.png" -printf "%f\n" > /tmp/produced.txt
             for p in ci/screenshots/*.png; do
               [ -e "$p" ] || continue
               grep -qx "$(basename "$p")" /tmp/produced.txt || rm -f "$p"
@@ -136,6 +136,8 @@ jobs:
           git add -A ci || { echo "::warning title=Publish::git add failed"; exit 0; }
           if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
           out=$(git commit -m "ci: dashboard screenshots + render log [skip ci]" 2>&1) || { echo "::warning title=Publish::git commit failed: ${out:0:600}"; exit 0; }
+          perm=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}" | grep -o '"push": *[a-z]*' | head -n 1)
+          echo "workflow token repo permission: ${perm:-unknown}"
           authed="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           ok=0
           for attempt in 1 2 3; do
@@ -144,7 +146,7 @@ jobs:
             echo "push attempt $attempt failed: $out"; sleep 5
           done
           if [ "$ok" -ne 1 ]; then
-            echo "::warning title=Publish to branch skipped::${out:0:1200} — enable Settings > Actions > General > Workflow permissions = Read and write"
+            echo "::warning title=Publish to branch skipped (token ${perm:-unknown})::${out:0:800} — needs Settings > Actions > General > Workflow permissions = Read and write"
             exit 0
           fi
 
@@ -154,6 +156,6 @@ jobs:
         with:
           name: AetherST-ui-screenshots
           path: |
-            AetherST/app/build/outputs/roborazzi/**/*.png
+            AetherST/app/build/roborazzi-screens/**/*.png
           if-no-files-found: warn
           retention-days: 7

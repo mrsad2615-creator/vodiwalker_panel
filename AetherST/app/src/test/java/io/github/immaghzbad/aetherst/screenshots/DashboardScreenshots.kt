@@ -24,6 +24,7 @@ import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
 import io.github.immaghzbad.aetherst.shared.ui.components.AuroraBackground
 import io.github.immaghzbad.aetherst.shared.ui.screens.DashboardScreen
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
+import java.io.File
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -97,8 +98,14 @@ class DashboardScreenshots {
         composeTestRule.waitForIdle()
     }
 
+    /**
+     * Roborazzi resolves relative paths against the test JVM's working directory,
+     * which is not stable across Gradle setups — so write to an explicit,
+     * absolute folder that CI knows to pick up: app/build/roborazzi-screens/.
+     */
     private fun capture(name: String) {
-        composeTestRule.onRoot().captureRoboImage("$name.png")
+        val dir = File("build/roborazzi-screens").apply { mkdirs() }
+        composeTestRule.onRoot().captureRoboImage(File(dir, "$name.png"))
     }
 
     @Test

@@ -112,6 +112,8 @@ jobs:
       - name: Publish screenshots + log to branch
         if: always()
         working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -u
           mkdir -p ci/screenshots ci/logs
@@ -131,17 +133,18 @@ jobs:
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A ci
+          git add -A ci || { echo "::error title=Publish::git add failed"; exit 1; }
           if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
-          git commit -m "ci: dashboard screenshots + render log [skip ci]"
-          authed="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          out=$(git commit -m "ci: dashboard screenshots + render log [skip ci]" 2>&1) || { echo "::error title=Publish::git commit failed: ${out:0:600}"; exit 1; }
+          authed="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           ok=0
           for attempt in 1 2 3; do
-            if git pull --rebase "$authed" "$GITHUB_REF_NAME" && git push "$authed" "HEAD:$GITHUB_REF_NAME"; then ok=1; break; fi
-            echo "push attempt $attempt failed, retrying"; sleep 5
+            out=$(git pull --rebase "$authed" "$GITHUB_REF_NAME" 2>&1) || { echo "pull attempt $attempt failed: $out"; sleep 5; continue; }
+            out=$(git push "$authed" "HEAD:$GITHUB_REF_NAME" 2>&1) && { ok=1; break; }
+            echo "push attempt $attempt failed: $out"; sleep 5
           done
           if [ "$ok" -ne 1 ]; then
-            echo "::error title=Publish to branch failed::Could not push ci/ to ${GITHUB_REF_NAME} (token permissions or conflict). See step log."
+            echo "::error title=Publish to branch failed::${out:0:1200}"
             exit 1
           fi
 

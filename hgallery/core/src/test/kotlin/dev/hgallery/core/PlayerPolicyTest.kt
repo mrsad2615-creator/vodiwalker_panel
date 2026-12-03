@@ -203,4 +203,69 @@ class PlayerPolicyTest {
     fun aDragSeekCannotBeAppliedWithoutADuration() {
         assertNull(PlayerPolicy.seekByDrag(0, deltaDp = 50f, durationMs = 0))
     }
+
+    // ----------------------------------------------------------- gesture lock
+
+    @Test
+    fun chromeNeverHidesWhileGesturesAreLocked() {
+        assertFalse(
+            PlayerPolicy.shouldAutoHide(
+                PlayerState(isPlaying = true),
+                scrubbing = false,
+                chromePinned = false,
+                menuOpen = false,
+                gestureLocked = true,
+            ),
+        )
+    }
+
+    // ---------------------------------------------------------- aspect ratio
+
+    @Test
+    fun aspectRatioLabelsAreStable() {
+        assertEquals("Fit", PlayerPolicy.aspectRatioLabel(AspectRatioMode.FIT))
+        assertEquals("Fill", PlayerPolicy.aspectRatioLabel(AspectRatioMode.FILL))
+        assertEquals("Stretch", PlayerPolicy.aspectRatioLabel(AspectRatioMode.STRETCH))
+        assertEquals("Original", PlayerPolicy.aspectRatioLabel(AspectRatioMode.ORIGINAL))
+    }
+
+    // ---------------------------------------------------------------- repeat
+
+    @Test
+    fun repeatLabelsAreStable() {
+        assertEquals("Off", PlayerPolicy.repeatLabel(RepeatMode.OFF))
+        assertEquals("One", PlayerPolicy.repeatLabel(RepeatMode.ONE))
+        assertEquals("All", PlayerPolicy.repeatLabel(RepeatMode.ALL))
+    }
+
+    @Test
+    fun repeatModeCyclesOffToOneToAll() {
+        assertEquals(RepeatMode.ONE, PlayerPolicy.nextRepeatMode(RepeatMode.OFF))
+        assertEquals(RepeatMode.ALL, PlayerPolicy.nextRepeatMode(RepeatMode.ONE))
+        assertEquals(RepeatMode.OFF, PlayerPolicy.nextRepeatMode(RepeatMode.ALL))
+    }
+
+    @Test
+    fun repeatOnlyRepeatsWhenReachedEnd() {
+        assertFalse(PlayerPolicy.shouldRepeat(RepeatMode.OFF, reachedEnd = true, isSingleItem = true))
+        assertTrue(PlayerPolicy.shouldRepeat(RepeatMode.ONE, reachedEnd = true, isSingleItem = true))
+        assertTrue(PlayerPolicy.shouldRepeat(RepeatMode.ALL, reachedEnd = true, isSingleItem = true))
+        assertFalse(PlayerPolicy.shouldRepeat(RepeatMode.ONE, reachedEnd = false, isSingleItem = true))
+        assertFalse(PlayerPolicy.shouldRepeat(RepeatMode.ALL, reachedEnd = false, isSingleItem = true))
+    }
+
+    // -------------------------------------------------------------- vertical
+
+    @Test
+    fun verticalAdjustmentIsClampedToZeroAndOne() {
+        assertEquals(0f, PlayerPolicy.adjustVertical(0f, deltaDp = -100f))
+        assertEquals(1f, PlayerPolicy.adjustVertical(1f, deltaDp = 100f))
+        assertEquals(0.5f, PlayerPolicy.adjustVertical(0.5f, deltaDp = 0f))
+    }
+
+    @Test
+    fun verticalAdjustmentScalesByDragAmount() {
+        assertEquals(0.25f, PlayerPolicy.adjustVertical(0f, deltaDp = 50f))
+        assertEquals(0.75f, PlayerPolicy.adjustVertical(1f, deltaDp = -50f))
+    }
 }

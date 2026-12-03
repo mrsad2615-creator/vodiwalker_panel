@@ -3,6 +3,7 @@ package dev.hgallery.app.ui.video
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -17,16 +18,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
-import dev.hgallery.app.data.rememberPlayerController
+import dev.hgallery.app.data.PlayerController
+import dev.hgallery.app.data.PlayerSettingsStore
 import dev.hgallery.app.ui.components.HgTestTags
+import dev.hgallery.core.AspectRatioMode
 import dev.hgallery.core.MediaItem
 import dev.hgallery.core.PlayerPolicy
-import kotlinx.coroutines.delay
+import dev.hgallery.core.RepeatMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * Full-screen video player.
@@ -56,6 +64,9 @@ import kotlinx.coroutines.delay
  *  - double tap left / right third: seek back or forward 10 s, with a hint;
  *  - double tap the middle: play/pause;
  *  - horizontal drag anywhere on the surface: seek, committed on release;
+ *  - vertical drag on the right edge: volume; vertical drag on the left edge:
+ *    brightness;
+ *  - long press anywhere: toggle gesture lock;
  *  - the progress line: a real scrub, with the timecode following the finger.
  */
 @UnstableApi
@@ -66,7 +77,27 @@ fun VideoPlayerScreen(
 ) {
     val context = LocalContext.current
     val activity = context as? android.app.Activity
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+
+    // One controller per URI; a different video always gets a fresh player.
     val controller = rememberPlayerController(item.uri)
+
+    // Restore persisted settings (speed, aspect, repeat, gesture lock, position).
+    LaunchedEffect(controller) {
+        controller.restoreSettings()
+    }
+
+    // Persist settings whenever they change.
+    LaunchedEffect(
+        controller.speed,
+        controller.aspectRatioMode,
+        controller.repeatMode,
+        controller.gestureLock,
+    ) {
+        kotlinx.coroutines.launch(Dispatchers.Default) {
+            controller.persistAll()
+        }
+    }
 
     // Only keep the screen awake while video is actually playing.
     DisposableEffect(activity, controller.state.isPlaying) {
@@ -76,6 +107,17 @@ fun VideoPlayerScreen(
         onDispose {
             activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }
+    }
+
+    // Auto-pause when the activity stops.
+    DisposableEffect(lifecycle, controller) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                controller.player.pause()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
     }
 
     var chromeVisible by remember { mutableStateOf(true) }
@@ -104,14 +146,16 @@ fun VideoPlayerScreen(
                 controller.scrub != null,
                 chromePinned,
                 menuOpen = false,
+                gestureLocked = controller.gestureLock,
             )
         ) {
-            delay(PlayerPolicy.CHROME_TIMEOUT_MS)
+            kotlinx.coroutines.delay(PlayerPolicy.CHROME_TIMEOUT_MS)
             if (PlayerPolicy.shouldAutoHide(
                     controller.state,
                     controller.scrub != null,
                     chromePinned,
                     menuOpen = false,
+                    gestureLocked = controller.gestureLock,
                 )
             ) {
                 chromeVisible = false
@@ -122,7 +166,7 @@ fun VideoPlayerScreen(
     // The skip hint is transient.
     LaunchedEffect(controller.hintAt) {
         if (controller.hintAt != 0L) {
-            delay(700)
+            kotlinx.coroutines.delay(700)
             controller.clearHint()
         }
     }
@@ -135,7 +179,7 @@ fun VideoPlayerScreen(
     ) {
         PlayerSurface(
             controller = controller,
-            fillScreen = fillScreen,
+            aspectRatioMode = controller.aspectRatioMode,
             onTap = {
                 chromeVisible = !chromeVisible
                 chromePinned = chromeVisible
@@ -147,6 +191,27 @@ fun VideoPlayerScreen(
                     else -> controller.togglePlay()
                 }
             },
+            onVerticalDrag = { side, deltaDp ->
+                if (controller.gestureLock) return@onVerticalDrag
+                when (side) {
+                    DragSide.RIGHT -> {
+                        // Volume gesture.
+                        val currentVolume = controller.player.volume
+                        val newVolume = PlayerPolicy.adjustVertical(currentVolume, deltaDp)
+                        controller.player.setVolume(newVolume)
+                    }
+                    DragSide.LEFT -> {
+                        // Brightness gesture via screen brightness override.
+                        activity?.window?.attributes?.let { attrs ->
+                            attrs.screenBrightness = PlayerPolicy.adjustVertical(attrs.screenBrightness, deltaDp)
+                            activity?.window?.attributes = attrs
+                        }
+                    }
+                }
+            },
+            onGestureLockToggle = {
+                controller.toggleGestureLock()
+            },
         )
 
         Box(Modifier.align(Alignment.Center)) {
@@ -157,10 +222,6 @@ fun VideoPlayerScreen(
             PlayerSkipHint(controller.hintMs)
         }
 
-        // The align() is not decoration. Without it this child is laid out at the
-        // parent Box's top-start, so the 68 dp replay disc was drawn on top of the
-        // close button in the top bar — visible in evidence/13-video-player.png,
-        // where a restore glyph and an X occupy the same square.
         Box(Modifier.align(Alignment.Center)) {
             PlayerCentreButton(
                 visible = chrome.visible &&
@@ -181,6 +242,10 @@ fun VideoPlayerScreen(
                 onRotate = {
                     activity?.requestedOrientation = nextOrientation(activity.requestedOrientation)
                 },
+                onMenu = {
+                    chromePinned = true
+                    chromeVisible = true
+                },
             )
         }
 
@@ -195,6 +260,9 @@ fun VideoPlayerScreen(
                     scrubbing = chrome.scrubbing,
                     speed = controller.speed,
                     fillScreen = fillScreen,
+                    aspectRatioMode = controller.aspectRatioMode,
+                    repeatMode = controller.repeatMode,
+                    gestureLock = controller.gestureLock,
                 ),
                 actions = PlayerActions(
                     onTogglePlay = {
@@ -202,15 +270,67 @@ fun VideoPlayerScreen(
                         chromeVisible = true
                     },
                     onScrubStart = { controller.beginScrub() },
-                    onScrubMove = { controller.moveScrub(it) },
+                    onScrubMove = { fraction ->
+                        controller.moveScrub(fraction)
+                    },
                     onScrubEnd = { controller.endScrub() },
                     onSpeed = { controller.changeSpeed(it) },
                     onFillScreen = { fillScreen = !fillScreen },
+                    onAspectRatio = { mode ->
+                        controller.changeAspectRatio(mode)
+                    },
+                    onRepeat = { mode ->
+                        controller.changeRepeatMode(mode)
+                    },
+                    onGestureLock = {
+                        controller.toggleGestureLock()
+                    },
+                    onAudioTrack = { trackIndex ->
+                        controller.selectAudioTrack(
+                            androidx.media3.common.C.TRACK_TYPE_AUDIO,
+                            trackIndex,
+                        )
+                    },
+                    onSubtitleTrack = { trackIndex ->
+                        controller.selectAudioTrack(
+                            androidx.media3.common.C.TRACK_TYPE_VIDEO,
+                            trackIndex,
+                        )
+                    },
+                    onInfo = {
+                        // Video info dialog (placeholder).
+                    },
+                    onFrameCapture = {
+                        kotlinx.coroutines.launch(Dispatchers.Default) {
+                            controller.captureFrame()
+                        }
+                    },
+                    onPictureInPicture = {
+                        activity?.let { controller.enterPictureInPicture(it) }
+                    },
+                    onRetry = {
+                        controller.lastError = null
+                        controller.state = controller.state.copy(hasError = false, hasMedia = true)
+                        controller.player.prepare()
+                        controller.player.play()
+                    },
+                    onPrevious = {
+                        // Placeholder for previous item.
+                    },
+                    onNext = {
+                        // Placeholder for next item.
+                    },
+                    onSleepTimer = {
+                        // Sleep timer placeholder.
+                    },
                 ),
             )
         }
     }
 }
+
+/** Which edge a vertical drag came from. */
+enum class DragSide { LEFT, RIGHT }
 
 /** Landscape ↔ portrait, which is what the orientation control offers. */
 private fun nextOrientation(current: Int): Int =
@@ -221,7 +341,7 @@ private fun nextOrientation(current: Int): Int =
     }
 
 /**
- * The video surface plus the two gesture layers on top of it.
+ * The video surface plus the gesture layers on top of it.
  *
  * Kept apart from the screen so the screen reads as composition. The surface is
  * an `AndroidView` because `PlayerView` is a `ViewGroup`; everything drawn on top
@@ -230,25 +350,33 @@ private fun nextOrientation(current: Int): Int =
 @UnstableApi
 @Composable
 private fun PlayerSurface(
-    controller: dev.hgallery.app.data.PlayerController,
-    fillScreen: Boolean,
+    controller: PlayerController,
+    aspectRatioMode: AspectRatioMode,
     onTap: () -> Unit,
     onDoubleTap: (fraction: Float) -> Unit,
+    onVerticalDrag: (side: DragSide, deltaDp: Float) -> Unit,
+    onGestureLockToggle: () -> Unit,
 ) {
     AndroidView(
         factory = { ctx ->
             PlayerView(ctx).apply {
                 useController = false
                 setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                resizeMode = when (aspectRatioMode) {
+                    AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    AspectRatioMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    AspectRatioMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                    AspectRatioMode.ORIGINAL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                }
                 player = controller.player
             }
         },
         update = { view ->
-            view.resizeMode = if (fillScreen) {
-                AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-            } else {
-                AspectRatioFrameLayout.RESIZE_MODE_FIT
+            view.resizeMode = when (aspectRatioMode) {
+                AspectRatioMode.FIT -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+                AspectRatioMode.FILL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                AspectRatioMode.STRETCH -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                AspectRatioMode.ORIGINAL -> AspectRatioFrameLayout.RESIZE_MODE_FILL
             }
         },
         modifier = Modifier
@@ -259,6 +387,7 @@ private fun PlayerSurface(
                     onDoubleTap = { offset -> onDoubleTap(offset.x / size.width) },
                 )
             }
+            // Horizontal drag on the surface: seek, committed on release.
             .pointerInput(Unit) {
                 var accumulatedDp = 0f
                 var startMs = 0L
@@ -276,7 +405,7 @@ private fun PlayerSurface(
                             controller.durationMs,
                         )
                         if (target != null) {
-                            controller.player.seekTo(target)
+                            controller.seekTo(target)
                             if (wasPlaying) controller.player.play()
                         }
                         accumulatedDp = 0f
@@ -284,9 +413,41 @@ private fun PlayerSurface(
                     onDragCancel = { accumulatedDp = 0f },
                 ) { change, dragAmount ->
                     change.consume()
-                    // px → dp so SEEK_MS_PER_DP is density-independent.
                     accumulatedDp += dragAmount / density
                 }
-            },
+            }
+            // Vertical drag on edges: volume (right), brightness (left).
+            .pointerInput(Unit) {
+                var accumulatedDp = 0f
+                var dragSide: DragSide? = null
+                detectVerticalDragGestures(
+                    onDragStart = {
+                        dragSide = null
+                        accumulatedDp = 0f
+                    },
+                    onDragEnd = {
+                        dragSide = null
+                        accumulatedDp = 0f
+                    },
+                    onDragCancel = {
+                        dragSide = null
+                        accumulatedDp = 0f
+                    },
+                ) { change, dragAmount ->
+                    change.consume()
+                    accumulatedDp += dragAmount / density
+                    if (dragSide == null) {
+                        dragSide = if (change.position.x < size.width / 2f) DragSide.LEFT else DragSide.RIGHT
+                    }
+                    dragSide?.let { side ->
+                        onVerticalDrag(side, accumulatedDp)
+                        accumulatedDp = 0f
+                    }
+                }
+            }
+            // Long press: toggle gesture lock.
+            .pointerInput(Unit) {
+                detectTapGestures(onLongPress = { onGestureLockToggle() })
+            }
     )
 }

@@ -472,6 +472,115 @@ object HgIcons {
         lineTo(17.4f, 12f)
     }
 
+    // ----------------------------------------------------------- player extra
+
+    /** Lock: gesture lock state. */
+    val Lock: ImageVector = icon("HG.Lock") {
+        moveTo(12f, 4f)
+        verticalLineToRelative(4f)
+        horizontalLineToRelative(-4f)
+        verticalLineToRelative(8f)
+        curveTo(4f, 18f, 4f, 20f, 6f, 20f)
+        horizontalLineToRelative(12f)
+        curveTo(20f, 20f, 20f, 18f, 20f, 16f)
+        verticalLineToRelative(-8f)
+        horizontalLineToRelative(-4f)
+        verticalLineToRelative(-4f)
+        arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 10f, 6f)
+        arcTo(2f, 2f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 4f)
+        close()
+    }
+
+    /** Audio track: speaker with sound waves. */
+    val AudioTrack: ImageVector = icon("HG.AudioTrack") {
+        moveTo(3f, 10f)
+        horizontalLineToRelative(4f)
+        verticalLineToRelative(4f)
+        horizontalLineToRelative(-4f)
+        close()
+        moveTo(10f, 14f)
+        arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 16f, 12f)
+        arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 10f, 10f)
+        close()
+        moveTo(11f, 12f)
+        horizontalLineToRelative(4f)
+        moveTo(11f, 13f)
+        horizontalLineToRelative(4f)
+    }
+
+    /** Subtitle track: text lines. */
+    val SubtitleTrack: ImageVector = icon("HG.SubtitleTrack") {
+        moveTo(5f, 10f)
+        horizontalLineToRelative(14f)
+        moveTo(5f, 12f)
+        horizontalLineToRelative(10f)
+        moveTo(5f, 14f)
+        horizontalLineToRelative(7f)
+    }
+
+    /** Frame capture: camera shutter. */
+    val FrameCapture: ImageVector = icon("HG.FrameCapture") {
+        moveTo(12f, 2f)
+        arcTo(10f, 10f, 0f, isMoreThanHalf = true, isPositiveArc = true, 22f, 12f)
+        arcTo(10f, 10f, 0f, isMoreThanHalf = true, isPositiveArc = true, 12f, 22f)
+        arcTo(10f, 10f, 0f, isMoreThanHalf = true, isPositiveArc = true, 2f, 12f)
+        arcTo(10f, 10f, 0f, isMoreThanHalf = true, isPositiveArc = true, 12f, 2f)
+        close()
+        moveTo(12f, 7f)
+        verticalLineToRelative(10f)
+        moveTo(7f, 12f)
+        horizontalLineToRelative(10f)
+    }
+
+    /** Picture in picture: nested rectangles. */
+    val PictureInPicture: ImageVector = icon("HG.PictureInPicture") {
+        moveTo(4f, 4f)
+        horizontalLineToRelative(16f)
+        verticalLineToRelative(16f)
+        horizontalLineToRelative(-16f)
+        close()
+        moveTo(7f, 7f)
+        horizontalLineToRelative(10f)
+        verticalLineToRelative(10f)
+        horizontalLineToRelative(-10f)
+        close()
+    }
+
+    /** Retry: circular arrow. */
+    val Retry: ImageVector = icon("HG.Retry") {
+        moveTo(12f, 4f)
+        arcTo(8f, 8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 16f, 12f)
+        arcTo(8f, 8f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 20f)
+        moveTo(15f, 12f)
+        lineTo(17f, 12f)
+        lineTo(15f, 10f)
+    }
+
+    /** Previous item: back arrow. */
+    val Previous: ImageVector = icon("HG.Previous") {
+        moveTo(16f, 6f)
+        lineTo(8f, 12f)
+        lineTo(16f, 18f)
+    }
+
+    /** Next item: forward arrow. */
+    val Next: ImageVector = icon("HG.Next") {
+        moveTo(8f, 6f)
+        lineTo(16f, 12f)
+        lineTo(8f, 18f)
+    }
+
+    /** Sleep timer: clock face. */
+    val SleepTimer: ImageVector = icon("HG.SleepTimer") {
+        moveTo(12f, 2f)
+        arcTo(10f, 10f, 0f, isMoreThanHalf = false, isPositiveArc = true, 22f, 12f)
+        arcTo(10f, 10f, 0f, isMoreThanHalf = false, isPositiveArc = true, 12f, 22f)
+        moveTo(12f, 8f)
+        verticalLineToRelative(4f)
+        moveTo(12f, 12f)
+        lineTo(14f, 9f)
+    }
+
     // ------------------------------------------------------------------ misc
 
     /** A heart outline used for favourites in the grid. */

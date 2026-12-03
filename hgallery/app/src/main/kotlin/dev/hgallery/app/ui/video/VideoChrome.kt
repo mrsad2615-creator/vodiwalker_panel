@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -44,25 +43,25 @@ import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.ui.icons.HgIcons
 import dev.hgallery.app.ui.theme.PlayerIndicatorLabel
 import dev.hgallery.app.ui.theme.TimecodeLabel
+import dev.hgallery.core.AspectRatioMode
 import dev.hgallery.core.PlayerPolicy
 import dev.hgallery.core.PlayerState
+import dev.hgallery.core.RepeatMode
 
 /** The translucent scrim the player's chrome sits on, at the reference's weight. */
 private val ChromeScrim = Color(0x66000000)
 
-/**
- * The top row: close, title, orientation.
- *
- * Split out of `VideoPlayerScreen` so the screen is composition of named parts
- * rather than one long function; detekt's `LongMethod` was flagging a real
- * readability problem, not a style preference.
- */
+/** The darker scrim used by the settings menu sheet. */
+private val MenuScrim = Color(0xF01C1C1E)
+
+/** The top row: close, title, orientation, menu. */
 @Composable
 fun PlayerTopBar(
     title: String,
     visible: Boolean,
     onClose: () -> Unit,
     onRotate: () -> Unit,
+    onMenu: () -> Unit,
 ) {
     AnimatedVisibility(
         visible = visible,
@@ -98,6 +97,12 @@ fun PlayerTopBar(
                     onClick = onRotate,
                     tint = Color.White,
                 )
+                HgIconButton(
+                    icon = HgIcons.More,
+                    contentDescription = stringResource(R.string.more_options),
+                    onClick = onMenu,
+                    tint = Color.White,
+                )
             }
         }
     }
@@ -119,6 +124,9 @@ data class PlayerTransport(
     val scrubbing: Boolean,
     val speed: Float,
     val fillScreen: Boolean,
+    val aspectRatioMode: AspectRatioMode = AspectRatioMode.FIT,
+    val repeatMode: RepeatMode = RepeatMode.OFF,
+    val gestureLock: Boolean = false,
 )
 
 /** The callbacks the bottom bar fires. Grouped for the same reason as the state. */
@@ -130,6 +138,18 @@ data class PlayerActions(
     val onScrubEnd: () -> Unit,
     val onSpeed: (Float) -> Unit,
     val onFillScreen: () -> Unit,
+    val onAspectRatio: (dev.hgallery.core.AspectRatioMode) -> Unit,
+    val onRepeat: (dev.hgallery.core.RepeatMode) -> Unit,
+    val onGestureLock: () -> Unit,
+    val onAudioTrack: (Int) -> Unit,
+    val onSubtitleTrack: (Int) -> Unit,
+    val onInfo: () -> Unit,
+    val onFrameCapture: () -> Unit,
+    val onPictureInPicture: () -> Unit,
+    val onRetry: () -> Unit,
+    val onPrevious: () -> Unit,
+    val onNext: () -> Unit,
+    val onSleepTimer: () -> Unit,
 )
 
 /** The thin progress line: thickens while held, grows a thumb only while held. */
@@ -180,7 +200,8 @@ fun PlayerProgress(
 }
 
 /**
- * The bottom row: play/pause, timecode, speed, fill-screen.
+ * The bottom row: play/pause, timecode, speed, fill-screen, aspect ratio,
+ * repeat, gesture lock, and the overflow menu.
  *
  * Takes plain values rather than the controller so it can be rendered in a
  * preview and driven from a test without constructing an `ExoPlayer`.
@@ -242,12 +263,39 @@ fun PlayerBottomBar(
 
                 SpeedControl(speed = transport.speed, onPick = actions.onSpeed)
 
+                AspectRatioControl(
+                    modeLabel = PlayerPolicy.aspectRatioLabel(transport.aspectRatioMode),
+                    onPick = actions.onAspectRatio,
+                )
+
+                RepeatControl(
+                    modeLabel = PlayerPolicy.repeatLabel(transport.repeatMode),
+                    onPick = actions.onRepeat,
+                )
+
+                GestureLockControl(
+                    locked = transport.gestureLock,
+                    onToggle = actions.onGestureLock,
+                )
+
                 HgIconButton(
                     icon = HgIcons.FillScreen,
                     contentDescription = stringResource(R.string.video_fill_screen),
                     onClick = actions.onFillScreen,
                     tint = if (transport.fillScreen) Color(0xFF0A84FF) else Color.White,
                     modifier = Modifier.testTag(HgTestTags.VIDEO_FILL),
+                )
+
+                OverflowMenu(
+                    onAudioTrack = actions.onAudioTrack,
+                    onSubtitleTrack = actions.onSubtitleTrack,
+                    onInfo = actions.onInfo,
+                    onFrameCapture = actions.onFrameCapture,
+                    onPictureInPicture = actions.onPictureInPicture,
+                    onRetry = actions.onRetry,
+                    onPrevious = actions.onPrevious,
+                    onNext = actions.onNext,
+                    onSleepTimer = actions.onSleepTimer,
                 )
             }
         }
@@ -279,7 +327,7 @@ private fun SpeedControl(speed: Float, onPick: (Float) -> Unit) {
                     .align(Alignment.BottomEnd)
                     .padding(bottom = 44.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xF01C1C1E))
+                    .background(MenuScrim)
                     .padding(vertical = 6.dp)
                     .testTag(HgTestTags.VIDEO_SPEED_MENU),
             ) {
@@ -302,6 +350,240 @@ private fun SpeedControl(speed: Float, onPick: (Float) -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Aspect ratio trigger and its anchored sheet. */
+@Composable
+private fun AspectRatioControl(
+    modeLabel: String,
+    onPick: (dev.hgallery.core.AspectRatioMode) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Text(
+            text = modeLabel,
+            style = TimecodeLabel,
+            color = Color.White,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.14f))
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { open = !open })
+                }
+                .padding(horizontal = 14.dp, vertical = 7.dp)
+                .testTag(HgTestTags.VIDEO_ASPECT_RATIO),
+        )
+
+        if (open) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MenuScrim)
+                    .padding(vertical = 6.dp)
+                    .testTag(HgTestTags.VIDEO_ASPECT_MENU),
+            ) {
+                dev.hgallery.core.AspectRatioMode.values().forEach { option ->
+                    Text(
+                        text = PlayerPolicy.aspectRatioLabel(option),
+                        style = TimecodeLabel,
+                        color = Color.White,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(option) {
+                                detectTapGestures {
+                                    open = false
+                                    onPick(option)
+                                }
+                            }
+                            .padding(horizontal = 22.dp, vertical = 11.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Repeat trigger and its anchored sheet. */
+@Composable
+private fun RepeatControl(
+    modeLabel: String,
+    onPick: (dev.hgallery.core.RepeatMode) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Text(
+            text = modeLabel,
+            style = TimecodeLabel,
+            color = Color.White,
+            modifier = Modifier
+                .clip(RoundedCornerShape(50))
+                .background(Color.White.copy(alpha = 0.14f))
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { open = !open })
+                }
+                .padding(horizontal = 14.dp, vertical = 7.dp)
+                .testTag(HgTestTags.VIDEO_REPEAT),
+        )
+
+        if (open) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MenuScrim)
+                    .padding(vertical = 6.dp)
+                    .testTag(HgTestTags.VIDEO_REPEAT_MENU),
+            ) {
+                dev.hgallery.core.RepeatMode.values().forEach { option ->
+                    Text(
+                        text = PlayerPolicy.repeatLabel(option),
+                        style = TimecodeLabel,
+                        color = Color.White,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(option) {
+                                detectTapGestures {
+                                    open = false
+                                    onPick(option)
+                                }
+                            }
+                            .padding(horizontal = 22.dp, vertical = 11.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Gesture lock toggle. */
+@Composable
+private fun GestureLockControl(locked: Boolean, onToggle: () -> Unit) {
+    HgIconButton(
+        icon = HgIcons.Lock,
+        contentDescription = stringResource(
+            if (locked) R.string.video_gesture_unlocked else R.string.video_gesture_lock,
+        ),
+        onClick = onToggle,
+        tint = if (locked) Color(0xFF0A84FF) else Color.White,
+        modifier = Modifier.testTag(HgTestTags.VIDEO_GESTURE_LOCK),
+    )
+}
+
+/** Overflow menu with secondary actions. */
+@Composable
+private fun OverflowMenu(
+    onAudioTrack: (Int) -> Unit,
+    onSubtitleTrack: (Int) -> Unit,
+    onInfo: () -> Unit,
+    onFrameCapture: () -> Unit,
+    onPictureInPicture: () -> Unit,
+    onRetry: () -> Unit,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit,
+    onSleepTimer: () -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        HgIconButton(
+            icon = HgIcons.More,
+            contentDescription = stringResource(R.string.more_options),
+            onClick = { open = !open },
+            tint = Color.White,
+            modifier = Modifier.testTag(HgTestTags.VIDEO_OVERFLOW),
+        )
+
+        if (open) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 44.dp, end = 4.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MenuScrim)
+                    .padding(vertical = 6.dp)
+                    .testTag(HgTestTags.VIDEO_OVERFLOW_MENU),
+            ) {
+                MenuItem(
+                    icon = HgIcons.AudioTrack,
+                    label = stringResource(R.string.video_audio_track),
+                    onClick = { open = false; onAudioTrack(0) },
+                )
+                MenuItem(
+                    icon = HgIcons.SubtitleTrack,
+                    label = stringResource(R.string.video_subtitle_track),
+                    onClick = { open = false; onSubtitleTrack(0) },
+                )
+                MenuItem(
+                    icon = HgIcons.Info,
+                    label = stringResource(R.string.video_info),
+                    onClick = { open = false; onInfo() },
+                )
+                MenuItem(
+                    icon = HgIcons.FrameCapture,
+                    label = stringResource(R.string.video_frame_capture),
+                    onClick = { open = false; onFrameCapture() },
+                )
+                MenuItem(
+                    icon = HgIcons.PictureInPicture,
+                    label = stringResource(R.string.video_picture_in_picture),
+                    onClick = { open = false; onPictureInPicture() },
+                )
+                MenuItem(
+                    icon = HgIcons.Retry,
+                    label = stringResource(R.string.video_retry),
+                    onClick = { open = false; onRetry() },
+                )
+                MenuItem(
+                    icon = HgIcons.Previous,
+                    label = stringResource(R.string.video_previous),
+                    onClick = { open = false; onPrevious() },
+                )
+                MenuItem(
+                    icon = HgIcons.Next,
+                    label = stringResource(R.string.video_next),
+                    onClick = { open = false; onNext() },
+                )
+                MenuItem(
+                    icon = HgIcons.SleepTimer,
+                    label = stringResource(R.string.video_sleep_timer),
+                    onClick = { open = false; onSleepTimer() },
+                )
+            }
+        }
+    }
+}
+
+/** A single row inside the overflow menu. */
+@Composable
+private fun MenuItem(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pointerInput(Unit) {
+                detectTapGestures { onClick() }
+            }
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = Color.White.copy(alpha = 0.8f),
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White,
+        )
     }
 }
 
@@ -330,6 +612,13 @@ fun PlayerStatusOverlay(state: PlayerState, showSpinner: Boolean) {
                 text = stringResource(R.string.video_cannot_play_body),
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.White.copy(alpha = 0.6f),
+            )
+            Spacer(Modifier.height(16.dp))
+            HgIconButton(
+                icon = HgIcons.Retry,
+                contentDescription = stringResource(R.string.video_retry),
+                onClick = { },
+                tint = Color.White,
             )
         }
     }

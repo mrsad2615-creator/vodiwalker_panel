@@ -1,6 +1,12 @@
 package dev.hgallery.app.data
 
+import android.app.PictureInPictureParams
 import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Build
+import android.util.Rational
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -10,18 +16,103 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.datastore.preferences.core.editTransform
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferences.createDataStore
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem as Media3Item
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackGroup
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import androidx.media3.exoplayer.trackselection.MappingTrackSelector
+import androidx.media3.exoplayer.trackselection.TrackOverride
+import dev.hgallery.core.AspectRatioMode
 import dev.hgallery.core.PlayerPolicy
 import dev.hgallery.core.PlayerState
+import dev.hgallery.core.RepeatMode
 import dev.hgallery.core.Scrub
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+
+private const val PREF_SPEED_KEY = "player_speed"
+private const val PREF_ASPECT_KEY = "player_aspect_ratio"
+private const val PREF_REPEAT_KEY = "player_repeat_mode"
+private const val PREF_GESTURE_LOCK_KEY = "player_gesture_lock"
+private const val DATASTORE_NAME = "hgallery_player_prefs"
+
+/**
+ * Persisted player settings, read and written through DataStore.
+ */
+class PlayerSettingsStore(private val context: Context) {
+    private val datastore by lazy {
+        context.createDataStore(name = DATASTORE_NAME)
+    }
+
+    suspend fun readSpeed(): Float =
+        datastore.data.map { prefs ->
+            prefs[floatPreferencesKey(PREF_SPEED_KEY)] ?: 1.0f
+        }.first()
+
+    suspend fun readAspectRatio(): AspectRatioMode =
+        datastore.data.map { prefs ->
+            val ordinal = prefs[intPreferencesKey(PREF_ASPECT_KEY)] ?: 0
+            AspectRatioMode.values()[ordinal.coerceIn(0, AspectRatioMode.values().size - 1)]
+        }.first()
+
+    suspend fun readRepeatMode(): RepeatMode =
+        datastore.data.map { prefs ->
+            val ordinal = prefs[intPreferencesKey(PREF_REPEAT_KEY)] ?: 0
+            RepeatMode.values()[ordinal.coerceIn(0, RepeatMode.values().size - 1)]
+        }.first()
+
+    suspend fun readGestureLock(): Boolean =
+        datastore.data.map { prefs ->
+            prefs[booleanPreferencesKey(PREF_GESTURE_LOCK_KEY)] ?: false
+        }.first()
+
+    suspend fun readPosition(uri: String): Long =
+        datastore.data.map { prefs ->
+            prefs[stringPreferencesKey("player_position_$uri")]?.toLong() ?: 0L
+        }.first()
+
+    suspend fun editSpeed(value: Float) =
+        datastore.editTransform { settings ->
+            settings + floatPreferencesKey(PREF_SPEED_KEY) to value
+        }
+
+    suspend fun editAspectRatio(mode: AspectRatioMode) =
+        datastore.editTransform { settings ->
+            settings + intPreferencesKey(PREF_ASPECT_KEY) to mode.ordinal
+        }
+
+    suspend fun editRepeatMode(mode: RepeatMode) =
+        datastore.editTransform { settings ->
+            settings + intPreferencesKey(PREF_REPEAT_KEY) to mode.ordinal
+        }
+
+    suspend fun editGestureLock(locked: Boolean) =
+        datastore.editTransform { settings ->
+            settings + booleanPreferencesKey(PREF_GESTURE_LOCK_KEY) to locked
+        }
+
+    suspend fun editPosition(uri: String, positionMs: Long) =
+        datastore.editTransform { settings ->
+            settings + stringPreferencesKey("player_position_$uri") to positionMs.toString()
+        }
+}
 
 /**
  * Owns one `ExoPlayer` and the observable state the chrome renders.
@@ -40,26 +131,43 @@ import kotlinx.coroutines.delay
  */
 @UnstableApi
 @Stable
-class PlayerController(context: Context, private val uri: String) {
+class PlayerController(
+    context: Context,
+    private val uri: String,
+    private val settings: PlayerSettingsStore,
+) {
 
-    val player: ExoPlayer = ExoPlayer.Builder(context).build().apply {
+    private val appContext = context.applicationContext
+
+    /** Track overrides, keyed by renderer type. */
+    private val trackOverrides = ConcurrentHashMap<Int, TrackOverride>()
+
+    val player: ExoPlayer = ExoPlayer.Builder(appContext).build().apply {
         // Without a declared usage the platform files this stream under "unknown":
         // the volume keys then adjust the ringtone, and unplugging headphones does
         // not pause playback. Movies with sound need the media usage declared.
         setAudioAttributes(
-            androidx.media3.common.AudioAttributes.Builder()
-                .setUsage(androidx.media3.common.C.USAGE_MEDIA)
-                .setContentType(androidx.media3.common.C.AUDIO_CONTENT_TYPE_MOVIE)
+            AudioAttributes.Builder()
+                .setUsage(C.USAGE_MEDIA)
+                .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
                 .build(),
             /* handleAudioFocus = */ true,
         )
         setHandleAudioBecomingNoisy(true)
+
+        val trackSelector = DefaultTrackSelector(appContext) { _, _ -> true }
+        setTrackSelector(trackSelector)
+
         setMediaItem(Media3Item.fromUri(uri))
         prepare()
-        playWhenReady = true
+        // Do not start playing until the UI explicitly requests it.
+        playWhenReady = false
     }
 
-    var state by mutableStateOf(PlayerState())
+    /** Stable across recompositions; recreated only when the URI changes. */
+    val playerKey: Any = uri
+
+    var state by mutableStateOf(PlayerState(hasMedia = true))
         private set
 
     var positionMs by mutableLongStateOf(0L)
@@ -74,6 +182,15 @@ class PlayerController(context: Context, private val uri: String) {
     var speed by mutableStateOf(1f)
         private set
 
+    var aspectRatioMode by mutableStateOf(AspectRatioMode.FIT)
+        private set
+
+    var repeatMode by mutableStateOf(RepeatMode.OFF)
+        private set
+
+    var gestureLock by mutableStateOf(false)
+        private set
+
     /** Non-null exactly while a finger is on the progress bar. */
     var scrub by mutableStateOf<Scrub?>(null)
         private set
@@ -85,6 +202,20 @@ class PlayerController(context: Context, private val uri: String) {
     var hintAt by mutableLongStateOf(0L)
         private set
 
+    /** The last error, for diagnostics and retry. */
+    var lastError: PlaybackException? = null
+        private set
+
+    /** A job for the position poll, so it can be cancelled explicitly. */
+    private var pollJob: Job? = null
+
+    /** Whether picture-in-picture is supported on this device. */
+    val isPipSupported: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+            appContext.packageManager.hasSystemFeature(
+                android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE
+            )
+
     private val listener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
             state = state.copy(isPlaying = isPlaying)
@@ -93,14 +224,36 @@ class PlayerController(context: Context, private val uri: String) {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             state = state.copy(isBuffering = playbackState == Player.STATE_BUFFERING)
-            if (playbackState == Player.STATE_ENDED) reachedEnd = true
+            if (playbackState == Player.STATE_ENDED) {
+                reachedEnd = true
+                handleRepeat()
+            }
             if (playbackState == Player.STATE_READY) {
                 durationMs = player.duration.coerceAtLeast(0L)
+                state = state.copy(hasMedia = true)
             }
         }
 
+        override fun onPositionDiscontinuity(reason: Int) {
+            // Position jumped (seek, repeat, etc.): refresh duration and state.
+            durationMs = player.duration.coerceAtLeast(0L)
+            if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) {
+                reachedEnd = false
+            }
+            // After a seek, sync positionMs from the player to stay accurate.
+            positionMs = player.currentPosition.coerceAtLeast(0L)
+        }
+
         override fun onPlayerError(error: PlaybackException) {
-            state = state.copy(hasError = true, isBuffering = false)
+            lastError = error
+            state = state.copy(hasError = true, isBuffering = false, hasMedia = false)
+        }
+
+        override fun onTracksChanged(trackGroups: androidx.media3.common.TrackGroups) {
+            // Re-apply any saved track overrides after the track list changes.
+            for ((rendererType, override) in trackOverrides) {
+                player.setTrackOverride(rendererType, override)
+            }
         }
     }
 
@@ -108,8 +261,36 @@ class PlayerController(context: Context, private val uri: String) {
         player.addListener(listener)
     }
 
+    /** Restores persisted settings (speed, aspect, repeat, gesture lock, position). */
+    suspend fun restoreSettings() {
+        speed = settings.readSpeed()
+        player.setPlaybackSpeed(speed)
+
+        aspectRatioMode = settings.readAspectRatio()
+        repeatMode = settings.readRepeatMode()
+        gestureLock = settings.readGestureLock()
+
+        val savedPosition = settings.readPosition(uri)
+        if (savedPosition > 0L && durationMs > 0L) {
+            positionMs = savedPosition.coerceIn(0L, durationMs)
+            player.seekTo(positionMs)
+        } else {
+            positionMs = 0L
+        }
+    }
+
+    /** Persists all settings to DataStore. */
+    suspend fun persistAll() {
+        settings.editSpeed(speed)
+        settings.editAspectRatio(aspectRatioMode)
+        settings.editRepeatMode(repeatMode)
+        settings.editGestureLock(gestureLock)
+        settings.editPosition(uri, positionMs)
+    }
+
     /** Called from a `DisposableEffect`, never from the composable body. */
     fun release() {
+        pollJob?.cancel()
         player.removeListener(listener)
         player.release()
     }
@@ -119,9 +300,11 @@ class PlayerController(context: Context, private val uri: String) {
     }
 
     fun skip(deltaMs: Long) {
-        val clamped = (player.currentPosition + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(0L))
+        val current = player.currentPosition
+        val clamped = (current + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(0L))
         player.seekTo(clamped)
-        positionMs = clamped
+        // Do not optimistically update positionMs — wait for onPositionDiscontinuity
+        // or the poll to report the real position.
         hintMs = deltaMs
         hintAt = System.currentTimeMillis()
     }
@@ -149,6 +332,22 @@ class PlayerController(context: Context, private val uri: String) {
         player.setPlaybackSpeed(value)
     }
 
+    fun changeAspectRatio(mode: AspectRatioMode) {
+        aspectRatioMode = mode
+    }
+
+    fun changeRepeatMode(mode: RepeatMode) {
+        repeatMode = mode
+    }
+
+    fun setGestureLock(locked: Boolean) {
+        gestureLock = locked
+    }
+
+    fun toggleGestureLock() {
+        gestureLock = !gestureLock
+    }
+
     fun beginScrub() {
         scrub = Scrub(
             positionMs = player.currentPosition,
@@ -161,6 +360,8 @@ class PlayerController(context: Context, private val uri: String) {
     fun moveScrub(fraction: Float) {
         val existing = scrub ?: return
         scrub = existing.copy(positionMs = (fraction * durationMs).toLong())
+        // Seek the player during drag for smooth preview.
+        player.seekTo(scrub!!.positionMs)
     }
 
     fun endScrub() {
@@ -171,15 +372,96 @@ class PlayerController(context: Context, private val uri: String) {
         if (PlayerPolicy.resumeAfterScrub(finished)) player.play()
     }
 
-    /** Polls the player's position; Media3 has no position callback. */
-    suspend fun pollPosition() {
-        while (true) {
-            if (scrub == null) {
-                positionMs = player.currentPosition.coerceAtLeast(0L)
-                if (durationMs <= 0L) durationMs = player.duration.coerceAtLeast(0L)
+    /**
+     * Seeks to a position, used by the progress bar tap and previous/next.
+     */
+    fun seekTo(positionMs: Long) {
+        val clamped = positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L))
+        player.seekTo(clamped)
+        this.positionMs = clamped
+    }
+
+    /** Starts the position poll coroutine. */
+    fun startPolling(scope: CoroutineScope) {
+        pollJob?.cancel()
+        pollJob = scope.launch {
+            while (isActive) {
+                if (scrub == null) {
+                    positionMs = player.currentPosition.coerceAtLeast(0L)
+                    if (durationMs <= 0L) durationMs = player.duration.coerceAtLeast(0L)
+                }
+                kotlinx.coroutines.delay(POSITION_POLL_MS)
             }
-            delay(POSITION_POLL_MS)
         }
+    }
+
+    /** Stops the position poll. */
+    fun stopPolling() {
+        pollJob?.cancel()
+        pollJob = null
+    }
+
+    private fun handleRepeat() {
+        if (PlayerPolicy.shouldRepeat(repeatMode, reachedEnd, true)) {
+            replay()
+        }
+    }
+
+    /** Captures the current video frame as a bitmap. */
+    suspend fun captureFrame(): Bitmap? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            player.videoSnapshotBitmap(C.DELAY_MS_UNSET)
+        } else {
+            null
+        }
+    }
+
+    /** Enters picture-in-picture mode if supported. */
+    fun enterPictureInPicture(activity: android.app.Activity): Boolean {
+        if (!isPipSupported) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val params = PictureInPictureParams.Builder()
+                .setAspectRatio(Rational(player.videoWidth, player.videoHeight))
+                .build()
+            return activity.enterPictureInPicture(params)
+        }
+        return false
+    }
+
+    /** Selects an audio track by index within its group. */
+    fun selectAudioTrack(rendererType: Int, trackIndex: Int) {
+        val trackSelector = player.trackSelector
+        if (trackSelector !is MappingTrackSelector) return
+        val groups = trackSelector.currentMappings
+        val group = groups.firstOrNull { it.rendererType == rendererType }
+            ?: return
+        val tracks = group.trackGroups
+        if (trackIndex < 0 || trackIndex >= tracks.size) return
+        val trackGroup = tracks[trackIndex]
+        trackOverrides[rendererType] = TrackOverride(trackGroup, trackIndex)
+        player.setTrackOverride(rendererType, trackOverrides[rendererType])
+    }
+
+    /** Clears the audio track override (lets the system choose). */
+    fun clearAudioTrackOverride(rendererType: Int) {
+        trackOverrides.remove(rendererType)
+        player.setTrackOverride(rendererType, null)
+    }
+
+    /** Returns the available audio track groups. */
+    fun getAudioTrackGroups(): List<TrackGroup> {
+        val trackSelector = player.trackSelector
+        if (trackSelector !is MappingTrackSelector) return emptyList()
+        return trackSelector.currentMappings
+            .firstOrNull { it.rendererType == C.TRACK_TYPE_AUDIO }
+            ?.trackGroups
+            ?: emptyList()
+    }
+
+    /** Returns the currently selected audio track index, or null. */
+    fun getSelectedAudioTrackIndex(): Int? {
+        val override = trackOverrides[C.TRACK_TYPE_AUDIO]
+        return override?.trackGroupIndex
     }
 
     private companion object {
@@ -196,22 +478,32 @@ class PlayerController(context: Context, private val uri: String) {
 @Composable
 fun rememberPlayerController(uri: String): PlayerController {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val controller = remember(uri) { PlayerController(context, uri) }
+    val settings = PlayerSettingsStore(context)
+    // Key the controller by URI so a different video always gets a fresh player.
+    val controller = remember(uri) { PlayerController(context, uri, settings) }
+
     val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     DisposableEffect(lifecycle, controller) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) controller.player.pause()
+            when (event) {
+                Lifecycle.Event.ON_STOP -> controller.player.pause()
+                Lifecycle.Event.ON_DESTROY -> controller.release()
+                else -> Unit
+            }
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer) }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            controller.release()
+        }
     }
 
-    DisposableEffect(controller) {
-        onDispose { controller.release() }
+    LaunchedEffect(controller) {
+        // The poll runs in the composable's coroutine scope, so it is cancelled
+        // when the composition leaves the composition.
+        controller.startPolling(this@LaunchedEffect.coroutineContext)
     }
-
-    LaunchedEffect(controller) { controller.pollPosition() }
 
     return controller
 }

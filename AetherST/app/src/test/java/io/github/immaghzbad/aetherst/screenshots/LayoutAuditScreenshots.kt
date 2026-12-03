@@ -52,6 +52,8 @@ import io.github.immaghzbad.aetherst.shared.ui.components.IosSegmentedOptions
 import io.github.immaghzbad.aetherst.shared.ui.components.LayerChip
 import io.github.immaghzbad.aetherst.shared.ui.screens.DashboardScreen
 import io.github.immaghzbad.aetherst.shared.ui.screens.OnboardingScreen
+import io.github.immaghzbad.aetherst.shared.ui.screens.SettingsPage
+import io.github.immaghzbad.aetherst.shared.ui.screens.SettingsScreen
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import java.io.File
 import org.junit.After
@@ -240,6 +242,26 @@ class LayoutAuditScreenshots {
     }
 
     @Composable
+    private fun Settings(page: SettingsPage?) {
+        SettingsScreen(
+            config = config(fa = true),
+            isBatteryOptimized = false,
+            onUpdateConfig = {},
+            onUpdateTunnelEngine = {},
+            onApplyPreset = {},
+            onOpenSplitTunneling = {},
+            onOpenRoutingRules = {},
+            onRequestBatteryOptimization = {},
+            onResetAll = {},
+            onExportBackup = {},
+            onImportBackup = {},
+            onOptimizeMtu = {},
+            initialPage = page,
+            bottomContentPadding = 90.dp,
+        )
+    }
+
+    @Composable
     private fun Onboarding(state: OnboardingState) {
         OnboardingScreen(
             state = state,
@@ -257,13 +279,13 @@ class LayoutAuditScreenshots {
         )
     }
 
-    /** Small JPEG copy of a render (360 px wide) that can be shared as a design preview. */
+    /** JPEG copy of a render (720 px wide) that can be shared as a design preview. */
     private fun preview(name: String) {
         val src = BitmapFactory.decodeFile(File(dir, "$name.png").absolutePath) ?: return
-        val w = 360
+        val w = 720
         val h = src.height * w / src.width
         val scaled = Bitmap.createScaledBitmap(src, w, h, true)
-        File(dir, "preview_$name.jpg").outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 72, it) }
+        File(dir, "preview_$name.jpg").outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 86, it) }
     }
 
     // ------------------------------------------------------------------ tests
@@ -311,6 +333,21 @@ class LayoutAuditScreenshots {
     @Test
     fun audit_dashboard_en_idle() = frame("audit_dashboard_en_idle", rtl = false, fa = false, fontScale = 1f) {
         Dashboard(fa = false, status = ConnectionStatus.STOPPED)
+    }
+
+    @Test
+    fun audit_settings_fa_main() = frame("audit_settings_fa_main", rtl = true, fa = true, fontScale = 1f) {
+        Settings(page = null)
+    }
+
+    @Test
+    fun audit_settings_fa_interface() = frame("audit_settings_fa_interface", rtl = true, fa = true, fontScale = 1f) {
+        Settings(page = SettingsPage.INTERFACE)
+    }
+
+    @Test
+    fun audit_settings_fa_connection() = frame("audit_settings_fa_connection", rtl = true, fa = true, fontScale = 1f) {
+        Settings(page = SettingsPage.CONNECTION)
     }
 
     @Test

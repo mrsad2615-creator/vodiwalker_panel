@@ -34,6 +34,10 @@ on:
         description: "Optional Drive session URL for preview image 2 (dashboard connected JPG)"
         type: string
         default: ""
+      drive_url_zip:
+        description: "Optional Drive session URL for a ZIP with every full-resolution render (PNG) + previews + audit"
+        type: string
+        default: ""
 
 concurrency:
   group: aetherst-android-${{ github.ref }}
@@ -256,12 +260,13 @@ jobs:
       # resumable session URL is supplied. Text only, so it is tiny.
       # Plain-text layout audit + small JPEG previews → Drive, when session URLs are supplied.
       - name: Upload layout audit and previews to Google Drive
-        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.drive_url_shots != '' || inputs.drive_url_img1 != '' || inputs.drive_url_img2 != '') && always() }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.drive_url_shots != '' || inputs.drive_url_img1 != '' || inputs.drive_url_img2 != '' || inputs.drive_url_zip != '') && always() }}
         working-directory: AetherST
         env:
           URL_SHOTS: ${{ inputs.drive_url_shots }}
           URL_IMG1: ${{ inputs.drive_url_img1 }}
           URL_IMG2: ${{ inputs.drive_url_img2 }}
+          URL_ZIP: ${{ inputs.drive_url_zip }}
         run: |
           upload() {
             local f="$1" u="$2" mime="$3"
@@ -284,6 +289,19 @@ jobs:
           upload "$D/audit.txt" "$URL_SHOTS" "text/plain"
           upload "$D/preview_audit_dashboard_fa_idle.jpg" "$URL_IMG1" "image/jpeg"
           upload "$D/preview_audit_dashboard_fa_connected.jpg" "$URL_IMG2" "image/jpeg"
+          # Everything in one bundle: full-res PNGs (1080×2280), 720px previews, audit.
+          if [ -n "$URL_ZIP" ]; then
+            rm -f app/build/AetherST-preview.zip
+            files=()
+            for f in "$D"/*.png "$D"/preview_*.jpg "$D"/audit.txt; do [ -e "$f" ] && files+=("$f"); done
+            if [ "\${#files[@]}" -gt 0 ]; then
+              zip -qj app/build/AetherST-preview.zip "\${files[@]}"
+              upload app/build/AetherST-preview.zip "$URL_ZIP" "application/zip"
+              unzip -l app/build/AetherST-preview.zip | tail -n 1
+            else
+              echo "::warning title=Preview::nothing to zip"
+            fi
+          fi
 
       - name: Upload screenshots
         if: always()

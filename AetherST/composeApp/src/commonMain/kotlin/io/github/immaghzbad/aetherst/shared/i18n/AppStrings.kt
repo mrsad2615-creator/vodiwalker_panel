@@ -139,6 +139,9 @@ interface AppStrings {
     val DUAL_LAYER_SUB: String
     /** Dashboard badge while the session rides the two-layer link. */
     val DUAL_LAYER_ACTIVE: String
+    /** Dashboard status while the two-layer connect is in progress (layer 1: Psiphon road, layer 2: Cloudflare tunnel). */
+    val DUAL_LAYER_PHASE_ROAD: String
+    val DUAL_LAYER_PHASE_CORE: String
     val FALLBACK_ACTIVE: String
     val STATUS_SCOUT_SEARCHING: String
     val CONNECTED_IN: String

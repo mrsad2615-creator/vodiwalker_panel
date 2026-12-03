@@ -74,6 +74,13 @@ object PsiphonController {
                             LogRepository.i("Psiphon connecting", "Psiphon")
                             null
                         }
+                        "onUnexpectedDisconnect" -> {
+                            // The tunnel is gone: isConnected() must say so until Psiphon reports a new tunnel.
+                            connected = false
+                            lastEventTime.set(System.currentTimeMillis())
+                            LogRepository.w("Psiphon tunnel dropped unexpectedly", "Psiphon")
+                            null
+                        }
                         "onAvailableEgressRegions" -> {
                             val list = (args?.get(0) as? List<*>)?.mapNotNull { it?.toString()?.trim()?.uppercase() }?.filter { it.matches(Regex("^[A-Z]{2}$")) } ?: emptyList()
                             PsiphonEgressRegistry.setAvailableRegions(list)

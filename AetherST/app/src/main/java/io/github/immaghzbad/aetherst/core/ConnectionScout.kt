@@ -130,7 +130,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         )
         publish(
             ScoutState(
-                phase = ScoutPhase.LOCKED,
+                // Nothing answered: there is no link to lock, so the card must not claim one (the plain connect follows).
+                phase = if (winner != null) ScoutPhase.LOCKED else ScoutPhase.IDLE,
                 progress = 1f,
                 tested = tested,
                 total = total,

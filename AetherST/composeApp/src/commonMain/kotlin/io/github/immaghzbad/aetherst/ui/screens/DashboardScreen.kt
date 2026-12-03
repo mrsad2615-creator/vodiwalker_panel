@@ -1130,6 +1130,8 @@ fun IosStatusHeroCard(
     // Best-connection mode: the connect spends its first minute searching, say so instead of "finding servers".
     val scoutPhase = Bridge.scoutState.collectAsState().value?.phase
     val scoutSearching = connectionStatus == ConnectionStatus.STARTING && scoutPhase == ScoutPhase.SEARCHING
+    /** Two-layer connect progress: 1 = Psiphon road coming up, 2 = Cloudflare tunnel through it. */
+    val dualPhase = Bridge.dualLayerPhase.collectAsState().value
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
 
@@ -1163,7 +1165,12 @@ fun IosStatusHeroCard(
                                 Text(
                                     text = when (connectionStatus) {
                                         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"; dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"; else -> "" }
-                                        ConnectionStatus.STARTING -> if (scoutSearching) strings.STATUS_SCOUT_SEARCHING else strings.STATUS_FINDING_SERVERS
+                                        ConnectionStatus.STARTING -> when {
+                                            dualPhase == 1 -> strings.DUAL_LAYER_PHASE_ROAD
+                                            dualPhase == 2 -> strings.DUAL_LAYER_PHASE_CORE
+                                            scoutSearching -> strings.STATUS_SCOUT_SEARCHING
+                                            else -> strings.STATUS_FINDING_SERVERS
+                                        }
                                         ConnectionStatus.VALIDATING, ConnectionStatus.DATAPLANE_VALIDATED -> strings.STATUS_ESTABLISHING_LINK
                                         ConnectionStatus.SOCKS_READY -> strings.STATUS_CONNECTING
                                         ConnectionStatus.RECONNECTING -> strings.STATUS_RECONNECTING

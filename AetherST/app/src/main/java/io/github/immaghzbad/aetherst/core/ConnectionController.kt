@@ -93,8 +93,19 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
         /** Two-layer link budgets: the Psiphon road must come up fast or the connect goes single-layer. */
         const val DUAL_LAYER_PSIPHON_START_MS: Long = 12_000L
-        const val DUAL_LAYER_PSIPHON_WAIT_SEC: Int = 10
-        const val DUAL_LAYER_PSIPHON_STABLE_MS: Long = 2_500L
+        /** Layer 1: how long Psiphon may take to report its tunnel (it can be slow on a filtered network). */
+        const val ROAD_CONNECT_WAIT_MS: Long = 45_000L
+        /** Layer 1: grace after the tunnel notice before the core is handed the road. */
+        const val ROAD_GRACE_MS: Long = 1_500L
+        /** Layer 2: how long the core may take to validate its tunnel through the road. */
+        const val TWO_LAYER_CORE_BUDGET_MS: Long = 45_000L
+        /** Single-layer try after a two-layer failure: bounded so the Psiphon last resort is still reached. */
+        const val SINGLE_LAYER_AFTER_TWO_LAYER_BUDGET_MS: Long = 35_000L
+        /** Last resort: how long Psiphon-alone may take to report its tunnel. */
+        const val LAST_RESORT_PSIPHON_WAIT_SEC: Int = 45
+        /** Dashboard phases of a two-layer connect (Bridge.dualLayerPhase). */
+        const val DUAL_LAYER_PHASE_ROAD = 1
+        const val DUAL_LAYER_PHASE_CORE = 2
         /** Two-layer watchdog: how long the road may stay down before it is restarted, and how often. */
         const val DUAL_LAYER_WATCH_TICK_MS: Long = 5_000L
         const val DUAL_LAYER_WATCH_GRACE_MS: Long = 15_000L
@@ -268,7 +279,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     LogRepository.i("[Controller] Cloak active, routing MASQUE via ${effectiveConfig.peer}")
                 }
             }
-            val psiphonSupported = PsiphonController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.PSIPHON
+            // Two-layer link (v7): Psiphon is the inner road of the Cloudflare tunnel. Decided here, before the chain
+            // branches, so that a Psiphon chain flag the user turned on is honoured as "Psiphon in the path" (the
+            // two-layer link below) instead of the legacy Psiphon-over-core chain. Psiphon-alone keeps its own path.
+            val twoLayerWanted = effectiveConfig.dualLayer &&
+                System.currentTimeMillis() >= dualLayerCooldownUntil &&
+                ActiveProxyProvider.torProxyUrl == null &&
+                !(effectiveConfig.upstreamProxyEnabled && effectiveConfig.upstreamProxy.isNotBlank()) &&
+                runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
+            val psiphonSupported = PsiphonController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.PSIPHON &&
+                !(twoLayerWanted && !effectiveConfig.psiphonOnly)
             val torSupported = TorController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.TOR
             val bindHost = if (effectiveConfig.shareHotspot) "0.0.0.0" else "127.0.0.1"
             activeCorePort = corePort
@@ -294,7 +314,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             Bridge.lastResortActive.value = false
             // Best-connection mode: the scout searches BEFORE the core comes up, so the tunnel is raised on
             // the strongest measured link. A remembered best link is only seeded into that search.
-            val useScout = scoutSupported(config) && config.bestConnectionEnabled
+            // Not for the two-layer link: every probe would have to go through Psiphon (10 s+ each), so the core
+            // scans for its Cloudflare edge through the road itself instead.
+            val useScout = scoutSupported(config) && config.bestConnectionEnabled && !twoLayerWanted
             if (useScout) {
                 stopScout()
                 scout = newScout()
@@ -890,103 +912,97 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             } else {
                 ActiveProxyProvider.psiphonProxyUrl = null
                 ActiveProxyProvider.torProxyUrl = null
-                // ---- v7 two-layer link: Cloudflare tunnel (WG/GOOL/MASQUE) rides inside Psiphon ----
-                // Psiphon is the inner road (DPI-hidden); the exit IP stays Cloudflare. On any failure of the
-                // Psiphon leg we drop to the plain single-layer connect below so the user is never left offline.
-                var twoLayerRoad: String? = null
-                val twoLayerCooling = System.currentTimeMillis() < dualLayerCooldownUntil
-                if (twoLayerCooling) LogRepository.i("[Controller] Two-layer link cooling down after a recent road failure -> single-layer this connect")
-                if (effectiveConfig.dualLayer && !twoLayerCooling && activeAttemptId.get() == attemptId && ActiveProxyProvider.torProxyUrl == null &&
-                    !(effectiveConfig.upstreamProxyEnabled && effectiveConfig.upstreamProxy.isNotBlank())
-                ) {
+                // ---- v7 two-layer link: the Cloudflare tunnel rides inside Psiphon -----------------------
+                // Layer 1: Psiphon comes up as a plain SOCKS road. Layer 2: the core dials its Cloudflare edge
+                // through that road, so the exit IP stays Cloudflare while Psiphon hides the dial from the filter.
+                // A SOCKS5 road carries TCP only, so the tunnel goes over HTTP/2 (WireGuard's UDP cannot ride it).
+                // Any failure falls through to the single-layer connect below, then to the Psiphon last resort.
+                var ok = false
+                var search: ConnectionScout.SearchResult? = null
+                var twoLayerTried = false
+                if (twoLayerWanted && activeAttemptId.get() == attemptId) {
+                    twoLayerTried = true
                     val road = bringUpPsiphonRoad(effectiveConfig)
-                    if (road != null) {
-                        twoLayerRoad = road
-                        // A SOCKS5 road carries TCP only: WireGuard's UDP cannot ride it. The Cloudflare tunnel
-                        // goes over HTTP/2 inside the road instead (GOOL = WireGuard hop inside a MASQUE tunnel,
-                        // MASQUE = HTTP/2 tunnel), so the exit IP stays Cloudflare while Psiphon hides the dial.
-                        val roadProtocol = when (effectiveConfig.protocol) {
-                            AetherProtocol.WG -> AetherProtocol.GOOL
-                            AetherProtocol.ZERO_TRUST -> effectiveConfig.protocol
-                            else -> effectiveConfig.protocol
-                        }
-                        effectiveConfig = effectiveConfig.copy(
-                            protocol = roadProtocol,
-                            h2Mode = true,
-                            peer = "",
-                            wgPeer = "",
-                            wiwOuter = "",
-                            wiwInner = "",
-                            wiwScan = false,
-                            upstreamProxyEnabled = true,
-                            upstreamProxy = road,
-                        )
+                    if (road != null && activeAttemptId.get() == attemptId) {
+                        effectiveConfig = roadConfig(effectiveConfig, road)
                         scoutSessionConfig = effectiveConfig
                         // HEV keeps pointing at the core (not 3080): TUN -> core(SOCKS) -> Psiphon -> Cloudflare.
                         Bridge.dualLayerActive.value = true
-                        LogRepository.i("[Controller] Two-layer link active: $roadProtocol over HTTP/2 inside Psiphon via $road")
+                        LogRepository.i("[Controller] Two-layer link active: ${effectiveConfig.protocol} over HTTP/2 inside Psiphon via $road")
+                        Bridge.dualLayerPhase.value = DUAL_LAYER_PHASE_CORE
+                        ok = try {
+                            startAetherInternal(effectiveConfig, bindAddress, attemptId, maxWaitMs = TWO_LAYER_CORE_BUDGET_MS)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            LogRepository.w("[Controller] Two-layer link: core did not come up through Psiphon (${e.localizedMessage})")
+                            false
+                        }
+                        Bridge.dualLayerPhase.value = 0
+                        if (ok) {
+                            LogRepository.i("[Controller] Two-layer link up: ${effectiveConfig.protocol} tunnel validated through Psiphon")
+                        }
                     } else {
                         LogRepository.w("[Controller] Two-layer link failed (Psiphon leg) -> single-layer ${effectiveConfig.protocol}")
                     }
                 }
-                var ok = false
-                var search: ConnectionScout.SearchResult? = null
-                try {
-                    val liveScout = if (useScout) scout else null
-                    if (liveScout != null) {
-                        val seed = ConnectionScout.loadSavedBest(appContext, if (twoLayerRoad != null) ConnectionScout.KEY_BEST_2L else ConnectionScout.KEY_BEST)?.let { ConnectionScout.savedAsCandidate(it) }
-                        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-                        LogRepository.i("[Scout] best-connection mode: searching for the strongest link before connecting (up to ${ConnectionScout.PRE_BUDGET_MS / 1000}s, ${if (seed != null) "last best link first" else "no remembered link"}${if (twoLayerRoad != null) ", through Psiphon" else ""})")
-                        val result = liveScout.searchBeforeConnect(effectiveConfig, seed)
-                        if (activeAttemptId.get() != attemptId) return
-                        search = result
-                        val winner = result.winner
-                        if (winner != null) {
-                            val chosen = ConnectionScout.SavedBest(winner.protocol, winner.endpoint, winner.transport, winner.label)
-                            scoutStartOverride = chosen
-                            effectiveConfig = applySavedBest(effectiveConfig, chosen)
-                            scoutSessionConfig = effectiveConfig
-                            LogRepository.i("[Controller] connecting on the strongest measured link: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps})")
-                        } else {
-                            LogRepository.i("[Scout] no link answered the search -> normal connect")
+                if (!ok && activeAttemptId.get() == attemptId) {
+                    val bounded = if (twoLayerTried) SINGLE_LAYER_AFTER_TWO_LAYER_BUDGET_MS else null
+                    if (twoLayerTried) {
+                        if (Bridge.dualLayerActive.value) {
+                            LogRepository.w("[Controller] Two-layer link failed (core did not come up through Psiphon) -> single-layer ${config.protocol}")
                         }
+                        Bridge.dualLayerActive.value = false
+                        // A running Psiphon is kept for the last resort below; it is let go once the single-layer link is up.
+                        runCatching { runner.stop() }
+                        waitForPortFree(bindHost, corePort, 1500)
+                        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+                        effectiveConfig = singleLayerConfig(config, effectiveConfig)
+                        scoutSessionConfig = effectiveConfig
                     }
-                    ok = startAetherInternal(effectiveConfig, bindAddress, attemptId)
-                } catch (e: Exception) {
-                    if (e is CancellationException) throw e
-                    if (scoutStartOverride == null) throw e
-                    LogRepository.w("[Scout] chosen link did not come up (${e.localizedMessage}) -> normal connect")
-                    ok = false
-                }
-                if (!ok && scoutStartOverride != null && activeAttemptId.get() == attemptId) {
-                    scoutStartOverride = null
-                    ConnectionScout.forgetSavedBest(appContext, if (twoLayerRoad != null) ConnectionScout.KEY_BEST_2L else ConnectionScout.KEY_BEST)
-                    // Stay on the road when it is up: only the pinned link is dropped, not the second layer.
-                    val retryCfg = if (twoLayerRoad != null) effectiveConfig.copy(peer = config.peer, wgPeer = config.wgPeer, protocol = config.protocol, h2Mode = config.h2Mode, wiwOuter = config.wiwOuter, wiwInner = config.wiwInner, wiwScan = config.wiwScan) else config
-                    scoutSessionConfig = retryCfg
-                    runCatching { runner.stop() }
-                    waitForPortFree(bindHost, corePort, 1500)
-                    notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-                    ok = startAetherInternal(retryCfg, bindAddress, attemptId)
-                }
-                if (!ok && twoLayerRoad != null && activeAttemptId.get() == attemptId) {
-                    // The Cloudflare leg would not come up through Psiphon on this network: retry single-layer.
-                    LogRepository.w("[Controller] Two-layer link failed (core did not come up through Psiphon) -> single-layer ${config.protocol}")
-                    Bridge.dualLayerActive.value = false
-                    runCatching { PsiphonController.stop() }
-                    twoLayerRoad = null
-                    scoutStartOverride = null
-                    // The session's own protocol/peer again (the scout's pick did not work through the road), road removed.
-                    val singleCfg = effectiveConfig.copy(
-                        upstreamProxyEnabled = false, upstreamProxy = "",
-                        peer = config.peer, wgPeer = config.wgPeer, protocol = config.protocol, h2Mode = config.h2Mode,
-                        wiwOuter = config.wiwOuter, wiwInner = config.wiwInner, wiwScan = config.wiwScan,
-                    )
-                    scoutSessionConfig = singleCfg
-                    runCatching { runner.stop() }
-                    waitForPortFree(bindHost, corePort, 1500)
-                    notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-                    ok = startAetherInternal(singleCfg, bindAddress, attemptId)
+                    try {
+                        val liveScout = if (useScout) scout else null
+                        if (liveScout != null) {
+                            val seed = ConnectionScout.loadSavedBest(appContext)?.let { ConnectionScout.savedAsCandidate(it) }
+                            notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+                            LogRepository.i("[Scout] best-connection mode: searching for the strongest link before connecting (up to ${ConnectionScout.PRE_BUDGET_MS / 1000}s, ${if (seed != null) "last best link first" else "no remembered link"})")
+                            val result = liveScout.searchBeforeConnect(effectiveConfig, seed)
+                            if (activeAttemptId.get() != attemptId) return
+                            search = result
+                            val winner = result.winner
+                            if (winner != null) {
+                                val chosen = ConnectionScout.SavedBest(winner.protocol, winner.endpoint, winner.transport, winner.label)
+                                scoutStartOverride = chosen
+                                effectiveConfig = applySavedBest(effectiveConfig, chosen)
+                                scoutSessionConfig = effectiveConfig
+                                LogRepository.i("[Controller] connecting on the strongest measured link: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps})")
+                            } else {
+                                LogRepository.i("[Scout] no link answered the search -> normal connect")
+                            }
+                        }
+                        // After a two-layer failure the single-layer try is bounded too, so the Psiphon last resort is
+                        // still reached on a network where Cloudflare cannot be reached directly at all.
+                        ok = startAetherInternal(effectiveConfig, bindAddress, attemptId, maxWaitMs = bounded)
+                    } catch (e: Exception) {
+                        if (e is CancellationException) throw e
+                        if (scoutStartOverride == null && !twoLayerTried) throw e
+                        LogRepository.w("[Controller] ${if (scoutStartOverride != null) "chosen link did not come up" else "single-layer link did not come up in time"} (${e.localizedMessage}) -> ${if (scoutStartOverride != null) "normal connect" else "last resort"}")
+                        ok = false
+                    }
+                    if (!ok && scoutStartOverride != null && activeAttemptId.get() == attemptId) {
+                        scoutStartOverride = null
+                        ConnectionScout.forgetSavedBest(appContext)
+                        effectiveConfig = singleLayerConfig(config, effectiveConfig)
+                        scoutSessionConfig = effectiveConfig
+                        runCatching { runner.stop() }
+                        waitForPortFree(bindHost, corePort, 1500)
+                        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+                        ok = startAetherInternal(effectiveConfig, bindAddress, attemptId, maxWaitMs = bounded)
+                    }
+                    if (ok && twoLayerTried && PsiphonController.isRunning()) {
+                        LogRepository.i("[Controller] Single-layer link up -> releasing the unused Psiphon road")
+                        runCatching { PsiphonController.stop() }
+                    }
                 }
                 if (!ok) {
                     // Last resort: the direct WireGuard/MASQUE link is unavailable on this network right now.
@@ -1012,7 +1028,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     val liveScout = scout
                     if (liveScout != null) {
                         val winner = search?.winner
-                        if (winner != null) ConnectionScout.rememberBest(appContext, winner, if (twoLayerRoad != null) ConnectionScout.KEY_BEST_2L else ConnectionScout.KEY_BEST)
+                        if (winner != null) ConnectionScout.rememberBest(appContext, winner)
                         LogRepository.i("[Scout] best-connection mode: watching the link (re-check every ${config.bestConnectionIntervalMin} min)")
                         liveScout.startWatching(config, search ?: ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
                     }
@@ -1040,12 +1056,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     private suspend fun startPsiphonOnly(config: AetherConfig, attemptId: Long) {
-        runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, config, upstream = null) }
+        // A Psiphon left trying by the two-layer link is reused here rather than started a second time.
+        if (!PsiphonController.isRunning()) {
+            runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, config, upstream = null) }
+        } else {
+            LogRepository.i("[Controller] Psiphon already running (from the two-layer attempt) -> waiting for it in only mode")
+        }
         if (!PsiphonController.isRunning()) {
             LogRepository.e("[Controller] Psiphon failed to start in only mode - aborting")
             abortPsiphonOnly("Psiphon failed to start")
         }
-        if (!awaitPsiphonStable()) {
+        if (!awaitPsiphonStable(timeoutSec = LAST_RESORT_PSIPHON_WAIT_SEC, stableMs = 2_000L)) {
             LogRepository.e("[Controller] Psiphon not connected/stable in only mode - aborting")
             abortPsiphonOnly("Psiphon not connected/stable")
         }
@@ -1259,9 +1280,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return probeSocksReady("127.0.0.1", port) && verifyPortListening("127.0.0.1", port) && TorController.isConnected()
     }
 
-    private suspend fun startAetherInternal(config: AetherConfig, bindAddress: String, attemptId: Long): Boolean {
+    private suspend fun startAetherInternal(config: AetherConfig, bindAddress: String, attemptId: Long, maxWaitMs: Long? = null): Boolean {
         var effective = config
         var round = 0
+        // Optional wall-clock bound for the whole bring-up (every MIM round shares it); null = the core's own pace.
+        val hardDeadline = maxWaitMs?.let { System.currentTimeMillis() + it }
         var originalLastconn: Map<String, ByteArray>? = null
         var backupTaken = false
         var prevOuter = ""
@@ -1281,7 +1304,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     effective = effective.copy(quickReconnect = false, scanMode = AetherScanMode.BALANCED)
                     LogRepository.i("[MIM] retry round=$round fresh rescan without saved gateway")
                 }
-                if (!startAetherValidated(effective, bindAddress, attemptId)) {
+                if (!startAetherValidated(effective, bindAddress, attemptId, maxWaitMs = hardDeadline?.let { (it - System.currentTimeMillis()).coerceAtLeast(1_000L) })) {
                     if (round > 0) restoreLastconn(originalLastconn)
                     return false
                 }
@@ -1414,7 +1437,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-    private suspend fun startAetherValidated(config: AetherConfig, bindAddress: String, attemptId: Long): Boolean {
+    private suspend fun startAetherValidated(config: AetherConfig, bindAddress: String, attemptId: Long, maxWaitMs: Long? = null): Boolean {
+        val waitStarted = System.currentTimeMillis()
         val chainingTor = torChaining
         LogRepository.i("[Controller] Starting core at $bindAddress (event-driven, awaiting core verdict)")
         runner.start(config, bindAddress, onCodeRequired = { updateIsWaitingForCode(true) }, inputProvider = { loginCodeChannel.receive() })
@@ -1447,6 +1471,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 lastProgressAt = System.currentTimeMillis()
                 delay(1000.milliseconds)
                 continue
+            }
+            if (maxWaitMs != null && System.currentTimeMillis() - waitStarted > maxWaitMs) {
+                throw IllegalStateException("core did not validate within ${maxWaitMs / 1000}s")
             }
             val stalledMs = System.currentTimeMillis() - lastProgressAt
             if (stalledMs > 120_000 && !stallWarned) {
@@ -1788,46 +1815,98 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * Two-layer link, inner leg: brings Psiphon up as a plain SOCKS road (no tunnel of its own) and waits
-     * for it to settle. Returns the SOCKS URL the Cloudflare core should dial through, or null when the
-     * leg did not come up in time (the caller then connects single-layer). Budget is tight on purpose:
-     * the user should not wait longer than a plain connect for the second layer.
+     * Two-layer link, layer 1: brings Psiphon up as a plain SOCKS road (no tunnel of its own) and waits for its
+     * tunnel notice. Psiphon can take a while on a filtered network, so the wait is generous and logged; the
+     * dashboard shows "layer 1 of 2" meanwhile. Returns the SOCKS URL the Cloudflare core dials through, or null
+     * when the road did not come up in time (the caller then connects single-layer). A Psiphon that is still
+     * trying is left running when the last resort may need it, so that work is not thrown away.
      */
     private suspend fun bringUpPsiphonRoad(cfg: AetherConfig): String? {
-        val libPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
-        if (!libPresent) {
-            LogRepository.w("[Controller] Two-layer link: Psiphon library missing -> single-layer")
-            return null
-        }
         val started = if (PsiphonController.isRunning()) {
             LogRepository.i("[Controller] Two-layer link: Psiphon already running, reusing it")
             true
         } else {
             psiphonChaining = true
+            Bridge.dualLayerPhase.value = DUAL_LAYER_PHASE_ROAD
             notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-            LogRepository.i("[Controller] Two-layer link: bringing up the Psiphon road (inner layer)")
+            LogRepository.i("[Controller] Two-layer link: layer 1/2, bringing up the Psiphon road (up to ${ROAD_CONNECT_WAIT_MS / 1000}s)")
             runNativeBounded<Unit>(DUAL_LAYER_PSIPHON_START_MS, "Psiphon.road") {
                 PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = null)
             } != null && PsiphonController.isRunning()
         }
-        if (!started) {
-            LogRepository.w("[Controller] Two-layer link: Psiphon did not start -> single-layer")
-            runCatching { PsiphonController.stop() }
+        Bridge.dualLayerPhase.value = DUAL_LAYER_PHASE_ROAD
+        val waitStarted = System.currentTimeMillis()
+        var nextProgress = 10_000L
+        while (PsiphonController.isRunning() && !PsiphonController.isConnected()) {
+            val waited = System.currentTimeMillis() - waitStarted
+            if (waited >= ROAD_CONNECT_WAIT_MS) break
+            if (waited >= nextProgress) {
+                LogRepository.i("[Controller] Two-layer link: Psiphon road still connecting (${waited / 1000}s, up to ${ROAD_CONNECT_WAIT_MS / 1000}s)")
+                nextProgress += 10_000L
+            }
+            delay(500.milliseconds)
+        }
+        val connected = PsiphonController.isRunning() && PsiphonController.isConnected()
+        if (!connected) {
+            LogRepository.w("[Controller] Two-layer link: Psiphon road did not come up in ${ROAD_CONNECT_WAIT_MS / 1000}s -> single-layer ${cfg.protocol}")
+            if (cfg.lastResortFallback && PsiphonController.isRunning()) {
+                LogRepository.i("[Controller] Two-layer link: leaving Psiphon trying in the background for the last resort")
+            } else {
+                runCatching { PsiphonController.stop() }
+            }
             psiphonChaining = false
+            Bridge.dualLayerPhase.value = 0
             return null
         }
-        val settled = awaitPsiphonStable(timeoutSec = DUAL_LAYER_PSIPHON_WAIT_SEC, stableMs = DUAL_LAYER_PSIPHON_STABLE_MS)
-        if (!settled) {
-            LogRepository.w("[Controller] Two-layer link: Psiphon did not settle in ${DUAL_LAYER_PSIPHON_WAIT_SEC}s -> single-layer")
-            runCatching { PsiphonController.stop() }
+        // A short grace so a road that drops right away is not handed to the core.
+        delay(ROAD_GRACE_MS)
+        if (!PsiphonController.isRunning()) {
+            LogRepository.w("[Controller] Two-layer link: Psiphon road dropped right after connecting -> single-layer ${cfg.protocol}")
             psiphonChaining = false
+            Bridge.dualLayerPhase.value = 0
             return null
         }
         psiphonChaining = false
+        Bridge.dualLayerPhase.value = 0
         val road = PsiphonController.getUpstreamProxy()
-        LogRepository.i("[Controller] Two-layer link: Psiphon road ready at $road")
+        LogRepository.i("[Controller] Two-layer link: Psiphon road ready at $road after ${(System.currentTimeMillis() - waitStarted) / 1000}s")
         return road
     }
+
+    /**
+     * Layer 2 of the two-layer link: the Cloudflare tunnel as the core should run it through the road. Only TCP
+     * carriers fit a SOCKS5 road, so the tunnel is MASQUE over HTTP/2 (GOOL keeps its WireGuard hop inside the
+     * MASQUE tunnel and stays GOOL); a plain WireGuard profile becomes MASQUE here. The core scans for its own
+     * edge through the road, so nothing is pinned. Obfuscation is pointless inside Psiphon and is switched off.
+     */
+    private fun roadConfig(cfg: AetherConfig, road: String): AetherConfig = cfg.copy(
+        protocol = if (cfg.protocol == AetherProtocol.GOOL) AetherProtocol.GOOL else AetherProtocol.MASQUE,
+        h2Mode = true,
+        peer = "",
+        wgPeer = "",
+        wiwOuter = "",
+        wiwInner = "",
+        wiwScan = false,
+        noise = AetherNoise.OFF,
+        mimEnabled = false,
+        upstreamProxyEnabled = true,
+        upstreamProxy = road,
+    )
+
+    /** The session's own protocol, peer and noise again, without the road; listener ports are kept as fixed above. */
+    private fun singleLayerConfig(cfg: AetherConfig, portsFrom: AetherConfig): AetherConfig = portsFrom.copy(
+        protocol = cfg.protocol,
+        h2Mode = cfg.h2Mode,
+        peer = if (portsFrom.cloakEnabled) portsFrom.peer else cfg.peer,
+        wgPeer = cfg.wgPeer,
+        wiwOuter = cfg.wiwOuter,
+        wiwInner = cfg.wiwInner,
+        wiwScan = cfg.wiwScan,
+        noise = cfg.noise,
+        mimEnabled = cfg.mimEnabled,
+        upstreamProxyEnabled = false,
+        upstreamProxy = "",
+    )
 
     /**
      * Keeps the two-layer link honest while it is up: if the Psiphon road drops, it is brought back once
@@ -1915,6 +1994,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         stopDualLayerWatch()
         Bridge.lastResortActive.value = false
         Bridge.dualLayerActive.value = false
+        Bridge.dualLayerPhase.value = 0
         coreSwitching = false
         retiredRunner?.let { r -> runCatching { r.release() } }
         retiredRunner = null

@@ -238,7 +238,7 @@ class LayoutAuditScreenshots {
             sessionTraffic = traffic,
             ipInfo = ip,
             pingState = ping,
-            appVersion = "1.10.0",
+            appVersion = "1.10.1",
             onToggleVpn = {},
             onUpdateProtocol = {},
             bottomContentPadding = 90.dp,
@@ -357,6 +357,18 @@ class LayoutAuditScreenshots {
             Bridge.lastResortActive.value = false
             Bridge.connectDurationMs.value = null
             Bridge.connectInstant.value = false
+        }
+    }
+
+    @Test
+    fun audit_dashboard_fa_two_layer_connecting() {
+        Bridge.dualLayerPhase.value = 1
+        try {
+            frame("audit_dashboard_fa_two_layer_connecting", rtl = true, fa = true, fontScale = 1f) {
+                Dashboard(fa = true, status = ConnectionStatus.STARTING, cfg = config(fa = true).copy(dualLayer = true, bestConnectionEnabled = false))
+            }
+        } finally {
+            Bridge.dualLayerPhase.value = 0
         }
     }
 

@@ -917,7 +917,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (!ok) {
                     // Last resort: the direct WireGuard/MASQUE link is unavailable on this network right now.
                     // Psiphon comes up on its own so the user is not left offline; the dashboard says so.
-                    val psiphonLibraryPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccessful
+                    val psiphonLibraryPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
                     if (config.lastResortFallback && psiphonLibraryPresent && activeAttemptId.get() == attemptId) {
                         LogRepository.w("[Controller] Direct ${config.protocol} link failed -> last-resort fallback: Psiphon")
                         stopScout()

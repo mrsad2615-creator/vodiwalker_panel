@@ -74,6 +74,9 @@ import kotlinx.coroutines.launch
 fun VideoPlayerScreen(
     item: MediaItem,
     onClose: () -> Unit,
+    playlist: List<MediaItem> = emptyList(),
+    currentIndex: Int = 0,
+    onItemChanged: ((MediaItem, Int) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val activity = context as? android.app.Activity
@@ -81,6 +84,10 @@ fun VideoPlayerScreen(
 
     // One controller per URI; a different video always gets a fresh player.
     val controller = rememberPlayerController(item.uri)
+
+    // Playlist navigation state.
+    val playlistSize by remember { mutableStateOf(playlist.size) }
+    val currentPlaylistIndex by remember { mutableStateOf(currentIndex) }
 
     // Restore persisted settings (speed, aspect, repeat, gesture lock, position).
     LaunchedEffect(controller) {
@@ -336,10 +343,22 @@ fun VideoPlayerScreen(
                         controller.player.play()
                     },
                     onPrevious = {
-                        // Placeholder for previous item.
+                        if (playlistSize > 1 && currentPlaylistIndex > 0) {
+                            val nextIndex = currentPlaylistIndex - 1
+                            currentPlaylistIndex = nextIndex
+                            val nextItem = playlist[nextIndex]
+                            // Recreate controller for new URI.
+                            // note: rememberPlayerController keys on uri, so this will create a new controller.
+                            onItemChanged?.invoke(nextItem, nextIndex)
+                        }
                     },
                     onNext = {
-                        // Placeholder for next item.
+                        if (playlistSize > 1 && currentPlaylistIndex < playlistSize - 1) {
+                            val nextIndex = currentPlaylistIndex + 1
+                            currentPlaylistIndex = nextIndex
+                            val nextItem = playlist[nextIndex]
+                            onItemChanged?.invoke(nextItem, nextIndex)
+                        }
                     },
                 ),
             )

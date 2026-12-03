@@ -3,6 +3,7 @@ package dev.hgallery.app.data
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.graphics.Bitmap
+import android.net.Uri
 import android.os.Build
 import android.util.Rational
 import androidx.compose.runtime.Composable
@@ -489,6 +490,31 @@ class PlayerController(
     fun getSelectedAudioTrackIndex(): Int? {
         val override = trackOverrides[C.TRACK_TYPE_AUDIO]
         return override?.trackGroupIndex
+    }
+
+    /**
+     * Adds an external subtitle track from a URI.
+     * The subtitle is added as a sidecar track to the current media item.
+     */
+    fun addExternalSubtitle(subtitleUri: String, language: String?, mimeType: String) {
+        val subtitleConfig = androidx.media3.common.MediaItem.SubtitleConfiguration.Builder(
+            Uri.parse(subtitleUri)
+        )
+            .setLanguage(language)
+            .setMimeType(mimeType)
+            .build()
+
+        val currentMediaItem = player.currentMediaItem
+        val newMediaItem = currentMediaItem?.buildUpon()
+            ?.addSubtitleConfiguration(subtitleConfig)
+            ?.build()
+
+        if (newMediaItem != null) {
+            player.addMediaItem(newMediaItem)
+            player.moveMediaItemToCurrentIndex(player.mediaItemCount - 1)
+            player.seekTo(0)
+            player.prepare()
+        }
     }
 
     /** Returns the available subtitle track groups. */

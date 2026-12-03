@@ -131,6 +131,8 @@
     <string name="video_info_playing">Playing</string>
     <string name="video_yes">Yes</string>
     <string name="video_no">No</string>
+    <string name="video_previous_disabled">No previous video</string>
+    <string name="video_next_disabled">No next video</string>
     <plurals name="media_length_seconds">
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>

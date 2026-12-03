@@ -205,6 +205,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             ztTokenExpiry = settings.getString("${prefix}zt_token_expiry", "0").toLongOrNull() ?: 0,
             connectButtonStyle = sanitizeConnectButtonStyle(settings.getString("${prefix}connect_button_style", "swipe")),
             appLanguage = sanitizeAppLanguage(settings.getString("${prefix}app_language", "auto")),
+            ambientBackground = settings.getBoolean("${prefix}ambient_background", true),
             tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
             blockedPackages = settings.getStringSet("${prefix}blocked_packages", emptySet()),
@@ -446,6 +447,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putString("${prefix}zt_token_expiry", cfg.ztTokenExpiry.toString())
         settings.putString("${prefix}connect_button_style", sanitizeConnectButtonStyle(cfg.connectButtonStyle))
         settings.putString("${prefix}app_language", sanitizeAppLanguage(cfg.appLanguage))
+        settings.putBoolean("${prefix}ambient_background", cfg.ambientBackground)
         settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
         settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)
         settings.putStringSet("${prefix}blocked_packages", cfg.blockedPackages)

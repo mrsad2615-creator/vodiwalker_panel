@@ -387,12 +387,22 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(strings.APP_LANGUAGE, fontWeight = FontWeight.Medium, color = Color.White, fontSize = 15.sp)
             }
-            val langOptions = listOf(strings.LANGUAGE_AUTO, strings.LANGUAGE_ENGLISH, strings.LANGUAGE_PERSIAN)
+            val langOptions = listOf(strings.LANGUAGE_AUTO_SHORT, strings.LANGUAGE_ENGLISH, strings.LANGUAGE_PERSIAN)
             val langCodes = listOf("auto", "en", "fa")
             IosSegmentedOptions(
                 options = langOptions,
                 selectedIndex = langCodes.indexOf(config.appLanguage).coerceAtLeast(0),
                 onSelect = { idx -> onUpdateConfig(config.copy(appLanguage = langCodes[idx])) },
+            )
+            AppDivider()
+            IosSwitchRow(
+                icon = Icons.Default.Wallpaper,
+                iconBg = Design.accent,
+                title = strings.INTERFACE_AMBIENT,
+                subtitle = strings.INTERFACE_AMBIENT_SUB,
+                checked = config.ambientBackground,
+                onCheckedChange = { on -> onUpdateConfig(config.copy(ambientBackground = on)) },
+                testTag = "ambient_background_switch",
             )
         }
     }

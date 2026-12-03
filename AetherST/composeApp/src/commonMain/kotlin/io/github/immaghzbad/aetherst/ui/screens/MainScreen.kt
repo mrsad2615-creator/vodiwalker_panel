@@ -156,7 +156,7 @@ fun MainScreen(viewModel: AetherViewModel, onboardingViewModel: OnboardingViewMo
         val screenWidth = this.maxWidth
         val scaleFactor = (screenWidth.value / 411f).coerceIn(0.7f, 1.1f)
 
-        AmbientBackground(tone = ambientTone, modifier = Modifier.fillMaxSize())
+        if (config.ambientBackground) AmbientBackground(tone = ambientTone, modifier = Modifier.fillMaxSize())
 
         if (!isOnboardingComplete) {
             OnboardingScreen(

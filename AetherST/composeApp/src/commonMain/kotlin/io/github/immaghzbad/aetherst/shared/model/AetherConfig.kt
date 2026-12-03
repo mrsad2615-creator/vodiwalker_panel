@@ -254,7 +254,9 @@ data class AetherConfig(
     val pingUrl: String = "https://www.gstatic.com/generate_204",
     val ipInfoProvider: IpInfoProvider = IpInfoProvider.AUTO,
     val connectButtonStyle: String = "swipe",
-    val appLanguage: String = "auto"
+    val appLanguage: String = "auto",
+    /** Soft status-tinted backdrop behind every screen. Off = flat graphite. */
+    val ambientBackground: Boolean = true,
 ) {
     fun zeroTrustError(): String? {
         if (protocol != AetherProtocol.ZERO_TRUST) return null

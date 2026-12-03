@@ -283,6 +283,9 @@ interface AppStrings {
     val LANGUAGE_ENGLISH: String
     val LANGUAGE_PERSIAN: String
     val LANGUAGE_AUTO: String
+    val LANGUAGE_AUTO_SHORT: String
+    val INTERFACE_AMBIENT: String
+    val INTERFACE_AMBIENT_SUB: String
     val ABOUT_INTERFACE: String
     val NAV_DASHBOARD: String
     val NAV_SETTINGS: String

@@ -581,6 +581,22 @@ object HgIcons {
         lineTo(14f, 9f)
     }
 
+    /** A-B repeat: two letters with a repeat arrow. */
+    val AbRepeat: ImageVector = icon("HG.AbRepeat") {
+        moveTo(6f, 6f)
+        lineTo(10f, 6f)
+        lineTo(10f, 10f)
+        lineTo(6f, 10f)
+        close()
+        moveTo(14f, 14f)
+        lineTo(18f, 14f)
+        lineTo(18f, 18f)
+        lineTo(14f, 18f)
+        close()
+        moveTo(12f, 12f)
+        arcTo(4f, 4f, 0f, isMoreThanHalf = false, isPositiveArc = true, 10f, 14f)
+    }
+
     // ------------------------------------------------------------------ misc
 
     /** A heart outline used for favourites in the grid. */

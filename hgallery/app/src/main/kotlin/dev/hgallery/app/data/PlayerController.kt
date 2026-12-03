@@ -3,10 +3,8 @@ package dev.hgallery.app.data
 import android.app.PictureInPictureParams
 import android.content.Context
 import android.graphics.Bitmap
-import android.net.Uri
 import android.os.Build
 import android.util.Rational
-import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -43,6 +41,7 @@ import dev.hgallery.core.PlayerState
 import dev.hgallery.core.RepeatMode
 import dev.hgallery.core.Scrub
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
@@ -389,6 +388,8 @@ class PlayerController(
                 if (scrub == null) {
                     positionMs = player.currentPosition.coerceAtLeast(0L)
                     if (durationMs <= 0L) durationMs = player.duration.coerceAtLeast(0L)
+                    checkAbRepeat()
+                    checkSleepTimer()
                 }
                 kotlinx.coroutines.delay(POSITION_POLL_MS)
             }
@@ -462,6 +463,108 @@ class PlayerController(
     fun getSelectedAudioTrackIndex(): Int? {
         val override = trackOverrides[C.TRACK_TYPE_AUDIO]
         return override?.trackGroupIndex
+    }
+
+    /** Returns the available subtitle track groups. */
+    fun getSubtitleTrackGroups(): List<TrackGroup> {
+        val trackSelector = player.trackSelector
+        if (trackSelector !is MappingTrackSelector) return emptyList()
+        return trackSelector.currentMappings
+            .firstOrNull { it.rendererType == C.TRACK_TYPE_TEXT }
+            ?.trackGroups
+            ?: emptyList()
+    }
+
+    /** Returns the currently selected subtitle track index, or null. */
+    fun getSelectedSubtitleTrackIndex(): Int? {
+        val override = trackOverrides[C.TRACK_TYPE_TEXT]
+        return override?.trackGroupIndex
+    }
+
+    /** Selects a subtitle track by index within its group. */
+    fun selectSubtitleTrack(trackIndex: Int) {
+        selectAudioTrack(C.TRACK_TYPE_TEXT, trackIndex)
+    }
+
+    /** Clears the subtitle track override (lets the system choose). */
+    fun clearSubtitleTrackOverride() {
+        clearAudioTrackOverride(C.TRACK_TYPE_TEXT)
+    }
+
+    // ------------------------------------------------------------ A-B repeat
+
+    /** The A-B repeat start position, or null if not set. */
+    var abStartMs by mutableStateOf<Long?>(null)
+        private set
+
+    /** The A-B repeat end position, or null if not set. */
+    var abEndMs by mutableStateOf<Long?>(null)
+        private set
+
+    /** Sets or clears the A-B repeat start point. */
+    fun setAbStart(positionMs: Long) {
+        abStartMs = positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L))
+    }
+
+    /** Sets or clears the A-B repeat end point. */
+    fun setAbEnd(positionMs: Long) {
+        abEndMs = positionMs.coerceIn(0L, durationMs.coerceAtLeast(0L))
+    }
+
+    /** Clears both A-B repeat points. */
+    fun clearAbRepeat() {
+        abStartMs = null
+        abEndMs = null
+    }
+
+    /** Returns true if A-B repeat is active. */
+    val isAbRepeatActive: Boolean
+        get() = abStartMs != null && abEndMs != null && abStartMs < abEndMs
+
+    /** Checks A-B repeat boundaries after each position update. */
+    fun checkAbRepeat() {
+        if (!isAbRepeatActive) return
+        val current = player.currentPosition
+        if (current >= abEndMs!!) {
+            player.seekTo(abStartMs!!)
+        }
+    }
+
+    // ------------------------------------------------------------ sleep timer
+
+    /** Sleep timer deadline in milliseconds since epoch, or null if not set. */
+    var sleepTimerDeadline by mutableStateOf<Long?>(null)
+        private set
+
+    /** Sets the sleep timer to fire after the given delay in minutes. */
+    fun setSleepTimer(minutes: Int) {
+        val deadline = System.currentTimeMillis() + (minutes.toLong() * 60_000L)
+        sleepTimerDeadline = deadline
+    }
+
+    /** Clears the sleep timer. */
+    fun clearSleepTimer() {
+        sleepTimerDeadline = null
+    }
+
+    /** Returns true if the sleep timer is active. */
+    val isSleepTimerActive: Boolean
+        get() = sleepTimerDeadline != null
+
+    /** Returns remaining sleep timer seconds, or null if not active. */
+    fun sleepTimerRemainingSeconds(): Long? {
+        val deadline = sleepTimerDeadline ?: return null
+        val remaining = (deadline - System.currentTimeMillis()) / 1000L
+        return if (remaining > 0) remaining else 0
+    }
+
+    /** Checks whether the sleep timer has expired. If so, pauses playback. */
+    fun checkSleepTimer() {
+        val remaining = sleepTimerRemainingSeconds()
+        if (remaining == 0L) {
+            sleepTimerDeadline = null
+            player.pause()
+        }
     }
 
     private companion object {

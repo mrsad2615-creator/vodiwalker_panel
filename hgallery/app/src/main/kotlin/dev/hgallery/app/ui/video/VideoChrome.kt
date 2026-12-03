@@ -43,6 +43,7 @@ import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.ui.icons.HgIcons
 import dev.hgallery.app.ui.theme.PlayerIndicatorLabel
 import dev.hgallery.app.ui.theme.TimecodeLabel
+import androidx.media3.common.TrackGroup
 import dev.hgallery.core.AspectRatioMode
 import dev.hgallery.core.PlayerPolicy
 import dev.hgallery.core.PlayerState
@@ -127,6 +128,8 @@ data class PlayerTransport(
     val aspectRatioMode: AspectRatioMode = AspectRatioMode.FIT,
     val repeatMode: RepeatMode = RepeatMode.OFF,
     val gestureLock: Boolean = false,
+    val abRepeatActive: Boolean = false,
+    val sleepTimerRemainingSeconds: (() -> Long?)? = null,
 )
 
 /** The callbacks the bottom bar fires. Grouped for the same reason as the state. */
@@ -143,13 +146,14 @@ data class PlayerActions(
     val onGestureLock: () -> Unit,
     val onAudioTrack: (Int) -> Unit,
     val onSubtitleTrack: (Int) -> Unit,
+    val onAbRepeat: () -> Unit,
+    val onSleepTimer: (Int) -> Unit,
     val onInfo: () -> Unit,
     val onFrameCapture: () -> Unit,
     val onPictureInPicture: () -> Unit,
     val onRetry: () -> Unit,
     val onPrevious: () -> Unit,
     val onNext: () -> Unit,
-    val onSleepTimer: () -> Unit,
 )
 
 /** The thin progress line: thickens while held, grows a thumb only while held. */
@@ -273,6 +277,16 @@ fun PlayerBottomBar(
                     onPick = actions.onRepeat,
                 )
 
+                AbRepeatControl(
+                    active = transport.abRepeatActive,
+                    onToggle = actions.onAbRepeat,
+                )
+
+                SleepTimerControl(
+                    remainingSeconds = transport.sleepTimerRemainingSeconds,
+                    onPick = actions.onSleepTimer,
+                )
+
                 GestureLockControl(
                     locked = transport.gestureLock,
                     onToggle = actions.onGestureLock,
@@ -289,13 +303,13 @@ fun PlayerBottomBar(
                 OverflowMenu(
                     onAudioTrack = actions.onAudioTrack,
                     onSubtitleTrack = actions.onSubtitleTrack,
+                    onAbRepeat = actions.onAbRepeat,
                     onInfo = actions.onInfo,
                     onFrameCapture = actions.onFrameCapture,
                     onPictureInPicture = actions.onPictureInPicture,
                     onRetry = actions.onRetry,
                     onPrevious = actions.onPrevious,
                     onNext = actions.onNext,
-                    onSleepTimer = actions.onSleepTimer,
                 )
             }
         }
@@ -473,18 +487,100 @@ private fun GestureLockControl(locked: Boolean, onToggle: () -> Unit) {
     )
 }
 
+/** A-B repeat toggle button. */
+@Composable
+private fun AbRepeatControl(active: Boolean, onToggle: () -> Unit) {
+    HgIconButton(
+        icon = HgIcons.AbRepeat,
+        contentDescription = stringResource(
+            if (active) R.string.video_ab_repeat_off else R.string.video_ab_repeat_on,
+        ),
+        onClick = onToggle,
+        tint = if (active) Color(0xFF0A84FF) else Color.White,
+        modifier = Modifier.testTag(HgTestTags.VIDEO_AB_REPEAT),
+    )
+}
+
+/** Sleep timer control button. */
+@Composable
+private fun SleepTimerControl(
+    remainingSeconds: (() -> Long?)?,
+    onPick: (Int) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val remaining = remainingSeconds?.invoke()
+    Box {
+        HgIconButton(
+            icon = HgIcons.SleepTimer,
+            contentDescription = stringResource(
+                if (remaining != null && remaining > 0) {
+                    R.string.video_sleep_timer_active
+                } else {
+                    R.string.video_sleep_timer
+                },
+            ),
+            onClick = { open = !open },
+            tint = if (remaining != null && remaining > 0) Color(0xFF0A84FF) else Color.White,
+            modifier = Modifier.testTag(HgTestTags.VIDEO_SLEEP_TIMER),
+        )
+
+        if (open) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(bottom = 44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(MenuScrim)
+                    .padding(vertical = 6.dp)
+                    .testTag(HgTestTags.VIDEO_SLEEP_TIMER_MENU),
+            ) {
+                listOf(1, 5, 10, 15, 30).forEach { minutes ->
+                    Text(
+                        text = "$minutes ${stringResource(R.string.video_sleep_timer_minutes)}",
+                        style = TimecodeLabel,
+                        color = Color.White,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .pointerInput(minutes) {
+                                detectTapGestures {
+                                    open = false
+                                    onPick(minutes)
+                                }
+                            }
+                            .padding(horizontal = 22.dp, vertical = 11.dp),
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.video_sleep_timer_off),
+                    style = TimecodeLabel,
+                    color = Color.White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(0) {
+                            detectTapGestures {
+                                open = false
+                                onPick(0)
+                            }
+                        }
+                        .padding(horizontal = 22.dp, vertical = 11.dp),
+                )
+            }
+        }
+    }
+}
+
 /** Overflow menu with secondary actions. */
 @Composable
 private fun OverflowMenu(
     onAudioTrack: (Int) -> Unit,
     onSubtitleTrack: (Int) -> Unit,
+    onAbRepeat: () -> Unit,
     onInfo: () -> Unit,
     onFrameCapture: () -> Unit,
     onPictureInPicture: () -> Unit,
     onRetry: () -> Unit,
     onPrevious: () -> Unit,
     onNext: () -> Unit,
-    onSleepTimer: () -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -517,6 +613,11 @@ private fun OverflowMenu(
                     onClick = { open = false; onSubtitleTrack(0) },
                 )
                 MenuItem(
+                    icon = HgIcons.AbRepeat,
+                    label = stringResource(R.string.video_ab_repeat_on),
+                    onClick = { open = false; onAbRepeat() },
+                )
+                MenuItem(
                     icon = HgIcons.Info,
                     label = stringResource(R.string.video_info),
                     onClick = { open = false; onInfo() },
@@ -546,13 +647,106 @@ private fun OverflowMenu(
                     label = stringResource(R.string.video_next),
                     onClick = { open = false; onNext() },
                 )
-                MenuItem(
-                    icon = HgIcons.SleepTimer,
-                    label = stringResource(R.string.video_sleep_timer),
-                    onClick = { open = false; onSleepTimer() },
+            }
+        }
+    }
+}
+
+/** Audio track picker dialog. Shows available audio tracks. */
+@Composable
+fun AudioTrackPicker(
+    visible: Boolean,
+    trackGroups: List<TrackGroup>,
+    selectedIndex: Int?,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (!visible) return
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+    ) {
+        Text(
+            text = stringResource(R.string.video_audio_track),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            modifier = Modifier.padding(16.dp),
+        )
+        trackGroups.forEachIndexed { index, group ->
+            val tracks = group.trackGroups
+            tracks.forEachIndexed { trackIndex, track ->
+                Text(
+                    text = track.format ?: stringResource(R.string.video_track_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (selectedIndex == trackIndex) Color(0xFF0A84FF) else Color.White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(trackIndex) {
+                            detectTapGestures {
+                                onSelect(trackIndex)
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
                 )
             }
         }
+        HgIconButton(
+            icon = HgIcons.Close,
+            contentDescription = stringResource(R.string.close),
+            onClick = onDismiss,
+            tint = Color.White,
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+/** Subtitle track picker dialog. Shows available subtitle tracks. */
+@Composable
+fun SubtitleTrackPicker(
+    visible: Boolean,
+    trackGroups: List<TrackGroup>,
+    selectedIndex: Int?,
+    onSelect: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    if (!visible) return
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.7f)),
+    ) {
+        Text(
+            text = stringResource(R.string.video_subtitle_track),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            modifier = Modifier.padding(16.dp),
+        )
+        trackGroups.forEachIndexed { index, group ->
+            val tracks = group.trackGroups
+            tracks.forEachIndexed { trackIndex, track ->
+                Text(
+                    text = track.language ?: stringResource(R.string.video_track_none),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (selectedIndex == trackIndex) Color(0xFF0A84FF) else Color.White,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pointerInput(trackIndex) {
+                            detectTapGestures {
+                                onSelect(trackIndex)
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                )
+            }
+        }
+        HgIconButton(
+            icon = HgIcons.Close,
+            contentDescription = stringResource(R.string.close),
+            onClick = onDismiss,
+            tint = Color.White,
+            modifier = Modifier.padding(16.dp),
+        )
     }
 }
 

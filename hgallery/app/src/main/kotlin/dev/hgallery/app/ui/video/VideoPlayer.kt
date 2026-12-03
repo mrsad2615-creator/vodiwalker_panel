@@ -263,6 +263,8 @@ fun VideoPlayerScreen(
                     aspectRatioMode = controller.aspectRatioMode,
                     repeatMode = controller.repeatMode,
                     gestureLock = controller.gestureLock,
+                    abRepeatActive = controller.isAbRepeatActive,
+                    sleepTimerRemainingSeconds = { controller.sleepTimerRemainingSeconds() },
                 ),
                 actions = PlayerActions(
                     onTogglePlay = {
@@ -292,10 +294,23 @@ fun VideoPlayerScreen(
                         )
                     },
                     onSubtitleTrack = { trackIndex ->
-                        controller.selectAudioTrack(
-                            androidx.media3.common.C.TRACK_TYPE_VIDEO,
-                            trackIndex,
-                        )
+                        controller.selectSubtitleTrack(trackIndex)
+                    },
+                    onAbRepeat = {
+                        if (controller.isAbRepeatActive) {
+                            controller.clearAbRepeat()
+                        } else {
+                            val start = controller.positionMs
+                            controller.setAbStart(start)
+                            controller.setAbEnd((start + 10_000).coerceIn(0L, controller.durationMs))
+                        }
+                    },
+                    onSleepTimer = { minutes ->
+                        if (minutes == 0) {
+                            controller.clearSleepTimer()
+                        } else {
+                            controller.setSleepTimer(minutes)
+                        }
                     },
                     onInfo = {
                         // Video info dialog (placeholder).
@@ -319,9 +334,6 @@ fun VideoPlayerScreen(
                     },
                     onNext = {
                         // Placeholder for next item.
-                    },
-                    onSleepTimer = {
-                        // Sleep timer placeholder.
                     },
                 ),
             )

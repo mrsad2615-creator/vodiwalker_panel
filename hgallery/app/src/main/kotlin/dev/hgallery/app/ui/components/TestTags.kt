@@ -46,6 +46,9 @@ object HgTestTags {
     const val VIDEO_GESTURE_LOCK = "video-gesture-lock"
     const val VIDEO_OVERFLOW = "video-overflow"
     const val VIDEO_OVERFLOW_MENU = "video-overflow-menu"
+    const val VIDEO_AB_REPEAT = "video-ab-repeat"
+    const val VIDEO_SLEEP_TIMER = "video-sleep-timer"
+    const val VIDEO_SLEEP_TIMER_MENU = "video-sleep-timer-menu"
 
     // Search.
     const val SEARCH_FIELD = "search-field"

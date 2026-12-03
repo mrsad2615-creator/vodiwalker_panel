@@ -115,6 +115,11 @@
     <string name="video_volume">Volume</string>
     <string name="video_brightness">Brightness</string>
     <string name="video_track_none">None</string>
+    <string name="video_ab_repeat_on">A-B repeat on</string>
+    <string name="video_ab_repeat_off">A-B repeat off</string>
+    <string name="video_sleep_timer_minutes">min</string>
+    <string name="video_sleep_timer_active">Sleep timer active</string>
+    <string name="video_sleep_timer_off">Off</string>
     <string name="media_desc_photo">Photo, %1$s</string>
     <string name="media_desc_favourite_photo">Favourite photo, %1$s</string>
     <string name="media_desc_video">Video, %1$s, %2$s</string>

@@ -425,8 +425,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             return SavedBest(parts[0].trim().lowercase(), endpoint, parts[2].trim(), parts[3].trim())
         }
 
+        /** Clears the remembered link (an empty record reads as "none"). */
         fun forgetSavedBest(context: Context) {
-            runCatching { getSettings(PlatformContext(context)).remove(KEY_BEST) }
+            runCatching { getSettings(PlatformContext(context)).putString(KEY_BEST, "") }
         }
 
         /**

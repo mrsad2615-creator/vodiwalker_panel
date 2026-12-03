@@ -1,7 +1,7 @@
 {
-  "version": "1.7.1",
-  "version_code": 10,
+  "version": "1.9.0",
+  "version_code": 12,
   "is_beta": false,
-  "changelog": "Some bugs fixed and UI improvements.",
-  "release_url": "https://github.com/immaghzbad/AetherST/releases/tag/v1.7.1-android"
+  "changelog": "Flagship link is pure WireGuard with Psiphon only as the automatic last resort; best & strongest connection now searches before each connect; faster connects.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.9.0-android"
 }

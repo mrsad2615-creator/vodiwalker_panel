@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
  */
 object LinkProbe {
 
-    data class Result(val latencyMs: Int, val kbps: Int, val ok: Boolean)
+    data class Result(val latencyMs: Int, val kbps: Int, val ok: Boolean, val failures: Int = 0)
 
     private const val TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
     private const val DOWN_URL = "https://speed.cloudflare.com/__down?bytes=%d"
@@ -46,7 +46,9 @@ object LinkProbe {
         val trace = client(port, 5)
         val down = client(port, 9)
         try {
-            var best = -1
+            // Median of three: one slow or lost request shows up instead of being hidden by the best sample.
+            val samples = ArrayList<Int>(3)
+            var failures = 0
             repeat(3) {
                 val t0 = System.nanoTime()
                 val ok = runCatching {
@@ -55,14 +57,17 @@ object LinkProbe {
                     }
                 }.getOrDefault(false)
                 if (ok) {
-                    val ms = ((System.nanoTime() - t0) / 1_000_000L).toInt()
-                    if (best < 0 || ms < best) best = ms
+                    samples += ((System.nanoTime() - t0) / 1_000_000L).toInt()
+                } else {
+                    failures += 1
                 }
             }
-            if (best < 0) {
+            if (samples.isEmpty()) {
                 LogRepository.i("[Scout] $tag: no answer through 127.0.0.1:$port")
-                return@withContext Result(-1, -1, false)
+                return@withContext Result(-1, -1, false, failures)
             }
+            val sorted = samples.sorted()
+            val best = sorted[sorted.size / 2]
             var kbps = -1
             runCatching {
                 val t0 = System.nanoTime()
@@ -82,19 +87,23 @@ object LinkProbe {
                     }
                 }
             }.onFailure { LogRepository.w("[Scout] $tag: download test failed: ${it.localizedMessage}") }
-            LogRepository.i("[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms kbps=$kbps")
-            Result(best, kbps, true)
+            LogRepository.i("[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms (median of ${samples.size}, failed=$failures) kbps=$kbps")
+            Result(best, kbps, true, failures)
         } finally {
             shutdown(trace)
             shutdown(down)
         }
     }
 
-    /** 0..1 — throughput carries more weight than latency; both saturate so one huge number cannot dominate. */
-    fun score(latencyMs: Int, kbps: Int): Float {
+    /**
+     * 0..1 — throughput carries more weight than latency; both saturate so one huge number cannot
+     * dominate. Every failed request of the three costs 15%: a link that drops packets is not strong.
+     */
+    fun score(latencyMs: Int, kbps: Int, failures: Int = 0): Float {
         if (latencyMs < 0) return 0f
         val tp = if (kbps < 0) 0.15f else (kbps.toFloat() / 5_000f).coerceIn(0f, 1f)
         val lat = (1f - (latencyMs.toFloat() / 900f).coerceIn(0f, 1f))
-        return (0.65f * tp + 0.35f * lat).coerceIn(0f, 1f)
+        val loss = 1f - 0.15f * failures.coerceIn(0, 3)
+        return ((0.65f * tp + 0.35f * lat) * loss).coerceIn(0f, 1f)
     }
 }

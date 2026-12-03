@@ -132,6 +132,10 @@ interface AppStrings {
     val BEST_CONN_LATENCY: String
     val BEST_CONN_SPEED: String
     val BEST_CONN_DATA_NOTE: String
+    val LAST_RESORT_FALLBACK: String
+    val LAST_RESORT_FALLBACK_SUB: String
+    val FALLBACK_ACTIVE: String
+    val STATUS_SCOUT_SEARCHING: String
     val CONNECTED_IN: String
     val CONNECT_INSTANT: String
     val MINUTES_SHORT: String

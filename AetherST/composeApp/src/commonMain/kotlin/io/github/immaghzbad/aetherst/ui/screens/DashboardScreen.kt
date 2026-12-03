@@ -146,6 +146,7 @@ import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
 import io.github.immaghzbad.aetherst.shared.model.PsiphonChainMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.LogLevel
+import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import io.github.immaghzbad.aetherst.shared.ui.components.CountryFlag
@@ -1126,6 +1127,10 @@ fun IosStatusHeroCard(
         },
         label = "statusColor"
     )
+    // Best-connection mode: the connect spends its first minute searching, say so instead of "finding servers".
+    val scoutPhase = Bridge.scoutState.collectAsState().value?.phase
+    val scoutSearching = connectionStatus == ConnectionStatus.STARTING && scoutPhase == ScoutPhase.SEARCHING
+    val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
 
     GlassCard(
         modifier = Modifier
@@ -1156,8 +1161,8 @@ fun IosStatusHeroCard(
                         Spacer(modifier = Modifier.width((2 * scaleFactor).dp))
                                 Text(
                                     text = when (connectionStatus) {
-                                        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE
-                                        ConnectionStatus.STARTING -> strings.STATUS_FINDING_SERVERS
+                                        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + if (lastResort) " · ${strings.FALLBACK_ACTIVE}" else ""
+                                        ConnectionStatus.STARTING -> if (scoutSearching) strings.STATUS_SCOUT_SEARCHING else strings.STATUS_FINDING_SERVERS
                                         ConnectionStatus.VALIDATING, ConnectionStatus.DATAPLANE_VALIDATED -> strings.STATUS_ESTABLISHING_LINK
                                         ConnectionStatus.SOCKS_READY -> strings.STATUS_CONNECTING
                                         ConnectionStatus.RECONNECTING -> strings.STATUS_RECONNECTING

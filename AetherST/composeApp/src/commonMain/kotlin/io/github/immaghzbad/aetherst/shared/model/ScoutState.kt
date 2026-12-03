@@ -3,10 +3,11 @@ package io.github.immaghzbad.aetherst.shared.model
 /**
  * Phase of the "best & strongest connection" scout.
  *
- * The scout runs on Android only. After a connect it spends about a minute racing the
- * current link against other Cloudflare edges and transports ([ScoutPhase.SEARCHING]),
- * swaps the tunnel onto the winner without dropping it ([ScoutPhase.SWITCHING]) and then
- * keeps re-checking the link every few minutes ([ScoutPhase.LOCKED] / [ScoutPhase.KEEPING]).
+ * The scout runs on Android only. BEFORE each connect it spends up to a minute racing
+ * Cloudflare edges and transports ([ScoutPhase.SEARCHING]) and the tunnel is raised on the
+ * winner ([ScoutPhase.LOCKED]); afterwards it re-checks the link every few minutes
+ * ([ScoutPhase.KEEPING]) and swaps in a clearly stronger one without dropping it
+ * ([ScoutPhase.SWITCHING]).
  */
 enum class ScoutPhase { IDLE, SEARCHING, SWITCHING, LOCKED, KEEPING }
 

@@ -28,6 +28,8 @@ object Bridge : BridgeContract {
     val connectDurationMs = MutableStateFlow<Long?>(null)
     /** True when the last connect adopted a pre-warmed core. */
     val connectInstant = MutableStateFlow(false)
+    /** True while the session runs on the Psiphon last-resort fallback (the direct link could not come up). */
+    val lastResortActive = MutableStateFlow(false)
 
     var pickFile: ((onResult: (String?) -> Unit) -> Unit)? = null
     var saveFile: ((fileName: String, content: String, onResult: (Boolean) -> Unit) -> Unit)? = null

@@ -24,21 +24,25 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.math.min
 import kotlin.random.Random
 
 /**
  * "Best & strongest connection" — the link scout.
  *
- * After a connect it spends up to [DEEP_BUDGET_MS] racing the current link against other
- * Cloudflare edges and transports: every candidate is a real core started on its own port
- * with a forced endpoint, measured through its SOCKS listener (latency + a short download)
- * and stopped again. Candidates run three at a time. The winner — only if it beats the
- * current link by a clear margin — is handed to the [Host], which moves the tunnel onto it
- * without dropping it. Afterwards the scout re-checks the current link and the best
- * alternatives every few minutes and switches again when something is clearly stronger.
+ * Phase 1, BEFORE the tunnel connects ([searchBeforeConnect], run inside the connect so the
+ * user watches the search): up to [PRE_BUDGET_MS] is spent racing Cloudflare edges and
+ * transports. Every candidate is a real core started on its own port pinned to one edge,
+ * measured through its SOCKS listener (median latency of three requests, request failures,
+ * a short download) and stopped again; three run at a time. The strongest measured link is
+ * handed back and the controller brings the tunnel up on it. When nothing answers the
+ * controller does a normal (scanning) connect.
  *
- * The last winner is remembered for [BEST_TTL_MS]; the controller starts the next session
- * on it directly, so even the first connect lands on the best known link.
+ * Phase 2, AFTER the connect ([startWatching]): every few minutes the live link and the best
+ * alternatives are re-measured; a link that is clearly stronger (twice in a row, or
+ * dramatically once) replaces the live one through the [Host] without dropping the tunnel.
+ *
+ * The last winner is remembered for [BEST_TTL_MS] and seeded first into the next search.
  */
 class ConnectionScout(private val context: Context, private val host: Host) {
 
@@ -52,9 +56,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Moves the tunnel onto [candidate] without dropping it; false when it had to roll back. */
         suspend fun switchTo(candidate: ScoutCandidate): Boolean
 
-        /** False once the session has been stopped. */
+        /** True while the connect attempt or the running session is still alive. */
         fun sessionLive(): Boolean
     }
+
+    /** Outcome of the pre-connect search: the strongest measured link plus every measurement. */
+    data class SearchResult(
+        val winner: ScoutCandidate?,
+        val results: List<ScoutCandidate>,
+        val tested: Int,
+        val durationMs: Long,
+    )
 
     private data class Slot(val protocol: String, val transport: String, val port: Int, val label: String)
 
@@ -66,16 +78,82 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     val isRunning: Boolean get() = running
 
-    fun start(config: AetherConfig) {
-        stop()
+    // ------------------------------------------------------------------ phase 1: search before the connect
+
+    /**
+     * Measures the candidates with throw-away cores and returns the strongest one. Runs inside
+     * the caller's connect coroutine (so cancelling the connect cancels the search) and never
+     * spends more than about [PRE_BUDGET_MS].
+     */
+    suspend fun searchBeforeConnect(config: AetherConfig, seed: ScoutCandidate? = null): SearchResult {
+        val started = System.currentTimeMillis()
+        val deadline = started + PRE_BUDGET_MS
+        val bytes = downloadBytes()
+        val base = host.sessionConfig()
+        val userPort = host.userPort()
+        val ports = probePorts(userPort)
+        val candidates = buildCandidates(base, seed)
+        val total = candidates.size
+        val measured = ArrayList<ScoutCandidate>(total)
+        var tested = 0
+
+        publish(ScoutState(phase = ScoutPhase.SEARCHING, progress = 0f, tested = 0, total = total, candidates = emptyList()))
+        for (batch in candidates.chunked(PARALLEL)) {
+            if (!host.sessionLive() || System.currentTimeMillis() > deadline) break
+            // Never let the last batch run past the budget by more than a few seconds.
+            val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(MIN_PROBE_TIMEOUT_MS)
+            val batchTimeout = min(PROBE_TIMEOUT_MS, remaining)
+            val batchResults = coroutineScope {
+                batch.mapIndexed { i, c -> async { probeCandidate(base, c, ports[i], bytes, batchTimeout) } }.awaitAll()
+            }
+            measured += batchResults
+            tested += batch.size
+            publish(
+                ScoutState(
+                    phase = ScoutPhase.SEARCHING,
+                    progress = (tested.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+                    tested = tested,
+                    total = total,
+                    candidates = measured.toList(),
+                ),
+            )
+        }
+
+        val ranked = measured.filter { it.ok }.sortedByDescending { it.score }
+        val winner = ranked.firstOrNull()
+        val duration = System.currentTimeMillis() - started
+        LogRepository.i(
+            "[Scout] pre-connect search finished in ${duration / 1000}s: tested=$tested ok=${ranked.size}" +
+                (winner?.let { " -> ${it.label} ${it.endpoint} latency=${it.latencyMs}ms kbps=${it.kbps}" } ?: " -> nothing answered"),
+        )
+        publish(
+            ScoutState(
+                phase = ScoutPhase.LOCKED,
+                progress = 1f,
+                tested = tested,
+                total = total,
+                candidates = measured.toList(),
+                best = winner,
+                activeLink = winner?.copy(isCurrent = true),
+                lastDurationMs = duration,
+            ),
+        )
+        return SearchResult(winner, measured.toList(), tested, duration)
+    }
+
+    // ------------------------------------------------------------------ phase 2: watch after the connect
+
+    /** Starts the background re-checks for a tunnel that is up (on [SearchResult.winner] or on the normal link). */
+    fun startWatching(config: AetherConfig, initial: SearchResult) {
+        job?.cancel()
         running = true
         job = scope.launch {
             try {
-                deepSearchThenWatch(config)
+                watch(config, initial)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                LogRepository.w("[Scout] pass aborted: ${e.localizedMessage}")
+                LogRepository.w("[Scout] watch pass aborted: ${e.localizedMessage}")
                 publish((Bridge.scoutState.value ?: ScoutState()).copy(phase = ScoutPhase.KEEPING, nextCheckInSeconds = 0))
             }
         }
@@ -88,88 +166,42 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         Bridge.scoutState.value = ScoutState(phase = ScoutPhase.IDLE)
     }
 
-    // ------------------------------------------------------------------ deep search + watch
-
-    private suspend fun deepSearchThenWatch(config: AetherConfig) {
+    private suspend fun watch(config: AetherConfig, initial: SearchResult) {
         val intervalSec = config.bestConnectionIntervalMin.coerceIn(3, 30) * 60
-        var switches = 0
-        var active: ScoutCandidate? = null
-        var best: ScoutCandidate? = null
-        var results: List<ScoutCandidate> = emptyList()
-        var current: ScoutCandidate? = null
-
-        val started = System.currentTimeMillis()
-        val deadline = started + DEEP_BUDGET_MS
         val bytes = downloadBytes()
-        val base = host.sessionConfig()
         val userPort = host.userPort()
         val ports = probePorts(userPort)
 
-        publish(ScoutState(phase = ScoutPhase.SEARCHING, progress = 0f, tested = 0, total = MAX_CANDIDATES))
-        current = measureCurrent(base, userPort, bytes, active)
-        val candidates = buildCandidates(base)
-        val total = candidates.size
-        val measured = ArrayList<ScoutCandidate>(total)
-        var tested = 0
+        var switches = 0
+        var results = initial.results
+        val tested = initial.tested
+        val total = initial.results.size.coerceAtLeast(1)
+        var best = initial.winner
+        var active = initial.winner?.copy(isCurrent = true)
+        var current = active
+        var pendingWinner: ScoutCandidate? = null
 
-        candidates.chunked(PARALLEL).forEach { batch ->
-            if (!running || !host.sessionLive() || System.currentTimeMillis() > deadline) return@forEach
-            val batchResults = coroutineScope {
-                batch.mapIndexed { i, c -> async { probeCandidate(base, c, ports[i], bytes) } }.awaitAll()
-            }
-            measured += batchResults
-            tested += batch.size
-            results = measured.toList()
-            publish(
-                ScoutState(
-                    phase = ScoutPhase.SEARCHING,
-                    progress = (tested.toFloat() / total.toFloat()).coerceIn(0f, 1f),
-                    tested = tested,
-                    total = total,
-                    candidates = results,
-                    current = current,
-                    switches = switches,
-                ),
-            )
-        }
-        if (!running || !host.sessionLive()) return
+        fun state(phase: ScoutPhase, nextCheck: Int, switchingTo: ScoutCandidate? = null) = ScoutState(
+            phase = phase,
+            progress = 1f,
+            tested = tested,
+            total = total,
+            candidates = results,
+            current = current,
+            best = switchingTo ?: best,
+            activeLink = active,
+            nextCheckInSeconds = nextCheck,
+            switches = switches,
+            lastDurationMs = initial.durationMs,
+        )
 
-        val ranked = results.filter { it.ok }.sortedByDescending { it.score }
-        val winner = pickWinner(ranked, current)
-        best = winner
-        val duration = System.currentTimeMillis() - started
-
-        if (winner != null) {
-            publish(ScoutState(phase = ScoutPhase.SWITCHING, progress = 1f, tested = tested, total = total, candidates = results, current = current, best = winner, switches = switches, lastDurationMs = duration))
-            val ok = try {
-                host.switchTo(winner)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                LogRepository.w("[Scout] switch error: ${e.localizedMessage}")
-                false
-            }
-            if (ok) {
-                switches += 1
-                active = winner.copy(isCurrent = true)
-                persistBest(winner)
-                LogRepository.i("[Scout] tunnel moved to ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps}) after ${duration / 1000}s")
-            } else {
-                LogRepository.w("[Scout] switch to ${winner.endpoint} failed -> keeping the current link")
-                active = current?.copy(isCurrent = true)
-            }
-        } else {
-            active = current?.copy(isCurrent = true)
-            LogRepository.i("[Scout] deep search done in ${duration / 1000}s: ${if (ranked.isEmpty()) "no candidate answered" else "nothing beat the current link"}")
-        }
-        publish(ScoutState(phase = ScoutPhase.LOCKED, progress = 1f, tested = tested, total = total, candidates = results, current = current, best = best, activeLink = active, switches = switches, lastDurationMs = duration))
+        publish(state(ScoutPhase.KEEPING, intervalSec))
 
         // ---- background watch: every few minutes re-measure the current link and the top alternatives
-        var pendingWinner: ScoutCandidate? = null
         while (running && host.sessionLive()) {
             var left = intervalSec
             while (left > 0 && running && host.sessionLive()) {
-                publish(ScoutState(phase = ScoutPhase.KEEPING, progress = 1f, tested = tested, total = total, candidates = results, current = current, best = best, activeLink = active, nextCheckInSeconds = left, switches = switches, lastDurationMs = duration))
+                publish(state(ScoutPhase.KEEPING, left))
                 delay(1_000)
                 left -= 1
             }
@@ -178,28 +210,29 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val cfg = host.sessionConfig()
             val now = measureCurrent(cfg, userPort, bytes, active).copy(isCurrent = true)
             current = now
-            active = active?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true) ?: now
-            val alternatives = results.filter { it.ok && !it.isCurrent }.sortedByDescending { it.score }.take(RECHECK_TOP)
-            val rechecked = coroutineScope {
-                alternatives.mapIndexed { i, c -> async { probeCandidate(cfg, c, ports[i], bytes) } }.awaitAll()
+            val activeNow = active?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true) ?: now
+            active = activeNow
+            val alternatives = results.filter { it.ok && !it.isCurrent && it.endpoint != activeNow.endpoint }.sortedByDescending { it.score }.take(RECHECK_TOP)
+            val rechecked = if (alternatives.isEmpty()) emptyList() else coroutineScope {
+                alternatives.mapIndexed { i, c -> async { probeCandidate(cfg, c, ports[i % ports.size], bytes, PROBE_TIMEOUT_MS) } }.awaitAll()
             }
             results = mergeResults(results, rechecked)
             val win = pickWinner(rechecked.filter { it.ok }.sortedByDescending { it.score }, active)
             if (win == null) {
                 pendingWinner = null
-                publish(ScoutState(phase = ScoutPhase.KEEPING, progress = 1f, tested = tested, total = total, candidates = results, current = current, best = best, activeLink = active, nextCheckInSeconds = intervalSec, switches = switches, lastDurationMs = duration))
+                publish(state(ScoutPhase.KEEPING, intervalSec))
                 continue
             }
-            val dramatic = win.score > (active?.score ?: 0f) * 1.6f + 0.1f
+            val dramatic = win.score > activeNow.score * 1.6f + 0.1f
             val confirmed = pendingWinner != null && pendingWinner.endpoint == win.endpoint && pendingWinner.protocol == win.protocol
             if (!dramatic && !confirmed) {
                 pendingWinner = win
-                LogRepository.i("[Scout] ${win.label} ${win.endpoint} leads once (${win.score} vs ${active?.score}); waiting for a second win before switching")
-                publish(ScoutState(phase = ScoutPhase.KEEPING, progress = 1f, tested = tested, total = total, candidates = results, current = current, best = best, activeLink = active, nextCheckInSeconds = intervalSec, switches = switches, lastDurationMs = duration))
+                LogRepository.i("[Scout] ${win.label} ${win.endpoint} leads once (${win.score} vs ${activeNow.score}); waiting for a second win before switching")
+                publish(state(ScoutPhase.KEEPING, intervalSec))
                 continue
             }
             pendingWinner = null
-            publish(ScoutState(phase = ScoutPhase.SWITCHING, progress = 1f, tested = tested, total = total, candidates = results, current = current, best = win, activeLink = active, switches = switches, lastDurationMs = duration))
+            publish(state(ScoutPhase.SWITCHING, 0, switchingTo = win))
             val ok = try {
                 host.switchTo(win)
             } catch (e: CancellationException) {
@@ -211,13 +244,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (ok) {
                 switches += 1
                 active = win.copy(isCurrent = true)
+                current = active
                 best = win
                 persistBest(win)
-                LogRepository.i("[Scout] background check moved the tunnel to ${win.label} ${win.endpoint}")
+                LogRepository.i("[Scout] background check moved the tunnel to ${win.label} ${win.endpoint} (latency=${win.latencyMs}ms kbps=${win.kbps})")
             } else {
                 LogRepository.w("[Scout] background switch to ${win.endpoint} failed -> keeping the current link")
             }
-            publish(ScoutState(phase = ScoutPhase.KEEPING, progress = 1f, tested = tested, total = total, candidates = results, current = current, best = best, activeLink = active, nextCheckInSeconds = intervalSec, switches = switches, lastDurationMs = duration))
+            publish(state(ScoutPhase.KEEPING, intervalSec))
         }
     }
 
@@ -237,18 +271,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             transport = transport,
             latencyMs = r.latencyMs,
             kbps = r.kbps,
-            score = if (r.ok) LinkProbe.score(r.latencyMs, r.kbps) else 0f,
+            score = if (r.ok) LinkProbe.score(r.latencyMs, r.kbps, r.failures) else 0f,
             ok = r.ok,
             isCurrent = true,
         )
     }
 
     /** Starts a throw-away core on [port] pinned to the candidate's edge, measures it, stops it. */
-    private suspend fun probeCandidate(base: AetherConfig, cand: ScoutCandidate, port: Int, bytes: Int): ScoutCandidate {
+    private suspend fun probeCandidate(base: AetherConfig, cand: ScoutCandidate, port: Int, bytes: Int, timeoutMs: Long = PROBE_TIMEOUT_MS): ScoutCandidate {
         val probe = AetherProcessRunner(context)
         try {
             val cfg = probeConfig(base, cand)
-            val outcome = withTimeoutOrNull(PROBE_TIMEOUT_MS) {
+            val outcome = withTimeoutOrNull(timeoutMs) {
                 probe.start(cfg, "127.0.0.1:$port", onCodeRequired = {}, inputProvider = { "" })
                 val waitUntil = System.currentTimeMillis() + PORT_WAIT_MS
                 var ready = false
@@ -267,7 +301,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
             val r = outcome ?: return cand.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f)
             if (!r.ok) return cand.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f)
-            return cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps))
+            return cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures))
         } finally {
             runCatching { probe.release() }
         }
@@ -306,31 +340,36 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     // ------------------------------------------------------------------ candidates
 
-    private fun buildCandidates(base: AetherConfig): List<ScoutCandidate> {
+    /**
+     * WireGuard gets the biggest share (it carries the flagship profile): eight edges spread
+     * over the WARP port range, plus MASQUE on 443 as alternatives. The remembered best link,
+     * when fresh, is measured first.
+     */
+    private fun buildCandidates(base: AetherConfig, seed: ScoutCandidate?): List<ScoutCandidate> {
         val ips = EDGE_IPS.shuffled(Random(System.nanoTime()))
         val groups: List<List<Slot>> = when (base.protocol) {
             AetherProtocol.WG -> listOf(
-                slots("wg", "udp", 2408, "WireGuard", 6),
-                slots("masque", "h2", 443, "MASQUE H2", 3),
-                slots("masque", "h3", 443, "MASQUE H3", 3),
+                wgSlots(8),
+                slots("masque", "h2", 443, "MASQUE H2", 2),
+                slots("masque", "h3", 443, "MASQUE H3", 2),
             )
             AetherProtocol.GOOL -> listOf(
                 slots("masque", "h2", 443, "MASQUE H2", 4),
                 slots("masque", "h3", 443, "MASQUE H3", 3),
-                slots("wg", "udp", 2408, "WireGuard", 5),
+                wgSlots(5),
             )
             AetherProtocol.MASQUE -> if (base.h2Mode) listOf(
                 slots("masque", "h2", 443, "MASQUE H2", 4),
-                slots("masque", "h3", 443, "MASQUE H3", 3),
-                slots("wg", "udp", 2408, "WireGuard", 5),
+                slots("masque", "h3", 443, "MASQUE H3", 2),
+                wgSlots(6),
             ) else listOf(
                 slots("masque", "h3", 443, "MASQUE H3", 4),
-                slots("masque", "h2", 443, "MASQUE H2", 3),
-                slots("wg", "udp", 2408, "WireGuard", 5),
+                slots("masque", "h2", 443, "MASQUE H2", 2),
+                wgSlots(6),
             )
             else -> emptyList()
         }
-        return interleave(groups).take(MAX_CANDIDATES).mapIndexed { i, slot ->
+        val fresh = interleave(groups).take(MAX_CANDIDATES).mapIndexed { i, slot ->
             ScoutCandidate(
                 label = slot.label,
                 endpoint = "${ips[i % ips.size]}:${slot.port}",
@@ -338,7 +377,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 transport = slot.transport,
             )
         }
+        val s = seed ?: return fresh
+        if (!s.endpoint.contains(":")) return fresh
+        return listOf(s.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f, isCurrent = false)) +
+            fresh.filter { it.endpoint != s.endpoint }.take(MAX_CANDIDATES - 1)
     }
+
+    /** WireGuard edges over the ports WARP answers on; 2408 first because it is the most widely open. */
+    private fun wgSlots(n: Int): List<Slot> = List(n) { i -> Slot("wg", "udp", WG_PORTS[i % WG_PORTS.size], "WireGuard") }
 
     private fun slots(protocol: String, transport: String, port: Int, label: String, n: Int): List<Slot> =
         List(n) { Slot(protocol, transport, port, label) }
@@ -391,9 +437,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     }
 
     private fun persistBest(c: ScoutCandidate) {
-        runCatching {
-            getSettings(PlatformContext(context)).putString(KEY_BEST, "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|${System.currentTimeMillis()}")
-        }
+        rememberBest(context, c)
     }
 
     data class SavedBest(val protocol: String, val endpoint: String, val transport: String, val label: String)
@@ -401,15 +445,20 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     companion object {
         const val KEY_BEST = "scout_last_best"
         const val BEST_TTL_MS: Long = 12 * 60 * 60 * 1000L
-        const val DEEP_BUDGET_MS: Long = 55_000L
+        /** Wall-clock budget of the search that runs before every connect. */
+        const val PRE_BUDGET_MS: Long = 60_000L
         const val PROBE_TIMEOUT_MS: Long = 16_000L
+        const val MIN_PROBE_TIMEOUT_MS: Long = 6_000L
         const val PORT_WAIT_MS: Long = 8_000L
         const val MAX_CANDIDATES = 12
         const val PARALLEL = 3
         const val RECHECK_TOP = 3
         const val SWITCH_MARGIN = 1.15f
 
-        /** The best link of the last 12 hours, if any — the next session starts on it directly. */
+        /** Ports the WARP edges answer WireGuard on (the core's own scan list, most-open first). */
+        private val WG_PORTS = listOf(2408, 1701, 4500, 880, 908, 854, 500, 955)
+
+        /** The best link of the last 12 hours, if any — seeded into the next search first. */
         fun loadSavedBest(context: Context): SavedBest? {
             val raw = try {
                 getSettings(PlatformContext(context)).getString(KEY_BEST, "")
@@ -425,18 +474,32 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             return SavedBest(parts[0].trim().lowercase(), endpoint, parts[2].trim(), parts[3].trim())
         }
 
+        fun rememberBest(context: Context, c: ScoutCandidate) {
+            runCatching {
+                getSettings(PlatformContext(context)).putString(KEY_BEST, "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|${System.currentTimeMillis()}")
+            }
+        }
+
         /** Clears the remembered link (an empty record reads as "none"). */
         fun forgetSavedBest(context: Context) {
             runCatching { getSettings(PlatformContext(context)).putString(KEY_BEST, "") }
         }
 
+        /** Turns a remembered link back into a candidate the search can measure first. */
+        fun savedAsCandidate(saved: SavedBest): ScoutCandidate? {
+            if (!saved.endpoint.contains(":")) return null
+            return ScoutCandidate(label = saved.label.ifEmpty { saved.protocol.uppercase() }, endpoint = saved.endpoint, protocol = saved.protocol, transport = saved.transport)
+        }
+
         /**
-         * Cloudflare WARP edge addresses the cores answer on (MASQUE on 443, WireGuard on 2408).
-         * Spread over the documented ranges so a batch of three never probes the same /24 twice.
+         * Cloudflare WARP edge addresses the cores answer on (MASQUE on 443, WireGuard on the
+         * WARP ports). Spread over the documented ranges so a batch of three never probes the
+         * same /24 twice.
          */
         private val EDGE_IPS = listOf(
             "162.159.192.1", "188.114.96.1", "162.159.193.1", "188.114.97.1", "162.159.195.1", "188.114.98.1",
             "162.159.192.5", "188.114.99.1", "162.159.193.5", "162.159.204.1", "162.159.195.5", "188.114.96.5",
+            "188.114.97.250", "162.159.204.5", "188.114.98.5", "188.114.99.5",
         )
     }
 }

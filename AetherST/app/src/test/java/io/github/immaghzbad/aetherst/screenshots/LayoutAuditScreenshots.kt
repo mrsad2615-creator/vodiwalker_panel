@@ -238,7 +238,7 @@ class LayoutAuditScreenshots {
             sessionTraffic = traffic,
             ipInfo = ip,
             pingState = ping,
-            appVersion = "1.7.1",
+            appVersion = "1.9.0",
             onToggleVpn = {},
             onUpdateProtocol = {},
             bottomContentPadding = 90.dp,
@@ -351,13 +351,13 @@ class LayoutAuditScreenshots {
                 ScoutCandidate(label = "MASQUE H2", endpoint = "188.114.96.1:443", protocol = "masque", transport = "h2", latencyMs = 74, kbps = 3120, score = 0.47f, ok = true),
                 ScoutCandidate(label = "WireGuard", endpoint = "188.114.97.1:2408", protocol = "wg", transport = "udp", latencyMs = -1, kbps = -1, score = 0f, ok = false),
             ),
-            current = ScoutCandidate(label = "WireGuard", endpoint = "—", protocol = "wg", transport = "udp", latencyMs = 210, kbps = 1840, score = 0.33f, ok = true, isCurrent = true),
+            current = null,
         )
-        Bridge.connectDurationMs.value = 820L
-        Bridge.connectInstant.value = true
+        Bridge.connectDurationMs.value = null
+        Bridge.connectInstant.value = false
         try {
             frame("audit_dashboard_fa_scout_searching", rtl = true, fa = true, fontScale = 1f) {
-                Dashboard(fa = true, status = ConnectionStatus.RUNNING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
+                Dashboard(fa = true, status = ConnectionStatus.STARTING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
             }
         } finally {
             Bridge.scoutState.value = null

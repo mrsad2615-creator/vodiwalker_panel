@@ -14,6 +14,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
 
     // Declared before _config: loadConfig() sets it while _config is being initialised.
     private var flagshipMigrationPending = false
+    private var pureLinkMigrationPending = false
 
     private val _config = MutableStateFlow(loadConfig())
     val config: StateFlow<AetherConfig> = _config.asStateFlow()
@@ -41,6 +42,19 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             LogRepository.i("Upgrading configuration profile to flagship (ultimate)")
             applyPreset("ultimate")
         }
+        if (pureLinkMigrationPending) {
+            pureLinkMigrationPending = false
+            val cfg = _config.value
+            if (cfg.psiphonEnabled || cfg.psiphonOnly || !cfg.lastResortFallback) {
+                LogRepository.i("Upgrading to the pure link: direct ${cfg.protocol} first, Psiphon becomes the automatic last-resort fallback")
+                val upgraded = enforceWireGuardConstraints(cfg.copy(psiphonEnabled = false, psiphonOnly = false, lastResortFallback = true))
+                saveToSettings("", upgraded)
+                saveToSettings("manual_", upgraded)
+                _config.value = upgraded
+            } else {
+                LogRepository.i("Pure-link profile already in place (direct ${cfg.protocol}, Psiphon as last-resort fallback)")
+            }
+        }
     }
 
     private fun loadCachedEgressRegions(): List<String> {
@@ -64,6 +78,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
     private fun loadConfig(): AetherConfig {
         migrateCoreLoggingDefault()
         migrateFlagshipPreset()
+        migratePureLink()
         return readFromSettings("")
     }
 
@@ -73,6 +88,13 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putBoolean("flagship_preset_v1", true)
         val stored = settings.getString("preset_id", "")
         if (stored.isEmpty() || stored == "turbo" || stored == "custom") flagshipMigrationPending = true
+    }
+
+    /** One-time move to the pure link: no Psiphon chain in front of WireGuard/MASQUE, Psiphon only as the automatic last resort. */
+    private fun migratePureLink() {
+        if (settings.getBoolean("pure_link_v6", false)) return
+        settings.putBoolean("pure_link_v6", true)
+        pureLinkMigrationPending = true
     }
 
     private fun migrateCoreLoggingDefault() {
@@ -226,6 +248,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             instantConnect = settings.getBoolean("${prefix}instant_connect", true),
             bestConnectionEnabled = settings.getBoolean("${prefix}best_connection_enabled", false),
             bestConnectionIntervalMin = (settings.getString("${prefix}best_connection_interval_min", "5").toIntOrNull() ?: 5).coerceIn(3, 30),
+            lastResortFallback = settings.getBoolean("${prefix}last_resort_fallback", true),
             tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
             blockedPackages = settings.getStringSet("${prefix}blocked_packages", emptySet()),
@@ -471,6 +494,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putBoolean("${prefix}instant_connect", cfg.instantConnect)
         settings.putBoolean("${prefix}best_connection_enabled", cfg.bestConnectionEnabled)
         settings.putString("${prefix}best_connection_interval_min", cfg.bestConnectionIntervalMin.toString())
+        settings.putBoolean("${prefix}last_resort_fallback", cfg.lastResortFallback)
         settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
         settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)
         settings.putStringSet("${prefix}blocked_packages", cfg.blockedPackages)
@@ -526,7 +550,9 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             return
         }
         val targetProtocol = when (presetId) {
-            "ultimate", "turbo", "thorough" -> AetherProtocol.MASQUE
+            // The flagship profile rides on WireGuard: lowest latency and strongest link of the WARP transports.
+            "ultimate" -> AetherProtocol.WG
+            "turbo", "thorough" -> AetherProtocol.MASQUE
             "stealth" -> AetherProtocol.GOOL
             "ironclad" -> AetherProtocol.WG
             else -> return
@@ -538,8 +564,10 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         var updated = when (presetId) {
             "ultimate" -> base.copy(
                 presetId = "ultimate",
-                protocol = AetherProtocol.MASQUE,
-                noise = AetherNoise.GFW,
+                // Flagship = pure WireGuard: no chain in front, no TLS fragmenting, turbo scan that reuses the
+                // last good edge, and Psiphon only as the automatic last resort when the direct link fails.
+                protocol = AetherProtocol.WG,
+                noise = AetherNoise.BALANCED,
                 scanMode = AetherScanMode.TURBO,
                 perfProfile = AetherPerfProfile.HIGH,
                 echEnabled = false,
@@ -554,14 +582,17 @@ class AetherConfigRepository private constructor(private val settings: Settings)
                 smartReconnect = true,
                 reconnectRetryLimit = 30,
                 keepaliveEnabled = true,
-                keepalive = 5,
-                validateSecs = 10,
+                keepalive = 25,
+                validateSecs = 6,
                 reconnectSecs = 2,
                 quicV2Probe = true,
                 cloakEnabled = false,
                 mimEnabled = false,
+                psiphonEnabled = false,
+                psiphonOnly = false,
+                lastResortFallback = true,
                 instantConnect = true,
-                mtu = 1320,
+                mtu = 1330,
                 connectionMode = ConnectionMode.TUNNEL
             )
             "turbo" -> base.copy(

@@ -370,6 +370,8 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
                 Text(strings.BEST_CONN_DATA_NOTE, color = IosSecondaryLabel.copy(alpha = 0.85f), fontSize = 10.5.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
             }
             AppDivider()
+            IosSwitchRow(icon = Icons.Default.Security, iconBg = AppPalette.statusConnected, title = strings.LAST_RESORT_FALLBACK, subtitle = strings.LAST_RESORT_FALLBACK_SUB, checked = config.lastResortFallback, onCheckedChange = { on -> onUpdateConfig(config.copy(lastResortFallback = on)) })
+            AppDivider()
         }
         IosPickerRow(icon = Icons.Default.VpnLock, iconBg = AppPalette.statusConnected,             title = strings.CONNECTION_MODE, value = when (config.connectionMode) { ConnectionMode.TUNNEL -> if (isAndroid) strings.TUN_MODE else strings.TUN_MODE_GLOBAL; ConnectionMode.SYSTEM_PROXY -> strings.SYSTEM_PROXY; else -> strings.PROXY_ONLY }, options = opts, onOptionSelected = { val m = if (isAndroid) { if (it == 0) ConnectionMode.TUNNEL else ConnectionMode.PROXY_ONLY } else if (isDesktop) { when (it) { 0 -> ConnectionMode.TUNNEL; 1 -> ConnectionMode.SYSTEM_PROXY; else -> ConnectionMode.PROXY_ONLY } } else { when (it) { 0 -> ConnectionMode.TUNNEL; 1 -> ConnectionMode.SYSTEM_PROXY; else -> ConnectionMode.PROXY_ONLY } }; onUpdateConfig(config.copy(connectionMode = m)) })
         if (config.connectionMode == ConnectionMode.TUNNEL) {

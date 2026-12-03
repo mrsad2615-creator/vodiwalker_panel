@@ -280,6 +280,8 @@ fun BestConnectionCard(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                 }
+                            } else if (st != null && st.candidates.isNotEmpty()) {
+                                Text(text = strings.BEST_CONN_NONE, color = ScoutSecondary, fontSize = (11 * s).sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             } else {
                                 Text(text = strings.BEST_CONN_IDLE, color = ScoutSecondary, fontSize = (11 * s).sp)
                             }

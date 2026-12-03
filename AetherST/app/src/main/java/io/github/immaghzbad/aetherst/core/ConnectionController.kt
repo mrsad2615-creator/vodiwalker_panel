@@ -243,6 +243,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
             }
             var effectiveConfig = config
+            if (useMux && (config.httpPort.toIntOrNull() ?: -1) == corePort) {
+                effectiveConfig = config.copy(httpPort = (userPort + 3).toString())
+                LogRepository.i("[Controller] HTTP listener moved to port ${effectiveConfig.httpPort} (the core itself listens on $corePort in best-connection mode)")
+            }
             if (CloakController.isSupported(config)) {
                 val cloakStarted = runNativeBounded(30000L, "Cloak.start") { CloakController.start(appContext, config) } == true
                 if (cloakStarted && CloakController.isRunning()) {
@@ -273,16 +277,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 mux = null
             }
             scoutStartOverride = null
-            if (scoutSupported(config) && config.bestConnectionEnabled && !connectAdopted) {
-                ConnectionScout.loadSavedBest(appContext)?.let { saved ->
-                    scoutStartOverride = saved
-                    effectiveConfig = applySavedBest(effectiveConfig, saved)
-                    Bridge.scoutState.value = ScoutState(
-                        phase = ScoutPhase.IDLE,
-                        activeLink = ScoutCandidate(label = saved.label, endpoint = saved.endpoint, protocol = saved.protocol, transport = saved.transport, ok = true, isCurrent = true),
-                    )
-                    LogRepository.i("[Scout] starting on the last best link: ${saved.label} ${saved.endpoint}")
-                }
+            Bridge.lastResortActive.value = false
+            // Best-connection mode: the scout searches BEFORE the core comes up, so the tunnel is raised on
+            // the strongest measured link. A remembered best link is only seeded into that search.
+            val useScout = scoutSupported(config) && config.bestConnectionEnabled
+            if (useScout) {
+                stopScout()
+                scout = newScout()
             }
             scoutSessionConfig = effectiveConfig
             val bindAddress = "$bindHost:$activeCorePort"
@@ -596,6 +597,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             LogRepository.i("[Controller] Psiphon FALLBACK mode -> trying direct first")
                             directSuccess = startAetherInternal(effectiveConfig, bindAddress, attemptId)
                         } catch (e: Exception) {
+                            if (e is CancellationException) throw e
                             LogRepository.w("[Controller] Direct aether failed: ${e.localizedMessage}")
                             runCatching { cleanup(attemptId) }
                             delay(500.milliseconds)
@@ -690,6 +692,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 LogRepository.i("[Controller] Psiphon AUTO WireGuard family -> direct first for Psiphon over ${effectiveConfig.protocol}")
                                 directSuccess = startAetherInternal(effectiveConfig, bindAddress, attemptId)
                             } catch (e: Exception) {
+                                if (e is CancellationException) throw e
                                 LogRepository.w("[Controller] Direct aether failed: ${e.localizedMessage}")
                                 runCatching { cleanup(attemptId) }
                                 delay(500.milliseconds)
@@ -778,6 +781,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             LogRepository.i("[Controller] Psiphon AUTO mode -> trying direct first")
                             directSuccess = startAetherInternal(effectiveConfig, bindAddress, attemptId)
                         } catch (e: Exception) {
+                            if (e is CancellationException) throw e
                             LogRepository.w("[Controller] Direct aether failed: ${e.localizedMessage}")
                             runCatching { cleanup(attemptId) }
                             delay(500.milliseconds)
@@ -873,12 +877,32 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 ActiveProxyProvider.psiphonProxyUrl = null
                 ActiveProxyProvider.torProxyUrl = null
                 var ok = false
+                var search: ConnectionScout.SearchResult? = null
                 try {
+                    val liveScout = if (useScout) scout else null
+                    if (liveScout != null) {
+                        val seed = ConnectionScout.loadSavedBest(appContext)?.let { ConnectionScout.savedAsCandidate(it) }
+                        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+                        LogRepository.i("[Scout] best-connection mode: searching for the strongest link before connecting (up to ${ConnectionScout.PRE_BUDGET_MS / 1000}s, ${if (seed != null) "last best link first" else "no remembered link"})")
+                        val result = liveScout.searchBeforeConnect(effectiveConfig, seed)
+                        if (activeAttemptId.get() != attemptId) return
+                        search = result
+                        val winner = result.winner
+                        if (winner != null) {
+                            val chosen = ConnectionScout.SavedBest(winner.protocol, winner.endpoint, winner.transport, winner.label)
+                            scoutStartOverride = chosen
+                            effectiveConfig = applySavedBest(effectiveConfig, chosen)
+                            scoutSessionConfig = effectiveConfig
+                            LogRepository.i("[Controller] connecting on the strongest measured link: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps})")
+                        } else {
+                            LogRepository.i("[Scout] no link answered the search -> normal connect")
+                        }
+                    }
                     ok = startAetherInternal(effectiveConfig, bindAddress, attemptId)
                 } catch (e: Exception) {
                     if (e is CancellationException) throw e
                     if (scoutStartOverride == null) throw e
-                    LogRepository.w("[Scout] saved best link did not come up (${e.localizedMessage}) -> normal connect")
+                    LogRepository.w("[Scout] chosen link did not come up (${e.localizedMessage}) -> normal connect")
                     ok = false
                 }
                 if (!ok && scoutStartOverride != null && activeAttemptId.get() == attemptId) {
@@ -891,9 +915,33 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     ok = startAetherInternal(config, bindAddress, attemptId)
                 }
                 if (!ok) {
+                    // Last resort: the direct WireGuard/MASQUE link is unavailable on this network right now.
+                    // Psiphon comes up on its own so the user is not left offline; the dashboard says so.
+                    val psiphonLibraryPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccessful
+                    if (config.lastResortFallback && psiphonLibraryPresent && activeAttemptId.get() == attemptId) {
+                        LogRepository.w("[Controller] Direct ${config.protocol} link failed -> last-resort fallback: Psiphon")
+                        stopScout()
+                        psiphonChaining = true
+                        runCatching { runner.stop() }
+                        waitForPortFree(bindHost, corePort, 1500)
+                        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+                        // The session config stays pure; only this attempt rides on Psiphon.
+                        startPsiphonOnly(config.copy(psiphonEnabled = true, psiphonOnly = true, chainProvider = ChainProvider.PSIPHON), attemptId)
+                        Bridge.lastResortActive.value = true
+                        LogRepository.i("[Controller] Last-resort fallback active: Psiphon-only tunnel (direct ${config.protocol} unavailable right now)")
+                        return
+                    }
                     throw IllegalStateException("Core failed direct")
                 }
-                if (scoutSupported(config) && config.bestConnectionEnabled) startScout(config)
+                if (useScout) {
+                    val liveScout = scout
+                    if (liveScout != null) {
+                        val winner = search?.winner
+                        if (winner != null) ConnectionScout.rememberBest(appContext, winner)
+                        LogRepository.i("[Scout] best-connection mode: watching the link (re-check every ${config.bestConnectionIntervalMin} min)")
+                        liveScout.startWatching(config, search ?: ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
+                    }
+                }
             }
         } catch (e: Exception) {
             val st = _status.value
@@ -1418,6 +1466,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val config = repo.config.value.effectiveZeroTrustConfig()
             val skip = when {
                 !config.instantConnect -> "disabled in settings"
+                config.bestConnectionEnabled && scoutSupported(config) -> "best-connection search runs on connect"
                 preWarmConfig?.coreSignature() == config.coreSignature() -> null
                 config.protocol == AetherProtocol.ZERO_TRUST -> "zero trust"
                 config.psiphonEnabled || config.torEnabled -> "chain provider active"
@@ -1509,26 +1558,29 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private fun onConfigChangedWhileRunning(newCfg: AetherConfig) {
         if (_status.value != ConnectionStatus.RUNNING) return
         val live = scout
-        if (newCfg.bestConnectionEnabled && live == null && scoutSupported(newCfg)) {
-            startScout(newCfg.effectiveZeroTrustConfig())
+        if (newCfg.bestConnectionEnabled && live == null && scoutSupported(newCfg) && ActiveProxyProvider.psiphonProxyUrl == null) {
+            // Turned on mid-session: the pre-connect search is over, the background watch takes over from here.
+            val cfg = newCfg.effectiveZeroTrustConfig()
+            scoutSessionConfig = cfg
+            val s = newScout()
+            scout = s
+            s.startWatching(cfg, ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
+            LogRepository.i("[Scout] best-connection mode turned on while connected -> watching the link (re-check every ${cfg.bestConnectionIntervalMin} min)")
         } else if (!newCfg.bestConnectionEnabled && live != null) {
             LogRepository.i("[Scout] best-connection mode turned off -> stopping the scout")
             stopScout()
         }
     }
 
-    private fun startScout(cfg: AetherConfig) {
-        if (scout != null) return
-        if (scoutSessionConfig == null) scoutSessionConfig = cfg
-        val s = ConnectionScout(appContext, object : ConnectionScout.Host {
-            override fun userPort(): Int = cfg.socksPort.toIntOrNull() ?: 1819
-            override fun sessionConfig(): AetherConfig = scoutSessionConfig ?: cfg
+    /** The scout for this session; the watch pass is started once the tunnel is up. */
+    private fun newScout(): ConnectionScout {
+        val fallbackCfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
+        return ConnectionScout(appContext, object : ConnectionScout.Host {
+            override fun userPort(): Int = scoutSessionConfig?.socksPort?.toIntOrNull() ?: fallbackCfg.socksPort.toIntOrNull() ?: 1819
+            override fun sessionConfig(): AetherConfig = scoutSessionConfig ?: fallbackCfg
             override suspend fun switchTo(candidate: ScoutCandidate): Boolean = scoutSwitchTo(candidate)
-            override fun sessionLive(): Boolean = _status.value == ConnectionStatus.RUNNING
+            override fun sessionLive(): Boolean = _status.value != ConnectionStatus.STOPPED && _status.value != ConnectionStatus.STOPPING && _status.value != ConnectionStatus.ERROR
         })
-        scout = s
-        s.start(cfg)
-        LogRepository.i("[Scout] best-connection mode started (re-check every ${cfg.bestConnectionIntervalMin} min)")
     }
 
     private fun stopScout() {
@@ -1675,6 +1727,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             activeAttemptId.set(0)
         }
         stopScout()
+        Bridge.lastResortActive.value = false
         coreSwitching = false
         retiredRunner?.let { r -> runCatching { r.release() } }
         retiredRunner = null

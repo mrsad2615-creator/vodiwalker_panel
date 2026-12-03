@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -303,11 +304,13 @@ fun LayerChip(
 ) {
     Row(
         modifier = modifier
+            .heightIn(min = (40 * scaleFactor).dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (active) Design.accentDeep else Design.surface)
             .border(1.dp, if (active) Design.accent else Design.border, RoundedCornerShape(12.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = (10 * scaleFactor).dp),
+        horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(

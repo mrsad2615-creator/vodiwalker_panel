@@ -55,10 +55,7 @@ fun UpdateScreen(
             Box(
                 modifier = Modifier
                     .size((80 * scaleFactor).dp)
-                    .background(
-                        Brush.linearGradient(listOf(IosActiveBlue, AppPalette.accentVariant)),
-                        RoundedCornerShape((20 * scaleFactor).dp)
-                    ),
+                    .background(IosActiveBlue, RoundedCornerShape((20 * scaleFactor).dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

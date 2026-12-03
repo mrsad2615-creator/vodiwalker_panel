@@ -22,28 +22,29 @@ val ScanningAmber = Color(0xFFFFB74D)
 val ErrorRed = Color(0xFFF2B8B5)
 
 object AppPalette {
-    val accent = Color(0xFF007AFF)
-    val accentVariant = Color(0xFF5856D6)
-    val accentVariantAlt = Color(0xFFAF52DE)
+    // Matte graphite palette — muted steel-blue accent, slate indigo, dusty plum.
+    val accent = Color(0xFF4A8CF7)
+    val accentVariant = Color(0xFF3F5A8A)
+    val accentVariantAlt = Color(0xFF5A5F7A)
     val onAccent = Color(0xFFFFFFFF)
 
-    val statusConnected = Color(0xFF34C759)
-    val statusScanning = Color(0xFFFF9500)
-    val statusError = Color(0xFFFF3B30)
-    val debugCyan = Color(0xFF64D2FF)
+    val statusConnected = Color(0xFF3CCF7A)
+    val statusScanning = Color(0xFFF2B544)
+    val statusError = Color(0xFFE5484D)
+    val debugCyan = Color(0xFF5FB3C9)
 
-    val surfaceRaised = Color(0xFF1C1C1E)
-    val surfaceSunken = Color(0xFF0A0A0D)
-    val groupBg = Color(0xFF2C2C2E)
-    val divider = Color(0xFF2C2C2E)
-    val inactiveTrack = Color(0xFF3A3A3C)
+    val surfaceRaised = Color(0xFF1F232B)
+    val surfaceSunken = Color(0xFF07080A)
+    val groupBg = Color(0xFF171A20)
+    val divider = Color(0xFF262A33)
+    val inactiveTrack = Color(0xFF2A2E37)
 
-    val textPrimary = Color(0xFFECECF1)
-    val textSecondary = Color(0xFF8E8E93)
+    val textPrimary = Color(0xFFF3F4F6)
+    val textSecondary = Color(0xFF9A9CA6)
 
-    val navBackground = Color(0xFF1C1C1E)
-    val navActive = Color(0xFF007AFF)
-    val navInactive = Color(0xFF8E8E93)
+    val navBackground = Color(0xFF121418)
+    val navActive = Color(0xFF4A8CF7)
+    val navInactive = Color(0xFF7D8089)
 }
 
 @Immutable

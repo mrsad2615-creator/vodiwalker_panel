@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -768,7 +769,7 @@ private fun AutoDetectFinalResult(
                 modifier = Modifier
                     .size((56 * scaleFactor).dp)
                     .clip(CircleShape)
-                    .background(Brush.radialGradient(listOf(IosActiveGreen.copy(alpha = 0.3f), IosActiveGreen.copy(alpha = 0.05f)))),
+                    .background(IosActiveGreen.copy(alpha = 0.14f)).border(1.dp, IosActiveGreen.copy(alpha = 0.35f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Default.AutoAwesome, null, tint = IosActiveGreen, modifier = Modifier.size((28 * scaleFactor).dp))

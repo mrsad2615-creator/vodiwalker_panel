@@ -24,6 +24,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -1763,9 +1764,10 @@ fun WindowsSwipeSwitch(
                 .padding(horizontal = horizontalPadding)
                 .offset { androidx.compose.ui.unit.IntOffset((offsetX.value + hintOffset).toInt(), 0) }
                 .size(thumbSize)
-                .shadow(10.dp, CircleShape, clip = false, spotColor = trackColor.copy(alpha = 0.6f))
+                .shadow(8.dp, CircleShape, clip = false, spotColor = Color.Black.copy(alpha = 0.5f))
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(Color(0xFFE6E8EC))
+                .border(1.dp, Color.Black.copy(alpha = 0.25f), CircleShape)
                 .pointerInput(canSwipe, maxDrag) {
                         if (!canSwipe) return@pointerInput
                         detectHorizontalDragGestures(
@@ -1839,7 +1841,7 @@ fun WindowsSwipeSwitch(
                     Icon(
                         imageVector = if (isConnected || isWorking) Icons.AutoMirrored.Filled.ArrowBack else Icons.AutoMirrored.Filled.ArrowForward,
                         contentDescription = null,
-                        tint = if (isConnected) Design.greenDeep else if (isError) Design.red else IosActiveBlue,
+                        tint = if (isConnected) Design.accentDeep else if (isError) Design.red else Design.accentDeep,
                         modifier = Modifier.size(24.dp)
                     )
                 }
@@ -2271,3 +2273,4 @@ private fun ExtraLayerChips(
         }
     }
 }
+

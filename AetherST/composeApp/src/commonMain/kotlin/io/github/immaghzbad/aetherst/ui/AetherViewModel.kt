@@ -241,7 +241,27 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                 oldConfig.halfCloseSecs != effectiveNewConfig.halfCloseSecs ||
                 oldConfig.tcpKeepaliveSecs != effectiveNewConfig.tcpKeepaliveSecs ||
                 oldConfig.tcpConnectSecs != effectiveNewConfig.tcpConnectSecs ||
-                oldConfig.maxClients != effectiveNewConfig.maxClients
+                oldConfig.maxClients != effectiveNewConfig.maxClients ||
+                // Tunnel-shaping layers: changing these mid-session must rebuild the core config.
+                oldConfig.echEnabled != effectiveNewConfig.echEnabled ||
+                oldConfig.cloakEnabled != effectiveNewConfig.cloakEnabled ||
+                oldConfig.cloakFragment != effectiveNewConfig.cloakFragment ||
+                oldConfig.cloakAdaptive != effectiveNewConfig.cloakAdaptive ||
+                oldConfig.cloakSniList != effectiveNewConfig.cloakSniList ||
+                oldConfig.cloakTtlList != effectiveNewConfig.cloakTtlList ||
+                oldConfig.cloakJitterMin != effectiveNewConfig.cloakJitterMin ||
+                oldConfig.cloakJitterMax != effectiveNewConfig.cloakJitterMax ||
+                oldConfig.cloakFallbackPorts != effectiveNewConfig.cloakFallbackPorts ||
+                oldConfig.noise != effectiveNewConfig.noise ||
+                oldConfig.fragmentSize != effectiveNewConfig.fragmentSize ||
+                oldConfig.h2Mode != effectiveNewConfig.h2Mode ||
+                oldConfig.smartReconnect != effectiveNewConfig.smartReconnect ||
+                oldConfig.reconnectRetryLimit != effectiveNewConfig.reconnectRetryLimit ||
+                oldConfig.quickReconnect != effectiveNewConfig.quickReconnect ||
+                oldConfig.keepaliveEnabled != effectiveNewConfig.keepaliveEnabled ||
+                oldConfig.keepalive != effectiveNewConfig.keepalive ||
+                oldConfig.validateSecs != effectiveNewConfig.validateSecs ||
+                oldConfig.reconnectSecs != effectiveNewConfig.reconnectSecs
         if (needsRestart) {
             restartConnection()
         }

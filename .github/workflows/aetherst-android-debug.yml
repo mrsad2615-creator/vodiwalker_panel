@@ -27,11 +27,11 @@ on:
         type: string
         default: ""
       drive_url_img1:
-        description: "Optional Drive session URL for preview image 1 (dashboard idle JPG)"
+        description: "Optional Drive session URL for preview image 1 (settings connection page JPG)"
         type: string
         default: ""
       drive_url_img2:
-        description: "Optional Drive session URL for preview image 2 (dashboard connected JPG)"
+        description: "Optional Drive session URL for preview image 2 (dashboard connected JPG, with active layers)"
         type: string
         default: ""
       drive_url_zip:
@@ -287,7 +287,7 @@ jobs:
           D=app/build/roborazzi-screens
           [ -s "$D/audit.txt" ] && echo "audit: $(wc -c < "$D/audit.txt") bytes, $(grep -c '^=== ' "$D/audit.txt") frames, $(grep -c 'OVERLAP:' "$D/audit.txt") overlaps, $(grep -c 'RENDER FAILED' "$D/audit.txt") failed renders"
           upload "$D/audit.txt" "$URL_SHOTS" "text/plain"
-          upload "$D/preview_audit_dashboard_fa_idle.jpg" "$URL_IMG1" "image/jpeg"
+          upload "$D/preview_audit_settings_fa_connection.jpg" "$URL_IMG1" "image/jpeg"
           upload "$D/preview_audit_dashboard_fa_connected.jpg" "$URL_IMG2" "image/jpeg"
           # Everything in one bundle: full-res PNGs (1080×2280), 720px previews, audit.
           if [ -n "$URL_ZIP" ]; then

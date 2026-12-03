@@ -294,8 +294,8 @@ jobs:
             rm -f app/build/AetherST-preview.zip
             files=()
             for f in "$D"/*.png "$D"/preview_*.jpg "$D"/audit.txt; do [ -e "$f" ] && files+=("$f"); done
-            if [ "\${#files[@]}" -gt 0 ]; then
-              zip -qj app/build/AetherST-preview.zip "\${files[@]}"
+            if [ "${#files[@]}" -gt 0 ]; then
+              zip -qj app/build/AetherST-preview.zip "${files[@]}"
               upload app/build/AetherST-preview.zip "$URL_ZIP" "application/zip"
               unzip -l app/build/AetherST-preview.zip | tail -n 1
             else

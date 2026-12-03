@@ -121,6 +121,8 @@ import io.github.immaghzbad.aetherst.shared.ui.components.AppDivider
 import io.github.immaghzbad.aetherst.shared.ui.components.IosActionRow
 import io.github.immaghzbad.aetherst.shared.ui.components.IosConfirmationDialog
 import io.github.immaghzbad.aetherst.shared.ui.components.IosGroupCard
+import io.github.immaghzbad.aetherst.shared.ui.theme.Design
+import io.github.immaghzbad.aetherst.shared.ui.components.IosSegmentedOptions
 import io.github.immaghzbad.aetherst.shared.ui.components.IosIconBadge
 import io.github.immaghzbad.aetherst.shared.ui.components.IosInputField
 import io.github.immaghzbad.aetherst.shared.ui.components.IosInputFieldRow
@@ -366,26 +368,33 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
 @Composable private fun InterfacePage(config: AetherConfig, onUpdateConfig: (AetherConfig) -> Unit) {
     val strings = LocalAppStrings.current
     IosGroupCard {
-        IosPickerRow(
-            icon = Icons.Default.TouchApp,
-            iconBg = IosActiveBlue,
-            title = strings.INTERFACE_CONNECT_BUTTON,
-            value = if (config.connectButtonStyle == "capsule") strings.CONNECT_BUTTON_CAPSULE else strings.CONNECT_BUTTON_SWIPE,
-            options = listOf(strings.CONNECT_BUTTON_SWIPE, strings.CONNECT_BUTTON_CAPSULE),
-            onOptionSelected = { idx -> onUpdateConfig(config.copy(connectButtonStyle = if (idx == 0) "swipe" else "capsule")) }
-        )
-        AppDivider()
-        val langOptions = listOf(strings.LANGUAGE_AUTO, strings.LANGUAGE_ENGLISH, strings.LANGUAGE_PERSIAN)
-        val langCodes = listOf("auto", "en", "fa")
-        val currentLangIdx = langCodes.indexOf(config.appLanguage).coerceAtLeast(0)
-        IosPickerRow(
-            icon = Icons.Default.Language,
-            iconBg = AppPalette.accentVariant,
-            title = strings.APP_LANGUAGE,
-            value = langOptions[currentLangIdx],
-            options = langOptions,
-            onOptionSelected = { idx -> onUpdateConfig(config.copy(appLanguage = langCodes[idx])) }
-        )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                IosIconBadge(icon = Icons.Default.TouchApp, iconBg = Design.accent)
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(strings.INTERFACE_CONNECT_BUTTON, fontWeight = FontWeight.Medium, color = Color.White, fontSize = 15.sp)
+            }
+            // Inline segmented control (no popup): the choice is applied instantly.
+            val styleOptions = listOf(strings.CONNECT_BUTTON_SWIPE, strings.CONNECT_BUTTON_CAPSULE)
+            IosSegmentedOptions(
+                options = styleOptions,
+                selectedIndex = if (config.connectButtonStyle == "capsule") 1 else 0,
+                onSelect = { idx -> onUpdateConfig(config.copy(connectButtonStyle = if (idx == 0) "swipe" else "capsule")) },
+            )
+            AppDivider()
+            Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                IosIconBadge(icon = Icons.Default.Language, iconBg = Design.accent)
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(strings.APP_LANGUAGE, fontWeight = FontWeight.Medium, color = Color.White, fontSize = 15.sp)
+            }
+            val langOptions = listOf(strings.LANGUAGE_AUTO, strings.LANGUAGE_ENGLISH, strings.LANGUAGE_PERSIAN)
+            val langCodes = listOf("auto", "en", "fa")
+            IosSegmentedOptions(
+                options = langOptions,
+                selectedIndex = langCodes.indexOf(config.appLanguage).coerceAtLeast(0),
+                onSelect = { idx -> onUpdateConfig(config.copy(appLanguage = langCodes[idx])) },
+            )
+        }
     }
 }
 

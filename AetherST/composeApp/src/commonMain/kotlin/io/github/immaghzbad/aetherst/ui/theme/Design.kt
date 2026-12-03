@@ -5,50 +5,62 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Flagship design tokens for AetherST.
+ * Flagship design tokens for AetherST — "matte graphite".
  *
- * These extend [AppPalette] with the richer, gradient-driven palette used by the
- * "dark glass" visual language: deep navy bases, translucent glass surfaces,
- * state-coloured gradients and a consistent corner-radius scale.
+ * A calm, masculine dark palette: opaque graphite surfaces, hairline borders,
+ * one steel-blue accent, muted state colours. No translucency, no neon, no
+ * gradients on chrome — the few gradients left are state fills (connect track),
+ * everything else is flat.
  *
  * Everything here is a plain constant so it is safe to reference from both
  * composable and non-composable code (e.g. modifier factories).
  */
 object Design {
-    // ---- Brand / state colours -------------------------------------------------
-    val accent: Color = Color(0xFF0A84FF)
-    val indigo: Color = Color(0xFF5E5CE6)
-    val violet: Color = Color(0xFFBF5AF2)
-    val mint: Color = Color(0xFF00C7BE)
-    val green: Color = Color(0xFF30D158)
-    val greenDeep: Color = Color(0xFF1DA35A)
-    val amber: Color = Color(0xFFFFB340)
-    val orange: Color = Color(0xFFFF7A1A)
-    val red: Color = Color(0xFFFF453A)
-    val crimson: Color = Color(0xFFD7263D)
-    val white: Color = Color(0xFFFFFFFF)
+    // ---- Brand / state colours (muted) ----------------------------------------
+    /** Primary accent — steel blue. Used for selected pills, chips, nav button. */
+    val accent: Color = Color(0xFF4A8CF7)
+    /** Darker accent for filled/selected surfaces where text sits on top. */
+    val accentDeep: Color = Color(0xFF2F6FDB)
+    val green: Color = Color(0xFF3CCF7A)
+    val greenDeep: Color = Color(0xFF2FA866)
+    val amber: Color = Color(0xFFF2B544)
+    val orange: Color = Color(0xFFE8863A)
+    val red: Color = Color(0xFFE5484D)
+    val crimson: Color = Color(0xFFC2373C)
+    val white: Color = Color(0xFFF3F4F6)
+    val secondaryText: Color = Color(0xFF9A9CA6)
+    /** Neutral slate kept for the ambient background only. */
+    val indigo: Color = Color(0xFF33405A)
+    val violet: Color = Color(0xFF3A4A66)
+    val mint: Color = Color(0xFF2FB77A)
 
-    // ---- Surfaces --------------------------------------------------------------
-    /** Top of the app background gradient (deep navy). */
-    val baseTop: Color = Color(0xFF0B0F1A)
+    // ---- Surfaces (opaque, matte) ---------------------------------------------
+    /** Top of the app background gradient (graphite). */
+    val baseTop: Color = Color(0xFF101216)
     /** Bottom of the app background gradient (near-black). */
-    val baseBottom: Color = Color(0xFF040508)
-    /** Translucent glass surface used by cards (~90% opaque). */
-    val glassFill: Color = Color(0xE61A1D2A)
-    /** Slightly more opaque glass for cards that sit on top of other cards. */
-    val glassFillStrong: Color = Color(0xF21A1D2A)
-    /** Hairline border at the top-left of a glass card (18% white). */
-    val glassBorder: Color = Color(0x2EFFFFFF)
-    /** Hairline border at the bottom-right of a glass card (4% white). */
-    val glassBorderSoft: Color = Color(0x0AFFFFFF)
-    /** Dark inset used for grouped rows inside a glass card. */
-    val inset: Color = Color(0x1AFFFFFF)
-    /** Dark end of the connect-switch track while idle. */
-    val trackIdle: Color = Color(0xFF1C1C22)
+    val baseBottom: Color = Color(0xFF07080A)
+    /** Card surface. */
+    val surface: Color = Color(0xFF171A20)
+    /** Raised / nested surface (cards on cards, segmented controls). */
+    val surfaceHigh: Color = Color(0xFF1F232B)
+    /** Etched well inside a card (insets, pills on the background). */
+    val inset: Color = Color(0xFF13161B)
+    /** Hairline border for cards and chips (10% white). */
+    val border: Color = Color(0x1AFFFFFF)
+    /** Fainter hairline (6% white). */
+    val borderSoft: Color = Color(0x0FFFFFFF)
+    /** Connect-switch track while idle. */
+    val trackIdle: Color = Color(0xFF1B1E25)
 
-    // ---- Gradients -------------------------------------------------------------
-    val brandGradient: List<Color> = listOf(accent, indigo, violet)
-    val accentGradient: List<Color> = listOf(accent, indigo)
+    // ---- Legacy aliases (so existing call sites keep compiling) ---------------
+    val glassFill: Color = surface
+    val glassFillStrong: Color = surfaceHigh
+    val glassBorder: Color = border
+    val glassBorderSoft: Color = borderSoft
+
+    // ---- Gradients (only used for state fills) --------------------------------
+    val brandGradient: List<Color> = listOf(accent, accentDeep)
+    val accentGradient: List<Color> = listOf(accent, accentDeep)
     val connectedGradient: List<Color> = listOf(green, mint)
     val warningGradient: List<Color> = listOf(amber, orange)
     val dangerGradient: List<Color> = listOf(red, crimson)
@@ -56,6 +68,6 @@ object Design {
     // ---- Shape scale -----------------------------------------------------------
     val radiusSm: Dp = 12.dp
     val radiusMd: Dp = 16.dp
-    val radiusLg: Dp = 22.dp
-    val radiusXl: Dp = 28.dp
+    val radiusLg: Dp = 20.dp
+    val radiusXl: Dp = 24.dp
 }

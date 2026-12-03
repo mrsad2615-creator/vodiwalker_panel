@@ -837,4 +837,9 @@ fun getEffectiveStrings(appLanguage: String): AppStrings {
         } catch (_: Exception) { "en" }
     } else appLanguage
     return getAppStrings(lang)
+
+    // Extra tunnel layers (dashboard chips). Interface defaults keep every language compiling;
+    // English/Persian override below.
+    val LAYER_ECH: String get() = "ECH"
+    val LAYER_CLOAK: String get() = "Cloak"
 }

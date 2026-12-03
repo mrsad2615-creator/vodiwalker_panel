@@ -26,6 +26,14 @@ on:
         description: "Optional Google Drive resumable-upload session URL for the layout audit (audit.txt)"
         type: string
         default: ""
+      drive_url_img1:
+        description: "Optional Drive session URL for preview image 1 (dashboard idle JPG)"
+        type: string
+        default: ""
+      drive_url_img2:
+        description: "Optional Drive session URL for preview image 2 (dashboard connected JPG)"
+        type: string
+        default: ""
 
 concurrency:
   group: aetherst-android-${{ github.ref }}
@@ -246,26 +254,36 @@ jobs:
 
       # Plain-text layout audit (text bounds / overlaps / luminance map) → Drive, when a
       # resumable session URL is supplied. Text only, so it is tiny.
-      - name: Upload layout audit to Google Drive
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.drive_url_shots != '' && always() }}
+      # Plain-text layout audit + small JPEG previews → Drive, when session URLs are supplied.
+      - name: Upload layout audit and previews to Google Drive
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.drive_url_shots != '' || inputs.drive_url_img1 != '' || inputs.drive_url_img2 != '') && always() }}
         working-directory: AetherST
         env:
           URL_SHOTS: ${{ inputs.drive_url_shots }}
+          URL_IMG1: ${{ inputs.drive_url_img1 }}
+          URL_IMG2: ${{ inputs.drive_url_img2 }}
         run: |
-          f=app/build/roborazzi-screens/audit.txt
-          if [ ! -s "$f" ]; then echo "::warning title=Layout audit::audit.txt missing or empty"; exit 0; fi
-          echo "audit.txt: $(wc -c < "$f") bytes, $(grep -c '^=== ' "$f") frames, $(grep -c 'OVERLAP:' "$f") overlaps, $(grep -c 'RENDER FAILED' "$f") failed renders"
-          hdr=$(mktemp); body=$(mktemp)
-          curl -sS -D "$hdr" -o "$body" -X PUT \
-            -H "X-Goog-Upload-Offset: 0" \
-            -H "X-Goog-Upload-Command: upload, finalize" \
-            -H "Content-Type: text/plain" \
-            --data-binary @"$f" "$URL_SHOTS"
-          if grep -qi "x-goog-upload-status: final" "$hdr"; then
-            echo "::notice title=Audit uploaded::$(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)"
-          else
-            echo "::warning title=Audit upload failed::$(head -c 300 "$body" | tr '\n' ' ')"
-          fi
+          upload() {
+            local f="$1" u="$2" mime="$3"
+            if [ -z "$u" ]; then echo "no session for $f, skipping"; return 0; fi
+            if [ ! -s "$f" ]; then echo "::warning title=Preview::$f missing or empty"; return 0; fi
+            local hdr; hdr=$(mktemp); local body; body=$(mktemp)
+            curl -sS -D "$hdr" -o "$body" -X PUT \
+              -H "X-Goog-Upload-Offset: 0" \
+              -H "X-Goog-Upload-Command: upload, finalize" \
+              -H "Content-Type: $mime" \
+              --data-binary @"$f" "$u"
+            if grep -qi "x-goog-upload-status: final" "$hdr"; then
+              echo "::notice title=Drive upload ok::$f ($(wc -c < "$f") bytes) -> $(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)"
+            else
+              echo "::warning title=Drive upload failed for $f::$(head -c 300 "$body" | tr '\n' ' ')"
+            fi
+          }
+          D=app/build/roborazzi-screens
+          [ -s "$D/audit.txt" ] && echo "audit: $(wc -c < "$D/audit.txt") bytes, $(grep -c '^=== ' "$D/audit.txt") frames, $(grep -c 'OVERLAP:' "$D/audit.txt") overlaps, $(grep -c 'RENDER FAILED' "$D/audit.txt") failed renders"
+          upload "$D/audit.txt" "$URL_SHOTS" "text/plain"
+          upload "$D/preview_audit_dashboard_fa_idle.jpg" "$URL_IMG1" "image/jpeg"
+          upload "$D/preview_audit_dashboard_fa_connected.jpg" "$URL_IMG2" "image/jpeg"
 
       - name: Upload screenshots
         if: always()

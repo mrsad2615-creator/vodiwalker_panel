@@ -739,43 +739,18 @@ private fun CurvedNavBar(
                     label = "iconScale"
                 )
 
-                // Soft halo bleeding out of the notch around the floating button.
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .drawBehind {
-                            val glowRadius = scaledButtonSize.toPx() * 1.35f
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(
-                                        IosNavActiveBlue.copy(alpha = 0.55f),
-                                        IosNavActiveBlue.copy(alpha = 0.16f),
-                                        Color.Transparent
-                                    ),
-                                    center = center,
-                                    radius = glowRadius
-                                ),
-                                radius = glowRadius,
-                                center = center
-                            )
-                        }
-                )
-
                 Box(
                     modifier = Modifier
                         .size(scaledButtonSize)
                         .shadow(
                             elevation = (16 * scaleFactor).dp,
                             shape = CircleShape,
-                            spotColor = IosNavActiveBlue.copy(alpha = 0.8f)
+                            spotColor = Color.Black.copy(alpha = 0.6f)
                         )
-                        .background(
-                            Brush.linearGradient(listOf(Color(0xFF4DA3FF), IosNavActiveBlue, AppPalette.accentVariant)),
-                            CircleShape
-                        )
+                        .background(Design.accent, CircleShape)
                         .border(
-                            width = (1.5 * scaleFactor).dp,
-                            color = Color.White.copy(alpha = 0.35f),
+                            width = 1.dp,
+                            color = Color.White.copy(alpha = 0.14f),
                             shape = CircleShape
                         ),
                     contentAlignment = Alignment.Center

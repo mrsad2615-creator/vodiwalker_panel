@@ -53,6 +53,10 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Aether Core Tunnel SOCKS5 Proxy &amp; VPN Wrapper" />
+            <!-- Lets the user pick AetherST as Always-on VPN (auto-start on boot / reconnect). -->
+            <meta-data
+                android:name="android.net.VpnService.SUPPORT_ALWAYS_ON"
+                android:value="true" />
         </service>
 
         <service

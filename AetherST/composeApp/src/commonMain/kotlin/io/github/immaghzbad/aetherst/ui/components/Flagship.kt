@@ -9,12 +9,20 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -30,8 +38,12 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 
 // ---------------------------------------------------------------------------
@@ -56,21 +68,6 @@ fun Modifier.softGlow(color: Color, radius: Dp, alpha: Float = 1f): Modifier = d
         ),
         topLeft = Offset(-bleed, -bleed),
         size = Size(size.width + bleed * 2f, size.height + bleed * 2f),
-    )
-}
-
-/** Same idea as [softGlow] but the radius is a fraction of the element's largest side. */
-private fun Modifier.cardGlow(color: Color, fraction: Float): Modifier = drawBehind {
-    val radius = (maxOf(size.width, size.height) * fraction).coerceAtLeast(1f)
-    val center = Offset(size.width / 2f, size.height / 2f)
-    drawRect(
-        brush = Brush.radialGradient(
-            colors = listOf(color, Color.Transparent),
-            center = center,
-            radius = radius,
-        ),
-        topLeft = Offset(-radius, -radius),
-        size = Size(size.width + radius * 2f, size.height + radius * 2f),
     )
 }
 
@@ -129,23 +126,19 @@ fun GlassCard(
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    val base = if (glowColor != null) modifier.cardGlow(glowColor, 0.78f) else modifier
+    // Matte surface: opaque fill, hairline border, soft shadow. No sheen, no glow.
     Box(
-        modifier = base
+        modifier = modifier
             .shadow(
                 elevation = elevation,
                 shape = shape,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.55f),
-                spotColor = Color.Black.copy(alpha = 0.65f),
+                ambientColor = Color.Black.copy(alpha = 0.5f),
+                spotColor = Color.Black.copy(alpha = 0.6f),
             )
             .clip(shape)
             .background(containerColor)
-            .gradientBorder(
-                colors = listOf(borderColor, Design.glassBorderSoft),
-                cornerRadius = cornerRadius,
-            )
-            .topHighlight(),
+            .border(1.dp, borderColor, shape),
     ) {
         // Material Card/Surface provide a content colour; mirror that so any Text
         // without an explicit colour stays light on the dark glass.
@@ -184,7 +177,7 @@ fun AmbientBackground(
         // Status light — only its soft falloff reaches the content area.
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(toneAnimated.copy(alpha = 0.26f * i), Color.Transparent),
+                colors = listOf(toneAnimated.copy(alpha = 0.10f * i), Color.Transparent),
                 center = Offset(w * 0.5f, -h * 0.10f),
                 radius = w * 1.05f,
             ),
@@ -192,7 +185,7 @@ fun AmbientBackground(
         // Brand tint — keeps the lower frame from reading as flat black.
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(Design.indigo.copy(alpha = 0.12f * i), Color.Transparent),
+                colors = listOf(Design.indigo.copy(alpha = 0.06f * i), Color.Transparent),
                 center = Offset(w * 0.05f, h * 1.05f),
                 radius = w * 0.85f,
             ),
@@ -200,7 +193,7 @@ fun AmbientBackground(
         // Vignette — deepens the bottom so the connect control and nav bar pop.
         drawRect(
             brush = Brush.verticalGradient(
-                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f * i)),
+                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.38f * i)),
                 startY = h * 0.55f,
                 endY = h,
             ),
@@ -235,7 +228,7 @@ fun PulsingDot(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .softGlow(color = color, radius = size * 1.6f, alpha = pulse),
+                    .softGlow(color = color, radius = size * 1.6f, alpha = pulse * 0.45f),
             )
         }
         Box(
@@ -243,6 +236,93 @@ fun PulsingDot(
                 .size(size)
                 .clip(CircleShape)
                 .background(color),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Segmented options / layer chips (matte, popup-free)
+// ---------------------------------------------------------------------------
+
+/**
+ * Inline segmented selector — the popup-free replacement for dropdown pickers in
+ * Settings › Appearance. Tapping an option applies it immediately.
+ */
+@Composable
+fun IosSegmentedOptions(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(Design.inset)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        options.forEachIndexed { index, label ->
+            val selected = index == selectedIndex
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(if (selected) Design.accentDeep else Color.Transparent)
+                    .clickable(enabled = enabled) { onSelect(index) }
+                    .padding(vertical = 9.dp, horizontal = 6.dp)
+                    .testTag("segment_option_$index"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = label,
+                    color = if (selected) Design.white else Design.secondaryText.copy(alpha = if (enabled) 1f else 0.4f),
+                    fontSize = 13.sp,
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+/** One-tap toggle chip for an extra tunnel layer (ECH, Cloak, …). */
+@Composable
+fun LayerChip(
+    label: String,
+    active: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    scaleFactor: Float = 1f,
+) {
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) Design.accentDeep else Design.surface)
+            .border(1.dp, if (active) Design.accent else Design.border, RoundedCornerShape(12.dp))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = (10 * scaleFactor).dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(if (active) Design.white else Design.violet)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = label,
+            color = if (active) Design.white else Design.secondaryText.copy(alpha = if (enabled) 1f else 0.4f),
+            fontSize = (12 * scaleFactor).sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

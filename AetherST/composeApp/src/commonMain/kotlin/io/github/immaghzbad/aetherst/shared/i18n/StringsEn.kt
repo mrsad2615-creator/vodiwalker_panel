@@ -813,5 +813,7 @@ object StringsEn : AppStrings {
     override val DNS_EMPTY_SELECTION = "Select at least one DNS server"
     override val DNS_APPLIED = "Fastest DNS applied to Tunnel DNS"
     override val TOAST_DNS_APPLIED = "Tunnel DNS updated: %s"
+    override val LAYER_ECH = "ECH"
+    override val LAYER_CLOAK = "Cloak (anti-DPI)"
 }
 

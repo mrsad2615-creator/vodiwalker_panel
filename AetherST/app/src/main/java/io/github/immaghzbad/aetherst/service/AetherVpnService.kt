@@ -321,14 +321,23 @@ class AetherVpnService : VpnService() {
                 scope.launch { switchHevInternal(host, port) }
             }
             else -> {
-                if (isUserInitiatedStop) {
+                if (isUserInitiatedStop && intent != null) {
                     stopSelf()
+                } else if (intent == null) {
+                    // Always-on VPN / reboot: the system started us without an action — bring the
+                    // tunnel up on our own so "always-on" really means always-on.
+                    LogRepository.i("[VpnService] System-initiated start (always-on VPN) → connecting")
+                    isUserInitiatedStop = false
+                    autoReconnectJob?.cancel()
+                    autoReconnectJob = null
+                    showInitialNotification()
+                    scope.launch { runCatching { ConnectionController.getInstance(this@AetherVpnService).start() } }
                 } else {
-                    LogRepository.i("[VpnService] System-initiated start with null intent ignored (START_NOT_STICKY)")
+                    LogRepository.i("[VpnService] Ignored unexpected action ${intent.action}")
                 }
             }
         }
-        return START_NOT_STICKY
+        return if (intent == null) START_STICKY else START_NOT_STICKY
     }
 
     override fun onRevoke() {

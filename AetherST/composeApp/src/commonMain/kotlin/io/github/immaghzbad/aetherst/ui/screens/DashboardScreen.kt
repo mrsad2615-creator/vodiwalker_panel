@@ -239,9 +239,8 @@ fun DashboardScreen(
                     Column {
                         Text(
                             text = strings.APP_TITLE,
-                            style = MaterialTheme.typography.headlineMedium.copy(
-                                brush = Brush.linearGradient(listOf(Color.White, Color(0xFFC9D1E0)))
-                            ),
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = Design.white,
                             fontWeight = FontWeight.Bold,
                             fontSize = (26 * scaleFactor).sp,
                             lineHeight = (30 * scaleFactor).sp
@@ -464,7 +463,7 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(AppPalette.accent, AppPalette.accentVariant))), contentAlignment = Alignment.Center) {
+                                    Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Design.accentDeep), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.Shield, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -514,7 +513,7 @@ fun DashboardScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                                    Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Brush.linearGradient(listOf(AppPalette.accent, AppPalette.accentVariant))), contentAlignment = Alignment.Center) {
+                                    Box(modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).background(Design.accentDeep), contentAlignment = Alignment.Center) {
                                         Icon(Icons.Default.Shield, null, tint = Color.White, modifier = Modifier.size(16.dp))
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -558,6 +557,15 @@ fun DashboardScreen(
                             enabled = connectionStatus == ConnectionStatus.STOPPED || connectionStatus == ConnectionStatus.ERROR,
                             scaleFactor = scaleFactor
                         )
+                    }
+                    if (config.protocol == AetherProtocol.MASQUE) {
+                        ExtraLayerChips(
+                            config = config,
+                            enabled = connectionStatus == ConnectionStatus.STOPPED || connectionStatus == ConnectionStatus.ERROR,
+                            onUpdateConfig = onUpdateConfig,
+                            scaleFactor = scaleFactor,
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
                     }
                     IosProtocolSegmentedControl(
                         selectedProtocol = config.protocol,
@@ -1095,19 +1103,11 @@ fun IosStatusHeroCard(
             .fillMaxWidth()
             .testTag("status_hero_card"),
         cornerRadius = Design.radiusLg,
-        glowColor = statusColor.copy(alpha = 0.20f),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            statusColor.copy(alpha = 0.18f),
-                            Color.Transparent
-                        )
-                    )
-                )
+                .background(statusColor.copy(alpha = 0.07f))
                 .padding((14 * scaleFactor).dp)
         ) {
             Column {
@@ -1545,15 +1545,7 @@ fun IosPowerButton(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.White.copy(alpha = 0.35f),
-                                    Color.White.copy(alpha = 0.05f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
+                        .background(Color.White.copy(alpha = 0.03f))
                 )
 
                 Icon(
@@ -1739,20 +1731,11 @@ fun WindowsSwipeSwitch(
             }
         }
 
-        val trackEnd = when {
-            isConnected -> Design.mint
-            isWorking -> Design.orange
-            isError -> Design.crimson
-            else -> Design.trackIdle
-        }
-        val trackBrush = Brush.horizontalGradient(
-            colors = listOf(effectiveTrackColor, lerp(effectiveTrackColor, trackEnd, 0.65f))
-        )
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(36.dp))
-                .background(trackBrush),
+                .background(effectiveTrackColor),
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if (strings is StringsFa) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) {
@@ -1782,7 +1765,7 @@ fun WindowsSwipeSwitch(
                 .size(thumbSize)
                 .shadow(10.dp, CircleShape, clip = false, spotColor = trackColor.copy(alpha = 0.6f))
                 .clip(CircleShape)
-                .background(Brush.linearGradient(listOf(Color.White, Color(0xFFE6E6F0))))
+                .background(Color.White)
                 .pointerInput(canSwipe, maxDrag) {
                         if (!canSwipe) return@pointerInput
                         detectHorizontalDragGestures(
@@ -1954,15 +1937,7 @@ fun IosConnectionModeSegmentedControl(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(
-                                            Color.White.copy(alpha = 0.22f),
-                                            Color.White.copy(alpha = 0.06f),
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
+                                .background(Color.White.copy(alpha = 0.03f))
                         )
                     }
                     Text(
@@ -2035,21 +2010,13 @@ fun IosProtocolSegmentedControl(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer { alpha = pillAlpha }
-                                    .background(Brush.horizontalGradient(Design.accentGradient))
+                                    .background(Design.accent)
                             )
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .graphicsLayer { alpha = pillAlpha }
-                                    .background(
-                                        Brush.verticalGradient(
-                                            listOf(
-                                                Color.White.copy(alpha = 0.22f),
-                                                Color.White.copy(alpha = 0.06f),
-                                                Color.Transparent
-                                            )
-                                        )
-                                    )
+                                    .background(Color.White.copy(alpha = 0.03f))
                             )
                         }
                         Text(
@@ -2272,6 +2239,35 @@ private fun TorOptionsSheet(
                 }
             }
         }
+        }
+    }
+}
+
+/** One-tap extra layers for MASQUE: ECH (hidden SNI) and Cloak (anti-DPI). */
+@Composable
+private fun ExtraLayerChips(
+    config: AetherConfig,
+    enabled: Boolean,
+    onUpdateConfig: (AetherConfig) -> Unit,
+    scaleFactor: Float,
+) {
+    val strings = LocalAppStrings.current
+    val chips = buildList {
+        add(Triple(strings.LAYER_ECH, config.echEnabled, "ech"))
+        if (config.h2Mode) add(Triple(strings.LAYER_CLOAK, config.cloakEnabled, "cloak"))
+    }
+    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        chips.forEach { (label, on, key) ->
+            LayerChip(
+                label = label,
+                active = on,
+                enabled = enabled,
+                onClick = {
+                    onUpdateConfig(if (key == "ech") config.copy(echEnabled = !on) else config.copy(cloakEnabled = !on))
+                },
+                modifier = Modifier.weight(1f),
+                scaleFactor = scaleFactor,
+            )
         }
     }
 }

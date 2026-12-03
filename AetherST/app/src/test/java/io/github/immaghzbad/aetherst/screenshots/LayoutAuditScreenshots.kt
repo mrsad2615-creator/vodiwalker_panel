@@ -4,7 +4,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color as AndroidColor
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -41,6 +48,8 @@ import io.github.immaghzbad.aetherst.shared.model.ProtocolAttemptResult
 import io.github.immaghzbad.aetherst.shared.model.ProtocolTestStatus
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
 import io.github.immaghzbad.aetherst.shared.ui.components.AmbientBackground
+import io.github.immaghzbad.aetherst.shared.ui.components.IosSegmentedOptions
+import io.github.immaghzbad.aetherst.shared.ui.components.LayerChip
 import io.github.immaghzbad.aetherst.shared.ui.screens.DashboardScreen
 import io.github.immaghzbad.aetherst.shared.ui.screens.OnboardingScreen
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
@@ -126,6 +135,7 @@ class LayoutAuditScreenshots {
             composeTestRule.mainClock.advanceTimeBy(1_500L)
             composeTestRule.waitForIdle()
             composeTestRule.onRoot().captureRoboImage(File(dir, "$name.png"))
+            preview(name)
 
             val boxes = collectTextBoxes(density)
             val overlaps = findOverlaps(boxes)
@@ -247,7 +257,29 @@ class LayoutAuditScreenshots {
         )
     }
 
+    /** Small JPEG copy of a render (360 px wide) that can be shared as a design preview. */
+    private fun preview(name: String) {
+        val src = BitmapFactory.decodeFile(File(dir, "$name.png").absolutePath) ?: return
+        val w = 360
+        val h = src.height * w / src.width
+        val scaled = Bitmap.createScaledBitmap(src, w, h, true)
+        File(dir, "preview_$name.jpg").outputStream().use { scaled.compress(Bitmap.CompressFormat.JPEG, 72, it) }
+    }
+
     // ------------------------------------------------------------------ tests
+
+    @Test
+    fun audit_segmented_fa() = frame("audit_segmented_fa", rtl = true, fa = true, fontScale = 1f) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+            IosSegmentedOptions(options = listOf("بکش", "لمسی"), selectedIndex = 1, onSelect = {})
+            IosSegmentedOptions(options = listOf("خودکار", "English", "فارسی"), selectedIndex = 2, onSelect = {})
+            Spacer(modifier = Modifier.height(12.dp))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LayerChip(label = "ECH", active = false, enabled = true, onClick = {}, modifier = Modifier.weight(1f))
+                LayerChip(label = "کلوک (ضد DPI)", active = true, enabled = true, onClick = {}, modifier = Modifier.weight(1f))
+            }
+        }
+    }
 
     @Test
     fun audit_dashboard_fa_idle() = frame("audit_dashboard_fa_idle", rtl = true, fa = true, fontScale = 1f) {

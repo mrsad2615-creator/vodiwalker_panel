@@ -813,4 +813,6 @@ object StringsFa : AppStrings {
     override val DNS_APPLIED = "سریع‌ترین DNS به DNS تونل اعمال شد"
     override val DNS_OPTIMIZE = "بهینه‌سازی"
     override val TOAST_DNS_APPLIED = "DNS تونل به‌روز شد: %s"
+    override val LAYER_ECH = "ECH"
+    override val LAYER_CLOAK = "کلوک (ضد DPI)"
 }

@@ -1,0 +1,58 @@
+package io.github.immaghzbad.aetherst.shared.model
+
+/**
+ * Phase of the "best & strongest connection" scout.
+ *
+ * The scout runs on Android only. After a connect it spends about a minute racing the
+ * current link against other Cloudflare edges and transports ([ScoutPhase.SEARCHING]),
+ * swaps the tunnel onto the winner without dropping it ([ScoutPhase.SWITCHING]) and then
+ * keeps re-checking the link every few minutes ([ScoutPhase.LOCKED] / [ScoutPhase.KEEPING]).
+ */
+enum class ScoutPhase { IDLE, SEARCHING, SWITCHING, LOCKED, KEEPING }
+
+/** One measured link: a protocol on a specific edge address. */
+data class ScoutCandidate(
+    /** Human label, e.g. "WireGuard" or "MASQUE H2". */
+    val label: String,
+    /** Edge address the core was started on, "ip:port". */
+    val endpoint: String,
+    /** Protocol id the core understands: "wg", "masque" or "gool". */
+    val protocol: String,
+    /** Carrier: "h2", "h3" or "udp". */
+    val transport: String,
+    /** Best of three request round-trips through the link, -1 when it never answered. */
+    val latencyMs: Int = -1,
+    /** Throughput of a short download through the link, kbit/s, -1 when unknown. */
+    val kbps: Int = -1,
+    /** 0..1 — throughput weighted above latency. */
+    val score: Float = 0f,
+    /** Whether the core came up on this candidate at all. */
+    val ok: Boolean = false,
+    /** Marks the link the tunnel is currently running on. */
+    val isCurrent: Boolean = false,
+)
+
+/** Snapshot of the scout, published to the dashboard card. */
+data class ScoutState(
+    val phase: ScoutPhase = ScoutPhase.IDLE,
+    /** Progress of the deep search, 0..1. */
+    val progress: Float = 0f,
+    /** Candidates measured so far in the current pass. */
+    val tested: Int = 0,
+    /** Candidates planned for the current pass. */
+    val total: Int = 0,
+    /** Results of the current pass, in measurement order. */
+    val candidates: List<ScoutCandidate> = emptyList(),
+    /** Measurement of the link the tunnel was on when the pass started. */
+    val current: ScoutCandidate? = null,
+    /** Winner of the last pass (null when nothing beat the current link). */
+    val best: ScoutCandidate? = null,
+    /** Link the tunnel is running on right now (after a switch). */
+    val activeLink: ScoutCandidate? = null,
+    /** Seconds until the next background check, 0 while searching or idle. */
+    val nextCheckInSeconds: Int = 0,
+    /** Number of seamless switches made this session. */
+    val switches: Int = 0,
+    /** Wall-clock length of the last deep search. */
+    val lastDurationMs: Long = 0L,
+)

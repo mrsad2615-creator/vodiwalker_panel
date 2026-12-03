@@ -41,7 +41,25 @@ interface ConnectionControl {
 class ConnectionController private constructor(context: Context) : ConnectionControl {
     private val appContext = context.applicationContext
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val runner = AetherProcessRunner(appContext)
+    @Volatile
+    private var runner: AetherProcessRunner = AetherProcessRunner(appContext)
+    private var runnerStatusJob: Job? = null
+    // ---- best & strongest connection (scout) ------------------------------------------------
+    private var scout: ConnectionScout? = null
+    @Volatile private var scoutSessionConfig: AetherConfig? = null
+    /** Saved best link applied at the start of this session (null = normal connect). */
+    @Volatile private var scoutStartOverride: ConnectionScout.SavedBest? = null
+    /** True while the core is being swapped under a live tunnel; core events are ignored meanwhile. */
+    @Volatile private var coreSwitching = false
+    /** Core that was replaced by a switch and is still serving the flows opened before it. */
+    private var retiredRunner: AetherProcessRunner? = null
+    private var mux: SocksMux? = null
+    /** Port the active core listens on (the user-facing port, or +1/+2 when the mux owns it). */
+    @Volatile private var activeCorePort = 1819
+    @Volatile private var activeBindHost = "127.0.0.1"
+    // ---- connect timing (for the "connected in" badge) -----------------------------------------
+    @Volatile private var connectStartedAt = 0L
+    @Volatile private var connectAdopted = false
     private val mutex = Mutex()
     private val activeAttemptId = AtomicLong(0)
     private val loginCodeChannel = Channel<String>(Channel.CONFLATED)
@@ -50,6 +68,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     // ---- Instant connect: the core is kept warm before the user swipes -----------------
     @Volatile private var preWarmConfig: AetherConfig? = null
     @Volatile private var preWarmBind: String = ""
+    @Volatile private var preWarmBindPort: Int = 1819
     private var preWarmWatchJob: Job? = null
     private var preWarmScheduleJob: Job? = null
     private val preWarmMutex = Mutex()
@@ -116,11 +135,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     init {
-        CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
-            runner.connectionStatus.drop(1).collect { coreStatus ->
-                handleCoreStatus(coreStatus)
-            }
-        }
+        attachRunner(runner)
+        registerNetworkCallback()
         // Keep a warm core in step with configuration changes made while disconnected.
         scope.launch {
             runCatching {
@@ -136,6 +152,47 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
             }
         }
+        // Best-connection mode toggled while connected: start or stop the scout right away.
+        scope.launch {
+            runCatching {
+                AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config
+                    .drop(1)
+                    .collect { newCfg -> onConfigChangedWhileRunning(newCfg) }
+            }
+        }
+    }
+
+    /** Follows the active core's status; re-attached whenever a switch replaces the core. */
+    private fun attachRunner(r: AetherProcessRunner) {
+        runnerStatusJob?.cancel()
+        runnerStatusJob = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).launch {
+            r.connectionStatus.drop(1).collect { coreStatus ->
+                handleCoreStatus(coreStatus)
+            }
+        }
+    }
+
+    /** Every time the network comes back (or gets validated) the warm core is re-armed. */
+    private fun registerNetworkCallback() {
+        runCatching {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            cm.registerDefaultNetworkCallback(object : android.net.ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: android.net.Network) {
+                    scope.launch {
+                        delay(1500)
+                        runCatching { preWarm() }
+                    }
+                }
+                override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
+                    if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                        scope.launch {
+                            delay(500)
+                            runCatching { preWarm() }
+                        }
+                    }
+                }
+            })
+        }.onFailure { LogRepository.w("[Controller] Network callback not registered: ${it.localizedMessage}") }
     }
 
 
@@ -154,12 +211,20 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val attemptId: Long
         mutex.withLock {
             if (_status.value == ConnectionStatus.RUNNING || _status.value == ConnectionStatus.VALIDATING) return
+            connectStartedAt = System.currentTimeMillis()
+            connectAdopted = false
             attemptId = System.currentTimeMillis()
             activeAttemptId.set(attemptId)
             notifyStatusChanged(appContext, ConnectionStatus.STARTING)
         }
         try {
             val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
+            // Best-connection mode: the cores live on +1/+2 and the mux owns the configured port,
+            // so a link switch never leaves the engine without a listener. Decided before the warm
+            // core is looked at so the adoption check knows which port the core must be on.
+            val useMux = config.bestConnectionEnabled && scoutSupported(config)
+            val userPort = config.socksPort.toIntOrNull() ?: 1819
+            val corePort = if (useMux) userPort + 1 else userPort
             // Instant connect: a core pre-warmed with exactly this configuration is adopted as-is
             // (its MASQUE session is already up); one warmed for another configuration is torn down.
             preWarmScheduleJob?.cancel(); preWarmScheduleJob = null
@@ -167,14 +232,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val warm = preWarmConfig
             preWarmConfig = null
             if (warm != null) {
-                if (warm.coreSignature() == config.coreSignature()) {
+                if (warm.coreSignature() == config.coreSignature() && preWarmBindPort == corePort) {
                     LogRepository.i("[Controller] Adopting pre-warmed core -> instant connect")
+                    connectAdopted = true
                 } else {
-                    LogRepository.i("[Controller] Pre-warmed core is stale (config changed) -> restarting")
+                    LogRepository.i("[Controller] Pre-warmed core is stale (${if (warm.coreSignature() == config.coreSignature()) "port" else "config"} changed) -> restarting")
                     runCatching { runner.stop() }
-                    val warmPort = warm.socksPort.toIntOrNull() ?: 1819
                     var waited = 0
-                    while (waited < 2000 && isPortListening("127.0.0.1", warmPort)) { delay(100); waited += 100 }
+                    while (waited < 2000 && isPortListening("127.0.0.1", preWarmBindPort)) { delay(100); waited += 100 }
                 }
             }
             var effectiveConfig = config
@@ -188,7 +253,39 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val psiphonSupported = PsiphonController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.PSIPHON
             val torSupported = TorController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.TOR
             val bindHost = if (effectiveConfig.shareHotspot) "0.0.0.0" else "127.0.0.1"
-            val bindAddress = "$bindHost:${effectiveConfig.socksPort}"
+            activeCorePort = corePort
+            activeBindHost = bindHost
+            if (useMux) {
+                runCatching { mux?.stop() }
+                mux = null
+                val m = SocksMux(bindHost, userPort)
+                try {
+                    m.start(corePort)
+                    mux = m
+                    LogRepository.i("[Controller] Link switching armed: core on $bindHost:$corePort, engine dials $bindHost:$userPort via mux")
+                } catch (e: Exception) {
+                    // Port taken by something else: fall back to the plain layout for this session.
+                    LogRepository.w("[Controller] Mux could not bind $bindHost:$userPort (${e.localizedMessage}) -> in-place switching only")
+                    activeCorePort = userPort
+                }
+            } else {
+                runCatching { mux?.stop() }
+                mux = null
+            }
+            scoutStartOverride = null
+            if (scoutSupported(config) && config.bestConnectionEnabled && !connectAdopted) {
+                ConnectionScout.loadSavedBest(appContext)?.let { saved ->
+                    scoutStartOverride = saved
+                    effectiveConfig = applySavedBest(effectiveConfig, saved)
+                    Bridge.scoutState.value = ScoutState(
+                        phase = ScoutPhase.IDLE,
+                        activeLink = ScoutCandidate(label = saved.label, endpoint = saved.endpoint, protocol = saved.protocol, transport = saved.transport, ok = true, isCurrent = true),
+                    )
+                    LogRepository.i("[Scout] starting on the last best link: ${saved.label} ${saved.endpoint}")
+                }
+            }
+            scoutSessionConfig = effectiveConfig
+            val bindAddress = "$bindHost:$activeCorePort"
             if (bindHost != "127.0.0.1") {
                 LogRepository.w("[Controller] SOCKS5 listener bound to $bindAddress - not loopback, anyone who can reach this address can use the tunnel")
             }
@@ -775,9 +872,28 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             } else {
                 ActiveProxyProvider.psiphonProxyUrl = null
                 ActiveProxyProvider.torProxyUrl = null
-                if (!startAetherInternal(effectiveConfig, bindAddress, attemptId)) {
+                var ok = false
+                try {
+                    ok = startAetherInternal(effectiveConfig, bindAddress, attemptId)
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    if (scoutStartOverride == null) throw e
+                    LogRepository.w("[Scout] saved best link did not come up (${e.localizedMessage}) -> normal connect")
+                    ok = false
+                }
+                if (!ok && scoutStartOverride != null && activeAttemptId.get() == attemptId) {
+                    scoutStartOverride = null
+                    ConnectionScout.forgetSavedBest(appContext)
+                    scoutSessionConfig = config
+                    runCatching { runner.stop() }
+                    waitForPortFree(bindHost, corePort, 1500)
+                    notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+                    ok = startAetherInternal(config, bindAddress, attemptId)
+                }
+                if (!ok) {
                     throw IllegalStateException("Core failed direct")
                 }
+                if (scoutSupported(config) && config.bestConnectionEnabled) startScout(config)
             }
         } catch (e: Exception) {
             val st = _status.value
@@ -1082,7 +1198,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     private suspend fun finishCoreStart(config: AetherConfig, attemptId: Long): Boolean {
         if (torChaining) return true
-        publishCoreActive(config.socksPort.toIntOrNull() ?: 1819, attemptId)
+        publishCoreActive(activeCorePort, attemptId)
         return true
     }
 
@@ -1095,9 +1211,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val settleMs = if (runner.connectionStatus.value == ConnectionStatus.DATAPLANE_VALIDATED) 300L else 1500L
         delay(settleMs)
         if (activeAttemptId.get() != attemptId) return
+        val took = System.currentTimeMillis() - connectStartedAt
+        Bridge.connectDurationMs.value = took
+        Bridge.connectInstant.value = connectAdopted
         notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
         startTimer()
-        LogRepository.i("[Controller] Core is active and validated on port $proxyPort")
+        LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took ${took} ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
     }
 
     private suspend fun lookupTunnelExitCountry(config: AetherConfig, attemptId: Long): String? {
@@ -1170,7 +1289,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val chainingTor = torChaining
         LogRepository.i("[Controller] Starting core at $bindAddress (event-driven, awaiting core verdict)")
         runner.start(config, bindAddress, onCodeRequired = { updateIsWaitingForCode(true) }, inputProvider = { loginCodeChannel.receive() })
-        val proxyPort = config.socksPort.toIntOrNull() ?: 1819
+        val proxyPort = activeCorePort
         var dpValidated = false
         var lastStatus = runner.connectionStatus.value
         var lastProgressAt = System.currentTimeMillis()
@@ -1190,6 +1309,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             if (coreStatus == ConnectionStatus.ERROR) throw IllegalStateException("Core reported error during startup")
             if (coreStatus == ConnectionStatus.STOPPED) throw IllegalStateException("Core stopped unexpectedly during startup")
+            // A link pinned by the scout that has to reconnect on its very first attempt is dead:
+            // fail fast so the normal (scanning) connect takes over instead of waiting out the retries.
+            if (coreStatus == ConnectionStatus.RECONNECTING && scoutStartOverride != null) {
+                throw IllegalStateException("Saved best link failed its first handshake")
+            }
             if (isWaitingForCode.value) {
                 lastProgressAt = System.currentTimeMillis()
                 delay(1000.milliseconds)
@@ -1292,16 +1416,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val repo = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext)))
             if (!repo.isOnboardingComplete.value) return
             val config = repo.config.value.effectiveZeroTrustConfig()
-            if (!config.instantConnect) return
-            if (preWarmConfig?.coreSignature() == config.coreSignature()) return
-            if (config.protocol == AetherProtocol.ZERO_TRUST) return
-            if (config.connectionMode != ConnectionMode.TUNNEL) return
-            if (config.psiphonEnabled || config.torEnabled) return
-            if (config.cloakEnabled || config.mimEnabled) return
-            if (!isNetworkValidated()) return
+            val skip = when {
+                !config.instantConnect -> "disabled in settings"
+                preWarmConfig?.coreSignature() == config.coreSignature() -> null
+                config.protocol == AetherProtocol.ZERO_TRUST -> "zero trust"
+                config.psiphonEnabled || config.torEnabled -> "chain provider active"
+                config.cloakEnabled || config.mimEnabled -> "cloak/mim"
+                !isNetworkAvailable() -> "no network yet"
+                else -> null
+            }
+            if (skip != null) {
+                if (skip != "disabled in settings") LogRepository.i("[Controller] Pre-warm skipped: $skip")
+                return
+            }
             if (preWarmConfig != null) cancelPreWarm()
             preWarmConfig = config
-            preWarmBind = "${if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"}:${config.socksPort}"
+            preWarmBind = "${if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"}:${corePortFor(config)}"
+            preWarmBindPort = corePortFor(config)
             LogRepository.i("[Controller] Pre-warming core on $preWarmBind (instant connect)")
             runner.start(config, preWarmBind, onCodeRequired = {}, inputProvider = { "" })
             preWarmWatchJob?.cancel()
@@ -1345,6 +1476,172 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } catch (_: Exception) { false }
     }
 
+    /**
+     * Internet-capable network, validated or not. Validation depends on Android's own probe
+     * (a Google endpoint) which filtered networks often fail even though the tunnel works, so
+     * the pre-warm only insists on connectivity and lets the core's own validation decide.
+     */
+    private fun isNetworkAvailable(): Boolean {
+        return try {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) { false }
+    }
+
+    // ------------------------------------------------------------------ best & strongest connection
+
+    /** The scout needs a plain core: no chain providers, no cloak/mim, and an engine that dials the local port. */
+    private fun scoutSupported(cfg: AetherConfig): Boolean {
+        if (cfg.protocol == AetherProtocol.ZERO_TRUST) return false
+        if (cfg.psiphonEnabled || cfg.torEnabled || cfg.cloakEnabled || cfg.mimEnabled) return false
+        if (cfg.connectionMode == ConnectionMode.TUNNEL && cfg.tunnelEngine != TunnelEngine.HEV_TUN2SOCKS) return false
+        return true
+    }
+
+    /** Port the core itself listens on: the configured one, or +1 when the mux owns the configured one. */
+    private fun corePortFor(cfg: AetherConfig): Int {
+        val userPort = cfg.socksPort.toIntOrNull() ?: 1819
+        return if (cfg.bestConnectionEnabled && scoutSupported(cfg)) userPort + 1 else userPort
+    }
+
+    private fun onConfigChangedWhileRunning(newCfg: AetherConfig) {
+        if (_status.value != ConnectionStatus.RUNNING) return
+        val live = scout
+        if (newCfg.bestConnectionEnabled && live == null && scoutSupported(newCfg)) {
+            startScout(newCfg.effectiveZeroTrustConfig())
+        } else if (!newCfg.bestConnectionEnabled && live != null) {
+            LogRepository.i("[Scout] best-connection mode turned off -> stopping the scout")
+            stopScout()
+        }
+    }
+
+    private fun startScout(cfg: AetherConfig) {
+        if (scout != null) return
+        if (scoutSessionConfig == null) scoutSessionConfig = cfg
+        val s = ConnectionScout(appContext, object : ConnectionScout.Host {
+            override fun userPort(): Int = cfg.socksPort.toIntOrNull() ?: 1819
+            override fun sessionConfig(): AetherConfig = scoutSessionConfig ?: cfg
+            override suspend fun switchTo(candidate: ScoutCandidate): Boolean = scoutSwitchTo(candidate)
+            override fun sessionLive(): Boolean = _status.value == ConnectionStatus.RUNNING
+        })
+        scout = s
+        s.start(cfg)
+        LogRepository.i("[Scout] best-connection mode started (re-check every ${cfg.bestConnectionIntervalMin} min)")
+    }
+
+    private fun stopScout() {
+        val s = scout ?: return
+        scout = null
+        runCatching { s.stop() }
+    }
+
+    /** Pins the session configuration onto a measured link (protocol, carrier, edge address). */
+    private fun applySavedBest(cfg: AetherConfig, saved: ConnectionScout.SavedBest): AetherConfig {
+        val proto = runCatching { AetherProtocol.valueOf(saved.protocol.uppercase()) }.getOrNull() ?: return cfg
+        if (proto == AetherProtocol.ZERO_TRUST) return cfg
+        return cfg.copy(
+            protocol = proto,
+            h2Mode = saved.transport == "h2",
+            peer = saved.endpoint,
+            wgPeer = if (proto == AetherProtocol.WG) saved.endpoint else "",
+            wiwOuter = "",
+            wiwInner = "",
+        )
+    }
+
+    private suspend fun waitForPortFree(host: String, port: Int, maxMs: Long) {
+        var waited = 0L
+        while (waited < maxMs && isPortListening(host, port)) {
+            delay(100)
+            waited += 100
+        }
+    }
+
+    /** Brings a core up on [bind] and waits for its data-plane verdict. */
+    private suspend fun bringUp(r: AetherProcessRunner, cfg: AetherConfig, bind: String): Boolean {
+        r.start(cfg, bind, onCodeRequired = {}, inputProvider = { "" })
+        val deadline = System.currentTimeMillis() + 30_000L
+        var reconnectingSince = 0L
+        while (System.currentTimeMillis() < deadline) {
+            val st = r.connectionStatus.value
+            if (st == ConnectionStatus.DATAPLANE_VALIDATED || st == ConnectionStatus.SOCKS_READY || st == ConnectionStatus.RUNNING) return true
+            if (st == ConnectionStatus.ERROR) return false
+            if (st == ConnectionStatus.RECONNECTING) {
+                // A pinned edge that needs a second attempt is not coming back; give it a few seconds at most.
+                if (reconnectingSince == 0L) reconnectingSince = System.currentTimeMillis()
+                if (System.currentTimeMillis() - reconnectingSince > 6_000L) return false
+            } else {
+                reconnectingSince = 0L
+            }
+            delay(200)
+        }
+        return false
+    }
+
+    /**
+     * Moves the live tunnel onto [candidate]. With the mux armed the new core is started on the
+     * other port first and verified, then the mux flips and the old core is retired after a grace
+     * period — no flow is dropped. Without the mux (mode enabled mid-session) the core is
+     * restarted in place on the same port; the status stays RUNNING throughout.
+     */
+    private suspend fun scoutSwitchTo(candidate: ScoutCandidate): Boolean {
+        val sessionCfg = scoutSessionConfig ?: AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
+        val target = applySavedBest(sessionCfg, ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label))
+        val bindHost = activeBindHost
+        val oldPort = activeCorePort
+        val userPort = sessionCfg.socksPort.toIntOrNull() ?: 1819
+        val oldRunner = runner
+        val m = mux
+        val newPort = if (m != null) { if (oldPort == userPort + 1) userPort + 2 else userPort + 1 } else oldPort
+        coreSwitching = true
+        try {
+            if (m != null) {
+                val newRunner = AetherProcessRunner(appContext)
+                if (!bringUp(newRunner, target, "$bindHost:$newPort")) {
+                    runCatching { newRunner.release() }
+                    LogRepository.w("[Scout] ${candidate.label} ${candidate.endpoint} did not validate on port $newPort -> no switch")
+                    return false
+                }
+                m.setUpstream(newPort)
+                activeCorePort = newPort
+                scoutSessionConfig = target
+                runner = newRunner
+                attachRunner(newRunner)
+                val retired = oldRunner
+                retiredRunner = retired
+                scope.launch {
+                    delay(20_000L)
+                    runCatching { retired.stop() }
+                    LogRepository.i("[Scout] previous core retired (flows opened before the switch have drained)")
+                }
+                LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort without a gap")
+                return true
+            }
+            oldRunner.stop()
+            waitForPortFree(bindHost, oldPort, 1500)
+            val newRunner = AetherProcessRunner(appContext)
+            if (bringUp(newRunner, target, "$bindHost:$oldPort")) {
+                scoutSessionConfig = target
+                runner = newRunner
+                attachRunner(newRunner)
+                LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} (in-place restart on port $oldPort)")
+                return true
+            }
+            runCatching { newRunner.release() }
+            waitForPortFree(bindHost, oldPort, 1500)
+            val back = AetherProcessRunner(appContext)
+            val ok = bringUp(back, sessionCfg, "$bindHost:$oldPort")
+            runner = back
+            attachRunner(back)
+            LogRepository.i("[Scout] rolled back to the previous link (${if (ok) "ok" else "core not validating yet; its own reconnect takes over"})")
+            return false
+        } finally {
+            coreSwitching = false
+        }
+    }
+
     private suspend fun awaitPsiphonStable(timeoutSec: Int = 30, stableMs: Long = 10000): Boolean {
         var wait = 0
         while (wait < timeoutSec && !PsiphonController.isConnected()) { delay(1000.milliseconds); wait++ }
@@ -1377,6 +1674,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (activeAttemptId.get() == attemptId) {
             activeAttemptId.set(0)
         }
+        stopScout()
+        coreSwitching = false
+        retiredRunner?.let { r -> runCatching { r.release() } }
+        retiredRunner = null
+        mux?.let { m -> runCatching { m.stop() } }
+        mux = null
+        scoutStartOverride = null
+        scoutSessionConfig = null
         runner.stop()
         updateIsWaitingForCode(false)
         runCatching {
@@ -1388,7 +1693,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     private fun handleCoreStatus(coreStatus: ConnectionStatus) {
         _status.update { current ->
-            if (current == ConnectionStatus.STOPPED) return@update current
+            if (current == ConnectionStatus.STOPPED) {
+                if (coreStatus == ConnectionStatus.ERROR && preWarmConfig != null) {
+                    LogRepository.w("[Controller] Pre-warmed core failed -> releasing it, retrying in 30s")
+                    cancelPreWarm()
+                    schedulePreWarm(30_000L)
+                }
+                return@update current
+            }
+            if (coreSwitching) return@update current
             if (psiphonChaining || torChaining) return@update current
             if (current == ConnectionStatus.STOPPING && coreStatus != ConnectionStatus.STOPPED) {
                 return@update current

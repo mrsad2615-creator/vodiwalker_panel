@@ -2,6 +2,7 @@ package io.github.immaghzbad.aetherst.shared.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -95,6 +96,35 @@ fun Modifier.gradientBorder(
     }
 }
 
+/**
+ * Glass edge drawn on top of the content: a soft light band on the top ~38% (lit from above,
+ * diffuse — matte, not specular) and a gradient hairline that is bright at the top-left and
+ * fades towards the bottom-right.
+ */
+fun Modifier.glassEdge(cornerRadius: Dp, borderColor: Color = Design.glassBorder): Modifier = drawWithCache {
+    val corner = CornerRadius(cornerRadius.toPx())
+    val stroke = Stroke(width = 1.dp.toPx())
+    val edge = Brush.linearGradient(
+        colors = listOf(
+            Design.edgeLight,
+            borderColor.copy(alpha = maxOf(borderColor.alpha, 0.10f)),
+            Design.glassEdgeBottom,
+        ),
+        start = Offset.Zero,
+        end = Offset(size.width, size.height),
+    )
+    val sheen = Brush.verticalGradient(
+        colors = listOf(Color.White.copy(alpha = 0.045f), Color.Transparent),
+        startY = 0f,
+        endY = (size.height * 0.38f).coerceAtLeast(1f),
+    )
+    onDrawWithContent {
+        drawContent()
+        drawRect(sheen)
+        drawRoundRect(brush = edge, cornerRadius = corner, style = stroke)
+    }
+}
+
 /** Faint white sheen across the top ~45% of a surface. Drawn beneath the content. */
 fun Modifier.topHighlight(strength: Float = 0.08f): Modifier = drawWithCache {
     val brush = Brush.verticalGradient(
@@ -113,9 +143,9 @@ fun Modifier.topHighlight(strength: Float = 0.08f): Modifier = drawWithCache {
 // ---------------------------------------------------------------------------
 
 /**
- * The primary surface of the flagship UI: a translucent navy panel with a
- * soft drop shadow, a gradient hairline border, a subtle top sheen and an
- * optional coloured glow that bleeds onto the background.
+ * The primary surface of the flagship UI: a translucent graphite glass panel with a
+ * two-tone soft shadow, a lit top edge, a gradient hairline border and an optional
+ * breathing coloured light behind it that bleeds onto the backdrop.
  */
 @Composable
 fun GlassCard(
@@ -128,19 +158,28 @@ fun GlassCard(
     content: @Composable () -> Unit,
 ) {
     val shape = RoundedCornerShape(cornerRadius)
-    // Matte surface: opaque fill, hairline border, soft shadow. No sheen, no glow.
+    // Glass: translucent fill over the volumetric backdrop, breathing light behind (optional),
+    // two-tone soft shadow, a lit top edge and a gradient hairline. Matte — no specular sheen.
+    val breathing = if (glowColor != null) rememberBreathing(label = "cardGlow") else null
     Box(
         modifier = modifier
+            .then(
+                if (glowColor != null && breathing != null) {
+                    Modifier.softGlow(color = glowColor, radius = cornerRadius * 2.4f, alpha = 0.32f * breathing.value)
+                } else {
+                    Modifier
+                },
+            )
             .shadow(
                 elevation = elevation,
                 shape = shape,
                 clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.5f),
-                spotColor = Color.Black.copy(alpha = 0.6f),
+                ambientColor = Color.Black.copy(alpha = 0.55f),
+                spotColor = Color.Black.copy(alpha = 0.7f),
             )
             .clip(shape)
             .background(containerColor)
-            .border(1.dp, borderColor, shape),
+            .glassEdge(cornerRadius = cornerRadius, borderColor = borderColor),
     ) {
         // Material Card/Surface provide a content colour; mirror that so any Text
         // without an explicit colour stays light on the dark glass.
@@ -155,10 +194,11 @@ fun GlassCard(
 // ---------------------------------------------------------------------------
 
 /**
- * Calm dark-mode backdrop. A static status-tinted light source sits just above
- * the top edge, a faint brand tint warms the lower-left corner and a bottom
- * vignette anchors the navigation bar. Nothing drifts or pulses here, so the
- * surface never flickers and every screen rests on a true dark base.
+ * Volumetric dark backdrop. A status-tinted light source sits just above the top edge,
+ * three soft graphite-family orbs drift very slowly behind the glass panels (accent upper
+ * right, slate lower left, plum mid left) and a bottom vignette anchors the navigation bar.
+ * The drift is so slow it reads as light in a room, never as motion. With [intensity] 0
+ * only the vignette is skipped and the flat graphite base shows.
  */
 @Composable
 fun AmbientBackground(
@@ -171,6 +211,26 @@ fun AmbientBackground(
         animationSpec = tween(durationMillis = 900),
         label = "ambientTone",
     )
+    // Volumetric light sources drift very slowly — the room feels lit, nothing flickers.
+    val drift = rememberInfiniteTransition(label = "ambientDrift")
+    val d1 by drift.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(16000, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+        label = "drift1",
+    )
+    val d2 by drift.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(21000, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+        label = "drift2",
+    )
+    val d3 by drift.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(animation = tween(13000, easing = LinearEasing), repeatMode = RepeatMode.Reverse),
+        label = "drift3",
+    )
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
@@ -179,17 +239,33 @@ fun AmbientBackground(
         // Status light — only its soft falloff reaches the content area.
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(toneAnimated.copy(alpha = 0.10f * i), Color.Transparent),
+                colors = listOf(toneAnimated.copy(alpha = 0.11f * i), Color.Transparent),
                 center = Offset(w * 0.5f, -h * 0.10f),
                 radius = w * 1.05f,
             ),
         )
-        // Brand tint — keeps the lower frame from reading as flat black.
+        // Accent orb — upper right, drifts left and down.
         drawRect(
             brush = Brush.radialGradient(
-                colors = listOf(Design.indigo.copy(alpha = 0.06f * i), Color.Transparent),
-                center = Offset(w * 0.05f, h * 1.05f),
+                colors = listOf(Design.orbAccent.copy(alpha = 0.17f * i), Color.Transparent),
+                center = Offset(w * (0.94f - 0.14f * d1), h * (0.10f + 0.07f * d1)),
+                radius = w * 0.72f,
+            ),
+        )
+        // Slate orb — lower left, drifts right and up.
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Design.orbSlate.copy(alpha = 0.20f * i), Color.Transparent),
+                center = Offset(w * (0.02f + 0.12f * d2), h * (1.02f - 0.08f * d2)),
                 radius = w * 0.85f,
+            ),
+        )
+        // Plum orb — mid left, slow counter-drift.
+        drawRect(
+            brush = Brush.radialGradient(
+                colors = listOf(Design.orbPlum.copy(alpha = 0.12f * i), Color.Transparent),
+                center = Offset(w * (0.18f + 0.10f * d3), h * (0.58f - 0.08f * d3)),
+                radius = w * 0.62f,
             ),
         )
         // Vignette — deepens the bottom so the connect control and nav bar pop.
@@ -214,6 +290,7 @@ fun PulsingDot(
     size: Dp,
     modifier: Modifier = Modifier,
     glow: Boolean = true,
+    ripple: Boolean = false,
 ) {
     val transition = rememberInfiniteTransition(label = "pulsingDot")
     val pulse by transition.animateFloat(
@@ -226,6 +303,9 @@ fun PulsingDot(
         label = "pulsingDotAlpha",
     )
     Box(modifier = modifier.size(size * 2f), contentAlignment = Alignment.Center) {
+        if (ripple) {
+            RippleRing(color = color, modifier = Modifier.fillMaxSize())
+        }
         if (glow) {
             Box(
                 modifier = Modifier

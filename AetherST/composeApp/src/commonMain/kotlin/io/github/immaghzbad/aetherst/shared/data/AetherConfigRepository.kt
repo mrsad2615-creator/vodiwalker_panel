@@ -224,6 +224,8 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             appLanguage = sanitizeAppLanguage(settings.getString("${prefix}app_language", "auto")),
             ambientBackground = settings.getBoolean("${prefix}ambient_background", true),
             instantConnect = settings.getBoolean("${prefix}instant_connect", true),
+            bestConnectionEnabled = settings.getBoolean("${prefix}best_connection_enabled", false),
+            bestConnectionIntervalMin = (settings.getString("${prefix}best_connection_interval_min", "5").toIntOrNull() ?: 5).coerceIn(3, 30),
             tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
             blockedPackages = settings.getStringSet("${prefix}blocked_packages", emptySet()),
@@ -467,6 +469,8 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putString("${prefix}app_language", sanitizeAppLanguage(cfg.appLanguage))
         settings.putBoolean("${prefix}ambient_background", cfg.ambientBackground)
         settings.putBoolean("${prefix}instant_connect", cfg.instantConnect)
+        settings.putBoolean("${prefix}best_connection_enabled", cfg.bestConnectionEnabled)
+        settings.putString("${prefix}best_connection_interval_min", cfg.bestConnectionIntervalMin.toString())
         settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
         settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)
         settings.putStringSet("${prefix}blocked_packages", cfg.blockedPackages)
@@ -612,7 +616,9 @@ class AetherConfigRepository private constructor(private val settings: Settings)
                 presetId = "ironclad",
                 protocol = AetherProtocol.WG,
                 noise = AetherNoise.AGGRESSIVE,
-                scanMode = AetherScanMode.STEALTH,
+                // Fast WireGuard: turbo scan stops at the first answering edge, the saved edge is reused
+                // on every later connect, and no TLS fragmenting slows the WARP API calls.
+                scanMode = AetherScanMode.TURBO,
                 echEnabled = false,
                 httpProxyEnabled = true,
                 h2Mode = true,
@@ -621,6 +627,17 @@ class AetherConfigRepository private constructor(private val settings: Settings)
                 tlsGroups = "",
                 fragmentSize = "16-32",
                 fragmentDelay = "2-10",
+                quickReconnect = true,
+                smartReconnect = true,
+                reconnectRetryLimit = 30,
+                keepaliveEnabled = true,
+                keepalive = 25,
+                validateSecs = 6,
+                reconnectSecs = 2,
+                quicV2Probe = true,
+                perfProfile = AetherPerfProfile.HIGH,
+                cloakEnabled = false,
+                mimEnabled = false,
                 mtu = 1330,
                 connectionMode = ConnectionMode.TUNNEL
             )

@@ -54,6 +54,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -93,6 +94,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -145,6 +147,7 @@ import io.github.immaghzbad.aetherst.shared.model.PsiphonChainMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.LogLevel
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
+import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import io.github.immaghzbad.aetherst.shared.ui.components.CountryFlag
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.i18n.StringsFa
@@ -191,6 +194,7 @@ fun DashboardScreen(
     val strings = LocalAppStrings.current
     val uriHandler = LocalUriHandler.current
     val settings = platformContext?.let { getSettings(it) }
+    val scoutState by Bridge.scoutState.collectAsState()
 
     LaunchedEffect(Unit) {
         if (settings != null && !settings.getBoolean("support_dialog_dismissed", false)) {
@@ -313,6 +317,7 @@ fun DashboardScreen(
                     }
                 }
 
+                StaggeredAppear(index = 0, modifier = Modifier.fillMaxWidth()) {
                 IosStatusHeroCard(
                     connectionStatus = connectionStatus,
                     elapsedSeconds = elapsedSeconds,
@@ -326,6 +331,7 @@ fun DashboardScreen(
                     hideConfigChips = isCompactHeight,
                     scaleFactor = scaleFactor
                 )
+                }
 
                 if (isWindows && (connectionStatus == ConnectionStatus.RUNNING || connectionStatus == ConnectionStatus.TUN_ACTIVE)) {
                     WindowsProxyPortsCard(
@@ -576,6 +582,18 @@ fun DashboardScreen(
                             onUpdateConfig = onUpdateConfig,
                             scaleFactor = scaleFactor,
                         )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                    if (config.bestConnectionEnabled && !isDesktop) {
+                        StaggeredAppear(index = 1, modifier = Modifier.fillMaxWidth()) {
+                            BestConnectionCard(
+                                config = config,
+                                state = scoutState,
+                                onToggle = { enabled -> onUpdateConfig(config.copy(bestConnectionEnabled = enabled)) },
+                                onIntervalChange = { minutes -> onUpdateConfig(config.copy(bestConnectionIntervalMin = minutes)) },
+                                scaleFactor = scaleFactor,
+                            )
+                        }
                         Spacer(modifier = Modifier.height(10.dp))
                     }
                     IosProtocolSegmentedControl(
@@ -1114,6 +1132,7 @@ fun IosStatusHeroCard(
             .fillMaxWidth()
             .testTag("status_hero_card"),
         cornerRadius = Design.radiusLg,
+        glowColor = if (connectionStatus == ConnectionStatus.RUNNING) statusColor else null,
     ) {
         Box(
             modifier = Modifier
@@ -1131,7 +1150,8 @@ fun IosStatusHeroCard(
                         PulsingDot(
                             color = statusColor,
                             size = (7 * scaleFactor).dp,
-                            glow = connectionStatus != ConnectionStatus.STOPPED
+                            glow = connectionStatus != ConnectionStatus.STOPPED,
+                            ripple = connectionStatus == ConnectionStatus.RUNNING
                         )
                         Spacer(modifier = Modifier.width((2 * scaleFactor).dp))
                                 Text(
@@ -1157,10 +1177,12 @@ fun IosStatusHeroCard(
                         shape = RoundedCornerShape(Design.radiusSm),
                         color = Design.inset
                     ) {
-                        val protocolText = if (config.protocol == AetherProtocol.MASQUE) {
-                            if (config.h2Mode) "MASQUE (H2)" else "MASQUE (H3)"
-                        } else {
-                            config.protocol.displayName
+                        val scoutState by Bridge.scoutState.collectAsState()
+                        val activeLink = scoutState?.activeLink
+                        val protocolText = when {
+                            activeLink != null -> activeLink.label
+                            config.protocol == AetherProtocol.MASQUE -> if (config.h2Mode) "MASQUE (H2)" else "MASQUE (H3)"
+                            else -> config.protocol.displayName
                         }
                         Text(
                             text = protocolText,
@@ -1170,6 +1192,35 @@ fun IosStatusHeroCard(
                             color = IosActiveBlue,
                             fontSize = (8.5 * scaleFactor).sp
                         )
+                    }
+                    val connectMs by Bridge.connectDurationMs.collectAsState()
+                    val connectInstant by Bridge.connectInstant.collectAsState()
+                    if (connectionStatus == ConnectionStatus.RUNNING && connectMs != null) {
+                        Spacer(modifier = Modifier.width((6 * scaleFactor).dp))
+                        Surface(
+                            shape = RoundedCornerShape(Design.radiusSm),
+                            color = IosActiveBlue.copy(alpha = 0.16f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = (7 * scaleFactor).dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Bolt,
+                                    contentDescription = null,
+                                    tint = IosActiveBlue,
+                                    modifier = Modifier.size((10 * scaleFactor).dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = if (connectInstant) strings.CONNECT_INSTANT else strings.CONNECTED_IN.replace("{s}", formatConnectSeconds(connectMs ?: 0L)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = IosActiveBlue,
+                                    fontSize = (8.5 * scaleFactor).sp
+                                )
+                            }
+                        }
                     }
                 }
 
@@ -2044,6 +2095,12 @@ fun IosProtocolSegmentedControl(
                 }
             }
         }
+}
+
+/** 820 ms -> "0.8" (no platform number formatting). */
+private fun formatConnectSeconds(ms: Long): String {
+    val tenths = (ms / 100L).toInt()
+    return "${tenths / 10}.${tenths % 10}"
 }
 
 private fun formatTime(seconds: Long): String {

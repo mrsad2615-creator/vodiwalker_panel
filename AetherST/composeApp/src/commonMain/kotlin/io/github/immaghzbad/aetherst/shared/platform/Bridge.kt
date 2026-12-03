@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.shared.platform
 
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
+import io.github.immaghzbad.aetherst.shared.model.ScoutState
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -21,6 +22,12 @@ object Bridge : BridgeContract {
     override val trafficOverride = MutableStateFlow<SessionTraffic?>(null)
     override val elapsedOverride = MutableStateFlow<Long?>(null)
     override val isWaitingForCode = MutableStateFlow<Boolean?>(null)
+    /** Live state of the "best & strongest connection" scout (Android engine writes, the UI reads). */
+    val scoutState = MutableStateFlow<ScoutState?>(null)
+    /** Wall-clock length of the last successful connect, shown as a "connected in" badge. */
+    val connectDurationMs = MutableStateFlow<Long?>(null)
+    /** True when the last connect adopted a pre-warmed core. */
+    val connectInstant = MutableStateFlow(false)
 
     var pickFile: ((onResult: (String?) -> Unit) -> Unit)? = null
     var saveFile: ((fileName: String, content: String, onResult: (Boolean) -> Unit) -> Unit)? = null

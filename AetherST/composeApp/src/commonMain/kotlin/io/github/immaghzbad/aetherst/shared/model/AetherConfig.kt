@@ -259,6 +259,10 @@ data class AetherConfig(
     val ambientBackground: Boolean = true,
     /** Keep the tunnel core warm while disconnected so connecting is instant. */
     val instantConnect: Boolean = true,
+    /** "Best & strongest connection" (Android): 60 s deep server search after each connect, then background re-probing. */
+    val bestConnectionEnabled: Boolean = false,
+    /** Minutes between background re-checks while best-connection mode is on. */
+    val bestConnectionIntervalMin: Int = 5,
 ) {
     /** Fields the tunnel core actually consumes — decides whether a warm core must be restarted. */
     fun coreSignature(): List<Any?> = listOf(

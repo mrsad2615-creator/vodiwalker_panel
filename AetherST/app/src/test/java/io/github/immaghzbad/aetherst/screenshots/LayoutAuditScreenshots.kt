@@ -47,6 +47,10 @@ import io.github.immaghzbad.aetherst.shared.model.OnboardingStep
 import io.github.immaghzbad.aetherst.shared.model.ProtocolAttemptResult
 import io.github.immaghzbad.aetherst.shared.model.ProtocolTestStatus
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
+import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
+import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
+import io.github.immaghzbad.aetherst.shared.model.ScoutState
+import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import io.github.immaghzbad.aetherst.shared.ui.components.AmbientBackground
 import io.github.immaghzbad.aetherst.shared.ui.components.IosSegmentedOptions
 import io.github.immaghzbad.aetherst.shared.ui.components.LayerChip
@@ -226,9 +230,9 @@ class LayoutAuditScreenshots {
     private fun config(fa: Boolean) = if (fa) AetherConfig(appLanguage = "fa") else AetherConfig(appLanguage = "en")
 
     @Composable
-    private fun Dashboard(fa: Boolean, status: ConnectionStatus, elapsed: Long = 0L, traffic: SessionTraffic = SessionTraffic(), ip: IpInfo = IpInfo(), ping: PingState = PingState()) {
+    private fun Dashboard(fa: Boolean, status: ConnectionStatus, elapsed: Long = 0L, traffic: SessionTraffic = SessionTraffic(), ip: IpInfo = IpInfo(), ping: PingState = PingState(), cfg: AetherConfig? = null) {
         DashboardScreen(
-            config = config(fa),
+            config = cfg ?: config(fa),
             connectionStatus = status,
             elapsedSeconds = elapsed,
             sessionTraffic = traffic,
@@ -333,6 +337,66 @@ class LayoutAuditScreenshots {
     @Test
     fun audit_dashboard_en_idle() = frame("audit_dashboard_en_idle", rtl = false, fa = false, fontScale = 1f) {
         Dashboard(fa = false, status = ConnectionStatus.STOPPED)
+    }
+
+    @Test
+    fun audit_dashboard_fa_scout_searching() {
+        Bridge.scoutState.value = ScoutState(
+            phase = ScoutPhase.SEARCHING,
+            progress = 0.42f,
+            tested = 5,
+            total = 12,
+            candidates = listOf(
+                ScoutCandidate(label = "WireGuard", endpoint = "162.159.192.1:2408", protocol = "wg", transport = "udp", latencyMs = 96, kbps = 1420, score = 0.29f, ok = true),
+                ScoutCandidate(label = "MASQUE H2", endpoint = "188.114.96.1:443", protocol = "masque", transport = "h2", latencyMs = 74, kbps = 3120, score = 0.47f, ok = true),
+                ScoutCandidate(label = "WireGuard", endpoint = "188.114.97.1:2408", protocol = "wg", transport = "udp", latencyMs = -1, kbps = -1, score = 0f, ok = false),
+            ),
+            current = ScoutCandidate(label = "WireGuard", endpoint = "—", protocol = "wg", transport = "udp", latencyMs = 210, kbps = 1840, score = 0.33f, ok = true, isCurrent = true),
+        )
+        Bridge.connectDurationMs.value = 820L
+        Bridge.connectInstant.value = true
+        try {
+            frame("audit_dashboard_fa_scout_searching", rtl = true, fa = true, fontScale = 1f) {
+                Dashboard(fa = true, status = ConnectionStatus.RUNNING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
+            }
+        } finally {
+            Bridge.scoutState.value = null
+            Bridge.connectDurationMs.value = null
+            Bridge.connectInstant.value = false
+        }
+    }
+
+    @Test
+    fun audit_dashboard_fa_scout_locked() {
+        val best = ScoutCandidate(label = "MASQUE H2", endpoint = "188.114.96.1:443", protocol = "masque", transport = "h2", latencyMs = 68, kbps = 4860, score = 0.73f, ok = true, isCurrent = true)
+        Bridge.scoutState.value = ScoutState(
+            phase = ScoutPhase.KEEPING,
+            progress = 1f,
+            tested = 12,
+            total = 12,
+            candidates = listOf(
+                best,
+                ScoutCandidate(label = "WireGuard", endpoint = "162.159.192.1:2408", protocol = "wg", transport = "udp", latencyMs = 96, kbps = 1420, score = 0.29f, ok = true),
+                ScoutCandidate(label = "MASQUE H3", endpoint = "162.159.193.1:443", protocol = "masque", transport = "h3", latencyMs = 81, kbps = 2210, score = 0.38f, ok = true),
+            ),
+            current = ScoutCandidate(label = "WireGuard", endpoint = "—", protocol = "wg", transport = "udp", latencyMs = 210, kbps = 1840, score = 0.33f, ok = true, isCurrent = true),
+            best = best,
+            activeLink = best,
+            nextCheckInSeconds = 4 * 60 + 52,
+            switches = 1,
+            lastDurationMs = 31_400L,
+        )
+        Bridge.connectDurationMs.value = 820L
+        Bridge.connectInstant.value = true
+        try {
+            frame("audit_dashboard_fa_scout_locked", rtl = true, fa = true, fontScale = 1f) {
+                Dashboard(fa = true, status = ConnectionStatus.RUNNING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
+            }
+        } finally {
+            Bridge.scoutState.value = null
+            Bridge.connectDurationMs.value = null
+            Bridge.connectInstant.value = false
+        }
     }
 
     @Test

@@ -120,6 +120,8 @@ import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
 import io.github.immaghzbad.aetherst.shared.model.IpInfoProvider
 import io.github.immaghzbad.aetherst.shared.model.TunnelEngine
 import io.github.immaghzbad.aetherst.shared.ui.components.AppDivider
+import io.github.immaghzbad.aetherst.shared.ui.components.CompactSegmented
+import io.github.immaghzbad.aetherst.shared.ui.components.ScoutIntervalOptions
 import io.github.immaghzbad.aetherst.shared.ui.components.IosActionRow
 import io.github.immaghzbad.aetherst.shared.ui.components.IosConfirmationDialog
 import io.github.immaghzbad.aetherst.shared.ui.components.IosGroupCard
@@ -352,6 +354,21 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
         val opts = if (isAndroid) listOf(strings.TUN_MODE, strings.PROXY_ONLY) else if (isDesktop) listOf(strings.TUN_MODE_GLOBAL, strings.SYSTEM_PROXY, strings.PROXY_ONLY) else listOf(strings.TUN_MODE_GLOBAL, strings.SYSTEM_PROXY, strings.PROXY_ONLY)
         if (isAndroid) {
             IosSwitchRow(icon = Icons.Default.Bolt, iconBg = AppPalette.accent, title = strings.INSTANT_CONNECT, subtitle = strings.INSTANT_CONNECT_SUB, checked = config.instantConnect, onCheckedChange = { on -> onUpdateConfig(config.copy(instantConnect = on)) }, testTag = "instant_connect_switch")
+            AppDivider()
+            IosSwitchRow(icon = Icons.Default.Radar, iconBg = AppPalette.statusScanning, title = strings.BEST_CONNECTION, subtitle = strings.BEST_CONNECTION_SUB, checked = config.bestConnectionEnabled, onCheckedChange = { on -> onUpdateConfig(config.copy(bestConnectionEnabled = on)) }, testTag = "best_connection_switch")
+            if (config.bestConnectionEnabled) {
+                AppDivider()
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(strings.BEST_CONNECTION_INTERVAL, color = IosSecondaryLabel, fontSize = 12.sp)
+                    val intervalIdx = ScoutIntervalOptions.indexOf(config.bestConnectionIntervalMin).let { if (it < 0) 1 else it }
+                    CompactSegmented(
+                        options = ScoutIntervalOptions.map { strings.MINUTES_SHORT.replace("{n}", it.toString()) },
+                        selectedIndex = intervalIdx,
+                        onSelect = { i -> onUpdateConfig(config.copy(bestConnectionIntervalMin = ScoutIntervalOptions[i])) },
+                    )
+                }
+                Text(strings.BEST_CONN_DATA_NOTE, color = IosSecondaryLabel.copy(alpha = 0.85f), fontSize = 10.5.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
+            }
             AppDivider()
         }
         IosPickerRow(icon = Icons.Default.VpnLock, iconBg = AppPalette.statusConnected,             title = strings.CONNECTION_MODE, value = when (config.connectionMode) { ConnectionMode.TUNNEL -> if (isAndroid) strings.TUN_MODE else strings.TUN_MODE_GLOBAL; ConnectionMode.SYSTEM_PROXY -> strings.SYSTEM_PROXY; else -> strings.PROXY_ONLY }, options = opts, onOptionSelected = { val m = if (isAndroid) { if (it == 0) ConnectionMode.TUNNEL else ConnectionMode.PROXY_ONLY } else if (isDesktop) { when (it) { 0 -> ConnectionMode.TUNNEL; 1 -> ConnectionMode.SYSTEM_PROXY; else -> ConnectionMode.PROXY_ONLY } } else { when (it) { 0 -> ConnectionMode.TUNNEL; 1 -> ConnectionMode.SYSTEM_PROXY; else -> ConnectionMode.PROXY_ONLY } }; onUpdateConfig(config.copy(connectionMode = m)) })

@@ -52,9 +52,25 @@ object Design {
     /** Connect-switch track while idle. */
     val trackIdle: Color = Color(0xFF1B1E25)
 
+    // ---- Glass & volumetric depth (v5) ----------------------------------------
+    /** Translucent card fill: the volumetric backdrop shows through, so panels read as glass. */
+    val glassTint: Color = Color(0xC2171A20)
+    /** Denser translucent fill for panels that sit on other panels. */
+    val glassTintStrong: Color = Color(0xE6171A20)
+    /** Light caught on the top edge of a glass panel. */
+    val edgeLight: Color = Color(0x2EFFFFFF)
+    /** Gradient hairline for glass edges — bright at the top-left. */
+    val glassEdgeTop: Color = Color(0x33FFFFFF)
+    /** Gradient hairline for glass edges — faint at the bottom-right. */
+    val glassEdgeBottom: Color = Color(0x0AFFFFFF)
+    /** Soft light sources behind the panels (all in the graphite family, one accent hue). */
+    val orbAccent: Color = Color(0xFF3B6FD9)
+    val orbSlate: Color = Color(0xFF2B3650)
+    val orbPlum: Color = Color(0xFF3A3450)
+
     // ---- Legacy aliases (so existing call sites keep compiling) ---------------
-    val glassFill: Color = surface
-    val glassFillStrong: Color = surfaceHigh
+    val glassFill: Color = glassTint
+    val glassFillStrong: Color = glassTintStrong
     val glassBorder: Color = border
     val glassBorderSoft: Color = borderSoft
 

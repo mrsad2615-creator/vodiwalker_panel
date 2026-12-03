@@ -122,6 +122,8 @@ class DashboardScreenshots {
 
     @Test
     fun dashboard_connected() {
+        io.github.immaghzbad.aetherst.shared.platform.Bridge.connectDurationMs.value = 820L
+        io.github.immaghzbad.aetherst.shared.platform.Bridge.connectInstant.value = true
         render(
             status = ConnectionStatus.RUNNING,
             elapsed = 2 * 3600L + 14 * 60L + 9L,

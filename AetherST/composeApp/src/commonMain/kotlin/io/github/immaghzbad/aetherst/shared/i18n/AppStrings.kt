@@ -115,6 +115,26 @@ interface AppStrings {
     val INSTANT_CONNECT: String
     val INSTANT_CONNECT_SUB: String
     val LAYERS_ACTIVE: String
+    val BEST_CONNECTION: String
+    val BEST_CONNECTION_SUB: String
+    val BEST_CONNECTION_INTERVAL: String
+    val BEST_CONN_SEARCHING: String
+    val BEST_CONN_TESTING: String
+    val BEST_CONN_LOCKED: String
+    val BEST_CONN_SWITCHING: String
+    val BEST_CONN_NEXT_CHECK: String
+    val BEST_CONN_CURRENT: String
+    val BEST_CONN_BEST: String
+    val BEST_CONN_IDLE: String
+    val BEST_CONN_KEEPING: String
+    val BEST_CONN_NONE: String
+    val BEST_CONN_SWITCHED: String
+    val BEST_CONN_LATENCY: String
+    val BEST_CONN_SPEED: String
+    val BEST_CONN_DATA_NOTE: String
+    val CONNECTED_IN: String
+    val CONNECT_INSTANT: String
+    val MINUTES_SHORT: String
     val CONNECT_BUTTON_STYLE: String
     val CONNECT_BUTTON_SWIPE: String
     val CONNECT_BUTTON_CAPSULE: String

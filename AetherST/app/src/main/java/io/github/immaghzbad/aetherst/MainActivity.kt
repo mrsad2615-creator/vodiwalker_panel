@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.pm.ActivityInfo
 import android.os.Build
 import android.os.Bundle
+import io.github.immaghzbad.aetherst.core.ConnectionController
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -83,6 +84,12 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(PlatformContext(this))
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // The user is looking at the app: make sure a warm core is waiting behind the connect switch.
+        runCatching { ConnectionController.getInstance(applicationContext).preWarm() }
     }
 
     override fun onDestroy() {

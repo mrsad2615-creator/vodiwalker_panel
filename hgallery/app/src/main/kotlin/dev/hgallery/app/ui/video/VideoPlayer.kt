@@ -87,6 +87,11 @@ fun VideoPlayerScreen(
         controller.restoreSettings()
     }
 
+    // Connect media session for system controls (lock screen, headset, etc.).
+    LaunchedEffect(controller, context) {
+        controller.connectMediaSession(context)
+    }
+
     // Persist settings whenever they change.
     LaunchedEffect(
         controller.speed,
@@ -123,6 +128,7 @@ fun VideoPlayerScreen(
     var chromeVisible by remember { mutableStateOf(true) }
     var chromePinned by remember { mutableStateOf(false) }
     var fillScreen by remember { mutableStateOf(false) }
+    var videoInfoVisible by remember { mutableStateOf(false) }
 
     val chrome = PlayerPolicy.chromeFor(
         state = controller.state,
@@ -313,7 +319,7 @@ fun VideoPlayerScreen(
                         }
                     },
                     onInfo = {
-                        // Video info dialog (placeholder).
+                        videoInfoVisible = true
                     },
                     onFrameCapture = {
                         kotlinx.coroutines.launch(Dispatchers.Default) {
@@ -336,6 +342,15 @@ fun VideoPlayerScreen(
                         // Placeholder for next item.
                     },
                 ),
+            )
+        }
+
+        // Video info overlay panel.
+        if (videoInfoVisible) {
+            VideoInfoPanel(
+                visible = true,
+                controller = controller,
+                onDismiss = { videoInfoVisible = false },
             )
         }
     }

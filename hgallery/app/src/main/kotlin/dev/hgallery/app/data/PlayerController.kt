@@ -28,9 +28,15 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem as Media3Item
 import androidx.media3.common.PlaybackException
+import androidx.media3.common.Format
 import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.session.MediaSession
+import androidx.media3.session.MediaSessionService
+import androidx.media3.session.PlayerCommand
+import androidx.media3.session.SessionCommand
+import androidx.media3.session.SessionResult
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.exoplayer.trackselection.MappingTrackSelector
@@ -140,6 +146,13 @@ class PlayerController(
 
     /** Track overrides, keyed by renderer type. */
     private val trackOverrides = ConcurrentHashMap<Int, TrackOverride>()
+
+    /** Media session for system playback controls (lock screen, headset, notifications). */
+    private var mediaSession: MediaSession? = null
+
+    /** Whether the media session has been connected. */
+    val isMediaSessionConnected: Boolean
+        get() = mediaSession != null
 
     val player: ExoPlayer = ExoPlayer.Builder(appContext).build().apply {
         // Without a declared usage the platform files this stream under "unknown":
@@ -260,6 +273,18 @@ class PlayerController(
         player.addListener(listener)
     }
 
+    /** Connects the media session so system controls (lock screen, headset, etc.) work. */
+    fun connectMediaSession(context: Context) {
+        if (mediaSession != null) return
+        mediaSession = MediaSession.Builder(context, player).build()
+    }
+
+    /** Releases the media session. */
+    fun releaseMediaSession() {
+        mediaSession?.release()
+        mediaSession = null
+    }
+
     /** Restores persisted settings (speed, aspect, repeat, gesture lock, position). */
     suspend fun restoreSettings() {
         speed = settings.readSpeed()
@@ -290,6 +315,7 @@ class PlayerController(
     /** Called from a `DisposableEffect`, never from the composable body. */
     fun release() {
         pollJob?.cancel()
+        releaseMediaSession()
         player.removeListener(listener)
         player.release()
     }
@@ -490,6 +516,46 @@ class PlayerController(
     fun clearSubtitleTrackOverride() {
         clearAudioTrackOverride(C.TRACK_TYPE_TEXT)
     }
+
+    // ------------------------------------------------------------ media info
+
+    /** Returns the video width, or 0 if unavailable. */
+    val videoWidth: Int
+        get() = player.videoWidth
+
+    /** Returns the video height, or 0 if unavailable. */
+    val videoHeight: Int
+        get() = player.videoHeight
+
+    /** Returns the duration in milliseconds, or 0 if unknown. */
+    val mediaDurationMs: Long
+        get() = player.duration.coerceAtLeast(0L)
+
+    /** Returns the current position in milliseconds. */
+    val mediaPositionMs: Long
+        get() = player.currentPosition.coerceAtLeast(0L)
+
+    /** Returns the buffered percentage (0-100), or 0 if unknown. */
+    val bufferedPercentage: Int
+        get() {
+            val buffered = player.bufferedPercentage
+            return if (buffered == Player.PERCENTAGE_POSITION_UNSET) 0 else buffered
+        }
+
+    /** Returns the track format info for a given renderer type and track index. */
+    fun getTrackFormat(rendererType: Int, trackIndex: Int): androidx.media3.common.Format? {
+        val trackSelector = player.trackSelector
+        if (trackSelector !is MappingTrackSelector) return null
+        val groups = trackSelector.currentMappings
+        val group = groups.firstOrNull { it.rendererType == rendererType } ?: return null
+        val tracks = group.trackGroups
+        if (trackIndex < 0 || trackIndex >= tracks.size) return null
+        return tracks[trackIndex].getFormat(trackIndex)
+    }
+
+    /** Returns whether the media is currently playing. */
+    val isMediaPlaying: Boolean
+        get() = player.isPlaying
 
     // ------------------------------------------------------------ A-B repeat
 

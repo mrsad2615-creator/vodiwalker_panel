@@ -124,6 +124,13 @@
     <string name="media_desc_favourite_photo">Favourite photo, %1$s</string>
     <string name="media_desc_video">Video, %1$s, %2$s</string>
     <string name="media_desc_video_no_length">Video, %1$s</string>
+    <string name="video_info_duration">Duration</string>
+    <string name="video_info_position">Position</string>
+    <string name="video_info_resolution">Resolution</string>
+    <string name="video_info_buffered">Buffered</string>
+    <string name="video_info_playing">Playing</string>
+    <string name="video_yes">Yes</string>
+    <string name="video_no">No</string>
     <plurals name="media_length_seconds">
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>

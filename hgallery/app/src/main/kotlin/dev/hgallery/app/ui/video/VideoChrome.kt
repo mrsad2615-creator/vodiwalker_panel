@@ -876,3 +876,77 @@ fun PlayerSkipHint(hintMs: Long) {
         )
     }
 }
+
+/** Video information panel. Shows technical metadata about the current media. */
+@Composable
+fun VideoInfoPanel(
+    visible: Boolean,
+    controller: dev.hgallery.app.data.PlayerController,
+    onDismiss: () -> Unit,
+) {
+    if (!visible) return
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.75f)),
+    ) {
+        Text(
+            text = stringResource(R.string.video_info),
+            style = MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            modifier = Modifier.padding(16.dp),
+        )
+        Spacer(Modifier.height(8.dp))
+
+        InfoRow(
+            label = stringResource(R.string.video_info_duration),
+            value = PlayerPolicy.timecode(controller.mediaDurationMs),
+        )
+        InfoRow(
+            label = stringResource(R.string.video_info_position),
+            value = PlayerPolicy.timecode(controller.mediaPositionMs),
+        )
+        InfoRow(
+            label = stringResource(R.string.video_info_resolution),
+            value = "${controller.videoWidth}x${controller.videoHeight}",
+        )
+        InfoRow(
+            label = stringResource(R.string.video_info_buffered),
+            value = "${controller.bufferedPercentage}%",
+        )
+        InfoRow(
+            label = stringResource(R.string.video_info_playing),
+            value = if (controller.isMediaPlaying) stringResource(R.string.video_yes) else stringResource(R.string.video_no),
+        )
+
+        Spacer(Modifier.height(16.dp))
+        HgIconButton(
+            icon = HgIcons.Close,
+            contentDescription = stringResource(R.string.close),
+            onClick = onDismiss,
+            tint = Color.White,
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+/** A single row in the video info panel. */
+@Composable
+private fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White.copy(alpha = 0.7f),
+            modifier = Modifier.weight(1f),
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color.White,
+        )
+    }
+}

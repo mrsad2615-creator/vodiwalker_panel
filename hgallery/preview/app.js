@@ -2,10 +2,10 @@
   'use strict';
 
   /* ---------- Sample data so the preview is not empty ---------- */
-  const sampleColors = ['#ffab91','#a1c4fd','#b2f2bb','#ffd3b6','#aaaaaa','#c2c2c2'];
-  const names = ['DSC001.jpg','DSC002.jpg','DSC003.jpg','DSC004.jpg','DSC005.jpg',
-                 'DSC006.jpg','DSC007.jpg','DSC008.jpg','DSC009.jpg','DSC010.jpg',
-                 'VID001.mp4','VID002.mp4'];
+  const sampleColors = ['#ffab91','#a1c4fd','#b2f2bb','#ffd3b6','#aaaaaa','#c2c2c2','#ffd1dc','#d1c4e9','#b2dfdb','#fff59d'];
+  const names = [];
+  for (let i = 1; i <= 40; i++) names.push(`DSC${String(i).padStart(3,'0')}.jpg`);
+  for (let i = 1; i <= 6; i++) names.push(`VID${String(i).padStart(3,'0')}.mp4`);
   const now = Date.now();
   const sampleMedia = names.map((name, i) => {
     const color = sampleColors[i % sampleColors.length];
@@ -250,7 +250,10 @@
     const dx = event.touches[0].clientX - touchStartX;
     const dy = event.touches[0].clientY - touchStartY;
     if (!isSwipe && Math.abs(dx) > 20 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      isSwipe = true; event.preventDefault();
+      isSwipe = true;
+    }
+    if (isSwipe && Math.abs(dx) > Math.abs(dy)) {
+      event.preventDefault();
     }
   }, { passive: false });
   app.addEventListener('touchend', event => {

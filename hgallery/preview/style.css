@@ -17,14 +17,14 @@
   --danger:#E64545;
   --fontMain:Inter,Vazir,sans-serif;
 }
-html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#F4F4F5;color:var(--textPrimary);font-family:var(--fontMain);font-synthesis:none}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#F4F4F5;color:var(--textPrimary);font-family:var(--fontMain);font-synthesis:none;-webkit-overflow-scrolling:touch}
 button,input{font:inherit}button{cursor:pointer}button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.device-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}
-.device{width:min(100%,390px);aspect-ratio:390/790;max-height:100%;background:#171c22;padding:8px;border-radius:44px;box-shadow:0 30px 70px rgba(71,90,106,0.3),0 6px 12px rgba(71,90,106,0.1);display:flex;align-items:center;justify-content:center}
+.device-wrap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;overflow:auto;-webkit-overflow-scrolling:touch}
+.device{width:min(100%,390px);height:min(100vh,790px);aspect-ratio:390/790;background:#171c22;padding:8px;border-radius:44px;box-shadow:0 30px 70px rgba(71,90,106,0.3),0 6px 12px rgba(71,90,106,0.1);display:flex;align-items:center;justify-content:center;flex-shrink:0}
 .screen{background:var(--page);color:var(--textPrimary);position:relative;width:100%;height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column}
 .system-bar{flex:none;height:24px;direction:ltr;display:flex;justify-content:space-between;align-items:center;padding:0 14px;font:500 10px Inter;color:var(--textSecondary)}
 .system-icons{font-size:9px;letter-spacing:1px}
-.app{display:flex;flex-direction:column;flex:1;min-height:0;background:var(--page);font-family:var(--fontMain)}
+.app{display:flex;flex-direction:column;height:100%;min-height:0;background:var(--page);font-family:var(--fontMain)}
 .app-header{flex:none;padding:14px 20px 10px}
 .toolbar{min-height:48px;display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .icon-button{border:0;background:transparent;color:var(--textPrimary);padding:0;width:48px;height:48px;display:grid;place-items:center;border-radius:50%}

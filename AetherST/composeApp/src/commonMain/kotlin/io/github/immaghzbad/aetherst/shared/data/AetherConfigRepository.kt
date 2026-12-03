@@ -46,13 +46,13 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             pureLinkMigrationPending = false
             val cfg = _config.value
             if (cfg.psiphonEnabled || cfg.psiphonOnly || !cfg.lastResortFallback) {
-                LogRepository.i("Upgrading to the pure link: direct ${cfg.protocol} first, Psiphon becomes the automatic last-resort fallback")
-                val upgraded = enforceWireGuardConstraints(cfg.copy(psiphonEnabled = false, psiphonOnly = false, lastResortFallback = true))
+                LogRepository.i("Upgrading to the two-layer link: Cloudflare tunnel inside Psiphon, single-layer as automatic fallback")
+                val upgraded = enforceWireGuardConstraints(cfg.copy(psiphonEnabled = false, psiphonOnly = false, lastResortFallback = true, dualLayer = true))
                 saveToSettings("", upgraded)
                 saveToSettings("manual_", upgraded)
                 _config.value = upgraded
             } else {
-                LogRepository.i("Pure-link profile already in place (direct ${cfg.protocol}, Psiphon as last-resort fallback)")
+                LogRepository.i("Two-layer link profile already in place (direct ${cfg.protocol} inside Psiphon, single-layer as fallback)")
             }
         }
     }
@@ -90,9 +90,15 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         if (stored.isEmpty() || stored == "turbo" || stored == "custom") flagshipMigrationPending = true
     }
 
-    /** One-time move to the pure link: no Psiphon chain in front of WireGuard/MASQUE, Psiphon only as the automatic last resort. */
+    /**
+     * One-time move to the two-layer link (v7): Psiphon is no longer "last resort only"; it becomes the inner
+     * road of the Cloudflare tunnel. Psiphon-only stays off, and the single-layer link remains the automatic
+     * fallback. Users coming from the pure-link profile (v6) keep a pure single-layer config except that the
+     * two-layer flag turns on.
+     */
     private fun migratePureLink() {
-        if (settings.getBoolean("pure_link_v6", false)) return
+        if (settings.getBoolean("two_layer_v7", false)) return
+        settings.putBoolean("two_layer_v7", true)
         settings.putBoolean("pure_link_v6", true)
         pureLinkMigrationPending = true
     }
@@ -249,6 +255,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             bestConnectionEnabled = settings.getBoolean("${prefix}best_connection_enabled", false),
             bestConnectionIntervalMin = (settings.getString("${prefix}best_connection_interval_min", "5").toIntOrNull() ?: 5).coerceIn(3, 30),
             lastResortFallback = settings.getBoolean("${prefix}last_resort_fallback", true),
+            dualLayer = settings.getBoolean("${prefix}dual_layer", true),
             tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
             blockedPackages = settings.getStringSet("${prefix}blocked_packages", emptySet()),
@@ -495,6 +502,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putBoolean("${prefix}best_connection_enabled", cfg.bestConnectionEnabled)
         settings.putString("${prefix}best_connection_interval_min", cfg.bestConnectionIntervalMin.toString())
         settings.putBoolean("${prefix}last_resort_fallback", cfg.lastResortFallback)
+        settings.putBoolean("${prefix}dual_layer", cfg.dualLayer)
         settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
         settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)
         settings.putStringSet("${prefix}blocked_packages", cfg.blockedPackages)
@@ -591,6 +599,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
                 psiphonEnabled = false,
                 psiphonOnly = false,
                 lastResortFallback = true,
+                dualLayer = true,
                 instantConnect = true,
                 mtu = 1330,
                 connectionMode = ConnectionMode.TUNNEL
@@ -670,6 +679,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
                 cloakEnabled = false,
                 mimEnabled = false,
                 mtu = 1330,
+                dualLayer = true,
                 connectionMode = ConnectionMode.TUNNEL
             )
             else -> current

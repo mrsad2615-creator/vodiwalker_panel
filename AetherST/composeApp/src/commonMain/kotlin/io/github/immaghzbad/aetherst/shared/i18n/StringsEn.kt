@@ -1,4 +1,4 @@
-﻿package io.github.immaghzbad.aetherst.shared.i18n
+package io.github.immaghzbad.aetherst.shared.i18n
 
 object StringsEn : AppStrings {
     override val APP_TITLE = "AetherST Tunnel"
@@ -131,6 +131,9 @@ object StringsEn : AppStrings {
     override val BEST_CONN_DATA_NOTE = "Light profile: 12 servers, about 5 MB per search on mobile data. Instant connect steps aside while this is on"
     override val LAST_RESORT_FALLBACK = "Automatic last-resort fallback"
     override val LAST_RESORT_FALLBACK_SUB = "If WireGuard/MASQUE cannot connect, Psiphon brings the tunnel up automatically so you are never left offline"
+    override val DUAL_LAYER = "Two-layer link (WireGuard inside Psiphon)"
+    override val DUAL_LAYER_SUB = "The Cloudflare tunnel (WireGuard/MASQUE) connects through Psiphon: the exit IP stays Cloudflare while the outer handshake is hidden from the filter. If the Psiphon layer fails, the single-layer link connects automatically"
+    override val DUAL_LAYER_ACTIVE = "Two-layer link"
     override val FALLBACK_ACTIVE = "Psiphon last resort"
     override val STATUS_SCOUT_SEARCHING = "Searching for the strongest link…"
     override val CONNECTED_IN = "Connected in {s}s"

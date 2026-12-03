@@ -238,7 +238,7 @@ class LayoutAuditScreenshots {
             sessionTraffic = traffic,
             ipInfo = ip,
             pingState = ping,
-            appVersion = "1.9.0",
+            appVersion = "1.10.0",
             onToggleVpn = {},
             onUpdateProtocol = {},
             bottomContentPadding = 90.dp,
@@ -327,6 +327,37 @@ class LayoutAuditScreenshots {
             ip = IpInfo(ip = "104.28.212.9", country = "آلمان", countryCode = "DE"),
             ping = PingState(ms = 38L),
         )
+    }
+
+    @Test
+    fun audit_dashboard_fa_two_layer() {
+        Bridge.dualLayerActive.value = true
+        Bridge.lastResortActive.value = false
+        Bridge.connectDurationMs.value = 9_400L
+        Bridge.connectInstant.value = false
+        try {
+            frame("audit_dashboard_fa_two_layer", rtl = true, fa = true, fontScale = 1f) {
+                Dashboard(
+                    fa = true,
+                    status = ConnectionStatus.RUNNING,
+                    elapsed = 14 * 60L + 9L,
+                    traffic = SessionTraffic(
+                        uploadedBytes = 212_411_856L,
+                        downloadedBytes = 1_916_418_432L,
+                        uploadSpeedBps = 96_000.0,
+                        downloadSpeedBps = 1_140_000.0,
+                    ),
+                    ip = IpInfo(ip = "104.28.212.9", country = "آلمان", countryCode = "DE"),
+                    ping = PingState(ms = 212L),
+                    cfg = config(fa = true).copy(dualLayer = true),
+                )
+            }
+        } finally {
+            Bridge.dualLayerActive.value = false
+            Bridge.lastResortActive.value = false
+            Bridge.connectDurationMs.value = null
+            Bridge.connectInstant.value = false
+        }
     }
 
     @Test

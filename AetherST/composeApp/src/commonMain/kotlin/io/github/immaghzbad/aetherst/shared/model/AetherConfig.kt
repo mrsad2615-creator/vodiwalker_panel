@@ -265,6 +265,12 @@ data class AetherConfig(
     val bestConnectionIntervalMin: Int = 5,
     /** Last-resort fallback: when the direct WireGuard/MASQUE link cannot come up, Psiphon brings the tunnel up automatically. */
     val lastResortFallback: Boolean = true,
+    /**
+     * Two-layer link (v7): the Cloudflare tunnel (WireGuard/GOOL/MASQUE) dials through Psiphon, so the outer
+     * handshake is DPI-hidden while the exit IP stays Cloudflare. If the Psiphon leg fails, the connect
+     * falls back to the single-layer link automatically. Needs [lastResortFallback] semantics: never offline.
+     */
+    val dualLayer: Boolean = true,
 ) {
     /** Fields the tunnel core actually consumes — decides whether a warm core must be restarted. */
     fun coreSignature(): List<Any?> = listOf(

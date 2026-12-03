@@ -134,6 +134,11 @@ interface AppStrings {
     val BEST_CONN_DATA_NOTE: String
     val LAST_RESORT_FALLBACK: String
     val LAST_RESORT_FALLBACK_SUB: String
+    /** v7 two-layer link switch. */
+    val DUAL_LAYER: String
+    val DUAL_LAYER_SUB: String
+    /** Dashboard badge while the session rides the two-layer link. */
+    val DUAL_LAYER_ACTIVE: String
     val FALLBACK_ACTIVE: String
     val STATUS_SCOUT_SEARCHING: String
     val CONNECTED_IN: String

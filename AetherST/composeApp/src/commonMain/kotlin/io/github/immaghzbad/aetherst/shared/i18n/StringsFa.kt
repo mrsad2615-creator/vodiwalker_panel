@@ -1,4 +1,4 @@
-﻿package io.github.immaghzbad.aetherst.shared.i18n
+package io.github.immaghzbad.aetherst.shared.i18n
 
 object StringsFa : AppStrings {
     override val APP_TITLE = "AetherST Tunnel"
@@ -131,6 +131,9 @@ object StringsFa : AppStrings {
     override val BEST_CONN_DATA_NOTE = "حالت سبک: ۱۲ سرور، حدود ۵ مگابایت در هر جست‌وجو روی اینترنت موبایل. با روشن بودن این حالت، اتصال لحظه‌ای کنار می‌رود"
     override val LAST_RESORT_FALLBACK = "اتصال اضطراری خودکار"
     override val LAST_RESORT_FALLBACK_SUB = "اگر وایرگارد/ماسک نتوانست وصل شود، خودکار با Psiphon وصل می‌شود تا اینترنت قطع نماند"
+    override val DUAL_LAYER = "اتصال ۲ لایه (وایرگارد از داخل سایفون)"
+    override val DUAL_LAYER_SUB = "تونل کلادفلر (وایرگارد/ماسک) از داخل سایفون وصل می‌شود: آی‌پی خروجی کلادفلر می‌ماند و هندشیک بیرونی از دید فیلتر پنهان است. اگر لایهٔ سایفون بالا نیاید، خودکار تک‌لایه وصل می‌شود"
+    override val DUAL_LAYER_ACTIVE = "اتصال ۲ لایه"
     override val FALLBACK_ACTIVE = "Psiphon اضطراری"
     override val STATUS_SCOUT_SEARCHING = "جست‌وجوی قوی‌ترین مسیر…"
     override val CONNECTED_IN = "اتصال در {s} ثانیه"

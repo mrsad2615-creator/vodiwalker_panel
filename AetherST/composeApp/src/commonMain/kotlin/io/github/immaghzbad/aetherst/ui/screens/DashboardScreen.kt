@@ -1131,6 +1131,7 @@ fun IosStatusHeroCard(
     val scoutPhase = Bridge.scoutState.collectAsState().value?.phase
     val scoutSearching = connectionStatus == ConnectionStatus.STARTING && scoutPhase == ScoutPhase.SEARCHING
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
+    val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
 
     GlassCard(
         modifier = Modifier
@@ -1161,7 +1162,7 @@ fun IosStatusHeroCard(
                         Spacer(modifier = Modifier.width((2 * scaleFactor).dp))
                                 Text(
                                     text = when (connectionStatus) {
-                                        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + if (lastResort) " · ${strings.FALLBACK_ACTIVE}" else ""
+                                        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"; dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"; else -> "" }
                                         ConnectionStatus.STARTING -> if (scoutSearching) strings.STATUS_SCOUT_SEARCHING else strings.STATUS_FINDING_SERVERS
                                         ConnectionStatus.VALIDATING, ConnectionStatus.DATAPLANE_VALIDATED -> strings.STATUS_ESTABLISHING_LINK
                                         ConnectionStatus.SOCKS_READY -> strings.STATUS_CONNECTING

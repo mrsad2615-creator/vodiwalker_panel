@@ -30,6 +30,8 @@ object Bridge : BridgeContract {
     val connectInstant = MutableStateFlow(false)
     /** True while the session runs on the Psiphon last-resort fallback (the direct link could not come up). */
     val lastResortActive = MutableStateFlow(false)
+    /** True while the session runs as the two-layer link: Cloudflare tunnel riding inside Psiphon. */
+    val dualLayerActive = MutableStateFlow(false)
 
     var pickFile: ((onResult: (String?) -> Unit) -> Unit)? = null
     var saveFile: ((fileName: String, content: String, onResult: (Boolean) -> Unit) -> Unit)? = null

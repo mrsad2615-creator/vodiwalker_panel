@@ -68,7 +68,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val durationMs: Long,
     )
 
-    private data class Slot(val protocol: String, val transport: String, val port: Int, val label: String)
+    private data class Slot(val protocol: String, val transport: String, val port: Int, val label: String, val pinned: Boolean = true)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
@@ -104,7 +104,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(MIN_PROBE_TIMEOUT_MS)
             val batchTimeout = min(PROBE_TIMEOUT_MS, remaining)
             val batchResults = coroutineScope {
-                batch.mapIndexed { i, c -> async { probeCandidate(base, c, ports[i], bytes, batchTimeout) } }.awaitAll()
+                batch.mapIndexed { i, c ->
+                    async { probeCandidate(base, c, ports[i], bytes, if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, remaining) else batchTimeout) }
+                }.awaitAll()
             }
             measured += batchResults
             tested += batch.size
@@ -282,9 +284,11 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val probe = AetherProcessRunner(context)
         try {
             val cfg = probeConfig(base, cand)
+            // Through the Psiphon road every handshake costs a few more round trips: wait longer for the port.
+            val waitPortMs = if (cfg.upstreamProxyEnabled) PORT_WAIT_ROAD_MS else PORT_WAIT_MS
             val outcome = withTimeoutOrNull(timeoutMs) {
                 probe.start(cfg, "127.0.0.1:$port", onCodeRequired = {}, inputProvider = { "" })
-                val waitUntil = System.currentTimeMillis() + PORT_WAIT_MS
+                val waitUntil = System.currentTimeMillis() + waitPortMs
                 var ready = false
                 while (System.currentTimeMillis() < waitUntil) {
                     val st = probe.connectionStatus.value
@@ -309,11 +313,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     private fun probeConfig(base: AetherConfig, cand: ScoutCandidate): AetherConfig {
         val proto = runCatching { AetherProtocol.valueOf(cand.protocol.uppercase()) }.getOrDefault(base.protocol)
+        // A pinned edge dials one gateway; "auto" lets the core scan its own (GOOL inside the two-layer link).
+        val pinned = cand.endpoint.contains(":")
+        // Two-layer link: keep the road (Psiphon SOCKS) from the session so the probe measures the real path.
+        val road = base.upstreamProxyEnabled && base.upstreamProxy.isNotBlank()
         return base.copy(
             protocol = proto,
             h2Mode = cand.transport == "h2",
-            peer = cand.endpoint,
-            wgPeer = if (proto == AetherProtocol.WG) cand.endpoint else "",
+            peer = if (pinned) cand.endpoint else "",
+            wgPeer = if (pinned && proto == AetherProtocol.WG) cand.endpoint else "",
             wiwOuter = "",
             wiwInner = "",
             wiwScan = false,
@@ -329,7 +337,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             mimEnabled = false,
             psiphonEnabled = false,
             torEnabled = false,
-            upstreamProxyEnabled = false,
+            upstreamProxyEnabled = road,
+            upstreamProxy = if (road) base.upstreamProxy else "",
             shareHotspot = false,
             firewallMark = "",
             bestConnectionEnabled = false,
@@ -347,7 +356,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      */
     private fun buildCandidates(base: AetherConfig, seed: ScoutCandidate?): List<ScoutCandidate> {
         val ips = EDGE_IPS.shuffled(Random(System.nanoTime()))
-        val groups: List<List<Slot>> = when (base.protocol) {
+        // Two-layer link: the core dials through a road (Psiphon SOCKS5). UDP cannot ride a SOCKS5 road,
+        // so WireGuard is out; the set is GOOL (WireGuard-in-WARP over HTTP/2, core scans its own gateway)
+        // plus MASQUE over HTTP/2 on pinned gateways.
+        val twoLayer = base.upstreamProxyEnabled && base.upstreamProxy.isNotBlank()
+        val groups: List<List<Slot>> = if (twoLayer) listOf(
+            listOf(Slot("gool", "h2", 443, "GOOL + Psiphon", pinned = false)),
+            slots("masque", "h2", 443, "MASQUE H2 + Psiphon", 5),
+        ) else when (base.protocol) {
             AetherProtocol.WG -> listOf(
                 wgSlots(8),
                 slots("masque", "h2", 443, "MASQUE H2", 2),
@@ -372,13 +388,13 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val fresh = interleave(groups).take(MAX_CANDIDATES).mapIndexed { i, slot ->
             ScoutCandidate(
                 label = slot.label,
-                endpoint = "${ips[i % ips.size]}:${slot.port}",
+                endpoint = if (slot.pinned) "${ips[i % ips.size]}:${slot.port}" else AUTO_ENDPOINT,
                 protocol = slot.protocol,
                 transport = slot.transport,
             )
         }
         val s = seed ?: return fresh
-        if (!s.endpoint.contains(":")) return fresh
+        if (!s.endpoint.contains(":") && s.endpoint != AUTO_ENDPOINT) return fresh
         return listOf(s.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f, isCurrent = false)) +
             fresh.filter { it.endpoint != s.endpoint }.take(MAX_CANDIDATES - 1)
     }
@@ -437,19 +453,31 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     }
 
     private fun persistBest(c: ScoutCandidate) {
-        rememberBest(context, c)
+        rememberBest(context, c, if (twoLayerSession) KEY_BEST_2L else KEY_BEST)
     }
+
+    /** True while the session's cores dial through a road (Psiphon), i.e. the two-layer link. */
+    private val twoLayerSession: Boolean
+        get() = runCatching { host.sessionConfig().upstreamProxyEnabled }.getOrDefault(false)
 
     data class SavedBest(val protocol: String, val endpoint: String, val transport: String, val label: String)
 
     companion object {
         const val KEY_BEST = "scout_last_best"
+        /** Remembered best link of the two-layer session (kept apart from the single-layer one). */
+        const val KEY_BEST_2L = "scout_last_best_2l"
+        /** Endpoint marker for a candidate that scans its own gateway instead of dialling a pinned edge. */
+        const val AUTO_ENDPOINT = "auto"
+        /** Per-candidate budget for auto-scan candidates (the core has to find a gateway first). */
+        const val AUTO_PROBE_TIMEOUT_MS: Long = 28_000L
         const val BEST_TTL_MS: Long = 12 * 60 * 60 * 1000L
         /** Wall-clock budget of the search that runs before every connect. */
         const val PRE_BUDGET_MS: Long = 60_000L
         const val PROBE_TIMEOUT_MS: Long = 16_000L
         const val MIN_PROBE_TIMEOUT_MS: Long = 6_000L
         const val PORT_WAIT_MS: Long = 8_000L
+        /** Same, when the probe dials through the Psiphon road (two-layer link). */
+        const val PORT_WAIT_ROAD_MS: Long = 18_000L
         const val MAX_CANDIDATES = 12
         const val PARALLEL = 3
         const val RECHECK_TOP = 3
@@ -459,9 +487,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         private val WG_PORTS = listOf(2408, 1701, 4500, 880, 908, 854, 500, 955)
 
         /** The best link of the last 12 hours, if any — seeded into the next search first. */
-        fun loadSavedBest(context: Context): SavedBest? {
+        fun loadSavedBest(context: Context, key: String = KEY_BEST): SavedBest? {
             val raw = try {
-                getSettings(PlatformContext(context)).getString(KEY_BEST, "")
+                getSettings(PlatformContext(context)).getString(key, "")
             } catch (_: Exception) {
                 ""
             }
@@ -470,24 +498,24 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val ts = parts[4].trim().toLongOrNull() ?: return null
             if (System.currentTimeMillis() - ts > BEST_TTL_MS) return null
             val endpoint = parts[1].trim()
-            if (!endpoint.contains(":")) return null
+            if (!endpoint.contains(":") && endpoint != AUTO_ENDPOINT) return null
             return SavedBest(parts[0].trim().lowercase(), endpoint, parts[2].trim(), parts[3].trim())
         }
 
-        fun rememberBest(context: Context, c: ScoutCandidate) {
+        fun rememberBest(context: Context, c: ScoutCandidate, key: String = KEY_BEST) {
             runCatching {
-                getSettings(PlatformContext(context)).putString(KEY_BEST, "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|${System.currentTimeMillis()}")
+                getSettings(PlatformContext(context)).putString(key, "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|${System.currentTimeMillis()}")
             }
         }
 
         /** Clears the remembered link (an empty record reads as "none"). */
-        fun forgetSavedBest(context: Context) {
-            runCatching { getSettings(PlatformContext(context)).putString(KEY_BEST, "") }
+        fun forgetSavedBest(context: Context, key: String = KEY_BEST) {
+            runCatching { getSettings(PlatformContext(context)).putString(key, "") }
         }
 
         /** Turns a remembered link back into a candidate the search can measure first. */
         fun savedAsCandidate(saved: SavedBest): ScoutCandidate? {
-            if (!saved.endpoint.contains(":")) return null
+            if (!saved.endpoint.contains(":") && saved.endpoint != AUTO_ENDPOINT) return null
             return ScoutCandidate(label = saved.label.ifEmpty { saved.protocol.uppercase() }, endpoint = saved.endpoint, protocol = saved.protocol, transport = saved.transport)
         }
 

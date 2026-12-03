@@ -370,6 +370,8 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
                 Text(strings.BEST_CONN_DATA_NOTE, color = IosSecondaryLabel.copy(alpha = 0.85f), fontSize = 10.5.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
             }
             AppDivider()
+            IosSwitchRow(icon = Icons.Default.Layers, iconBg = AppPalette.accent, title = strings.DUAL_LAYER, subtitle = strings.DUAL_LAYER_SUB, checked = config.dualLayer, onCheckedChange = { on -> onUpdateConfig(config.copy(dualLayer = on)) }, testTag = "dual_layer_switch")
+            AppDivider()
             IosSwitchRow(icon = Icons.Default.Security, iconBg = AppPalette.statusConnected, title = strings.LAST_RESORT_FALLBACK, subtitle = strings.LAST_RESORT_FALLBACK_SUB, checked = config.lastResortFallback, onCheckedChange = { on -> onUpdateConfig(config.copy(lastResortFallback = on)) }, testTag = "last_resort_fallback_switch")
             AppDivider()
         }

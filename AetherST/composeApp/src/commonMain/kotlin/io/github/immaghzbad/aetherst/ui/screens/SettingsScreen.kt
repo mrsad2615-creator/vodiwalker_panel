@@ -370,7 +370,7 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
     IosGroupCard {
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                IosIconBadge(icon = Icons.Default.TouchApp, iconBg = Design.accent)
+                IosIconBadge(icon = Icons.Default.TouchApp, backgroundColor = Design.accent)
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(strings.INTERFACE_CONNECT_BUTTON, fontWeight = FontWeight.Medium, color = Color.White, fontSize = 15.sp)
             }
@@ -383,7 +383,7 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
             )
             AppDivider()
             Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                IosIconBadge(icon = Icons.Default.Language, iconBg = Design.accent)
+                IosIconBadge(icon = Icons.Default.Language, backgroundColor = Design.accent)
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(strings.APP_LANGUAGE, fontWeight = FontWeight.Medium, color = Color.White, fontSize = 15.sp)
             }

@@ -813,6 +813,11 @@ interface AppStrings {
     val DNS_EMPTY_SELECTION: String
     val DNS_APPLIED: String
     val TOAST_DNS_APPLIED: String
+
+    // Extra tunnel layers (dashboard chips). Interface defaults keep every language compiling;
+    // English/Persian override them.
+    val LAYER_ECH: String get() = "ECH"
+    val LAYER_CLOAK: String get() = "Cloak"
 }
 
 val LocalAppStrings = compositionLocalOf<AppStrings> { StringsEn }
@@ -837,9 +842,4 @@ fun getEffectiveStrings(appLanguage: String): AppStrings {
         } catch (_: Exception) { "en" }
     } else appLanguage
     return getAppStrings(lang)
-
-    // Extra tunnel layers (dashboard chips). Interface defaults keep every language compiling;
-    // English/Persian override below.
-    val LAYER_ECH: String get() = "ECH"
-    val LAYER_CLOAK: String get() = "Cloak"
 }

@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gallery</string>
+
+    <string name="tab_photos">Photos</string>
+    <string name="tab_albums">Albums</string>
+    <string name="tab_highlights">Highlights</string>
+    <string name="tab_discover">Discover</string>
+
+    <string name="search">Search</string>
+    <string name="more_options">More options</string>
+    <string name="close">Close</string>
+    <string name="back">Back</string>
+    <string name="share">Share</string>
+    <string name="delete">Delete</string>
+    <string name="edit">Edit</string>
+    <string name="details">Details</string>
+    <string name="add_favourite">Add to favourites</string>
+    <string name="remove_favourite">Remove from favourites</string>
+
+    <string name="section_more_albums">MORE ALBUMS</string>
+    <string name="action_add_album">ADD ALBUM</string>
+
+    <string name="empty_photos_title">No photos yet</string>
+    <string name="empty_photos_body">Photos and videos on this device will appear here</string>
+    <string name="error_media_title">Could not read this device\'s media</string>
+    <string name="not_implemented">%1$s is not implemented yet</string>
+
+    <plurals name="photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <plurals name="video_count">
+        <item quantity="one">%1$d video</item>
+        <item quantity="other">%1$d videos</item>
+    </plurals>
+    <string name="media_summary">%1$s and %2$s</string>
+
+    <string name="viewer_position">%1$d / %2$d</string>
+    <string name="cancel">Cancel</string>
+    <string name="view_month">Switch to month view</string>
+    <string name="view_day">Switch to day view</string>
+
+    <!-- Selection, as in reference R3: close glyph, "N items selected", batch actions. -->
+    <string name="select">Select</string>
+    <string name="exit_selection">Exit selection</string>
+    <plurals name="items_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <string name="select_all">Select all</string>
+    <string name="select_none">Deselect all</string>
+
+    <plurals name="delete_selected_title">
+        <item quantity="one">Delete %1$d item?</item>
+        <item quantity="other">Delete %1$d items?</item>
+    </plurals>
+    <plurals name="delete_trash_body">
+        <item quantity="one">It will move to the system trash and can be restored from this phone\'s Recycle bin for up to 30 days.</item>
+        <item quantity="other">They will move to the system trash and can be restored from this phone\'s Recycle bin for up to 30 days.</item>
+    </plurals>
+    <plurals name="delete_permanent_body">
+        <item quantity="one">It will be removed from this device. This cannot be undone.</item>
+        <item quantity="other">They will be removed from this device. This cannot be undone.</item>
+    </plurals>
+
+    <plurals name="moved_to_trash">
+        <item quantity="one">Moved %1$d item to the trash</item>
+        <item quantity="other">Moved %1$d items to the trash</item>
+    </plurals>
+    <plurals name="deleted_permanently">
+        <item quantity="one">Deleted %1$d item</item>
+        <item quantity="other">Deleted %1$d items</item>
+    </plurals>
+    <plurals name="delete_partial">
+        <item quantity="one">%1$d of %2$d items could not be removed</item>
+        <item quantity="other">%1$d of %2$d items could not be removed</item>
+    </plurals>
+    <string name="delete_failed">Nothing was removed</string>
+    <string name="delete_needs_permission">A permission is required before this can be deleted</string>
+    <string name="share_nothing">There is nothing to share</string>
+
+    <!-- Video player -->
+    <string name="video_play">Play</string>
+    <string name="video_pause">Pause</string>
+    <string name="video_replay">Replay</string>
+    <string name="video_rotate">Rotate</string>
+    <string name="video_fill_screen">Fill screen</string>
+    <string name="video_cannot_play">This video cannot be played</string>
+    <string name="video_cannot_play_body">The file may use a codec this device does not support.</string>
+    <string name="video_speed">Playback speed</string>
+    <string name="media_desc_photo">Photo, %1$s</string>
+    <string name="media_desc_favourite_photo">Favourite photo, %1$s</string>
+    <string name="media_desc_video">Video, %1$s, %2$s</string>
+    <string name="media_desc_video_no_length">Video, %1$s</string>
+    <plurals name="media_length_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+    <plurals name="media_length_minutes">
+        <item quantity="one">%d minute</item>
+        <item quantity="other">%d minutes</item>
+    </plurals>
+    <string name="search_hint">Search photos and videos</string>
+    <string name="search_close">Close search</string>
+    <string name="search_no_results">No matches</string>
+    <string name="search_no_results_body">Nothing in your library matches that name.</string>
+    <string name="search_no_results_filters">Nothing matches with these filters. Try clearing one.</string>
+    <string name="search_no_results_both">No match for that name with these filters. Try clearing one.</string>
+    <string name="search_clear_filters">Clear filters</string>
+    <string name="favourite_badge">Favourite</string>
+    <string name="favourite_failed">Could not change the favourite. Your library did not allow the change.</string>
+    <string name="filter_photos">Photos</string>
+    <string name="filter_videos">Videos</string>
+    <string name="filter_favourites">Favourites</string>
+    <string name="filter_small">Small</string>
+    <string name="filter_large">Large</string>
+    <string name="filter_this_week">This week</string>
+    <string name="filter_this_year">This year</string>
+    <plurals name="search_result_count">
+        <item quantity="one">%d result</item>
+        <item quantity="other">%d results</item>
+    </plurals>
+    <string name="viewer_previous">Previous photo</string>
+    <string name="viewer_next">Next photo</string>
+    <string name="highlights_description">Your local library, grouped by month</string>
+    <string name="discover_description">Explore your local photos and videos</string>
+    <string name="discover_all">All</string>
+    <string name="collection_empty">No media in this collection</string>
+</resources>

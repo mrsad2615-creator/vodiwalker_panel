@@ -1,0 +1,11 @@
+.gradle/
+**/build/
+local.properties
+.idea/
+*.iml
+/emulator-photos.png
+ui-test.log
+build.log
+activity-*.log
+__pycache__/
+*.pyc

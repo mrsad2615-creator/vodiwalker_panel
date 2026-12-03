@@ -248,18 +248,19 @@ jobs:
       # resumable session URL is supplied. Text only, so it is tiny.
       - name: Upload layout audit to Google Drive
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.drive_url_shots != '' && always() }}
-        working-directory: AetherST/app/build/roborazzi-screens
+        working-directory: AetherST
         env:
           URL_SHOTS: ${{ inputs.drive_url_shots }}
         run: |
-          if [ ! -s audit.txt ]; then echo "::warning title=Layout audit::audit.txt missing or empty"; exit 0; fi
-          echo "audit.txt: $(wc -c < audit.txt) bytes, $(grep -c '^=== ' audit.txt) frames, $(grep -c 'OVERLAP:' audit.txt) overlaps, $(grep -c 'RENDER FAILED' audit.txt) failed renders"
+          f=app/build/roborazzi-screens/audit.txt
+          if [ ! -s "$f" ]; then echo "::warning title=Layout audit::audit.txt missing or empty"; exit 0; fi
+          echo "audit.txt: $(wc -c < "$f") bytes, $(grep -c '^=== ' "$f") frames, $(grep -c 'OVERLAP:' "$f") overlaps, $(grep -c 'RENDER FAILED' "$f") failed renders"
           hdr=$(mktemp); body=$(mktemp)
           curl -sS -D "$hdr" -o "$body" -X PUT \
             -H "X-Goog-Upload-Offset: 0" \
             -H "X-Goog-Upload-Command: upload, finalize" \
             -H "Content-Type: text/plain" \
-            --data-binary @audit.txt "$URL_SHOTS"
+            --data-binary @"$f" "$URL_SHOTS"
           if grep -qi "x-goog-upload-status: final" "$hdr"; then
             echo "::notice title=Audit uploaded::$(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)"
           else

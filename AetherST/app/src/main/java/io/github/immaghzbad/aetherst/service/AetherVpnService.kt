@@ -494,96 +494,141 @@ class AetherVpnService : VpnService() {
         if (activeAttemptId.get() != attemptId) throw IllegalStateException("Connection attempt invalidated")
     }
 
+    /**
+     * TUN address candidates, tried in order.
+     *
+     * Some Android builds refuse to assign the IPv6 address (the system's VPN JNI then throws
+     * "Cannot set address" from VpnService.Builder.establish()), which used to make every
+     * connection fail at the TUN step. IPv4 stays 198.18.0.1/24 (benchmark range, never a LAN or
+     * CGNAT address), IPv6 is dropped on the second attempt and retried with another prefix last.
+     */
+    private data class TunStack(val ipv6: String?, val ipv6Prefix: Int, val label: String)
+
+    private val tunStackCandidates = listOf(
+        TunStack(ipv6 = "fd00::1", ipv6Prefix = 120, label = "dual-stack"),
+        TunStack(ipv6 = null, ipv6Prefix = 0, label = "ipv4-only"),
+        TunStack(ipv6 = "fd42:5348::1", ipv6Prefix = 64, label = "dual-stack-alt"),
+    )
+
+    /** Whether the established TUN carries an IPv6 address (false after an IPv4-only fallback). */
+    @Volatile
+    private var tunHasIpv6 = false
+
     private fun establishVpnTun(attemptId: Long, engine: TunnelEngine): Boolean = runCatching {
         val cfgForMtu = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
         val effectiveMtu = cfgForMtu.mtu.coerceIn(576, 9000)
-        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val builder = Builder()
-            .addAddress("198.18.0.1", 24)
-            .addAddress("fd00::1", 120)
-            .addRoute("0.0.0.0", 0)
-            .setMtu(effectiveMtu)
-            .setSession("AetherST Tunnel")
-            .setConfigureIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), pendingFlags))
-
-        if (engine == TunnelEngine.HEV_TUN2SOCKS) {
-            builder.addDnsServer(HevTun2SocksConfig.MAP_DNS_ADDRESS)
-        } else {
-            builder.addDnsServer("1.1.1.1")
-            builder.addDnsServer("8.8.8.8")
-            builder.addDnsServer("2606:4700:4700::1111")
-            builder.addDnsServer("2001:4860:4860::8888")
-        }
-
         val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
-        if (config.ipv6Leak && Build.VERSION.SDK_INT > Build.VERSION_CODES.O_MR1) {
-            runCatching { builder.addRoute("::", 0) }
-        }
+        val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
-        if (config.tunnelAllApps) {
+        var established: ParcelFileDescriptor? = null
+        var lastError: Throwable? = null
+
+        for (stack in tunStackCandidates) {
             try {
-                builder.addDisallowedApplication(packageName)
-            } catch (e: Exception) {
-                LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
-            }
-            LogRepository.i("[Tun] Whole-device: tunneling all apps, split lists ignored")
-        } else {
-            if (config.tunneledPackages.isNotEmpty()) {
-                var added = 0
-                (config.tunneledPackages + config.blockedPackages)
-                    .asSequence()
-                    .filterNot { it == packageName }
-                    .forEach { pkg ->
-                        try {
-                            builder.addAllowedApplication(pkg)
-                            added++
-                        } catch (_: PackageManager.NameNotFoundException) {
-                            LogRepository.w("[Tun] Ignoring uninstalled package: $pkg")
-                        } catch (e: Exception) {
-                            LogRepository.w("[Tun] Skipping package $pkg: ${e.message}")
-                        }
+                val builder = Builder()
+                    .addAddress("198.18.0.1", 24)
+                    .addRoute("0.0.0.0", 0)
+                    .setMtu(effectiveMtu)
+                    .setSession("AetherST Tunnel")
+                    .setConfigureIntent(PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), pendingFlags))
+                stack.ipv6?.let { builder.addAddress(it, stack.ipv6Prefix) }
+
+                if (engine == TunnelEngine.HEV_TUN2SOCKS) {
+                    builder.addDnsServer(HevTun2SocksConfig.MAP_DNS_ADDRESS)
+                } else {
+                    builder.addDnsServer("1.1.1.1")
+                    builder.addDnsServer("8.8.8.8")
+                    if (stack.ipv6 != null) {
+                        builder.addDnsServer("2606:4700:4700::1111")
+                        builder.addDnsServer("2001:4860:4860::8888")
                     }
-                LogRepository.i("[Tun] Bypass-default: $added apps tunneled, rest bypass (allowed mode)")
-            } else {
-                try {
-                    builder.addDisallowedApplication(packageName)
-                } catch (e: Exception) {
-                    LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
                 }
-                try {
-                    val pm = packageManager
-                    val allPkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+
+                // Only route IPv6 into the tunnel when the interface actually has an IPv6 address;
+                // without one the system blocks the family (fail-closed, no leak).
+                if (config.ipv6Leak && stack.ipv6 != null && Build.VERSION.SDK_INT > Build.VERSION_CODES.O_MR1) {
+                    runCatching { builder.addRoute("::", 0) }
+                }
+
+                if (config.tunnelAllApps) {
+                    try {
+                        builder.addDisallowedApplication(packageName)
+                    } catch (e: Exception) {
+                        LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
+                    }
+                    LogRepository.i("[Tun] Whole-device: tunneling all apps, split lists ignored")
+                } else {
+                    if (config.tunneledPackages.isNotEmpty()) {
+                        var added = 0
+                        (config.tunneledPackages + config.blockedPackages)
+                            .asSequence()
+                            .filterNot { it == packageName }
+                            .forEach { pkg ->
+                                try {
+                                    builder.addAllowedApplication(pkg)
+                                    added++
+                                } catch (_: PackageManager.NameNotFoundException) {
+                                    LogRepository.w("[Tun] Ignoring uninstalled package: $pkg")
+                                } catch (e: Exception) {
+                                    LogRepository.w("[Tun] Skipping package $pkg: ${e.message}")
+                                }
+                            }
+                        LogRepository.i("[Tun] Bypass-default: $added apps tunneled, rest bypass (allowed mode)")
                     } else {
-                        @Suppress("DEPRECATION") pm.getInstalledApplications(PackageManager.GET_META_DATA)
-                    }
-                    var disallowed = 0
-                    for (app in allPkgs) {
-                        val pkg = app.packageName
-                        if (pkg == packageName) continue
-                        if (config.blockedPackages.contains(pkg)) continue
                         try {
-                            builder.addDisallowedApplication(pkg)
-                            disallowed++
-                        } catch (_: PackageManager.NameNotFoundException) {
+                            builder.addDisallowedApplication(packageName)
                         } catch (e: Exception) {
-                            LogRepository.w("[Tun] Skipping disallow $pkg: ${e.message}")
+                            LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
+                        }
+                        try {
+                            val pm = packageManager
+                            val allPkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+                            } else {
+                                @Suppress("DEPRECATION") pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                            }
+                            var disallowed = 0
+                            for (app in allPkgs) {
+                                val pkg = app.packageName
+                                if (pkg == packageName) continue
+                                if (config.blockedPackages.contains(pkg)) continue
+                                try {
+                                    builder.addDisallowedApplication(pkg)
+                                    disallowed++
+                                } catch (_: PackageManager.NameNotFoundException) {
+                                } catch (e: Exception) {
+                                    LogRepository.w("[Tun] Skipping disallow $pkg: ${e.message}")
+                                }
+                            }
+                            LogRepository.i("[Tun] Bypass-default: 0 tunneled, $disallowed apps bypassed (all bypass)")
+                        } catch (e: Exception) {
+                            LogRepository.w("[Tun] Failed to enumerate apps for all-bypass: ${e.message}")
                         }
                     }
-                    LogRepository.i("[Tun] Bypass-default: 0 tunneled, $disallowed apps bypassed (all bypass)")
-                } catch (e: Exception) {
-                    LogRepository.w("[Tun] Failed to enumerate apps for all-bypass: ${e.message}")
                 }
+
+                val pfd = builder.establish()
+                if (pfd == null) {
+                    val prep = VpnService.prepare(this@AetherVpnService)
+                    LogRepository.e("[Tun] [attempt=$attemptId] Failed: builder.establish() returned null mtu=$effectiveMtu engine=$engine stack=${stack.label} prepare=${prep != null}")
+                    return@runCatching false
+                }
+                established = pfd
+                tunHasIpv6 = stack.ipv6 != null
+                LogRepository.i("[Tun] [attempt=$attemptId] Established mtu=$effectiveMtu engine=$engine stack=${stack.label}")
+                break
+            } catch (e: Throwable) {
+                lastError = e
+                LogRepository.w("[Tun] [attempt=$attemptId] TUN stack ${stack.label} rejected by system: ${e.javaClass.simpleName}: ${e.localizedMessage}")
             }
         }
 
-        vpnInterface = builder.establish()
-        if (vpnInterface == null) {
-            val prep = VpnService.prepare(this@AetherVpnService)
-            LogRepository.e("[Tun] [attempt=$attemptId] Failed: builder.establish() returned null mtu=$effectiveMtu engine=$engine prepare=${prep != null}")
+        val descriptor = established ?: run {
+            LogRepository.e("[Tun] [attempt=$attemptId] Failed: ${lastError?.localizedMessage} (every TUN address candidate rejected, mtu=$effectiveMtu engine=$engine)")
             return@runCatching false
         }
-        LogRepository.i("[Tun] [attempt=$attemptId] Established mtu=$effectiveMtu engine=$engine")
+        vpnInterface = descriptor
+
         scope.launch(Dispatchers.IO) {
             withTimeoutOrNull(2000) {
                 runCatching {
@@ -632,7 +677,7 @@ class AetherVpnService : VpnService() {
         }
         true
     }.getOrElse {
-        LogRepository.e("[Tun] [attempt=$attemptId] Failed: ${it.localizedMessage}")
+        LogRepository.e("[Tun] [attempt=$attemptId] Failed: ${it.javaClass.simpleName}: ${it.localizedMessage}")
         false
     }
 

@@ -282,7 +282,7 @@ object StringsFa : AppStrings {
     override val LANGUAGE_AUTO = "خودکار (مال سیستم)"
     override val LANGUAGE_AUTO_SHORT = "خودکار"
     override val INTERFACE_AMBIENT = "پس‌زمینهٔ محیطی"
-    override val INTERFACE_AMBIENT_SUB = "هالهٔ رنگی ملایم پشت صفحه‌ها؛ خاموش = گرافیت تخت"
+    override val INTERFACE_AMBIENT_SUB = "هالهٔ رنگی ملایم پشت صفحه‌ها؛ با خاموش‌کردنش پس‌زمینه تخت و ساده می‌شود"
     override val ABOUT_INTERFACE = "درباره ظاهر"
     override val NAV_DASHBOARD = "خانه"
     override val NAV_SETTINGS = "تنظیمات"

@@ -282,7 +282,7 @@ object StringsEn : AppStrings {
     override val LANGUAGE_AUTO = "Auto (System)"
     override val LANGUAGE_AUTO_SHORT = "Auto"
     override val INTERFACE_AMBIENT = "Ambient backdrop"
-    override val INTERFACE_AMBIENT_SUB = "Soft status-tinted glow behind screens; off = flat graphite"
+    override val INTERFACE_AMBIENT_SUB = "Soft status-tinted glow behind screens; turn off for flat graphite"
     override val ABOUT_INTERFACE = "About Interface"
     override val NAV_DASHBOARD = "Dashboard"
     override val NAV_SETTINGS = "Settings"

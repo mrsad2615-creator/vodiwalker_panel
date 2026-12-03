@@ -21,6 +21,11 @@ class AetherSTApp : Application() {
         super.onCreate()
         setupCrashHandler()
         observeStatusForWidgets()
+        // Instant connect: have the tunnel core (and its MASQUE session) ready before the user swipes.
+        applicationScope.launch {
+            kotlinx.coroutines.delay(1500L)
+            runCatching { ConnectionController.getInstance(this@AetherSTApp).preWarm() }
+        }
         
         io.github.immaghzbad.aetherst.shared.platform.Bridge.submitLoginCode = { code ->
             ConnectionController.getInstance(this).submitLoginCode(code)

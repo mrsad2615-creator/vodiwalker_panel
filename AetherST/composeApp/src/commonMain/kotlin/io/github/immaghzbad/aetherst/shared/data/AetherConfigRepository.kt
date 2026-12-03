@@ -12,6 +12,9 @@ import kotlinx.serialization.json.Json
 
 class AetherConfigRepository private constructor(private val settings: Settings) {
 
+    // Declared before _config: loadConfig() sets it while _config is being initialised.
+    private var flagshipMigrationPending = false
+
     private val _config = MutableStateFlow(loadConfig())
     val config: StateFlow<AetherConfig> = _config.asStateFlow()
 
@@ -33,6 +36,11 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         LogRepository.currentAppLogLevel = _config.value.appLogLevel
         LogRepository.currentCoreLogLevel = _config.value.coreLogLevel
         PsiphonEgressRegistry.setAvailableRegions(loadCachedEgressRegions())
+        if (flagshipMigrationPending) {
+            flagshipMigrationPending = false
+            LogRepository.i("Upgrading configuration profile to flagship (ultimate)")
+            applyPreset("ultimate")
+        }
     }
 
     private fun loadCachedEgressRegions(): List<String> {
@@ -55,7 +63,16 @@ class AetherConfigRepository private constructor(private val settings: Settings)
 
     private fun loadConfig(): AetherConfig {
         migrateCoreLoggingDefault()
+        migrateFlagshipPreset()
         return readFromSettings("")
+    }
+
+    /** One-time upgrade to the flagship profile for installs still on the default profile. */
+    private fun migrateFlagshipPreset() {
+        if (settings.getBoolean("flagship_preset_v1", false)) return
+        settings.putBoolean("flagship_preset_v1", true)
+        val stored = settings.getString("preset_id", "")
+        if (stored.isEmpty() || stored == "turbo" || stored == "custom") flagshipMigrationPending = true
     }
 
     private fun migrateCoreLoggingDefault() {
@@ -206,6 +223,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             connectButtonStyle = sanitizeConnectButtonStyle(settings.getString("${prefix}connect_button_style", "swipe")),
             appLanguage = sanitizeAppLanguage(settings.getString("${prefix}app_language", "auto")),
             ambientBackground = settings.getBoolean("${prefix}ambient_background", true),
+            instantConnect = settings.getBoolean("${prefix}instant_connect", true),
             tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
             blockedPackages = settings.getStringSet("${prefix}blocked_packages", emptySet()),
@@ -448,6 +466,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putString("${prefix}connect_button_style", sanitizeConnectButtonStyle(cfg.connectButtonStyle))
         settings.putString("${prefix}app_language", sanitizeAppLanguage(cfg.appLanguage))
         settings.putBoolean("${prefix}ambient_background", cfg.ambientBackground)
+        settings.putBoolean("${prefix}instant_connect", cfg.instantConnect)
         settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
         settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)
         settings.putStringSet("${prefix}blocked_packages", cfg.blockedPackages)
@@ -503,7 +522,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             return
         }
         val targetProtocol = when (presetId) {
-            "turbo", "thorough" -> AetherProtocol.MASQUE
+            "ultimate", "turbo", "thorough" -> AetherProtocol.MASQUE
             "stealth" -> AetherProtocol.GOOL
             "ironclad" -> AetherProtocol.WG
             else -> return
@@ -513,6 +532,34 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         }
         val base = loadProtocolSettings(targetProtocol, current)
         var updated = when (presetId) {
+            "ultimate" -> base.copy(
+                presetId = "ultimate",
+                protocol = AetherProtocol.MASQUE,
+                noise = AetherNoise.GFW,
+                scanMode = AetherScanMode.TURBO,
+                perfProfile = AetherPerfProfile.HIGH,
+                echEnabled = false,
+                httpProxyEnabled = false,
+                h2Mode = true,
+                h2Fragment = false,
+                noDataCheck = false,
+                tlsGroups = "",
+                fragmentSize = "16-32",
+                fragmentDelay = "2-10",
+                quickReconnect = true,
+                smartReconnect = true,
+                reconnectRetryLimit = 30,
+                keepaliveEnabled = true,
+                keepalive = 5,
+                validateSecs = 10,
+                reconnectSecs = 2,
+                quicV2Probe = true,
+                cloakEnabled = false,
+                mimEnabled = false,
+                instantConnect = true,
+                mtu = 1320,
+                connectionMode = ConnectionMode.TUNNEL
+            )
             "turbo" -> base.copy(
                 presetId = "turbo",
                 protocol = AetherProtocol.MASQUE,

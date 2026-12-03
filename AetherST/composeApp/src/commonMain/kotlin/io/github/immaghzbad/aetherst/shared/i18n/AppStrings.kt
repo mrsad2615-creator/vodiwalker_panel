@@ -109,6 +109,12 @@ interface AppStrings {
     val PRESET_CHIP_STABLE: String
     val PRESET_CHIP_STEALTH: String
     val PRESET_CHIP_IRONCLAD: String
+    val PRESETS_ULTIMATE: String
+    val PRESETS_ULTIMATE_SUB: String
+    val PRESET_CHIP_FLAGSHIP: String
+    val INSTANT_CONNECT: String
+    val INSTANT_CONNECT_SUB: String
+    val LAYERS_ACTIVE: String
     val CONNECT_BUTTON_STYLE: String
     val CONNECT_BUTTON_SWIPE: String
     val CONNECT_BUTTON_CAPSULE: String

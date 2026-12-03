@@ -257,7 +257,22 @@ data class AetherConfig(
     val appLanguage: String = "auto",
     /** Soft status-tinted backdrop behind every screen. Off = flat graphite. */
     val ambientBackground: Boolean = true,
+    /** Keep the tunnel core warm while disconnected so connecting is instant. */
+    val instantConnect: Boolean = true,
 ) {
+    /** Fields the tunnel core actually consumes — decides whether a warm core must be restarted. */
+    fun coreSignature(): List<Any?> = listOf(
+        protocol, noise, scanMode, ipMode, echEnabled, httpProxyEnabled, httpPort, perfProfile, h2Mode, h2Fragment,
+        fragmentSize, fragmentDelay, noDataCheck, quickReconnect, socksHost, socksPort, peer, wgPeer, wiwOuter, wiwInner, wiwScan,
+        keepaliveEnabled, keepalive, validateSecs, reconnectSecs, wgEndpointCooldownSecs, noProfileRetry, tlsGroups, connectionMode,
+        teamName, useGateway, smartReconnect, reconnectRetryLimit, dnsEnabled, dnsList, shareHotspot, upstreamProxy, upstreamProxyEnabled,
+        routeSniffing, sniffingTimeoutMs, reprovision, cloakEnabled, cloakSniList, cloakTtlList, cloakJitterMin, cloakJitterMax,
+        cloakFragment, cloakAdaptive, cloakFallbackPorts, cloakRandomizeSniCase, psiphonEnabled, psiphonChainOuter, psiphonSocksPort,
+        psiphonEgressRegion, psiphonChainMode, psiphonMasqueOrder, psiphonViaAether, psiphonOnly, chainProvider, torEnabled, torMode,
+        torBindPort, torBridgesMode, torBridgeLines, torPtDir, torPtBinaries, torCountry, mimEnabled, mimOuter, mimInner, mimScan,
+        quicV2Probe, firewallMark, halfCloseSecs, tcpKeepaliveSecs, tcpConnectSecs, maxClients, coreLogLevel, masqueMtu, netstackTcpRx, netstackTcpTx,
+    )
+
     fun zeroTrustError(): String? {
         if (protocol != AetherProtocol.ZERO_TRUST) return null
         if (teamName.isBlank()) return "Organization Team Name is required for Zero Trust"

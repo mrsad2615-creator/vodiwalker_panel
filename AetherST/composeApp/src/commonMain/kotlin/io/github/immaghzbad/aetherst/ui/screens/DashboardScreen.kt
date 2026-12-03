@@ -24,6 +24,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -132,6 +134,10 @@ import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.data.PsiphonEgressRegistry
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
+
+import io.github.immaghzbad.aetherst.shared.model.AetherPerfProfile
+
+import io.github.immaghzbad.aetherst.shared.model.AetherNoise
 import io.github.immaghzbad.aetherst.shared.model.ChainProvider
 import io.github.immaghzbad.aetherst.shared.model.TorMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
@@ -559,7 +565,11 @@ fun DashboardScreen(
                             scaleFactor = scaleFactor
                         )
                     }
-                    if (config.protocol == AetherProtocol.MASQUE) {
+                    val tunnelLive = connectionStatus != ConnectionStatus.STOPPED && connectionStatus != ConnectionStatus.ERROR && connectionStatus != ConnectionStatus.STOPPING
+                    if (tunnelLive) {
+                        ActiveLayersStrip(config = config, scaleFactor = scaleFactor)
+                        Spacer(modifier = Modifier.height(10.dp))
+                    } else if (config.protocol == AetherProtocol.MASQUE) {
                         ExtraLayerChips(
                             config = config,
                             enabled = connectionStatus == ConnectionStatus.STOPPED || connectionStatus == ConnectionStatus.ERROR,
@@ -2274,3 +2284,51 @@ private fun ExtraLayerChips(
     }
 }
 
+
+/** The tunnel stack carrying traffic right now — protocol, carrier, obfuscation, extras. */
+@Composable
+private fun ActiveLayersStrip(config: AetherConfig, scaleFactor: Float) {
+    val strings = LocalAppStrings.current
+    val tags = buildList {
+        add(config.protocol.name)
+        if (config.protocol == AetherProtocol.MASQUE) add(if (config.h2Mode) "HTTP/2" else "HTTP/3")
+        if (config.noise != AetherNoise.OFF) add("Noise ${config.noise.rawValue.uppercase()}")
+        add("Scan ${config.scanMode.rawValue.replaceFirstChar { it.uppercase() }}")
+        if (config.echEnabled) add("ECH")
+        if (config.cloakEnabled && config.protocol == AetherProtocol.MASQUE && config.h2Mode) add("Cloak")
+        if (config.mimEnabled && config.protocol == AetherProtocol.MASQUE) add("MIM")
+        if (config.h2Fragment) add("TLS fragment")
+        if (config.perfProfile == AetherPerfProfile.HIGH) add("Perf HIGH")
+        add("MTU ${config.mtu}")
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = strings.LAYERS_ACTIVE,
+            color = Design.secondaryText,
+            fontSize = (11 * scaleFactor).sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 4.dp, bottom = 6.dp),
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            tags.forEach { LayerTag(it, scaleFactor) }
+        }
+    }
+}
+
+@Composable
+private fun LayerTag(text: String, scaleFactor: Float) {
+    Text(
+        text = text,
+        color = Design.secondaryText,
+        fontSize = (11 * scaleFactor).sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Design.surface)
+            .border(1.dp, Design.border, RoundedCornerShape(8.dp))
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+    )
+}

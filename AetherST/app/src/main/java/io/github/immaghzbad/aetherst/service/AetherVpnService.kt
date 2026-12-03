@@ -220,10 +220,10 @@ class AetherVpnService : VpnService() {
         if (status == ConnectionStatus.RECONNECTING || status == ConnectionStatus.ERROR || status == ConnectionStatus.FAILED) {
             autoReconnectJob?.cancel()
             autoReconnectJob = scope.launch {
-                delay(1500.milliseconds)
-                if (!isNetworkValidated()) {
-                    delay(2000.milliseconds)
-                }
+                // Wait for the system to validate the new network by polling instead of a fixed
+                // sleep, so a network that is ready right away is used right away.
+                var waits = 0
+                while (!isNetworkValidated() && waits < 8) { delay(250.milliseconds); waits++ }
                 if (!isNetworkValidated()) return@launch
                 val cur = ConnectionController.status.value
                 if (cur == ConnectionStatus.RECONNECTING || cur == ConnectionStatus.ERROR || cur == ConnectionStatus.FAILED) {
@@ -239,7 +239,12 @@ class AetherVpnService : VpnService() {
                             startAttempt(commandCounter.incrementAndGet())
                         }
                     }
-                    delay(3000.milliseconds)
+                    // Give the core a moment to recover by itself; nudge it only if it has not.
+                    var waited = 0
+                    while (waited < 3000) {
+                        delay(250.milliseconds); waited += 250
+                        if (ConnectionController.status.value != ConnectionStatus.RECONNECTING) return@launch
+                    }
                     if (ConnectionController.status.value == ConnectionStatus.RECONNECTING) {
                         getController().start()
                     }

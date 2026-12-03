@@ -47,6 +47,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private val loginCodeChannel = Channel<String>(Channel.CONFLATED)
 
     private var timerJob: Job? = null
+    // ---- Instant connect: the core is kept warm before the user swipes -----------------
+    @Volatile private var preWarmConfig: AetherConfig? = null
+    @Volatile private var preWarmBind: String = ""
+    private var preWarmWatchJob: Job? = null
+    private var preWarmScheduleJob: Job? = null
+    private val preWarmMutex = Mutex()
     private var durationSeconds = 0L
     private var baseTx = 0L
     private var baseRx = 0L
@@ -115,6 +121,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 handleCoreStatus(coreStatus)
             }
         }
+        // Keep a warm core in step with configuration changes made while disconnected.
+        scope.launch {
+            runCatching {
+                AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config
+                    .drop(1)
+                    .collect { newCfg ->
+                        val warm = preWarmConfig ?: return@collect
+                        if (warm.coreSignature() != newCfg.effectiveZeroTrustConfig().coreSignature()) {
+                            LogRepository.i("[Controller] Config changed while core was pre-warmed -> refreshing warm core")
+                            cancelPreWarm()
+                            preWarm()
+                        }
+                    }
+            }
+        }
     }
 
 
@@ -139,6 +160,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
         try {
             val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
+            // Instant connect: a core pre-warmed with exactly this configuration is adopted as-is
+            // (its MASQUE session is already up); one warmed for another configuration is torn down.
+            preWarmScheduleJob?.cancel(); preWarmScheduleJob = null
+            preWarmWatchJob?.cancel(); preWarmWatchJob = null
+            val warm = preWarmConfig
+            preWarmConfig = null
+            if (warm != null) {
+                if (warm.coreSignature() == config.coreSignature()) {
+                    LogRepository.i("[Controller] Adopting pre-warmed core -> instant connect")
+                } else {
+                    LogRepository.i("[Controller] Pre-warmed core is stale (config changed) -> restarting")
+                    runCatching { runner.stop() }
+                    val warmPort = warm.socksPort.toIntOrNull() ?: 1819
+                    var waited = 0
+                    while (waited < 2000 && isPortListening("127.0.0.1", warmPort)) { delay(100); waited += 100 }
+                }
+            }
             var effectiveConfig = config
             if (CloakController.isSupported(config)) {
                 val cloakStarted = runNativeBounded(30000L, "Cloak.start") { CloakController.start(appContext, config) } == true
@@ -1051,7 +1089,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private suspend fun publishCoreActive(proxyPort: Int, attemptId: Long) {
         if (activeAttemptId.get() != attemptId) return
         if (!verifyPortListening("127.0.0.1", proxyPort)) throw IllegalStateException("Proxy port $proxyPort is not listening")
-        delay(3000.milliseconds)
+        // The core already verified the data plane before reporting; a long fixed settle delay
+        // only slows every connect down. Short grace period (longer when it only reported a
+        // listening socket rather than a validated data plane).
+        val settleMs = if (runner.connectionStatus.value == ConnectionStatus.DATAPLANE_VALIDATED) 300L else 1500L
+        delay(settleMs)
         if (activeAttemptId.get() != attemptId) return
         notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
         startTimer()
@@ -1234,8 +1276,73 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             runCatching { withTimeoutOrNull(2000.milliseconds) { cleanup(attemptId) } }
             notifyStatusChanged(appContext, ConnectionStatus.STOPPED)
             LogRepository.i("[Controller] Core stopped")
+            // The next connect should be instant again: warm the core back up shortly.
+            schedulePreWarm(15_000L)
         }
         }
+    }
+
+    // ------------------------------------------------------------------ instant connect
+
+    /** Starts the tunnel core ahead of time so a later connect only has to raise the TUN. */
+    fun preWarm() {
+        if (!preWarmMutex.tryLock()) return
+        try {
+            if (_status.value != ConnectionStatus.STOPPED) return
+            val repo = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext)))
+            if (!repo.isOnboardingComplete.value) return
+            val config = repo.config.value.effectiveZeroTrustConfig()
+            if (!config.instantConnect) return
+            if (preWarmConfig?.coreSignature() == config.coreSignature()) return
+            if (config.protocol == AetherProtocol.ZERO_TRUST) return
+            if (config.connectionMode != ConnectionMode.TUNNEL) return
+            if (config.psiphonEnabled || config.torEnabled) return
+            if (config.cloakEnabled || config.mimEnabled) return
+            if (!isNetworkValidated()) return
+            if (preWarmConfig != null) cancelPreWarm()
+            preWarmConfig = config
+            preWarmBind = "${if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"}:${config.socksPort}"
+            LogRepository.i("[Controller] Pre-warming core on $preWarmBind (instant connect)")
+            runner.start(config, preWarmBind, onCodeRequired = {}, inputProvider = { "" })
+            preWarmWatchJob?.cancel()
+            preWarmWatchJob = scope.launch {
+                delay(10 * 60_000L)
+                if (_status.value == ConnectionStatus.STOPPED && preWarmConfig != null) {
+                    LogRepository.i("[Controller] Pre-warm idle for 10 min -> releasing core")
+                    cancelPreWarm()
+                }
+            }
+        } finally {
+            preWarmMutex.unlock()
+        }
+    }
+
+    fun cancelPreWarm() {
+        preWarmWatchJob?.cancel(); preWarmWatchJob = null
+        if (preWarmConfig == null) return
+        preWarmConfig = null
+        if (_status.value == ConnectionStatus.STOPPED) {
+            runCatching { runner.stop() }
+            LogRepository.i("[Controller] Pre-warmed core released")
+        }
+    }
+
+    private fun schedulePreWarm(delayMs: Long) {
+        preWarmScheduleJob?.cancel()
+        preWarmScheduleJob = scope.launch {
+            delay(delayMs)
+            runCatching { preWarm() }
+        }
+    }
+
+    private fun isNetworkValidated(): Boolean {
+        return try {
+            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+        } catch (_: Exception) { false }
     }
 
     private suspend fun awaitPsiphonStable(timeoutSec: Int = 30, stableMs: Long = 10000): Boolean {

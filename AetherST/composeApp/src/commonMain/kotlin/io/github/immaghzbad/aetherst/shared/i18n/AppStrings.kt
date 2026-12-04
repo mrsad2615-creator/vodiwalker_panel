@@ -123,6 +123,8 @@ interface AppStrings {
     val BEST_CONN_LOCKED: String
     val BEST_CONN_SWITCHING: String
     val BEST_CONN_NEXT_CHECK: String
+    /** Title of the active link's quality gauge (0–100). */
+    val BEST_CONN_QUALITY: String
     val BEST_CONN_CURRENT: String
     val BEST_CONN_BEST: String
     val BEST_CONN_IDLE: String

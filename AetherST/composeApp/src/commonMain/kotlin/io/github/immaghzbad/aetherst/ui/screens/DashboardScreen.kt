@@ -4,6 +4,7 @@ import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import io.github.immaghzbad.aetherst.shared.ui.components.*
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -17,6 +18,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -110,6 +113,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.CompositionLocalProvider
@@ -1127,6 +1132,28 @@ fun IosStatusHeroCard(
     val scoutSearching = connectionStatus == ConnectionStatus.STARTING && scoutPhase == ScoutPhase.SEARCHING
     /** Two-layer connect progress: 1 = Psiphon road coming up, 2 = Cloudflare tunnel through it. */
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
+    val statusText = when (connectionStatus) {
+        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_SOCKS_CONNECTED)
+        ConnectionStatus.STARTING -> when {
+            dualPhase == 1 -> strings.DUAL_LAYER_PHASE_ROAD
+            dualPhase == 2 -> strings.DUAL_LAYER_PHASE_CORE
+            scoutSearching -> strings.STATUS_SCOUT_SEARCHING
+            else -> strings.STATUS_FINDING_SERVERS
+        }
+        ConnectionStatus.VALIDATING, ConnectionStatus.DATAPLANE_VALIDATED -> strings.STATUS_ESTABLISHING_LINK
+        ConnectionStatus.SOCKS_READY -> strings.STATUS_CONNECTING
+        ConnectionStatus.RECONNECTING -> strings.STATUS_RECONNECTING
+        ConnectionStatus.STOPPING -> strings.STATUS_SWIPE_FORCE_STOP
+        ConnectionStatus.ERROR, ConnectionStatus.FAILED -> strings.STATUS_CONNECTION_ERROR
+        ConnectionStatus.STOPPED -> strings.STATUS_READY_TO_CONNECT
+    }
+    // A tap on the wrist when the tunnel comes up or drops: the one state change worth feeling.
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(connectionStatus) {
+        if (connectionStatus == ConnectionStatus.RUNNING || connectionStatus == ConnectionStatus.ERROR || connectionStatus == ConnectionStatus.FAILED) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        }
+    }
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
 
@@ -1150,35 +1177,40 @@ fun IosStatusHeroCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        PulsingDot(
-                            color = statusColor,
-                            size = (7 * scaleFactor).dp,
-                            glow = connectionStatus != ConnectionStatus.STOPPED,
-                            ripple = connectionStatus == ConnectionStatus.RUNNING
-                        )
+                        // Status dot with a halo that breathes outward while the tunnel is up: the
+                        // one element on the card that is allowed an infinite animation.
+                        Box(modifier = Modifier.size((18 * scaleFactor).dp), contentAlignment = Alignment.Center) {
+                            if (connectionStatus == ConnectionStatus.RUNNING) {
+                                BreathingHalo(color = statusColor, modifier = Modifier.fillMaxSize(), active = true, periodMillis = 2600)
+                            }
+                            PulsingDot(
+                                color = statusColor,
+                                size = (7 * scaleFactor).dp,
+                                glow = connectionStatus != ConnectionStatus.STOPPED,
+                                ripple = connectionStatus == ConnectionStatus.RUNNING
+                            )
+                        }
                         Spacer(modifier = Modifier.width((2 * scaleFactor).dp))
-                                Text(
-                                    text = when (connectionStatus) {
-                                        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"; dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"; else -> "" }
-                                        ConnectionStatus.STARTING -> when {
-                                            dualPhase == 1 -> strings.DUAL_LAYER_PHASE_ROAD
-                                            dualPhase == 2 -> strings.DUAL_LAYER_PHASE_CORE
-                                            scoutSearching -> strings.STATUS_SCOUT_SEARCHING
-                                            else -> strings.STATUS_FINDING_SERVERS
-                                        }
-                                        ConnectionStatus.VALIDATING, ConnectionStatus.DATAPLANE_VALIDATED -> strings.STATUS_ESTABLISHING_LINK
-                                        ConnectionStatus.SOCKS_READY -> strings.STATUS_CONNECTING
-                                        ConnectionStatus.RECONNECTING -> strings.STATUS_RECONNECTING
-            ConnectionStatus.STOPPING -> strings.STATUS_SWIPE_FORCE_STOP
-                                        ConnectionStatus.ERROR, ConnectionStatus.FAILED -> strings.STATUS_CONNECTION_ERROR
-                                        ConnectionStatus.STOPPED -> strings.STATUS_READY_TO_CONNECT
-                                    },
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.8.sp,
-                                    color = statusColor,
-                                    fontSize = (8.5 * scaleFactor).sp
-                                )
+                        // The status label cross-fades on every change (scale 0.96 → 1 + fade), so a
+                        // new state reads as an event rather than a text swap. Only this label animates.
+                        AnimatedContent(
+                            targetState = statusText,
+                            transitionSpec = {
+                                (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f, animationSpec = tween(260)))
+                                    .togetherWith(fadeOut(tween(160)))
+                            },
+                            label = "heroStatus",
+                        ) { label ->
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp,
+                                color = statusColor,
+                                fontSize = (8.5 * scaleFactor).sp,
+                                maxLines = 1,
+                            )
+                        }
                     }
 
                     Surface(
@@ -1247,6 +1279,7 @@ fun IosStatusHeroCard(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable { onRefreshPing() }
+                                .shimmerLoading(active = pingState.isPinging)
                                 .padding(2.dp)
                         ) {
                             if (pingState.isPinging) {
@@ -1482,31 +1515,55 @@ private fun SessionTrafficLeaf(scaleFactor: Float) {
     val injected = LocalSessionSnapshot.current
     val live by ConnectionController.sessionTraffic.collectAsState()
     val sessionTraffic = injected?.traffic ?: live
-    Row(
+    // One-minute throughput window for the chart below the totals. Kept outside Compose state (a
+    // plain ring buffer): the chart redraws on [tick], the numbers above it ease on their own, and
+    // the card around them is never re-composed by the once-a-second traffic tick.
+    val history = remember { SpeedHistory(capacity = 60) }
+    val tick = remember { mutableStateOf(0) }
+    LaunchedEffect(sessionTraffic) {
+        history.push(SpeedSample(sessionTraffic.downloadSpeedBps, sessionTraffic.uploadSpeedBps))
+        tick.value += 1
+    }
+    val downSpeed = rememberAnimatedNumber(sessionTraffic.downloadSpeedBps.toDouble())
+    val upSpeed = rememberAnimatedNumber(sessionTraffic.uploadSpeedBps.toDouble())
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Design.radiusSm))
             .background(Design.inset)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
-        TrafficValue(
-            label = "UPLOAD",
-            value = formatTrafficBytes(sessionTraffic.uploadedBytes),
-            speed = sessionTraffic.uploadSpeedBps,
-            color = IosActiveBlue,
-            alignment = Alignment.Start,
-            modifier = Modifier.weight(1f),
-            scaleFactor = scaleFactor
-        )
-        TrafficValue(
-            label = "DOWNLOAD",
-            value = formatTrafficBytes(sessionTraffic.downloadedBytes),
-            speed = sessionTraffic.downloadSpeedBps,
-            color = IosActiveGreen,
-            alignment = Alignment.End,
-            modifier = Modifier.weight(1f),
-            scaleFactor = scaleFactor
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            TrafficValue(
+                label = "UPLOAD",
+                value = formatTrafficBytes(sessionTraffic.uploadedBytes),
+                speed = upSpeed,
+                color = IosActiveBlue,
+                alignment = Alignment.Start,
+                modifier = Modifier.weight(1f),
+                scaleFactor = scaleFactor
+            )
+            TrafficValue(
+                label = "DOWNLOAD",
+                value = formatTrafficBytes(sessionTraffic.downloadedBytes),
+                speed = downSpeed,
+                color = IosActiveGreen,
+                alignment = Alignment.End,
+                modifier = Modifier.weight(1f),
+                scaleFactor = scaleFactor
+            )
+        }
+        Spacer(modifier = Modifier.height((6 * scaleFactor).dp))
+        SpeedHistoryChart(
+            history = history,
+            tick = { tick.value },
+            downColor = IosActiveGreen,
+            upColor = IosActiveBlue,
+            live = true,
+            height = (56 * scaleFactor).dp,
         )
     }
 }
@@ -1532,7 +1589,7 @@ private fun TrafficValue(label: String, value: String, color: Color, alignment: 
             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
         )
         Text(
-            text = if (speed > 0) formatSpeedValue(speed) else "0 B/s",
+            text = if (speed > 0.5) formatSpeedValue(speed) else "0 B/s",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = if (speed > 0) color.copy(alpha = 0.7f) else IosSecondaryLabel.copy(alpha = 0.55f),

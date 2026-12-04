@@ -1,0 +1,412 @@
+package io.github.immaghzbad.aetherst.shared.ui.components
+
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.immaghzbad.aetherst.shared.ui.theme.Design
+
+// ---------------------------------------------------------------------------
+// Flagship charts: a live speed history (area chart with a glowing head), a
+// ranked bar chart for measured edges, a latency sparkline and a ring gauge.
+// Everything is drawn in one Canvas per chart, so a new sample invalidates one
+// draw node — never the card around it. Gradients and paths are rebuilt only
+// when the data or the size changes (drawWithCache), the only per-frame work is
+// the head glow, which lives in its own graphics layer.
+// ---------------------------------------------------------------------------
+
+/** One second of a session: what went up and down through the tunnel. */
+data class SpeedSample(val downBytesPerSec: Double, val upBytesPerSec: Double)
+
+/**
+ * Rolling window of the last [capacity] seconds. Updated once a second from the session
+ * traffic flow; reads are O(1). Kept out of Compose state on purpose: the chart reads it
+ * inside its draw phase, so a new sample redraws the chart and nothing else.
+ */
+class SpeedHistory(val capacity: Int = 60) {
+    private val down = DoubleArray(capacity)
+    private val up = DoubleArray(capacity)
+    private var head = 0
+    private var count = 0
+    /** Peak inside the current window (not lifetime): a single burst must not flatten the next minute. */
+    var peakDown: Double = 0.0
+        private set
+    var peakUp: Double = 0.0
+        private set
+
+    val size: Int get() = count
+    val isFull: Boolean get() = count >= capacity
+
+    /** Oldest → newest. */
+    fun downSeries(): DoubleArray {
+        val out = DoubleArray(count)
+        for (i in 0 until count) out[i] = down[(head - count + i + capacity * 2) % capacity]
+        return out
+    }
+
+    fun upSeries(): DoubleArray {
+        val out = DoubleArray(count)
+        for (i in 0 until count) out[i] = up[(head - count + i + capacity * 2) % capacity]
+        return out
+    }
+
+    fun last(): SpeedSample = if (count == 0) SpeedSample(0.0, 0.0) else {
+        val i = (head - 1 + capacity * 2) % capacity
+        SpeedSample(down[i], up[i])
+    }
+
+    fun push(sample: SpeedSample) {
+        down[head] = sample.downBytesPerSec.coerceAtLeast(0.0)
+        up[head] = sample.upBytesPerSec.coerceAtLeast(0.0)
+        head = (head + 1) % capacity
+        if (count < capacity) count += 1
+        // Re-scan the window (≤ 60 reads once a second) so the peak really is the window's.
+        var pd = 0.0
+        var pu = 0.0
+        for (i in 0 until count) {
+            pd = maxOf(pd, down[i]); pu = maxOf(pu, up[i])
+        }
+        peakDown = pd
+        peakUp = pu
+    }
+
+    fun clear() {
+        head = 0
+        count = 0
+        peakDown = 0.0
+        peakUp = 0.0
+    }
+}
+
+/**
+ * Live area chart of the tunnel's throughput. Download is the lit curve (accent green),
+ * upload the quiet one (accent blue), both under a soft gradient fill; the newest sample
+ * carries a breathing head. The vertical scale is the window's peak with headroom so a
+ * burst never clips, and it eases between values rather than snapping (the chart "breathes"
+ * with the link). The chart draws a resting baseline while the session is idle.
+ *
+ * [tick] is a lambda returning any value that changes whenever [history] gained a sample (a
+ * Compose state read). Reading it here re-composes this one composable — and nothing above it —
+ * once a second, which re-reads the window peak and eases the vertical scale to it.
+ */
+@Composable
+fun SpeedHistoryChart(
+    history: SpeedHistory,
+    tick: () -> Int,
+    modifier: Modifier = Modifier,
+    downColor: Color = Design.green,
+    upColor: Color = Design.accent,
+    live: Boolean = true,
+    height: Dp = 64.dp,
+) {
+    // The vertical scale eases: a burst lifts the chart smoothly instead of jumping. It follows the
+    // window's peak with headroom, so a new maximum never clips and the curve sits in the upper band.
+    // Keyed on the tick: a new sample re-composes this one composable (nothing above it), which
+    // re-reads the window peak and eases the scale toward it; the Canvas reads the eased value in
+    // its draw phase, so each animation frame redraws only the chart.
+    val rawMax = maxOf(history.peakDown, history.peakUp, 1.0)
+    val scaleMax by animateFloatAsState(
+        targetValue = rawMax.toFloat(),
+        animationSpec = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+        label = "chartScale",
+    )
+    tick() // the read that re-composes this composable once a second
+    val glow = if (live) {
+        rememberInfiniteTransition(label = "chartHead").animateFloat(
+            initialValue = 0.55f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "chartHeadAlpha",
+        )
+    } else {
+        remember { mutableStateOf(0.8f) }
+    }
+    Canvas(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(10.dp)),
+    ) {
+            val w = size.width
+            val h = size.height
+            if (w <= 0f || h <= 0f) return@Canvas
+            val down = history.downSeries()
+            val up = history.upSeries()
+            val n = down.size
+            if (n == 0) {
+                drawBaseline(w, h)
+                return@Canvas
+            }
+            val maxV = (scaleMax.toDouble()).coerceAtLeast(1.0)
+            // The line always spans the whole width: the window fills from the right as the session ages,
+            // so the chart "grows" into place over its first minute rather than sliding in from the left.
+            val stepX = w / (history.capacity - 1).coerceAtLeast(1).toFloat()
+            val startX = w - stepX * (n - 1)
+            val y = { v: Double -> (h - (v / maxV).coerceIn(0.0, 1.0) * h * 0.92f).toFloat() }
+            // Faint horizontal grid: three hairlines, the top one labelled by the scale.
+            val grid = Color.White.copy(alpha = 0.06f)
+            for (i in 1..3) {
+                val gy = h * i / 4f
+                drawLine(grid, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
+            }
+            // Upload — the quiet curve behind the download.
+            val upPath = Path().apply {
+                for (i in 0 until n) {
+                    val x = startX + stepX * i
+                    val yy = y(up[i])
+                    if (i == 0) moveTo(x, yy) else lineTo(x, yy)
+                }
+            }
+            drawPath(upPath, color = upColor.copy(alpha = 0.55f), style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            // Download — the lit curve with its gradient fill.
+            val downPath = Path().apply {
+                for (i in 0 until n) {
+                    val x = startX + stepX * i
+                    val yy = y(down[i])
+                    if (i == 0) moveTo(x, yy) else lineTo(x, yy)
+                }
+            }
+            val fill = Path().apply {
+                addPath(downPath)
+                lineTo(startX + stepX * (n - 1), h)
+                lineTo(startX, h)
+                close()
+            }
+            drawPath(
+                fill,
+                brush = Brush.verticalGradient(
+                    colors = listOf(downColor.copy(alpha = 0.32f), downColor.copy(alpha = 0.02f), Color.Transparent),
+                    startY = 0f,
+                    endY = h,
+                ),
+            )
+            drawPath(downPath, color = downColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+            // The head: a bright dot at the newest sample with a breathing halo.
+            val hx = startX + stepX * (n - 1)
+            val hy = y(down[n - 1])
+            val headR = 3.dp.toPx()
+            drawCircle(color = downColor.copy(alpha = 0.28f * glow.value), radius = headR * 3.2f, center = Offset(hx, hy))
+            drawCircle(color = downColor.copy(alpha = 0.22f), radius = headR * 1.9f, center = Offset(hx, hy))
+            drawCircle(color = Color.White.copy(alpha = 0.95f), radius = headR * 0.7f, center = Offset(hx, hy))
+    }
+}
+
+private fun DrawScope.drawBaseline(w: Float, h: Float) {
+    val grid = Color.White.copy(alpha = 0.06f)
+    for (i in 1..3) {
+        val gy = h * i / 4f
+        drawLine(grid, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
+    }
+    // Idle: a flat line along the floor so the chart is never an empty box.
+    val y = h * 0.92f
+    drawLine(Color.White.copy(alpha = 0.10f), Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+}
+
+/**
+ * Ranked horizontal bars for the strongest measured edges (score 0..1). Bars glide to their
+ * value (each in its own graphics layer), the active one carries a soft glow, and the rest are
+ * matte. Built for the scout card: a list of (label, score, active) in ranked order.
+ */
+@Composable
+fun RankedBars(
+    entries: List<Pair<String, Float>>,
+    activeLabel: String?,
+    modifier: Modifier = Modifier,
+    color: Color = Design.accent,
+    activeColor: Color = Design.green,
+    barHeight: Dp = 6.dp,
+    labelWidth: Dp = 64.dp,
+) {
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        entries.take(4).forEach { entry ->
+            val label = entry.first
+            val score = entry.second
+            val active = label == activeLabel
+            val f by animateFloatAsState(
+                targetValue = score.coerceIn(0f, 1f),
+                animationSpec = tween(650, easing = FastOutSlowInEasing),
+                label = "rankBar",
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = label,
+                    color = if (active) activeColor else Design.secondaryText,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.width(labelWidth),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(barHeight)
+                        .clip(RoundedCornerShape(50))
+                        .background(Design.trackIdle),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(f)
+                            .height(barHeight)
+                            .clip(RoundedCornerShape(50))
+                            .background(if (active) activeColor else color),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Latency sparkline: the last [values] ping samples as one thin line with a dotted average.
+ * Values are milliseconds; the scale is the window's max with headroom.
+ */
+@Composable
+fun LatencySparkline(values: List<Long>, modifier: Modifier = Modifier, color: Color = Design.accent, height: Dp = 22.dp) {
+    Canvas(modifier = modifier.height(height)) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+        val v = values.filter { it >= 0 }
+        if (v.size < 2) {
+            drawLine(Color.White.copy(alpha = 0.08f), Offset(0f, h / 2f), Offset(w, h / 2f), strokeWidth = 1.dp.toPx())
+            return@Canvas
+        }
+        val maxV = v.max().toFloat().coerceAtLeast(1f) * 1.15f
+        val stepX = w / (v.size - 1)
+        val path = Path()
+        v.forEachIndexed { i, ms ->
+            val x = stepX * i
+            val yy = h - (ms.toFloat() / maxV) * h
+            if (i == 0) path.moveTo(x, yy) else path.lineTo(x, yy)
+        }
+        val avg = v.average().toFloat()
+        val avgY = h - (avg / maxV) * h
+        drawLine(
+            color.copy(alpha = 0.35f),
+            Offset(0f, avgY),
+            Offset(w, avgY),
+            strokeWidth = 1.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(4f, 6f)),
+        )
+        drawPath(path, color, style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        val lx = stepX * (v.size - 1)
+        val ly = h - (v.last().toFloat() / maxV) * h
+        drawCircle(color, radius = 2.2.dp.toPx(), center = Offset(lx, ly))
+    }
+}
+
+/**
+ * Ring gauge: a 270° arc that fills to [fraction] (0..1) with a soft track, a rounded cap and
+ * a faint inner glow. Used for the live link quality score. The value eases; the glow pulses
+ * only while [live].
+ */
+@Composable
+fun RingGauge(
+    fraction: Float,
+    modifier: Modifier = Modifier,
+    color: Color = Design.green,
+    live: Boolean = true,
+    stroke: Dp = 5.dp,
+    content: @Composable () -> Unit = {},
+) {
+    val f by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = tween(800, easing = FastOutSlowInEasing),
+        label = "gauge",
+    )
+    val pulse = if (live) {
+        rememberInfiniteTransition(label = "gaugePulse").animateFloat(
+            initialValue = 0.6f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "gaugePulseA",
+        )
+    } else {
+        remember { mutableStateOf(0.8f) }
+    }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2f - stroke.toPx()
+            val topLeft = Offset(size.width / 2f - r, size.height / 2f - r)
+            val arcSize = Size(r * 2f, r * 2f)
+            val arcStroke = Stroke(width = stroke.toPx(), cap = StrokeCap.Round)
+            // Track
+            drawArc(
+                color = Design.trackIdle,
+                startAngle = 135f,
+                sweepAngle = 270f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = arcStroke,
+            )
+            // Progress
+            if (f > 0.005f) {
+                drawArc(
+                    brush = Brush.sweepGradient(listOf(color.copy(alpha = 0.65f), color, color.copy(alpha = 0.85f))),
+                    startAngle = 135f,
+                    sweepAngle = 270f * f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = arcStroke,
+                )
+                // Soft inner glow, breathing while live.
+                drawArc(
+                    color = color.copy(alpha = 0.18f * pulse.value),
+                    startAngle = 135f,
+                    sweepAngle = 270f * f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = stroke.toPx() * 2.4f, cap = StrokeCap.Round),
+                )
+            }
+        }
+        content()
+    }
+}

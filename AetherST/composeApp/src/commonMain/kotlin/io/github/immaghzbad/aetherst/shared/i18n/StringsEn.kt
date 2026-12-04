@@ -120,6 +120,7 @@ object StringsEn : AppStrings {
     override val BEST_CONN_LOCKED = "Best link locked"
     override val BEST_CONN_SWITCHING = "Upgrading your link — keep using the internet"
     override val BEST_CONN_NEXT_CHECK = "Next check"
+    override val BEST_CONN_QUALITY = "Link quality"
     override val BEST_CONN_CURRENT = "current"
     override val BEST_CONN_BEST = "best"
     override val BEST_CONN_IDLE = "Searches for the strongest server before every connect, usually in under 10 s"

@@ -13,10 +13,13 @@ android {
 
   defaultConfig {
     applicationId = "io.github.immaghzbad.aetherst"
+    // Preview build installs next to the Play/release app: a distinct package id and launcher
+    // label, same namespace (class names, FileProvider authority and widget actions are unchanged).
+    applicationIdSuffix = ".preview"
     minSdk = 26
     targetSdk = 36
-    versionCode = 20
-    versionName = "1.10.7"
+    versionCode = 21
+    versionName = "1.11.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

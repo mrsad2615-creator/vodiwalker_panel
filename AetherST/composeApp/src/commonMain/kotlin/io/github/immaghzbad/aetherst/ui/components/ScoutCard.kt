@@ -222,6 +222,23 @@ fun BestConnectionCard(
                                     Spacer(modifier = Modifier.height((6 * s).dp))
                                     CandidateRow(candidate = c, s = s, highlight = false, strings = strings)
                                 }
+                                // Live ranking of everything measured so far: bars glide as each probe lands,
+                                // so the user watches the field sort itself instead of reading a list.
+                                val bars = (st.candidates.filter { it.ok } + listOfNotNull(st.current))
+                                    .distinctBy { it.endpoint }
+                                    .sortedByDescending { it.score }
+                                    .take(4)
+                                if (bars.size >= 2) {
+                                    Spacer(modifier = Modifier.height((8 * s).dp))
+                                    RankedBars(
+                                        entries = bars.map { it.label to it.score },
+                                        activeLabel = st.current?.label,
+                                        color = Design.accent,
+                                        activeColor = ScoutGreen,
+                                        barHeight = (4 * s).dp,
+                                        labelWidth = (58 * s).dp,
+                                    )
+                                }
                             }
                         }
                         ScoutPhase.SWITCHING -> {
@@ -271,6 +288,51 @@ fun BestConnectionCard(
                                 others.forEach { c ->
                                     Spacer(modifier = Modifier.height((6 * s).dp))
                                     CandidateRow(candidate = c, s = s, highlight = false, strings = strings)
+                                }
+                                // Link quality as a gauge, next to the field it was picked from: the ring eases to
+                                // the active link's score and breathes while the tunnel is up; the bars rank it
+                                // against the measured alternatives in one glance.
+                                Spacer(modifier = Modifier.height((8 * s).dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(modifier = Modifier.size((46 * s).dp)) {
+                                        RingGauge(
+                                            fraction = active.score,
+                                            color = ScoutGreen,
+                                            live = true,
+                                            stroke = (4 * s).dp,
+                                            modifier = Modifier.fillMaxSize(),
+                                        ) {
+                                            Text(
+                                                text = "${(active.score * 100f).toInt()}",
+                                                color = Design.white,
+                                                fontSize = (12 * s).sp,
+                                                fontWeight = FontWeight.Bold,
+                                            )
+                                        }
+                                    }
+                                    Spacer(modifier = Modifier.width((12 * s).dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = strings.BEST_CONN_QUALITY,
+                                            color = ScoutSecondary,
+                                            fontSize = (9.5 * s).sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                        )
+                                        Spacer(modifier = Modifier.height((5 * s).dp))
+                                        val bars = (listOfNotNull(active) + others)
+                                            .distinctBy { it.endpoint }
+                                            .sortedByDescending { it.score }
+                                            .take(4)
+                                        RankedBars(
+                                            entries = bars.map { it.label to it.score },
+                                            activeLabel = active.label,
+                                            color = Design.accent,
+                                            activeColor = ScoutGreen,
+                                            barHeight = (4 * s).dp,
+                                            labelWidth = (58 * s).dp,
+                                        )
+                                    }
                                 }
                                 if (st != null && st.best == null && st.candidates.isNotEmpty() && others.isEmpty()) {
                                     Spacer(modifier = Modifier.height((8 * s).dp))

@@ -1,7 +1,7 @@
 {
-  "version": "1.10.7",
-  "version_code": 20,
+  "version": "1.11.0",
+  "version_code": 21,
   "is_beta": false,
-  "changelog": "Faster, stronger link: the edge search no longer declares an edge dead while its handshake is still being retransmitted (5 s -> the core's full 10 s window), so 1 of 12 measured edges becomes most of them; throughput is measured in steady state instead of TCP slow start (the same edge no longer reads 2-3x apart between runs) and the search ranks on it; four probe cores at a time instead of six (they starved each other and the measurements); a GOOL probe pins both hops instead of scanning for the inner one (every GOOL probe used to time out, the connect fell back unmeasured); the 3-minute re-search switches only on a real speed gain. The ultimate/ironclad profiles no longer force the desktop-sized memory tier on phones.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.10.7-android"
+  "changelog": "Live link panel: a one-minute throughput chart under the session totals (download lit, upload quiet, breathing head, scale that eases with the link), speeds that glide instead of jumping, the active edge's quality as a ring gauge next to a ranked-bar comparison of the measured field, a status label that cross-fades on every state change and a haptic tap when the tunnel comes up or drops. Installs next to the official app (AetherST Preview) so both can be on the phone at once. Connection path unchanged from 1.10.7.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.11.0-android"
 }

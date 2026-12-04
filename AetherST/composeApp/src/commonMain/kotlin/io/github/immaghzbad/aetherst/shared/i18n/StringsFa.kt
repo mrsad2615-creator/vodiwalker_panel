@@ -120,6 +120,7 @@ object StringsFa : AppStrings {
     override val BEST_CONN_LOCKED = "بهترین مسیر قفل شد"
     override val BEST_CONN_SWITCHING = "در حال ارتقای مسیر — اینترنت قطع نمی‌شود"
     override val BEST_CONN_NEXT_CHECK = "بررسی بعدی"
+    override val BEST_CONN_QUALITY = "کیفیت لینک"
     override val BEST_CONN_CURRENT = "فعلی"
     override val BEST_CONN_BEST = "بهترین"
     override val BEST_CONN_IDLE = "قبل از هر اتصال قوی‌ترین سرور را پیدا می‌کند، معمولاً در کمتر از ۱۰ ثانیه"

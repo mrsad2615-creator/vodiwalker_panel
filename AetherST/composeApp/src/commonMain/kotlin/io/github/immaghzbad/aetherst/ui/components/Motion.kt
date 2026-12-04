@@ -1,5 +1,6 @@
 package io.github.immaghzbad.aetherst.shared.ui.components
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -30,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -175,6 +177,78 @@ fun MeterBar(
                 .fillMaxHeight()
                 .fillMaxWidth(f)
                 .background(Brush.horizontalGradient(listOf(color.copy(alpha = 0.65f), color))),
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Numeric motion and state-change accents
+// ---------------------------------------------------------------------------
+
+/**
+ * Number that glides to its new value instead of snapping: the speed readout on the status card
+ * (a jump from 0 to 2.4 MB/s every second reads as noise; an eased 500 ms glide reads as a live
+ * measurement). Returns the eased value; the caller draws it however it likes. Only the caller's
+ * text re-composes per frame — the animation state lives in this call's own scope.
+ */
+@Composable
+fun rememberAnimatedNumber(value: Double, durationMillis: Int = 600): Double {
+    val animated = remember { Animatable(value.toFloat()) }
+    LaunchedEffect(value) {
+        animated.animateTo(
+            targetValue = value.toFloat(),
+            animationSpec = tween(durationMillis = durationMillis, easing = FastOutSlowInEasing),
+        )
+    }
+    return animated.value.toDouble()
+}
+
+/**
+ * Breathing halo for a live indicator: a soft ring that expands outward and fades behind the
+ * dot, in its own graphics layer. Runs only while [active]; a resting control never wakes for it.
+ */
+@Composable
+fun BreathingHalo(color: Color, modifier: Modifier = Modifier, active: Boolean = true, periodMillis: Int = 2400) {
+    val pulse = if (active) {
+        rememberInfiniteTransition(label = "halo").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(periodMillis, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+            label = "haloP",
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
+    val p = pulse.value
+    Canvas(modifier = modifier.graphicsLayer { alpha = if (active) (1f - p) * 0.55f else 0f }) {
+        if (!active) return@Canvas
+        val r = size.minDimension * (0.55f + 0.45f * p)
+        drawCircle(color = color, radius = r, style = Stroke(width = 2.dp.toPx()))
+    }
+}
+
+/**
+ * Soft shimmer sweep for a row whose value is still loading (exit country, ping): a faint light
+ * band drifts across once every ~1.6 s. Lives in a graphics layer, so only that row redraws.
+ */
+fun Modifier.shimmerLoading(active: Boolean): Modifier = composed {
+    if (!active) return@composed Modifier
+    val t = rememberInfiniteTransition(label = "shimmer")
+    val p by t.animateFloat(
+        initialValue = -0.4f,
+        targetValue = 1.4f,
+        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+        label = "shimmerP",
+    )
+    drawBehind {
+        val w = size.width
+        val x = w * p
+        drawRect(
+            brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.06f), Color.Transparent),
+                startX = x - w * 0.35f,
+                endX = x + w * 0.35f,
+            ),
         )
     }
 }

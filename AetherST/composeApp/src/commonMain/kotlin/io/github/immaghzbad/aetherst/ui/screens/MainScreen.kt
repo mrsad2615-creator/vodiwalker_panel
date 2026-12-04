@@ -224,8 +224,6 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
 
     val config by viewModel.config.collectAsStateWithLifecycle()
     val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
-    val elapsedSeconds by viewModel.elapsedSeconds.collectAsStateWithLifecycle()
-    val sessionTraffic by viewModel.sessionTraffic.collectAsStateWithLifecycle()
     val ipInfo by viewModel.ipInfo.collectAsStateWithLifecycle()
     val pingState by viewModel.pingState.collectAsStateWithLifecycle()
     val installedApps by viewModel.installedApps.collectAsStateWithLifecycle()
@@ -375,8 +373,6 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
                     Screen.Dashboard -> DashboardScreen(
                         config = config,
                         connectionStatus = connectionStatus,
-                        elapsedSeconds = elapsedSeconds,
-                        sessionTraffic = sessionTraffic,
                         ipInfo = ipInfo,
                         pingState = pingState,
                         onToggleVpn = { viewModel.toggleVpn { } },

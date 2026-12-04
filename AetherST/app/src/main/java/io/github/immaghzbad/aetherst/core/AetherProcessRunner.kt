@@ -457,7 +457,12 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
             env["AETHER_ROUTE_SNIFF_MS"] = config.sniffingTimeoutMs.toString()
             env["AETHER_REPROVISION"] = if (config.reprovision) "1" else "0"
 
-            env["AETHER_PERF_PROFILE"] = config.perfProfile.rawValue
+            // "auto" resolves to the desktop-sized High tier on any 8-core phone: 2.5 MB of
+            // netstack buffers per TCP connection and a 7 MB UDP socket buffer, which is
+            // memory pressure the whole system feels. Balanced keeps ~80 Mbps of window at a
+            // 100 ms RTT at half the memory; an explicit choice is passed through untouched.
+            env["AETHER_PERF_PROFILE"] =
+                if (config.perfProfile == AetherPerfProfile.AUTO) AetherPerfProfile.MEDIUM.rawValue else config.perfProfile.rawValue
             env["AETHER_LOG_LEVEL"] = config.coreLogLevel.rawValue
 
             pb.redirectErrorStream(true)

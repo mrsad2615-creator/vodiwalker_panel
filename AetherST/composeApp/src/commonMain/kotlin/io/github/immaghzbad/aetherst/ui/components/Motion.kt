@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,9 +30,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -45,33 +41,10 @@ import androidx.compose.ui.unit.dp
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 
 // ---------------------------------------------------------------------------
-// Motion vocabulary for the flagship UI: breathing light, press feedback,
-// staggered entrances, sheen sweeps, ripple rings, radar sweeps and meters.
-// Everything here is matte — soft light, no specular highlights.
+// Motion vocabulary for the flagship UI: press feedback, staggered entrances,
+// ripple rings, radar sweeps and meters. Everything here is matte — soft light,
+// no specular highlights — and nothing loops unless the state it describes is live.
 // ---------------------------------------------------------------------------
-
-/**
- * Smoothly breathing factor in [min, max]. Drives glows and halos so panels feel lit by
- * a living light source rather than painted with a static colour.
- */
-@Composable
-fun rememberBreathing(
-    min: Float = 0.55f,
-    max: Float = 1f,
-    periodMillis: Int = 3200,
-    label: String = "breathing",
-): State<Float> {
-    val transition = rememberInfiniteTransition(label = label)
-    return transition.animateFloat(
-        initialValue = min,
-        targetValue = max,
-        animationSpec = infiniteRepeatable(
-            animation = tween(periodMillis, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = label,
-    )
-}
 
 /** Scales the composable down slightly while pressed and springs back on release. */
 fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = 0.97f): Modifier = composed {
@@ -117,31 +90,6 @@ fun StaggeredAppear(
         this.translationY = translationY.toPx()
     }) {
         content()
-    }
-}
-
-/** Soft light band that sweeps across the surface every [periodMillis] (locked/hovered emphasis). */
-fun Modifier.sheenSweep(color: Color = Color.White.copy(alpha = 0.09f), periodMillis: Int = 3600): Modifier = composed {
-    val transition = rememberInfiniteTransition(label = "sheen")
-    val x by transition.animateFloat(
-        initialValue = -0.4f,
-        targetValue = 1.4f,
-        animationSpec = infiniteRepeatable(animation = tween(periodMillis, easing = LinearEasing), repeatMode = RepeatMode.Restart),
-        label = "sheenX",
-    )
-    drawWithContent {
-        drawContent()
-        val w = size.width
-        val start = w * x
-        val band = w * 0.32f
-        drawRect(
-            brush = Brush.linearGradient(
-                colors = listOf(Color.Transparent, color, Color.Transparent),
-                start = Offset(start, 0f),
-                end = Offset(start + band, size.height * 0.6f),
-            ),
-            blendMode = BlendMode.Plus,
-        )
     }
 }
 

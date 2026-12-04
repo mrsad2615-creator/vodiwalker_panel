@@ -29,6 +29,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,7 +47,7 @@ import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
-import io.github.immaghzbad.aetherst.shared.model.ScoutState
+import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 
 private val ScoutSecondary = Color(0xFF9A9CA6)
@@ -60,12 +61,12 @@ val ScoutIntervalOptions: List<Int> = listOf(3, 5, 10)
 /**
  * Dashboard card for the "best & strongest connection" scout. Shows the 60 s deep search as it
  * happens (radar, progress, live measurements), the locked link afterwards and the countdown to
- * the next background check. The switch turns the whole mode on or off.
+ * the next background check. The switch turns the whole mode on or off. Reads the scout state
+ * itself: a probe result updates this card only, never the dashboard that hosts it.
  */
 @Composable
 fun BestConnectionCard(
     config: AetherConfig,
-    state: ScoutState?,
     onToggle: (Boolean) -> Unit,
     onIntervalChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -73,6 +74,7 @@ fun BestConnectionCard(
 ) {
     val strings = LocalAppStrings.current
     val s = scaleFactor
+    val state = Bridge.scoutState.collectAsState().value
     val phase = state?.phase ?: ScoutPhase.IDLE
     val searching = phase == ScoutPhase.SEARCHING
     val switching = phase == ScoutPhase.SWITCHING
@@ -187,7 +189,7 @@ fun BestConnectionCard(
                             } else {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Box(modifier = Modifier.size((66 * s).dp)) {
-                                        RadarSweep(color = Design.accent, modifier = Modifier.fillMaxSize(), progress = st.progress)
+                                        RadarSweep(color = Design.accent, modifier = Modifier.fillMaxSize().graphicsLayer { }, progress = st.progress)
                                     }
                                     Spacer(modifier = Modifier.width((12 * s).dp))
                                     Column(modifier = Modifier.weight(1f)) {
@@ -355,7 +357,7 @@ private fun CandidateRow(candidate: ScoutCandidate, s: Float, highlight: Boolean
     }
 }
 
-/** The link the tunnel runs on: lit edge, slow sheen sweep, latency + throughput spelled out. */
+/** The link the tunnel runs on: lit edge, latency + throughput spelled out. */
 @Composable
 private fun ActiveLinkRow(candidate: ScoutCandidate, s: Float, strings: AppStrings) {
     val color = Design.accent
@@ -364,7 +366,6 @@ private fun ActiveLinkRow(candidate: ScoutCandidate, s: Float, strings: AppStrin
             .fillMaxWidth()
             .clip(RoundedCornerShape((12 * s).dp))
             .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0.08f))))
-            .sheenSweep()
             .gradientBorder(
                 colors = listOf(color.copy(alpha = 0.55f), Color.White.copy(alpha = 0.04f)),
                 cornerRadius = (12 * s).dp,

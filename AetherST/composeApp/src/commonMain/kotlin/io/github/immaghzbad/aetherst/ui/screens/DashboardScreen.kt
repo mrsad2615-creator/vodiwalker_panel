@@ -93,6 +93,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -147,8 +148,9 @@ import io.github.immaghzbad.aetherst.shared.model.PsiphonChainMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.LogLevel
 import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
-import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
+import io.github.immaghzbad.aetherst.shared.core.ConnectionController
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
+import io.github.immaghzbad.aetherst.shared.ui.components.LocalSessionSnapshot
 import io.github.immaghzbad.aetherst.shared.ui.components.CountryFlag
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.i18n.StringsFa
@@ -167,8 +169,6 @@ private val IosErrorRed = AppPalette.statusError
 fun DashboardScreen(
     config: AetherConfig,
     connectionStatus: ConnectionStatus,
-    elapsedSeconds: Long,
-    sessionTraffic: SessionTraffic,
     ipInfo: IpInfo = IpInfo(),
     pingState: PingState = PingState(),
     appVersion: String = "1.0.0",
@@ -195,7 +195,6 @@ fun DashboardScreen(
     val strings = LocalAppStrings.current
     val uriHandler = LocalUriHandler.current
     val settings = platformContext?.let { getSettings(it) }
-    val scoutState by Bridge.scoutState.collectAsState()
 
     LaunchedEffect(Unit) {
         if (settings != null && !settings.getBoolean("support_dialog_dismissed", false)) {
@@ -321,8 +320,6 @@ fun DashboardScreen(
                 StaggeredAppear(index = 0, modifier = Modifier.fillMaxWidth()) {
                 IosStatusHeroCard(
                     connectionStatus = connectionStatus,
-                    elapsedSeconds = elapsedSeconds,
-                    sessionTraffic = sessionTraffic,
                     config = config,
                     ipInfo = ipInfo,
                     pingState = pingState,
@@ -589,7 +586,6 @@ fun DashboardScreen(
                         StaggeredAppear(index = 1, modifier = Modifier.fillMaxWidth()) {
                             BestConnectionCard(
                                 config = config,
-                                state = scoutState,
                                 onToggle = { enabled -> onUpdateConfig(config.copy(bestConnectionEnabled = enabled)) },
                                 onIntervalChange = { minutes -> onUpdateConfig(config.copy(bestConnectionIntervalMin = minutes)) },
                                 scaleFactor = scaleFactor,
@@ -1105,8 +1101,6 @@ fun WindowsProxyPortsCard(
 @Composable
 fun IosStatusHeroCard(
     connectionStatus: ConnectionStatus,
-    elapsedSeconds: Long,
-    sessionTraffic: SessionTraffic,
     config: AetherConfig,
     ipInfo: IpInfo = IpInfo(),
     pingState: PingState = PingState(),
@@ -1128,7 +1122,8 @@ fun IosStatusHeroCard(
         label = "statusColor"
     )
     // Best-connection mode: the connect spends its first minute searching, say so instead of "finding servers".
-    val scoutPhase = Bridge.scoutState.collectAsState().value?.phase
+    val scoutSnapshot = Bridge.scoutState.collectAsState()
+    val scoutPhase by remember { derivedStateOf { scoutSnapshot.value?.phase } }
     val scoutSearching = connectionStatus == ConnectionStatus.STARTING && scoutPhase == ScoutPhase.SEARCHING
     /** Two-layer connect progress: 1 = Psiphon road coming up, 2 = Cloudflare tunnel through it. */
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
@@ -1244,15 +1239,7 @@ fun IosStatusHeroCard(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Column {
-                        Text(
-                            text = formatTime(elapsedSeconds),
-                            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            fontSize = (30 * scaleFactor).sp
-                        )
-                    }
+                    ElapsedTimeLeaf(scaleFactor = scaleFactor)
 
                     if (connectionStatus == ConnectionStatus.RUNNING) {
                         Row(
@@ -1306,33 +1293,7 @@ fun IosStatusHeroCard(
 
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 if (connectionStatus == ConnectionStatus.RUNNING) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(Design.radiusSm))
-                            .background(Design.inset)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        TrafficValue(
-                            label = "UPLOAD",
-                            value = formatTrafficBytes(sessionTraffic.uploadedBytes),
-                            speed = sessionTraffic.uploadSpeedBps,
-                            color = IosActiveBlue,
-                            alignment = Alignment.Start,
-                            modifier = Modifier.weight(1f),
-                            scaleFactor = scaleFactor
-                        )
-                        TrafficValue(
-                            label = "DOWNLOAD",
-                            value = formatTrafficBytes(sessionTraffic.downloadedBytes),
-                            speed = sessionTraffic.downloadSpeedBps,
-                            color = IosActiveGreen,
-                            alignment = Alignment.End,
-                            modifier = Modifier.weight(1f),
-                            scaleFactor = scaleFactor
-                        )
-                    }
+                    SessionTrafficLeaf(scaleFactor = scaleFactor)
                 }
 
                 Spacer(modifier = Modifier.height((8 * scaleFactor).dp))
@@ -1497,6 +1458,59 @@ fun IosStatusHeroCard(
     }
 }
 
+/**
+ * Session clock. Reads the live flow itself so the once-a-second tick re-composes this one
+ * label only — never the dashboard around it. Previews and screenshot tests inject a fixed
+ * value through [LocalSessionSnapshot].
+ */
+@Composable
+private fun ElapsedTimeLeaf(scaleFactor: Float) {
+    val injected = LocalSessionSnapshot.current
+    val live by ConnectionController.elapsedSeconds.collectAsState()
+    Text(
+        text = formatTime(injected?.elapsedSeconds ?: live),
+        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+        fontWeight = FontWeight.Bold,
+        color = Color.White,
+        fontSize = (30 * scaleFactor).sp
+    )
+}
+
+/** Upload/download totals of a running session — a leaf for the same reason as [ElapsedTimeLeaf]. */
+@Composable
+private fun SessionTrafficLeaf(scaleFactor: Float) {
+    val injected = LocalSessionSnapshot.current
+    val live by ConnectionController.sessionTraffic.collectAsState()
+    val sessionTraffic = injected?.traffic ?: live
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Design.radiusSm))
+            .background(Design.inset)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        TrafficValue(
+            label = "UPLOAD",
+            value = formatTrafficBytes(sessionTraffic.uploadedBytes),
+            speed = sessionTraffic.uploadSpeedBps,
+            color = IosActiveBlue,
+            alignment = Alignment.Start,
+            modifier = Modifier.weight(1f),
+            scaleFactor = scaleFactor
+        )
+        TrafficValue(
+            label = "DOWNLOAD",
+            value = formatTrafficBytes(sessionTraffic.downloadedBytes),
+            speed = sessionTraffic.downloadSpeedBps,
+            color = IosActiveGreen,
+            alignment = Alignment.End,
+            modifier = Modifier.weight(1f),
+            scaleFactor = scaleFactor
+        )
+    }
+}
+
 @Composable
 private fun TrafficValue(label: String, value: String, color: Color, alignment: Alignment.Horizontal, modifier: Modifier = Modifier, speed: Double = 0.0, scaleFactor: Float = 1f) {
     Column(modifier = modifier.heightIn(min = 38.dp), horizontalAlignment = alignment) {
@@ -1537,6 +1551,34 @@ fun IosConfigChip(label: String, value: String, scaleFactor: Float = 1f) {
     }
 }
 
+/** Breathing scale and halo size/alpha for [IosPowerButton]; constant while the button rests. */
+private class PowerGlow(val breathingScale: Float, val glowScale: Float, val glowAlpha: Float)
+
+@Composable
+private fun rememberPowerGlow(active: Boolean, isWorking: Boolean, isConnected: Boolean): PowerGlow {
+    if (!active) return remember { PowerGlow(1f, 1.2f, 0f) }
+    val transition = rememberInfiniteTransition(label = "refinedGlow")
+    val breathing by transition.animateFloat(
+        initialValue = 1f,
+        targetValue = if (isWorking) 1.12f else 1f,
+        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breathingScale"
+    )
+    val scale by transition.animateFloat(
+        initialValue = 1.2f,
+        targetValue = if (isConnected) 1.8f else 1.5f,
+        animationSpec = infiniteRepeatable(tween(2500, easing = LinearEasing), RepeatMode.Reverse),
+        label = "glowScale"
+    )
+    val alpha by transition.animateFloat(
+        initialValue = 0.4f,
+        targetValue = 0.02f,
+        animationSpec = infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Reverse),
+        label = "glowAlpha"
+    )
+    return PowerGlow(breathing, scale, alpha)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun IosPowerButton(
@@ -1557,14 +1599,9 @@ fun IosPowerButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scope = rememberCoroutineScope()
 
-    val infiniteTransition = rememberInfiniteTransition(label = "refinedGlow")
-
-    val breathingScale by infiniteTransition.animateFloat(
-        initialValue = 1f,
-        targetValue = if (isWorking) 1.12f else 1f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "breathingScale"
-    )
+    // Breathing + halo run only while connecting or connected; an idle button animates nothing.
+    val glow = rememberPowerGlow(active = isWorking || isConnected, isWorking = isWorking, isConnected = isConnected)
+    val breathingScale = glow.breathingScale
 
     val buttonScale by animateFloatAsState(
         targetValue = if (isPressed) 0.88f else if (isWorking) breathingScale else 1f,
@@ -1589,19 +1626,8 @@ fun IosPowerButton(
         label = "buttonColor"
     )
 
-    val glowScale by infiniteTransition.animateFloat(
-        initialValue = 1.2f,
-        targetValue = if (isConnected) 1.8f else 1.5f,
-        animationSpec = infiniteRepeatable(tween(2500, easing = LinearEasing), RepeatMode.Reverse),
-        label = "glowScale"
-    )
-
-    val glowAlpha by infiniteTransition.animateFloat(
-        initialValue = 0.4f,
-        targetValue = 0.02f,
-        animationSpec = infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Reverse),
-        label = "glowAlpha"
-    )
+    val glowScale = glow.glowScale
+    val glowAlpha = glow.glowAlpha
 
     Box(
         modifier = Modifier
@@ -1795,20 +1821,21 @@ fun WindowsSwipeSwitch(
         ConnectionStatus.ERROR, ConnectionStatus.FAILED -> if (isSwipeMode) strings.SWIPE_TO_RECONNECT else strings.TAP_TO_RECONNECT
         ConnectionStatus.STOPPED -> if (isSwipeMode) strings.SWIPE_TO_CONNECT else strings.TAP_TO_CONNECT
     }
-    val hintTransition = rememberInfiniteTransition(label = "hint")
-    val hintShift by hintTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 10f,
-        animationSpec = infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "hintShift"
-    )
-    val dotTransition = rememberInfiniteTransition(label = "dots")
-    val dotPhase by dotTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart),
-        label = "dotPhase"
-    )
+    // Idle hint: the thumb nudges toward its action twice when the control settles, then rests.
+    // Nothing loops here — a resting switch costs no frames.
+    val hintNudge = remember { Animatable(0f) }
+    LaunchedEffect(isConnected, isWorking) {
+        if (isWorking) {
+            hintNudge.snapTo(0f)
+        } else {
+            val toward = if (isConnected) -10f else 10f
+            repeat(2) {
+                hintNudge.animateTo(toward, tween(350, easing = FastOutSlowInEasing))
+                hintNudge.animateTo(0f, tween(350, easing = FastOutSlowInEasing))
+            }
+        }
+    }
+    val hintShift = hintNudge.value
     val sf = scaleFactor.coerceIn(0.7f, 1.1f)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(
@@ -1983,7 +2010,7 @@ fun WindowsSwipeSwitch(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(3) { idx ->
-                    val alpha = 0.3f + ((dotPhase + idx * 0.33f) % 1f) * 0.7f
+                    val alpha = 0.35f + idx * 0.3f
                     Box(
                         modifier = Modifier
                             .padding(start = if (idx == 0) 0.dp else 3.dp)

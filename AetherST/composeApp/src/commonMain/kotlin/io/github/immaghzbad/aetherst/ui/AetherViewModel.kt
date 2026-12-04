@@ -56,8 +56,6 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
     val config: StateFlow<AetherConfig> = repository.config
     val isOnboardingComplete: StateFlow<Boolean> = repository.isOnboardingComplete
     val connectionStatus: StateFlow<ConnectionStatus> = ConnectionController.status
-    val elapsedSeconds: StateFlow<Long> = ConnectionController.elapsedSeconds
-    val sessionTraffic = ConnectionController.sessionTraffic
     val isWaitingForLoginCode = ConnectionController.isWaitingForCode
     val logs: StateFlow<List<LogEntry>> = LogRepository.logs
     val ipInfo: StateFlow<IpInfo> = IpInfoRepository.ipInfo

@@ -55,6 +55,8 @@ import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import io.github.immaghzbad.aetherst.shared.ui.components.AmbientBackground
 import io.github.immaghzbad.aetherst.shared.ui.components.IosSegmentedOptions
 import io.github.immaghzbad.aetherst.shared.ui.components.LayerChip
+import io.github.immaghzbad.aetherst.shared.ui.components.LocalSessionSnapshot
+import io.github.immaghzbad.aetherst.shared.ui.components.SessionSnapshot
 import io.github.immaghzbad.aetherst.shared.ui.screens.DashboardScreen
 import io.github.immaghzbad.aetherst.shared.ui.screens.OnboardingScreen
 import io.github.immaghzbad.aetherst.shared.ui.screens.SettingsPage
@@ -232,18 +234,18 @@ class LayoutAuditScreenshots {
 
     @Composable
     private fun Dashboard(fa: Boolean, status: ConnectionStatus, elapsed: Long = 0L, traffic: SessionTraffic = SessionTraffic(), ip: IpInfo = IpInfo(), ping: PingState = PingState(), cfg: AetherConfig? = null) {
-        DashboardScreen(
-            config = cfg ?: config(fa),
-            connectionStatus = status,
-            elapsedSeconds = elapsed,
-            sessionTraffic = traffic,
-            ipInfo = ip,
-            pingState = ping,
-            appVersion = "1.10.5",
-            onToggleVpn = {},
-            onUpdateProtocol = {},
-            bottomContentPadding = 90.dp,
-        )
+        CompositionLocalProvider(LocalSessionSnapshot provides SessionSnapshot(elapsed, traffic)) {
+            DashboardScreen(
+                config = cfg ?: config(fa),
+                connectionStatus = status,
+                ipInfo = ip,
+                pingState = ping,
+                appVersion = "1.10.6",
+                onToggleVpn = {},
+                onUpdateProtocol = {},
+                bottomContentPadding = 90.dp,
+            )
+        }
     }
 
     @Composable

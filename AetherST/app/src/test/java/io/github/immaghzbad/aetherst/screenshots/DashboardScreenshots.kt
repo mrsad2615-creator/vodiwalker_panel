@@ -22,6 +22,8 @@ import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
 import io.github.immaghzbad.aetherst.shared.ui.components.AmbientBackground
+import io.github.immaghzbad.aetherst.shared.ui.components.LocalSessionSnapshot
+import io.github.immaghzbad.aetherst.shared.ui.components.SessionSnapshot
 import io.github.immaghzbad.aetherst.shared.ui.screens.DashboardScreen
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import java.io.File
@@ -78,11 +80,10 @@ class DashboardScreenshots {
                             },
                             modifier = Modifier.fillMaxSize(),
                         )
+                        CompositionLocalProvider(LocalSessionSnapshot provides SessionSnapshot(elapsed, traffic)) {
                         DashboardScreen(
                             config = AetherConfig(),
                             connectionStatus = status,
-                            elapsedSeconds = elapsed,
-                            sessionTraffic = traffic,
                             ipInfo = ip,
                             pingState = ping,
                             appVersion = "1.7.1",
@@ -90,6 +91,7 @@ class DashboardScreenshots {
                             onUpdateProtocol = {},
                             bottomContentPadding = 90.dp,
                         )
+                        }
                     }
                 }
             }

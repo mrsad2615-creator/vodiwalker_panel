@@ -1,7 +1,7 @@
 {
-  "version": "1.10.5",
-  "version_code": 12,
+  "version": "1.10.6",
+  "version_code": 19,
   "is_beta": false,
-  "changelog": "Best & strongest connection rebuilt: one or two quick waves of six edges (5-8 s instead of 25-35 s), no more port collisions or restart storms, the measured core is adopted as the session, and every 3 minutes a fresh search swaps in a faster server without a gap - under the Psiphon chain too. Faster, fairer link measurement; heartbeat no longer cries wolf.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.10.5-android"
+  "changelog": "Light and fluid: the backdrop no longer repaints every frame, nothing animates while the screen rests, the once-a-second session tick updates one label instead of the whole dashboard, probe results update only their own card, and the core runs the balanced memory profile on phones (explicit profile choices untouched). Same connect path, same 3-minute gapless re-search.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.10.6-android"
 }

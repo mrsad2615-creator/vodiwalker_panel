@@ -72,9 +72,16 @@ class MediaRepository(private val context: Context) {
                 val bucketIdCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_ID)
                 val bucketNameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.BUCKET_DISPLAY_NAME)
                 val durationCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DURATION)
-                val pathCol = cursor.getColumnIndex(MediaStore.MediaColumns.RELATIVE_PATH)
+                val pathCol = if (Build.VERSION.SDK_INT >= API_Q) {
+                    // RELATIVE_PATH is projected at API 29 and above, so it always
+                    // exists when this branch runs; the strict reader never fails.
+                    cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.RELATIVE_PATH)
+                } else {
+                    -1
+                }
                 val favCol = if (Build.VERSION.SDK_INT >= API_R) {
-                    cursor.getColumnIndex(MediaStore.MediaColumns.IS_FAVORITE)
+                    // IS_FAVORITE is projected at API 30 and above.
+                    cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.IS_FAVORITE)
                 } else {
                     -1
                 }

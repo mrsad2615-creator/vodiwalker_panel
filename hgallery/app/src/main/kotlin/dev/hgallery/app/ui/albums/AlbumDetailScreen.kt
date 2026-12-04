@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.hgallery.app.R
 import dev.hgallery.app.data.AppContainer
+import dev.hgallery.app.ui.components.FavouriteBadge
 import dev.hgallery.app.ui.components.HgIconButton
 import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.ui.components.MediaThumbnail
@@ -108,17 +109,27 @@ fun AlbumDetailScreen(
         ) {
             items(contents, key = { it.id }) { item ->
                 val label = mediaDescription(item)
-                MediaThumbnail(
-                    item = item,
-                    store = container.thumbnails,
-                    describeImage = false,
+                Box(
                     modifier = Modifier
                         .testTag(HgTestTags.thumbnail(item.id))
                         .aspectRatio(1f)
                         .clip(RoundedCornerShape(3.dp))
                         .semantics { contentDescription = label }
                         .clickable { onOpenItem(item.id) },
-                )
+                ) {
+                    MediaThumbnail(
+                        item = item,
+                        store = container.thumbnails,
+                        describeImage = false,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                    FavouriteBadge(
+                        favourite = item.isFavorite,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(4.dp),
+                    )
+                }
             }
         }
     }

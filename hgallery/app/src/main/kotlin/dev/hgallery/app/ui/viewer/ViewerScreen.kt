@@ -28,9 +28,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.MaterialTheme
@@ -317,7 +314,7 @@ fun ViewerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         HgIconButton(
-                            icon = Icons.AutoMirrored.Filled.ArrowBack,
+                            icon = HgIcons.Previous,
                             contentDescription = stringResource(R.string.viewer_previous),
                             onClick = {
                                 coroutine.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
@@ -327,7 +324,7 @@ fun ViewerScreen(
                             modifier = Modifier.testTag(HgTestTags.VIEWER_PREVIOUS),
                         )
                         HgIconButton(
-                            icon = Icons.AutoMirrored.Filled.ArrowForward,
+                            icon = HgIcons.Next,
                             contentDescription = stringResource(R.string.viewer_next),
                             onClick = {
                                 coroutine.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }

@@ -73,9 +73,6 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
-        item(key = "luna_home") {
-            LunaHomeCard(settings = settings, screenOn = screenOn, onOpenStudio = { onNavigate(DynovaScreen.LUNA_STUDIO) })
-        }
         item(key = "status") {
             GlassHeroCard {
                 DynovaLiveIdentity(activity = presentation.primaryActivity, enabled = settings.islandEnabled,
@@ -217,6 +214,10 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                         onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
                 }
             }
+        }
+        // Task controls stay above the fold (6.4.5 home contract); LUNA remains reachable on Home & Studio.
+        item(key = "luna_home") {
+            LunaHomeCard(settings = settings, screenOn = screenOn, onOpenStudio = { onNavigate(DynovaScreen.LUNA_STUDIO) })
         }
     }
 }

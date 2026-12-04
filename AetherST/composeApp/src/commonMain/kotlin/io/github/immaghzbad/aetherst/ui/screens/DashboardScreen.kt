@@ -1132,8 +1132,10 @@ fun IosStatusHeroCard(
     val scoutSearching = connectionStatus == ConnectionStatus.STARTING && scoutPhase == ScoutPhase.SEARCHING
     /** Two-layer connect progress: 1 = Psiphon road coming up, 2 = Cloudflare tunnel through it. */
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
+    val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
+    val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val statusText = when (connectionStatus) {
-        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_SOCKS_CONNECTED)
+        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"; dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"; else -> "" }
         ConnectionStatus.STARTING -> when {
             dualPhase == 1 -> strings.DUAL_LAYER_PHASE_ROAD
             dualPhase == 2 -> strings.DUAL_LAYER_PHASE_CORE
@@ -1154,8 +1156,6 @@ fun IosStatusHeroCard(
             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         }
     }
-    val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
-    val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
 
     GlassCard(
         modifier = Modifier

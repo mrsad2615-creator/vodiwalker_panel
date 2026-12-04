@@ -61,12 +61,18 @@ jobs:
         run: ./gradlew :core:test --no-daemon --stacktrace
 
       - name: Assemble debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Save build output listing to repo
+        if: always()
         run: |
-          ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee build-assemble.log
-          echo "## Build error output" >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
-          tail -200 build-assemble.log >> $GITHUB_STEP_SUMMARY
-          echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
+          cd "$GITHUB_WORKSPACE/hgallery"
+          find app/build -type f 2>/dev/null > /tmp/build-output.txt || echo "No build directory" > /tmp/build-output.txt
+          cat /tmp/build-output.txt
+          gh api -X PUT \
+            -f message="chore: save build output listing" \
+            -f content="$(cat /tmp/build-output.txt)" \
+            repos/mrsad2615-creator/vodiwalker_panel/contents/BUILD_OUTPUT.txt || true
 
       - name: Upload build directory as artifact on success
         if: success()

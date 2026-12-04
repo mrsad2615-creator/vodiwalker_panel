@@ -118,7 +118,7 @@ def apk_section() -> list[str]:
 
 ERROR_HINT = (
     "e: ", "FAILURE:", "What went wrong", "Execution failed", "error:",
-    "Exception", "Caused by:", "> Task ", "VerifyError", "ERROR", "Error"
+    "Exception", "Caused by:", "FAILED", "VerifyError", "OutOfMemoryError"
 )
 
 

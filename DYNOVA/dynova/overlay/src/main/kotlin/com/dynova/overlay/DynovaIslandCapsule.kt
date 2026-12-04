@@ -1080,539 +1080,683 @@ private fun CompactCapsuleContent(
     screenInteractive: Boolean,
     isFa: Boolean
 ) {
-    val colors = DynovaTheme.colors
-    val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
 
     when (activity) {
         null -> {
-            if (settings.showClockWhenIdle) {
-                val timeText = rememberLiveClockLabel(coordinator, screenInteractive)
-                CompactWingFrame(
-                    centerCameraGap = centerCameraGap,
-                    leading = {
-                        DynovaText(
-                            text = timeText,
-                            style = DynovaTheme.typography.captionTabular,
-                            color = colors.textHeadline.copy(alpha = 0.90f),
-                            maxLines = 1
-                        )
-                    },
-                    trailing = {
-                        if (liveBatteryPercent != null) {
-                            DynovaText(
-                                text = "$liveBatteryPercent%",
-                                style = DynovaTheme.typography.captionTabular,
-                                color = colors.textSecondary,
-                                maxLines = 1
-                            )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .size(6.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.textSecondary.copy(alpha = 0.55f))
-                            )
-                        }
-                    }
+            CompactIdlePill(
+                settings = settings,
+                coordinator = coordinator,
+                screenInteractive = screenInteractive,
+                centerCameraGap = centerCameraGap,
+                liveBatteryPercent = liveBatteryPercent
+            )
+        }
+        is IslandActivity.Music -> {
+            CompactMusicPill(
+                compactHeight = compactHeight,
+                activity = activity,
+                settings = settings,
+                artworkCache = artworkCache,
+                artworkVersion = artworkVersion,
+                palette = palette,
+                screenInteractive = screenInteractive,
+                centerCameraGap = centerCameraGap,
+                badgeSize = badgeSize
+            )
+        }
+        is IslandActivity.Call -> {
+            CompactCallPill(
+                activity = activity,
+                coordinator = coordinator,
+                screenInteractive = screenInteractive,
+                isFa = isFa,
+                centerCameraGap = centerCameraGap
+            )
+        }
+        is IslandActivity.Timer -> {
+            CompactTimerPill(
+                compactHeight = compactHeight,
+                activity = activity,
+                coordinator = coordinator,
+                screenInteractive = screenInteractive,
+                isFa = isFa,
+                centerCameraGap = centerCameraGap,
+                badgeSize = badgeSize
+            )
+        }
+        is IslandActivity.Battery -> {
+            CompactBatteryPill(
+                activity = activity,
+                isFa = isFa,
+                centerCameraGap = centerCameraGap
+            )
+        }
+        is IslandActivity.Connectivity -> {
+            CompactConnectivityPill(
+                compactHeight = compactHeight,
+                activity = activity,
+                isFa = isFa,
+                centerCameraGap = centerCameraGap,
+                badgeSize = badgeSize
+            )
+        }
+        is IslandActivity.Notification -> {
+            CompactNotificationPill(
+                compactHeight = compactHeight,
+                activity = activity,
+                settings = settings,
+                coordinator = coordinator,
+                artworkCache = artworkCache,
+                artworkVersion = artworkVersion,
+                copiedOtp = copiedOtp,
+                totalNotificationCount = totalNotificationCount,
+                screenInteractive = screenInteractive,
+                isFa = isFa,
+                centerCameraGap = centerCameraGap,
+                badgeSize = badgeSize
+            )
+        }
+    }
+}
+
+
+@Composable
+private fun CompactIdlePill(
+    settings: DynovaSettings,
+    coordinator: IslandCoordinator,
+    screenInteractive: Boolean,
+    centerCameraGap: Dp,
+    liveBatteryPercent: Int?
+) {
+    val colors = DynovaTheme.colors
+    if (settings.showClockWhenIdle) {
+        val timeText = rememberLiveClockLabel(coordinator, screenInteractive)
+        CompactWingFrame(
+            centerCameraGap = centerCameraGap,
+            leading = {
+                DynovaText(
+                    text = timeText,
+                    style = DynovaTheme.typography.captionTabular,
+                    color = colors.textHeadline.copy(alpha = 0.90f),
+                    maxLines = 1
                 )
-            } else {
-                // Stealth iPhone 16 Pro resting hardware capsule — minimalist optical lens dot
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 12.dp),
-                    contentAlignment = Alignment.CenterEnd
-                ) {
+            },
+            trailing = {
+                if (liveBatteryPercent != null) {
+                    DynovaText(
+                        text = "$liveBatteryPercent%",
+                        style = DynovaTheme.typography.captionTabular,
+                        color = colors.textSecondary,
+                        maxLines = 1
+                    )
+                } else {
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(6.dp)
                             .clip(CircleShape)
-                            .background(colors.borderStrong.copy(alpha = 0.28f))
+                            .background(colors.textSecondary.copy(alpha = 0.55f))
                     )
                 }
             }
-        }
-
-        is IslandActivity.Music -> {
-            val animateLive = activity.isPlaying && screenInteractive && !DynovaTheme.motion.batterySaverActive && !settings.batterySaverMode
-            CompactWingFrame(
-                centerCameraGap = centerCameraGap,
-                centerLabel = activity.title ?: activity.appName,
-                leading = {
-                    if (settings.showAlbumArtwork) {
-                        if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO) {
-                            DynovaSpinningVinylDisc(
-                                size = badgeSize,
-                                isPlaying = activity.isPlaying && screenInteractive,
-                                palette = palette,
-                                animateContinuously = animateLive
-                            ) { labelSize ->
-                                MusicArtworkView(
-                                    artworkKey = activity.artworkCacheKey,
-                                    trackSignature = "${activity.trackSignature}_$artworkVersion",
-                                    artworkCache = artworkCache,
-                                    size = labelSize,
-                                    cornerRadius = labelSize / 2,
-                                    rotate = false,
-                                    showSoftHalo = false
-                                )
-                            }
-                        } else {
-                            MusicArtworkView(
-                                artworkKey = activity.artworkCacheKey,
-                                trackSignature = "${activity.trackSignature}_$artworkVersion",
-                                artworkCache = artworkCache,
-                                size = badgeSize,
-                                cornerRadius = (badgeSize / 3).coerceAtLeast(6.dp),
-                                rotate = false,
-                                showSoftHalo = false
-                            )
-                        }
-                    } else {
-                        DynovaIcon(
-                            imageVector = DynovaIcons.MusicNote,
-                            contentDescription = null,
-                            tint = palette.primary,
-                            size = 16.dp
-                        )
-                    }
-                },
-                trailing = {
-                    if (settings.waveformEnabled) {
-                        DynovaMusicVisualizer(
-                            isPlaying = activity.isPlaying && screenInteractive,
-                            style = settings.musicVisualizerStyle,
-                            palette = palette,
-                            modifier = Modifier.size(width = 25.dp, height = 16.dp),
-                            trackSeed = activity.trackSignature.hashCode(),
-                            compact = true,
-                            animateContinuously = animateLive
-                        )
-                    } else {
-                        DynovaIcon(
-                            imageVector = if (activity.isPlaying) DynovaIcons.Pause else DynovaIcons.Play,
-                            contentDescription = null,
-                            tint = colors.iconActive,
-                            size = 15.dp
-                        )
-                    }
-                }
+        )
+    } else {
+        // Stealth iPhone 16 Pro resting hardware capsule — minimalist optical lens dot
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(colors.borderStrong.copy(alpha = 0.28f))
             )
         }
+    }
+}
 
-        is IslandActivity.Call -> {
-            val nowMs = rememberOneSecondTicker(
-                coordinator = coordinator,
-                enabled = screenInteractive && activity.callStatus == CallStatus.ACTIVE && activity.callStartElapsedMs != null
-            )
-            val durationLabel = if (activity.callStatus == CallStatus.INCOMING) {
-                if (isFa) "تماس" else "Call"
-            } else {
-                val start = activity.callStartElapsedMs ?: nowMs
-                TimeFormatter.formatDuration((nowMs - start).coerceAtLeast(0L))
-            }
-            CompactWingFrame(
-                centerCameraGap = centerCameraGap,
-                centerLabel = activity.callerLabel ?: activity.appName,
-                leading = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        DynovaIcon(
-                            imageVector = DynovaIcons.Phone,
-                            contentDescription = null, tint = SignalEmerald,
-                            size = 15.dp
-                        )
-                        if (centerCameraGap > 0.dp && activity.callStatus == CallStatus.ACTIVE) {
-                            DynovaText(
-                                text = durationLabel,
-                                style = DynovaTheme.typography.captionTabular,
-                                color = SignalEmerald,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                },
-                trailing = {
-                    if (centerCameraGap > 0.dp && activity.callStatus == CallStatus.ACTIVE) {
-                        DynovaWaveform(
-                            isPlaying = screenInteractive,
-                            barCount = 5,
-                            width = 19.dp,
-                            height = 13.dp,
-                            color = SignalEmerald
-                        )
-                    } else {
-                        DynovaText(
-                            text = durationLabel,
-                            style = DynovaTheme.typography.captionTabular,
-                            color = SignalEmerald,
-                            maxLines = 1
-                        )
-                    }
-                }
-            )
-        }
-
-        is IslandActivity.Timer -> {
-            val nowMs = rememberOneSecondTicker(
-                coordinator = coordinator,
-                enabled = screenInteractive && activity.isRunning && !activity.isFinished
-            )
-            val displayMs = computeTimerDisplayMs(activity, nowMs)
-            val label = if (activity.isFinished) {
-                if (isFa) "پایان" else "00:00"
-            } else {
-                TimeFormatter.formatDuration(displayMs)
-            }
-            val timerFraction = if (activity.mode == TimerMode.COUNTDOWN && activity.totalDurationMs > 0L) {
-                (displayMs.toFloat() / activity.totalDurationMs.toFloat()).coerceIn(0f, 1f)
-            } else {
-                ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
-            }
-            CompactWingFrame(
-                centerCameraGap = centerCameraGap,
-                centerLabel = activity.label,
-                leading = {
-                    DynovaRadialProgressRing(
-                        progress = if (activity.isFinished) 1f else timerFraction,
-                        color = SignalAmber,
+@Composable
+private fun CompactMusicPill(
+    compactHeight: Dp,
+    activity: IslandActivity.Music,
+    settings: DynovaSettings,
+    artworkCache: ArtworkMemoryCache,
+    artworkVersion: Long,
+    palette: ConcertPalette,
+    screenInteractive: Boolean,
+    centerCameraGap: Dp,
+    badgeSize: Dp
+) {
+    val colors = DynovaTheme.colors
+    val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
+    val animateLive = activity.isPlaying && screenInteractive && !DynovaTheme.motion.batterySaverActive && !settings.batterySaverMode
+    CompactWingFrame(
+        centerCameraGap = centerCameraGap,
+        centerLabel = activity.title ?: activity.appName,
+        leading = {
+            if (settings.showAlbumArtwork) {
+                if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO) {
+                    DynovaSpinningVinylDisc(
                         size = badgeSize,
-                        strokeWidth = 2.4.dp
-                    ) {
-                        DynovaIcon(
-                            imageVector = DynovaIcons.Timer,
-                            contentDescription = null,
-                            tint = SignalAmber,
-                            size = 12.dp
+                        isPlaying = activity.isPlaying && screenInteractive,
+                        palette = palette,
+                        animateContinuously = animateLive
+                    ) { labelSize ->
+                        MusicArtworkView(
+                            artworkKey = activity.artworkCacheKey,
+                            trackSignature = "${activity.trackSignature}_$artworkVersion",
+                            artworkCache = artworkCache,
+                            size = labelSize,
+                            cornerRadius = labelSize / 2,
+                            rotate = false,
+                            showSoftHalo = false
                         )
                     }
-                },
-                trailing = {
+                } else {
+                    MusicArtworkView(
+                        artworkKey = activity.artworkCacheKey,
+                        trackSignature = "${activity.trackSignature}_$artworkVersion",
+                        artworkCache = artworkCache,
+                        size = badgeSize,
+                        cornerRadius = (badgeSize / 3).coerceAtLeast(6.dp),
+                        rotate = false,
+                        showSoftHalo = false
+                    )
+                }
+            } else {
+                DynovaIcon(
+                    imageVector = DynovaIcons.MusicNote,
+                    contentDescription = null,
+                    tint = palette.primary,
+                    size = 16.dp
+                )
+            }
+        },
+        trailing = {
+            if (settings.waveformEnabled) {
+                DynovaMusicVisualizer(
+                    isPlaying = activity.isPlaying && screenInteractive,
+                    style = settings.musicVisualizerStyle,
+                    palette = palette,
+                    modifier = Modifier.size(width = 25.dp, height = 16.dp),
+                    trackSeed = activity.trackSignature.hashCode(),
+                    compact = true,
+                    animateContinuously = animateLive
+                )
+            } else {
+                DynovaIcon(
+                    imageVector = if (activity.isPlaying) DynovaIcons.Pause else DynovaIcons.Play,
+                    contentDescription = null,
+                    tint = colors.iconActive,
+                    size = 15.dp
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun CompactCallPill(
+    activity: IslandActivity.Call,
+    coordinator: IslandCoordinator,
+    screenInteractive: Boolean,
+    isFa: Boolean,
+    centerCameraGap: Dp
+) {
+    val nowMs = rememberOneSecondTicker(
+        coordinator = coordinator,
+        enabled = screenInteractive && activity.callStatus == CallStatus.ACTIVE && activity.callStartElapsedMs != null
+    )
+    val durationLabel = if (activity.callStatus == CallStatus.INCOMING) {
+        if (isFa) "تماس" else "Call"
+    } else {
+        val start = activity.callStartElapsedMs ?: nowMs
+        TimeFormatter.formatDuration((nowMs - start).coerceAtLeast(0L))
+    }
+    CompactWingFrame(
+        centerCameraGap = centerCameraGap,
+        centerLabel = activity.callerLabel ?: activity.appName,
+        leading = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                DynovaIcon(
+                    imageVector = DynovaIcons.Phone,
+                    contentDescription = null, tint = SignalEmerald,
+                    size = 15.dp
+                )
+                if (centerCameraGap > 0.dp && activity.callStatus == CallStatus.ACTIVE) {
                     DynovaText(
-                        text = label,
-                        style = DynovaTheme.typography.labelTabular,
-                        color = SignalAmber,
+                        text = durationLabel,
+                        style = DynovaTheme.typography.captionTabular,
+                        color = SignalEmerald,
                         maxLines = 1
                     )
                 }
+            }
+        },
+        trailing = {
+            if (centerCameraGap > 0.dp && activity.callStatus == CallStatus.ACTIVE) {
+                DynovaWaveform(
+                    isPlaying = screenInteractive,
+                    barCount = 5,
+                    width = 19.dp,
+                    height = 13.dp,
+                    color = SignalEmerald
+                )
+            } else {
+                DynovaText(
+                    text = durationLabel,
+                    style = DynovaTheme.typography.captionTabular,
+                    color = SignalEmerald,
+                    maxLines = 1
+                )
+            }
+        }
+    )
+}
+
+@Composable
+private fun CompactTimerPill(
+    compactHeight: Dp,
+    activity: IslandActivity.Timer,
+    coordinator: IslandCoordinator,
+    screenInteractive: Boolean,
+    isFa: Boolean,
+    centerCameraGap: Dp,
+    badgeSize: Dp
+) {
+    val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
+    val nowMs = rememberOneSecondTicker(
+        coordinator = coordinator,
+        enabled = screenInteractive && activity.isRunning && !activity.isFinished
+    )
+    val displayMs = computeTimerDisplayMs(activity, nowMs)
+    val label = if (activity.isFinished) {
+        if (isFa) "پایان" else "00:00"
+    } else {
+        TimeFormatter.formatDuration(displayMs)
+    }
+    val timerFraction = if (activity.mode == TimerMode.COUNTDOWN && activity.totalDurationMs > 0L) {
+        (displayMs.toFloat() / activity.totalDurationMs.toFloat()).coerceIn(0f, 1f)
+    } else {
+        ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
+    }
+    CompactWingFrame(
+        centerCameraGap = centerCameraGap,
+        centerLabel = activity.label,
+        leading = {
+            DynovaRadialProgressRing(
+                progress = if (activity.isFinished) 1f else timerFraction,
+                color = SignalAmber,
+                size = badgeSize,
+                strokeWidth = 2.4.dp
+            ) {
+                DynovaIcon(
+                    imageVector = DynovaIcons.Timer,
+                    contentDescription = null,
+                    tint = SignalAmber,
+                    size = 12.dp
+                )
+            }
+        },
+        trailing = {
+            DynovaText(
+                text = label,
+                style = DynovaTheme.typography.labelTabular,
+                color = SignalAmber,
+                maxLines = 1
             )
         }
+    )
+}
 
-        is IslandActivity.Battery -> {
-            val tone = if (activity.isLowBattery && !activity.isCharging) SignalCoral else SignalEmerald
-            val leftText = when {
-                activity.isFull -> if (isFa) "کامل" else "Full"
-                activity.isCharging && (activity.chargingWatts ?: 0f) >= 20f ->
-                    "${activity.chargingWatts?.roundToInt() ?: 0}W"
-                activity.isCharging -> if (isFa) "شارژ" else "Charging"
-                activity.isLowBattery -> if (isFa) "کم" else "Low"
-                else -> if (isFa) "قطع شارژ" else "Unplugged"
+@Composable
+private fun CompactBatteryPill(
+    activity: IslandActivity.Battery,
+    isFa: Boolean,
+    centerCameraGap: Dp
+) {
+    val colors = DynovaTheme.colors
+    val tone = if (activity.isLowBattery && !activity.isCharging) SignalCoral else SignalEmerald
+    val leftText = when {
+        activity.isFull -> if (isFa) "کامل" else "Full"
+        activity.isCharging && (activity.chargingWatts ?: 0f) >= 20f ->
+            "${activity.chargingWatts?.roundToInt() ?: 0}W"
+        activity.isCharging -> if (isFa) "شارژ" else "Charging"
+        activity.isLowBattery -> if (isFa) "کم" else "Low"
+        else -> if (isFa) "قطع شارژ" else "Unplugged"
+    }
+    CompactWingFrame(
+        centerCameraGap = centerCameraGap,
+        centerLabel = leftText,
+        leading = {
+            DynovaText(
+                text = leftText,
+                style = DynovaTheme.typography.caption,
+                color = colors.textHeadline,
+                maxLines = 1
+            )
+        },
+        trailing = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                DynovaText(
+                    text = "${activity.percentage}%",
+                    style = DynovaTheme.typography.labelTabular,
+                    color = tone,
+                    maxLines = 1
+                )
+                DynovaIcon(
+                    imageVector = if (activity.isCharging) {
+                        DynovaIcons.Bolt
+                    } else {
+                        DynovaIcons.Battery
+                    },
+                    contentDescription = null, tint = tone,
+                    size = 15.dp
+                )
             }
-            CompactWingFrame(
-                centerCameraGap = centerCameraGap,
-                centerLabel = leftText,
-                leading = {
+        }
+    )
+}
+
+@Composable
+private fun CompactConnectivityPill(
+    compactHeight: Dp,
+    activity: IslandActivity.Connectivity,
+    isFa: Boolean,
+    centerCameraGap: Dp,
+    badgeSize: Dp
+) {
+    val colors = DynovaTheme.colors
+    val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
+    val (icon, tint, shortTag) = connectivityVisuals(activity, isFa)
+    if (activity.kind == ConnectivityEventKind.VOLUME_CHANGED) {
+        val volPct = (activity.batteryPercent ?: 0).coerceIn(0, 100)
+        val animVol by animateFloatAsState(
+            targetValue = volPct / 100f,
+            animationSpec = DynovaTheme.motion.pressSpring(),
+            label = "compactVolBar"
+        )
+        CompactWingFrame(
+            centerCameraGap = centerCameraGap,
+            centerLabel = if (centerCameraGap == 0.dp) null else null,
+            leading = {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(badgeSize)
+                            .clip(CircleShape)
+                            .background(if (volPct == 0) SignalCoral.copy(alpha = 0.22f) else tint.copy(alpha = 0.18f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DynovaIcon(
+                            imageVector = if (volPct == 0) DynovaIcons.Silent else icon,
+                            contentDescription = null,
+                            tint = if (volPct == 0) SignalCoral else tint,
+                            size = 14.dp
+                        )
+                    }
+                    if (centerCameraGap == 0.dp) {
+                        Box(
+                            modifier = Modifier
+                                .width(66.dp)
+                                .height(5.dp)
+                                .clip(CircleShape)
+                                .background(colors.textHeadline.copy(alpha = 0.15f))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(animVol.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.horizontalGradient(listOf(SignalIce, SignalViolet))
+                                    )
+                            )
+                        }
+                    }
+                }
+            },
+            trailing = {
+                DynovaText(
+                    text = if (volPct == 0) (if (isFa) "قطع" else "Mute") else "$volPct%",
+                    style = DynovaTheme.typography.captionTabular,
+                    color = if (volPct == 0) SignalCoral else colors.textHeadline,
+                    maxLines = 1
+                )
+            }
+        )
+    } else {
+        CompactWingFrame(
+            centerCameraGap = centerCameraGap,
+            centerLabel = activity.deviceName ?: shortTag,
+            leading = {
+                Box(
+                    modifier = Modifier
+                        .size(badgeSize)
+                        .clip(CircleShape)
+                        .background(
+                            when (activity.kind) {
+                                ConnectivityEventKind.RINGER_SILENT -> SignalCoral
+                                ConnectivityEventKind.DND_ON -> SignalViolet
+                                else -> tint.copy(alpha = 0.18f)
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DynovaIcon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = when (activity.kind) {
+                            ConnectivityEventKind.RINGER_SILENT,
+                            ConnectivityEventKind.DND_ON -> Color.White
+                            else -> tint
+                        },
+                        size = 14.dp
+                    )
+                }
+            },
+            trailing = {
+                val pct = activity.batteryPercent
+                if (pct != null) {
+                    BluetoothBatteryRingBadge(percent = pct, color = SignalEmerald)
+                } else {
                     DynovaText(
-                        text = leftText,
+                        text = shortTag,
+                        style = DynovaTheme.typography.caption,
+                        color = when (activity.kind) {
+                            ConnectivityEventKind.RINGER_SILENT -> SignalCoral
+                            ConnectivityEventKind.DND_ON -> SignalViolet
+                            else -> colors.textHeadline
+                        },
+                        maxLines = 1
+                    )
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun CompactNotificationPill(
+    compactHeight: Dp,
+    activity: IslandActivity.Notification,
+    settings: DynovaSettings,
+    coordinator: IslandCoordinator,
+    artworkCache: ArtworkMemoryCache,
+    artworkVersion: Long,
+    copiedOtp: String?,
+    totalNotificationCount: Int,
+    screenInteractive: Boolean,
+    isFa: Boolean,
+    centerCameraGap: Dp,
+    badgeSize: Dp
+) {
+    val colors = DynovaTheme.colors
+    val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
+    val otp = activity.otpCode?.takeIf { !activity.isContentRedacted }
+    val isOtpCopied = otp != null && copiedOtp == otp
+    val avatarBmp = remember(activity.avatarCacheKey, artworkVersion) {
+        artworkCache.getArtwork(activity.avatarCacheKey)
+    }
+    CompactWingFrame(
+        centerCameraGap = centerCameraGap,
+        centerLabel = when {
+            activity.isContentRedacted -> activity.appName
+            otp != null -> activity.title ?: activity.appName
+            else -> activity.title ?: activity.body ?: activity.appName
+        },
+        leading = {
+            if (!settings.titanium.enabled && !settings.legacyAdditions.notificationAppIcon && avatarBmp != null && !avatarBmp.isRecycled) {
+                Image(
+                    bitmap = avatarBmp.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(badgeSize)
+                        .clip(CircleShape)
+                )
+            } else {
+                AppPackageBadge(
+                    packageName = activity.packageName,
+                    artworkCache = artworkCache,
+                    size = badgeSize,
+                    fallbackIcon = if (activity.isContentRedacted) {
+                        DynovaIcons.Lock
+                    } else {
+                        DynovaIcons.Bell
+                    }
+                )
+            }
+        },
+        trailing = {
+            when {
+                otp != null -> {
+                    Row(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(
+                                if (isOtpCopied) SignalEmerald.copy(alpha = 0.22f)
+                                else SignalIce.copy(alpha = 0.18f)
+                            )
+                            .dynovaPressable(
+                                onClick = { coordinator.onCopyOtpCode(activity.notificationKey, otp) }
+                            )
+                            .padding(horizontal = 7.dp, vertical = 3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        DynovaIcon(
+                            imageVector = if (isOtpCopied) DynovaIcons.Check else DynovaIcons.Copy,
+                            contentDescription = null, tint = if (isOtpCopied) SignalEmerald else SignalIce,
+                            size = 11.dp
+                        )
+                        DynovaText(
+                            text = otp,
+                            style = DynovaTheme.typography.captionTabular,
+                            color = if (isOtpCopied) SignalEmerald else SignalIce,
+                            maxLines = 1
+                        )
+                    }
+                }
+                activity.hasProgress -> {
+                    val pct = ((activity.progressCurrent * 100f) / activity.progressMax.coerceAtLeast(1))
+                        .roundToInt().coerceIn(0, 100)
+                    DynovaText(
+                        text = "$pct%",
+                        style = DynovaTheme.typography.captionTabular,
+                        color = colors.textHeadline,
+                        maxLines = 1
+                    )
+                }
+                centerCameraGap > 0.dp -> {
+                    DynovaText(
+                        text = if (activity.isContentRedacted) {
+                            if (isFa) "خصوصی" else "Private"
+                        } else {
+                            (activity.title ?: activity.appName).take(10)
+                        },
                         style = DynovaTheme.typography.caption,
                         color = colors.textHeadline,
                         maxLines = 1
                     )
-                },
-                trailing = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                }
+                totalNotificationCount > 1 -> {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(SignalViolet.copy(alpha = 0.22f))
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        contentAlignment = Alignment.Center
                     ) {
                         DynovaText(
-                            text = "${activity.percentage}%",
-                            style = DynovaTheme.typography.labelTabular,
-                            color = tone,
+                            text = "$totalNotificationCount",
+                            style = DynovaTheme.typography.captionTabular,
+                            color = SignalViolet,
                             maxLines = 1
-                        )
-                        DynovaIcon(
-                            imageVector = if (activity.isCharging) {
-                                DynovaIcons.Bolt
-                            } else {
-                                DynovaIcons.Battery
-                            },
-                            contentDescription = null, tint = tone,
-                            size = 15.dp
                         )
                     }
                 }
-            )
-        }
-
-        is IslandActivity.Connectivity -> {
-            val (icon, tint, shortTag) = connectivityVisuals(activity, isFa)
-            if (activity.kind == ConnectivityEventKind.VOLUME_CHANGED) {
-                val volPct = (activity.batteryPercent ?: 0).coerceIn(0, 100)
-                val animVol by animateFloatAsState(
-                    targetValue = volPct / 100f,
-                    animationSpec = DynovaTheme.motion.pressSpring(),
-                    label = "compactVolBar"
-                )
-                CompactWingFrame(
-                    centerCameraGap = centerCameraGap,
-                    centerLabel = if (centerCameraGap == 0.dp) null else null,
-                    leading = {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(badgeSize)
-                                    .clip(CircleShape)
-                                    .background(if (volPct == 0) SignalCoral.copy(alpha = 0.22f) else tint.copy(alpha = 0.18f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                DynovaIcon(
-                                    imageVector = if (volPct == 0) DynovaIcons.Silent else icon,
-                                    contentDescription = null,
-                                    tint = if (volPct == 0) SignalCoral else tint,
-                                    size = 14.dp
-                                )
-                            }
-                            if (centerCameraGap == 0.dp) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(66.dp)
-                                        .height(5.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.textHeadline.copy(alpha = 0.15f))
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxWidth(animVol.coerceIn(0f, 1f))
-                                            .fillMaxHeight()
-                                            .clip(CircleShape)
-                                            .background(
-                                                Brush.horizontalGradient(listOf(SignalIce, SignalViolet))
-                                            )
-                                    )
-                                }
-                            }
-                        }
-                    },
-                    trailing = {
-                        DynovaText(
-                            text = if (volPct == 0) (if (isFa) "قطع" else "Mute") else "$volPct%",
-                            style = DynovaTheme.typography.captionTabular,
-                            color = if (volPct == 0) SignalCoral else colors.textHeadline,
-                            maxLines = 1
-                        )
-                    }
-                )
-            } else {
-                CompactWingFrame(
-                    centerCameraGap = centerCameraGap,
-                    centerLabel = activity.deviceName ?: shortTag,
-                    leading = {
-                        Box(
-                            modifier = Modifier
-                                .size(badgeSize)
-                                .clip(CircleShape)
-                                .background(
-                                    when (activity.kind) {
-                                        ConnectivityEventKind.RINGER_SILENT -> SignalCoral
-                                        ConnectivityEventKind.DND_ON -> SignalViolet
-                                        else -> tint.copy(alpha = 0.18f)
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            DynovaIcon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = when (activity.kind) {
-                                    ConnectivityEventKind.RINGER_SILENT,
-                                    ConnectivityEventKind.DND_ON -> Color.White
-                                    else -> tint
-                                },
-                                size = 14.dp
-                            )
-                        }
-                    },
-                    trailing = {
-                        val pct = activity.batteryPercent
-                        if (pct != null) {
-                            BluetoothBatteryRingBadge(percent = pct, color = SignalEmerald)
-                        } else {
-                            DynovaText(
-                                text = shortTag,
-                                style = DynovaTheme.typography.caption,
-                                color = when (activity.kind) {
-                                    ConnectivityEventKind.RINGER_SILENT -> SignalCoral
-                                    ConnectivityEventKind.DND_ON -> SignalViolet
-                                    else -> colors.textHeadline
-                                },
-                                maxLines = 1
-                            )
-                        }
-                    }
-                )
-            }
-        }
-
-        is IslandActivity.Notification -> {
-            val otp = activity.otpCode?.takeIf { !activity.isContentRedacted }
-            val isOtpCopied = otp != null && copiedOtp == otp
-            val avatarBmp = remember(activity.avatarCacheKey, artworkVersion) {
-                artworkCache.getArtwork(activity.avatarCacheKey)
-            }
-            CompactWingFrame(
-                centerCameraGap = centerCameraGap,
-                centerLabel = when {
-                    activity.isContentRedacted -> activity.appName
-                    otp != null -> activity.title ?: activity.appName
-                    else -> activity.title ?: activity.body ?: activity.appName
-                },
-                leading = {
-                    if (!settings.titanium.enabled && !settings.legacyAdditions.notificationAppIcon && avatarBmp != null && !avatarBmp.isRecycled) {
-                        Image(
-                            bitmap = avatarBmp.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .size(badgeSize)
-                                .clip(CircleShape)
-                        )
-                    } else {
-                        AppPackageBadge(
-                            packageName = activity.packageName,
-                            artworkCache = artworkCache,
-                            size = badgeSize,
-                            fallbackIcon = if (activity.isContentRedacted) {
-                                DynovaIcons.Lock
-                            } else {
-                                DynovaIcons.Bell
-                            }
-                        )
-                    }
-                },
-                trailing = {
-                    when {
-                        otp != null -> {
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (isOtpCopied) SignalEmerald.copy(alpha = 0.22f)
-                                        else SignalIce.copy(alpha = 0.18f)
-                                    )
-                                    .dynovaPressable(
-                                        onClick = { coordinator.onCopyOtpCode(activity.notificationKey, otp) }
-                                    )
-                                    .padding(horizontal = 7.dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                DynovaIcon(
-                                    imageVector = if (isOtpCopied) DynovaIcons.Check else DynovaIcons.Copy,
-                                    contentDescription = null, tint = if (isOtpCopied) SignalEmerald else SignalIce,
-                                    size = 11.dp
-                                )
-                                DynovaText(
-                                    text = otp,
-                                    style = DynovaTheme.typography.captionTabular,
-                                    color = if (isOtpCopied) SignalEmerald else SignalIce,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        activity.hasProgress -> {
-                            val pct = ((activity.progressCurrent * 100f) / activity.progressMax.coerceAtLeast(1))
-                                .roundToInt().coerceIn(0, 100)
-                            DynovaText(
-                                text = "$pct%",
-                                style = DynovaTheme.typography.captionTabular,
-                                color = colors.textHeadline,
-                                maxLines = 1
-                            )
-                        }
-                        centerCameraGap > 0.dp -> {
-                            DynovaText(
-                                text = if (activity.isContentRedacted) {
-                                    if (isFa) "خصوصی" else "Private"
-                                } else {
-                                    (activity.title ?: activity.appName).take(10)
-                                },
-                                style = DynovaTheme.typography.caption,
-                                color = colors.textHeadline,
-                                maxLines = 1
-                            )
-                        }
-                        totalNotificationCount > 1 -> {
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(SignalViolet.copy(alpha = 0.22f))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                DynovaText(
-                                    text = "$totalNotificationCount",
-                                    style = DynovaTheme.typography.captionTabular,
-                                    color = SignalViolet,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                        settings.notificationCountdownArc && !activity.isTestSimulation && activity.alertDurationMs > 0L -> {
-                            val nowTick = rememberOneSecondTicker(
-                                coordinator = coordinator,
-                                enabled = screenInteractive
-                            )
-                            val remFrac = ((activity.alertUntilElapsedMs - nowTick).toFloat() /
-                                activity.alertDurationMs.toFloat()).coerceIn(0.05f, 1f)
-                            DynovaRadialProgressRing(
-                                progress = remFrac,
-                                color = if (activity.canInlineReply) SignalViolet else SignalIce,
-                                size = 20.dp,
-                                strokeWidth = 2.dp
-                            ) {
-                                if (activity.canInlineReply) {
-                                    DynovaIcon(
-                                        imageVector = DynovaIcons.Reply,
-                                        contentDescription = null,
-                                        tint = colors.textHeadline,
-                                        size = 10.dp
-                                    )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(4.5.dp)
-                                            .clip(CircleShape)
-                                            .background(SignalIce)
-                                    )
-                                }
-                            }
-                        }
-                        activity.canInlineReply -> {
+                settings.notificationCountdownArc && !activity.isTestSimulation && activity.alertDurationMs > 0L -> {
+                    val nowTick = rememberOneSecondTicker(
+                        coordinator = coordinator,
+                        enabled = screenInteractive
+                    )
+                    val remFrac = ((activity.alertUntilElapsedMs - nowTick).toFloat() /
+                        activity.alertDurationMs.toFloat()).coerceIn(0.05f, 1f)
+                    DynovaRadialProgressRing(
+                        progress = remFrac,
+                        color = if (activity.canInlineReply) SignalViolet else SignalIce,
+                        size = 20.dp,
+                        strokeWidth = 2.dp
+                    ) {
+                        if (activity.canInlineReply) {
                             DynovaIcon(
                                 imageVector = DynovaIcons.Reply,
-                                contentDescription = null, tint = SignalViolet,
-                                size = 14.dp
+                                contentDescription = null,
+                                tint = colors.textHeadline,
+                                size = 10.dp
                             )
-                        }
-                        else -> {
+                        } else {
                             Box(
                                 modifier = Modifier
-                                    .size(7.dp)
+                                    .size(4.5.dp)
                                     .clip(CircleShape)
                                     .background(SignalIce)
                             )
                         }
                     }
                 }
-            )
+                activity.canInlineReply -> {
+                    DynovaIcon(
+                        imageVector = DynovaIcons.Reply,
+                        contentDescription = null, tint = SignalViolet,
+                        size = 14.dp
+                    )
+                }
+                else -> {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(SignalIce)
+                    )
+                }
+            }
         }
-    }
+    )
 }
+
 
 @Composable
 private fun BluetoothBatteryRingBadge(percent: Int, color: Color) {

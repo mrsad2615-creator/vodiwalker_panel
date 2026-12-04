@@ -98,5 +98,12 @@ class IslandShellArchitectureTests {
         for (helper in listOf("ExpandedPanelSlot(", "ExpandedActivityBody(", "SampleScenarioBadge(")) {
             assertTrue("Missing extracted $helper", capsule.contains(helper))
         }
+
+        val (_, compactBody) = extractFunctionBody(capsule, "private fun CompactCapsuleContent(")
+        val compactCode = compactBody.lines().joinToString("\n") { it.substringBefore("//") }
+        val compactLines = compactCode.lines().count { it.isNotBlank() }
+        val compactLambdas = Regex("->").findAll(compactCode).count()
+        assertTrue("CompactCapsuleContent must stay a thin dispatcher ($compactLines lines)", compactLines <= 120)
+        assertTrue("CompactCapsuleContent lambda budget exceeded ($compactLambdas)", compactLambdas <= 12)
     }
 }

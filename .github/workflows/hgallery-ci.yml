@@ -61,7 +61,9 @@ jobs:
         run: ./gradlew :core:test --no-daemon --stacktrace
 
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+        env:
+          HG_VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew :app:assembleDebug -PHG_VERSION_CODE=$HG_VERSION_CODE --no-daemon --stacktrace
 
       - name: Run Android lint
         run: ./gradlew :app:lintDebug --no-daemon --stacktrace

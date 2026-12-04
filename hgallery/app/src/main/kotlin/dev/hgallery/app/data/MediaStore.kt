@@ -95,60 +95,6 @@ class MediaStore(
     /** The watcher, or null when it could not be registered. */
     private var observer: MediaObserver? = null
 
-    /**
-     * The consent dialog for a favourite write, if the platform wants one.
-     *
-     * Null on platforms with no such API, and also null when the write needs no
-     * grant — the caller then retries the toggle directly, which succeeds.
-     */
-    fun favouriteWriteRequest(id: Long): android.content.IntentSender? {
-        val current = _items.value.firstOrNull { it.id == id } ?: return null
-        return actions.buildFavouriteRequest(
-            uris = listOf(actions.mediaUriFor(current.id, current.mimeType)),
-            favourite = !current.isFavorite,
-        )
-    }
-
-    /** The value a tap on this item's favourite control is asking for. */
-    fun targetFavourite(id: Long): Boolean =
-        !(_items.value.firstOrNull { it.id == id }?.isFavorite ?: false)
-
-    /**
-     * Records a favourite the platform has already written.
-     *
-     * When the consent dialog comes back granted, MediaProvider has applied the
-     * change itself; asking it to write again is at best redundant and at worst
-     * refused, which is what made the heart stay hollow with a successful grant in
-     * the log. Only the in-memory item needs catching up, and it must not be a
-     * toggle: the value is already decided.
-     */
-    fun recordFavourite(id: Long, favourite: Boolean) {
-        _items.value = _items.value.map {
-            if (it.id == id) it.copy(isFavorite = favourite) else it
-        }
-    }
-
-    /**
-     * Favourite toggle, applied optimistically and rolled back if the platform refuses.
-     *
-     * Returns false both when the row was never written *and* when the platform
-     * wanted the user's consent first; the caller distinguishes the two by asking
-     * [favouriteWriteRequest] and relaunching after consent. Before this, a refusal
-     * was indistinguishable from a tap that did nothing, because `update` reports it
-     * as "0 rows" rather than as an error.
-     */
-    suspend fun toggleFavorite(id: Long): Boolean {
-        val current = _items.value.firstOrNull { it.id == id } ?: return false
-        val target = !current.isFavorite
-        // The typed URI, not the stored `.../file/<id>` one: see mediaUriFor.
-        val uri = actions.mediaUriFor(current.id, current.mimeType)
-        val ok = repository.setFavorite(uri, target)
-        if (ok) {
-            _items.value = _items.value.map { if (it.id == id) it.copy(isFavorite = target) else it }
-        }
-        return ok
-    }
-
     suspend fun delete(ids: Set<Long>): Int {
         val targets = _items.value.filter { it.id in ids }
         val removed = repository.delete(targets.map { android.net.Uri.parse(it.uri) })
@@ -257,4 +203,18 @@ class MediaStore(
     }
 
     fun albums(): List<dev.hgallery.core.Album> = AlbumBuilder.fromItems(_items.value)
+
+    /** Favouriting, which needs its own consent flow and its own writer. */
+    val favourites = Favourites(repository, actions)
+
+    /**
+     * Applies an already-decided change to the list.
+     *
+     * The favourite flow needs this: the consent dialog applies the value itself, so the
+     * caller knows the new value and must record it without re-reading or toggling. Before
+     * this existed there was no way to say that, and the heart stayed hollow.
+     */
+    fun updateItems(transform: (List<MediaItem>) -> List<MediaItem>) {
+        _items.value = transform(_items.value)
+    }
 }

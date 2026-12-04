@@ -132,19 +132,26 @@ fun ViewerScreen(
         if (result.resultCode == Activity.RESULT_OK && pending != null) {
             val (id, target) = pending
             // The dialog *is* the write: a granted favourite request has already been
-            // applied by MediaProvider, so the app only has to record it. Writing
-            // again was the last remaining reason the heart stayed hollow.
-            container.mediaStore.recordFavourite(id, target)
+            // applied by MediaProvider, so the app only has to record it. Recording is
+            // therefore not a toggle, and it must write through the store or the heart
+            // stays hollow -- which is the bug this comment is standing on top of.
+            val favourites = container.mediaStore.favourites
+            container.mediaStore.updateItems { favourites.record(it, id, target) }
         }
     }
 
     fun favourite(id: Long) {
         coroutine.launch {
-            val direct = container.mediaStore.toggleFavorite(id)
+            val favourites = container.mediaStore.favourites
+            val row = items.firstOrNull { it.id == id }
+            val target = favourites.requestedValue(row)
+            val direct = favourites.toggle(row)
             Log.w(TAG, "favourite id=$id direct=$direct")
-            if (direct) return@launch
-            val target = container.mediaStore.targetFavourite(id)
-            val sender = container.mediaStore.favouriteWriteRequest(id)
+            if (direct) {
+                container.mediaStore.updateItems { favourites.record(it, id, target) }
+                return@launch
+            }
+            val sender = favourites.request(row)
             Log.w(TAG, "favourite id=$id target=$target sender=${sender != null}")
             if (sender == null) {
                 // Nothing was written and the platform offers no dialog to ask for.

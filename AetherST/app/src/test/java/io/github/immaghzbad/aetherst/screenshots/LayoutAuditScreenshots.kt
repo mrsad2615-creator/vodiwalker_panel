@@ -332,9 +332,20 @@ class LayoutAuditScreenshots {
 
     @Test
     fun audit_dashboard_fa_fastest() {
-        // Flagship measurement line: exit country + ping + speed, measured through the Psiphon chain.
-        Bridge.fastestResult.value = FastestResult(source = "psiphon", countryCode = "NL", ip = "203.0.113.42", pingMs = 180, kbps = 4100)
+        // Flagship measurement line: exit country + ping + speed through the Psiphon chain, and the same
+        // link without it (v7.4) — the longer row must still fit at the big font scale.
+        Bridge.fastestResult.value = FastestResult(source = "psiphon", countryCode = "NL", ip = "203.0.113.42", pingMs = 180, kbps = 4100, directPingMs = 140, directKbps = 2600)
         try {
+            frame("audit_dashboard_fa_fastest_bigfont", rtl = true, fa = true, fontScale = 1.3f) {
+                Dashboard(
+                    fa = true,
+                    status = ConnectionStatus.RUNNING,
+                    elapsed = 14 * 60L + 9L,
+                    ip = IpInfo(ip = "203.0.113.42", country = "هلند", countryCode = "NL"),
+                    ping = PingState(ms = 180L),
+                    cfg = config(fa = true).copy(dualLayer = true, psiphonEnabled = true),
+                )
+            }
             frame("audit_dashboard_fa_fastest", rtl = true, fa = true, fontScale = 1f) {
                 Dashboard(
                     fa = true,

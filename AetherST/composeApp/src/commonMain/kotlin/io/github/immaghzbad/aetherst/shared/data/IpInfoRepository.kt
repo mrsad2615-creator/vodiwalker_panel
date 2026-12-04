@@ -79,13 +79,16 @@ object IpInfoRepository {
     suspend fun fetchExitCountry(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true): ExitCountry? {
         val base = if (useProxy) proxySources(socksHost, socksPort) else directSources()
         val ordered = base.filter { geoProviders.contains(it.first) }.shuffled().take(EXIT_SOURCES)
-        val named = withTimeoutOrNull(EXIT_TIMEOUT_MS) { firstAnswer(ordered) } ?: return null
+        val named: Pair<IpInfoProvider, IpInfo?>? = withTimeoutOrNull(EXIT_TIMEOUT_MS) { firstAnswer(ordered) }
+        if (named == null) return null
         val result = named.second
+        if (result == null) return null
         val code = result.countryCode.trim().uppercase()
         val ip = result.ip.trim()
         if (ip.isEmpty() || code.isEmpty()) return null
-        LogRepository.i("Exit country via ${named.first.rawValue}: $ip ($code)", "IpWhois")
-        return ExitCountry(ip, code, named.first.rawValue)
+        val via = named.first.rawValue
+        LogRepository.i("Exit country via $via: $ip ($code)", "IpWhois")
+        return ExitCountry(ip, code, via)
     }
 
     suspend fun fetchIpInfo(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true, provider: IpInfoProvider = IpInfoProvider.AUTO) {
@@ -144,7 +147,7 @@ object IpInfoRepository {
      */
     private suspend fun firstAnswer(sources: List<Pair<IpInfoProvider, () -> IpInfo?>>): Pair<IpInfoProvider, IpInfo>? {
         if (sources.isEmpty()) return null
-        val answers = Channel<Pair<IpInfoProvider, IpInfo?>?>(Channel.UNLIMITED)
+        val answers = Channel<Pair<IpInfoProvider, IpInfo?>>(Channel.UNLIMITED)
         val jobs = sources.map { (provider, src) ->
             fetchScope.launch {
                 val r = try {

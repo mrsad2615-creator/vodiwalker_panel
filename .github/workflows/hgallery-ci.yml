@@ -47,11 +47,21 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Run core unit tests
-        run: ./gradlew :core:test --no-daemon --no-configuration-cache --max-workers=1 --stacktrace
+        run: ./gradlew :core:test --no-daemon --stacktrace
 
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --no-configuration-cache --max-workers=1 --stacktrace
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
       - name: Create GitHub Release with APK
         if: success()

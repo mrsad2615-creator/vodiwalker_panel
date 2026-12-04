@@ -29,7 +29,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -39,6 +38,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.dynova.designsystem.DynovaIcons
+import com.dynova.designsystem.DynovaLunaPalette
 import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.DynovaSettingRow
 import com.dynova.designsystem.DynovaText
@@ -65,11 +65,7 @@ private fun rememberLunaForeground(): Boolean {
 
 @Composable
 private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp) {
-    val colors = when (scene) {
-        1 -> listOf(Color(0xFF23071B), Color(0xFF08030D))
-        2 -> listOf(Color(0xFF140B35), Color(0xFF04030C))
-        else -> listOf(Color(0xFF18101B), Color(0xFF030306))
-    }
+    val scenePalette = DynovaLunaPalette.scene(scene)
     val scale = if (animate) {
         val transition = rememberInfiniteTransition(label = "lunaPortraitMotion")
         val value by transition.animateFloat(
@@ -80,8 +76,8 @@ private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp) {
     } else 1f
     Box(
         modifier = Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(22.dp))
-            .background(Brush.verticalGradient(colors))
-            .border(1.dp, Color(0x77FF3F91), RoundedCornerShape(22.dp)),
+            .background(Brush.verticalGradient(listOf(scenePalette.top, scenePalette.bottom)))
+            .border(1.dp, scenePalette.border, RoundedCornerShape(22.dp)),
         contentAlignment = Alignment.Center
     ) {
         Image(

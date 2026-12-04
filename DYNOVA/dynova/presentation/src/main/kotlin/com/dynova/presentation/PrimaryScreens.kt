@@ -558,7 +558,7 @@ internal fun TestModePanelCard(
     val colors = DynovaTheme.colors
     Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
         DynovaSectionHeader(
-            title = if (isFa) "آزمایشگاه زنده سناریوها (۱۱ حالت)" else "LIVE SCENARIO STUDIO (11 MODES)",
+            title = if (isFa) "آزمایشگاه سناریوهای نمونه (۱۱ حالت شبیه‌سازی)" else "SAMPLE SCENARIO LAB (11 SIMULATED MODES)",
             trailingText = if (activeScenario != null || isCinemaRunning) {
                 if (isFa) "توقف تست" else "STOP"
             } else null,
@@ -567,9 +567,9 @@ internal fun TestModePanelCard(
         GlassCard {
             DynovaText(
                 text = if (isFa) {
-                    "آزمایش زنده رقص نور موزیک، انیمیشن ورود و جمع شدن پیام، ولوم هوشمند و تماس (کاملاً جدا از آمار واقعی)."
+                    "همهٔ سناریوهای این بخش شبیه‌سازی‌شده و نمونه هستند، نه تماس، شارژ یا اعلان واقعی. برخی اقدام‌های عمومی مانند چراغ‌قوه یا حالت فیلم همچنان تنظیمات واقعی را تغییر می‌دهند."
                 } else {
-                    "Experience live music light-show, notification arrival & collapse physics, Volume HUD, and smart reply."
+                    "All scenarios here are simulated samples, not real calls, charging or notifications. General actions such as flashlight or movie mode still change real settings."
                 },
                 style = DynovaTheme.typography.label,
                 color = colors.textSecondary

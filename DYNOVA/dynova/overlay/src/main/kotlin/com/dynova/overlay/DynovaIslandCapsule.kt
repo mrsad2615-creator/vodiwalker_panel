@@ -101,6 +101,7 @@ import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -778,6 +779,11 @@ fun DynovaIslandCapsule(
             Layout(
                 modifier = Modifier
                     .testTag("dynova_morph_shell")
+                    .semantics {
+                        if (activePres.isTestModeActive) {
+                            stateDescription = if (isFa) "سناریوی نمونه شبیه‌سازی‌شده" else "Simulated sample scenario"
+                        }
+                    }
                     .graphicsLayer {
                         clip = true
                         shape = morphShape
@@ -962,11 +968,22 @@ fun DynovaIslandCapsule(
                                         onCancel = { movieChooserOpen = false },
                                         onConfirm = { minutes -> movieChooserOpen = false; coordinator.startMovieModeWithDuration(minutes) })
                                 } else {
-                                if ((settings.titanium.enabled || settings.legacyAdditions.movieButtonInPanel) && !replyOpen) {
-                                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                                        IslandPillButton(label = if (isFa) "حالت فیلم" else "Movie mode",
-                                            icon = DynovaIcons.EyeOff, accent = null, filled = false,
-                                            onClick = { coordinator.notifyUserInteraction(); movieChooserOpen = true })
+                                val showMovieButton = (settings.titanium.enabled || settings.legacyAdditions.movieButtonInPanel) && !replyOpen
+                                val showSampleBadge = expSnap.isTestModeActive && !(expSnap.showQuickActions || expAct == null)
+                                if (showMovieButton || showSampleBadge) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = if (showMovieButton) Arrangement.SpaceBetween else Arrangement.Start,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        if (showSampleBadge) {
+                                            SampleScenarioBadge(isFa = isFa)
+                                        }
+                                        if (showMovieButton) {
+                                            IslandPillButton(label = if (isFa) "حالت فیلم" else "Movie mode",
+                                                icon = DynovaIcons.EyeOff, accent = null, filled = false,
+                                                onClick = { coordinator.notifyUserInteraction(); movieChooserOpen = true })
+                                        }
                                     }
                                     Spacer(Modifier.height(8.dp))
                                 }
@@ -1178,6 +1195,37 @@ fun DynovaIslandCapsule(
                 }
             }
         }
+    }
+}
+
+/**
+ * Non-interactive disclosure pill shown on the floating overlay whenever a simulated Test Lab
+ * scenario is being rendered over other apps. Shares the existing top action row in Titanium /
+ * movie-button panels so settled Titanium panel heights remain unchanged.
+ */
+@Composable
+private fun SampleScenarioBadge(isFa: Boolean, modifier: Modifier = Modifier) {
+    val colors = DynovaTheme.colors
+    val accent = SignalAmber
+    val shape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .testTag("island_sample_badge")
+            .clip(shape)
+            .background(accent.copy(alpha = if (colors.isLight) 0.18f else 0.16f))
+            .border(0.75.dp, accent.copy(alpha = 0.55f), shape)
+            .padding(horizontal = 8.dp, vertical = 3.dp)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(5.dp).clip(CircleShape).background(accent))
+        Spacer(Modifier.width(5.dp))
+        DynovaText(
+            text = if (isFa) "نمونه" else "SAMPLE",
+            style = DynovaTheme.typography.caption,
+            color = accent,
+            maxLines = 1
+        )
     }
 }
 

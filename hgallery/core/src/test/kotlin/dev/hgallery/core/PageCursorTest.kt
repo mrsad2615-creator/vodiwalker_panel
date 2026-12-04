@@ -81,13 +81,27 @@ class PageCursorTest {
 
     @Test
     fun aPageSizeOfZeroIsRefusedRatherThanLooping() {
-        // `isDone(0, 0)` would be false and the caller would ask forever. Failing loudly at
-        // the call is better than a hang inside a query loop.
-        val failures = listOf(
+        // `isDone(0, 0)` would return false and the caller would ask forever. Failing
+        // loudly at the call is better than a hang inside a query loop.
+        assertTrue(
+            "isDone must reject a zero page size",
             runCatching { PageCursor.isDone(rowsRead = 0, pageSize = 0) }.isFailure,
-            runCatching { PageCursor.nextOffset(offset = 0, pageSize = 0) }.isFailure,
-            runCatching { PageCursor.advance(offset = -1, rowsRead = 0) }.isFailure,
         )
-        assertTrue(failures.all { it }, "a non-positive page size or a negative offset must throw")
+        assertTrue(
+            "nextOffset must reject a zero page size",
+            runCatching { PageCursor.nextOffset(offset = 0, pageSize = 0) }.isFailure,
+        )
+        assertTrue(
+            "nextOffset must reject a negative offset",
+            runCatching { PageCursor.nextOffset(offset = -1, pageSize = 500) }.isFailure,
+        )
+    }
+
+    @Test
+    fun aNegativeRowsReadIsRefused() {
+        // A query cannot return fewer than nothing. If it does, the caller has a bug and
+        // the offset would move backwards, re-reading rows it already has.
+        assertTrue(runCatching { PageCursor.advance(offset = 500, rowsRead = -1) }.isFailure)
+        assertTrue(runCatching { PageCursor.isDone(rowsRead = -1, pageSize = 500) }.isFailure)
     }
 }

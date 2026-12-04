@@ -244,6 +244,7 @@ fun AlbumsScreen(
                     action = stringResource(R.string.action_add_album),
                     onAction = { addOpen = true },
                     enabled = true,
+                    actionTag = HgTestTags.ADD_ALBUM,
                 )
             }
             if (folders.isNotEmpty()) {

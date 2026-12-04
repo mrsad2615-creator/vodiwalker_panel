@@ -34,7 +34,16 @@ object HgTestTags {
 
     // The home overflow menu. Three rows, each with its own tag so a test can
     // select one without depending on text, which changes with the locale.
-    const val OVERFLOW_BUTTON = "photos-overflow"
+    /**
+     * The overflow button in the Photos toolbar: the same node as [MORE_BUTTON].
+     *
+     * Two names for one button is what let nine tests ask for a tag nothing applied, find
+     * nothing, and report "Failed to inject touch input" -- which reads like a gesture
+     * problem. Defined as the other constant rather than as a second string so the two
+     * cannot drift apart again; `TestTagReachability` checks that every constant below is
+     * applied to a composable.
+     */
+    const val OVERFLOW_BUTTON = MORE_BUTTON
     const val MENU_SELECT_ALL = "menu-select-all"
     const val MENU_VIEW = "menu-view"
     const val MENU_SETTINGS = "menu-settings"

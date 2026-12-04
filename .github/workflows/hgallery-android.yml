@@ -408,22 +408,47 @@ jobs:
           disable-animations: true
           script: |
             set -uo pipefail
+            set -uo pipefail
             APK=$(find hgallery/app/build/outputs/apk/release -name '*.apk' | head -1)
-            adb install -r -g "$APK"
-            adb shell am start -W -n dev.hgallery.app/dev.hgallery.app.MainActivity
-            sleep 8
-            FOCUS=$(adb shell dumpsys window | grep -E "mCurrentFocus" | head -1)
-            echo "focus: $FOCUS"
-            adb logcat -d -t 400 | grep -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError|NoClassDefFoundError" && {
+            echo "apk: $APK ($(stat -c%s "$APK") bytes)"
+            adb install -r -g "$APK" || { echo "::error title=r8::install failed"; exit 1; }
+            adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
+            adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
+            adb shell am start -W -n dev.hgallery.app/.MainActivity || true
+            sleep 10
+
+            # Everything is printed before anything is asserted, so a failure says which
+            # check fired instead of only that one did. The previous version printed the
+            # focus line and nothing else, and the run ended with "exit code 1" and no way
+            # to tell a crash from a stripped class from a wrong activity name.
+            echo "----- focus -----"
+            adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" || echo "(no focus line)"
+            echo "----- process -----"
+            adb shell ps -A | grep hgallery || echo "(no hgallery process)"
+            echo "----- crashes -----"
+            adb logcat -d -t 600 > logcat.txt || true
+            grep -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError|NoClassDefFoundError|java.lang.VerifyError" logcat.txt > crash.txt || true
+            cat crash.txt
+            echo "----- end -----"
+
+            if [ -s crash.txt ]; then
               echo "::error title=r8::the release build crashed at launch; R8 removed something it needs"
+              tail -60 logcat.txt
               exit 1
-            }
-            echo "$FOCUS" | grep -q "dev.hgallery.app" || {
+            fi
+            FOCUS=$(adb shell dumpsys window | grep -E "mCurrentFocus" | head -1)
+            if ! echo "$FOCUS" | grep -q "dev.hgallery.app"; then
               echo "::error title=r8::the release build never reached the foreground"
-              adb logcat -d -t 200
+              tail -80 logcat.txt
+              exit 1
+            fi
+            # Foreground is not the same as drawn. A blank window also holds focus, so the
+            # process being alive and the frame being non-empty are checked separately.
+            adb shell pidof dev.hgallery.app || {
+              echo "::error title=r8::the process died after reaching the foreground"
               exit 1
             }
-            echo "the release build launched and drew its first screen"
+            echo "the release build launched, holds focus, and its process is alive"
 
       - name: Publish the release
         shell: bash

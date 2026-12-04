@@ -172,6 +172,15 @@ fun HgSectionHeader(
     action: String? = null,
     onAction: (() -> Unit)? = null,
     enabled: Boolean = true,
+    /**
+     * Tag for the trailing action, when it needs to be tappable from a test.
+     *
+     * A section action is the only way to reach some screens -- "Add album" is the sole
+     * entry point to creating one -- and it had no tag, so `ADD_ALBUM` was declared and
+     * unused. Passing it in rather than deriving it from the label keeps the tag stable
+     * across locales, which is the whole reason tags exist.
+     */
+    actionTag: String? = null,
 ) {
     val palette = hgPalette
     // The row is as tall as the 48 dp touch target it has to contain. Forcing a
@@ -197,6 +206,7 @@ fun HgSectionHeader(
             Box(
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
+                    .then(if (actionTag != null) Modifier.testTag(actionTag) else Modifier)
                     .clickable(enabled = enabled, onClick = onAction)
                     .padding(horizontal = 6.dp, vertical = 12.dp)
                     .semantics {

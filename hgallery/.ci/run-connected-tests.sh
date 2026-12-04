@@ -279,6 +279,21 @@ for p in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_VISUAL_USER_SELECTED; do
 done
 adb shell dumpsys package "$PKG" > "$OUT_DIR/diag/package-dump.txt" 2>&1
 
+# The emulator boots with the screen off and no lock screen dismissed. `adb shell input`
+# against a sleeping display does not fail, it does nothing -- and `input tap` then reports
+# "Failed to inject touch input" for every later tap, which is how 12 tests failed with an
+# assertion about touch injection rather than about the app. Waking the device first is the
+# difference between testing the app and testing a dark screen.
+echo "== waking the emulator =="
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
+adb shell wm dismiss-keyguard >/dev/null 2>&1
+adb shell svc power stayon true >/dev/null 2>&1
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1
+# Confirmed, not assumed: a tap that lands on a sleeping display is silent, so the state is
+# read back and reported before any test depends on it.
+SCREEN_STATE=$(adb shell dumpsys power 2>/dev/null | grep -E "mWakefulness=" | head -1)
+echo "screen: $SCREEN_STATE"
+
 echo "== launching the app =="
 adb shell am force-stop "$PKG"
 adb shell am start -W -n "$PKG/$ACTIVITY" > "$OUT_DIR/diag/am-start.txt" 2>&1

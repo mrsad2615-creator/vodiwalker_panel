@@ -385,6 +385,13 @@ jobs:
           api-level: 33
           target: google_apis
           arch: x86_64
+          # The same boot settings the e2e job uses. Without them this job failed with
+          # "Timeout waiting for emulator to boot": the default emulator-options request a
+          # GPU and a window that a headless runner does not have, and the default boot
+          # timeout is shorter than a cold boot on a shared runner.
+          emulator-boot-timeout: 600
+          cores: 2
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           script: |
             set -uo pipefail

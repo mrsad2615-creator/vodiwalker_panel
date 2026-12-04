@@ -65,6 +65,25 @@ class PlayerSessionTest {
     /** Runs [block] on the main thread, which is where the player must be touched. */
     private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
 
+    /**
+     * Reads a value from the controller on the main thread.
+     *
+     * `ExoPlayer` checks the thread of every access and throws "Player is accessed on the
+     * wrong thread" otherwise. Reading `subject.player.volume` from the test thread is
+     * therefore not a read, it is a failure -- and it was: five tests here failed that way
+     * while asserting on a player that had been built correctly on the main thread. The
+     * build was never the problem; the assertion was.
+     */
+    private fun <T> readOnMain(block: () -> T): T {
+        var result: T? = null
+        instrumentation.runOnMainSync { result = block() }
+        @Suppress("UNCHECKED_CAST")
+        return result as T
+    }
+
+    /** The player's volume, read where it is legal to read it. */
+    private fun volumeOf(subject: PlayerController): Float = readOnMain { subject.player.volume }
+
     @After
     fun releaseController() {
         controller?.let { subject -> onMain { subject.release() } }
@@ -77,14 +96,14 @@ class PlayerSessionTest {
         // second clip produced a second player. The surface kept the first one, which had
         // been released, and drew nothing while the second one made sound.
         val subject = controller(missingClip)
-        val first = subject.player
+        val first = readOnMain { subject.player }
 
         onMain { subject.load(missingClip2) }
 
         assertSame(
             "A clip change must not replace the player. A new player here is the defect.",
             first,
-            subject.player,
+            readOnMain { subject.player },
         )
     }
 
@@ -101,7 +120,7 @@ class PlayerSessionTest {
         val subject = controller(missingClip, startMuted = arrival.muted)
 
         assertFalse("A clip the user tapped must make sound.", subject.muted)
-        assertTrue("Volume must be full, not only the flag.", subject.player.volume > 0f)
+        assertTrue("Volume must be full, not only the flag.", volumeOf(subject) > 0f)
     }
 
     @Test
@@ -112,7 +131,7 @@ class PlayerSessionTest {
         val subject = controller(missingClip, startMuted = arrival.muted)
 
         assertTrue("A clip reached by swiping must not make sound.", subject.muted)
-        assertTrue("Volume must be zero, not only the flag.", subject.player.volume == 0f)
+        assertTrue("Volume must be zero, not only the flag.", volumeOf(subject) == 0f)
     }
 
     @Test
@@ -123,7 +142,7 @@ class PlayerSessionTest {
         onMain { subject.load(missingClip2, startMuted = true) }
 
         assertTrue("The new clip arrived by swipe, so it must be muted.", subject.muted)
-        assertTrue(subject.player.volume == 0f)
+        assertTrue(volumeOf(subject) == 0f)
     }
 
     @Test
@@ -136,7 +155,7 @@ class PlayerSessionTest {
         onMain { subject.toggleMuted() }
 
         assertFalse(subject.muted)
-        assertTrue("Unmuting must restore full volume.", subject.player.volume > 0f)
+        assertTrue("Unmuting must restore full volume.", volumeOf(subject) > 0f)
     }
 
     @Test
@@ -144,7 +163,7 @@ class PlayerSessionTest {
         val subject = controller(missingClip)
         onMain { repeat(4) { subject.toggleMuted() } }
         assertFalse("Four toggles are a round trip, so the state must be unmuted.", subject.muted)
-        assertTrue(subject.player.volume > 0f)
+        assertTrue(volumeOf(subject) > 0f)
     }
 
     @Test

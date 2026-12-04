@@ -239,7 +239,7 @@ class LayoutAuditScreenshots {
             sessionTraffic = traffic,
             ipInfo = ip,
             pingState = ping,
-            appVersion = "1.10.4",
+            appVersion = "1.10.5",
             onToggleVpn = {},
             onUpdateProtocol = {},
             bottomContentPadding = 90.dp,

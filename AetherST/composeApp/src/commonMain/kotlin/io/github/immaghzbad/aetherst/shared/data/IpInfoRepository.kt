@@ -31,11 +31,18 @@ object IpInfoRepository {
 
     data class ExitCountry(val ip: String, val countryCode: String, val source: String)
 
-    /** How many IP services are raced at once (direct / through the tunnel / for the exit country). */
+    /**
+     * How many IP services are raced at once. Direct lookups are free for the tunnel; through the tunnel every
+     * extra service is one more request the link has just been asked to carry (and the losers of a race keep
+     * downloading in the background, since a blocking socket cannot be interrupted), so only two are raced there.
+     */
     private const val DIRECT_SOURCES = 5
-    private const val PROXY_SOURCES = 4
-    private const val EXIT_SOURCES = 4
+    private const val PROXY_SOURCES = 2
+    private const val EXIT_SOURCES = 2
     private const val EXIT_TIMEOUT_MS: Long = 10_000L
+    /** The exit of a tunnel does not change within a session: one lookup per proxy port per [EXIT_CACHE_TTL_MS]. */
+    private const val EXIT_CACHE_TTL_MS: Long = 2 * 60_000L
+    private var exitCache: Triple<Int, Long, ExitCountry?>? = null
 
     private val geoProviders = setOf(
         IpInfoProvider.IPSB,
@@ -77,6 +84,13 @@ object IpInfoRepository {
     )
 
     suspend fun fetchExitCountry(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true): ExitCountry? {
+        // The dashboard, the connect flow and the measurement row all ask for the same exit within seconds of each
+        // other: the first answer is reused instead of racing the services (and loading the fresh tunnel) again.
+        if (useProxy) {
+            exitCache?.let { (port, at, cached) ->
+                if (port == socksPort && cached != null && System.currentTimeMillis() - at < EXIT_CACHE_TTL_MS) return cached
+            }
+        }
         val base = if (useProxy) proxySources(socksHost, socksPort) else directSources()
         val ordered = base.filter { geoProviders.contains(it.first) }.shuffled().take(EXIT_SOURCES)
         val named: Pair<IpInfoProvider, IpInfo?>? = withTimeoutOrNull(EXIT_TIMEOUT_MS) { firstAnswer(ordered) }
@@ -88,7 +102,9 @@ object IpInfoRepository {
         if (ip.isEmpty() || code.isEmpty()) return null
         val via = named.first.rawValue
         LogRepository.i("Exit country via $via: $ip ($code)", "IpWhois")
-        return ExitCountry(ip, code, via)
+        val answer = ExitCountry(ip, code, via)
+        if (useProxy) exitCache = Triple(socksPort, System.currentTimeMillis(), answer)
+        return answer
     }
 
     suspend fun fetchIpInfo(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true, provider: IpInfoProvider = IpInfoProvider.AUTO) {

@@ -24,6 +24,7 @@ import java.io.BufferedReader
 import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.sync.Mutex
@@ -42,7 +43,12 @@ object LastMimHops {
 private val MimOuterRegex = Regex("""selected\s+MASQUE\s+gateway\s+(\S+)""", RegexOption.IGNORE_CASE)
 private val MimReadyRegex = Regex("""masque-in-masque\s+ready:?\s*(\S+)\s*\(outer\)\s+and\s+(\S+)\s*\(inner\)""", RegexOption.IGNORE_CASE)
 
-class AetherProcessRunner(private val context: Context) {
+/**
+ * Drives one core process. [probeMode] marks a short-lived search core: a core that exits before it was ever
+ * ready (its port was still taken, the edge refused the handshake) is not restarted — the search measures it as a
+ * failure and moves on instead of a restart storm on the same port.
+ */
+class AetherProcessRunner(private val context: Context, private val probeMode: Boolean = false) {
 
     private val lock = Any()
     private var process: Process? = null
@@ -52,6 +58,9 @@ class AetherProcessRunner(private val context: Context) {
     private var goolOuterValidated = false
     private var dataPlaneOk = false
     private val isReconnecting = AtomicBoolean(false)
+    /** The current core process reached a listening/validated state at least once (resets with every process). */
+    @Volatile
+    private var everReady = false
 
     private val _connectionStatus = MutableStateFlow(ConnectionStatus.STOPPED)
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
@@ -105,8 +114,14 @@ class AetherProcessRunner(private val context: Context) {
                     try {
                         val result = runBinary(config, attemptId, bindAddress, onCodeRequired, inputProvider)
                         if (currentAttemptId.get() != attemptId) break
-                        
                         if (!result) {
+                            if (probeMode && !everReady) {
+                                // A search core that never came up (port still bound by the core released a moment
+                                // ago, edge not answering) is a failed measurement, not an instability to retry.
+                                LogRepository.w("[AetherCore] probe core exited before it was ready -> not retrying (${corePortTag})")
+                                updateState(ConnectionStatus.ERROR, attemptId)
+                                break
+                            }
                             LogRepository.e("Stability check failed. Retrying...")
                         }
                     } catch (e: CancellationException) {
@@ -125,6 +140,7 @@ class AetherProcessRunner(private val context: Context) {
         var proc: Process? = null
         try {
             dataPlaneOk = false
+            everReady = false
             val binaryFile = BinaryManager.prepareBinary(context)
             if (currentAttemptId.get() != attemptId) return@coroutineScope true
 
@@ -661,6 +677,7 @@ class AetherProcessRunner(private val context: Context) {
 
     private fun updateState(state: ConnectionStatus, attemptId: Long = currentAttemptId.get()) {
         if (currentAttemptId.get() == attemptId) {
+            if (state == ConnectionStatus.SOCKS_READY || state == ConnectionStatus.RUNNING || state == ConnectionStatus.DATAPLANE_VALIDATED) everReady = true
             _connectionStatus.value = state
         }
     }
@@ -719,9 +736,18 @@ class AetherProcessRunner(private val context: Context) {
         }
 
         jobToCancel?.cancel()
+        val proc = procToDestroy
         try {
-            procToDestroy?.destroyForcibly()
+            proc?.destroyForcibly()
         } catch (_: Exception) {}
+        // The port is free only once the process is gone: a core started on the same port a moment later
+        // (the next search batch) would otherwise die on "Address already in use". Forcible destroy usually
+        // exits in a few milliseconds; the bound keeps a wedged process from holding the caller.
+        if (proc != null) {
+            try {
+                proc.waitFor(PORT_RELEASE_WAIT_MS, TimeUnit.MILLISECONDS)
+            } catch (_: Exception) {}
+        }
 
         LogRepository.i("System core shutdown initiated.")
     }
@@ -729,5 +755,9 @@ class AetherProcessRunner(private val context: Context) {
     fun release() {
         stop()
         scope.cancel()
+    }
+
+    private companion object {
+        const val PORT_RELEASE_WAIT_MS = 400L
     }
 }

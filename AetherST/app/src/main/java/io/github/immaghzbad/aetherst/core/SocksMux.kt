@@ -25,11 +25,13 @@ import java.util.concurrent.atomic.AtomicInteger
  * passes through untouched. UDP associate relays are addressed directly by the core's reply,
  * so they bypass the mux exactly as they would without it.
  */
-class SocksMux(private val listenHost: String, private val listenPort: Int) {
+class SocksMux(private val listenHost: String, val listenPort: Int) {
 
     private val upstreamPort = AtomicInteger(0)
     private val clients: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
     private val upstreams: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
+    /** Core port of every open flow, so a retired core is stopped only once its last flow is gone. */
+    private val flowPorts = ConcurrentHashMap<Socket, Int>()
 
     @Volatile
     private var server: ServerSocket? = null
@@ -38,6 +40,9 @@ class SocksMux(private val listenHost: String, private val listenPort: Int) {
     val isActive: Boolean get() = server?.isClosed == false
 
     fun currentUpstreamPort(): Int = upstreamPort.get()
+
+    /** Flows still open on the core listening on [port]. */
+    fun flowsOn(port: Int): Int = flowPorts.values.count { it == port }
 
     fun start(initialUpstreamPort: Int) {
         upstreamPort.set(initialUpstreamPort)
@@ -86,6 +91,7 @@ class SocksMux(private val listenHost: String, private val listenPort: Int) {
         for (u in upstreams) runCatching { u.close() }
         clients.clear()
         upstreams.clear()
+        flowPorts.clear()
         pool?.shutdownNow()
         pool = null
         LogRepository.i("[Mux] stopped")
@@ -103,11 +109,13 @@ class SocksMux(private val listenHost: String, private val listenPort: Int) {
             return
         }
         upstreams.add(upstream)
+        flowPorts[upstream] = port
         val remaining = AtomicInteger(2)
         val done: () -> Unit = {
             if (remaining.decrementAndGet() == 0) {
                 clients.remove(client)
                 upstreams.remove(upstream)
+                flowPorts.remove(upstream)
                 runCatching { client.close() }
                 runCatching { upstream.close() }
             }
@@ -116,6 +124,7 @@ class SocksMux(private val listenHost: String, private val listenPort: Int) {
         if (p == null) {
             clients.remove(client)
             upstreams.remove(upstream)
+            flowPorts.remove(upstream)
             runCatching { client.close() }
             runCatching { upstream.close() }
             return
@@ -156,6 +165,6 @@ class SocksMux(private val listenHost: String, private val listenPort: Int) {
 
     private companion object {
         const val CONNECT_TIMEOUT_MS = 5_000
-        const val BUFFER_SIZE = 32 * 1024
+        const val BUFFER_SIZE = 64 * 1024
     }
 }

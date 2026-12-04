@@ -58,6 +58,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** Core that was replaced by a switch and is still serving the flows opened before it. */
     private var retiredRunner: AetherProcessRunner? = null
     private var mux: SocksMux? = null
+    /**
+     * Second mux for the Psiphon chain: Psiphon dials the core's HTTP proxy through it, so a link switch only
+     * flips this upstream — Psiphon keeps its upstream (and its tunnels) and never has to be restarted for a switch.
+     */
+    private var httpMux: SocksMux? = null
     /** Port the active core listens on (the user-facing port, or +1/+2 when the mux owns it). */
     @Volatile private var activeCorePort = 1819
     @Volatile private var activeBindHost = "127.0.0.1"
@@ -111,9 +116,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_WATCH_TICK_MS: Long = 5_000L
         const val CHAIN_WATCH_GRACE_MS: Long = 15_000L
         const val CHAIN_WATCH_MAX_RESTARTS: Int = 2
-        /** Flagship/strong mode with the Psiphon chain on: the edge search gets at most this long; the rest of the
-         *  minute goes to Psiphon's own fastest-exit pick and to measuring the live link. */
-        const val CHAIN_SCOUT_BUDGET_MS: Long = 25_000L
+        /** Flagship/strong mode with the Psiphon chain on: the edge search gets the same budget as everywhere else. */
+        const val CHAIN_SCOUT_BUDGET_MS: Long = 20_000L
         /** Psiphon counts as settled once its SOCKS probe answered for this long (it used to wait 10 s every connect). */
         const val PSIPHON_STABLE_MS: Long = 3_000L
         /** HTTP probes that may go unanswered before a fresh WireGuard core counts as data-plane silent. */
@@ -121,6 +125,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         /** How many other measured links a connect may try after the chosen one goes silent. */
         const val MAX_LINK_SWITCHES = 3
         const val HEARTBEAT_MS: Long = 10_000L
+        /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
+        const val HEARTBEAT_SILENT_MISSES = 6
+        /** A replaced core serves the flows opened before the switch for at most this long. */
+        const val RETIRE_MAX_MS: Long = 3 * 60_000L
         /** Size of the download that measures the live link for the dashboard: ~300 KB on mobile data, ~1 MB on Wi-Fi. */
         const val FASTEST_DOWNLOAD_BYTES_METERED: Int = 300_000
         const val FASTEST_DOWNLOAD_BYTES: Int = 1_000_000
@@ -296,9 +304,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
             }
             var effectiveConfig = config
-            if (useMux && (config.httpPort.toIntOrNull() ?: -1) == corePort) {
-                effectiveConfig = config.copy(httpPort = (userPort + 3).toString())
-                LogRepository.i("[Controller] HTTP listener moved to port ${effectiveConfig.httpPort} (the core itself listens on $corePort in best-connection mode)")
+            // In link-switching mode the cores live on +1/+2 and their HTTP proxies follow them (+100 above their
+            // SOCKS port). The configured HTTP port is served by an HTTP mux that forwards to whichever core is the
+            // session, so the port stays the same across switches and the Psiphon chain (which dials it) is never
+            // pulled out from under by a switch.
+            val muxHttpPort = if (useMux) chainHttpPortFor(config, userPort) else -1
+            if (muxHttpPort > 0) {
+                effectiveConfig = config.copy(httpPort = muxHttpPort.toString())
+                LogRepository.i("[Controller] HTTP entry point: port $muxHttpPort (mux) -> the cores' HTTP proxies follow them (+100 above their SOCKS port)")
             }
             if (CloakController.isSupported(config)) {
                 val cloakStarted = runNativeBounded(30000L, "Cloak.start") { CloakController.start(appContext, config) } == true
@@ -329,9 +342,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     LogRepository.w("[Controller] Mux could not bind $bindHost:$userPort (${e.localizedMessage}) -> in-place switching only")
                     activeCorePort = userPort
                 }
+                if (mux != null && muxHttpPort > 0) {
+                    runCatching { httpMux?.stop() }
+                    httpMux = null
+                    val hm = SocksMux(bindHost, muxHttpPort)
+                    try {
+                        hm.start(corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+                        httpMux = hm
+                        LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:$muxHttpPort -> core http ${corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET}")
+                    } catch (e: Exception) {
+                        LogRepository.w("[Controller] HTTP mux could not bind $bindHost:$muxHttpPort (${e.localizedMessage}) -> the cores expose their HTTP proxies directly")
+                        effectiveConfig = effectiveConfig.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString())
+                    }
+                }
             } else {
                 runCatching { mux?.stop() }
                 mux = null
+                runCatching { httpMux?.stop() }
+                httpMux = null
             }
             scoutStartOverride = null
             Bridge.lastResortActive.value = false
@@ -481,7 +509,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             if (status.value == ConnectionStatus.RUNNING) {
                                 notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                             }
-                            val httpUpstream = "http://127.0.0.1:${effectiveConfig.httpPort}"
+                            val httpUpstream = "http://127.0.0.1:${httpEntryPoint(effectiveConfig)}"
                             runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, effectiveConfig, upstream = httpUpstream) }
                             if (PsiphonController.isRunning()) {
                                 if (awaitPsiphonStable()) {
@@ -536,7 +564,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     if (status.value == ConnectionStatus.RUNNING) {
                         notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                     }
-                    val httpUpstream = "http://127.0.0.1:${effectiveConfig.httpPort}"
+                    val httpUpstream = "http://127.0.0.1:${httpEntryPoint(effectiveConfig)}"
                     runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, effectiveConfig, upstream = httpUpstream) }
                     if (PsiphonController.isRunning()) {
                         if (awaitPsiphonStable()) {
@@ -581,7 +609,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             if (status.value == ConnectionStatus.RUNNING) {
                                 notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                             }
-                            val httpUpstream = "http://127.0.0.1:${effectiveConfig.httpPort}"
+                            val httpUpstream = "http://127.0.0.1:${httpEntryPoint(effectiveConfig)}"
                             runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, effectiveConfig, upstream = httpUpstream) }
                             if (PsiphonController.isRunning()) {
                                 if (awaitPsiphonStable()) {
@@ -671,11 +699,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             notifyStatusChanged(appContext, ConnectionStatus.STARTING)
                         }
                         if (directSuccess) {
-                            LogRepository.i("[Controller] Direct aether ready, chaining Psiphon over it via http://127.0.0.1:${effectiveConfig.httpPort}")
+                            LogRepository.i("[Controller] Direct aether ready, chaining Psiphon over it via http://127.0.0.1:${httpEntryPoint(effectiveConfig)}")
                             notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                             var psiphonReady = false
                             try {
-                                val httpUpstream = "http://127.0.0.1:${effectiveConfig.httpPort}"
+                                val httpUpstream = "http://127.0.0.1:${httpEntryPoint(effectiveConfig)}"
                                 val started = runNativeBounded<Unit>(30000L, "Psiphon.bg") { PsiphonController.start(appContext, effectiveConfig, upstream = httpUpstream) } != null && PsiphonController.isRunning()
                                 if (started) {
                                     var waitPsiphon = 0
@@ -757,11 +785,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 notifyStatusChanged(appContext, ConnectionStatus.STARTING)
                             }
                             if (directSuccess) {
-                                LogRepository.i("[Controller] Direct ${effectiveConfig.protocol} ready, chaining Psiphon over it via http://127.0.0.1:${effectiveConfig.httpPort}")
+                                LogRepository.i("[Controller] Direct ${effectiveConfig.protocol} ready, chaining Psiphon over it via http://127.0.0.1:${httpEntryPoint(effectiveConfig)}")
                                 notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                                 var psiphonReady = false
                                 try {
-                                    val httpUpstream = "http://127.0.0.1:${effectiveConfig.httpPort}"
+                                    val httpUpstream = "http://127.0.0.1:${httpEntryPoint(effectiveConfig)}"
                                     val started = runNativeBounded<Unit>(30000L, "Psiphon.bg") { PsiphonController.start(appContext, effectiveConfig, upstream = httpUpstream) } != null && PsiphonController.isRunning()
                                     if (started) {
                                         var waitPsiphon = 0
@@ -1344,6 +1372,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         Bridge.connectInstant.value = connectAdopted
         notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
         startTimer()
+        // The built-in bridge engine admits new flows only once the proxy has carried real traffic (the core
+        // confirmed the data plane before this point; the heartbeat keeps the gate current on WireGuard).
+        SocksGate.setReady(SocksReadiness.PROBED_OK)
         LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took ${took} ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
     }
 
@@ -1351,7 +1382,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * WireGuard only: one tiny HTTPS request through the core every [HEARTBEAT_MS] while the session runs. The
      * core declares a tunnel dead after 30 s without data from the edge; on an idle phone its own DNS health
      * probes are the only traffic, and WARP egress answers those unreliably — this keeps a working tunnel
-     * from being torn down, and leaves a dead one to the core's own (now slower) detection.
+     * from being torn down, and leaves a dead one to the core's own (now slower) detection. A probe that goes
+     * unanswered is asked again at once (one lost request is a busy link, not a dead one); a link silent for
+     * [HEARTBEAT_SILENT_MISSES] probes in a row is handed to the scout for an immediate re-search.
      */
     private fun startHeartbeat(attemptId: Long, config: AetherConfig) {
         heartbeatJob?.cancel()
@@ -1360,15 +1393,28 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             var misses = 0
             while (isActive) {
                 delay(HEARTBEAT_MS)
-                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) continue
+                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || coreSwitching) continue
                 val port = activeCorePort
-                val rtt = runCatching { LinkProbe.ping(port, "heartbeat") }.getOrDefault(-1)
+                var rtt = runCatching { LinkProbe.ping(port, "heartbeat") }.getOrDefault(-1)
+                if (rtt < 0) {
+                    delay(1_000)
+                    if (activeAttemptId.get() != attemptId) continue
+                    rtt = runCatching { LinkProbe.ping(port, "heartbeat-retry") }.getOrDefault(-1)
+                }
                 if (rtt < 0) {
                     misses++
                     LogRepository.w("[Heartbeat] no answer through 127.0.0.1:$port ($misses in a row)")
+                    if (misses >= HEARTBEAT_SILENT_MISSES) {
+                        LogRepository.e("[Heartbeat] the link has been silent for ${misses} probes -> asking for a new search now")
+                        SocksGate.setReady(SocksReadiness.NOT_READY)
+                        misses = 0
+                        scout?.requestRecheck()
+                    }
                 } else {
                     if (misses > 0) LogRepository.i("[Heartbeat] link back (rtt ${rtt}ms)")
                     misses = 0
+                    // The built-in bridge engine lets new flows through only once the proxy has answered real traffic.
+                    SocksGate.setReady(SocksReadiness.PROBED_OK)
                 }
             }
         }
@@ -1443,8 +1489,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private suspend fun startAetherValidated(config: AetherConfig, bindAddress: String, attemptId: Long, maxWaitMs: Long? = null): Boolean {
         val waitStarted = System.currentTimeMillis()
         val chainingTor = torChaining
+        // With the chain's HTTP mux armed the core's HTTP proxy follows the core (its SOCKS port + 100); the
+        // chain itself dials the mux. Without it the core listens on the configured HTTP port as before.
+        val coreCfg = if (httpMux?.isActive == true) {
+            bindAddress.substringAfterLast(':').toIntOrNull()?.let { p -> config.copy(httpPort = (p + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) } ?: config
+        } else {
+            config
+        }
         LogRepository.i("[Controller] Starting core at $bindAddress (event-driven, awaiting core verdict)")
-        runner.start(config, bindAddress, onCodeRequired = { updateIsWaitingForCode(true) }, inputProvider = { loginCodeChannel.receive() })
+        runner.start(coreCfg, bindAddress, onCodeRequired = { updateIsWaitingForCode(true) }, inputProvider = { loginCodeChannel.receive() })
         val proxyPort = activeCorePort
         var dpValidated = false
         var lastStatus = runner.connectionStatus.value
@@ -1696,6 +1749,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return if (cfg.bestConnectionEnabled && scoutSupported(cfg)) userPort + 1 else userPort
     }
 
+    /** Port the chain dials the core's HTTP proxy on: the HTTP mux when it is armed, else the core's own port. */
+    private fun httpEntryPoint(cfg: AetherConfig): Int = httpMux?.takeIf { it.isActive }?.listenPort ?: (cfg.httpPort.toIntOrNull() ?: 1820)
+
+    /** The HTTP mux's port: the configured HTTP port unless it collides with a core, mux or probe port. */
+    private fun chainHttpPortFor(cfg: AetherConfig, userPort: Int): Int {
+        val wanted = cfg.httpPort.toIntOrNull() ?: (userPort + 100)
+        val taken = setOf(userPort, userPort + 1, userPort + 2) +
+            (listOf(1, 2) + (0 until ConnectionScout.PROBE_PORT_COUNT).map { 10 + it }).map { userPort + it + ConnectionScout.PROBE_HTTP_PORT_OFFSET }
+        return if (wanted in taken) userPort + 3 else wanted
+    }
+
     private fun onConfigChangedWhileRunning(newCfg: AetherConfig) {
         if (_status.value != ConnectionStatus.RUNNING) return
         val live = scout
@@ -1718,8 +1782,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val fallbackCfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
         return ConnectionScout(appContext, object : ConnectionScout.Host {
             override fun userPort(): Int = scoutSessionConfig?.socksPort?.toIntOrNull() ?: fallbackCfg.socksPort.toIntOrNull() ?: 1819
+            override fun activeCorePort(): Int = this@ConnectionController.activeCorePort
             override fun sessionConfig(): AetherConfig = scoutSessionConfig ?: fallbackCfg
-            override suspend fun switchTo(candidate: ScoutCandidate): Boolean = scoutSwitchTo(candidate)
+            override suspend fun switchTo(candidate: ScoutCandidate, live: ConnectionScout.LiveCore?): Boolean = scoutSwitchTo(candidate, live)
             override fun sessionLive(): Boolean = _status.value != ConnectionStatus.STOPPED && _status.value != ConnectionStatus.STOPPING && _status.value != ConnectionStatus.ERROR
             override fun bindHost(): String = activeBindHost
         })
@@ -1780,12 +1845,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * Moves the live tunnel onto [candidate]. With the mux armed the new core is started on the
-     * other port first and verified, then the mux flips and the old core is retired after a grace
-     * period — no flow is dropped. Without the mux (mode enabled mid-session) the core is
-     * restarted in place on the same port; the status stays RUNNING throughout.
+     * Moves the live tunnel onto [candidate]. With the mux armed the new core is either [live] — the search's
+     * own core, already validated on that edge a moment ago — or started on the other port and verified; then
+     * the mux (and the chain's HTTP mux) flip and the old core is retired once the flows opened before the
+     * switch have drained — no flow is dropped, Psiphon is never restarted. Without the mux (mode enabled
+     * mid-session) the core is restarted in place on the same port; the status stays RUNNING throughout.
+     * With [live] given, this function owns it: adopted on success, released on every other path.
      */
-    private suspend fun scoutSwitchTo(candidate: ScoutCandidate): Boolean {
+    private suspend fun scoutSwitchTo(candidate: ScoutCandidate, live: ConnectionScout.LiveCore?): Boolean {
         val sessionCfg = scoutSessionConfig ?: AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
         val target = applySavedBest(sessionCfg, ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label))
         val bindHost = activeBindHost
@@ -1793,20 +1860,40 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val userPort = sessionCfg.socksPort.toIntOrNull() ?: 1819
         val oldRunner = runner
         val m = mux
-        val newPort = if (m != null) { if (oldPort == userPort + 1) userPort + 2 else userPort + 1 } else oldPort
         coreSwitching = true
         try {
             if (m != null) {
-                val newRunner = AetherProcessRunner(appContext)
-                // The previous core keeps its HTTP listener for 20 s (draining): the new one gets its own port,
-                // otherwise its HTTP proxy would fail to bind and the switch would never validate.
-                val targetCfg = if (target.httpProxyEnabled) target.copy(httpPort = (newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else target
-                if (!bringUp(newRunner, targetCfg, "$bindHost:$newPort")) {
-                    runCatching { newRunner.release() }
-                    LogRepository.w("[Scout] ${candidate.label} ${candidate.endpoint} did not validate on port $newPort -> no switch")
-                    return false
+                val newPort: Int
+                val newRunner: AetherProcessRunner
+                val targetCfg: AetherConfig
+                if (live != null) {
+                    // The search's winning core becomes the session: no second handshake on the new edge.
+                    val rtt = LinkProbe.ping(live.port, "switch")
+                    if (rtt < 0 || live.candidate.endpoint != candidate.endpoint) {
+                        runCatching { live.runner.release() }
+                        LogRepository.w("[Scout] measured core for ${candidate.endpoint} no longer answers (rtt=$rtt) -> no switch")
+                        return false
+                    }
+                    newPort = live.port
+                    newRunner = live.runner
+                    targetCfg = target.copy(httpPort = live.httpPort.toString())
+                    LogRepository.i("[Scout] adopting the measured core on ${candidate.label} ${candidate.endpoint} (port $newPort, answered in ${rtt}ms)")
+                } else {
+                    newPort = if (oldPort == userPort + 1) userPort + 2 else userPort + 1
+                    val started = AetherProcessRunner(appContext)
+                    // Each core's HTTP proxy sits 100 above its SOCKS port: the new one gets its own, otherwise it
+                    // would fail to bind while the previous core is still draining, and the switch would never validate.
+                    val cfg = if (target.httpProxyEnabled) target.copy(httpPort = (newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else target
+                    if (!bringUp(started, cfg, "$bindHost:$newPort")) {
+                        runCatching { started.release() }
+                        LogRepository.w("[Scout] ${candidate.label} ${candidate.endpoint} did not validate on port $newPort -> no switch")
+                        return false
+                    }
+                    newRunner = started
+                    targetCfg = cfg
                 }
                 m.setUpstream(newPort)
+                httpMux?.setUpstream(newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
                 activeCorePort = newPort
                 scoutSessionConfig = targetCfg
                 runner = newRunner
@@ -1814,13 +1901,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 val retired = oldRunner
                 retiredRunner = retired
                 scope.launch {
-                    delay(20_000L)
+                    // The replaced core lives on until the flows opened before the switch are done (a download, a
+                    // video stream), so they finish instead of being cut — but never longer than RETIRE_MAX_MS.
+                    val deadline = System.currentTimeMillis() + RETIRE_MAX_MS
+                    while (System.currentTimeMillis() < deadline && (m.flowsOn(oldPort) > 0 || (httpMux?.flowsOn(oldPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET) ?: 0) > 0)) delay(2_000)
                     runCatching { retired.stop() }
-                    LogRepository.i("[Scout] previous core retired (flows opened before the switch have drained)")
+                    LogRepository.i("[Scout] previous core on port $oldPort retired (the flows opened before the switch have drained)")
                 }
                 LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort without a gap")
                 return true
             }
+            // No mux: the engine dials the core's port itself, so a measured core cannot be adopted here.
+            live?.let { runCatching { it.runner.release() } }
             oldRunner.stop()
             waitForPortFree(bindHost, oldPort, 1500)
             val newRunner = AetherProcessRunner(appContext)
@@ -1872,11 +1964,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             appContext.startService(intent)
         } catch (_: Exception) {}
         if (cfg.dualLayer) {
-            chainUpstream = "http://127.0.0.1:${cfg.httpPort}"
+            chainUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
             startChainWatch(attemptId)
         }
-        LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: engine -> Psiphon 127.0.0.1:$port -> core http://127.0.0.1:${cfg.httpPort}")
+        LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: engine -> Psiphon 127.0.0.1:$port -> core http://127.0.0.1:${httpEntryPoint(cfg)}")
         measureFastest(attemptId, port, "psiphon", null, null)
+        // The chain rides on the user's own protocol, so its edge is searched again like any other session's:
+        // every few minutes the strongest edge is re-measured against new ones and the muxes are flipped onto
+        // a winner — Psiphon keeps dialing the same entry point, its tunnels stay up.
+        startScoutWatch(cfg)
+    }
+
+    /** Starts the background re-search for a session that is up (nothing to do when the mode is off or unsupported). */
+    private fun startScoutWatch(cfg: AetherConfig) {
+        val liveScout = scout ?: return
+        if (!cfg.bestConnectionEnabled || !scoutSearchAllowed(cfg)) return
+        LogRepository.i("[Scout] best-connection mode: re-searching the strongest ${cfg.protocol} edge every ${cfg.bestConnectionIntervalMin.coerceIn(2, 30)} min and switching without a gap")
+        liveScout.startWatching(cfg, ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
     }
 
     /**
@@ -2065,6 +2169,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         runner = live.runner
         activeCorePort = live.port
         mux?.setUpstream(live.port)
+        httpMux?.setUpstream(live.httpPort)
         attachRunner(runner)
         LogRepository.i("[Controller] Adopting the measured core: ${live.candidate.endpoint} answered in ${rtt}ms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
         notifyStatusChanged(appContext, ConnectionStatus.DATAPLANE_VALIDATED)
@@ -2177,6 +2282,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         retiredRunner = null
         mux?.let { m -> runCatching { m.stop() } }
         mux = null
+        httpMux?.let { m -> runCatching { m.stop() } }
+        httpMux = null
         scoutStartOverride = null
         scoutAlternates = null
         scoutSessionConfig = null

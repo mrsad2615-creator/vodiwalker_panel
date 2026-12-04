@@ -288,7 +288,7 @@ jobs:
           [ -s "$D/audit.txt" ] && echo "audit: $(wc -c < "$D/audit.txt") bytes, $(grep -c '^=== ' "$D/audit.txt") frames, $(grep -c 'OVERLAP:' "$D/audit.txt") overlaps, $(grep -c 'RENDER FAILED' "$D/audit.txt") failed renders"
           upload "$D/audit.txt" "$URL_SHOTS" "text/plain"
           upload "$D/preview_audit_dashboard_fa_chain_active.jpg" "$URL_IMG1" "image/jpeg"
-          upload "$D/preview_audit_dashboard_fa_chain_connecting.jpg" "$URL_IMG2" "image/jpeg"
+          upload "$D/preview_audit_dashboard_fa_fastest.jpg" "$URL_IMG2" "image/jpeg"
           # Everything in one bundle: full-res PNGs (1080×2280), 720px previews, audit.
           if [ -n "$URL_ZIP" ]; then
             rm -f app/build/AetherST-preview.zip

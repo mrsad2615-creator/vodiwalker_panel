@@ -33,6 +33,23 @@ data class ScoutCandidate(
     val isCurrent: Boolean = false,
 )
 
+/**
+ * What the flagship/strong-mode measurement found for the live session, shown on the dashboard as
+ * "exit country — ping — speed": the numbers are measured through the tunnel the user actually has.
+ */
+data class FastestResult(
+    /** "edge" = the chosen protocol's Cloudflare edge (direct link), "psiphon" = the Psiphon chain's exit. */
+    val source: String,
+    /** Exit country code (ISO-3166, e.g. "DE"), empty when the lookup failed. */
+    val countryCode: String,
+    /** Exit IP, empty when unknown. */
+    val ip: String = "",
+    /** Median HTTP round-trip through the link, ms. */
+    val pingMs: Int,
+    /** Short download through the link, kbit/s (-1 when it failed). */
+    val kbps: Int,
+)
+
 /** Snapshot of the scout, published to the dashboard card. */
 data class ScoutState(
     val phase: ScoutPhase = ScoutPhase.IDLE,

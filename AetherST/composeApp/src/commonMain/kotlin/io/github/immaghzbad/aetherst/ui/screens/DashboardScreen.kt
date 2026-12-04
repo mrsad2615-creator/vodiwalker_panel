@@ -1425,6 +1425,43 @@ fun IosStatusHeroCard(
                 }
                 }
 
+                // Flagship/strong mode measurement: the exit country of the live link and what was measured through it.
+                val fastest by Bridge.fastestResult.collectAsState()
+                val fastestBusy by Bridge.fastestMeasuring.collectAsState()
+                val measured = fastest
+                if (connectionStatus == ConnectionStatus.RUNNING && (measured != null || fastestBusy)) {
+                    Spacer(modifier = Modifier.height((8 * scaleFactor).dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Design.radiusSm))
+                            .background(IosActiveBlue.copy(alpha = 0.10f))
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Bolt,
+                            contentDescription = null,
+                            tint = IosActiveBlue,
+                            modifier = Modifier.size((12 * scaleFactor).dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (measured != null) {
+                                strings.FASTEST_RESULT
+                                    .replace("{country}", measured.countryCode.takeIf { it.isNotEmpty() }?.let { CountryNames.display(it) } ?: strings.FASTEST_COUNTRY_UNKNOWN)
+                                    .replace("{ping}", measured.pingMs.toString())
+                                    .replace("{speed}", formatSpeedValue(measured.kbps * 1000.0 / 8.0))
+                                    .replace("{source}", if (measured.source == "psiphon") strings.FASTEST_SOURCE_PSIPHON else strings.FASTEST_SOURCE_EDGE)
+                            } else strings.FASTEST_MEASURING,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = IosActiveBlue,
+                            fontSize = (9 * scaleFactor).sp
+                        )
+                    }
+                }
+
                 if (!hideConfigChips) {
                     Spacer(modifier = Modifier.height((10 * scaleFactor).dp))
 

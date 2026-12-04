@@ -142,6 +142,12 @@ interface AppStrings {
     /** Dashboard status while the two-layer connect is in progress (layer 1: Psiphon road, layer 2: Cloudflare tunnel). */
     val DUAL_LAYER_PHASE_ROAD: String
     val DUAL_LAYER_PHASE_CORE: String
+    /** Flagship/strong mode measurement line on the dashboard: exit country, ping, speed, which link. */
+    val FASTEST_RESULT: String
+    val FASTEST_MEASURING: String
+    val FASTEST_COUNTRY_UNKNOWN: String
+    val FASTEST_SOURCE_EDGE: String
+    val FASTEST_SOURCE_PSIPHON: String
     val FALLBACK_ACTIVE: String
     val STATUS_SCOUT_SEARCHING: String
     val CONNECTED_IN: String

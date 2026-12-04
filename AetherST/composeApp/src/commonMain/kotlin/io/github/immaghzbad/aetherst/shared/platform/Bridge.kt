@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.shared.platform
 
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
+import io.github.immaghzbad.aetherst.shared.model.FastestResult
 import io.github.immaghzbad.aetherst.shared.model.ScoutState
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +35,10 @@ object Bridge : BridgeContract {
     val dualLayerActive = MutableStateFlow(false)
     /** Progress of a two-layer connect, shown while connecting: 0 none, 1 Psiphon road, 2 Cloudflare tunnel through it. */
     val dualLayerPhase = MutableStateFlow(0)
+    /** Flagship/strong mode measurement of the live link (exit country, ping, speed); null until measured. */
+    val fastestResult = MutableStateFlow<FastestResult?>(null)
+    /** True while that measurement runs (the dashboard says "measuring…" instead of a stale number). */
+    val fastestMeasuring = MutableStateFlow(false)
 
     var pickFile: ((onResult: (String?) -> Unit) -> Unit)? = null
     var saveFile: ((fileName: String, content: String, onResult: (Boolean) -> Unit) -> Unit)? = null

@@ -85,9 +85,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      * the caller's connect coroutine (so cancelling the connect cancels the search) and never
      * spends more than about [PRE_BUDGET_MS].
      */
-    suspend fun searchBeforeConnect(config: AetherConfig, seed: ScoutCandidate? = null): SearchResult {
+    /** [budgetMs] is shorter when the Psiphon chain is on, so the chain still fits in the same minute. */
+    suspend fun searchBeforeConnect(config: AetherConfig, seed: ScoutCandidate? = null, budgetMs: Long = PRE_BUDGET_MS): SearchResult {
         val started = System.currentTimeMillis()
-        val deadline = started + PRE_BUDGET_MS
+        val deadline = started + budgetMs
         val bytes = downloadBytes()
         val base = host.sessionConfig()
         val userPort = host.userPort()

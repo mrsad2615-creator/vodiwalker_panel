@@ -42,6 +42,7 @@ import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
 import io.github.immaghzbad.aetherst.shared.model.AetherScanMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
+import io.github.immaghzbad.aetherst.shared.model.FastestResult
 import io.github.immaghzbad.aetherst.shared.model.OnboardingState
 import io.github.immaghzbad.aetherst.shared.model.OnboardingStep
 import io.github.immaghzbad.aetherst.shared.model.ProtocolAttemptResult
@@ -238,7 +239,7 @@ class LayoutAuditScreenshots {
             sessionTraffic = traffic,
             ipInfo = ip,
             pingState = ping,
-            appVersion = "1.10.2",
+            appVersion = "1.10.3",
             onToggleVpn = {},
             onUpdateProtocol = {},
             bottomContentPadding = 90.dp,
@@ -327,6 +328,26 @@ class LayoutAuditScreenshots {
             ip = IpInfo(ip = "104.28.212.9", country = "آلمان", countryCode = "DE"),
             ping = PingState(ms = 38L),
         )
+    }
+
+    @Test
+    fun audit_dashboard_fa_fastest() {
+        // Flagship measurement line: exit country + ping + speed, measured through the Psiphon chain.
+        Bridge.fastestResult.value = FastestResult(source = "psiphon", countryCode = "NL", ip = "203.0.113.42", pingMs = 180, kbps = 4100)
+        try {
+            frame("audit_dashboard_fa_fastest", rtl = true, fa = true, fontScale = 1f) {
+                Dashboard(
+                    fa = true,
+                    status = ConnectionStatus.RUNNING,
+                    elapsed = 14 * 60L + 9L,
+                    ip = IpInfo(ip = "203.0.113.42", country = "هلند", countryCode = "NL"),
+                    ping = PingState(ms = 180L),
+                    cfg = config(fa = true).copy(dualLayer = true, psiphonEnabled = true),
+                )
+            }
+        } finally {
+            Bridge.fastestResult.value = null
+        }
     }
 
     @Test

@@ -107,6 +107,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_WATCH_TICK_MS: Long = 5_000L
         const val CHAIN_WATCH_GRACE_MS: Long = 15_000L
         const val CHAIN_WATCH_MAX_RESTARTS: Int = 2
+        /** Flagship/strong mode with the Psiphon chain on: the edge search gets at most this long; the rest of the
+         *  minute goes to Psiphon's own fastest-exit pick and to measuring the live link. */
+        const val CHAIN_SCOUT_BUDGET_MS: Long = 25_000L
+        /** Size of the download that measures the live link for the dashboard (about 1 MB). */
+        const val FASTEST_DOWNLOAD_BYTES: Int = 1_000_000
 
         @Volatile
         private var INSTANCE: ConnectionController? = null
@@ -245,6 +250,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             activeAttemptId.set(attemptId)
             startInFlight = true
             startInFlightAttempt = attemptId
+            Bridge.fastestResult.value = null
+            Bridge.fastestMeasuring.value = false
             notifyStatusChanged(appContext, ConnectionStatus.STARTING)
         }
         try {
@@ -349,6 +356,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (effectiveConfig.psiphonOnly) {
                     startPsiphonOnly(effectiveConfig, attemptId)
                     return
+                }
+                // Flagship/strong mode with the Psiphon chain on (WireGuard/GOOL): the minute is shared. The edges of the
+                // user's own protocol are measured first (at most CHAIN_SCOUT_BUDGET_MS), then Psiphon picks its fastest
+                // exit country itself, and the live link is measured for the dashboard (chainUp -> measureFastest).
+                if ((effectiveConfig.protocol == AetherProtocol.WG || effectiveConfig.protocol == AetherProtocol.GOOL) && useScout) {
+                    val (searched, _) = scoutPreSearch(effectiveConfig, attemptId, CHAIN_SCOUT_BUDGET_MS)
+                    effectiveConfig = searched
+                    scoutSessionConfig = effectiveConfig
+                    if (activeAttemptId.get() != attemptId) return
                 }
                 if (effectiveConfig.protocol == AetherProtocol.MASQUE) {
                     val masqueOrder = effectiveConfig.psiphonMasqueOrder.lowercase().trim()
@@ -936,6 +952,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         return
                     }
                     throw IllegalStateException("Core failed direct")
+                }
+                if (ok && activeAttemptId.get() == attemptId) {
+                    measureFastest(attemptId, activeCorePort, "edge", search?.winner?.latencyMs, search?.winner?.kbps)
                 }
                 if (useScout) {
                     val liveScout = scout
@@ -1750,6 +1769,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             startChainWatch(attemptId)
         }
         LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: engine -> Psiphon 127.0.0.1:$port -> core http://127.0.0.1:${cfg.httpPort}")
+        measureFastest(attemptId, port, "psiphon", null, null)
     }
 
     /**
@@ -1762,6 +1782,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         ActiveProxyProvider.psiphonProxyUrl = null
         psiphonChaining = false
         Bridge.dualLayerActive.value = false
+        Bridge.fastestResult.value = null
         if (!cfg.dualLayer) throw IllegalStateException(reason)
         if (activeAttemptId.get() != attemptId) return
         LogRepository.w("[Controller] Psiphon chain not ready ($reason) -> keeping the direct ${cfg.protocol} link")
@@ -1848,6 +1869,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainWatchJob = null
         chainUpstream = null
         Bridge.dualLayerActive.value = false
+        Bridge.fastestResult.value = null
         ActiveProxyProvider.psiphonProxyUrl = null
         runCatching { PsiphonController.stop() }
         val cfg = runCatching { AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig() }.getOrNull()
@@ -1868,6 +1890,74 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainWatchJob?.cancel()
         chainWatchJob = null
         chainUpstream = null
+    }
+
+    /**
+     * Flagship/strong mode, step 1 (also with the Psiphon chain on): before the core comes up, measure the edges of
+     * the user's own protocol and pin the strongest. Returns the config to connect with and the search result
+     * (null when the search is off). No other protocol is ever measured, so the user's choice is never rewritten.
+     */
+    private suspend fun scoutPreSearch(
+        cfg: AetherConfig,
+        attemptId: Long,
+        budgetMs: Long = ConnectionScout.PRE_BUDGET_MS,
+    ): Pair<AetherConfig, ConnectionScout.SearchResult?> {
+        val liveScout = scout ?: return cfg to null
+        if (!scoutSupported(cfg) || !cfg.bestConnectionEnabled) return cfg to null
+        val seed = ConnectionScout.loadSavedBest(appContext)?.let { ConnectionScout.savedAsCandidate(it) }
+        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+        LogRepository.i("[Scout] best-connection mode: searching for the strongest ${cfg.protocol} link before connecting (up to ${budgetMs / 1000}s, ${if (seed != null) "last best link first" else "no remembered link"})")
+        val result = liveScout.searchBeforeConnect(cfg, seed, budgetMs)
+        if (activeAttemptId.get() != attemptId) return cfg to result
+        val winner = result.winner ?: run {
+            LogRepository.i("[Scout] no link answered the search -> normal connect")
+            return cfg to result
+        }
+        val chosen = ConnectionScout.SavedBest(winner.protocol, winner.endpoint, winner.transport, winner.label)
+        scoutStartOverride = chosen
+        val pinned = applySavedBest(cfg, chosen)
+        scoutSessionConfig = pinned
+        LogRepository.i("[Controller] connecting on the strongest measured link: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps})")
+        return pinned to result
+    }
+
+    /**
+     * Flagship/strong mode measurement, shown on the dashboard: median HTTP round-trip and a short download through
+     * the live link, plus its exit country. [knownLatencyMs]/[knownKbps] reuse the search's own measurement when
+     * there was one, so the user is not charged the data twice.
+     */
+    private fun measureFastest(attemptId: Long, port: Int, source: String, knownLatencyMs: Int?, knownKbps: Int?) {
+        scope.launch {
+            Bridge.fastestMeasuring.value = true
+            try {
+                val latency: Int
+                val kbps: Int
+                if (knownLatencyMs != null && knownLatencyMs >= 0 && knownKbps != null && knownKbps >= 0) {
+                    latency = knownLatencyMs
+                    kbps = knownKbps
+                } else {
+                    val r = LinkProbe.measure(port, FASTEST_DOWNLOAD_BYTES, "fastest")
+                    if (activeAttemptId.get() != attemptId) return@launch
+                    if (!r.ok) {
+                        LogRepository.w("[Fastest] no answer through 127.0.0.1:$port ($source) -> nothing to show")
+                        return@launch
+                    }
+                    latency = r.latencyMs
+                    kbps = r.kbps
+                }
+                val exit = IpInfoRepository.fetchExitCountry("127.0.0.1", port, useProxy = true)
+                if (activeAttemptId.get() != attemptId) return@launch
+                val result = FastestResult(source = source, countryCode = exit?.countryCode?.uppercase() ?: "", ip = exit?.ip ?: "", pingMs = latency, kbps = kbps)
+                Bridge.fastestResult.value = result
+                LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exit=${result.ip} ${result.countryCode} latency=${latency}ms kbps=$kbps")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogRepository.w("[Fastest] measurement failed: ${e.localizedMessage}")
+            } finally {
+                Bridge.fastestMeasuring.value = false
+            }
+        }
     }
 
     private suspend fun <T> runNativeBounded(timeoutMs: Long, label: String, block: () -> T): T? {
@@ -1899,6 +1989,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         Bridge.lastResortActive.value = false
         Bridge.dualLayerActive.value = false
         Bridge.dualLayerPhase.value = 0
+        Bridge.fastestResult.value = null
+        Bridge.fastestMeasuring.value = false
         coreSwitching = false
         retiredRunner?.let { r -> runCatching { r.release() } }
         retiredRunner = null

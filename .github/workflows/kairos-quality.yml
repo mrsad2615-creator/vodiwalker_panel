@@ -1,0 +1,56 @@
+name: KAIROS quality checks
+
+on:
+  push:
+    branches:
+      - main
+      - 'arena/**'
+    paths:
+      - 'kairos-app/**'
+      - '.github/workflows/kairos-quality.yml'
+  pull_request:
+    paths:
+      - 'kairos-app/**'
+      - '.github/workflows/kairos-quality.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kairos-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  web-quality:
+    name: Typecheck, lint, tests and production web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: kairos-app
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: kairos-app/package-lock.json
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Run complete test suite
+        run: npm test -- --run
+
+      - name: Build production web app
+        run: npm run build

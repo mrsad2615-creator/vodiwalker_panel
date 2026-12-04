@@ -63,7 +63,20 @@ jobs:
       - name: Assemble debug APK
         env:
           HG_VERSION_CODE: ${{ github.run_number }}
-        run: ./gradlew :app:assembleDebug -PHG_VERSION_CODE=$HG_VERSION_CODE --no-daemon --stacktrace
+        run: |
+          set +e
+          ./gradlew :app:assembleDebug -PHG_VERSION_CODE=$HG_VERSION_CODE --no-daemon --stacktrace > build-assemble.log 2>&1
+          GRADLE_EXIT=$?
+          echo "GRADLE_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
+          exit $GRADLE_EXIT
+
+      - name: Upload assemble log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hgallery-assemble-log
+          path: hgallery/build-assemble.log
+          retention-days: 1
 
       - name: Run Android lint
         run: ./gradlew :app:lintDebug --no-daemon --stacktrace

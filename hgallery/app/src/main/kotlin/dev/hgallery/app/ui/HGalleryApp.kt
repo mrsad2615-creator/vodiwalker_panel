@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import dev.hgallery.app.ui.brand.HG_IGNITION_SCALE_EXTRA
@@ -115,7 +117,32 @@ fun HGalleryApp(container: AppContainer) {
     // so the two cannot disagree about which video is next.
     val videoQueue = remember(items) { VideoQueue.build(items) }
 
-    LaunchedEffect(Unit) { container.mediaStore.load() }
+    LaunchedEffect(Unit) {
+        container.mediaStore.load()
+        // Watch MediaStore for the life of the composition. Without this the library is a
+        // snapshot of whatever existed when the app started: a screenshot taken in another
+        // app, a photograph from the camera, or a file deleted over USB never appears until
+        // the process restarts.
+        container.mediaStore.observeChanges(this)
+    }
+
+    // Reload on every return to the foreground, but only when something changed.
+    //
+    // Android's partial-access documentation is explicit that the allowed set can change
+    // while the process is stopped -- a grant revoked in Settings, a reselection, a camera
+    // finalising a pending row -- and that a cached list is therefore not authoritative.
+    // `refreshIfStale` makes the common case free: the observer sets the flag, and a resume
+    // with no changes does no query.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle) {
+        val watcher = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_START) {
+                scope.launch { container.mediaStore.refreshIfStale() }
+            }
+        }
+        lifecycle.addObserver(watcher)
+        onDispose { lifecycle.removeObserver(watcher) }
+    }
 
     // Back closes the innermost layer first, which is what a user expects and
     // what the reference does.

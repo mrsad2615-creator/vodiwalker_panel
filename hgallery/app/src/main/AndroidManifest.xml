@@ -19,11 +19,24 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
+    <!--
+      Predictive back, opted in explicitly.
+
+      The activity uses androidx.activity's `BackHandler`, which is the documented way to
+      receive Back, but the system only plays the predictive animations for an app that has
+      opted in. From Android 15 the developer option that used to force them is gone; the
+      flag is the only switch. Leaving it unset means the user swipes back over a viewer and
+      sees the system's own animation, which is a different destination from the one the app
+      is about to draw -- the exact mismatch predictive back exists to remove.
+      https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture
+    -->
+
     <!-- No INTERNET permission: the gallery is local-only by design. -->
 
     <application
         android:name=".HGalleryApplication"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"

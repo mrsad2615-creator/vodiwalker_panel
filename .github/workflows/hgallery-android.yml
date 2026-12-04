@@ -371,6 +371,40 @@ jobs:
             || { echo "::error title=version::the APK is not version 0.1.${GITHUB_RUN_NUMBER}"; exit 1; }
           sha256sum "$APK" | tee SHA256SUMS.txt
 
+      # R8 is on for the release build, and the release build is the only one users get.
+      # A minifier that strips something the app needs produces an APK that builds,
+      # verifies, publishes -- and crashes on the first screen. This is the only step that
+      # would notice, so it installs the release APK on an emulator and waits for the
+      # activity to draw.
+      #
+      # It checks for the app reaching the foreground rather than for a screenshot: the
+      # point is "does this binary run", and a picture adds minutes without adding evidence.
+      - name: Smoke test the release build on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            set -uo pipefail
+            APK=$(find hgallery/app/build/outputs/apk/release -name '*.apk' | head -1)
+            adb install -r -g "$APK"
+            adb shell am start -W -n dev.hgallery.app/dev.hgallery.app.MainActivity
+            sleep 8
+            FOCUS=$(adb shell dumpsys window | grep -E "mCurrentFocus" | head -1)
+            echo "focus: $FOCUS"
+            adb logcat -d -t 400 | grep -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError|NoClassDefFoundError" && {
+              echo "::error title=r8::the release build crashed at launch; R8 removed something it needs"
+              exit 1
+            }
+            echo "$FOCUS" | grep -q "dev.hgallery.app" || {
+              echo "::error title=r8::the release build never reached the foreground"
+              adb logcat -d -t 200
+              exit 1
+            }
+            echo "the release build launched and drew its first screen"
+
       - name: Publish the release
         shell: bash
         env:

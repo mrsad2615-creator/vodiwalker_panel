@@ -53,13 +53,45 @@ class MediaRepository(private val context: Context) {
         )
 
         val items = ArrayList<MediaItem>(INITIAL_CAPACITY)
-        resolver.query(
-            collection,
-            projection,
-            selection,
-            args,
-            "${MediaStore.MediaColumns.DATE_TAKEN} DESC, ${MediaStore.MediaColumns._ID} DESC",
-        )
+        // Page through the library.
+        //
+        // A single unbounded `query` is truncated by the platform: the CursorWindow that
+        // backs a cursor holds about 2 MB, and a row here is roughly 300 bytes of strings,
+        // so a library of more than a few thousand items silently loses the remainder --
+        // the oldest photographs, because the sort is newest-first. Nothing indicates the
+        // truncation: the query returns what it has and the grid draws it, so the loss looks
+        // like the files are missing. `ContentResolver.QUERY_ARG_LIMIT` and
+        // `QUERY_ARG_OFFSET` (API 26+, which is this app's minimum) make the paging explicit.
+        var offset = 0
+        while (true) {
+            val pageSize = readPage(collection, projection, selection, args, offset, items)
+            if (pageSize < PAGE_SIZE) break
+            offset += pageSize
+        }
+        items
+    }
+
+    /** Reads one page and appends it. Returns how many rows it added. */
+    private fun readPage(
+        collection: Uri,
+        projection: Array<String>,
+        selection: String,
+        args: Array<String>,
+        offset: Int,
+        items: MutableList<MediaItem>,
+    ): Int {
+        val queryArgs = android.os.Bundle().apply {
+            putString(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION, selection)
+            putStringArray(android.content.ContentResolver.QUERY_ARG_SQL_SELECTION_ARGS, args)
+            putString(
+                android.content.ContentResolver.QUERY_ARG_SQL_SORT_ORDER,
+                "${MediaStore.MediaColumns.DATE_TAKEN} DESC, ${MediaStore.MediaColumns._ID} DESC",
+            )
+            putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, PAGE_SIZE)
+            putInt(android.content.ContentResolver.QUERY_ARG_OFFSET, offset)
+        }
+        var added = 0
+        resolver.query(collection, projection, queryArgs, null)
             ?.use { cursor ->
                 val idCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME)
@@ -101,9 +133,10 @@ class MediaRepository(private val context: Context) {
                         relativePath = if (pathCol >= 0) cursor.getString(pathCol) ?: "" else "",
                         isFavorite = favCol >= 0 && cursor.getInt(favCol) == 1,
                     )
+                    added++
                 }
             }
-        items
+        return added
     }
 
     suspend fun delete(uris: List<Uri>): Int = withContext(Dispatchers.IO) {
@@ -160,5 +193,14 @@ class MediaRepository(private val context: Context) {
 
         /** Typical library size, so the list does not reallocate while filling. */
         const val INITIAL_CAPACITY = 512
+
+        /**
+         * Rows per query.
+         *
+         * Sized against the CursorWindow: a page this large stays well inside the 2 MB
+         * window even with long display names, so a page is never itself truncated. 500 is
+         * also small enough that the first page can be shown while the rest loads.
+         */
+        const val PAGE_SIZE = 500
     }
 }

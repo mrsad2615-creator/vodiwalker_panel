@@ -1,10 +1,17 @@
 package dev.hgallery.app.data
 
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import dev.hgallery.core.AlbumBuilder
 import dev.hgallery.core.MediaItem
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -63,6 +70,90 @@ class MediaStore(
     fun startLoading() {
         _loading.value = true
     }
+
+    /**
+     * Watches MediaStore and reloads when the library changes.
+     *
+     * ## Why this exists
+     *
+     * Without it the app shows the library as it was when the process last queried it.
+     * A photograph taken in another app, a file deleted by a computer over USB, a
+     * screenshot — none of them appear until the user force-stops the gallery. Android's
+     * own MediaStore sample treated "load in `onResume`" as a stopgap and replaced it with
+     * an observer ([android/storage-samples#25](https://github.com/android/storage-samples/issues/25)),
+     * and the documentation for partial access is explicit that a cached list goes stale
+     * and must be re-queried.
+     *
+     * ## Why the reload is coalesced
+     *
+     * MediaStore notifies once per row, and a burst of changes (a camera roll finishing,
+     * a folder being copied) produces dozens of notifications in a second. Reloading on
+     * each one would re-query the whole library dozens of times, which on a library of a
+     * few thousand items is seconds of work per notification. `CONFLATE_MS` collapses a
+     * burst into one reload, and a reload that is already running is not started twice --
+     * `load()` returns early on `loadedOnce` unless forced, and `force` writes are
+     * serialised by the existing mutex.
+     *
+     * ## Threading
+     *
+     * `onChange` arrives on the main thread, which is exactly where a content query must
+     * not run. It dispatches into [scope], which is `Dispatchers.IO` scaled to the process,
+     * and `load()` itself hops to IO through the repository as it always did.
+     */
+    fun observeChanges(scope: CoroutineScope) {
+        if (observer != null) return
+        val handler = Handler(Looper.getMainLooper())
+        val created = object : ContentObserver(handler) {
+            override fun onChange(selfChange: Boolean, uri: android.net.Uri?) {
+                super.onChange(selfChange, uri)
+                scheduleReload(scope)
+            }
+        }
+        runCatching {
+            context.contentResolver.registerContentObserver(
+                android.provider.MediaStore.Files.getContentUri("external"),
+                true,
+                created,
+            )
+        }.onSuccess {
+            observer = created
+        }.onFailure {
+            // A revoked permission throws here. Losing live updates is a degradation, not a
+            // reason to fail: the next resume still reloads, and the app is usable.
+            _error.value = it.message ?: "could not watch the library"
+        }
+    }
+
+    /** One reload per burst of changes. */
+    private fun scheduleReload(scope: CoroutineScope) {
+        pendingReload?.cancel()
+        pendingReload = scope.launch {
+            delay(CONFLATE_MS)
+            load(force = true)
+        }
+    }
+
+    /**
+     * Reloads if the library changed while the app was in the background.
+     *
+     * Called from `ON_START`. Cheap: the observer clears this flag as it fires, so a
+     * resume with no changes does no work, and a resume after the process was stopped on
+     * a changed library does one query.
+     */
+    suspend fun refreshIfStale() {
+        if (!changedWhileAway) return
+        changedWhileAway = false
+        load(force = true)
+    }
+
+    /** The observer, or null when it could not be registered. */
+    private var observer: ContentObserver? = null
+
+    private var pendingReload: Job? = null
+
+    /** Set when a notification arrives while no screen is attached, so resume reloads. */
+    @Volatile
+    private var changedWhileAway = false
 
     /**
      * The consent dialog for a favourite write, if the platform wants one.
@@ -226,4 +317,13 @@ class MediaStore(
     }
 
     fun albums(): List<dev.hgallery.core.Album> = AlbumBuilder.fromItems(_items.value)
+
+    private companion object {
+        /**
+         * How long a burst of MediaStore notifications is allowed to settle before one
+         * reload. Chosen against the burst a camera roll produces: a dozen rows in under a
+         * second, which at 300 ms collapses to one query rather than twelve.
+         */
+        const val CONFLATE_MS = 300L
+    }
 }

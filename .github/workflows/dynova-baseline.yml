@@ -1,0 +1,76 @@
+name: DYNOVA Android Baseline
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/ad705d32-vodiwalker-panel
+    paths:
+      - 'DYNOVA/**'
+      - '.github/workflows/dynova-baseline.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dynova-baseline-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: DYNOVA/dynova
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ensure gradlew is executable
+        run: chmod +x gradlew
+
+      - name: Baseline assembleDebug
+        id: assemble
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
+
+      - name: Unit tests (:testing:testDebugUnitTest)
+        id: unit_tests
+        if: always()
+        run: ./gradlew --no-daemon --stacktrace :testing:testDebugUnitTest
+
+      - name: Android Lint (:app:lintDebug)
+        id: lint
+        if: always()
+        run: ./gradlew --no-daemon --stacktrace :app:lintDebug
+
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dynova-debug-apk-${{ github.sha }}
+          path: DYNOVA/dynova/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dynova-reports-${{ github.sha }}
+          path: |
+            DYNOVA/dynova/**/build/reports/**
+            DYNOVA/dynova/**/build/test-results/**
+            DYNOVA/dynova/**/build/outputs/lint-results*.*
+          if-no-files-found: ignore
+          retention-days: 14

@@ -2,7 +2,6 @@ package com.dynova.overlay
 
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
@@ -60,7 +59,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -72,7 +70,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -89,7 +86,6 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.lerp as lerpColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -110,7 +106,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -124,9 +119,7 @@ import com.dynova.designsystem.DynovaIcons
 import com.dynova.designsystem.DynovaInlineVolumeBar
 import com.dynova.designsystem.activitySurfacePalette
 import com.dynova.designsystem.DynovaIslandSignals
-import com.dynova.designsystem.DynovaPalette
 import com.dynova.designsystem.DynovaLiquidScrubBar
-import com.dynova.designsystem.DynovaMotion
 import com.dynova.designsystem.DynovaMusicAuroraBackdrop
 import com.dynova.designsystem.DynovaMusicVisualizer
 import com.dynova.designsystem.DynovaRadialProgressRing
@@ -145,14 +138,9 @@ import com.dynova.domain.engine.PlaybackPositionCalculator
 import com.dynova.domain.model.usableMediaArtist
 import com.dynova.domain.model.CallStatus
 import com.dynova.domain.model.ActivityAccent
-import com.dynova.domain.model.activityMotionDesign
-import com.dynova.domain.model.activityPanelAlpha
-import com.dynova.domain.model.activitySpring
 import com.dynova.domain.model.visualCategory
 import com.dynova.domain.model.visualSize
 import com.dynova.domain.model.profileFor
-import com.dynova.domain.model.IslandVisualSize
-import com.dynova.domain.model.IslandMotionStyle
 import com.dynova.domain.model.ConnectivityEventKind
 import com.dynova.domain.model.DynovaSettings
 import com.dynova.domain.model.activeMovieDurationMinutes
@@ -163,7 +151,6 @@ import com.dynova.domain.model.IslandDisplayState
 import com.dynova.domain.model.IslandPresentation
 import com.dynova.domain.model.MediaCustomActionKind
 import com.dynova.domain.model.MusicVisualizerStyle
-import com.dynova.domain.model.NotificationEntryStyle
 import com.dynova.domain.model.PlugType
 import com.dynova.domain.model.QuickActionState
 import com.dynova.domain.model.QuickActionType
@@ -191,8 +178,8 @@ private val SignalViolet = DynovaIslandSignals.Violet
 private val SignalRose = DynovaIslandSignals.Rose
 private val SignalCyan = DynovaIslandSignals.Cyan
 
-private const val SLOT_COMPACT = "compact"
-private const val SLOT_EXPANDED = "expanded"
+internal const val SLOT_COMPACT = "compact"
+internal const val SLOT_EXPANDED = "expanded"
 
 /**
  * Hardware-accelerated dynamic rounded-rect shape whose corner radius interpolates smoothly in the
@@ -282,58 +269,15 @@ fun DynovaIslandCapsule(
         if (settings.titanium.enabled) 0.55f else 1f
 
     // Smooth camera-hole presence animation (0f = tucked inside camera hole, 1f = full island)
-    val presenceAnim = remember {
-        Animatable(if (logicalHidden) 0f else 1f)
-    }
-    var hadHiddenPhase by remember { mutableStateOf(logicalHidden) }
-    LaunchedEffect(logicalHidden, isReducedMotion) {
-        if (logicalHidden) {
-            hadHiddenPhase = true
-            if (isReducedMotion) {
-                presenceAnim.snapTo(0f)
-            } else {
-                presenceAnim.animateTo(
-                    targetValue = 0f,
-                    animationSpec = tween(durationMillis = when (visualProfile?.closeMotion) {
-                        IslandMotionStyle.EXPRESSIVE -> 280
-                        IslandMotionStyle.FLUID -> 220
-                        else -> 170
-                    }, easing = FastOutSlowInEasing)
-                )
-            }
-        } else {
-            if (hadHiddenPhase && !isReducedMotion && presenceAnim.value < 0.25f) {
-                presenceAnim.snapTo(0.42f)
-            }
-            hadHiddenPhase = false
-            if (isReducedMotion) {
-                presenceAnim.snapTo(1f)
-            } else if (settings.titanium.enabled) {
-                presenceAnim.animateTo(1f, animationSpec = tween(200, easing = FastOutSlowInEasing))
-            } else {
-                presenceAnim.animateTo(
-                    targetValue = 1f,
-                    animationSpec = spring(
-                        dampingRatio = when (visualProfile?.openMotion) {
-                            IslandMotionStyle.EXPRESSIVE -> 0.60f
-                            IslandMotionStyle.SOFT -> 1f
-                            else -> 0.77f
-                        },
-                        stiffness = when (visualProfile?.openMotion) {
-                            IslandMotionStyle.EXPRESSIVE -> 260f
-                            IslandMotionStyle.SOFT -> 520f
-                            else -> 315f
-                        }
-                    )
-                )
-            }
-        }
-    }
-
-    val isFullyHiddenOut by remember {
-        derivedStateOf { presenceAnim.value <= 0.01f }
-    }
-    if (logicalHidden && isFullyHiddenOut) return
+    val presence = rememberIslandPresence(
+        logicalHidden = logicalHidden,
+        isReducedMotion = isReducedMotion,
+        openMotion = visualProfile?.openMotion,
+        closeMotion = visualProfile?.closeMotion,
+        titaniumEnabled = settings.titanium.enabled
+    )
+    val presenceAnim = presence.anim
+    if (logicalHidden && presence.isFullyHiddenOut.value) return
 
     val artworkVersion by artworkCache.version.collectAsState()
     val replyOpen by coordinator.replyComposerOpen.collectAsState()
@@ -353,39 +297,21 @@ fun DynovaIslandCapsule(
     }
 
     // Unified, velocity-preserving, mid-flight-interruptible 2-axis Morph Controller (0f = compact, 1f = expanded)
-    val morphTarget = if (isExpanded) 1f else 0f
-    val morphAnim = remember { Animatable(morphTarget) }
-    var previousMorphSize by remember { mutableStateOf(activeSize) }
-    // Retain the outgoing panel's identity throughout a collapse or interrupted transition.
-    val hasOutgoingPanel by remember { derivedStateOf { morphAnim.value > 0.01f } }
-    val motionCategory = if (!isExpanded && hasOutgoingPanel)
-        cachedExpandedPres.primaryActivity?.visualCategory() ?: category else category
-    val activityDesign = activityMotionDesign(motionCategory)
-    LaunchedEffect(morphTarget, isReducedMotion, visualProfile?.motionEnabled) {
-        val target = morphTarget
-        val opening = target > morphAnim.value
-        val transitionCategory = if (opening) category else cachedExpandedPres.primaryActivity?.visualCategory() ?: category
-        val transitionProfile = if (opening) visualProfile else transitionCategory?.let { settings.profileFor(it, previousMorphSize) }
-        val selectedMotion = if (opening) transitionProfile?.openMotion else transitionProfile?.closeMotion
-        previousMorphSize = activeSize
-        if (transitionProfile?.motionEnabled == false || isReducedMotion || !android.animation.ValueAnimator.areAnimatorsEnabled()) {
-            // No spatial morph, bounce or scaling when reduced motion is requested.
-            morphAnim.snapTo(target)
-        } else if (settings.titanium.enabled && !settings.titanium.useActivityMotion) {
-            // Explicit Titanium preference: uniform, low-bounce motion.
-            morphAnim.animateTo(targetValue = target, animationSpec = spring(dampingRatio = 1f, stiffness = 620f, visibilityThreshold = 0.002f))
-        } else {
-            val spec = activitySpring(activityMotionDesign(transitionCategory), selectedMotion, opening)
-            morphAnim.animateTo(targetValue = target,
-                animationSpec = spring(dampingRatio = spec.dampingRatio, stiffness = spec.stiffness, visibilityThreshold = 0.002f))
-        }
-    }
+    val morphController = rememberIslandMorphController(
+        isExpanded = isExpanded,
+        activeSize = activeSize,
+        category = category,
+        outgoingCategory = cachedExpandedPres.primaryActivity?.visualCategory(),
+        settings = settings,
+        visualProfileMotionEnabled = visualProfile?.motionEnabled,
+        isReducedMotion = isReducedMotion
+    )
+    val morphAnim = morphController.anim
+    val activityDesign = morphController.activityDesign
 
     // Both slots overlap throughout the fade. Their alpha values add to one.
-    val showCompactSlot by remember { derivedStateOf { morphAnim.value < 0.85f } }
-    val showExpandedSlot by remember { derivedStateOf { morphAnim.value > 0.05f } }
-    val composeCompact = !isCard || showCompactSlot
-    val composeExpanded = isExpanded || showExpandedSlot
+    val composeCompact = !isCard || morphController.showCompactSlot.value
+    val composeExpanded = isExpanded || morphController.showExpandedSlot.value
 
     // Smooth secondary droplet retention during detach & re-merge
     val liveSecondary = activePres.secondaryActivity
@@ -399,27 +325,15 @@ fun DynovaIslandCapsule(
         liveSecondary != null
 
     val compactHeight = settings.compactHeightDp.coerceIn(28, 64).dp
-    val scale = settings.compactWidthScale.coerceIn(0.80f, 1.50f)
     val primary = activePres.primaryActivity
 
     // Smart activity-aware compact width (symmetric around center camera cutout when present)
-    val baseCompactDp = settings.compactWidthDp.coerceIn(132, 360).dp * scale
-    val idleDp = settings.idleWidthDp.coerceIn(72, 260).dp * scale
     val cutoutBoost = if (!isInlinePreview && cutoutCenterGapDp > 24.dp && primary != null) {
         (cutoutCenterGapDp - 24.dp).coerceAtMost(28.dp)
     } else {
         0.dp
     }
-    val targetCompactWidth = when {
-        primary == null -> {
-            if (settings.showClockWhenIdle) (idleDp + 34.dp).coerceAtMost(baseCompactDp) else idleDp
-        }
-        primary is IslandActivity.Notification && primary.otpCode != null ->
-            (baseCompactDp + 16.dp + cutoutBoost).coerceAtMost(maxAvailableWidth)
-        primary is IslandActivity.Music ->
-            (baseCompactDp + cutoutBoost).coerceAtMost(maxAvailableWidth)
-        else -> (baseCompactDp + cutoutBoost).coerceAtMost(maxAvailableWidth)
-    }.coerceAtMost(maxAvailableWidth)
+    val targetCompactWidth = resolveCompactTargetWidth(settings, primary, cutoutBoost, maxAvailableWidth)
 
     // Smooth compact-to-compact width glide (when switching activities in compact mode)
     val animatedCompactWidth by animateDpAsState(
@@ -450,10 +364,7 @@ fun DynovaIslandCapsule(
         MorphCapsuleShape(morphState, compactRadiusPx, expandedRadiusPx)
     }
 
-    // Do not add a second Row child while the wide panel is still collapsing: doing so
-    // changes its constraints and makes the shell jump sideways. Detach only near rest.
-    val splitReady by remember { derivedStateOf { morphAnim.value < 0.05f } }
-    val showSplitDroplet = isSplit && splitReady
+    val showSplitDroplet = isSplit && morphController.splitReady.value
     val dropletGap by animateDpAsState(
         targetValue = if (showSplitDroplet) 8.dp else 0.dp,
         animationSpec = if (isReducedMotion) snap() else motion.metaballDetachSpring(),
@@ -466,55 +377,20 @@ fun DynovaIslandCapsule(
     )
 
     // Tactile gel squish + restrained rubber-band follow on compact pill press
-    var isPressed by remember { mutableStateOf(false) }
-    var dragRubberX by remember { mutableFloatStateOf(0f) }
-    var dragRubberY by remember { mutableFloatStateOf(0f) }
-
-    val pressScaleXState = animateFloatAsState(
-        targetValue = if (isPressed && !isExpanded && !settings.titanium.enabled && !isReducedMotion) 1.032f else 1f,
-        animationSpec = if (isReducedMotion) snap() else motion.pressSpring(),
-        label = "gelScaleX"
-    )
-    val pressScaleYState = animateFloatAsState(
-        targetValue = if (isPressed && !isExpanded && !settings.titanium.enabled && !isReducedMotion) 0.968f else 1f,
-        animationSpec = if (isReducedMotion) snap() else motion.pressSpring(),
-        label = "gelScaleY"
-    )
-    val smoothDragXState = animateFloatAsState(
-        targetValue = if (isReducedMotion) 0f else dragRubberX,
-        animationSpec = if (isReducedMotion) snap() else motion.pressSpring(),
-        label = "rubberDragX"
-    )
-    val smoothDragYState = animateFloatAsState(
-        targetValue = if (isReducedMotion) 0f else dragRubberY,
-        animationSpec = if (isReducedMotion) snap() else motion.pressSpring(),
-        label = "rubberDragY"
+    val tactile = rememberIslandTactilePhysics(
+        isExpanded = isExpanded,
+        titaniumEnabled = settings.titanium.enabled,
+        isReducedMotion = isReducedMotion
     )
 
-    // Dynamic accent color + 3-color Concert Palette (HSV-extracted album triad on Music, semantic glow on live alerts)
+    // Dynamic accent color + 3-color Concert Palette (resolved by pure helpers in IslandShellPalette.kt)
     val accentColor: Color? = remember(primary, settings.adaptiveAlbumAccent, settings.titanium.enabled, settings.titanium.colorfulEffects) {
-        if (settings.titanium.enabled && !settings.titanium.colorfulEffects && primary != null) DynovaPalette.ChromeSilver else when (primary) {
-            is IslandActivity.Music -> {
-                val argb = primary.accentColorArgb
-                if (settings.adaptiveAlbumAccent && argb != null) Color(argb) else SignalViolet
-            }
-            is IslandActivity.Call -> SignalEmerald
-            is IslandActivity.Battery -> if (primary.isLowBattery && !primary.isCharging) SignalCoral else SignalEmerald
-            is IslandActivity.Timer -> SignalAmber
-            is IslandActivity.Connectivity -> when (primary.kind) {
-                ConnectivityEventKind.RINGER_SILENT -> SignalCoral
-                ConnectivityEventKind.RINGER_NORMAL -> SignalEmerald
-                ConnectivityEventKind.FLASHLIGHT_ON -> SignalAmber
-                ConnectivityEventKind.VOLUME_CHANGED -> SignalIce
-                ConnectivityEventKind.DND_ON -> SignalViolet
-                ConnectivityEventKind.DND_OFF -> SignalIce
-                ConnectivityEventKind.BLUETOOTH_CONNECTED,
-                ConnectivityEventKind.HEADPHONES_CONNECTED -> SignalEmerald
-                else -> null
-            }
-            is IslandActivity.Notification -> if (primary.otpCode != null) SignalIce else SignalViolet
-            null -> null
-        }
+        resolveIslandAccentColor(
+            primary = primary,
+            adaptiveAlbumAccent = settings.adaptiveAlbumAccent,
+            titaniumEnabled = settings.titanium.enabled,
+            titaniumColorfulEffects = settings.titanium.colorfulEffects
+        )
     }
 
     val concertPalette: ConcertPalette = remember(
@@ -527,44 +403,14 @@ fun DynovaIslandCapsule(
         (primary as? IslandActivity.Connectivity)?.kind,
         settings.titanium.enabled, settings.titanium.colorfulEffects
     ) {
-        val adaptivePalette = when (primary) {
-            is IslandActivity.Music -> ConcertPalette.fromMusic(
-                primaryArgb = primary.accentColorArgb,
-                secondaryArgb = primary.secondaryAccentArgb,
-                tertiaryArgb = primary.tertiaryAccentArgb,
-                adaptiveEnabled = settings.adaptiveAlbumAccent
-            )
-            is IslandActivity.Notification -> {
-                if (primary.otpCode != null) {
-                    ConcertPalette(SignalIce, SignalCyan, SignalViolet)
-                } else {
-                    ConcertPalette(SignalViolet, SignalIce, SignalRose)
-                }
-            }
-            is IslandActivity.Call -> ConcertPalette(SignalEmerald, SignalCyan, SignalIce)
-            is IslandActivity.Battery -> {
-                if (primary.isLowBattery && !primary.isCharging) {
-                    ConcertPalette(SignalCoral, SignalAmber, SignalRose)
-                } else {
-                    ConcertPalette(SignalEmerald, SignalCyan, SignalAmber)
-                }
-            }
-            is IslandActivity.Timer -> ConcertPalette(SignalAmber, SignalCoral, SignalRose)
-            is IslandActivity.Connectivity -> {
-                val base = accentColor ?: SignalIce
-                ConcertPalette(base, SignalCyan, SignalViolet)
-            }
-            null -> ConcertPalette.DefaultStudio
-        }
-        if (settings.titanium.enabled && !settings.titanium.colorfulEffects) ConcertPalette(DynovaPalette.ChromeSilver, DynovaPalette.ChromeSilver, DynovaPalette.ChromeSilver)
-        else when (visualProfile?.accent ?: ActivityAccent.AUTO) {
-            ActivityAccent.AUTO -> if (primary is IslandActivity.Music && settings.adaptiveAlbumAccent) adaptivePalette
-                else ConcertPalette(adaptivePalette.primary, adaptivePalette.primary, adaptivePalette.primary)
-            ActivityAccent.OCEAN -> ConcertPalette(SignalCyan, SignalCyan, SignalCyan)
-            ActivityAccent.VIOLET -> ConcertPalette(SignalViolet, SignalViolet, SignalViolet)
-            ActivityAccent.SUNSET -> ConcertPalette(SignalCoral, SignalCoral, SignalCoral)
-            ActivityAccent.EMERALD -> ConcertPalette(SignalEmerald, SignalEmerald, SignalEmerald)
-        }
+        resolveIslandConcertPalette(
+            primary = primary,
+            adaptiveAlbumAccent = settings.adaptiveAlbumAccent,
+            titaniumEnabled = settings.titanium.enabled,
+            titaniumColorfulEffects = settings.titanium.colorfulEffects,
+            profileAccent = visualProfile?.accent,
+            accentColor = accentColor
+        )
     }
 
     // Static panel colour is independent from animation/light switches and can be disabled.
@@ -575,57 +421,14 @@ fun DynovaIslandCapsule(
             lowBattery = (primary as? IslandActivity.Battery)?.let { it.isLowBattery && !it.isCharging } == true)
     }
 
-    // Transient optical edge glow on fresh activity arrival (read strictly in DrawScope!)
-    val edgeGlowAnim = remember { Animatable(0f) }
-    var handledGlowToken by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(activePres.edgeGlowTriggerToken, canAnimateAmbient, activityLightEnabled) {
-        val isNew = activePres.edgeGlowTriggerToken != handledGlowToken
-        handledGlowToken = activePres.edgeGlowTriggerToken
-        if (isNew && activePres.edgeGlowTriggerToken > 0L &&
-            activityLightEnabled &&
-            canAnimateAmbient
-        ) {
-            edgeGlowAnim.snapTo(0.82f)
-            edgeGlowAnim.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = 760, easing = DynovaMotion.EmphasizedDecelerate)
-            )
-        } else edgeGlowAnim.snapTo(0f)
-    }
-
-    // Choreographed Arrival Bloom + Dual-Comet Perimeter Sweep (read strictly in GPU layer & DrawScope!)
-    val arrivalCometAnim = remember { Animatable(0f) }
-    var handledArrivalToken by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(activePres.arrivalToken, canAnimateAmbient) {
-        val isNew = activePres.arrivalToken != handledArrivalToken
-        handledArrivalToken = activePres.arrivalToken
-        if (isNew && activePres.arrivalToken > 0L && canAnimateAmbient) {
-            arrivalCometAnim.snapTo(0.01f)
-            arrivalCometAnim.animateTo(
-                targetValue = 1f,
-                animationSpec = tween(
-                    durationMillis = when (settings.notificationEntryStyle) {
-                        NotificationEntryStyle.LIQUID_BLOOM -> 660
-                        NotificationEntryStyle.ELASTIC_POP -> 540
-                        NotificationEntryStyle.SILK_GLIDE -> 360
-                    },
-                    easing = DynovaMotion.EmphasizedDecelerate
-                )
-            )
-            arrivalCometAnim.snapTo(0f)
-        } else arrivalCometAnim.snapTo(0f)
-    }
-
-    val entryAmpX = when (settings.notificationEntryStyle) {
-        NotificationEntryStyle.ELASTIC_POP -> 0.065f
-        NotificationEntryStyle.LIQUID_BLOOM -> 0.045f
-        NotificationEntryStyle.SILK_GLIDE -> 0f
-    }
-    val entryAmpY = when (settings.notificationEntryStyle) {
-        NotificationEntryStyle.ELASTIC_POP -> 0.034f
-        NotificationEntryStyle.LIQUID_BLOOM -> 0.026f
-        NotificationEntryStyle.SILK_GLIDE -> 0f
-    }
+    // Transient edge glow + arrival bloom/comet sweep (read strictly in DrawScope / GPU layer!)
+    val arrivalEffects = rememberIslandArrivalEffects(
+        activePres = activePres,
+        canAnimateAmbient = canAnimateAmbient,
+        activityLightEnabled = activityLightEnabled,
+        entryStyle = settings.notificationEntryStyle,
+        lightSweepEnabled = settings.notificationLightSweepEnabled
+    )
 
     // Is live concert music edge light-show active right now?
     val isMusicLightShowActive = !logicalHidden &&
@@ -634,14 +437,6 @@ fun DynovaIslandCapsule(
         screenInteractive &&
         activityLightMode != EdgeLightShowMode.OFF
 
-    val isArrivalSweepActive by remember {
-        derivedStateOf { arrivalCometAnim.value in 0.005f..0.995f }
-    }
-    val enableArrivalSweep = activityLightEnabled &&
-        settings.notificationLightSweepEnabled &&
-        settings.notificationEntryStyle != NotificationEntryStyle.SILK_GLIDE &&
-        isArrivalSweepActive
-
     // Unified gesture modifier (compact: tap/long-press/swipe/pull-down; expanded: empty-space tap & swipe-up collapse)
     val capsuleInputModifier = buildIslandGestureModifier(
         isExpanded = isCard,
@@ -649,17 +444,8 @@ fun DynovaIslandCapsule(
         isInlinePreview = isInlinePreview,
         settings = settings,
         coordinator = coordinator,
-        onPressedChange = {
-            isPressed = it
-            if (!it) {
-                dragRubberX = 0f
-                dragRubberY = 0f
-            }
-        },
-        onRubberBandDrag = { rx, ry ->
-            dragRubberX = rx
-            dragRubberY = ry
-        },
+        onPressedChange = tactile.onPressedChange,
+        onRubberBandDrag = tactile.onRubberBandDrag,
         onDragWindowStart = onDragWindowStart,
         onDragWindowEnd = onDragWindowEnd
     )
@@ -672,37 +458,38 @@ fun DynovaIslandCapsule(
         dropletVisible
 
     // Pre-resolved capsule glass fill & specular border colors (0 allocations per frame!)
-    val compactCoreFill = when {
-        colors.isLight -> colors.surfaceElevated.copy(alpha = 0.985f)
-        settings.pureOledBlackCapsule -> Color.Black
-        else -> colors.surfaceBase.copy(alpha = 0.992f)
-    }
-    val expandedCoreFill = when {
-        colors.isLight -> colors.surfaceElevated.copy(alpha = 0.99f)
-        settings.pureOledBlackCapsule -> Color.Black
-        else -> colors.surfaceElevated.copy(alpha = 0.992f)
-    }
-    val topSheenColor = if (colors.isLight) {
-        Color.White.copy(alpha = 0.55f)
-    } else {
-        colors.textHeadline.copy(alpha = 0.055f)
-    }
-    val cachedSheenBrush = remember(topSheenColor, density.density) {
-        Brush.verticalGradient(
-            colors = listOf(topSheenColor, Color.Transparent),
-            startY = 0f,
-            endY = with(density) { 88.dp.toPx() }
+    val capsuleSurfaceColors = rememberCapsuleSurfaceColors(settings.pureOledBlackCapsule)
+    val shellSurfaceStyle = IslandMorphSurfaceStyle(
+        morphState = morphState,
+        edgeGlowState = arrivalEffects.edgeGlow.asState(),
+        compactRadiusPx = compactRadiusPx,
+        expandedRadiusPx = expandedRadiusPx,
+        surfaceColors = capsuleSurfaceColors,
+        colors = colors,
+        isNotificationPrimary = primary is IslandActivity.Notification,
+        glassOpacity = settings.glassOpacity,
+        activityColorsEnabled = settings.activityColorsEnabled,
+        surfacePalette = surfacePalette,
+        metallicRim = settings.titanium.enabled || settings.legacyAdditions.metallicRim,
+        rimIntensity = (if (settings.titanium.enabled) settings.titanium.edgeIntensity else settings.legacyAdditions.rimIntensity).coerceIn(0f, 1f),
+        accentColor = accentColor
+    )
+    val expandedMeasureMaxHeightPx = with(density) { 420.dp.roundToPx() }
+    val hasExpandedHeightCallback = onExpandedHeightMeasured != null
+    val morphMeasurePolicy = remember(
+        compactWidthPx, compactHeightPx, expandedWidthPx,
+        expandedMeasureMaxHeightPx, hasExpandedHeightCallback, activityDesign
+    ) {
+        IslandMorphMeasurePolicy(
+            morphState = morphState,
+            compactWidthPx = compactWidthPx,
+            compactHeightPx = compactHeightPx,
+            expandedWidthPx = expandedWidthPx,
+            cachedExpandedHeightPx = cachedExpandedHeightPx,
+            hasExpandedHeightCallback = hasExpandedHeightCallback,
+            expandedMeasureMaxHeightPx = expandedMeasureMaxHeightPx,
+            activityDesign = activityDesign
         )
-    }
-    val compactRimColor = if (colors.isLight) {
-        colors.borderStrong.copy(alpha = 0.24f)
-    } else {
-        colors.borderStrong.copy(alpha = 0.14f)
-    }
-    val expandedRimColor = if (colors.isLight) {
-        colors.borderStrong.copy(alpha = 0.30f)
-    } else {
-        colors.borderStrong.copy(alpha = 0.24f)
     }
 
     // Root container — all physics read strictly inside graphicsLayer (ZERO composition invalidations!)
@@ -710,14 +497,14 @@ fun DynovaIslandCapsule(
         modifier = modifier.graphicsLayer {
             val presence = presenceAnim.value.coerceIn(0f, 1.08f)
             val m = morphState.value.coerceIn(0f, 1f)
-            val arrival = arrivalCometAnim.value
+            val arrival = arrivalEffects.arrivalComet.value
             val wave = if (arrival in 0.01f..0.99f) {
                 sin(arrival * PI.toFloat()) * (1f - 0.55f * m)
             } else {
                 0f
             }
-            val dx = smoothDragXState.value
-            val dy = smoothDragYState.value
+            val dx = tactile.smoothDragX.value
+            val dy = tactile.smoothDragY.value
             val rubberX = (abs(dx) / 300f).coerceIn(0f, 0.036f)
             val rubberY = (dy.coerceAtLeast(0f) / 220f).coerceIn(0f, 0.055f)
             val presenceScaleX = 0.48f + 0.52f * presence
@@ -725,8 +512,8 @@ fun DynovaIslandCapsule(
 
             transformOrigin = TransformOrigin(0.5f, 0f)
             alpha = (presence / 0.72f).coerceIn(0f, 1f)
-            scaleX = (pressScaleXState.value + wave * entryAmpX + rubberX) * presenceScaleX
-            scaleY = (pressScaleYState.value + wave * entryAmpY + rubberY) * presenceScaleY
+            scaleX = (tactile.pressScaleX.value + wave * arrivalEffects.entryAmpX + rubberX) * presenceScaleX
+            scaleY = (tactile.pressScaleY.value + wave * arrivalEffects.entryAmpY + rubberY) * presenceScaleY
             translationX = dx
             translationY = dy
         },
@@ -734,34 +521,12 @@ fun DynovaIslandCapsule(
     ) {
         // Layer A: Android 13+ AGSL Metaball Liquid-Mercury Bridge during Multi-Island split/merge
         if (showMetaballGoo) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Row(
-                    modifier = Modifier.dynovaMetaballBackdrop(
-                        enabled = true,
-                        blurRadiusDp = 7.dp,
-                        fillColor = Color.Black
-                    ),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Spacer(modifier = Modifier.width(dropletGap + dropletSize))
-                    Box(
-                        modifier = Modifier
-                            .width(animatedCompactWidth)
-                            .height(compactHeight)
-                            .clip(CircleShape)
-                            .background(Color.Black)
-                    )
-                    if (dropletGap > 0.dp) {
-                        Spacer(modifier = Modifier.width(dropletGap))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(dropletSize)
-                            .clip(CircleShape)
-                            .background(Color.Black)
-                    )
-                }
-            }
+            MetaballSplitBackdrop(
+                animatedCompactWidth = animatedCompactWidth,
+                compactHeight = compactHeight,
+                dropletGap = dropletGap,
+                dropletSize = dropletSize
+            )
         }
 
         // The primary shell is centered independently of the secondary droplet. A Row
@@ -770,12 +535,6 @@ fun DynovaIslandCapsule(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.TopCenter
         ) {
-            val auroraActivity = if (isExpanded) primary else cachedExpandedPres.primaryActivity
-            // Music obeys its own aurora switch. Other live activities use the existing
-            // edge-glow switch and a softer activity-coloured ambient wash.
-            val showExpandedAurora = composeExpanded && !colors.isLight && auroraActivity != null &&
-                if (auroraActivity is IslandActivity.Music) settings.musicAuroraBackdrop && activityLightEnabled else activityLightEnabled
-
             Layout(
                 modifier = Modifier
                     .testTag("dynova_morph_shell")
@@ -788,98 +547,7 @@ fun DynovaIslandCapsule(
                         clip = true
                         shape = morphShape
                     }
-                    .drawWithContent {
-                        val m = morphState.value.coerceIn(0f, 1f)
-                        val maxR = minOf(size.width, size.height) * 0.5f
-                        val r = (compactRadiusPx + (expandedRadiusPx - compactRadiusPx) * m)
-                            .coerceIn(0f, maxR)
-                        val cr = CornerRadius(r, r)
-
-                        // 1. 100% solid anti-bleed optical shield core (#000000 in OLED dark mode)
-                        val normalFill = if (compactCoreFill == expandedCoreFill) {
-                            compactCoreFill
-                        } else {
-                            lerpColor(compactCoreFill, expandedCoreFill, m)
-                        }
-                        // Subtle smoked glass for notification cards; the small 6.0.5 pill
-                        // stays unchanged. This does not claim to blur other apps' windows.
-                        val fill = if (primary is IslandActivity.Notification && !colors.isLight) {
-                            lerpColor(normalFill, DynovaPalette.DeepCharcoal.copy(alpha = settings.glassOpacity.coerceIn(0.85f, 0.99f)),
-                                (m * 2f).coerceIn(0f, 1f))
-                        } else normalFill
-                        // The glass tint sits over a solid shield, not over another app or
-                        // status-bar pixels. Transitions can fade, but a settled card is opaque.
-                        drawRoundRect(color = if (colors.isLight) DynovaPalette.CapsuleLight else Color.Black,
-                            cornerRadius = cr)
-                        drawRoundRect(color = fill, cornerRadius = cr)
-                        if (colors.mode == com.dynova.domain.model.DynovaThemeMode.NOIR_GLASS && m > 0.01f) {
-                            drawRoundRect(
-                                brush = Brush.verticalGradient(listOf(Color.Transparent,
-                                    DynovaPalette.DeepCharcoal.copy(alpha = 0.24f * m))),
-                                cornerRadius = cr
-                            )
-                        }
-
-                        // A static, activity-specific colour field; the compact camera centre remains black.
-                        if (settings.activityColorsEnabled && surfacePalette != null && m > 0.01f) {
-                            val amount = if (colors.isLight) .13f else .38f
-                            drawRoundRect(
-                                brush = Brush.linearGradient(listOf(
-                                    surfacePalette.primary.copy(alpha = amount * m),
-                                    surfacePalette.secondary.copy(alpha = amount * .52f * m),
-                                    Color.Transparent)), cornerRadius = cr)
-                        }
-
-                        // 2. Zero-alloc top spatial glass sheen that blooms only when expanded (keeps compact pure 0-nit!)
-                        if (m > 0.04f) {
-                            val sheenH = (size.height * 0.44f).coerceAtLeast(1f)
-                            drawRect(
-                                brush = cachedSheenBrush,
-                                size = Size(size.width, sheenH),
-                                alpha = m
-                            )
-                        }
-
-                        // 3. Clipped slot contents (compact / summary / expanded).
-                        drawContent()
-                        // 4. Crisp 360° Fresnel hairline border + transient arrival accent glow
-                        val metallicRim = settings.titanium.enabled || settings.legacyAdditions.metallicRim
-                        val strokePx = (if (metallicRim) 1.15.dp else 0.75.dp + 0.20.dp * m).toPx()
-                        val half = strokePx * 0.5f
-                        if (size.width > strokePx && size.height > strokePx) {
-                            val insetSize = Size(size.width - strokePx, size.height - strokePx)
-                            val insetCr = CornerRadius((r - half).coerceAtLeast(0f))
-                            drawRoundRect(
-                                color = if (metallicRim)
-                                    DynovaPalette.ChromeSilver.copy(alpha = 0.16f + (if (settings.titanium.enabled) settings.titanium.edgeIntensity else settings.legacyAdditions.rimIntensity).coerceIn(0f, 1f) * 0.46f)
-                                else lerpColor(compactRimColor, expandedRimColor, m),
-                                topLeft = Offset(half, half),
-                                size = insetSize,
-                                cornerRadius = insetCr,
-                                style = Stroke(width = strokePx)
-                            )
-                            if (settings.activityColorsEnabled && surfacePalette != null && m > .01f) {
-                                drawRoundRect(color = surfacePalette.primary.copy(alpha = (if (colors.isLight) .34f else .58f) * m),
-                                    topLeft = Offset(half, half), size = insetSize, cornerRadius = insetCr,
-                                    style = Stroke(width = strokePx))
-                            }
-                            val glow = edgeGlowAnim.value.coerceIn(0f, 1f)
-                            if (glow > 0.01f && accentColor != null) {
-                                val glowStroke = 1.65.dp.toPx()
-                                val gHalf = glowStroke * 0.5f
-                                drawRoundRect(
-                                    color = accentColor.copy(alpha = 0.58f * glow),
-                                    topLeft = Offset(gHalf, gHalf),
-                                    size = Size(
-                                        (size.width - glowStroke).coerceAtLeast(1f),
-                                        (size.height - glowStroke).coerceAtLeast(1f)
-                                    ),
-                                    cornerRadius = CornerRadius((r - gHalf).coerceAtLeast(0f)),
-                                    style = Stroke(width = glowStroke)
-                                )
-                            }
-                        }
-                    }
+                    .islandMorphSurface(shellSurfaceStyle)
                     .dynovaEdgeLightShow(
                         cornerRadius = DynovaRadius.CapsuleExpanded,
                         mode = if (isMusicLightShowActive) activityLightMode else EdgeLightShowMode.OFF,
@@ -887,7 +555,7 @@ fun DynovaIslandCapsule(
                         isMusicDancing = isMusicLightShowActive,
                         intensity = activityLightIntensity,
                         isCompactPill = !isExpanded,
-                        arrivalSweepState = if (enableArrivalSweep) arrivalCometAnim.asState() else null,
+                        arrivalSweepState = if (arrivalEffects.enableArrivalSweep) arrivalEffects.arrivalComet.asState() else null,
                         dynamicCornerRadiusPx = {
                             val m = morphState.value.coerceIn(0f, 1f)
                             compactRadiusPx + (expandedRadiusPx - compactRadiusPx) * m
@@ -923,239 +591,32 @@ fun DynovaIslandCapsule(
                     }
 
                     if (composeExpanded) {
-                        val expSnap = if (isExpanded) activePres else cachedExpandedPres
-                        val expAct = expSnap.primaryActivity
-                        var movieChooserOpen by remember(expAct?.activityKey) { mutableStateOf(false) }
-                        DisposableEffect(movieChooserOpen) {
-                            if (movieChooserOpen) coordinator.onUserControlDragChanged(true)
-                            onDispose { if (movieChooserOpen) coordinator.onUserControlDragChanged(false) }
-                        }
-                        LaunchedEffect(isExpanded) { if (!isExpanded) movieChooserOpen = false }
-                        val topPad = if (isInlinePreview) 14.dp else (14.dp + cutoutTopClearanceDp)
-
-                        Box(
-                            modifier = Modifier
-                                .layoutId(SLOT_EXPANDED)
-                                .testTag("activity_panel_${expAct?.visualCategory()?.name ?: "QUICK_ACTIONS"}")
-                                .fillMaxWidth()
-                                .onSizeChanged { onExpandedHeightMeasured?.invoke(it.height) }
-                        ) {
-                            if (showExpandedAurora && expAct != null) {
-                                DynovaMusicAuroraBackdrop(
-                                    palette = concertPalette,
-                                    isPlaying = (expAct !is IslandActivity.Music || expAct.isPlaying) && screenInteractive && isExpanded,
-                                    animateContinuously = canAnimateAmbient && isExpanded,
-                                    intensity = activityLightIntensity * if (colors.mode == com.dynova.domain.model.DynovaThemeMode.NOIR_GLASS) 0.22f
-                                        else if (expAct is IslandActivity.Music) 1f else 0.55f,
-                                    agslEnabled = settings.agslLiquidShaderEnabled,
-                                    modifier = Modifier.matchParentSize()
-                                )
-                            }
-
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(if (settings.titanium.enabled || movieChooserOpen || settings.legacyAdditions.fullNotificationBody && expAct is IslandActivity.Notification) Modifier.heightIn(max = 396.dp).verticalScroll(rememberScrollState()) else Modifier)
-                                    .padding(
-                                        start = 16.dp,
-                                        end = 16.dp,
-                                        top = topPad,
-                                        bottom = 14.dp
-                                    )
-                            ) {
-                                if (movieChooserOpen) {
-                                    MovieModeChooser(settings.activeMovieDurationMinutes(), isFa,
-                                        onCancel = { movieChooserOpen = false },
-                                        onConfirm = { minutes -> movieChooserOpen = false; coordinator.startMovieModeWithDuration(minutes) })
-                                } else {
-                                val showMovieButton = (settings.titanium.enabled || settings.legacyAdditions.movieButtonInPanel) && !replyOpen
-                                val showSampleBadge = expSnap.isTestModeActive && !(expSnap.showQuickActions || expAct == null)
-                                if (showMovieButton || showSampleBadge) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = if (showMovieButton) Arrangement.SpaceBetween else Arrangement.Start,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        if (showSampleBadge) {
-                                            SampleScenarioBadge(isFa = isFa)
-                                        }
-                                        if (showMovieButton) {
-                                            IslandPillButton(label = if (isFa) "حالت فیلم" else "Movie mode",
-                                                icon = DynovaIcons.EyeOff, accent = null, filled = false,
-                                                onClick = { coordinator.notifyUserInteraction(); movieChooserOpen = true })
-                                        }
-                                    }
-                                    Spacer(Modifier.height(8.dp))
-                                }
-                                when {
-                                    expSnap.showQuickActions || expAct == null -> {
-                                        ExpandedQuickActionsContent(
-                                            settings = settings,
-                                            quickActionState = quickActionState,
-                                            coordinator = coordinator,
-                                            recentOtpCode = expSnap.lastOtpCode,
-                                            recentOtpKey = expSnap.lastOtpKey,
-                                            copiedOtp = copiedOtp,
-                                            isFa = isFa,
-                                            onOpenDynovaSettings = onOpenDynovaSettings
-                                        )
-                                    }
-                                    expAct is IslandActivity.Call -> {
-                                        ExpandedCallContent(
-                                            call = expAct,
-                                            coordinator = coordinator,
-                                            artworkCache = artworkCache,
-                                            artworkVersion = artworkVersion,
-                                            screenInteractive = screenInteractive,
-                                            isFa = isFa
-                                        )
-                                    }
-                                    expAct is IslandActivity.Music && (settings.titanium.enabled || settings.legacyAdditions.compactMusicPanel) -> {
-                                        TitaniumMusicContent(expAct, settings, coordinator, artworkCache, artworkVersion,
-                                            concertPalette, screenInteractive && isExpanded, isFa)
-                                    }
-                                    expAct is IslandActivity.Music -> {
-                                        ExpandedMusicContent(
-                                            music = expAct,
-                                            displayState = expSnap.displayState,
-                                            settings = settings,
-                                            coordinator = coordinator,
-                                            artworkCache = artworkCache,
-                                            artworkVersion = artworkVersion,
-                                            palette = concertPalette,
-                                            screenInteractive = screenInteractive && isExpanded,
-                                            isFa = isFa
-                                        )
-                                    }
-                                    expAct is IslandActivity.Notification -> {
-                                        ExpandedNotificationContent(
-                                            notif = expAct,
-                                            settings = settings,
-                                            coordinator = coordinator,
-                                            artworkCache = artworkCache,
-                                            artworkVersion = artworkVersion,
-                                            replyOpen = replyOpen && isExpanded,
-                                            copiedOtp = copiedOtp,
-                                            notifIndex = expSnap.activeNotificationIndex,
-                                            notifCount = expSnap.totalNotificationCount,
-                                            isFa = isFa
-                                        )
-                                    }
-                                    expAct is IslandActivity.Timer -> {
-                                        ExpandedTimerContent(
-                                            timer = expAct,
-                                            coordinator = coordinator,
-                                            screenInteractive = screenInteractive && isExpanded,
-                                            isFa = isFa
-                                        )
-                                    }
-                                    expAct is IslandActivity.Battery -> {
-                                        ExpandedBatteryContent(
-                                            battery = expAct,
-                                            isFa = isFa
-                                        )
-                                    }
-                                    expAct is IslandActivity.Connectivity -> {
-                                        ExpandedConnectivityContent(
-                                            conn = expAct,
-                                            coordinator = coordinator,
-                                            isFa = isFa
-                                        )
-                                    }
-                                }
-
-                                // Multi-activity quick-switch strip when 2+ live events exist
-                                if (expSnap.allActiveActivities.size >= 2 && !replyOpen) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    MultiActivitySwitcherFooter(
-                                        activities = expSnap.allActiveActivities,
-                                        activeKey = expAct?.activityKey,
-                                        onSwitch = {
-                                            coordinator.executeGesture(GestureAction.SWITCH_ACTIVITY)
-                                        },
-                                        isFa = isFa
-                                    )
-                                }
-                                } // movie chooser / activity content
-                            }
-                        }
+                        ExpandedPanelSlot(
+                            activePres = activePres,
+                            cachedExpandedPres = cachedExpandedPres,
+                            isExpanded = isExpanded,
+                            settings = settings,
+                            coordinator = coordinator,
+                            artworkCache = artworkCache,
+                            artworkVersion = artworkVersion,
+                            quickActionState = quickActionState,
+                            replyOpen = replyOpen,
+                            copiedOtp = copiedOtp,
+                            concertPalette = concertPalette,
+                            activityLightIntensity = activityLightIntensity,
+                            activityLightEnabled = activityLightEnabled,
+                            canAnimateAmbient = canAnimateAmbient,
+                            screenInteractive = screenInteractive,
+                            isInlinePreview = isInlinePreview,
+                            cutoutTopClearanceDp = cutoutTopClearanceDp,
+                            isFa = isFa,
+                            onOpenDynovaSettings = onOpenDynovaSettings,
+                            onExpandedHeightMeasured = onExpandedHeightMeasured
+                        )
                     }
-                }
-            ) { measurables, constraints ->
-                val rawM = morphState.value
-                val clampedM = rawM.coerceIn(0f, 1f)
-                val maxW = constraints.maxWidth.coerceAtLeast(1)
-                val maxH = constraints.maxHeight.coerceAtLeast(1)
-
-                val cmpW = compactWidthPx.coerceIn(1, maxW)
-                val cmpH = compactHeightPx.coerceIn(1, maxH)
-                val expW = expandedWidthPx.coerceIn(cmpW, maxW)
-
-                // Measure Compact at constant (cmpW x cmpH) and Expanded at constant full expW!
-                // Compose's layout cache reuses child measurements across frames -> ZERO text reflow!
-                val cmpMeasurable = measurables.firstOrNull { it.layoutId == SLOT_COMPACT }
-                val expMeasurable = measurables.firstOrNull { it.layoutId == SLOT_EXPANDED }
-                val cmpPlaceable = cmpMeasurable?.measure(Constraints.fixed(cmpW, cmpH))
-                val expPlaceable = expMeasurable?.measure(
-                    Constraints(
-                        minWidth = expW,
-                        maxWidth = expW,
-                        minHeight = 0,
-                        // The window may already be shortened to the previous panel's height.
-                        // Measure against a generous bound so a newly taller panel can request growth.
-                        maxHeight = if (onExpandedHeightMeasured != null)
-                            maxOf(maxH, with(density) { 420.dp.roundToPx() }) else maxH
-                    )
-                )
-
-                if (expPlaceable != null && expPlaceable.height > cmpH) {
-                    cachedExpandedHeightPx.intValue = expPlaceable.height
-                }
-                // The panel follows its own measured content. A universal 208dp floor
-                // left large blank black areas under short call and battery panels.
-                val expH = (expPlaceable?.height?.takeIf { it > cmpH } ?: cachedExpandedHeightPx.intValue)
-                    .coerceIn(cmpH, maxH)
-
-                // Slight organic elastic allowance (up to 3% on spring settle) clamped safely to bounds
-                val shellW = (cmpW + (expW - cmpW) * clampedM).roundToInt().coerceIn(1, maxW)
-                val shellH = (cmpH + (expH - cmpH) * clampedM).roundToInt().coerceIn(1, maxH)
-
-                layout(shellW, shellH) {
-                    // Crossfade the live summary into its activity panel without an empty intermediate card.
-                    if (cmpPlaceable != null) {
-                        val cmpAlpha = 1f - activityPanelAlpha(activityDesign, clampedM)
-                        if (cmpAlpha > 0.004f) {
-                            val cmpScale = 1f
-                            cmpPlaceable.placeWithLayer(
-                                x = (shellW - cmpW) / 2,
-                                y = 0
-                            ) {
-                                alpha = cmpAlpha
-                                transformOrigin = TransformOrigin(0.5f, 0.5f)
-                                scaleX = cmpScale
-                                scaleY = cmpScale
-                            }
-                        }
-                    }
-
-                    // Expanded blooms out from top-center camera anchor at constant full width!
-                    if (expPlaceable != null) {
-                        val expAlpha = activityPanelAlpha(activityDesign, clampedM)
-                        if (expAlpha > 0.004f) {
-                            val expScale = activityDesign.contentInitialScale + (1f - activityDesign.contentInitialScale) * clampedM
-                            expPlaceable.placeWithLayer(
-                                x = (shellW - expW) / 2,
-                                y = 0
-                            ) {
-                                alpha = expAlpha
-                                transformOrigin = TransformOrigin(0.5f, 0f)
-                                scaleX = expScale
-                                scaleY = expScale
-                            }
-                        }
-                    }
-                }
-            }
+                },
+                measurePolicy = morphMeasurePolicy
+            )
 
             // Detached Secondary Liquid Droplet (smoothly pops out AND merges back!)
             val dropAct = liveSecondary ?: cachedSecondary
@@ -1198,6 +659,279 @@ fun DynovaIslandCapsule(
     }
 }
 
+@Composable
+private fun ExpandedPanelSlot(
+    activePres: IslandPresentation,
+    cachedExpandedPres: IslandPresentation,
+    isExpanded: Boolean,
+    settings: DynovaSettings,
+    coordinator: IslandCoordinator,
+    artworkCache: ArtworkMemoryCache,
+    artworkVersion: Long,
+    quickActionState: QuickActionState,
+    replyOpen: Boolean,
+    copiedOtp: String?,
+    concertPalette: ConcertPalette,
+    activityLightIntensity: Float,
+    activityLightEnabled: Boolean,
+    canAnimateAmbient: Boolean,
+    screenInteractive: Boolean,
+    isInlinePreview: Boolean,
+    cutoutTopClearanceDp: Dp,
+    isFa: Boolean,
+    onOpenDynovaSettings: (() -> Unit)?,
+    onExpandedHeightMeasured: ((Int) -> Unit)?
+) {
+    val colors = DynovaTheme.colors
+    val auroraActivity = if (isExpanded) activePres.primaryActivity else cachedExpandedPres.primaryActivity
+    // Music obeys its own aurora switch. Other live activities use the existing
+    // edge-glow switch and a softer activity-coloured ambient wash.
+    val showExpandedAurora = !colors.isLight && auroraActivity != null &&
+        if (auroraActivity is IslandActivity.Music) settings.musicAuroraBackdrop && activityLightEnabled else activityLightEnabled
+    val expSnap = if (isExpanded) activePres else cachedExpandedPres
+    val expAct = expSnap.primaryActivity
+    val showMovieButton = (settings.titanium.enabled || settings.legacyAdditions.movieButtonInPanel) && !replyOpen
+    val showSampleBadge = expSnap.isTestModeActive && !(expSnap.showQuickActions || expAct == null)
+    var movieChooserOpen by remember(expAct?.activityKey) { mutableStateOf(false) }
+    DisposableEffect(movieChooserOpen) {
+        if (movieChooserOpen) coordinator.onUserControlDragChanged(true)
+        onDispose { if (movieChooserOpen) coordinator.onUserControlDragChanged(false) }
+    }
+    LaunchedEffect(isExpanded) { if (!isExpanded) movieChooserOpen = false }
+    val topPad = if (isInlinePreview) 14.dp else (14.dp + cutoutTopClearanceDp)
+
+    Box(
+        modifier = Modifier
+            .layoutId(SLOT_EXPANDED)
+            .testTag("activity_panel_${expAct?.visualCategory()?.name ?: "QUICK_ACTIONS"}")
+            .fillMaxWidth()
+            .onSizeChanged { onExpandedHeightMeasured?.invoke(it.height) }
+    ) {
+        if (showExpandedAurora && expAct != null) {
+            DynovaMusicAuroraBackdrop(
+                palette = concertPalette,
+                isPlaying = (expAct !is IslandActivity.Music || expAct.isPlaying) && screenInteractive && isExpanded,
+                animateContinuously = canAnimateAmbient && isExpanded,
+                intensity = activityLightIntensity * if (colors.mode == com.dynova.domain.model.DynovaThemeMode.NOIR_GLASS) 0.22f
+                    else if (expAct is IslandActivity.Music) 1f else 0.55f,
+                agslEnabled = settings.agslLiquidShaderEnabled,
+                modifier = Modifier.matchParentSize()
+            )
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (settings.titanium.enabled || movieChooserOpen || settings.legacyAdditions.fullNotificationBody && expAct is IslandActivity.Notification) Modifier.heightIn(max = 396.dp).verticalScroll(rememberScrollState()) else Modifier)
+                .padding(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = topPad,
+                    bottom = 14.dp
+                )
+        ) {
+            if (movieChooserOpen) {
+                MovieModeChooser(settings.activeMovieDurationMinutes(), isFa,
+                    onCancel = { movieChooserOpen = false },
+                    onConfirm = { minutes -> movieChooserOpen = false; coordinator.startMovieModeWithDuration(minutes) })
+            } else {
+                ExpandedPanelTopBar(
+                    showMovieButton = showMovieButton,
+                    showSampleBadge = showSampleBadge,
+                    isFa = isFa,
+                    onMovieModeClick = { coordinator.notifyUserInteraction(); movieChooserOpen = true }
+                )
+                ExpandedActivityBody(
+                    expSnap = expSnap,
+                    expAct = expAct,
+                    settings = settings,
+                    coordinator = coordinator,
+                    artworkCache = artworkCache,
+                    artworkVersion = artworkVersion,
+                    quickActionState = quickActionState,
+                    replyOpen = replyOpen,
+                    copiedOtp = copiedOtp,
+                    concertPalette = concertPalette,
+                    screenInteractive = screenInteractive,
+                    isExpanded = isExpanded,
+                    isFa = isFa,
+                    onOpenDynovaSettings = onOpenDynovaSettings
+                )
+
+                // Multi-activity quick-switch strip when 2+ live events exist
+                if (expSnap.allActiveActivities.size >= 2 && !replyOpen) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    MultiActivitySwitcherFooter(
+                        activities = expSnap.allActiveActivities,
+                        activeKey = expAct?.activityKey,
+                        onSwitch = {
+                            coordinator.executeGesture(GestureAction.SWITCH_ACTIVITY)
+                        },
+                        isFa = isFa
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedPanelTopBar(
+    showMovieButton: Boolean,
+    showSampleBadge: Boolean,
+    isFa: Boolean,
+    onMovieModeClick: () -> Unit
+) {
+    if (showMovieButton || showSampleBadge) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = if (showMovieButton) Arrangement.SpaceBetween else Arrangement.Start,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (showSampleBadge) {
+                SampleScenarioBadge(isFa = isFa)
+            }
+            if (showMovieButton) {
+                IslandPillButton(label = if (isFa) "حالت فیلم" else "Movie mode",
+                    icon = DynovaIcons.EyeOff, accent = null, filled = false,
+                    onClick = onMovieModeClick)
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun ExpandedActivityBody(
+    expSnap: IslandPresentation,
+    expAct: IslandActivity?,
+    settings: DynovaSettings,
+    coordinator: IslandCoordinator,
+    artworkCache: ArtworkMemoryCache,
+    artworkVersion: Long,
+    quickActionState: QuickActionState,
+    replyOpen: Boolean,
+    copiedOtp: String?,
+    concertPalette: ConcertPalette,
+    screenInteractive: Boolean,
+    isExpanded: Boolean,
+    isFa: Boolean,
+    onOpenDynovaSettings: (() -> Unit)?
+) {
+    when {
+        expSnap.showQuickActions || expAct == null -> {
+            ExpandedQuickActionsContent(
+                settings = settings,
+                quickActionState = quickActionState,
+                coordinator = coordinator,
+                recentOtpCode = expSnap.lastOtpCode,
+                recentOtpKey = expSnap.lastOtpKey,
+                copiedOtp = copiedOtp,
+                isFa = isFa,
+                onOpenDynovaSettings = onOpenDynovaSettings
+            )
+        }
+        expAct is IslandActivity.Call -> {
+            ExpandedCallContent(
+                call = expAct,
+                coordinator = coordinator,
+                artworkCache = artworkCache,
+                artworkVersion = artworkVersion,
+                screenInteractive = screenInteractive,
+                isFa = isFa
+            )
+        }
+        expAct is IslandActivity.Music && (settings.titanium.enabled || settings.legacyAdditions.compactMusicPanel) -> {
+            TitaniumMusicContent(expAct, settings, coordinator, artworkCache, artworkVersion,
+                concertPalette, screenInteractive && isExpanded, isFa)
+        }
+        expAct is IslandActivity.Music -> {
+            ExpandedMusicContent(
+                music = expAct,
+                displayState = expSnap.displayState,
+                settings = settings,
+                coordinator = coordinator,
+                artworkCache = artworkCache,
+                artworkVersion = artworkVersion,
+                palette = concertPalette,
+                screenInteractive = screenInteractive && isExpanded,
+                isFa = isFa
+            )
+        }
+        expAct is IslandActivity.Notification -> {
+            ExpandedNotificationContent(
+                notif = expAct,
+                settings = settings,
+                coordinator = coordinator,
+                artworkCache = artworkCache,
+                artworkVersion = artworkVersion,
+                replyOpen = replyOpen && isExpanded,
+                copiedOtp = copiedOtp,
+                notifIndex = expSnap.activeNotificationIndex,
+                notifCount = expSnap.totalNotificationCount,
+                isFa = isFa
+            )
+        }
+        expAct is IslandActivity.Timer -> {
+            ExpandedTimerContent(
+                timer = expAct,
+                coordinator = coordinator,
+                screenInteractive = screenInteractive && isExpanded,
+                isFa = isFa
+            )
+        }
+        expAct is IslandActivity.Battery -> {
+            ExpandedBatteryContent(
+                battery = expAct,
+                isFa = isFa
+            )
+        }
+        expAct is IslandActivity.Connectivity -> {
+            ExpandedConnectivityContent(
+                conn = expAct,
+                coordinator = coordinator,
+                isFa = isFa
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetaballSplitBackdrop(
+    animatedCompactWidth: Dp,
+    compactHeight: Dp,
+    dropletGap: Dp,
+    dropletSize: Dp
+) {
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = Modifier.dynovaMetaballBackdrop(
+                enabled = true,
+                blurRadiusDp = 7.dp,
+                fillColor = Color.Black
+            ),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(modifier = Modifier.width(dropletGap + dropletSize))
+            Box(
+                modifier = Modifier
+                    .width(animatedCompactWidth)
+                    .height(compactHeight)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+            )
+            if (dropletGap > 0.dp) {
+                Spacer(modifier = Modifier.width(dropletGap))
+            }
+            Box(
+                modifier = Modifier
+                    .size(dropletSize)
+                    .clip(CircleShape)
+                    .background(Color.Black)
+            )
+        }
+    }
+}
 /**
  * Non-interactive disclosure pill shown on the floating overlay whenever a simulated Test Lab
  * scenario is being rendered over other apps. Shares the existing top action row in Titanium /

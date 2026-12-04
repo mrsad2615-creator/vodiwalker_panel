@@ -24,9 +24,6 @@ jobs:
     defaults:
       run:
         working-directory: DYNOVA/dynova
-    env:
-      # CI runners have 16 GB RAM; local gradle.properties stays at 1 GB / 1 worker for low-RAM machines.
-      GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx3584m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" -Dorg.gradle.workers.max=4'
 
     steps:
       - name: Checkout
@@ -44,24 +41,36 @@ jobs:
       - name: Ensure gradlew is executable
         run: chmod +x gradlew
 
+      # CI runners have 16 GB RAM; override the daemon heap via quoted -Dorg.gradle.jvmargs
+      # (local gradle.properties stays at 1 GB / 1 worker for low-RAM development machines).
       - name: Assemble debug APK (:app:assembleDebug)
         id: assemble
-        run: ./gradlew --no-daemon --max-workers=4 :app:assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" --max-workers=4 :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/assemble.log"
 
       - name: Unit tests (:testing:testDebugUnitTest)
         id: unit_tests
         if: always()
-        run: ./gradlew --no-daemon --max-workers=4 :testing:testDebugUnitTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" --max-workers=4 :testing:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/unit_tests.log"
 
       - name: Android Lint (:app:lintDebug)
         id: lint
         if: always()
-        run: ./gradlew --no-daemon --max-workers=4 :app:lintDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" --max-workers=4 :app:lintDebug 2>&1 | tee "$RUNNER_TEMP/lint.log"
 
       - name: Build machine-readable summary
         id: summary
         if: always()
         working-directory: .
+        env:
+          ASSEMBLE_OUTCOME: ${{ steps.assemble.outcome }}
+          UNIT_TESTS_OUTCOME: ${{ steps.unit_tests.outcome }}
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
         run: |
           python3 .github/scripts/dynova_ci_report.py DYNOVA/dynova > /tmp/dynova-ci-report.md
           cat /tmp/dynova-ci-report.md >> "$GITHUB_STEP_SUMMARY"

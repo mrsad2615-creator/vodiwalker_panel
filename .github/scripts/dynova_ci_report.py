@@ -116,6 +116,51 @@ def apk_section() -> list[str]:
     return lines
 
 
+ERROR_HINT = (
+    "e: ", "FAILURE:", "What went wrong", "Execution failed", "error:",
+    "Exception", "Caused by:", "> Task ", "VerifyError", "ERROR", "Error"
+)
+
+
+def diagnostics_section() -> list[str]:
+    steps = [
+        ("assemble", "ASSEMBLE_OUTCOME", "assemble.log"),
+        ("unit_tests", "UNIT_TESTS_OUTCOME", "unit_tests.log"),
+        ("lint", "LINT_OUTCOME", "lint.log"),
+    ]
+    outcomes = [(name, os.environ.get(env, "unknown"), fname) for name, env, fname in steps]
+    lines = [
+        "## Step outcomes",
+        "",
+        "| Step | Outcome |",
+        "|---|---|",
+        *[f"| `{name}` | **{outcome}** |" for name, outcome, _ in outcomes],
+        "",
+    ]
+    tmp = Path(os.environ.get("RUNNER_TEMP", "/tmp"))
+    failed = [(name, fname) for name, outcome, fname in outcomes if outcome not in ("success", "skipped")]
+    if not failed:
+        return lines
+    lines += ["## Failed step console diagnostics", ""]
+    for name, fname in failed:
+        log = tmp / fname
+        lines.append(f"### `{name}`")
+        if not log.exists():
+            lines += ["_No console log captured._", ""]
+            continue
+        raw = log.read_text(errors="replace").splitlines()
+        interesting = [l for l in raw if any(h in l for h in ERROR_HINT)]
+        selected = interesting[-70:]
+        tail = raw[-25:]
+        merged: list[str] = []
+        for l in selected + ["--- last 25 lines ---"] + tail:
+            if l not in merged[-30:]:
+                merged.append(l)
+        snippet = "\n".join(merged)[-5500:]
+        lines += ["```text", snippet, "```", ""]
+    return lines
+
+
 def main() -> None:
     sha = os.environ.get("GITHUB_SHA", "local")
     run_id = os.environ.get("GITHUB_RUN_ID", "")
@@ -127,8 +172,12 @@ def main() -> None:
     if repo and run_id:
         header.append(f"[Workflow run #{run_id}](https://github.com/{repo}/actions/runs/{run_id}) — debug build, unverified on physical POCO/API 31 hardware.")
     header.append("")
-    body = header + junit_section() + lint_section() + apk_section()
-    print("\n".join(body))
+    body = header + diagnostics_section() + junit_section() + lint_section() + apk_section()
+    report = "\n".join(body)
+    # GitHub comment limit is 65536 chars.
+    if len(report) > 60000:
+        report = report[:59000] + "\n\n_...truncated to fit GitHub comment limit; see artifacts for full reports._\n"
+    print(report)
 
 
 if __name__ == "__main__":

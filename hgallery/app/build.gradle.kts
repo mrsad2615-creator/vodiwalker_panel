@@ -8,12 +8,12 @@ plugins {
 
 android {
     namespace = "dev.hgallery.app"
-    compileSdk = 35
+    compileSdk = 34
 
     defaultConfig {
         applicationId = "dev.hgallery.app"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 34
         versionCode = project.findProperty("HG_VERSION_CODE")?.toString()?.toInt() ?: 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

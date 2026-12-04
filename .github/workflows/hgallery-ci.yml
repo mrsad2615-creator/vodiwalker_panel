@@ -68,10 +68,10 @@ jobs:
           tail -200 build-assemble.log >> $GITHUB_STEP_SUMMARY
           echo "\`\`\`" >> $GITHUB_STEP_SUMMARY
 
-      - name: Upload APK artifact on success
+      - name: Upload build directory as artifact on success
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: app-debug-apk
-          path: hgallery/app/build/outputs/**/*
+          name: app-build-output
+          path: hgallery/app/build/
           retention-days: 30

@@ -23,6 +23,8 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.min
 import kotlin.random.Random
@@ -31,13 +33,15 @@ import kotlin.random.Random
  * "Best & strongest connection" — the link scout.
  *
  * Phase 1, BEFORE the tunnel connects ([searchBeforeConnect], run inside the connect so the
- * user watches the search): the edges of the user's own protocol are raced in one or two waves of
- * [PARALLEL] real cores, each started on its own port pinned to one edge and measured through its
- * SOCKS listener (median latency of three requests, request failures, a short download). The
- * strongest core is kept alive and handed to the controller, which adopts it as the session (no
- * second handshake); the rest are stopped. When nothing answers the controller does a normal
- * (scanning) connect. The whole search is bounded by [PRE_BUDGET_MS] and ends after the first
- * wave once a link is clearly strong, so a connect usually pays one wave (5–8 s), not a full scan.
+ * user watches the search): the edges of the user's own protocol are raced through real cores, at
+ * most [PARALLEL] at a time, each started on its own port pinned to one edge and measured through
+ * its SOCKS listener (median latency of three requests, request failures, a short download). A
+ * core that finishes frees its slot for the next edge at once, so the search never waits for the
+ * slowest edge of a wave, and a lossy edge keeps its handshake window ([PROBE_TIMEOUT_MS]) instead
+ * of being declared dead while the handshake is still being retransmitted. The strongest core is
+ * kept alive and handed to the controller, which adopts it as the session (no second handshake);
+ * the rest are stopped. When nothing answers the controller does a normal (scanning) connect.
+ * The whole search is bounded by [PRE_BUDGET_MS] and ends early once a link is clearly strong.
  *
  * Phase 2, AFTER the connect ([startWatching]): every [AetherConfig.bestConnectionIntervalMin]
  * minutes (3 by default) the live link is measured again and a fresh wave of edges — the best of
@@ -128,63 +132,87 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val candidates = buildCandidates(base, seeds)
         val total = candidates.size
         val measured = ArrayList<ScoutCandidate>(total)
-        var tested = 0
-        var waves = 0
         releaseCore()
         publish(ScoutState(phase = ScoutPhase.SEARCHING, progress = 0f, tested = 0, total = total, candidates = emptyList()))
-        for (batch in candidates.chunked(PARALLEL)) {
-            if (!host.sessionLive() || System.currentTimeMillis() > deadline || waves >= MAX_WAVES) break
-            waves++
-            // Never let the last wave run past the budget by more than a few seconds.
-            val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(MIN_PROBE_TIMEOUT_MS)
-            val batchTimeout = min(PROBE_TIMEOUT_MS, remaining)
-            // The kept core and the session core keep their ports: a probe started there would die on "Address already in use".
-            val keptPort = kept?.port
-            val sessionPort = host.activeCorePort()
-            val ports = pool.filter { it != keptPort && it != sessionPort }
-            val probes = coroutineScope {
-                batch.mapIndexed { i, c ->
-                    async { probeCandidate(base, c, ports[i % ports.size], bindHost, bytes, if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, remaining) else batchTimeout) }
-                }.awaitAll()
+
+        // Bounded window: at most [PARALLEL] probe cores at any time, and a slot freed by a finished probe goes
+        // to the next edge at once (a wave of six used to wait for its slowest edge before starting the next).
+        val window = Semaphore(PARALLEL)
+        // Ports of the probes still running; a new probe never lands on one of them.
+        val busyPorts: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        val lock = Any()
+        // Set once a measured link is strong enough: the edges not started yet are skipped.
+        val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+
+        suspend fun runOne(c: ScoutCandidate, ordinal: Int) {
+            val timeout = if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, budgetLeft(deadline)) else min(PROBE_TIMEOUT_MS, budgetLeft(deadline))
+            val port = synchronized(lock) {
+                val taken = busyPorts + setOfNotNull(kept?.port, host.activeCorePort())
+                (pool.firstOrNull { it !in taken } ?: pool[ordinal % pool.size]).also { busyPorts += it }
             }
-            // Only the strongest core so far stays alive (it becomes the session); every other probe is released now.
-            val batchBest = probes.filter { it.candidate.ok }.maxByOrNull { it.candidate.score }
-            for (p in probes) {
-                val keep = batchBest != null && p === batchBest && (kept == null || p.candidate.score > kept!!.candidate.score)
-                if (keep) {
-                    kept?.let { old ->
-                        runCatching { old.runner.release() }
-                        LogRepository.i("[Scout] ${p.candidate.endpoint} measured stronger than ${old.candidate.endpoint} -> its core is now the session candidate")
+            try {
+                val p = probeCandidate(base, c, port, bindHost, bytes, timeout)
+                // The cores to stop once the bookkeeping is done: stopping one waits for its process, never under the lock.
+                var retired: Probe? = null
+                val snapshot = synchronized(lock) {
+                    measured += p.candidate
+                    val prev = kept
+                    if (p.candidate.ok && (prev == null || p.candidate.score > prev.candidate.score)) {
+                        // Only the strongest core so far stays alive (it becomes the session); every other probe is released now.
+                        retired = prev
+                        kept = p
+                        LogRepository.i(
+                            "[Scout] ${p.candidate.label} ${p.candidate.endpoint} is the strongest so far (latency=${p.candidate.latencyMs}ms " +
+                                "kbps=${p.candidate.kbps} score=${(p.candidate.score * 100).toInt()}%) -> its core is kept as the session candidate",
+                        )
+                    } else {
+                        retired = p
                     }
-                    kept = p
-                } else {
-                    runCatching { p.runner.release() }
+                    measured.toList()
                 }
-            }
-            measured += probes.map { it.candidate }
-            tested += batch.size
-            publish(
-                ScoutState(
-                    phase = ScoutPhase.SEARCHING,
-                    progress = (tested.toFloat() / total.toFloat()).coerceIn(0f, 1f),
-                    tested = tested,
-                    total = total,
-                    candidates = measured.toList(),
-                ),
-            )
-            // Faster connect: a link that is already strong ends the search instead of measuring every edge.
-            val bestSoFar = measured.filter { it.ok }.maxByOrNull { it.score }
-            if (bestSoFar != null && strongEnough(bestSoFar, tested)) {
-                LogRepository.i(
-                    "[Scout] strong link after $tested of $total probes (${bestSoFar.label} ${bestSoFar.endpoint}, " +
-                        "latency=${bestSoFar.latencyMs}ms kbps=${bestSoFar.kbps} score=${(bestSoFar.score * 100).toInt()}%) -> connecting on it now",
+                retired?.let { old -> runCatching { old.runner.release() } }
+                publish(
+                    ScoutState(
+                        phase = ScoutPhase.SEARCHING,
+                        progress = (snapshot.size.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+                        tested = snapshot.size,
+                        total = total,
+                        candidates = snapshot,
+                    ),
                 )
-                break
+                // Faster connect: a link that is already strong ends the search instead of measuring every edge.
+                val bestSoFar = snapshot.filter { it.ok }.maxByOrNull { it.score }
+                if (bestSoFar != null && strongEnough(bestSoFar, snapshot.size)) {
+                    stop.set(true)
+                    LogRepository.i(
+                        "[Scout] strong link after ${snapshot.size} of $total probes (${bestSoFar.label} ${bestSoFar.endpoint}, " +
+                            "latency=${bestSoFar.latencyMs}ms kbps=${bestSoFar.kbps} score=${(bestSoFar.score * 100).toInt()}%) -> connecting on it now",
+                    )
+                }
+            } finally {
+                busyPorts -= port
+            }
+        }
+
+        // Hard bound: new probes stop starting at the deadline, and the ones still running (a handshake that is
+        // retransmitting, a download in flight) are cut this much later; whatever was measured by then is the result.
+        withTimeoutOrNull(budgetMs + PROBE_TIMEOUT_MS + MEASURE_TIMEOUT_MS) {
+            coroutineScope {
+                // Every edge gets its own coroutine at once; the semaphore keeps only [PARALLEL] of them measuring.
+                candidates.forEachIndexed { i, c ->
+                    launch {
+                        window.withPermit {
+                            if (!host.sessionLive() || stop.get() || System.currentTimeMillis() > deadline) return@withPermit
+                            runOne(c, i)
+                        }
+                    }
+                }
             }
         }
         // A kept core that stopped answering while the rest was measured is no session candidate.
         val survivor = kept
         if (survivor != null) {
+            // Alive check only (one round trip): the kept core was measured with a steady-state download a moment ago.
             val rtt = runCatching { LinkProbe.ping(survivor.port, "keep ${survivor.candidate.endpoint}") }.getOrDefault(-1)
             if (rtt < 0) {
                 LogRepository.w("[Scout] the kept core on ${survivor.candidate.endpoint} stopped answering -> releasing it")
@@ -203,8 +231,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
         }
         val duration = System.currentTimeMillis() - started
+        val tested = measured.size
         LogRepository.i(
-            "[Scout] pre-connect search finished in ${duration / 1000}s: tested=$tested ok=${ranked.size}" +
+            "[Scout] pre-connect search finished in ${duration / 1000}s: tested=$tested of $total ok=${ranked.size}" +
                 (winner?.let { " -> ${it.label} ${it.endpoint} latency=${it.latencyMs}ms kbps=${it.kbps}" } ?: " -> nothing answered") +
                 (if (kept != null) " (its core is kept alive as the session)" else ""),
         )
@@ -328,8 +357,19 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val sessionPort = host.activeCorePort()
             val pool = probePorts(userPort).filter { it != sessionPort }
             val candidates = (known + fresh).take(min(RESEARCH_WIDTH, pool.size))
+            // At most [PARALLEL] probe cores at a time, as before the connect: the session core is carrying the
+            // user's traffic right now, and six cores racing next to it slowed the link it was meant to improve.
+            // Every candidate keeps its own port for the whole pass (a probe released a moment ago may still hold
+            // its listener for a few hundred ms, and a core started on a taken port dies on "Address already in use").
             val probes = if (candidates.isEmpty()) emptyList() else coroutineScope {
-                candidates.mapIndexed { i, c -> async { probeCandidate(cfg, c, pool[i % pool.size], host.bindHost(), bytes, PROBE_TIMEOUT_MS) } }.awaitAll()
+                val window = Semaphore(PARALLEL)
+                candidates.mapIndexed { i, c ->
+                    async {
+                        window.withPermit {
+                            probeCandidate(cfg, c, pool[i % pool.size], host.bindHost(), bytes, PROBE_TIMEOUT_MS)
+                        }
+                    }
+                }.awaitAll()
             }
             val ranked = probes.filter { it.candidate.ok }.sortedByDescending { it.candidate.score }
             // Background probes never become the session unless they win: the rest is released now.
@@ -393,7 +433,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         )
     }
 
-    /** Starts a throw-away core on [port] pinned to the candidate's edge, measures it, leaves it running for the caller. */
+    /**
+     * Starts a throw-away core on [port] pinned to the candidate's edge, measures it, leaves it running for the caller.
+     *
+     * The core listens only once its edge answered the handshake and the data-plane check, so "listening" is the
+     * verdict. It gets the whole probe budget to get there: the core's own handshake window for a pinned edge is
+     * 10 s with retransmits, and a lossy 400 ms link legitimately needs 6-9 s of it. The old 5 s wait declared
+     * such an edge dead while its handshake was still being retransmitted, which is how a search of twelve edges
+     * came home with one or none. Only a core that reports an error, or whose process gives up, ends the wait early.
+     */
     private suspend fun probeCandidate(base: AetherConfig, cand: ScoutCandidate, port: Int, bindHost: String, bytes: Int, timeoutMs: Long = PROBE_TIMEOUT_MS): Probe {
         val runner = AetherProcessRunner(context, probeMode = true)
         val httpPort = port + PROBE_HTTP_PORT_OFFSET
@@ -402,34 +450,66 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         try {
             // The core released on this port a moment ago must be gone first (its listener dies with the process).
             waitForPortFree(port, PORT_RELEASE_WAIT_MS)
-            // Through the Psiphon road every handshake costs a few more round trips: wait longer for the port.
-            val waitPortMs = if (cfg.upstreamProxyEnabled) PORT_WAIT_ROAD_MS else PORT_WAIT_MS
-            val outcome = withTimeoutOrNull(timeoutMs) {
+            val startedAt = System.currentTimeMillis()
+            // Phase 1, the handshake: the core gets [timeoutMs] to put its listener up (longer through the
+            // Psiphon road, where every handshake round trip costs a few more).
+            val handshakeMs = if (cfg.upstreamProxyEnabled) maxOf(timeoutMs, PORT_WAIT_ROAD_MS) else timeoutMs
+            val listening = withTimeoutOrNull(handshakeMs) {
                 runner.start(cfg, "$bindHost:$port", onCodeRequired = {}, inputProvider = { "" })
-                val waitUntil = System.currentTimeMillis() + waitPortMs
-                var ready = false
-                while (System.currentTimeMillis() < waitUntil) {
+                var up = false
+                while (!up) {
                     val st = runner.connectionStatus.value
-                    if (st == ConnectionStatus.ERROR) return@withTimeoutOrNull null
+                    if (st == ConnectionStatus.ERROR) break
                     if (st == ConnectionStatus.SOCKS_READY || LinkProbe.portOpen(port)) {
-                        ready = true
+                        up = true
                         break
                     }
                     delay(150)
                 }
-                if (!ready) return@withTimeoutOrNull null
-                delay(250)
-                LinkProbe.measure(port, bytes, "${cand.label} ${cand.endpoint}")
+                up
+            } == true
+            if (!listening) {
+                val why = if (runner.connectionStatus.value == ConnectionStatus.ERROR) "core gave up" else "no listener within ${handshakeMs / 1000}s (edge not answering the handshake)"
+                LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer ($why)")
+                return Probe(runner, cfg, port, httpPort, result)
             }
-            val r = outcome
-            if (r != null && r.ok) result = cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures))
-            else LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer (${if (r == null) "core not ready in time" else "measurement failed"})")
+            val readyAfterMs = System.currentTimeMillis() - startedAt
+            // Phase 2, the measurement, with a budget of its own: three round trips and one or two downloads
+            // (a second one on the warm connection for a contender), the steady-state figure the search ranks on.
+            // Each request is cut off after [PROBE_CALL_TIMEOUT_SEC] on its own, so a stalled edge cannot hold
+            // its slot for longer than the measurement budget.
+            val r = withTimeoutOrNull(MEASURE_TIMEOUT_MS) {
+                delay(250)
+                LinkProbe.measure(port, bytes, "${cand.label} ${cand.endpoint}", confirmAboveScore = GOOD_LINK_SCORE, callTimeoutSec = PROBE_CALL_TIMEOUT_SEC)
+            }
+            if (r != null && r.ok) {
+                result = cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures))
+                LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: listening after ${readyAfterMs} ms, measured in ${System.currentTimeMillis() - startedAt - readyAfterMs} ms")
+            } else {
+                LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer (${if (r == null) "measurement did not finish in ${MEASURE_TIMEOUT_MS / 1000}s" else "measurement failed"})")
+            }
         } catch (e: Throwable) {
             // Cancelled or failed: this core is nobody's session. (The caller releases the finished probes.)
             runCatching { runner.release() }
             throw e
         }
         return Probe(runner, cfg, port, httpPort, result)
+    }
+
+    /** Milliseconds left before the search deadline, never less than [MIN_PROBE_TIMEOUT_MS]. */
+    private fun budgetLeft(deadline: Long): Long = (deadline - System.currentTimeMillis()).coerceAtLeast(MIN_PROBE_TIMEOUT_MS)
+
+    /**
+     * The second hop of a pinned GOOL probe: the next WARP edge of the pool on the outer edge's own port (that
+     * port answered WireGuard on this carrier a moment ago, so it is the one worth trying first). Deterministic
+     * per outer edge, so a candidate measures the same path every time. Never the outer edge itself.
+     */
+    private fun innerHopFor(outer: String): String {
+        val outerIp = outer.substringBefore(":")
+        val port = outer.substringAfter(":", "2408")
+        val idx = EDGE_IPS.indexOf(outerIp).let { if (it < 0) 0 else it }
+        val ip = EDGE_IPS[(idx + 1) % EDGE_IPS.size]
+        return "$ip:$port"
     }
 
     private suspend fun waitForPortFree(port: Int, maxMs: Long) {
@@ -446,13 +526,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val pinned = cand.endpoint.contains(":")
         // Two-layer link: keep the road (Psiphon SOCKS) from the session so the probe measures the real path.
         val road = base.upstreamProxyEnabled && base.upstreamProxy.isNotBlank()
+        // GOOL is two nested WireGuard hops. With only the outer edge pinned the core scans for an inner one,
+        // which takes longer than any probe budget: every GOOL probe came home "not ready in time" (a search of
+        // twelve measured none, and the connect fell back to an unmeasured one). Both hops are pinned here, so
+        // the probe core dials and listens within seconds; the session core still scans for its own inner hop.
+        val goolPinned = pinned && proto == AetherProtocol.GOOL
         return base.copy(
             protocol = proto,
             h2Mode = cand.transport == "h2",
-            peer = if (pinned) cand.endpoint else "",
+            peer = if (pinned && !goolPinned) cand.endpoint else "",
             wgPeer = if (pinned && proto == AetherProtocol.WG) cand.endpoint else "",
-            wiwOuter = "",
-            wiwInner = "",
+            wiwOuter = if (goolPinned) cand.endpoint else "",
+            wiwInner = if (goolPinned) innerHopFor(cand.endpoint) else "",
             wiwScan = false,
             // Session-grade from the start: the winning probe is adopted as the session core, so it has to
             // reconnect like one. The core's own startup data check (a DNS probe to 8.8.8.8, which WARP egress
@@ -552,13 +637,20 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         return out
     }
 
-    /** A candidate wins only when it is clearly stronger than the link in use. */
+    /**
+     * A candidate wins only when it is clearly stronger than the link in use, on the number the user feels:
+     * its throughput has to beat the live link's by [SWITCH_MARGIN] (not just its score, where a lower latency
+     * can make up for a slower link), and the live link's own figure must be a real measurement. A switch on
+     * noise costs the user a hiccup and gains nothing, so a tie keeps the link in use.
+     */
     private fun pickWinner(ranked: List<ScoutCandidate>, current: ScoutCandidate?): ScoutCandidate? {
         val best = ranked.firstOrNull() ?: return null
         val currentOk = current != null && current.ok
         if (!currentOk) return best
-        val curScore = current!!.score
-        return if (best.score > curScore * SWITCH_MARGIN + 0.03f) best else null
+        val cur = current!!
+        if (best.score <= cur.score * SWITCH_MARGIN + 0.03f) return null
+        if (cur.kbps > 0 && best.kbps > 0 && best.kbps < cur.kbps * SWITCH_KBPS_MARGIN) return null
+        return best
     }
 
     private fun mergeResults(old: List<ScoutCandidate>, fresh: List<ScoutCandidate>): List<ScoutCandidate> {
@@ -576,7 +668,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     /**
      * Probe ports sit well above the session's (+1/+2) and the HTTP entry point's: [PROBE_PORT_COUNT] of them, so a
-     * wave of [PARALLEL] always finds a free one even with the kept core and an adopted session core among them.
+     * window of [PARALLEL] always finds a free one even with the kept core and an adopted session core among them.
      */
     private fun probePorts(userPort: Int): List<Int> = List(PROBE_PORT_COUNT) { i -> userPort + 10 + i }
 
@@ -615,38 +707,45 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Per-candidate budget for auto-scan candidates (the core has to find a gateway first). */
         const val AUTO_PROBE_TIMEOUT_MS: Long = 20_000L
         const val BEST_TTL_MS: Long = 12 * 60 * 60 * 1000L
-        /** Wall-clock budget of the search that runs before every connect (two waves at most, see [MAX_WAVES]). */
-        const val PRE_BUDGET_MS: Long = 20_000L
-        const val PROBE_TIMEOUT_MS: Long = 9_000L
-        const val MIN_PROBE_TIMEOUT_MS: Long = 6_000L
-        const val PORT_WAIT_MS: Long = 5_000L
+        /** Wall-clock budget of the search that runs before every connect (a bounded window of [PARALLEL] probes). */
+        const val PRE_BUDGET_MS: Long = 24_000L
+        /** Budget of one probe core's handshake (the listener wait) — the core's own window for a pinned edge, which
+         *  retransmits the handshake at 0.75 s, 2 s, 5 s and 10 s; the measurement has [MEASURE_TIMEOUT_MS] of its own. */
+        const val PROBE_TIMEOUT_MS: Long = 10_000L
+        const val MIN_PROBE_TIMEOUT_MS: Long = 8_000L
+        /** Budget of the measurement itself once the core listens: three round trips and up to two downloads. */
+        const val MEASURE_TIMEOUT_MS: Long = 14_000L
+        /** Per-request cut-off of a probe measurement (seconds). */
+        const val PROBE_CALL_TIMEOUT_SEC: Long = 6L
         /** The probe cores also expose an HTTP proxy (the chain's upstream) this many ports above their SOCKS port. */
         const val PROBE_HTTP_PORT_OFFSET = 100
         const val PROBE_VALIDATE_SECS = 6
-        /** Same, when the probe dials through the Psiphon road (two-layer link). */
+        /** Lower bound of the handshake budget when the probe dials through the Psiphon road (two-layer link). */
         const val PORT_WAIT_ROAD_MS: Long = 12_000L
         /** How long a released core may keep its port before the next probe gives up on it. */
         const val PORT_RELEASE_WAIT_MS: Long = 1_500L
         const val MAX_CANDIDATES = 12
-        const val PARALLEL = 6
+        /** Probe cores measuring at the same time. Six at once on an 8-core phone starved each other and the
+         *  measurements themselves (the same edge read 2-3x apart between runs); four leave the cores room. */
+        const val PARALLEL = 4
         /** Probe cores bind userPort+10..+10+PROBE_PORT_COUNT-1 (their HTTP proxies 100 above). */
         const val PROBE_PORT_COUNT = 8
-        /** The pre-connect search never runs more waves than this; a third wave cost more than it ever gained. */
-        const val MAX_WAVES = 2
         /** Edges raced in each background re-search (the session's best so far plus new ones). */
         const val RESEARCH_WIDTH = 6
         /** The kept core must still answer at the end of the search; past this age a dead one is not trusted. */
         const val KEPT_CORE_MAX_AGE_MS: Long = 12_000L
-        /** A measured link at or above this score ends the pre-connect search early (see LinkProbe.score):
-         *  roughly 4 Mbit/s or more at 400 ms, or full throughput at up to ~650 ms. */
-        const val STRONG_LINK_SCORE: Float = 0.62f
-        /** WARP links rarely reach [STRONG_LINK_SCORE]; after a wave a link at this score (about
-         *  170 ms and 1.2 Mbit/s) is good enough — measuring every edge costs more than it gains. */
-        const val GOOD_LINK_SCORE: Float = 0.40f
-        const val MIN_TESTED_FOR_GOOD = 4
+        /** A measured link at or above this score ends the pre-connect search at once (see LinkProbe.score):
+         *  about 3.5 Mbit/s at 300 ms, or 4 Mbit/s at 450 ms — on these carriers that is as good as an edge gets. */
+        const val STRONG_LINK_SCORE: Float = 0.70f
+        /** After [MIN_TESTED_FOR_GOOD] edges a link at this score (about 2 Mbit/s at 350 ms) is good enough:
+         *  measuring every edge costs more than it gains. */
+        const val GOOD_LINK_SCORE: Float = 0.50f
+        const val MIN_TESTED_FOR_GOOD = 6
         const val RECHECK_TOP = 3
-        /** A background winner must beat the live link by this factor (plus a small floor) to be worth a switch. */
+        /** A background winner must beat the live link's score by this factor (plus a small floor) to be worth a switch. */
         const val SWITCH_MARGIN = 1.2f
+        /** ... and its throughput by this factor: the number on the dashboard has to go up, not just the score. */
+        const val SWITCH_KBPS_MARGIN = 1.25f
 
         /** Ports the WARP edges answer WireGuard on (the core's own scan list, most-open first). */
         private val WG_PORTS = listOf(2408, 1701, 4500, 880, 908, 854, 500, 955)

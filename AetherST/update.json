@@ -1,7 +1,7 @@
 {
-  "version": "1.10.6",
-  "version_code": 19,
+  "version": "1.10.7",
+  "version_code": 20,
   "is_beta": false,
-  "changelog": "Light and fluid: the backdrop no longer repaints every frame, nothing animates while the screen rests, the once-a-second session tick updates one label instead of the whole dashboard, probe results update only their own card, and the core runs the balanced memory profile on phones (explicit profile choices untouched). Same connect path, same 3-minute gapless re-search.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.10.6-android"
+  "changelog": "Faster, stronger link: the edge search no longer declares an edge dead while its handshake is still being retransmitted (5 s -> the core's full 10 s window), so 1 of 12 measured edges becomes most of them; throughput is measured in steady state instead of TCP slow start (the same edge no longer reads 2-3x apart between runs) and the search ranks on it; four probe cores at a time instead of six (they starved each other and the measurements); a GOOL probe pins both hops instead of scanning for the inner one (every GOOL probe used to time out, the connect fell back unmeasured); the 3-minute re-search switches only on a real speed gain. The ultimate/ironclad profiles no longer force the desktop-sized memory tier on phones.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.10.7-android"
 }

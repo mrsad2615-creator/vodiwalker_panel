@@ -117,7 +117,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_WATCH_GRACE_MS: Long = 15_000L
         const val CHAIN_WATCH_MAX_RESTARTS: Int = 2
         /** Flagship/strong mode with the Psiphon chain on: the edge search gets the same budget as everywhere else. */
-        const val CHAIN_SCOUT_BUDGET_MS: Long = 20_000L
+        const val CHAIN_SCOUT_BUDGET_MS: Long = ConnectionScout.PRE_BUDGET_MS
         /** Psiphon counts as settled once its SOCKS probe answered for this long (it used to wait 10 s every connect). */
         const val PSIPHON_STABLE_MS: Long = 3_000L
         /** HTTP probes that may go unanswered before a fresh WireGuard core counts as data-plane silent. */

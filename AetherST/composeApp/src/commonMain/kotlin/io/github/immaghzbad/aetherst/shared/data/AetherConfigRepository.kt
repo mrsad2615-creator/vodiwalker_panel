@@ -577,7 +577,10 @@ class AetherConfigRepository private constructor(private val settings: Settings)
                 protocol = AetherProtocol.WG,
                 noise = AetherNoise.BALANCED,
                 scanMode = AetherScanMode.TURBO,
-                perfProfile = AetherPerfProfile.HIGH,
+                // "auto" is the balanced tier on a phone (the runner maps it); "high" was the desktop-sized
+                // tier (2 MB TCP buffers and a 7 MB socket buffer per core, times every probe core of a search)
+                // for a ceiling no WARP edge on these carriers comes near.
+                perfProfile = AetherPerfProfile.AUTO,
                 echEnabled = false,
                 httpProxyEnabled = false,
                 h2Mode = true,
@@ -675,7 +678,10 @@ class AetherConfigRepository private constructor(private val settings: Settings)
                 validateSecs = 6,
                 reconnectSecs = 2,
                 quicV2Probe = true,
-                perfProfile = AetherPerfProfile.HIGH,
+                // "auto" is the balanced tier on a phone (the runner maps it); "high" was the desktop-sized
+                // tier (2 MB TCP buffers and a 7 MB socket buffer per core, times every probe core of a search)
+                // for a ceiling no WARP edge on these carriers comes near.
+                perfProfile = AetherPerfProfile.AUTO,
                 cloakEnabled = false,
                 mimEnabled = false,
                 mtu = 1330,

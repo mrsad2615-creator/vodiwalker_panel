@@ -2,6 +2,8 @@ package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -15,6 +17,14 @@ import java.util.concurrent.TimeUnit
  * HTTPS requests and throughput as a short download from Cloudflare's speed endpoint.
  * Both go through the tunnel (SOCKS with remote DNS), so the numbers are what the user gets.
  *
+ * The throughput figure is the download's steady state, not its slow start: the clock and the
+ * byte count both begin once TCP has been open for two round trips. On a 400 ms link a 1 MB
+ * download spends its first second ramping up, and a figure taken over the whole download read
+ * 2-3x lower than the link's real speed and moved by that much between runs of the same edge,
+ * so the search ranked edges on noise. [measure] can also take a second sample on the same
+ * connection for an edge that scored well enough to matter ([confirmAboveScore]); the better
+ * of the two is reported.
+ *
  * The clients are kept per port (a fresh OkHttp client costs a thread pool and a TLS setup every
  * time; the heartbeat alone used to build one every 10 s), and the download reuses the warm
  * connection of the latency probes, so the throughput figure is the link's, not the handshakes'.
@@ -26,10 +36,15 @@ object LinkProbe {
     private const val TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
     private const val DOWN_URL = "https://speed.cloudflare.com/__down?bytes=%d"
     /** The download is cut off after this long whatever the size asked for; kbps comes from what arrived. */
-    private const val DOWNLOAD_WINDOW_NS = 4_500_000_000L
+    private const val DOWNLOAD_WINDOW_NS = 6_000_000_000L
+    /** The steady-state clock needs at least this long after slow start to mean anything. */
+    private const val STEADY_MIN_NS = 1_200_000_000L
+    /** A steady state faster than this is not waiting for the whole window (it costs data for nothing). */
+    private const val STEADY_FAST_KBPS = 12_000
     private const val MAX_CACHED_CLIENTS = 24
 
     private val clients = ConcurrentHashMap<String, OkHttpClient>()
+    private val STEADY_FMT = java.text.DecimalFormat("0.0", java.text.DecimalFormatSymbols(java.util.Locale.ROOT))
 
     private fun client(port: Int, callTimeoutSec: Long): OkHttpClient {
         val key = "$port:$callTimeoutSec"
@@ -86,14 +101,16 @@ object LinkProbe {
         }
     }
 
-    suspend fun measure(port: Int, downloadBytes: Int, tag: String): Result = withContext(Dispatchers.IO) {
-        val c = client(port, 8)
+    suspend fun measure(port: Int, downloadBytes: Int, tag: String, confirmAboveScore: Float? = null, callTimeoutSec: Long = 8): Result = withContext(Dispatchers.IO) {
+        val c = client(port, callTimeoutSec)
+        val ctx = currentCoroutineContext()
         try {
             // Median of three: one slow or lost request shows up instead of being hidden by the best sample.
             // Same host as the download below, so the pooled connection is warm when the download starts.
             val samples = ArrayList<Int>(3)
             var failures = 0
             repeat(3) {
+                if (!ctx.isActive) return@withContext Result(-1, -1, false, failures)
                 val t0 = System.nanoTime()
                 val ok = runCatching {
                     c.newCall(Request.Builder().url(String.format(DOWN_URL, 1000)).build()).execute().use { resp ->
@@ -121,34 +138,95 @@ object LinkProbe {
             val sorted = samples.sorted()
             val best = sorted[sorted.size / 2]
             var kbps = -1
-            runCatching {
-                c.newCall(Request.Builder().url(String.format(DOWN_URL, downloadBytes)).build()).execute().use { resp ->
-                    val body = resp.body
-                    if (resp.isSuccessful && body != null) {
-                        val source = body.byteStream()
-                        val buf = ByteArray(64 * 1024)
-                        var total = 0L
-                        // The clock starts at the first byte: the connection setup (SOCKS, TCP, TLS through the
-                        // tunnel) is latency, already measured above, and must not be charged to the throughput.
-                        var firstByteAt = 0L
-                        while (true) {
-                            val n = source.read(buf)
-                            if (n < 0) break
-                            if (firstByteAt == 0L) firstByteAt = System.nanoTime()
-                            total += n
-                            if (System.nanoTime() - firstByteAt > DOWNLOAD_WINDOW_NS) break
-                        }
-                        val secs = (System.nanoTime() - firstByteAt) / 1e9
-                        if (firstByteAt != 0L && secs > 0.05 && total > 0) kbps = ((total * 8) / 1000.0 / secs).toInt()
-                    }
-                }
-            }.onFailure { LogRepository.w("[Scout] $tag: download test failed: ${it.localizedMessage}") }
-            LogRepository.i("[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms (median of ${samples.size}, failed=$failures) kbps=$kbps")
+            var steadySecs = 0.0
+            var samplesTaken = 0
+            // A second download on the same warm connection, only for an edge that scored well enough to be a
+            // contender: it starts with the connection already out of slow start, which is the honest figure.
+            // The rest pay one download — on mobile data every edge's measurement is the user's megabytes.
+            for (round in 0 until 2) {
+                // A cancelled search (the connect was dropped, the probe budget ran out) must not keep downloading.
+                if (!ctx.isActive) break
+                val r = download(c, downloadBytes, best.toLong()) { ctx.isActive }
+                if (r == null) break
+                samplesTaken += 1
+                if (r.kbps > kbps) kbps = r.kbps
+                steadySecs = maxOf(steadySecs, r.steadySecs)
+                if (round > 0 || confirmAboveScore == null) break
+                // Not a contender, or already clearly fast: a second download would cost data for nothing.
+                if (score(best, kbps) < confirmAboveScore || kbps >= STEADY_FAST_KBPS) break
+            }
+            if (samplesTaken == 0) {
+                LogRepository.w("[Scout] $tag: download test failed through 127.0.0.1:$port")
+            } else {
+                LogRepository.i(
+                    "[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms (median of ${samples.size}, failed=$failures) " +
+                        "kbps=$kbps (steady ${STEADY_FMT.format(steadySecs)}s, ${if (samplesTaken > 1) "best of $samplesTaken" else "1 sample"})",
+                )
+            }
             Result(best, kbps, true, failures)
         } finally {
             // Keep the client (pooled) but drop its idle connections: a probe port is gone in a moment.
             runCatching { c.connectionPool.evictAll() }
         }
+    }
+
+    private class Download(val kbps: Int, val steadySecs: Double)
+
+    /**
+     * One download through the warm client; null when the endpoint did not answer. The rate is taken over the
+     * part of the download that ran after TCP had been open for two round trips ([latencyMs]): before that
+     * the connection is still in slow start and the figure says more about the ramp than about the link.
+     * The connection setup (SOCKS, TCP, TLS through the tunnel) is latency, already measured, and is never
+     * charged to the throughput; when the steady part is too short to trust the whole download is used.
+     */
+    private fun download(c: OkHttpClient, bytes: Int, latencyMs: Long, alive: () -> Boolean = { true }): Download? {
+        var total = 0L
+        var steadyBytes = 0L
+        var firstByteAt = 0L
+        var steadyAt = 0L
+        var endAt = 0L
+        var ok = false
+        runCatching {
+            c.newCall(Request.Builder().url(String.format(DOWN_URL, bytes)).build()).execute().use { resp ->
+                val body = resp.body
+                if (resp.isSuccessful && body != null) {
+                    ok = true
+                    val source = body.byteStream()
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        if (!alive()) {
+                            ok = false
+                            break
+                        }
+                        val n = source.read(buf)
+                        if (n < 0) break
+                        if (firstByteAt == 0L) {
+                            firstByteAt = System.nanoTime()
+                            steadyAt = firstByteAt + latencyMs * 2_000_000L
+                        }
+                        total += n
+                        endAt = System.nanoTime()
+                        if (endAt >= steadyAt) steadyBytes += n
+                        if (endAt - firstByteAt > DOWNLOAD_WINDOW_NS) break
+                    }
+                }
+            }
+        }.onFailure { LogRepository.i("[Scout] download test failed: ${it.localizedMessage}") }
+        if (!ok || firstByteAt == 0L || total <= 0) return null
+        val steadyNs = endAt - steadyAt
+        val wholeSecs = (endAt - firstByteAt) / 1e9
+        var kbps: Int
+        var steadySecs = 0.0
+        if (steadyNs >= STEADY_MIN_NS && steadyBytes > 0) {
+            steadySecs = steadyNs / 1e9
+            kbps = ((steadyBytes * 8) / 1000.0 / steadySecs).toInt()
+        } else if (wholeSecs > 0.05) {
+            kbps = ((total * 8) / 1000.0 / wholeSecs).toInt()
+        } else {
+            // Too short to be a measurement at all: one round trip worth of data, report it as such.
+            kbps = ((total * 8) / 1000.0 / maxOf(wholeSecs, 0.05)).toInt()
+        }
+        return Download(kbps, steadySecs)
     }
 
     /**
@@ -157,9 +235,14 @@ object LinkProbe {
      */
     fun score(latencyMs: Int, kbps: Int, failures: Int = 0): Float {
         if (latencyMs < 0) return 0f
-        val tp = if (kbps < 0) 0.15f else (kbps.toFloat() / 5_000f).coerceIn(0f, 1f)
+        // Throughput saturates at 4 Mbit/s: on the carriers this app is for the edges deliver 0.5-4 Mbit/s,
+        // and the old 5 Mbit/s scale read every one of them as "weak", so the ranking came down to latency.
+        val tp = if (kbps < 0) 0.15f else (kbps.toFloat() / TP_SATURATE_KBPS).coerceIn(0f, 1f)
         val lat = (1f - (latencyMs.toFloat() / 900f).coerceIn(0f, 1f))
         val loss = 1f - 0.15f * failures.coerceIn(0, 3)
         return ((0.65f * tp + 0.35f * lat) * loss).coerceIn(0f, 1f)
     }
+
+    /** Throughput at or above this is "full" for the score (Mbit/s the WARP edges reach on a good link). */
+    const val TP_SATURATE_KBPS = 4_000f
 }

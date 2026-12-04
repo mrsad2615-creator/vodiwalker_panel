@@ -1101,7 +1101,6 @@ private fun CompactCapsuleContent(
                 palette = palette,
                 screenInteractive = screenInteractive,
                 centerCameraGap = centerCameraGap,
-                badgeSize = badgeSize
             )
         }
         is IslandActivity.Call -> {
@@ -1121,7 +1120,6 @@ private fun CompactCapsuleContent(
                 screenInteractive = screenInteractive,
                 isFa = isFa,
                 centerCameraGap = centerCameraGap,
-                badgeSize = badgeSize
             )
         }
         is IslandActivity.Battery -> {
@@ -1137,7 +1135,6 @@ private fun CompactCapsuleContent(
                 activity = activity,
                 isFa = isFa,
                 centerCameraGap = centerCameraGap,
-                badgeSize = badgeSize
             )
         }
         is IslandActivity.Notification -> {
@@ -1153,7 +1150,6 @@ private fun CompactCapsuleContent(
                 screenInteractive = screenInteractive,
                 isFa = isFa,
                 centerCameraGap = centerCameraGap,
-                badgeSize = badgeSize
             )
         }
     }
@@ -1226,8 +1222,7 @@ private fun CompactMusicPill(
     artworkVersion: Long,
     palette: ConcertPalette,
     screenInteractive: Boolean,
-    centerCameraGap: Dp,
-    badgeSize: Dp
+    centerCameraGap: Dp
 ) {
     val colors = DynovaTheme.colors
     val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
@@ -1366,8 +1361,7 @@ private fun CompactTimerPill(
     coordinator: IslandCoordinator,
     screenInteractive: Boolean,
     isFa: Boolean,
-    centerCameraGap: Dp,
-    badgeSize: Dp
+    centerCameraGap: Dp
 ) {
     val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
     val nowMs = rememberOneSecondTicker(
@@ -1471,8 +1465,7 @@ private fun CompactConnectivityPill(
     compactHeight: Dp,
     activity: IslandActivity.Connectivity,
     isFa: Boolean,
-    centerCameraGap: Dp,
-    badgeSize: Dp
+    centerCameraGap: Dp
 ) {
     val colors = DynovaTheme.colors
     val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
@@ -1599,8 +1592,7 @@ private fun CompactNotificationPill(
     totalNotificationCount: Int,
     screenInteractive: Boolean,
     isFa: Boolean,
-    centerCameraGap: Dp,
-    badgeSize: Dp
+    centerCameraGap: Dp
 ) {
     val colors = DynovaTheme.colors
     val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)

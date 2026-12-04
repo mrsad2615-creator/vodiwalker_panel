@@ -58,7 +58,14 @@ class AetherProcessRunner(private val context: Context) {
 
     private val quickRetryPending = AtomicBoolean(false)
 
+    /** Silence on a WireGuard tunnel before the core counts it as dead (the default 10 s fires on a lossy DNS path). */
+    private val WG_STALE_SECS = "30"
+    /** Port of the core this runner drives, put in front of its log lines (several cores run at once during a search). */
+    @Volatile
+    private var corePortTag = ""
+
     fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: suspend () -> String = { "" }) {
+        corePortTag = bindAddress.substringAfterLast(':').toIntOrNull()?.toString() ?: ""
         synchronized(lock) {
             if (runnerJob?.isActive == true) return
 
@@ -355,6 +362,14 @@ class AetherProcessRunner(private val context: Context) {
             env["AETHER_WG_ENDPOINT_COOLDOWN_SECS"] = config.wgEndpointCooldownSecs.toString()
             env["AETHER_MASQUE_VALIDATE_SECS"] = config.validateSecs.toString()
             env["AETHER_WG_VALIDATE_SECS"] = config.validateSecs.toString()
+            if (config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL) {
+                // The core's own startup data check is a DNS probe to 8.8.8.8 that WARP egress answers
+                // unreliably (it failed on links that carried real traffic fine). The app confirms the data
+                // plane with real traffic instead, and a quiet tunnel counts as dead only after 30 s, so a
+                // lossy DNS path cannot tear a working session down.
+                env["AETHER_WG_NO_DATA_CHECK"] = "1"
+                env["AETHER_WG_STALE_SECS"] = WG_STALE_SECS
+            }
             env["AETHER_MASQUE_RECONNECT_SECS"] = config.reconnectSecs.toString()
             env["AETHER_WG_RECONNECT_SECS"] = config.reconnectSecs.toString()
 
@@ -523,10 +538,11 @@ class AetherProcessRunner(private val context: Context) {
             }
         } else {
             val source = if (lower.contains("tor")) "Tor" else "AetherCore"
+            val tagged = if (corePortTag.isEmpty()) line else "[$corePortTag] $line"
             when {
-                lower.contains(" error ") || lower.contains("[error]") -> LogRepository.e(line, source)
-                lower.contains(" warn ") || lower.contains("[warn]") -> LogRepository.w(line, source)
-                else -> LogRepository.i(line, source)
+                lower.contains(" error ") || lower.contains("[error]") -> LogRepository.e(tagged, source)
+                lower.contains(" warn ") || lower.contains("[warn]") -> LogRepository.w(tagged, source)
+                else -> LogRepository.i(tagged, source)
             }
         }
 

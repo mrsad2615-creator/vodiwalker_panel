@@ -2,10 +2,12 @@ package io.github.immaghzbad.aetherst.shared.data
 
 import io.github.immaghzbad.aetherst.shared.core.NetworkClient
 import io.github.immaghzbad.aetherst.shared.model.IpInfoProvider
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,7 +26,16 @@ object IpInfoRepository {
     private val json = Json { ignoreUnknownKeys = true }
     private val mutex = kotlinx.coroutines.sync.Mutex()
 
+    /** Lookups run here: the first answer wins and the slow services are cancelled, never awaited in turn. */
+    private val fetchScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     data class ExitCountry(val ip: String, val countryCode: String, val source: String)
+
+    /** How many IP services are raced at once (direct / through the tunnel / for the exit country). */
+    private const val DIRECT_SOURCES = 5
+    private const val PROXY_SOURCES = 4
+    private const val EXIT_SOURCES = 4
+    private const val EXIT_TIMEOUT_MS: Long = 10_000L
 
     private val geoProviders = setOf(
         IpInfoProvider.IPSB,
@@ -65,29 +76,16 @@ object IpInfoRepository {
         IpInfoProvider.AMAZON to { tryViaProxyAmazon(socksHost, socksPort) }
     )
 
-    suspend fun fetchExitCountry(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true): ExitCountry? = coroutineScope {
+    suspend fun fetchExitCountry(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true): ExitCountry? {
         val base = if (useProxy) proxySources(socksHost, socksPort) else directSources()
-        val ordered = base.filter { geoProviders.contains(it.first) }.shuffled()
-        if (ordered.isEmpty()) return@coroutineScope null
-        withTimeoutOrNull(18000) {
-            val sources = ordered.map { pair -> async { pair.first to pair.second() } }
-            for (future in sources) {
-                val named = try {
-                    future.await()
-                } catch (_: Throwable) {
-                    continue
-                }
-                val result = named.second
-                val code = result?.countryCode?.trim()?.uppercase() ?: ""
-                val ip = result?.ip?.trim() ?: ""
-                if (ip.isNotEmpty() && code.isNotEmpty()) {
-                    sources.forEach { it.cancel() }
-                    LogRepository.i("Exit country via ${named.first.rawValue}: $ip ($code)", "IpWhois")
-                    return@withTimeoutOrNull ExitCountry(ip, code, named.first.rawValue)
-                }
-            }
-            null
-        }
+        val ordered = base.filter { geoProviders.contains(it.first) }.shuffled().take(EXIT_SOURCES)
+        val named = withTimeoutOrNull(EXIT_TIMEOUT_MS) { firstAnswer(ordered) } ?: return null
+        val result = named.second
+        val code = result.countryCode.trim().uppercase()
+        val ip = result.ip.trim()
+        if (ip.isEmpty() || code.isEmpty()) return null
+        LogRepository.i("Exit country via ${named.first.rawValue}: $ip ($code)", "IpWhois")
+        return ExitCountry(ip, code, named.first.rawValue)
     }
 
     suspend fun fetchIpInfo(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true, provider: IpInfoProvider = IpInfoProvider.AUTO) {
@@ -104,8 +102,8 @@ object IpInfoRepository {
                         return@withContext
                     }
                 } else {
-                    delay(800.milliseconds)
-                    for (attempt in 1..4) {
+                    delay(300.milliseconds)
+                    for (attempt in 1..3) {
                         LogRepository.i("Querying public IP via tunnel ($socksHost:$socksPort) attempt $attempt...", "IpWhois")
                         val result = fetchParallelViaProxy(socksHost, socksPort, provider)
                         if (result != null) {
@@ -113,8 +111,8 @@ object IpInfoRepository {
                             LogRepository.i("Tunnel IP: ${result.ip} (${result.country})", "IpWhois")
                             return@withContext
                         }
-                        if (attempt < 4) {
-                            delay((1200L * attempt).milliseconds)
+                        if (attempt < 3) {
+                            delay((1000L * attempt).milliseconds)
                         }
                     }
                     LogRepository.w("SOCKS proxy lookup failed after all attempts.", "IpWhois")
@@ -134,34 +132,47 @@ object IpInfoRepository {
         }
     }
 
-    private suspend fun fetchParallelDirect(provider: IpInfoProvider = IpInfoProvider.AUTO): IpInfo? = coroutineScope {
+    private suspend fun fetchParallelDirect(provider: IpInfoProvider = IpInfoProvider.AUTO): IpInfo? {
         val all = directSources()
-        val ordered = if (provider == IpInfoProvider.AUTO) all.shuffled() else all.filter { it.first == provider }
-        if (ordered.isEmpty()) return@coroutineScope null
-        val sources = ordered.map { async { it.second() } }
-        for (future in sources) {
-            val result = future.await()
-            if (result != null) {
-                sources.forEach { it.cancel() }
-                return@coroutineScope result
-            }
-        }
-        null
+        val ordered = if (provider == IpInfoProvider.AUTO) all.shuffled().take(DIRECT_SOURCES) else all.filter { it.first == provider }
+        return firstAnswer(ordered)?.second
     }
 
-    private suspend fun fetchParallelViaProxy(socksHost: String, socksPort: Int, provider: IpInfoProvider = IpInfoProvider.AUTO): IpInfo? = coroutineScope {
-        val all = proxySources(socksHost, socksPort)
-        val ordered = if (provider == IpInfoProvider.AUTO) all.shuffled() else all.filter { it.first == provider }
-        if (ordered.isEmpty()) return@coroutineScope null
-        val sources = ordered.map { async { it.second() } }
-        for (future in sources) {
-            val result = future.await()
-            if (result != null) {
-                sources.forEach { it.cancel() }
-                return@coroutineScope result
+    /**
+     * Starts every source at once and returns the first answer; the rest are cancelled. (They used to be awaited
+     * in list order, so one slow service held the result back for its whole timeout.)
+     */
+    private suspend fun firstAnswer(sources: List<Pair<IpInfoProvider, () -> IpInfo?>>): Pair<IpInfoProvider, IpInfo>? {
+        if (sources.isEmpty()) return null
+        val answers = Channel<Pair<IpInfoProvider, IpInfo?>?>(Channel.UNLIMITED)
+        val jobs = sources.map { (provider, src) ->
+            fetchScope.launch {
+                val r = try {
+                    src()
+                } catch (_: Throwable) {
+                    null
+                }
+                answers.trySend(provider to r)
             }
         }
-        null
+        try {
+            var failures = 0
+            while (failures < sources.size) {
+                val a = answers.receive()
+                if (a?.second != null) return a
+                failures++
+            }
+            return null
+        } finally {
+            jobs.forEach { it.cancel() }
+        }
+    }
+
+    private suspend fun fetchParallelViaProxy(socksHost: String, socksPort: Int, provider: IpInfoProvider = IpInfoProvider.AUTO): IpInfo? {
+        val all = proxySources(socksHost, socksPort)
+        // Through the tunnel only a few services are raced: each one is traffic on a link that has just come up.
+        val ordered = if (provider == IpInfoProvider.AUTO) all.shuffled().take(PROXY_SOURCES) else all.filter { it.first == provider }
+        return firstAnswer(ordered)?.second
     }
 
     private fun tryViaProxyIpSb(socksHost: String, socksPort: Int): IpInfo? {
@@ -169,8 +180,8 @@ object IpInfoRepository {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
             val client = NetworkClient.instance.newBuilder()
                 .proxy(proxy)
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
 
             val request = Request.Builder()
@@ -203,8 +214,8 @@ object IpInfoRepository {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
             val client = NetworkClient.instance.newBuilder()
                 .proxy(proxy)
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
 
             val request = Request.Builder()
@@ -235,8 +246,8 @@ object IpInfoRepository {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
             val client = NetworkClient.instance.newBuilder()
                 .proxy(proxy)
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
 
             val request = Request.Builder()
@@ -268,8 +279,8 @@ object IpInfoRepository {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
             val client = NetworkClient.instance.newBuilder()
                 .proxy(proxy)
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
 
             val request = Request.Builder()
@@ -297,8 +308,8 @@ object IpInfoRepository {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
             val client = NetworkClient.instance.newBuilder()
                 .proxy(proxy)
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
 
             val request = Request.Builder()
@@ -329,8 +340,8 @@ object IpInfoRepository {
     private fun tryDirectIpSb(): IpInfo? {
         return try {
             val client = NetworkClient.instance.newBuilder()
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
             val request = Request.Builder().url("https://api.ip.sb/geoip").build()
             client.newCall(request).execute().use { response ->
@@ -351,8 +362,8 @@ object IpInfoRepository {
     private fun tryDirectIpify(): IpInfo? {
         return try {
             val client = NetworkClient.instance.newBuilder()
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
             val request = Request.Builder().url("https://api.ipify.org?format=json").build()
             client.newCall(request).execute().use { response ->
@@ -369,8 +380,8 @@ object IpInfoRepository {
     private fun tryDirectIpinfoIo(): IpInfo? {
         return try {
             val client = NetworkClient.instance.newBuilder()
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
             val request = Request.Builder().url("https://ipinfo.io/json").build()
             client.newCall(request).execute().use { response ->
@@ -389,8 +400,8 @@ object IpInfoRepository {
     private fun tryDirectIfconfig(): IpInfo? {
         return try {
             val client = NetworkClient.instance.newBuilder()
-                .connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
-                .readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
+                .readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS)
                 .build()
             val request = Request.Builder().url("https://ifconfig.me/all.json").build()
             client.newCall(request).execute().use { response ->
@@ -408,7 +419,7 @@ object IpInfoRepository {
     private fun tryViaProxyIpWhoIs(socksHost: String, socksPort: Int): IpInfo? {
         return try {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
-            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://ipwho.is/").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -432,7 +443,7 @@ object IpInfoRepository {
     private fun tryViaProxyFreeIpApi(socksHost: String, socksPort: Int): IpInfo? {
         return try {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
-            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://freeipapi.com/api/json").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -455,7 +466,7 @@ object IpInfoRepository {
 
     private fun tryDirectIpWhoIs(): IpInfo? {
         return try {
-            val client = NetworkClient.instance.newBuilder().connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://ipwho.is/").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -472,7 +483,7 @@ object IpInfoRepository {
 
     private fun tryDirectFreeIpApi(): IpInfo? {
         return try {
-            val client = NetworkClient.instance.newBuilder().connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://freeipapi.com/api/json").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -490,7 +501,7 @@ object IpInfoRepository {
     private fun tryViaProxyGeojs(socksHost: String, socksPort: Int): IpInfo? {
         return try {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
-            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://get.geojs.io/v1/ip/geo.json").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -514,7 +525,7 @@ object IpInfoRepository {
     private fun tryViaProxyReallyFree(socksHost: String, socksPort: Int): IpInfo? {
         return try {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
-            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://reallyfreegeoip.org/json/").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -538,7 +549,7 @@ object IpInfoRepository {
     private fun tryViaProxyGeoIpLookup(socksHost: String, socksPort: Int): IpInfo? {
         return try {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
-            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://json.geoiplookup.io/").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -562,7 +573,7 @@ object IpInfoRepository {
     private fun tryViaProxyFreeFreeIpApi(socksHost: String, socksPort: Int): IpInfo? {
         return try {
             val proxy = Proxy(Proxy.Type.SOCKS, InetSocketAddress(socksHost, socksPort))
-            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().proxy(proxy).connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://free.freeipapi.com/api/json").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -585,7 +596,7 @@ object IpInfoRepository {
 
     private fun tryDirectGeojs(): IpInfo? {
         return try {
-            val client = NetworkClient.instance.newBuilder().connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://get.geojs.io/v1/ip/geo.json").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -602,7 +613,7 @@ object IpInfoRepository {
 
     private fun tryDirectReallyFree(): IpInfo? {
         return try {
-            val client = NetworkClient.instance.newBuilder().connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://reallyfreegeoip.org/json/").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -619,7 +630,7 @@ object IpInfoRepository {
 
     private fun tryDirectGeoIpLookup(): IpInfo? {
         return try {
-            val client = NetworkClient.instance.newBuilder().connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://json.geoiplookup.io/").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {
@@ -636,7 +647,7 @@ object IpInfoRepository {
 
     private fun tryDirectFreeFreeIpApi(): IpInfo? {
         return try {
-            val client = NetworkClient.instance.newBuilder().connectTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(8000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+            val client = NetworkClient.instance.newBuilder().connectTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).readTimeout(4000, java.util.concurrent.TimeUnit.MILLISECONDS).build()
             val request = Request.Builder().url("https://free.freeipapi.com/api/json").header("User-Agent", "Mozilla/5.0").build()
             client.newCall(request).execute().use { response ->
                 if (response.isSuccessful) {

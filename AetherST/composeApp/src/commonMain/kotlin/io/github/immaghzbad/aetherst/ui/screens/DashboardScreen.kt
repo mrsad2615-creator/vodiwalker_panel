@@ -1461,7 +1461,12 @@ fun IosStatusHeroCard(
                                     .replace("{country}", countryLabel ?: strings.FASTEST_COUNTRY_UNKNOWN)
                                     .replace("{ping}", measured.pingMs.toString())
                                     .replace("{speed}", if (measured.kbps >= 0) formatSpeedValue(measured.kbps * 1000.0 / 8.0) else "—")
-                                    .replace("{source}", if (measured.source == "psiphon") strings.FASTEST_SOURCE_PSIPHON else strings.FASTEST_SOURCE_EDGE)
+                                    .replace("{source}", if (measured.source == "psiphon") strings.FASTEST_SOURCE_PSIPHON else strings.FASTEST_SOURCE_EDGE) +
+                                    // Through the Psiphon chain the direct link is measured too, so the user sees what the chain costs.
+                                    (if (measured.directPingMs >= 0) strings.FASTEST_VS_DIRECT
+                                        .replace("{ping}", measured.directPingMs.toString())
+                                        .replace("{speed}", if (measured.directKbps >= 0) formatSpeedValue(measured.directKbps * 1000.0 / 8.0) else "—")
+                                    else "")
                             } else strings.FASTEST_MEASURING,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,

@@ -48,6 +48,9 @@ data class FastestResult(
     val pingMs: Int,
     /** Short download through the link, kbit/s (-1 when it failed). */
     val kbps: Int,
+    /** The same measurement through the direct core alone while the Psiphon chain is on (-1 = not measured). */
+    val directPingMs: Int = -1,
+    val directKbps: Int = -1,
 )
 
 /** Snapshot of the scout, published to the dashboard card. */

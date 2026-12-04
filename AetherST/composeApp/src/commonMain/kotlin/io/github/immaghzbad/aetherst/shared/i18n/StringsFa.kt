@@ -141,6 +141,7 @@ object StringsFa : AppStrings {
     override val FASTEST_COUNTRY_UNKNOWN = "نامشخص"
     override val FASTEST_SOURCE_EDGE = "مسیر مستقیم"
     override val FASTEST_SOURCE_PSIPHON = "خروجی سایفون"
+    override val FASTEST_VS_DIRECT = " · بدون سایفون: {ping} میلی‌ثانیه، {speed}"
     override val FALLBACK_ACTIVE = "Psiphon اضطراری"
     override val STATUS_SCOUT_SEARCHING = "جست‌وجوی قوی‌ترین مسیر…"
     override val CONNECTED_IN = "اتصال در {s} ثانیه"

@@ -148,6 +148,8 @@ interface AppStrings {
     val FASTEST_COUNTRY_UNKNOWN: String
     val FASTEST_SOURCE_EDGE: String
     val FASTEST_SOURCE_PSIPHON: String
+    /** Appended to the measurement row while the Psiphon chain is on: the same link without it. */
+    val FASTEST_VS_DIRECT: String
     val FALLBACK_ACTIVE: String
     val STATUS_SCOUT_SEARCHING: String
     val CONNECTED_IN: String

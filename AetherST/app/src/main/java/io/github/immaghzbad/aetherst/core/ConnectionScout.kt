@@ -34,9 +34,9 @@ import kotlin.random.Random
  * user watches the search): up to [PRE_BUDGET_MS] is spent racing Cloudflare edges and
  * transports. Every candidate is a real core started on its own port pinned to one edge,
  * measured through its SOCKS listener (median latency of three requests, request failures,
- * a short download) and stopped again; three run at a time. The strongest measured link is
- * handed back and the controller brings the tunnel up on it. When nothing answers the
- * controller does a normal (scanning) connect.
+ * a short download); four run at a time. The strongest core is kept alive and handed to the
+ * controller, which adopts it as the session (no second handshake); the rest are stopped. When
+ * nothing answers the controller does a normal (scanning) connect.
  *
  * Phase 2, AFTER the connect ([startWatching]): every few minutes the live link and the best
  * alternatives are re-measured; a link that is clearly stronger (twice in a row, or
@@ -58,6 +58,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
         /** True while the connect attempt or the running session is still alive. */
         fun sessionLive(): Boolean
+
+        /** Address the cores bind on ("127.0.0.1", or "0.0.0.0" while the hotspot is shared). */
+        fun bindHost(): String = "127.0.0.1"
     }
 
     /** Outcome of the pre-connect search: the strongest measured link plus every measurement. */
@@ -68,10 +71,25 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val durationMs: Long,
     )
 
+    /**
+     * The winning probe core, still running: it was validated by real traffic during the search and is
+     * already on the strongest measured edge. The controller adopts it as the session core instead of
+     * a second handshake (which WARP egress too often fails to confirm). [httpPort] is the HTTP proxy
+     * it exposes — the Psiphon chain's upstream.
+     */
+    class LiveCore(val runner: AetherProcessRunner, val candidate: ScoutCandidate, val config: AetherConfig, val port: Int, val httpPort: Int)
+
     private data class Slot(val protocol: String, val transport: String, val port: Int, val label: String, val pinned: Boolean = true)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
+
+    /** A finished probe: its core process, the config it runs with and the measured candidate. */
+    private class Probe(val runner: AetherProcessRunner, val cfg: AetherConfig, val port: Int, val httpPort: Int, val candidate: ScoutCandidate)
+
+    /** The strongest probe core of the current search, kept alive so it can become the session. */
+    @Volatile
+    private var kept: Probe? = null
 
     @Volatile
     private var running = false
@@ -81,35 +99,51 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     // ------------------------------------------------------------------ phase 1: search before the connect
 
     /**
-     * Measures the candidates with throw-away cores and returns the strongest one. Runs inside
+     * Measures the candidate edges with short-lived cores and returns the strongest one. Runs inside
      * the caller's connect coroutine (so cancelling the connect cancels the search) and never
-     * spends more than about [PRE_BUDGET_MS].
+     * spends more than about [budgetMs]; it ends early once a link is clearly strong. The strongest
+     * core stays alive for [takeCore]. [budgetMs] is shorter when the Psiphon chain is on, so the
+     * chain still fits in the same minute.
      */
-    /** [budgetMs] is shorter when the Psiphon chain is on, so the chain still fits in the same minute. */
-    suspend fun searchBeforeConnect(config: AetherConfig, seed: ScoutCandidate? = null, budgetMs: Long = PRE_BUDGET_MS): SearchResult {
+    suspend fun searchBeforeConnect(config: AetherConfig, seeds: List<ScoutCandidate> = emptyList(), budgetMs: Long = PRE_BUDGET_MS): SearchResult {
         val started = System.currentTimeMillis()
         val deadline = started + budgetMs
         val bytes = downloadBytes()
         val base = host.sessionConfig()
+        val bindHost = host.bindHost()
         val userPort = host.userPort()
         val ports = probePorts(userPort)
-        val candidates = buildCandidates(base, seed)
+        val candidates = buildCandidates(base, seeds)
         val total = candidates.size
         val measured = ArrayList<ScoutCandidate>(total)
         var tested = 0
-
+        releaseCore()
         publish(ScoutState(phase = ScoutPhase.SEARCHING, progress = 0f, tested = 0, total = total, candidates = emptyList()))
         for (batch in candidates.chunked(PARALLEL)) {
             if (!host.sessionLive() || System.currentTimeMillis() > deadline) break
             // Never let the last batch run past the budget by more than a few seconds.
             val remaining = (deadline - System.currentTimeMillis()).coerceAtLeast(MIN_PROBE_TIMEOUT_MS)
             val batchTimeout = min(PROBE_TIMEOUT_MS, remaining)
-            val batchResults = coroutineScope {
+            val probes = coroutineScope {
                 batch.mapIndexed { i, c ->
-                    async { probeCandidate(base, c, ports[i], bytes, if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, remaining) else batchTimeout) }
+                    async { probeCandidate(base, c, ports[i % ports.size], bindHost, bytes, if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, remaining) else batchTimeout) }
                 }.awaitAll()
             }
-            measured += batchResults
+            // Only the strongest core so far stays alive (it becomes the session); every other probe is released now.
+            val batchBest = probes.filter { it.candidate.ok }.maxByOrNull { it.candidate.score }
+            for (p in probes) {
+                val keep = batchBest != null && p === batchBest && (kept == null || p.candidate.score > kept!!.candidate.score)
+                if (keep) {
+                    kept?.let { old ->
+                        runCatching { old.runner.release() }
+                        LogRepository.i("[Scout] ${p.candidate.endpoint} measured stronger than ${old.candidate.endpoint} -> its core is now the session candidate")
+                    }
+                    kept = p
+                } else {
+                    runCatching { p.runner.release() }
+                }
+            }
+            measured += probes.map { it.candidate }
             tested += batch.size
             publish(
                 ScoutState(
@@ -122,21 +156,21 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             )
             // Faster connect: a link that is already strong ends the search instead of measuring every edge.
             val bestSoFar = measured.filter { it.ok }.maxByOrNull { it.score }
-            if (bestSoFar != null && bestSoFar.score >= STRONG_LINK_SCORE) {
+            if (bestSoFar != null && strongEnough(bestSoFar, tested)) {
                 LogRepository.i(
-                    "[Scout] strong link found after $tested of $total probes (${bestSoFar.label} ${bestSoFar.endpoint}, " +
-                        "latency=${bestSoFar.latencyMs}ms kbps=${bestSoFar.kbps} score=${(bestSoFar.score * 100).toInt()}%) -> connecting now",
+                    "[Scout] strong link after $tested of $total probes (${bestSoFar.label} ${bestSoFar.endpoint}, " +
+                        "latency=${bestSoFar.latencyMs}ms kbps=${bestSoFar.kbps} score=${(bestSoFar.score * 100).toInt()}%) -> connecting on it now",
                 )
                 break
             }
         }
-
         val ranked = measured.filter { it.ok }.sortedByDescending { it.score }
         val winner = ranked.firstOrNull()
         val duration = System.currentTimeMillis() - started
         LogRepository.i(
             "[Scout] pre-connect search finished in ${duration / 1000}s: tested=$tested ok=${ranked.size}" +
-                (winner?.let { " -> ${it.label} ${it.endpoint} latency=${it.latencyMs}ms kbps=${it.kbps}" } ?: " -> nothing answered"),
+                (winner?.let { " -> ${it.label} ${it.endpoint} latency=${it.latencyMs}ms kbps=${it.kbps}" } ?: " -> nothing answered") +
+                (if (kept != null) " (its core is kept alive as the session)" else ""),
         )
         publish(
             ScoutState(
@@ -152,6 +186,19 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             ),
         )
         return SearchResult(winner, measured.toList(), tested, duration)
+    }
+
+    /** Hands the kept core over exactly once; null when no core is alive. */
+    fun takeCore(): LiveCore? {
+        val k = kept ?: return null
+        kept = null
+        return LiveCore(k.runner, k.candidate, k.cfg, k.port, k.httpPort)
+    }
+
+    /** Releases the kept core (connect cancelled, stale attempt, or the controller did not adopt it). */
+    fun releaseCore() {
+        kept?.let { runCatching { it.runner.release() } }
+        kept = null
     }
 
     // ------------------------------------------------------------------ phase 2: watch after the connect
@@ -176,6 +223,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         running = false
         job?.cancel()
         job = null
+        releaseCore()
         Bridge.scoutState.value = ScoutState(phase = ScoutPhase.IDLE)
     }
 
@@ -226,9 +274,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val activeNow = active?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true) ?: now
             active = activeNow
             val alternatives = results.filter { it.ok && !it.isCurrent && it.endpoint != activeNow.endpoint }.sortedByDescending { it.score }.take(RECHECK_TOP)
-            val rechecked = if (alternatives.isEmpty()) emptyList() else coroutineScope {
-                alternatives.mapIndexed { i, c -> async { probeCandidate(cfg, c, ports[i % ports.size], bytes, PROBE_TIMEOUT_MS) } }.awaitAll()
+            val probes = if (alternatives.isEmpty()) emptyList() else coroutineScope {
+                alternatives.mapIndexed { i, c -> async { probeCandidate(cfg, c, ports[i % ports.size], host.bindHost(), bytes, PROBE_TIMEOUT_MS) } }.awaitAll()
             }
+            // Background probes never become the session (the switch below dials the chosen edge itself): release them now.
+            probes.forEach { runCatching { it.runner.release() } }
+            val rechecked = probes.map { it.candidate }
             results = mergeResults(results, rechecked)
             val win = pickWinner(rechecked.filter { it.ok }.sortedByDescending { it.score }, active)
             if (win == null) {
@@ -291,18 +342,20 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     }
 
     /** Starts a throw-away core on [port] pinned to the candidate's edge, measures it, stops it. */
-    private suspend fun probeCandidate(base: AetherConfig, cand: ScoutCandidate, port: Int, bytes: Int, timeoutMs: Long = PROBE_TIMEOUT_MS): ScoutCandidate {
-        val probe = AetherProcessRunner(context)
+    private suspend fun probeCandidate(base: AetherConfig, cand: ScoutCandidate, port: Int, bindHost: String, bytes: Int, timeoutMs: Long = PROBE_TIMEOUT_MS): Probe {
+        val runner = AetherProcessRunner(context)
+        val httpPort = port + PROBE_HTTP_PORT_OFFSET
+        val cfg = probeConfig(base, cand, httpPort)
+        var result = cand.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f)
         try {
-            val cfg = probeConfig(base, cand)
             // Through the Psiphon road every handshake costs a few more round trips: wait longer for the port.
             val waitPortMs = if (cfg.upstreamProxyEnabled) PORT_WAIT_ROAD_MS else PORT_WAIT_MS
             val outcome = withTimeoutOrNull(timeoutMs) {
-                probe.start(cfg, "127.0.0.1:$port", onCodeRequired = {}, inputProvider = { "" })
+                runner.start(cfg, "$bindHost:$port", onCodeRequired = {}, inputProvider = { "" })
                 val waitUntil = System.currentTimeMillis() + waitPortMs
                 var ready = false
                 while (System.currentTimeMillis() < waitUntil) {
-                    val st = probe.connectionStatus.value
+                    val st = runner.connectionStatus.value
                     if (st == ConnectionStatus.ERROR) return@withTimeoutOrNull null
                     if (st == ConnectionStatus.SOCKS_READY || LinkProbe.portOpen(port)) {
                         ready = true
@@ -314,15 +367,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 delay(250)
                 LinkProbe.measure(port, bytes, "${cand.label} ${cand.endpoint}")
             }
-            val r = outcome ?: return cand.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f)
-            if (!r.ok) return cand.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f)
-            return cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures))
-        } finally {
-            runCatching { probe.release() }
+            val r = outcome
+            if (r != null && r.ok) result = cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures))
+        } catch (e: Throwable) {
+            // Cancelled or failed: this core is nobody's session. (The caller releases the finished probes.)
+            runCatching { runner.release() }
+            throw e
         }
+        return Probe(runner, cfg, port, httpPort, result)
     }
 
-    private fun probeConfig(base: AetherConfig, cand: ScoutCandidate): AetherConfig {
+    private fun probeConfig(base: AetherConfig, cand: ScoutCandidate, httpPort: Int): AetherConfig {
         val proto = runCatching { AetherProtocol.valueOf(cand.protocol.uppercase()) }.getOrDefault(base.protocol)
         // A pinned edge dials one gateway; "auto" lets the core scan its own (GOOL inside the two-layer link).
         val pinned = cand.endpoint.contains(":")
@@ -336,14 +391,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             wiwOuter = "",
             wiwInner = "",
             wiwScan = false,
+            // Session-grade from the start: the winning probe is adopted as the session core, so it has to
+            // reconnect like one. The core's own startup data check (a DNS probe to 8.8.8.8, which WARP egress
+            // answers unreliably) stays off — the HTTP measurement through the SOCKS port is the real check.
             quickReconnect = false,
-            smartReconnect = false,
-            reconnectRetryLimit = 1,
+            smartReconnect = base.smartReconnect,
+            reconnectRetryLimit = base.reconnectRetryLimit,
+            reconnectSecs = base.reconnectSecs,
             noDataCheck = true,
-            validateSecs = 4,
-            reconnectSecs = 1,
+            validateSecs = PROBE_VALIDATE_SECS,
             echEnabled = false,
-            httpProxyEnabled = false,
+            httpProxyEnabled = true,
+            httpPort = httpPort.toString(),
             cloakEnabled = false,
             mimEnabled = false,
             psiphonEnabled = false,
@@ -365,7 +424,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      * over the WARP port range, plus MASQUE on 443 as alternatives. The remembered best link,
      * when fresh, is measured first.
      */
-    private fun buildCandidates(base: AetherConfig, seed: ScoutCandidate?): List<ScoutCandidate> {
+    private fun buildCandidates(base: AetherConfig, seeds: List<ScoutCandidate>): List<ScoutCandidate> {
         val ips = EDGE_IPS.shuffled(Random(System.nanoTime()))
         // Only the user's own protocol is measured, so a win never rewrites the protocol they chose (a WireGuard
         // user used to be switched to MASQUE when a MASQUE edge measured better). The carrier may differ within a
@@ -398,12 +457,16 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 transport = slot.transport,
             )
         }
-        val s = seed ?: return fresh
-        if (!s.endpoint.contains(":") && s.endpoint != AUTO_ENDPOINT) return fresh
-        // A remembered link of another protocol (from before the per-protocol search) is not a candidate here.
-        if (s.protocol.lowercase() != base.protocol.name.lowercase()) return fresh
-        return listOf(s.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f, isCurrent = false)) +
-            fresh.filter { it.endpoint != s.endpoint }.take(MAX_CANDIDATES - 1)
+        // Last session's strongest edges of this protocol go first, so a repeat search usually ends after
+        // its first batch; a remembered link of another protocol is not a candidate here.
+        val proto = base.protocol.name.lowercase()
+        val remembered = seeds
+            .filter { it.protocol.lowercase() == proto && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
+            .distinctBy { it.endpoint }
+            .take(REMEMBERED_FIRST)
+        if (remembered.isEmpty()) return fresh
+        return remembered.map { it.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f, isCurrent = false) } +
+            fresh.filter { c -> remembered.none { it.endpoint == c.endpoint } }.take(MAX_CANDIDATES - remembered.size)
     }
 
     /** WireGuard edges over the ports WARP answers on; 2408 first because it is the most widely open. */
@@ -445,7 +508,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         else -> cfg.protocol.displayName
     }
 
-    private fun probePorts(userPort: Int): List<Int> = listOf(userPort + 10, userPort + 11, userPort + 12)
+    private fun probePorts(userPort: Int): List<Int> = listOf(userPort + 10, userPort + 11, userPort + 12, userPort + 13)
 
     /** Light profile: ~300 KB per candidate on mobile data, ~1 MB on Wi-Fi. */
     private fun downloadBytes(): Int = try {
@@ -471,6 +534,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     companion object {
         const val KEY_BEST = "scout_last_best"
+        /** The strongest few edges of the last search, measured first next time. */
+        const val KEY_TOP = "scout_top_links"
+        const val REMEMBERED_FIRST = 3
+        const val TOP_TTL_MS: Long = 24 * 60 * 60 * 1000L
         /** Remembered best link of the two-layer session (kept apart from the single-layer one). */
         const val KEY_BEST_2L = "scout_last_best_2l"
         /** Endpoint marker for a candidate that scans its own gateway instead of dialling a pinned edge. */
@@ -480,16 +547,23 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val BEST_TTL_MS: Long = 12 * 60 * 60 * 1000L
         /** Wall-clock budget of the search that runs before every connect. */
         const val PRE_BUDGET_MS: Long = 60_000L
-        const val PROBE_TIMEOUT_MS: Long = 16_000L
+        const val PROBE_TIMEOUT_MS: Long = 10_000L
         const val MIN_PROBE_TIMEOUT_MS: Long = 6_000L
-        const val PORT_WAIT_MS: Long = 8_000L
+        const val PORT_WAIT_MS: Long = 6_000L
+        /** The probe cores also expose an HTTP proxy (the chain's upstream) this many ports above their SOCKS port. */
+        const val PROBE_HTTP_PORT_OFFSET = 100
+        const val PROBE_VALIDATE_SECS = 6
         /** Same, when the probe dials through the Psiphon road (two-layer link). */
         const val PORT_WAIT_ROAD_MS: Long = 18_000L
         const val MAX_CANDIDATES = 12
-        const val PARALLEL = 3
+        const val PARALLEL = 4
         /** A measured link at or above this score ends the pre-connect search early (see LinkProbe.score):
          *  roughly 4 Mbit/s or more at 400 ms, or full throughput at up to ~650 ms. */
         const val STRONG_LINK_SCORE: Float = 0.62f
+        /** WARP links rarely reach [STRONG_LINK_SCORE]; after a batch or two a link at this score (about
+         *  170 ms and 1.2 Mbit/s) is good enough — measuring every edge costs more than it gains. */
+        const val GOOD_LINK_SCORE: Float = 0.40f
+        const val MIN_TESTED_FOR_GOOD = 4
         const val RECHECK_TOP = 3
         const val SWITCH_MARGIN = 1.15f
 
@@ -511,6 +585,44 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (!endpoint.contains(":") && endpoint != AUTO_ENDPOINT) return null
             return SavedBest(parts[0].trim().lowercase(), endpoint, parts[2].trim(), parts[3].trim())
         }
+
+        /** The strongest edges of the last [TOP_TTL_MS], best first. */
+        fun loadTop(context: Context): List<SavedBest> {
+            val raw = try {
+                getSettings(PlatformContext(context)).getString(KEY_TOP, "")
+            } catch (_: Exception) {
+                ""
+            }
+            return raw.split("\n").mapNotNull { line -> parseSaved(line) }.take(REMEMBERED_FIRST)
+        }
+
+        /** Remembers the strongest measured links (best first) for the next search. */
+        fun rememberTop(context: Context, ranked: List<ScoutCandidate>) {
+            runCatching {
+                val top = ranked.filter { it.ok && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
+                    .sortedByDescending { it.score }
+                    .take(REMEMBERED_FIRST)
+                if (top.isEmpty()) return
+                val now = System.currentTimeMillis()
+                getSettings(PlatformContext(context)).putString(KEY_TOP, top.joinToString("\n") { c ->
+                    "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|$now"
+                })
+            }
+        }
+
+        private fun parseSaved(line: String): SavedBest? {
+            val parts = line.split("|")
+            if (parts.size < 5) return null
+            val ts = parts[4].trim().toLongOrNull() ?: return null
+            if (System.currentTimeMillis() - ts > TOP_TTL_MS) return null
+            val endpoint = parts[1].trim()
+            if (!endpoint.contains(":") && endpoint != AUTO_ENDPOINT) return null
+            return SavedBest(parts[0].trim().lowercase(), endpoint, parts[2].trim(), parts[3].trim())
+        }
+
+        /** A link that ends the search early: clearly strong, or good enough once a batch has been measured. */
+        fun strongEnough(best: ScoutCandidate, tested: Int): Boolean =
+            best.score >= STRONG_LINK_SCORE || (tested >= MIN_TESTED_FOR_GOOD && best.score >= GOOD_LINK_SCORE)
 
         fun rememberBest(context: Context, c: ScoutCandidate, key: String = KEY_BEST) {
             runCatching {

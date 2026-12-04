@@ -141,6 +141,7 @@ object StringsEn : AppStrings {
     override val FASTEST_COUNTRY_UNKNOWN = "unknown"
     override val FASTEST_SOURCE_EDGE = "direct link"
     override val FASTEST_SOURCE_PSIPHON = "Psiphon exit"
+    override val FASTEST_VS_DIRECT = " · without Psiphon: {ping} ms, {speed}"
     override val FALLBACK_ACTIVE = "Psiphon last resort"
     override val STATUS_SCOUT_SEARCHING = "Searching for the strongest link…"
     override val CONNECTED_IN = "Connected in {s}s"

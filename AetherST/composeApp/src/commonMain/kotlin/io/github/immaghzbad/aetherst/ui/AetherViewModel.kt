@@ -738,8 +738,8 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                         ipRetryJob?.cancel()
                         ipRetryJob = viewModelScope.launch {
                             var attempts = 0
-                            while (attempts < 6) {
-                                delay(7000.milliseconds)
+                            while (attempts < 4) {
+                                delay(8000.milliseconds)
                                 val current = IpInfoRepository.ipInfo.value
                                 if (current.ip.isEmpty() || current.isLoading) {
                                     fetchPublicIp()

@@ -42,9 +42,30 @@ object LinkProbe {
         false
     }
 
+    /** One small HTTPS request through 127.0.0.1:[port]: the round-trip in ms, -1 when nothing answered. */
+    suspend fun ping(port: Int, tag: String): Int = withContext(Dispatchers.IO) {
+        val c = client(port, 4)
+        try {
+            val t0 = System.nanoTime()
+            val ok = runCatching {
+                c.newCall(Request.Builder().url(TRACE_URL).build()).execute().use { resp ->
+                    resp.isSuccessful || resp.code in 300..399
+                }
+            }.getOrDefault(false)
+            if (ok) {
+                ((System.nanoTime() - t0) / 1_000_000L).toInt()
+            } else {
+                LogRepository.i("[LinkProbe] $tag: no answer through 127.0.0.1:$port")
+                -1
+            }
+        } finally {
+            shutdown(c)
+        }
+    }
+
     suspend fun measure(port: Int, downloadBytes: Int, tag: String): Result = withContext(Dispatchers.IO) {
-        val trace = client(port, 5)
-        val down = client(port, 9)
+        val trace = client(port, 4)
+        val down = client(port, 6)
         try {
             // Median of three: one slow or lost request shows up instead of being hidden by the best sample.
             val samples = ArrayList<Int>(3)

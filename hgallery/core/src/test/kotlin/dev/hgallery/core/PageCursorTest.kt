@@ -16,26 +16,35 @@ import kotlin.test.assertTrue
  */
 class PageCursorTest {
 
+    private companion object {
+        /** The page size the app uses. */
+        const val PAGE = 500
+
+        /** Bound on the loops: a regression must fail the assertion, not hang the run. */
+        const val MAX_PAGES = 100
+    }
+
     @Test
     fun aShortPageEndsTheRead() {
-        assertTrue(PageCursor.isDone(rowsRead = 0, pageSize = 500))
-        assertTrue(PageCursor.isDone(rowsRead = 499, pageSize = 500))
-        assertFalse(PageCursor.isDone(rowsRead = 500, pageSize = 500))
+        assertTrue(PageCursor.isDone(rowsRead = 0, pageSize = PAGE))
+        assertTrue(PageCursor.isDone(rowsRead = 499, pageSize = PAGE))
+        assertFalse(PageCursor.isDone(rowsRead = PAGE, pageSize = PAGE))
     }
 
     @Test
     fun anExactlyFullLibraryEndsOnTheEmptyPage() {
         // 1000 rows, 500 per page: full, full, empty. The third request is what proves the
         // loop terminates, and it is why an empty page has to count as done.
+        val remaining = 1000
         var offset = 0
         val pages = mutableListOf<Int>()
-        val remaining = 1000
-        while (true) {
-            val rows = (remaining - offset).coerceAtMost(500).coerceAtLeast(0)
+        // The bound is the loop condition rather than a second `break`, so a regression
+        // fails the assertion below instead of hanging the test run.
+        while (pages.size < MAX_PAGES) {
+            val rows = (remaining - offset).coerceAtMost(PAGE).coerceAtLeast(0)
             pages += rows
-            if (PageCursor.isDone(rows, 500)) break
+            if (PageCursor.isDone(rows, PAGE)) break
             offset = PageCursor.advance(offset, rows)
-            if (pages.size > 10) break // guard: a regression would loop forever
         }
         assertEquals(listOf(500, 500, 0), pages)
     }
@@ -48,13 +57,12 @@ class PageCursorTest {
         var offset = 0
         var seen = 0
         var pages = 0
-        while (true) {
-            val rows = (total - offset).coerceAtMost(500).coerceAtLeast(0)
+        while (pages < MAX_PAGES) {
+            val rows = (total - offset).coerceAtMost(PAGE).coerceAtLeast(0)
             seen += rows
             pages++
-            if (PageCursor.isDone(rows, 500)) break
+            if (PageCursor.isDone(rows, PAGE)) break
             offset = PageCursor.advance(offset, rows)
-            if (pages > 100) break
         }
         assertEquals(total, seen)
         // 14 full pages of 500 (7000), one page of 321, and that page is short so the
@@ -76,7 +84,7 @@ class PageCursorTest {
     fun anEmptyFirstPageIsDone() {
         // No media permission, or an empty library. Neither is an error and neither should
         // ask again.
-        assertTrue(PageCursor.isDone(rowsRead = 0, pageSize = 500))
+        assertTrue(PageCursor.isDone(rowsRead = 0, pageSize = PAGE))
     }
 
     @Test
@@ -92,7 +100,7 @@ class PageCursorTest {
             "nextOffset must reject a zero page size",
         )
         assertTrue(
-            runCatching { PageCursor.nextOffset(offset = -1, pageSize = 500) }.isFailure,
+            runCatching { PageCursor.nextOffset(offset = -1, pageSize = PAGE) }.isFailure,
             "nextOffset must reject a negative offset",
         )
     }
@@ -102,6 +110,6 @@ class PageCursorTest {
         // A query cannot return fewer than nothing. If it does, the caller has a bug and
         // the offset would move backwards, re-reading rows it already has.
         assertTrue(runCatching { PageCursor.advance(offset = 500, rowsRead = -1) }.isFailure)
-        assertTrue(runCatching { PageCursor.isDone(rowsRead = -1, pageSize = 500) }.isFailure)
+        assertTrue(runCatching { PageCursor.isDone(rowsRead = -1, pageSize = PAGE) }.isFailure)
     }
 }

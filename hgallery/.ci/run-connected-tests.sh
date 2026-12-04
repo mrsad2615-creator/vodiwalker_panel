@@ -36,6 +36,22 @@ mkdir -p "$OUT_DIR/diag"
 # PNGs can end up. Creating it explicitly means they land at a known path.
 mkdir -p "$OUT_DIR/$ALBUM_NAME"
 
+# Before anything else. The instrumented tests run at line ~200 and they tap; a sleeping
+# display makes every one of those taps a silent no-op, which is what "Failed to inject touch
+# input" was. Waking the device belongs at the top of the run, not next to the screenshots.
+#
+# `stayon true` and a thirty-minute screen-off timeout matter for the same reason: the suite
+# takes minutes, and a display that sleeps partway through fails the tests that come after it.
+echo "== waking the emulator =="
+adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
+adb shell wm dismiss-keyguard >/dev/null 2>&1
+adb shell svc power stayon true >/dev/null 2>&1
+adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1
+# Confirmed, not assumed: the state is read back and printed, because a tap on a sleeping
+# display reports nothing at all.
+SCREEN_STATE=$(adb shell dumpsys power 2>/dev/null | grep -E "mWakefulness=" | head -1)
+echo "screen: $SCREEN_STATE"
+
 # Fixture media, as a function, because its position in the file matters.
 #
 # This block used to sit after the instrumented test run, so the tests ran against an
@@ -278,21 +294,6 @@ for p in READ_MEDIA_IMAGES READ_MEDIA_VIDEO READ_MEDIA_VISUAL_USER_SELECTED; do
   adb shell pm grant "$PKG" "android.permission.$p" 2>/dev/null
 done
 adb shell dumpsys package "$PKG" > "$OUT_DIR/diag/package-dump.txt" 2>&1
-
-# The emulator boots with the screen off and no lock screen dismissed. `adb shell input`
-# against a sleeping display does not fail, it does nothing -- and `input tap` then reports
-# "Failed to inject touch input" for every later tap, which is how 12 tests failed with an
-# assertion about touch injection rather than about the app. Waking the device first is the
-# difference between testing the app and testing a dark screen.
-echo "== waking the emulator =="
-adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1
-adb shell wm dismiss-keyguard >/dev/null 2>&1
-adb shell svc power stayon true >/dev/null 2>&1
-adb shell settings put system screen_off_timeout 1800000 >/dev/null 2>&1
-# Confirmed, not assumed: a tap that lands on a sleeping display is silent, so the state is
-# read back and reported before any test depends on it.
-SCREEN_STATE=$(adb shell dumpsys power 2>/dev/null | grep -E "mWakefulness=" | head -1)
-echo "screen: $SCREEN_STATE"
 
 echo "== launching the app =="
 adb shell am force-stop "$PKG"

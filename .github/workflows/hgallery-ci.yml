@@ -47,27 +47,40 @@ jobs:
       - name: Make Gradle wrapper executable
         run: chmod +x gradlew
 
+      - name: Restore Gradle cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties') }}-${{ hashFiles('**/*.gradle.kts') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Run core unit tests
-        run: ./gradlew :core:test --no-daemon --stacktrace --no-configuration-cache
+        run: ./gradlew :core:test --no-daemon --stacktrace
 
       - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace --no-configuration-cache
+        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Save build output listing to repo
+      - name: Save APK path to repo
         if: always()
         run: |
-          cd "$GITHUB_WORKSPACE/hgallery"
-          find app/build -type f 2>/dev/null > /tmp/build-output.txt || echo "No build directory" > /tmp/build-output.txt
-          cat /tmp/build-output.txt
-          gh api -X PUT \
-            -f message="chore: save build output listing" \
-            -f content="$(cat /tmp/build-output.txt)" \
-            repos/mrsad2615-creator/vodiwalker_panel/contents/BUILD_OUTPUT.txt || true
+          cd "$GITHUB_WORKSPACE"
+          APK_PATH=$(find hgallery/app/build -name "*.apk" -type f 2>/dev/null | head -1)
+          echo "APK_PATH=$APK_PATH" > APK_PATH.txt
+          echo "Found APK at: $APK_PATH"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git remote set-url origin https://x-access-token:${{ github.token }}@github.com/mrsad2615-creator/vodiwalker_panel.git
+          git add APK_PATH.txt
+          git commit -m "chore: save APK path [skip ci]" || true
+          git push origin ${{ github.ref }} || true
 
-      - name: Upload build directory as artifact on success
+      - name: Upload APK artifact on success
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: app-build-output
-          path: hgallery/app/build/
+          name: app-debug-apk
+          path: hgallery/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30

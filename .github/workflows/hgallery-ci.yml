@@ -63,20 +63,6 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
 
-      - name: Save APK path to repo
-        if: always()
-        run: |
-          cd "$GITHUB_WORKSPACE"
-          APK_PATH=$(find hgallery/app/build -name "*.apk" -type f 2>/dev/null | head -1)
-          echo "APK_PATH=$APK_PATH" > APK_PATH.txt
-          echo "Found APK at: $APK_PATH"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git config user.name "github-actions[bot]"
-          git remote set-url origin https://x-access-token:${{ github.token }}@github.com/mrsad2615-creator/vodiwalker_panel.git
-          git add APK_PATH.txt
-          git commit -m "chore: save APK path [skip ci]" || true
-          git push origin ${{ github.ref }} || true
-
       - name: Upload APK artifact on success
         if: success()
         uses: actions/upload-artifact@v4

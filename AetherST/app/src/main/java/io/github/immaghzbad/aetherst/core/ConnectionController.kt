@@ -65,10 +65,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private val loginCodeChannel = Channel<String>(Channel.CONFLATED)
 
     private var timerJob: Job? = null
-    // ---- Two-layer link: keeps the Psiphon road alive under the Cloudflare tunnel ------------
-    @Volatile private var dualLayerWatchJob: Job? = null
-    /** Wall-clock until which a failed two-layer connect is not retried (the next connect goes single-layer). */
-    @Volatile private var dualLayerCooldownUntil: Long = 0L
+    // ---- Flagship/strong mode: one connect at a time, and a self-healing Psiphon chain ---------
+    /** Set for the life of a start(): a second start() arriving meanwhile (network-restored auto-reconnect,
+     *  always-on VPN, a double tap) is ignored instead of racing the first one. */
+    @Volatile private var startInFlight = false
+    /** The attempt the in-flight start() belongs to; once that attempt was cleaned up a new start() may run. */
+    @Volatile private var startInFlightAttempt: Long = 0L
+    /** Keeps the Psiphon chain (Psiphon over the chosen protocol) alive while it is up. */
+    @Volatile private var chainWatchJob: Job? = null
+    /** The core HTTP proxy the chain's Psiphon dials through; also what the watch restarts it with. */
+    @Volatile private var chainUpstream: String? = null
     // ---- Instant connect: the core is kept warm before the user swipes -----------------
     @Volatile private var preWarmConfig: AetherConfig? = null
     @Volatile private var preWarmBind: String = ""
@@ -91,26 +97,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     companion object {
         const val ACTION_STATUS_CHANGED = "io.github.immaghzbad.aetherst.STATUS_CHANGED"
 
-        /** Two-layer link budgets: the Psiphon road must come up fast or the connect goes single-layer. */
-        const val DUAL_LAYER_PSIPHON_START_MS: Long = 12_000L
-        /** Layer 1: how long Psiphon may take to report its tunnel (it can be slow on a filtered network). */
-        const val ROAD_CONNECT_WAIT_MS: Long = 45_000L
-        /** Layer 1: grace after the tunnel notice before the core is handed the road. */
-        const val ROAD_GRACE_MS: Long = 1_500L
-        /** Layer 2: how long the core may take to validate its tunnel through the road. */
-        const val TWO_LAYER_CORE_BUDGET_MS: Long = 45_000L
-        /** Single-layer try after a two-layer failure: bounded so the Psiphon last resort is still reached. */
-        const val SINGLE_LAYER_AFTER_TWO_LAYER_BUDGET_MS: Long = 35_000L
         /** Last resort: how long Psiphon-alone may take to report its tunnel. */
         const val LAST_RESORT_PSIPHON_WAIT_SEC: Int = 45
-        /** Dashboard phases of a two-layer connect (Bridge.dualLayerPhase). */
+        /** Dashboard phases of a two-layer connect (Bridge.dualLayerPhase); the two-layer link is retired, the
+         *  values stay so the UI contract (0 = none) is unchanged. */
         const val DUAL_LAYER_PHASE_ROAD = 1
         const val DUAL_LAYER_PHASE_CORE = 2
-        /** Two-layer watchdog: how long the road may stay down before it is restarted, and how often. */
-        const val DUAL_LAYER_WATCH_TICK_MS: Long = 5_000L
-        const val DUAL_LAYER_WATCH_GRACE_MS: Long = 15_000L
-        const val DUAL_LAYER_WATCH_MAX_RESTARTS: Int = 2
-        const val DUAL_LAYER_COOLDOWN_MS: Long = 15 * 60_000L
+        /** Psiphon chain watchdog: how long Psiphon may stay down before it is restarted over the core, how often. */
+        const val CHAIN_WATCH_TICK_MS: Long = 5_000L
+        const val CHAIN_WATCH_GRACE_MS: Long = 15_000L
+        const val CHAIN_WATCH_MAX_RESTARTS: Int = 2
 
         @Volatile
         private var INSTANCE: ConnectionController? = null
@@ -236,10 +232,19 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val attemptId: Long
         mutex.withLock {
             if (_status.value == ConnectionStatus.RUNNING || _status.value == ConnectionStatus.VALIDATING) return
+            // One connect at a time. A start() arriving while another is still working (the service's
+            // network-restored auto-reconnect, always-on VPN, a second tap) used to race it: two cores on one
+            // port, "Core failed direct", and a session torn down from under the user.
+            if (startInFlight && startInFlightAttempt == activeAttemptId.get()) {
+                LogRepository.w("[Controller] start() ignored: a connect is already in flight (status ${_status.value}, attempt ${activeAttemptId.get()})")
+                return
+            }
             connectStartedAt = System.currentTimeMillis()
             connectAdopted = false
             attemptId = System.currentTimeMillis()
             activeAttemptId.set(attemptId)
+            startInFlight = true
+            startInFlightAttempt = attemptId
             notifyStatusChanged(appContext, ConnectionStatus.STARTING)
         }
         try {
@@ -279,16 +284,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     LogRepository.i("[Controller] Cloak active, routing MASQUE via ${effectiveConfig.peer}")
                 }
             }
-            // Two-layer link (v7): Psiphon is the inner road of the Cloudflare tunnel. Decided here, before the chain
-            // branches, so that a Psiphon chain flag the user turned on is honoured as "Psiphon in the path" (the
-            // two-layer link below) instead of the legacy Psiphon-over-core chain. Psiphon-alone keeps its own path.
-            val twoLayerWanted = effectiveConfig.dualLayer &&
-                System.currentTimeMillis() >= dualLayerCooldownUntil &&
-                ActiveProxyProvider.torProxyUrl == null &&
-                !(effectiveConfig.upstreamProxyEnabled && effectiveConfig.upstreamProxy.isNotBlank()) &&
-                runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
-            val psiphonSupported = PsiphonController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.PSIPHON &&
-                !(twoLayerWanted && !effectiveConfig.psiphonOnly)
+            // The user's protocol is never rewritten: WireGuard stays WireGuard, MASQUE stays MASQUE, GOOL stays
+            // GOOL. Psiphon is in the path only when the user turned the Psiphon chain on (the chain below: Psiphon
+            // over the chosen protocol, exit through Psiphon) or as the emergency last resort. The flagship switch
+            // adds the strong-mode behaviour around that; it never adds a layer on its own.
+            val psiphonSupported = PsiphonController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.PSIPHON
             val torSupported = TorController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.TOR
             val bindHost = if (effectiveConfig.shareHotspot) "0.0.0.0" else "127.0.0.1"
             activeCorePort = corePort
@@ -313,10 +313,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             scoutStartOverride = null
             Bridge.lastResortActive.value = false
             // Best-connection mode: the scout searches BEFORE the core comes up, so the tunnel is raised on
-            // the strongest measured link. A remembered best link is only seeded into that search.
-            // Not for the two-layer link: every probe would have to go through Psiphon (10 s+ each), so the core
-            // scans for its Cloudflare edge through the road itself instead.
-            val useScout = scoutSupported(config) && config.bestConnectionEnabled && !twoLayerWanted
+            // the strongest measured link of the user's own protocol. A remembered best link only seeds that search.
+            val useScout = scoutSupported(config) && config.bestConnectionEnabled
             if (useScout) {
                 stopScout()
                 scout = newScout()
@@ -452,7 +450,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 if (awaitPsiphonStable()) {
                                     ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
                                     LogRepository.i("[Controller] Psiphon over MASQUE ready via ${ActiveProxyProvider.psiphonProxyUrl}")
-                                    try { val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply { action = "io.github.immaghzbad.aetherst.SWITCH_HEV"; putExtra("host", "127.0.0.1"); putExtra("port", 3080) }; appContext.startService(intent) } catch (_: Exception) {}
+                                    chainUp(effectiveConfig, attemptId)
                                     notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
                                 } else {
                                     LogRepository.e("[Controller] Psiphon not connected over MASQUE via http - chain requires Psiphon, aborting")
@@ -507,7 +505,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         if (awaitPsiphonStable()) {
                             ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
                             LogRepository.i("[Controller] Psiphon over MASQUE ready via ${ActiveProxyProvider.psiphonProxyUrl}")
-                            try { val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply { action = "io.github.immaghzbad.aetherst.SWITCH_HEV"; putExtra("host", "127.0.0.1"); putExtra("port", 3080) }; appContext.startService(intent) } catch (_: Exception) {}
+                            chainUp(effectiveConfig, attemptId)
                             notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
                         } else {
                             LogRepository.e("[Controller] Psiphon not connected over MASQUE via http - chain requires Psiphon, aborting")
@@ -538,7 +536,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 if (effectiveConfig.protocol == AetherProtocol.MASQUE && masqueOrder == "auto") {
                                     LogRepository.w("[Controller] MASQUE direct failed, falling back to Psiphon first")
                                 } else {
-                                    throw IllegalStateException("Core failed direct ${effectiveConfig.protocol}")
+                                    // Flagship/strong mode: the direct link of the chosen protocol is down -> Psiphon alone.
+                                    lastResortPsiphon(effectiveConfig, attemptId, "Core failed direct ${effectiveConfig.protocol}")
+                                    return
                                 }
                             }
                             if (status.value == ConnectionStatus.RUNNING) {
@@ -550,7 +550,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 if (awaitPsiphonStable()) {
                                     ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
                                     LogRepository.i("[Controller] Psiphon over ${effectiveConfig.protocol} ready via ${ActiveProxyProvider.psiphonProxyUrl}")
-                                    try { val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply { action = "io.github.immaghzbad.aetherst.SWITCH_HEV"; putExtra("host", "127.0.0.1"); putExtra("port", 3080) }; appContext.startService(intent) } catch (_: Exception) {}
+                                    chainUp(effectiveConfig, attemptId)
                                     notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
                                 } else {
                                     if (effectiveConfig.protocol == AetherProtocol.MASQUE && masqueOrder == "auto") {
@@ -577,20 +577,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                             throw IllegalStateException("Psiphon not connected over ${effectiveConfig.protocol}")
                                         }
                                     } else {
-                                        LogRepository.e("[Controller] Psiphon not connected over ${effectiveConfig.protocol} - chain requires Psiphon, aborting")
-                                        PsiphonController.stop()
-                                        ActiveProxyProvider.psiphonProxyUrl = null
-                                        psiphonChaining = false
-                                        runCatching { runner.stop() }
-                                        throw IllegalStateException("Psiphon not connected over ${effectiveConfig.protocol}")
+                                        chainNotReady(effectiveConfig, attemptId, "Psiphon not connected over ${effectiveConfig.protocol}")
+                                        return
                                     }
                                 }
                             } else {
-                                LogRepository.e("[Controller] Psiphon failed to start over ${effectiveConfig.protocol} - chain requires Psiphon, aborting")
-                                ActiveProxyProvider.psiphonProxyUrl = null
-                                psiphonChaining = false
-                                runCatching { runner.stop() }
-                                throw IllegalStateException("Psiphon failed to start over ${effectiveConfig.protocol}")
+                                chainNotReady(effectiveConfig, attemptId, "Psiphon failed to start over ${effectiveConfig.protocol}")
+                                return
                             }
                         } else {
                             LogRepository.i("[Controller] Psiphon ALWAYS mode -> psiphon-first chain")
@@ -658,29 +651,20 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             if (psiphonReady) {
                                 ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
                                 LogRepository.i("[Controller] Psiphon over direct ready via ${ActiveProxyProvider.psiphonProxyUrl}")
-                                try {
-                                    val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
-                                        action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
-                                        putExtra("host", "127.0.0.1")
-                                        putExtra("port", 3080)
-                                    }
-                                    appContext.startService(intent)
-                                } catch (_: Exception) {}
+                                chainUp(effectiveConfig, attemptId)
                                 psiphonChaining = false
                                 notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
                                 return
                             } else {
-                                LogRepository.e("[Controller] Psiphon not ready after direct aether - chain requires Psiphon, aborting")
-                                PsiphonController.stop()
-                                ActiveProxyProvider.psiphonProxyUrl = null
-                                psiphonChaining = false
-                                runCatching { runner.stop() }
-                                throw IllegalStateException("Psiphon not ready after direct aether")
+                                chainNotReady(effectiveConfig, attemptId, "Psiphon not ready after direct aether")
+                                return
                             }
                         }
                         if (isWireGuardFamilyFallback) {
-                            LogRepository.w("[Controller] Direct ${effectiveConfig.protocol} failed, WireGuard cannot be chained over Psiphon SOCKS (code 7 UDP); failing")
-                            throw IllegalStateException("WireGuard family cannot fallback via Psiphon SOCKS")
+                            // WireGuard's UDP cannot ride Psiphon's SOCKS, so the chain cannot be inverted; the emergency
+                            // path is Psiphon alone.
+                            lastResortPsiphon(effectiveConfig, attemptId, "Direct ${effectiveConfig.protocol} failed, WireGuard cannot be chained over Psiphon SOCKS (code 7 UDP)")
+                            return
                         }
                         LogRepository.i("[Controller] Fallback to psiphon-first chain")
                         runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, effectiveConfig, upstream = config.upstreamProxy.takeIf { config.upstreamProxyEnabled && it.isNotBlank() }) }
@@ -753,28 +737,19 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 if (psiphonReady) {
                                     ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
                                     LogRepository.i("[Controller] Psiphon over ${effectiveConfig.protocol} ready via ${ActiveProxyProvider.psiphonProxyUrl}")
-                                    try {
-                                        val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
-                                            action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
-                                            putExtra("host", "127.0.0.1")
-                                            putExtra("port", 3080)
-                                        }
-                                        appContext.startService(intent)
-                                    } catch (_: Exception) {}
+                                    chainUp(effectiveConfig, attemptId)
                                     psiphonChaining = false
                                     notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
                                     return
                                 } else {
-                                    LogRepository.e("[Controller] Psiphon not ready over ${effectiveConfig.protocol} after direct - chain requires Psiphon, aborting")
-                                    PsiphonController.stop()
-                                    ActiveProxyProvider.psiphonProxyUrl = null
-                                    psiphonChaining = false
-                                    runCatching { runner.stop() }
-                                    throw IllegalStateException("Psiphon not ready over ${effectiveConfig.protocol}")
+                                    chainNotReady(effectiveConfig, attemptId, "Psiphon not ready over ${effectiveConfig.protocol} after direct")
+                                    return
                                 }
                             }
-                            LogRepository.e("[Controller] Direct ${effectiveConfig.protocol} failed and Psiphon over HTTP also failed - aborting")
-                            throw IllegalStateException("WireGuard family cannot fallback via Psiphon SOCKS")
+                            // WireGuard's UDP cannot ride Psiphon's SOCKS, so the chain cannot be inverted; the emergency
+                            // path is Psiphon alone.
+                            lastResortPsiphon(effectiveConfig, attemptId, "Direct ${effectiveConfig.protocol} failed and Psiphon over HTTP did not come up either")
+                            return
                         } else {
                         val masqueOrder = effectiveConfig.psiphonMasqueOrder.lowercase().trim()
                         if (masqueOrder != "aether_first") {
@@ -805,11 +780,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                     throw IllegalStateException("Psiphon not connected/stable over ${effectiveConfig.protocol}")
                                 }
                             } else {
-                                LogRepository.e("[Controller] Psiphon failed to start over ${effectiveConfig.protocol} - chain requires Psiphon, aborting")
-                                ActiveProxyProvider.psiphonProxyUrl = null
-                                psiphonChaining = false
-                                runCatching { runner.stop() }
-                                throw IllegalStateException("Psiphon failed to start over ${effectiveConfig.protocol}")
+                                chainNotReady(effectiveConfig, attemptId, "Psiphon failed to start over ${effectiveConfig.protocol}")
+                                return
                             }
                         }
                         var directSuccess = false
@@ -851,22 +823,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 if (!startAetherInternal(effectiveConfig, bindAddress, attemptId)) {
                                     throw IllegalStateException("Core failed via psiphon chain after direct")
                                 }
-                                try {
-                                    val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
-                                        action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
-                                        putExtra("host", "127.0.0.1")
-                                        putExtra("port", 3080)
-                                    }
-                                    appContext.startService(intent)
-                                } catch (_: Exception) {}
+                                chainUp(effectiveConfig, attemptId)
                                 return
                             } else {
-                                LogRepository.e("[Controller] Psiphon not ready after direct aether - chain requires Psiphon, aborting")
-                                PsiphonController.stop()
-                                ActiveProxyProvider.psiphonProxyUrl = null
-                                psiphonChaining = false
-                                runCatching { runner.stop() }
-                                throw IllegalStateException("Psiphon not ready after direct aether")
+                                chainNotReady(effectiveConfig, attemptId, "Psiphon not ready after direct aether")
+                                return
                             }
                         }
                         LogRepository.i("[Controller] Fallback to psiphon-first chain")
@@ -912,54 +873,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             } else {
                 ActiveProxyProvider.psiphonProxyUrl = null
                 ActiveProxyProvider.torProxyUrl = null
-                // ---- v7 two-layer link: the Cloudflare tunnel rides inside Psiphon -----------------------
-                // Layer 1: Psiphon comes up as a plain SOCKS road. Layer 2: the core dials its Cloudflare edge
-                // through that road, so the exit IP stays Cloudflare while Psiphon hides the dial from the filter.
-                // A SOCKS5 road carries TCP only, so the tunnel goes over HTTP/2 (WireGuard's UDP cannot ride it).
-                // Any failure falls through to the single-layer connect below, then to the Psiphon last resort.
+                // Flagship/strong mode on the user's own protocol: the strongest measured link of that protocol
+                // first (when the best-connection search is on), the core on it, the emergency last resort below.
+                // No second layer is added here; the Psiphon chain is the user's switch and runs in the chain branch.
                 var ok = false
                 var search: ConnectionScout.SearchResult? = null
-                var twoLayerTried = false
-                if (twoLayerWanted && activeAttemptId.get() == attemptId) {
-                    twoLayerTried = true
-                    val road = bringUpPsiphonRoad(effectiveConfig)
-                    if (road != null && activeAttemptId.get() == attemptId) {
-                        effectiveConfig = roadConfig(effectiveConfig, road)
-                        scoutSessionConfig = effectiveConfig
-                        // HEV keeps pointing at the core (not 3080): TUN -> core(SOCKS) -> Psiphon -> Cloudflare.
-                        Bridge.dualLayerActive.value = true
-                        LogRepository.i("[Controller] Two-layer link active: ${effectiveConfig.protocol} over HTTP/2 inside Psiphon via $road")
-                        Bridge.dualLayerPhase.value = DUAL_LAYER_PHASE_CORE
-                        ok = try {
-                            startAetherInternal(effectiveConfig, bindAddress, attemptId, maxWaitMs = TWO_LAYER_CORE_BUDGET_MS)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            LogRepository.w("[Controller] Two-layer link: core did not come up through Psiphon (${e.localizedMessage})")
-                            false
-                        }
-                        Bridge.dualLayerPhase.value = 0
-                        if (ok) {
-                            LogRepository.i("[Controller] Two-layer link up: ${effectiveConfig.protocol} tunnel validated through Psiphon")
-                        }
-                    } else {
-                        LogRepository.w("[Controller] Two-layer link failed (Psiphon leg) -> single-layer ${effectiveConfig.protocol}")
-                    }
-                }
                 if (!ok && activeAttemptId.get() == attemptId) {
-                    val bounded = if (twoLayerTried) SINGLE_LAYER_AFTER_TWO_LAYER_BUDGET_MS else null
-                    if (twoLayerTried) {
-                        if (Bridge.dualLayerActive.value) {
-                            LogRepository.w("[Controller] Two-layer link failed (core did not come up through Psiphon) -> single-layer ${config.protocol}")
-                        }
-                        Bridge.dualLayerActive.value = false
-                        // A running Psiphon is kept for the last resort below; it is let go once the single-layer link is up.
-                        runCatching { runner.stop() }
-                        waitForPortFree(bindHost, corePort, 1500)
-                        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-                        effectiveConfig = singleLayerConfig(config, effectiveConfig)
-                        scoutSessionConfig = effectiveConfig
-                    }
                     try {
                         val liveScout = if (useScout) scout else null
                         if (liveScout != null) {
@@ -980,28 +899,22 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 LogRepository.i("[Scout] no link answered the search -> normal connect")
                             }
                         }
-                        // After a two-layer failure the single-layer try is bounded too, so the Psiphon last resort is
-                        // still reached on a network where Cloudflare cannot be reached directly at all.
-                        ok = startAetherInternal(effectiveConfig, bindAddress, attemptId, maxWaitMs = bounded)
+                        ok = startAetherInternal(effectiveConfig, bindAddress, attemptId)
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
-                        if (scoutStartOverride == null && !twoLayerTried) throw e
-                        LogRepository.w("[Controller] ${if (scoutStartOverride != null) "chosen link did not come up" else "single-layer link did not come up in time"} (${e.localizedMessage}) -> ${if (scoutStartOverride != null) "normal connect" else "last resort"}")
+                        if (scoutStartOverride == null) throw e
+                        LogRepository.w("[Controller] chosen link did not come up (${e.localizedMessage}) -> normal connect")
                         ok = false
                     }
                     if (!ok && scoutStartOverride != null && activeAttemptId.get() == attemptId) {
                         scoutStartOverride = null
                         ConnectionScout.forgetSavedBest(appContext)
-                        effectiveConfig = singleLayerConfig(config, effectiveConfig)
+                        effectiveConfig = effectiveConfig.copy(h2Mode = config.h2Mode, peer = if (effectiveConfig.cloakEnabled) effectiveConfig.peer else config.peer, wgPeer = config.wgPeer, wiwOuter = config.wiwOuter, wiwInner = config.wiwInner, wiwScan = config.wiwScan, noise = config.noise, mimEnabled = config.mimEnabled)
                         scoutSessionConfig = effectiveConfig
                         runCatching { runner.stop() }
                         waitForPortFree(bindHost, corePort, 1500)
                         notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-                        ok = startAetherInternal(effectiveConfig, bindAddress, attemptId, maxWaitMs = bounded)
-                    }
-                    if (ok && twoLayerTried && PsiphonController.isRunning()) {
-                        LogRepository.i("[Controller] Single-layer link up -> releasing the unused Psiphon road")
-                        runCatching { PsiphonController.stop() }
+                        ok = startAetherInternal(effectiveConfig, bindAddress, attemptId)
                     }
                 }
                 if (!ok) {
@@ -1043,7 +956,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (runner.connectionStatus.value != ConnectionStatus.RUNNING) {
                 LogRepository.e("[Controller] Startup failed: ${e.localizedMessage}")
                 if (Bridge.dualLayerActive.value) {
-                    LogRepository.w("[Controller] Two-layer link failed (${e.localizedMessage}) -> tearing its Psiphon road down")
+                    LogRepository.w("[Controller] Psiphon chain failed (${e.localizedMessage}) -> releasing it")
                     Bridge.dualLayerActive.value = false
                     runCatching { PsiphonController.stop() }
                 }
@@ -1052,6 +965,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             } else {
                 LogRepository.w("[Controller] Startup check failed but core is running: ${e.localizedMessage}")
             }
+        } finally {
+            if (startInFlightAttempt == attemptId) startInFlight = false
         }
     }
 
@@ -1060,7 +975,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (!PsiphonController.isRunning()) {
             runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, config, upstream = null) }
         } else {
-            LogRepository.i("[Controller] Psiphon already running (from the two-layer attempt) -> waiting for it in only mode")
+            LogRepository.i("[Controller] Psiphon already running (left by the chain attempt) -> waiting for it in only mode")
         }
         if (!PsiphonController.isRunning()) {
             LogRepository.e("[Controller] Psiphon failed to start in only mode - aborting")
@@ -1367,7 +1282,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         Bridge.connectInstant.value = connectAdopted
         notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
         startTimer()
-        if (Bridge.dualLayerActive.value) startDualLayerWatch()
         LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took ${took} ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
     }
 
@@ -1578,8 +1492,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 preWarmConfig?.coreSignature() == config.coreSignature() -> null
                 config.protocol == AetherProtocol.ZERO_TRUST -> "zero trust"
                 config.psiphonEnabled || config.torEnabled -> "chain provider active"
-                // The two-layer connect dials through Psiphon, so a core warmed without the road is discarded anyway.
-                config.dualLayer && !config.upstreamProxyEnabled -> "two-layer link brings up its own road on connect"
                 config.cloakEnabled || config.mimEnabled -> "cloak/mim"
                 !isNetworkAvailable() -> "no network yet"
                 else -> null
@@ -1814,156 +1726,148 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return PsiphonController.isConnected() && PsiphonController.stableFor(stableMs)
     }
 
+    // ---- Psiphon chain over the user's protocol (flagship/strong mode) -------------------------------
+
     /**
-     * Two-layer link, layer 1: brings Psiphon up as a plain SOCKS road (no tunnel of its own) and waits for its
-     * tunnel notice. Psiphon can take a while on a filtered network, so the wait is generous and logged; the
-     * dashboard shows "layer 1 of 2" meanwhile. Returns the SOCKS URL the Cloudflare core dials through, or null
-     * when the road did not come up in time (the caller then connects single-layer). A Psiphon that is still
-     * trying is left running when the last resort may need it, so that work is not thrown away.
+     * The chain is up: the engine now dials Psiphon (exit through Psiphon), which dials the core's HTTP proxy, so
+     * the user's own protocol still carries the tunnel. In flagship/strong mode a watch keeps the chain alive.
      */
-    private suspend fun bringUpPsiphonRoad(cfg: AetherConfig): String? {
-        val started = if (PsiphonController.isRunning()) {
-            LogRepository.i("[Controller] Two-layer link: Psiphon already running, reusing it")
-            true
-        } else {
-            psiphonChaining = true
-            Bridge.dualLayerPhase.value = DUAL_LAYER_PHASE_ROAD
-            notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-            LogRepository.i("[Controller] Two-layer link: layer 1/2, bringing up the Psiphon road (up to ${ROAD_CONNECT_WAIT_MS / 1000}s)")
-            runNativeBounded<Unit>(DUAL_LAYER_PSIPHON_START_MS, "Psiphon.road") {
-                PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = null)
-            } != null && PsiphonController.isRunning()
-        }
-        Bridge.dualLayerPhase.value = DUAL_LAYER_PHASE_ROAD
-        val waitStarted = System.currentTimeMillis()
-        var nextProgress = 10_000L
-        while (PsiphonController.isRunning() && !PsiphonController.isConnected()) {
-            val waited = System.currentTimeMillis() - waitStarted
-            if (waited >= ROAD_CONNECT_WAIT_MS) break
-            if (waited >= nextProgress) {
-                LogRepository.i("[Controller] Two-layer link: Psiphon road still connecting (${waited / 1000}s, up to ${ROAD_CONNECT_WAIT_MS / 1000}s)")
-                nextProgress += 10_000L
+    private fun chainUp(cfg: AetherConfig, attemptId: Long) {
+        val url = PsiphonController.getUpstreamProxy()
+        val port = url.substringAfterLast(":").toIntOrNull() ?: 3080
+        ActiveProxyProvider.psiphonProxyUrl = url
+        Bridge.dualLayerActive.value = true
+        try {
+            val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
+                action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
+                putExtra("host", "127.0.0.1")
+                putExtra("port", port)
             }
-            delay(500.milliseconds)
+            appContext.startService(intent)
+        } catch (_: Exception) {}
+        if (cfg.dualLayer) {
+            chainUpstream = "http://127.0.0.1:${cfg.httpPort}"
+            startChainWatch(attemptId)
         }
-        val connected = PsiphonController.isRunning() && PsiphonController.isConnected()
-        if (!connected) {
-            LogRepository.w("[Controller] Two-layer link: Psiphon road did not come up in ${ROAD_CONNECT_WAIT_MS / 1000}s -> single-layer ${cfg.protocol}")
-            if (cfg.lastResortFallback && PsiphonController.isRunning()) {
-                LogRepository.i("[Controller] Two-layer link: leaving Psiphon trying in the background for the last resort")
-            } else {
-                runCatching { PsiphonController.stop() }
-            }
-            psiphonChaining = false
-            Bridge.dualLayerPhase.value = 0
-            return null
-        }
-        // A short grace so a road that drops right away is not handed to the core.
-        delay(ROAD_GRACE_MS)
-        if (!PsiphonController.isRunning()) {
-            LogRepository.w("[Controller] Two-layer link: Psiphon road dropped right after connecting -> single-layer ${cfg.protocol}")
-            psiphonChaining = false
-            Bridge.dualLayerPhase.value = 0
-            return null
-        }
-        psiphonChaining = false
-        Bridge.dualLayerPhase.value = 0
-        val road = PsiphonController.getUpstreamProxy()
-        LogRepository.i("[Controller] Two-layer link: Psiphon road ready at $road after ${(System.currentTimeMillis() - waitStarted) / 1000}s")
-        return road
+        LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: engine -> Psiphon 127.0.0.1:$port -> core http://127.0.0.1:${cfg.httpPort}")
     }
 
     /**
-     * Layer 2 of the two-layer link: the Cloudflare tunnel as the core should run it through the road. Only TCP
-     * carriers fit a SOCKS5 road, so the tunnel is MASQUE over HTTP/2 (GOOL keeps its WireGuard hop inside the
-     * MASQUE tunnel and stays GOOL); a plain WireGuard profile becomes MASQUE here. The core scans for its own
-     * edge through the road, so nothing is pinned. Obfuscation is pointless inside Psiphon and is switched off.
+     * Flagship/strong mode: the chain is an add-on, never a requirement. When Psiphon cannot be raised over the
+     * chosen protocol the session stays on that protocol (the engine never left the core). Strict mode (flagship
+     * off) fails the connect as before.
      */
-    private fun roadConfig(cfg: AetherConfig, road: String): AetherConfig = cfg.copy(
-        protocol = if (cfg.protocol == AetherProtocol.GOOL) AetherProtocol.GOOL else AetherProtocol.MASQUE,
-        h2Mode = true,
-        peer = "",
-        wgPeer = "",
-        wiwOuter = "",
-        wiwInner = "",
-        wiwScan = false,
-        noise = AetherNoise.OFF,
-        mimEnabled = false,
-        upstreamProxyEnabled = true,
-        upstreamProxy = road,
-    )
-
-    /** The session's own protocol, peer and noise again, without the road; listener ports are kept as fixed above. */
-    private fun singleLayerConfig(cfg: AetherConfig, portsFrom: AetherConfig): AetherConfig = portsFrom.copy(
-        protocol = cfg.protocol,
-        h2Mode = cfg.h2Mode,
-        peer = if (portsFrom.cloakEnabled) portsFrom.peer else cfg.peer,
-        wgPeer = cfg.wgPeer,
-        wiwOuter = cfg.wiwOuter,
-        wiwInner = cfg.wiwInner,
-        wiwScan = cfg.wiwScan,
-        noise = cfg.noise,
-        mimEnabled = cfg.mimEnabled,
-        upstreamProxyEnabled = false,
-        upstreamProxy = "",
-    )
+    private suspend fun chainNotReady(cfg: AetherConfig, attemptId: Long, reason: String) {
+        runCatching { PsiphonController.stop() }
+        ActiveProxyProvider.psiphonProxyUrl = null
+        psiphonChaining = false
+        Bridge.dualLayerActive.value = false
+        if (!cfg.dualLayer) throw IllegalStateException(reason)
+        if (activeAttemptId.get() != attemptId) return
+        LogRepository.w("[Controller] Psiphon chain not ready ($reason) -> keeping the direct ${cfg.protocol} link")
+        if (_status.value != ConnectionStatus.RUNNING) notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
+    }
 
     /**
-     * Keeps the two-layer link honest while it is up: if the Psiphon road drops, it is brought back once
-     * (the Cloudflare core reconnects on its own once the SOCKS port answers again). If it drops twice
-     * within a short window the session is rebuilt on the single-layer link instead of leaving the user
-     * with a tunnel that goes nowhere.
+     * Flagship/strong mode never leaves the user offline: when the direct link of the chosen protocol cannot come
+     * up, Psiphon is raised on its own, exactly like the direct branch's last resort. Strict mode (flagship off)
+     * or the emergency toggle off keeps the failure.
      */
-    private fun startDualLayerWatch() {
-        dualLayerWatchJob?.cancel()
-        val attemptId = activeAttemptId.get()
-        dualLayerWatchJob = scope.launch {
+    private suspend fun lastResortPsiphon(base: AetherConfig, attemptId: Long, reason: String) {
+        val libraryPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
+        if (!base.dualLayer || !base.lastResortFallback || !libraryPresent || activeAttemptId.get() != attemptId) {
+            throw IllegalStateException(reason)
+        }
+        LogRepository.w("[Controller] $reason -> last-resort fallback: Psiphon")
+        stopScout()
+        psiphonChaining = true
+        Bridge.dualLayerActive.value = false
+        ActiveProxyProvider.psiphonProxyUrl = null
+        runCatching { PsiphonController.stop() }
+        runCatching { runner.stop() }
+        waitForPortFree(activeBindHost, activeCorePort, 1500)
+        delay(600.milliseconds)
+        if (activeAttemptId.get() != attemptId) return
+        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+        Bridge.lastResortActive.value = true
+        startPsiphonOnly(base.copy(psiphonEnabled = true, psiphonOnly = true, chainProvider = ChainProvider.PSIPHON), attemptId)
+        LogRepository.i("[Controller] Last-resort fallback active: Psiphon-only tunnel (direct ${base.protocol} unavailable right now)")
+    }
+
+    /**
+     * Keeps the Psiphon chain honest while it is up: when Psiphon drops it is brought back over the core (the
+     * engine keeps pointing at its port); after repeated drops the chain is released and the engine goes back to
+     * the direct link instead of leaving the user with a tunnel that goes nowhere.
+     */
+    private fun startChainWatch(attemptId: Long) {
+        val upstream = chainUpstream ?: return
+        chainWatchJob?.cancel()
+        chainWatchJob = scope.launch {
             var downSince = 0L
             var restarted = 0
             var lastRestartAt = 0L
             while (isActive) {
-                delay(DUAL_LAYER_WATCH_TICK_MS)
+                delay(CHAIN_WATCH_TICK_MS)
                 if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) break
                 if (PsiphonController.isConnected()) {
-                    if (downSince != 0L) LogRepository.i("[Controller] Two-layer link: Psiphon road is back")
+                    if (downSince != 0L) LogRepository.i("[Controller] Psiphon chain: Psiphon is back")
                     downSince = 0L
                     continue
                 }
                 val now = System.currentTimeMillis()
                 if (downSince == 0L) {
                     downSince = now
-                    LogRepository.w("[Controller] Two-layer link: Psiphon road lost, waiting for it to recover")
+                    LogRepository.w("[Controller] Psiphon chain: Psiphon dropped, waiting ${CHAIN_WATCH_GRACE_MS / 1000}s for it to recover")
                     continue
                 }
-                if (now - downSince < DUAL_LAYER_WATCH_GRACE_MS) continue
+                if (now - downSince < CHAIN_WATCH_GRACE_MS) continue
                 if (now - lastRestartAt > 10 * 60_000L) restarted = 0
-                if (restarted >= DUAL_LAYER_WATCH_MAX_RESTARTS) {
-                    LogRepository.e("[Controller] Two-layer link: Psiphon road dropped ${restarted + 1} times -> rebuilding on the single-layer link")
-                    dualLayerCooldownUntil = now + DUAL_LAYER_COOLDOWN_MS
-                    Bridge.dualLayerActive.value = false
-                    runCatching { PsiphonController.stop() }
-                    notifyStatusChanged(appContext, ConnectionStatus.ERROR)
+                if (restarted >= CHAIN_WATCH_MAX_RESTARTS) {
+                    LogRepository.e("[Controller] Psiphon chain: Psiphon dropped ${restarted + 1} times -> releasing the chain, back on the direct link")
+                    releaseChain()
                     break
                 }
                 restarted++
                 lastRestartAt = now
-                LogRepository.w("[Controller] Two-layer link: restarting the Psiphon road (attempt $restarted)")
-                psiphonChaining = true
+                LogRepository.w("[Controller] Psiphon chain: restarting Psiphon over the core (attempt $restarted)")
                 runCatching { PsiphonController.stop() }
                 delay(600.milliseconds)
+                if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) break
                 val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
-                runNativeBounded<Unit>(DUAL_LAYER_PSIPHON_START_MS, "Psiphon.road.restart") {
-                    PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = null)
+                runNativeBounded<Unit>(30_000L, "Psiphon.chain.restart") {
+                    PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = upstream)
                 }
-                psiphonChaining = false
                 downSince = 0L
             }
         }
     }
 
-    private fun stopDualLayerWatch() {
-        dualLayerWatchJob?.cancel()
-        dualLayerWatchJob = null
+    /** The engine goes back to the core (the user's own protocol); Psiphon is stopped. */
+    private fun releaseChain() {
+        chainWatchJob?.cancel()
+        chainWatchJob = null
+        chainUpstream = null
+        Bridge.dualLayerActive.value = false
+        ActiveProxyProvider.psiphonProxyUrl = null
+        runCatching { PsiphonController.stop() }
+        val cfg = runCatching { AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig() }.getOrNull()
+        val host = cfg?.socksHost?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+        val port = cfg?.socksPort?.toIntOrNull() ?: 1819
+        try {
+            val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
+                action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
+                putExtra("host", host)
+                putExtra("port", port)
+            }
+            appContext.startService(intent)
+        } catch (_: Exception) {}
+        LogRepository.i("[Controller] Psiphon chain released: engine back on the direct link $host:$port")
+    }
+
+    private fun stopChainWatch() {
+        chainWatchJob?.cancel()
+        chainWatchJob = null
+        chainUpstream = null
     }
 
     private suspend fun <T> runNativeBounded(timeoutMs: Long, label: String, block: () -> T): T? {
@@ -1991,7 +1895,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             activeAttemptId.set(0)
         }
         stopScout()
-        stopDualLayerWatch()
+        stopChainWatch()
         Bridge.lastResortActive.value = false
         Bridge.dualLayerActive.value = false
         Bridge.dualLayerPhase.value = 0

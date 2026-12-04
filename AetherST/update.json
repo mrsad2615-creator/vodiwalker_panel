@@ -1,7 +1,7 @@
 {
-  "version": "1.10.1",
+  "version": "1.10.2",
   "version_code": 12,
   "is_beta": false,
   "changelog": "Flagship link is pure WireGuard with Psiphon only as the automatic last resort; best & strongest connection now searches before each connect; faster connects.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.10.1-android"
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.10.2-android"
 }

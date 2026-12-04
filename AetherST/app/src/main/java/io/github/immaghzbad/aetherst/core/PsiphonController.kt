@@ -9,17 +9,29 @@ import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.data.PsiphonEgressRegistry
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import java.io.File
+import java.io.InputStream
 import java.lang.ref.WeakReference
+import java.net.InetSocketAddress
 import java.net.ServerSocket
+import java.net.Socket
 import java.util.concurrent.atomic.AtomicLong
 
 object PsiphonController {
+    /** How long a passed SOCKS probe counts as "tunnel up" when Psiphon's own connect notice has not arrived. */
+    private const val PROBE_TTL_MS = 6_000L
+
     @Volatile private var psiphonPort: Int = 3080
     @Volatile private var running = false
     @Volatile private var connected = false
+    /** Wall-clock of the last SOCKS probe that passed through the tunnel (see startProbeLoop). */
+    @Volatile private var probeOkAt = 0L
+    /** When the tunnel first became ready (notice or probe) in the current run; "stable" is measured from here. */
+    @Volatile private var readySince = 0L
+    @Volatile private var probeReported = false
     @Volatile private var tunnelObj: Any? = null
     private val lastEventTime = AtomicLong(0L)
     @Volatile private var vpnServiceRef: WeakReference<VpnService>? = null
+    @Volatile private var probeThread: Thread? = null
 
     fun setVpnService(service: VpnService) {
         vpnServiceRef = WeakReference(service)
@@ -47,6 +59,13 @@ object PsiphonController {
             val requested = config.psiphonSocksPort.toIntOrNull() ?: 3080
             val port = if (requested.toString() == config.socksPort) findFreePort() else requested
             psiphonPort = port
+            // A fresh run: no notice, no probe and no "ready since" from an earlier tunnel may leak in.
+            connected = false
+            probeOkAt = 0L
+            readySince = 0L
+            probeReported = false
+            lastEventTime.set(System.currentTimeMillis())
+            stopProbeLoop()
             try {
                 val clazz = Class.forName("ca.psiphon.PsiphonTunnel")
                 val hostServiceClass = Class.forName("ca.psiphon.PsiphonTunnel\$HostService")
@@ -66,6 +85,7 @@ object PsiphonController {
                         "onConnected" -> {
                             connected = true
                             lastEventTime.set(System.currentTimeMillis())
+                            markReady()
                             LogRepository.i("Psiphon connected", "Psiphon")
                             null
                         }
@@ -77,6 +97,9 @@ object PsiphonController {
                         "onUnexpectedDisconnect" -> {
                             // The tunnel is gone: isConnected() must say so until Psiphon reports a new tunnel.
                             connected = false
+                            probeOkAt = 0L
+                            readySince = 0L
+                            probeReported = false
                             lastEventTime.set(System.currentTimeMillis())
                             LogRepository.w("Psiphon tunnel dropped unexpectedly", "Psiphon")
                             null
@@ -113,6 +136,7 @@ object PsiphonController {
                 val setVpnMode = try { clazz.getMethod("setVpnMode", Boolean::class.javaPrimitiveType) } catch (_: Exception) { null }
                 setVpnMode?.invoke(newTunnel, false)
                 running = true
+                startProbeLoop()
                 LogRepository.i("Psiphon started on 127.0.0.1:$psiphonPort", "Psiphon")
                 true
             } catch (e: Exception) {
@@ -120,6 +144,9 @@ object PsiphonController {
                 LogRepository.w("Psiphon library not found or start failed ($reason), psiphon disabled", "Psiphon")
                 running = false
                 connected = false
+                probeOkAt = 0L
+                readySince = 0L
+                stopProbeLoop()
                 false
             }
         } catch (e: Exception) {
@@ -157,6 +184,7 @@ object PsiphonController {
     }
 
     fun stop() {
+        stopProbeLoop()
         if (!running) return
         try {
             tunnelObj?.let {
@@ -169,9 +197,98 @@ object PsiphonController {
         tunnelObj = null
         running = false
         connected = false
-        vpnServiceRef?.clear()
-        vpnServiceRef = null
+        probeOkAt = 0L
+        readySince = 0L
+        probeReported = false
+        // The VpnService reference stays: it is weak, and a later Psiphon start in the same service lifetime
+        // (chain restart, emergency fallback, a second connect) needs it to protect its sockets from the TUN.
         LogRepository.i("Psiphon stopped", "Psiphon")
+    }
+
+    /**
+     * Psiphon's own "connected" notice is not reliable on every network (seen on the user's device: listening and
+     * egress regions within 5 s, no notice for 45 s, while the tunnel worked). While the tunnel is up and
+     * unconfirmed, a tiny SOCKS5 CONNECT through it decides: when Psiphon relays it, the tunnel is up for real.
+     */
+    private fun startProbeLoop() {
+        stopProbeLoop()
+        val t = Thread {
+            while (running) {
+                if (!connected && probeSocks()) {
+                    val now = System.currentTimeMillis()
+                    probeOkAt = now
+                    markReady()
+                    if (!probeReported) {
+                        probeReported = true
+                        LogRepository.i("Psiphon tunnel confirmed by a SOCKS probe through it (no connect notice yet)", "Psiphon")
+                    }
+                }
+                try {
+                    Thread.sleep(if (connected) 5_000L else 2_500L)
+                } catch (_: InterruptedException) {
+                    break
+                }
+            }
+        }
+        t.isDaemon = true
+        t.name = "psiphon-socks-probe"
+        probeThread = t
+        t.start()
+    }
+
+    private fun stopProbeLoop() {
+        probeThread?.interrupt()
+        probeThread = null
+    }
+
+    private fun markReady() {
+        if (readySince == 0L) readySince = System.currentTimeMillis()
+    }
+
+    /** SOCKS5 CONNECT to 1.1.1.1:443 through Psiphon's local port; true only when Psiphon relays it (tunnel up). */
+    private fun probeSocks(): Boolean {
+        val socket = Socket()
+        return try {
+            socket.tcpNoDelay = true
+            socket.connect(InetSocketAddress("127.0.0.1", psiphonPort), 1_500)
+            socket.soTimeout = 5_000
+            val ins = socket.getInputStream()
+            val out = socket.getOutputStream()
+            out.write(byteArrayOf(5, 1, 0))
+            out.flush()
+            val method = ByteArray(2)
+            if (!readFully(ins, method) || method[0] != 5.toByte() || method[1] != 0.toByte()) return false
+            out.write(byteArrayOf(5, 1, 0, 1, 1, 1, 1, 1, 0x01, 0xBB.toByte()))
+            out.flush()
+            val head = ByteArray(4)
+            if (!readFully(ins, head) || head[0] != 5.toByte()) return false
+            val rest = when (head[3].toInt() and 0xFF) {
+                1 -> 6
+                4 -> 18
+                3 -> {
+                    val len = ins.read()
+                    if (len < 0) return false
+                    len + 2
+                }
+                else -> return false
+            }
+            if (!readFully(ins, ByteArray(rest))) return false
+            head[1].toInt() == 0
+        } catch (_: Exception) {
+            false
+        } finally {
+            runCatching { socket.close() }
+        }
+    }
+
+    private fun readFully(ins: InputStream, buf: ByteArray): Boolean {
+        var off = 0
+        while (off < buf.size) {
+            val n = ins.read(buf, off, buf.size - off)
+            if (n < 0) return false
+            off += n
+        }
+        return true
     }
 
     fun isRunning(): Boolean {
@@ -188,8 +305,13 @@ object PsiphonController {
         } catch (_: Exception) { running }
     }
 
-    fun isConnected(): Boolean = connected && running
+    /** Tunnel up: Psiphon said so, or a SOCKS probe passed through it within the last few seconds. */
+    fun isConnected(): Boolean = running && (connected || System.currentTimeMillis() - probeOkAt < PROBE_TTL_MS)
 
-    fun stableFor(graceMs: Long): Boolean = connected && running &&
-            (System.currentTimeMillis() - lastEventTime.get()) >= graceMs
+    /** Tunnel up and ready for at least [graceMs], counted from the first notice or passing probe of this run. */
+    fun stableFor(graceMs: Long): Boolean {
+        if (!isConnected()) return false
+        val since = readySince
+        return since != 0L && System.currentTimeMillis() - since >= graceMs
+    }
 }

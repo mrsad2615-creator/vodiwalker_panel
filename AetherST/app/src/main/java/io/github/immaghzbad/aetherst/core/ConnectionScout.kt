@@ -119,6 +119,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     candidates = measured.toList(),
                 ),
             )
+            // Faster connect: a link that is already strong ends the search instead of measuring every edge.
+            val bestSoFar = measured.filter { it.ok }.maxByOrNull { it.score }
+            if (bestSoFar != null && bestSoFar.score >= STRONG_LINK_SCORE) {
+                LogRepository.i(
+                    "[Scout] strong link found after $tested of $total probes (${bestSoFar.label} ${bestSoFar.endpoint}, " +
+                        "latency=${bestSoFar.latencyMs}ms kbps=${bestSoFar.kbps} score=${(bestSoFar.score * 100).toInt()}%) -> connecting now",
+                )
+                break
+            }
         }
 
         val ranked = measured.filter { it.ok }.sortedByDescending { it.score }
@@ -357,32 +366,26 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      */
     private fun buildCandidates(base: AetherConfig, seed: ScoutCandidate?): List<ScoutCandidate> {
         val ips = EDGE_IPS.shuffled(Random(System.nanoTime()))
-        // Two-layer link: the core dials through a road (Psiphon SOCKS5). UDP cannot ride a SOCKS5 road,
-        // so WireGuard is out; the set is GOOL (WireGuard-in-WARP over HTTP/2, core scans its own gateway)
-        // plus MASQUE over HTTP/2 on pinned gateways.
-        val twoLayer = base.upstreamProxyEnabled && base.upstreamProxy.isNotBlank()
-        val groups: List<List<Slot>> = if (twoLayer) listOf(
-            listOf(Slot("gool", "h2", 443, "GOOL + Psiphon", pinned = false)),
-            slots("masque", "h2", 443, "MASQUE H2 + Psiphon", 5),
-        ) else when (base.protocol) {
-            AetherProtocol.WG -> listOf(
-                wgSlots(8),
-                slots("masque", "h2", 443, "MASQUE H2", 2),
-                slots("masque", "h3", 443, "MASQUE H3", 2),
-            )
-            AetherProtocol.GOOL -> listOf(
-                slots("masque", "h2", 443, "MASQUE H2", 4),
-                slots("masque", "h3", 443, "MASQUE H3", 3),
-                wgSlots(5),
-            )
-            AetherProtocol.MASQUE -> if (base.h2Mode) listOf(
-                slots("masque", "h2", 443, "MASQUE H2", 4),
-                slots("masque", "h3", 443, "MASQUE H3", 2),
-                wgSlots(6),
+        // Only the user's own protocol is measured, so a win never rewrites the protocol they chose (a WireGuard
+        // user used to be switched to MASQUE when a MASQUE edge measured better). The carrier may differ within a
+        // protocol (MASQUE H3 vs H2, GOOL H3 vs H2); WireGuard is UDP only. Through a SOCKS road only TCP fits.
+        val road = base.upstreamProxyEnabled && base.upstreamProxy.isNotBlank()
+        val groups: List<List<Slot>> = when (base.protocol) {
+            AetherProtocol.WG -> listOf(wgSlots(MAX_CANDIDATES))
+            AetherProtocol.GOOL -> if (road) listOf(
+                slots("gool", "h2", 443, "GOOL H2", MAX_CANDIDATES),
             ) else listOf(
+                slots("gool", "h3", 443, "GOOL H3", 8),
+                slots("gool", "h2", 443, "GOOL H2", 4),
+            )
+            AetherProtocol.MASQUE -> if (road) listOf(
+                slots("masque", "h2", 443, "MASQUE H2", MAX_CANDIDATES),
+            ) else if (base.h2Mode) listOf(
+                slots("masque", "h2", 443, "MASQUE H2", 8),
                 slots("masque", "h3", 443, "MASQUE H3", 4),
-                slots("masque", "h2", 443, "MASQUE H2", 2),
-                wgSlots(6),
+            ) else listOf(
+                slots("masque", "h3", 443, "MASQUE H3", 8),
+                slots("masque", "h2", 443, "MASQUE H2", 4),
             )
             else -> emptyList()
         }
@@ -396,6 +399,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         }
         val s = seed ?: return fresh
         if (!s.endpoint.contains(":") && s.endpoint != AUTO_ENDPOINT) return fresh
+        // A remembered link of another protocol (from before the per-protocol search) is not a candidate here.
+        if (s.protocol.lowercase() != base.protocol.name.lowercase()) return fresh
         return listOf(s.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f, isCurrent = false)) +
             fresh.filter { it.endpoint != s.endpoint }.take(MAX_CANDIDATES - 1)
     }
@@ -481,6 +486,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val PORT_WAIT_ROAD_MS: Long = 18_000L
         const val MAX_CANDIDATES = 12
         const val PARALLEL = 3
+        /** A measured link at or above this score ends the pre-connect search early (see LinkProbe.score):
+         *  roughly 4 Mbit/s or more at 400 ms, or full throughput at up to ~650 ms. */
+        const val STRONG_LINK_SCORE: Float = 0.62f
         const val RECHECK_TOP = 3
         const val SWITCH_MARGIN = 1.15f
 

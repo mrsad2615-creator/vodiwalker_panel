@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
 import dev.hgallery.core.MediaItem
+import dev.hgallery.core.PageCursor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -64,9 +65,9 @@ class MediaRepository(private val context: Context) {
         // `QUERY_ARG_OFFSET` (API 26+, which is this app's minimum) make the paging explicit.
         var offset = 0
         while (true) {
-            val pageSize = readPage(collection, projection, selection, args, offset, items)
-            if (pageSize < PAGE_SIZE) break
-            offset += pageSize
+            val read = readPage(collection, projection, selection, args, offset, items)
+            if (PageCursor.isDone(read, PAGE_SIZE)) break
+            offset = PageCursor.advance(offset, read)
         }
         items
     }

@@ -158,8 +158,8 @@ object IpInfoRepository {
         try {
             var failures = 0
             while (failures < sources.size) {
-                val a = answers.receive()
-                if (a?.second != null) return a
+                val (provider, r) = answers.receive()
+                if (r != null) return provider to r
                 failures++
             }
             return null

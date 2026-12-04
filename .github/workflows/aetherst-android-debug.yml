@@ -111,7 +111,7 @@ jobs:
             local size; size=$(stat -c %s "$f")
             echo "uploading $f ($size bytes)"
             local hdr; hdr=$(mktemp); local body; body=$(mktemp)
-            curl -sS -D "$hdr" -o "$body" -X PUT \
+            curl -sS --http1.1 --retry 4 --retry-delay 5 --retry-all-errors -D "$hdr" -o "$body" -X PUT \
               -H "X-Goog-Upload-Offset: 0" \
               -H "X-Goog-Upload-Command: upload, finalize" \
               -H "Content-Type: application/octet-stream" \
@@ -273,7 +273,7 @@ jobs:
             if [ -z "$u" ]; then echo "no session for $f, skipping"; return 0; fi
             if [ ! -s "$f" ]; then echo "::warning title=Preview::$f missing or empty"; return 0; fi
             local hdr; hdr=$(mktemp); local body; body=$(mktemp)
-            curl -sS -D "$hdr" -o "$body" -X PUT \
+            curl -sS --http1.1 --retry 4 --retry-delay 5 --retry-all-errors -D "$hdr" -o "$body" -X PUT \
               -H "X-Goog-Upload-Offset: 0" \
               -H "X-Goog-Upload-Command: upload, finalize" \
               -H "Content-Type: $mime" \

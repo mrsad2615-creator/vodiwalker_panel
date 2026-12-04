@@ -63,7 +63,22 @@ jobs:
       - name: Assemble debug APK
         env:
           HG_VERSION_CODE: ${{ github.run_number }}
-        run: ./gradlew :app:assembleDebug -PHG_VERSION_CODE=$HG_VERSION_CODE --no-daemon --stacktrace --info
+        run: |
+          set +e
+          ./gradlew :app:assembleDebug -PHG_VERSION_CODE=$HG_VERSION_CODE --no-daemon --stacktrace > build-assemble.log 2>&1
+          GRADLE_EXIT=$?
+          echo "GRADLE_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
+          exit $GRADLE_EXIT
+
+      - name: Save build error log to repository
+        if: failure()
+        run: |
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          cp build-assemble.log BUILD_ERROR_LOG.txt
+          git add BUILD_ERROR_LOG.txt
+          git commit -m "chore: save build error log for debugging [skip ci]" || true
+          git push origin ${{ github.ref }} || true
 
       - name: Run Android lint
         run: ./gradlew :app:lintDebug --no-daemon --stacktrace

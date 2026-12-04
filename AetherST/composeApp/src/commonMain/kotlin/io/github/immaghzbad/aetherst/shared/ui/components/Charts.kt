@@ -177,16 +177,25 @@ fun SpeedHistoryChart(
                 return@Canvas
             }
             val maxV = (scaleMax.toDouble()).coerceAtLeast(1.0)
-            // The line always spans the whole width: the window fills from the right as the session ages,
-            // so the chart "grows" into place over its first minute rather than sliding in from the left.
-            val stepX = w / (history.capacity - 1).coerceAtLeast(1).toFloat()
-            val startX = w - stepX * (n - 1)
+            // Inset by the head's halo so the newest point (and its glow) is never cut by the edge.
+            val padX = 6.dp.toPx()
+            val innerW = (w - padX * 2f).coerceAtLeast(1f)
+            // The line is right-anchored: the window fills from the right as the session ages, so the
+            // chart "grows" into place over its first minute rather than sliding in from the left.
+            val stepX = innerW / (history.capacity - 1).coerceAtLeast(1).toFloat()
+            val startX = padX + innerW - stepX * (n - 1)
             val y = { v: Double -> (h - (v / maxV).coerceIn(0.0, 1.0) * h * 0.92f).toFloat() }
-            // Faint horizontal grid: three hairlines, the top one labelled by the scale.
+            // Faint horizontal grid: three hairlines.
             val grid = Color.White.copy(alpha = 0.06f)
             for (i in 1..3) {
                 val gy = h * i / 4f
                 drawLine(grid, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
+            }
+            // Lead-in: while the window is still filling, a faint flat run from the left edge to the
+            // first sample keeps the chart reading as one curve instead of a floating fragment.
+            if (startX - padX > 1f) {
+                val ly = y(down[0])
+                drawLine(downColor.copy(alpha = 0.22f), Offset(padX, ly), Offset(startX, ly), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
             }
             // Upload — the quiet curve behind the download.
             val upPath = Path().apply {

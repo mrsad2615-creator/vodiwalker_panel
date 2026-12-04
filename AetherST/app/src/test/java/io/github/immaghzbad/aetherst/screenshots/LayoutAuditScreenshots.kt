@@ -29,7 +29,9 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -113,6 +115,7 @@ class LayoutAuditScreenshots {
         rtl: Boolean,
         fa: Boolean,
         fontScale: Float,
+        scrollToTag: String? = null,
         content: @Composable () -> Unit,
     ) {
         val density = composeTestRule.density
@@ -143,6 +146,13 @@ class LayoutAuditScreenshots {
             }
             composeTestRule.mainClock.advanceTimeBy(1_500L)
             composeTestRule.waitForIdle()
+            if (scrollToTag != null) {
+                // Bring a card that lives below the fold (the 360x760dp viewport) into view, then let
+                // whatever the scroll revealed settle before the capture.
+                composeTestRule.onNodeWithTag(scrollToTag, useUnmergedTree = true).performScrollTo()
+                composeTestRule.mainClock.advanceTimeBy(1_500L)
+                composeTestRule.waitForIdle()
+            }
             composeTestRule.onRoot().captureRoboImage(File(dir, "$name.png"))
             preview(name)
 
@@ -452,10 +462,10 @@ class LayoutAuditScreenshots {
         }
     }
 
-    @Test
-    fun audit_dashboard_fa_scout_locked() {
+    /** The scout card after a search has locked on: one active edge, two measured alternatives. */
+    private fun lockedScoutState(): ScoutState {
         val best = ScoutCandidate(label = "MASQUE H2", endpoint = "188.114.96.1:443", protocol = "masque", transport = "h2", latencyMs = 68, kbps = 4860, score = 0.73f, ok = true, isCurrent = true)
-        Bridge.scoutState.value = ScoutState(
+        return ScoutState(
             phase = ScoutPhase.KEEPING,
             progress = 1f,
             tested = 12,
@@ -465,23 +475,40 @@ class LayoutAuditScreenshots {
                 ScoutCandidate(label = "WireGuard", endpoint = "162.159.192.1:2408", protocol = "wg", transport = "udp", latencyMs = 96, kbps = 1420, score = 0.29f, ok = true),
                 ScoutCandidate(label = "MASQUE H3", endpoint = "162.159.193.1:443", protocol = "masque", transport = "h3", latencyMs = 81, kbps = 2210, score = 0.38f, ok = true),
             ),
-            current = ScoutCandidate(label = "WireGuard", endpoint = "—", protocol = "wg", transport = "udp", latencyMs = 210, kbps = 1840, score = 0.33f, ok = true, isCurrent = true),
+            current = ScoutCandidate(label = "WireGuard", endpoint = "\u2014", protocol = "wg", transport = "udp", latencyMs = 210, kbps = 1840, score = 0.33f, ok = true, isCurrent = true),
             best = best,
             activeLink = best,
             nextCheckInSeconds = 4 * 60 + 52,
             switches = 1,
             lastDurationMs = 31_400L,
         )
+    }
+
+    private fun withLockedScout(block: () -> Unit) {
+        Bridge.scoutState.value = lockedScoutState()
         Bridge.connectDurationMs.value = 820L
         Bridge.connectInstant.value = true
         try {
-            frame("audit_dashboard_fa_scout_locked", rtl = true, fa = true, fontScale = 1f) {
-                Dashboard(fa = true, status = ConnectionStatus.RUNNING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
-            }
+            block()
         } finally {
             Bridge.scoutState.value = null
             Bridge.connectDurationMs.value = null
             Bridge.connectInstant.value = false
+        }
+    }
+
+    @Test
+    fun audit_dashboard_fa_scout_locked() = withLockedScout {
+        frame("audit_dashboard_fa_scout_locked", rtl = true, fa = true, fontScale = 1f) {
+            Dashboard(fa = true, status = ConnectionStatus.RUNNING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
+        }
+    }
+
+    /** Same state, scrolled to the best-connection card: the quality gauge and ranked bars live there. */
+    @Test
+    fun audit_dashboard_fa_scout_locked_card() = withLockedScout {
+        frame("audit_dashboard_fa_scout_locked_card", rtl = true, fa = true, fontScale = 1f, scrollToTag = "best_connection_card") {
+            Dashboard(fa = true, status = ConnectionStatus.RUNNING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
         }
     }
 

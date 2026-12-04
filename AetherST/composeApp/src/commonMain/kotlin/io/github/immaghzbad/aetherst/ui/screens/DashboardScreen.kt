@@ -233,9 +233,13 @@ fun DashboardScreen(
             else -> 16.dp
         }
 
+        // The whole screen scrolls: with best-connection on, its card and the protocol picker sit
+        // below the fold on a 360x760dp phone and were unreachable. While the content fits, the
+        // SpaceBetween keeps the connect button pinned to the bottom exactly as before.
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(
                     start = horizontalPadding,
                     end = horizontalPadding,

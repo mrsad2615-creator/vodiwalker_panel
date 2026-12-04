@@ -14,7 +14,7 @@ android {
         applicationId = "dev.hgallery.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = project.findProperty("HG_VERSION_CODE")?.toString()?.toInt() ?: 1
+        versionCode = 1
         versionName = "0.1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true

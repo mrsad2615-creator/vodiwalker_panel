@@ -1429,6 +1429,15 @@ fun IosStatusHeroCard(
                 val fastest by Bridge.fastestResult.collectAsState()
                 val fastestBusy by Bridge.fastestMeasuring.collectAsState()
                 val measured = fastest
+                // Same label as the IP card when the card already resolved this exit (name from the geo service), else
+                // the built-in name table; always with the ISO code so the user can match it to the picker.
+                val countryLabel = measured?.let { m ->
+                    when {
+                        m.countryCode.isEmpty() -> strings.FASTEST_COUNTRY_UNKNOWN
+                        ipInfo.countryCode == m.countryCode && ipInfo.country.isNotEmpty() && ipInfo.country != "Unknown" -> "${ipInfo.country} (${m.countryCode})"
+                        else -> "${CountryNames.display(m.countryCode)} (${m.countryCode})"
+                    }
+                }
                 if (connectionStatus == ConnectionStatus.RUNNING && (measured != null || fastestBusy)) {
                     Spacer(modifier = Modifier.height((8 * scaleFactor).dp))
                     Row(
@@ -1449,9 +1458,9 @@ fun IosStatusHeroCard(
                         Text(
                             text = if (measured != null) {
                                 strings.FASTEST_RESULT
-                                    .replace("{country}", measured.countryCode.takeIf { it.isNotEmpty() }?.let { CountryNames.display(it) } ?: strings.FASTEST_COUNTRY_UNKNOWN)
+                                    .replace("{country}", countryLabel ?: strings.FASTEST_COUNTRY_UNKNOWN)
                                     .replace("{ping}", measured.pingMs.toString())
-                                    .replace("{speed}", formatSpeedValue(measured.kbps * 1000.0 / 8.0))
+                                    .replace("{speed}", if (measured.kbps >= 0) formatSpeedValue(measured.kbps * 1000.0 / 8.0) else "—")
                                     .replace("{source}", if (measured.source == "psiphon") strings.FASTEST_SOURCE_PSIPHON else strings.FASTEST_SOURCE_EDGE)
                             } else strings.FASTEST_MEASURING,
                             style = MaterialTheme.typography.labelSmall,

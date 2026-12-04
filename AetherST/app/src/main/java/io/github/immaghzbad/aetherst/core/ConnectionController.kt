@@ -110,7 +110,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         /** Flagship/strong mode with the Psiphon chain on: the edge search gets at most this long; the rest of the
          *  minute goes to Psiphon's own fastest-exit pick and to measuring the live link. */
         const val CHAIN_SCOUT_BUDGET_MS: Long = 25_000L
-        /** Size of the download that measures the live link for the dashboard (about 1 MB). */
+        /** Size of the download that measures the live link for the dashboard: ~300 KB on mobile data, ~1 MB on Wi-Fi. */
+        const val FASTEST_DOWNLOAD_BYTES_METERED: Int = 300_000
         const val FASTEST_DOWNLOAD_BYTES: Int = 1_000_000
 
         @Volatile
@@ -322,7 +323,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // Best-connection mode: the scout searches BEFORE the core comes up, so the tunnel is raised on
             // the strongest measured link of the user's own protocol. A remembered best link only seeds that search.
             val useScout = scoutSupported(config) && config.bestConnectionEnabled
-            if (useScout) {
+            // With the Psiphon chain over WireGuard/GOOL the same search runs first (the edges of the user's own
+            // protocol, measured direct); Psiphon then picks its exit on top of the pinned edge.
+            val chainSearch = config.bestConnectionEnabled && scoutSearchAllowed(config) && !useScout
+            if (useScout || chainSearch) {
                 stopScout()
                 scout = newScout()
             }
@@ -360,7 +364,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 // Flagship/strong mode with the Psiphon chain on (WireGuard/GOOL): the minute is shared. The edges of the
                 // user's own protocol are measured first (at most CHAIN_SCOUT_BUDGET_MS), then Psiphon picks its fastest
                 // exit country itself, and the live link is measured for the dashboard (chainUp -> measureFastest).
-                if ((effectiveConfig.protocol == AetherProtocol.WG || effectiveConfig.protocol == AetherProtocol.GOOL) && useScout) {
+                if ((effectiveConfig.protocol == AetherProtocol.WG || effectiveConfig.protocol == AetherProtocol.GOOL) && chainSearch) {
                     val (searched, _) = scoutPreSearch(effectiveConfig, attemptId, CHAIN_SCOUT_BUDGET_MS)
                     effectiveConfig = searched
                     scoutSessionConfig = effectiveConfig
@@ -953,7 +957,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                     throw IllegalStateException("Core failed direct")
                 }
-                if (ok && activeAttemptId.get() == attemptId) {
+                if (ok && activeAttemptId.get() == attemptId && (effectiveConfig.dualLayer || config.bestConnectionEnabled)) {
                     measureFastest(attemptId, activeCorePort, "edge", search?.winner?.latencyMs, search?.winner?.kbps)
                 }
                 if (useScout) {
@@ -1025,6 +1029,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         startTimer()
         LogRepository.i("[Controller] Plain Psiphon active and validated on port $onlyPort")
         psiphonChaining = false
+        measureFastest(attemptId, onlyPort, "psiphon", null, null)
     }
 
     private suspend fun abortPsiphonOnly(reason: String): Nothing {
@@ -1590,6 +1595,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return true
     }
 
+    /**
+     * Whether the pre-connect search may measure the edges of this config. Same as [scoutSupported], except that
+     * the Psiphon chain over WireGuard/GOOL keeps the search: that chain rides on top of the direct core, so a
+     * direct probe of each edge measures exactly the link the core will be raised on. (The chain layout itself
+     * stays as without the search: core on the configured port, no mux, no background edge switching under Psiphon.)
+     */
+    private fun scoutSearchAllowed(cfg: AetherConfig): Boolean {
+        if (cfg.psiphonEnabled && (cfg.protocol == AetherProtocol.WG || cfg.protocol == AetherProtocol.GOOL)) {
+            if (cfg.torEnabled || cfg.cloakEnabled || cfg.mimEnabled) return false
+            if (cfg.connectionMode == ConnectionMode.TUNNEL && cfg.tunnelEngine != TunnelEngine.HEV_TUN2SOCKS) return false
+            return true
+        }
+        return scoutSupported(cfg)
+    }
+
     /** Port the core itself listens on: the configured one, or +1 when the mux owns the configured one. */
     private fun corePortFor(cfg: AetherConfig): Int {
         val userPort = cfg.socksPort.toIntOrNull() ?: 1819
@@ -1903,7 +1923,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         budgetMs: Long = ConnectionScout.PRE_BUDGET_MS,
     ): Pair<AetherConfig, ConnectionScout.SearchResult?> {
         val liveScout = scout ?: return cfg to null
-        if (!scoutSupported(cfg) || !cfg.bestConnectionEnabled) return cfg to null
+        if (!scoutSearchAllowed(cfg) || !cfg.bestConnectionEnabled) return cfg to null
         val seed = ConnectionScout.loadSavedBest(appContext)?.let { ConnectionScout.savedAsCandidate(it) }
         notifyStatusChanged(appContext, ConnectionStatus.STARTING)
         LogRepository.i("[Scout] best-connection mode: searching for the strongest ${cfg.protocol} link before connecting (up to ${budgetMs / 1000}s, ${if (seed != null) "last best link first" else "no remembered link"})")
@@ -1921,6 +1941,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return pinned to result
     }
 
+    /** Same light data profile as the search: a smaller download on mobile data. */
+    private fun fastestDownloadBytes(): Int = try {
+        val cm = appContext.getSystemService(android.net.ConnectivityManager::class.java)
+        if (cm?.isActiveNetworkMetered == true) FASTEST_DOWNLOAD_BYTES_METERED else FASTEST_DOWNLOAD_BYTES
+    } catch (_: Exception) {
+        FASTEST_DOWNLOAD_BYTES_METERED
+    }
+
     /**
      * Flagship/strong mode measurement, shown on the dashboard: median HTTP round-trip and a short download through
      * the live link, plus its exit country. [knownLatencyMs]/[knownKbps] reuse the search's own measurement when
@@ -1936,7 +1964,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     latency = knownLatencyMs
                     kbps = knownKbps
                 } else {
-                    val r = LinkProbe.measure(port, FASTEST_DOWNLOAD_BYTES, "fastest")
+                    val r = LinkProbe.measure(port, fastestDownloadBytes(), "fastest")
                     if (activeAttemptId.get() != attemptId) return@launch
                     if (!r.ok) {
                         LogRepository.w("[Fastest] no answer through 127.0.0.1:$port ($source) -> nothing to show")

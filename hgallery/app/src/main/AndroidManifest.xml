@@ -27,7 +27,9 @@
       opted in. From Android 15 the developer option that used to force them is gone; the
       flag is the only switch. Leaving it unset means the user swipes back over a viewer and
       sees the system's own animation, which is a different destination from the one the app
-      is about to draw -- the exact mismatch predictive back exists to remove.
+      is about to draw. That mismatch is the exact thing predictive back exists to remove.
+      (A double hyphen is not legal inside an XML comment, which is why this sentence is not
+      written with one.)
       https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture
     -->
 

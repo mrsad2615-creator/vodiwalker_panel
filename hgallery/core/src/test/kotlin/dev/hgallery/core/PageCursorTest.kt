@@ -84,16 +84,16 @@ class PageCursorTest {
         // `isDone(0, 0)` would return false and the caller would ask forever. Failing
         // loudly at the call is better than a hang inside a query loop.
         assertTrue(
-            "isDone must reject a zero page size",
             runCatching { PageCursor.isDone(rowsRead = 0, pageSize = 0) }.isFailure,
+            "isDone must reject a zero page size",
         )
         assertTrue(
-            "nextOffset must reject a zero page size",
             runCatching { PageCursor.nextOffset(offset = 0, pageSize = 0) }.isFailure,
+            "nextOffset must reject a zero page size",
         )
         assertTrue(
-            "nextOffset must reject a negative offset",
             runCatching { PageCursor.nextOffset(offset = -1, pageSize = 500) }.isFailure,
+            "nextOffset must reject a negative offset",
         )
     }
 

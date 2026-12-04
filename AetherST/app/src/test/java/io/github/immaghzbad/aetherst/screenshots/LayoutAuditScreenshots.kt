@@ -330,10 +330,13 @@ class LayoutAuditScreenshots {
         )
     }
 
+    /**
+     * Flagship measurement line: exit country + ping + speed through the Psiphon chain, and the same link
+     * without it (v7.4) — the longer row must still fit at the big font scale. One frame per test: the
+     * compose rule's activity takes content only once.
+     */
     @Test
-    fun audit_dashboard_fa_fastest() {
-        // Flagship measurement line: exit country + ping + speed through the Psiphon chain, and the same
-        // link without it (v7.4) — the longer row must still fit at the big font scale.
+    fun audit_dashboard_fa_fastest_bigfont() {
         Bridge.fastestResult.value = FastestResult(source = "psiphon", countryCode = "NL", ip = "203.0.113.42", pingMs = 180, kbps = 4100, directPingMs = 140, directKbps = 2600)
         try {
             frame("audit_dashboard_fa_fastest_bigfont", rtl = true, fa = true, fontScale = 1.3f) {
@@ -346,6 +349,15 @@ class LayoutAuditScreenshots {
                     cfg = config(fa = true).copy(dualLayer = true, psiphonEnabled = true),
                 )
             }
+        } finally {
+            Bridge.fastestResult.value = null
+        }
+    }
+
+    @Test
+    fun audit_dashboard_fa_fastest() {
+        Bridge.fastestResult.value = FastestResult(source = "psiphon", countryCode = "NL", ip = "203.0.113.42", pingMs = 180, kbps = 4100, directPingMs = 140, directKbps = 2600)
+        try {
             frame("audit_dashboard_fa_fastest", rtl = true, fa = true, fontScale = 1f) {
                 Dashboard(
                     fa = true,

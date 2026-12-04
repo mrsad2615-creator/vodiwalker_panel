@@ -11,6 +11,8 @@ jobs:
     defaults:
       run:
         working-directory: hgallery
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -60,8 +62,18 @@ jobs:
       - name: Run core unit tests
         run: ./gradlew :core:test --no-daemon --stacktrace
 
-      - name: Assemble debug APK
-        run: ./gradlew :app:assembleDebug --no-daemon --stacktrace
+      - name: Assemble debug APK and save build log to repo
+        run: |
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          GRADLE_EXIT=$?
+          echo "GRADLE_EXIT=$GRADLE_EXIT" >> $GITHUB_ENV
+          cd "$GITHUB_WORKSPACE"
+          B64=$(base64 -w0 hgallery/build.log)
+          gh api -X PUT \
+            -f message="chore: save build log" \
+            -f content="$B64" \
+            repos/mrsad2615-creator/vodiwalker_panel/contents/BUILD_LOG.txt || true
+          exit $GRADLE_EXIT
 
       - name: Create GitHub Release with APK
         if: success()

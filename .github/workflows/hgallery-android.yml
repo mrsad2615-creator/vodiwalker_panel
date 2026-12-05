@@ -392,6 +392,21 @@ jobs:
             | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm trigger --name-match=kvm
 
+      # Recorded before the emulator step, in bash, where the console is readable. The
+      # emulator step's own console is not retrievable from this environment, and it has now
+      # failed twice with a bare "exit code 2" from sh. Establishing the facts first means the
+      # next failure can be attributed to the install or to the runner, and not guessed at.
+      - name: Locate the release APK before the emulator runs
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK=$(find "$GITHUB_WORKSPACE" -path '*outputs/apk/release/*.apk' | head -1)
+          echo "apk=$APK" >> "$GITHUB_ENV"
+          ls -l "$APK"
+          echo "size=$(stat -c%s "$APK") bytes"
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/aapt2" dump badging "$APK" | grep -E "^package:|sdkVersion|targetSdkVersion|native-code" || true
+
       - name: Smoke test the release build on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -420,7 +435,7 @@ jobs:
             # found nothing -- `adb install ""` then failed for a reason that had nothing to
             # do with the APK. Searching from the workspace root removes the assumption.
             echo "cwd: $(pwd)"
-            APK=$(find "$GITHUB_WORKSPACE" -path '*outputs/apk/release/*.apk' 2>/dev/null | head -1)
+            APK="${apk:-$(find "$GITHUB_WORKSPACE" -path '*outputs/apk/release/*.apk' 2>/dev/null | head -1)}"
             if [ -z "$APK" ]; then
               echo "::error title=r8::no release APK was found under the workspace"
               find "$GITHUB_WORKSPACE" -name '*.apk' 2>/dev/null | head -20

@@ -1,7 +1,7 @@
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
-> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig UP-TO-DATE
@@ -57,6 +57,7 @@ Daemon will be stopped at the end of the build
 > Task :app:writeDebugAppMetadata UP-TO-DATE
 > Task :app:writeDebugSigningConfigVersions UP-TO-DATE
 > Task :app:packageDebug UP-TO-DATE
+> Task :app:processDebugAndroidTestResources
 > Task :app:createDebugApkListingFileRedirect UP-TO-DATE
 > Task :app:mergeDebugAndroidTestShaders
 > Task :app:compileDebugAndroidTestShaders NO-SOURCE
@@ -64,12 +65,11 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeDebugAndroidTestAssets
 > Task :app:compressDebugAndroidTestAssets FROM-CACHE
 > Task :app:desugarDebugAndroidTestFileDependencies FROM-CACHE
-> Task :app:processDebugAndroidTestResources
-> Task :app:checkDebugAndroidTestDuplicateClasses
 > Task :app:mergeDebugAndroidTestJniLibFolders
-> Task :app:mergeLibDexDebugAndroidTest
+> Task :app:checkDebugAndroidTestDuplicateClasses
 > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
 > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
+> Task :app:mergeLibDexDebugAndroidTest
 > Task :app:validateSigningDebugAndroidTest
 > Task :app:writeDebugAndroidTestSigningConfigVersions
 > Task :app:mergeExtDexDebugAndroidTest
@@ -88,33 +88,9 @@ Daemon will be stopped at the end of the build
 Starting 51 tests on emulator-5554 - 13
 
 emulator-5554 - 13 Tests 16/51 completed. (0 skipped) (0 failed)
-
-> Task :app:connectedDebugAndroidTest
-
-dev.hgallery.app.RepeatModeTest > selectingOffReturnsToTheDefault[emulator-5554 - 13] [31mFAILED [0m
-	java.lang.AssertionError: Failed to assert the following: (Selected = 'true')
-	Semantics of the node:
-
-emulator-5554 - 13 Tests 44/51 completed. (0 skipped) (1 failed)
+emulator-5554 - 13 Tests 38/51 completed. (0 skipped) (0 failed)
 Finished 51 tests on emulator-5554 - 13
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796447731541.json
 
-> Task :app:connectedDebugAndroidTest
-Tests on emulator-5554 - 13 failed: There was 1 failure(s).
-
-> Task :app:connectedDebugAndroidTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796446440998.json
-
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':app:connectedDebugAndroidTest'.
-> There were failing tests. See the report at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/hgallery/app/build/reports/androidTests/connected/debug/index.html
-
-* Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
-> Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
-
-BUILD FAILED in 1m 6s
+BUILD SUCCESSFUL in 1m 12s
 69 actionable tasks: 25 executed, 5 from cache, 39 up-to-date

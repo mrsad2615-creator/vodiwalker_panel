@@ -13,9 +13,10 @@ import dev.hgallery.core.RepeatMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 
 /**
  * Every user preference, in one place.
@@ -110,6 +111,11 @@ class SettingsRepository(context: Context) {
             repeatMode = readRepeatMode(prefs),
         )
     }
+        // The read is a file read. On the main thread it is fast on a phone and slow on a
+        // cold CI emulator, where the first frame has to arrive inside the launch budget.
+        // This was the cause of a regression in run 47456803855: every one of the eight
+        // newly failing tests was looking for a tag on a screen that had not drawn yet.
+        .flowOn(Dispatchers.IO)
 
     suspend fun setThemeMode(mode: HgThemeMode) = withContext(writeScope.coroutineContext) {
         appContext.preferences.edit { it[Keys.THEME_MODE] = mode.name }

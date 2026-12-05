@@ -1,12 +1,14 @@
 package dev.hgallery.app
 
+import androidx.compose.ui.semantics.SemanticsProperties.Selected
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.hgallery.app.ui.components.HgTestTags
@@ -95,7 +97,24 @@ class RepeatModeTest {
         // not been composed has no semantics to read, which `assertIsSelected` reports as an
         // empty dump rather than as "not on screen". Asserting without scrolling made these
         // assertions depend on which row happened to be tapped last.
-        scrollTo(HgTestTags.repeatOption(mode.name))
+        val tag = HgTestTags.repeatOption(mode.name)
+        scrollTo(tag)
+
+        // Then wait for the state, rather than sampling it.
+        //
+        // The write goes to DataStore in an IO coroutine and comes back through a Flow.
+        // `waitForIdle()` waits for Compose's own work, which finishes before the Flow emits,
+        // so an assertion right after the tap reads the *previous* value. That is why
+        // `selectingOffReturnsToTheDefault` failed on the second of two taps while the first
+        // was fine: the first had a whole `selectMode` cycle to be observed in.
+        //
+        // A screen reader has the same delay and does not need this, because the user hears
+        // the row they just pressed. A test that samples has to wait.
+        rule.waitUntil(timeoutMillis = DEFAULT_TIMEOUT_MS) {
+            rule.onAllNodesWithTag(tag, useUnmergedTree = true)
+                .fetchSemanticsNodes()
+                .any { node -> (node.config[Selected] == true) == selected }
+        }
         repeatModeRows(mode).let { node ->
             if (selected) node.assertIsSelected() else node.assertIsNotSelected()
         }

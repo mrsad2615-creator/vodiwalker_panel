@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -415,34 +416,63 @@ fun PlayerBottomBar(
                 onEnd = actions.onScrubEnd,
             )
 
+            // Two lines, because one does not fit and never did.
+            //
+            // Five transport controls at the 48 dp minimum touch target are 240 dp on their
+            // own; a timecode, the speed pill and two more icons add about 220, against
+            // 300 dp of usable width on this project's 320 dp target. A single row therefore
+            // clipped the right-hand group off the edge -- `PlayerTransportTest` failed on
+            // exactly that, reporting `VIDEO_MUTE` as "not displayed" on a composed player
+            // screen. Shrinking the targets to fit would trade an invisible control for a
+            // mis-tappable one, which is worse.
+            //
+            // The row now does what every transport with more controls than width does: the
+            // values go on top, the controls underneath, and the transport buttons stay
+            // together and keep their left-to-right order.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Previous clip, then rewind, then play, then forward, then next: the
-                // order a transport is read in, and the order the controls a user reaches
-                // for most often sit under their thumb. Before this row existed the player
-                // had play, mute, speed and fill-screen and no way at all to move by ten
-                // seconds or to another clip except the filmstrip -- which is hidden for
-                // anyone who turned it off, and absent entirely for a one-clip queue.
-                //
-                // ## Why the middle group is centred rather than left-aligned
-                //
-                // Five controls at the 48 dp minimum touch target take 220 dp. Put in a
-                // left-aligned row beside a timecode and three more controls they need
-                // about 308 dp before the right-hand group starts, and a 360 dp phone does
-                // not have it: the next button and the fill button would be pushed past the
-                // edge and clipped, not wrapped. The timecode is the only element that can
-                // give up width, so it is placed against the right-hand group where it can
-                // shrink, and the transport is centred in the space that leaves. A
-                // left-to-right reading of the controls is preserved; the timecode simply
-                // stops being wedged between them, where it was also the hardest thing in
-                // the row to read against moving video.
+                Text(
+                    text = "${PlayerPolicy.timecode(transport.positionMs)} / " +
+                        PlayerPolicy.timecode(transport.durationMs),
+                    style = TimecodeLabel,
+                    color = Color.White.copy(alpha = 0.9f),
+                    modifier = Modifier.testTag(HgTestTags.VIDEO_TIMECODE),
+                )
+
                 Spacer(Modifier.weight(1f))
 
+                SpeedControl(speed = transport.speed, onPick = actions.onSpeed)
+
+                HgIconButton(
+                    icon = if (transport.muted) HgIcons.SoundOff else HgIcons.SoundOn,
+                    contentDescription = stringResource(
+                        if (transport.muted) R.string.video_unmute else R.string.video_mute,
+                    ),
+                    onClick = actions.onToggleMute,
+                    tint = if (transport.muted) hgColors.accentWarm else Color.White,
+                    modifier = Modifier.testTag(HgTestTags.VIDEO_MUTE),
+                )
+
+                HgIconButton(
+                    icon = HgIcons.FillScreen,
+                    contentDescription = stringResource(R.string.video_fill_screen),
+                    onClick = actions.onFillScreen,
+                    tint = if (transport.fillScreen) hgColors.accentWarm else Color.White,
+                    modifier = Modifier.testTag(HgTestTags.VIDEO_FILL),
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 HgIconButton(
                     icon = HgIcons.SkipPrevious,
                     contentDescription = stringResource(R.string.video_previous),
@@ -485,41 +515,6 @@ fun PlayerBottomBar(
                     enabled = transport.hasNext,
                     tint = Color.White,
                     modifier = Modifier.testTag(HgTestTags.VIDEO_NEXT),
-                )
-
-                Text(
-                    text = "${PlayerPolicy.timecode(transport.positionMs)} / " +
-                        PlayerPolicy.timecode(transport.durationMs),
-                    style = TimecodeLabel,
-                    color = Color.White.copy(alpha = 0.9f),
-                    modifier = Modifier
-                        .padding(start = 2.dp)
-                        .testTag(HgTestTags.VIDEO_TIMECODE),
-                )
-
-                Spacer(Modifier.weight(1f))
-
-                // Sound is a first-class control, not a menu item. A clip that arrives
-                // muted by the swipe rule must show how to unmute it in the same place
-                // it would show a volume slider, or the mute reads as a broken speaker.
-                HgIconButton(
-                    icon = if (transport.muted) HgIcons.SoundOff else HgIcons.SoundOn,
-                    contentDescription = stringResource(
-                        if (transport.muted) R.string.video_unmute else R.string.video_mute,
-                    ),
-                    onClick = actions.onToggleMute,
-                    tint = if (transport.muted) hgColors.accentWarm else Color.White,
-                    modifier = Modifier.testTag(HgTestTags.VIDEO_MUTE),
-                )
-
-                SpeedControl(speed = transport.speed, onPick = actions.onSpeed)
-
-                HgIconButton(
-                    icon = HgIcons.FillScreen,
-                    contentDescription = stringResource(R.string.video_fill_screen),
-                    onClick = actions.onFillScreen,
-                    tint = if (transport.fillScreen) hgColors.accentWarm else Color.White,
-                    modifier = Modifier.testTag(HgTestTags.VIDEO_FILL),
                 )
             }
         }

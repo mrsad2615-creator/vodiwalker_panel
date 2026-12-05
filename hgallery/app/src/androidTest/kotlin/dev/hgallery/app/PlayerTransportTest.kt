@@ -83,13 +83,27 @@ class PlayerTransportTest {
         return rule.onAllNodesWithTagFor(HgTestTags.VIDEO_PLAYER).fetchSemanticsNodes().isNotEmpty()
     }
 
+    /**
+     * Every control the bottom bar owns is both present and *displayed*.
+     *
+     * "Displayed" is the assertion that matters and the one that caught the first attempt at
+     * the row: nine controls at 48 dp plus a timecode do not fit across a 320 dp phone, so
+     * the right-hand group was composed, tagged, and clipped off the edge. `assertExists`
+     * would have passed. This is why the row is two lines.
+     */
     @Test
     fun everyTransportControlIsOnScreen() {
         if (!openFirstClip()) return
         listOf(
-            HgTestTags.VIDEO_PLAY_PAUSE,
+            HgTestTags.VIDEO_PREVIOUS,
             HgTestTags.VIDEO_REWIND,
+            HgTestTags.VIDEO_PLAY_PAUSE,
             HgTestTags.VIDEO_FORWARD,
+            HgTestTags.VIDEO_NEXT,
+            HgTestTags.VIDEO_MUTE,
+            HgTestTags.VIDEO_SPEED,
+            HgTestTags.VIDEO_FILL,
+            HgTestTags.VIDEO_TIMECODE,
         ).forEach { tag -> rule.onNodeWithTag(tag).assertIsDisplayed() }
     }
 
@@ -129,15 +143,16 @@ class PlayerTransportTest {
         rule.onNodeWithTag(HgTestTags.VIDEO_PREVIOUS).assertIsDisplayed()
     }
 
-    /** The row keeps its older controls: nothing was replaced to make room. */
+    /**
+     * The chrome is reachable by tap, which is the only way to test it: the bar auto-hides
+     * while a clip plays, so a test that asserted on it without asking for it would pass or
+     * fail depending on how long the emulator took to start decoding.
+     */
     @Test
-    fun theOlderControlsSurvivedTheRowChange() {
+    fun tappingThePictureShowsTheChrome() {
         if (!openFirstClip()) return
-        listOf(
-            HgTestTags.VIDEO_MUTE,
-            HgTestTags.VIDEO_SPEED,
-            HgTestTags.VIDEO_FILL,
-            HgTestTags.VIDEO_TIMECODE,
-        ).forEach { tag -> rule.onNodeWithTag(tag).assertIsDisplayed() }
+        rule.onNodeWithTag(HgTestTags.VIDEO_PLAYER).performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag(HgTestTags.VIDEO_PLAY_PAUSE).assertIsDisplayed()
     }
 }

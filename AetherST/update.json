@@ -1,7 +1,7 @@
 {
-  "version": "1.12.0",
-  "version_code": 22,
+  "version": "1.12.1",
+  "version_code": 23,
   "is_beta": false,
   "changelog": "Turbo connect: a new switch above the connect button. On, nothing is measured before the connect — the core is raised at once on the last proven edge of your own protocol (or the default edge the first time), so the tunnel is up in a few seconds instead of after the 10-24 s search; if that edge does not answer, the connect falls back to the default edge by itself. The best-connection search then runs in the background (the first re-check 90 s after the connect, then every 3 minutes) and still swaps in a stronger link without a disconnect. New motion: a burst of rings and sparks when the tunnel comes up, a soft light band crossing the status card while connected, an electric outline on the turbo pill, a gliding indicator in the protocol picker. Installs next to the official app (AetherST Preview).",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.12.0-android"
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.12.1-android"
 }

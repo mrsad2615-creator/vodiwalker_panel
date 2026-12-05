@@ -465,7 +465,8 @@ fun DashboardScreen(
                             modifier = Modifier.fillMaxWidth(),
                             scaleFactor = scaleFactor,
                             onDraggingChanged = onSwipeDragging,
-                            isSwipeMode = config.connectButtonStyle != "capsule"
+                            isSwipeMode = config.connectButtonStyle != "capsule",
+                            turbo = config.turboConnect && !config.psiphonEnabled && !config.torEnabled,
                         )
                     } else {
                         val minDim = if (screenWidth < screenHeight) screenWidth else screenHeight
@@ -1862,7 +1863,8 @@ fun WindowsSwipeSwitch(
     onAdminCancelResetKey: Int = 0,
     onRecover: () -> Unit = {},
     onDraggingChanged: (Boolean) -> Unit = {},
-    isSwipeMode: Boolean = true
+    isSwipeMode: Boolean = true,
+    turbo: Boolean = false,
 ) {
     val strings = LocalAppStrings.current
     val isConnected = connectionStatus == ConnectionStatus.RUNNING
@@ -1892,7 +1894,7 @@ fun WindowsSwipeSwitch(
         }, label = "trackColor"
     )
     val text = when (connectionStatus) {
-        ConnectionStatus.STARTING -> strings.FINDING_SERVERS
+        ConnectionStatus.STARTING -> if (turbo) strings.STATUS_TURBO_CONNECTING else strings.FINDING_SERVERS
         ConnectionStatus.VALIDATING -> strings.VALIDATING
         ConnectionStatus.DATAPLANE_VALIDATED, ConnectionStatus.SOCKS_READY, ConnectionStatus.TUN_ACTIVE -> strings.CONNECTING_DOTS
         ConnectionStatus.RECONNECTING -> strings.STATUS_RECONNECTING

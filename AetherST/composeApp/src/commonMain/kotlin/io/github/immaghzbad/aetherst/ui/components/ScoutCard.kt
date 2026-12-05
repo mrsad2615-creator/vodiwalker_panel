@@ -236,7 +236,7 @@ fun BestConnectionCard(
                                         color = Design.accent,
                                         activeColor = ScoutGreen,
                                         barHeight = (4 * s).dp,
-                                        labelWidth = (58 * s).dp,
+                                        labelWidth = (74 * s).dp,
                                     )
                                 }
                             }
@@ -330,7 +330,7 @@ fun BestConnectionCard(
                                             color = Design.accent,
                                             activeColor = ScoutGreen,
                                             barHeight = (4 * s).dp,
-                                            labelWidth = (58 * s).dp,
+                                            labelWidth = (74 * s).dp,
                                         )
                                     }
                                 }

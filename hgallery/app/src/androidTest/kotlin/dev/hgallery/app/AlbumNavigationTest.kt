@@ -42,15 +42,17 @@ class AlbumNavigationTest {
         // The viewer must NOT be showing: jumping straight into it was the defect
         // this test exists to prevent from coming back.
         rule.onNodeWithTag(HgTestTags.VIEWER).assertDoesNotExist()
-        // The back affordance proves an album detail screen was pushed.
-        rule.onNodeWithText("Back").assertIsDisplayed()
+        // The back affordance proves an album detail screen was pushed. It is selected by
+        // tag, not by text: the control is an icon whose only label is a content
+        // description, and `onNodeWithText` does not match those.
+        rule.onNodeWithTag(HgTestTags.ALBUM_BACK).assertIsDisplayed()
     }
 
     @Test
     fun backFromAnAlbumReturnsToTheAlbumsTab() {
         if (!openFirstAlbum()) return
 
-        rule.onNodeWithText("Back").performClick()
+        rule.onNodeWithTag(HgTestTags.ALBUM_BACK).performClick()
         rule.waitForIdle()
 
         rule.onNodeWithText("Albums").assertIsDisplayed()

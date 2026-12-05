@@ -106,6 +106,16 @@ object HgTestTags {
     const val ALBUM_MENU_DELETE = "album-menu-delete"
     const val ALBUM_MENU_PRIVATE = "album-menu-private"
     const val ALBUM_MENU = "album-menu"
+
+    /**
+     * The back control on the album detail screen.
+     *
+     * The screen had no tag here, and its back control is an icon whose only label is a
+     * `contentDescription`. `onNodeWithText("Back")` cannot match that -- it is not text in
+     * the hierarchy -- so the test failed for a reason unrelated to the navigation it was
+     * checking. A control that a person recognises by shape needs a tag, not a word.
+     */
+    const val ALBUM_BACK = "album-back"
     fun customAlbum(id: Long) = "custom-album-$id"
     fun addToAlbumRow(id: Long) = "add-to-album-$id"
     const val SELECTION_NEW_ALBUM = "selection-new-album"

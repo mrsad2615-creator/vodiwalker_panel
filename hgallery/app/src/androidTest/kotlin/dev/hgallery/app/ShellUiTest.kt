@@ -1,5 +1,6 @@
 package dev.hgallery.app
 
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -55,9 +56,17 @@ class ShellUiTest {
     }
 
     @Test
-    fun anUnimplementedTabSaysSoInsteadOfShowingFakeContent() {
+    fun everyTabShowsItsOwnScreenRatherThanAPlaceholder() {
+        // This used to assert that Highlights said "not implemented yet". It does not say
+        // that any more, because it is implemented: the tab has a real screen with a list.
+        // The test outlived the string it looked for and failed on a screen that is now
+        // correct -- which is the failure mode of every assertion on placeholder text.
+        //
+        // What is worth asserting is the thing the placeholder was standing in for: the tab
+        // is not empty and not borrowed from another tab.
         rule.onNodeWithTag(HgTestTags.tab("Highlights")).performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Highlights is not implemented yet").assertIsDisplayed()
+        rule.onNodeWithTag(HgTestTags.HIGHLIGHTS_LIST).assertExists()
+        rule.onNodeWithTag(HgTestTags.DISCOVER_LIST).assertDoesNotExist()
     }
 }

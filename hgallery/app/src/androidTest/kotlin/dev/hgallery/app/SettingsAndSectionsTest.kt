@@ -1,9 +1,11 @@
 package dev.hgallery.app
 
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.ui.theme.HgThemeMode
@@ -28,18 +30,34 @@ class SettingsAndSectionsTest {
         rule.waitForIdle()
     }
 
-    @Test
-    fun settingsOpensFromThePhotosToolbar() {
+    /**
+     * Opens Settings the way a user does: the overflow button, then the Settings row.
+     *
+     * The button alone does not open Settings. It opens the menu, and the menu holds the
+     * row. Three tests in this class clicked the button and then asserted that the Settings
+     * list was displayed -- skipping the row that actually navigates -- and failed with
+     * "The component is not displayed" on a screen they had never left. `RepeatModeTest`
+     * clicked both and passed, which is what made the difference visible.
+     */
+    private fun openSettings() {
         openPhotos()
         rule.onNodeWithTag(HgTestTags.MORE_BUTTON).performClick()
         rule.waitForIdle()
+        rule.onNodeWithTag(HgTestTags.MENU_SETTINGS).performClick()
+        rule.waitForIdle()
+    }
+
+    @Test
+    fun settingsOpensFromThePhotosToolbar() {
+        openSettings()
         rule.onNodeWithTag(HgTestTags.SETTINGS_LIST).assertIsDisplayed()
     }
 
     @Test
     fun everyThemeModeIsReachable() {
-        openPhotos()
-        rule.onNodeWithTag(HgTestTags.MORE_BUTTON).performClick()
+        openSettings()
+        rule.onNodeWithTag(HgTestTags.SETTINGS_LIST)
+            .performScrollToNode(hasTestTag(HgTestTags.themeOption(HgThemeMode.entries.first().name)))
         rule.waitForIdle()
         HgThemeMode.entries.forEach { mode ->
             rule.onNodeWithTag(HgTestTags.themeOption(mode.name)).assertIsDisplayed()
@@ -48,9 +66,7 @@ class SettingsAndSectionsTest {
 
     @Test
     fun backReturnsFromSettingsToTheTimeline() {
-        openPhotos()
-        rule.onNodeWithTag(HgTestTags.MORE_BUTTON).performClick()
-        rule.waitForIdle()
+        openSettings()
         rule.onNodeWithTag(HgTestTags.SETTINGS_BACK).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(HgTestTags.PHOTOS_GRID).assertExists()

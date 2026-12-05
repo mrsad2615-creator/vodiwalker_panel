@@ -80,6 +80,7 @@ fun AlbumDetailScreen(
                 icon = HgIcons.Back,
                 contentDescription = stringResource(R.string.back),
                 onClick = onBack,
+                modifier = Modifier.testTag(HgTestTags.ALBUM_BACK),
             )
             Column(Modifier.weight(1f)) {
                 Text(

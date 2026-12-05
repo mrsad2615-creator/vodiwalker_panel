@@ -1,12 +1,14 @@
 package dev.hgallery.app
 
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.core.RepeatMode
@@ -50,10 +52,31 @@ class RepeatModeTest {
         rule.onNodeWithTag(HgTestTags.SETTINGS_LIST).assertIsDisplayed()
     }
 
+    /**
+     * Scrolls [tag] into view by scrolling the list that contains it.
+     *
+     * `performScrollTo()` on an item that has never been composed cannot work: settings is a
+     * `LazyColumn`, and a row below the fold is not in the tree until the list composes it.
+     * Asking the item to scroll itself into existence fails with
+     *
+     * ```
+     * Action performScrollTo() failed.
+     * Reason: Expected exactly '1' node but could not find any node that satisfies:
+     *   (TestTag = 'settings-repeat-ALL')
+     * ```
+     *
+     * which reads as a missing row and is actually a row that has not been drawn yet. The
+     * list has to be scrolled first, and only then can the item be found.
+     */
+    private fun scrollTo(tag: String) {
+        rule.onNodeWithTag(HgTestTags.SETTINGS_LIST).performScrollToNode(hasTestTag(tag))
+        rule.waitForIdle()
+    }
+
     /** Selects a mode by tapping its row, scrolling it into view first. */
     private fun selectMode(mode: RepeatMode) {
         val tag = HgTestTags.repeatOption(mode.name)
-        rule.onNodeWithTag(tag, useUnmergedTree = true).performScrollTo()
+        scrollTo(tag)
         rule.onNodeWithTag(tag, useUnmergedTree = true).performClick()
         rule.waitForIdle()
     }
@@ -82,8 +105,9 @@ class RepeatModeTest {
         // Three rows, not a switch: "repeat this clip" has nowhere to live in a boolean,
         // and a missing row would mean the mode is unreachable without the player.
         RepeatMode.entries.forEach { mode ->
-            rule.onNodeWithTag(HgTestTags.repeatOption(mode.name), useUnmergedTree = true)
-                .performScrollTo()
+            val tag = HgTestTags.repeatOption(mode.name)
+            scrollTo(tag)
+            rule.onNodeWithTag(tag, useUnmergedTree = true).assertExists()
         }
     }
 

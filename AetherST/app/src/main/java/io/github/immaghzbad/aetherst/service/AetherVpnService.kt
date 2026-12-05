@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
+import android.net.IpPrefix
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -31,6 +32,7 @@ import io.github.immaghzbad.aetherst.core.HevTun2SocksNative
 import io.github.immaghzbad.aetherst.core.PsiphonController
 import io.github.immaghzbad.aetherst.core.TorController
 import io.github.immaghzbad.aetherst.core.RoutingEngine
+import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.core.SocksTunBridge
 import io.github.immaghzbad.aetherst.platform.PlatformContext
 import io.github.immaghzbad.aetherst.platform.getSettings
@@ -595,13 +597,55 @@ class AetherVpnService : VpnService() {
                     runCatching { builder.addRoute("::", 0) }
                 }
 
+                // Iran bypass layer 2: Iranian networks never enter the TUN on Android 11+
+                // (kernel-level, zero user-space cost). On older Android the core's [direct]
+                // IP rules take the same traffic out through the real interface instead.
+                val iranNetworks = IranBypass.networks(config) { asset ->
+                    runCatching { assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
+                }
+                if (iranNetworks.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    var excludedRoutes = 0
+                    for (cidr in iranNetworks) {
+                        val parts = cidr.split('/')
+                        if (parts.size != 2) continue
+                        val prefix = parts[1].toIntOrNull() ?: continue
+                        val route = runCatching { IpPrefix(parts[0], prefix) }.getOrNull() ?: continue
+                        try {
+                            builder.excludeRoute(route)
+                            excludedRoutes++
+                        } catch (e: Exception) {
+                            LogRepository.w("[Tun] excludeRoute $cidr failed: ${e.message}")
+                        }
+                    }
+                    LogRepository.i("[Tun] Iran bypass: $excludedRoutes Iranian networks excluded from the TUN")
+                }
+
+                val iranPackages = IranBypass.packages(config) { asset ->
+                    runCatching { assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
+                }
+                fun disallowIranApps() {
+                    var disallowed = 0
+                    for (pkg in iranPackages) {
+                        if (pkg == packageName) continue
+                        try {
+                            builder.addDisallowedApplication(pkg)
+                            disallowed++
+                        } catch (_: PackageManager.NameNotFoundException) {
+                        } catch (e: Exception) {
+                            LogRepository.w("[Tun] Skipping Iran app $pkg: ${e.message}")
+                        }
+                    }
+                    if (disallowed > 0) LogRepository.i("[Tun] Iran bypass: $disallowed Iranian apps use the real interface")
+                }
+
                 if (config.tunnelAllApps) {
                     try {
                         builder.addDisallowedApplication(packageName)
                     } catch (e: Exception) {
                         LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
                     }
-                    LogRepository.i("[Tun] Whole-device: tunneling all apps, split lists ignored")
+                    disallowIranApps()
+                    LogRepository.i("[Tun] Whole-device: tunneling all apps except Iranian ones, split lists ignored")
                 } else {
                     if (config.tunneledPackages.isNotEmpty()) {
                         var added = 0

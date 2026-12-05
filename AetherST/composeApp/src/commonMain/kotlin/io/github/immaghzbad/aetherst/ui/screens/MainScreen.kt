@@ -82,7 +82,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.rememberNavController
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -162,6 +165,10 @@ fun MainScreen(viewModel: AetherViewModel, onboardingViewModel: OnboardingViewMo
     ) {
         val screenWidth = this.maxWidth
         val scaleFactor = (screenWidth.value / 411f).coerceIn(0.7f, 1.1f)
+
+        val iranStats by produceState(Triple(0, 0, 0), config.iranBypass, config.iranBypassApps, config.iranCustomDomains, config.iranCustomApps, config.routingRules) {
+            value = withContext(Dispatchers.Default) { viewModel.iranBypassStats() }
+        }
 
         if (config.ambientBackground) AmbientBackground(tone = ambientTone, modifier = Modifier.fillMaxSize())
 
@@ -372,7 +379,15 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
                     onClearImportError = { viewModel.clearImportError() },
                     onShowToast = { msg: String, err: Boolean -> viewModel.showToast(msg, err) },
                     onBack = { navController.popBackStack() },
-                    scaleFactor = scaleFactor
+                    scaleFactor = scaleFactor,
+                    iranBypass = config.iranBypass,
+                    iranBypassApps = config.iranBypassApps,
+                    iranCustomDomains = config.iranCustomDomains,
+                    iranCustomApps = config.iranCustomApps,
+                    iranStats = iranStats,
+                    onToggleIranBypass = { viewModel.setIranBypass(it) },
+                    onToggleIranBypassApps = { viewModel.setIranBypassApps(it) },
+                    onSaveIranCustom = { d, a -> viewModel.saveIranBypassCustom(d, a) },
                 )
             }
         }
@@ -437,6 +452,7 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
                         onShowToast = { msg: String, err: Boolean -> viewModel.showToast(msg, err) },
                         initialPage = if (zeroTrustOpen) SettingsPage.ZEROTRUST else null,
                         onSubPageClosed = { zeroTrustOpen = false },
+                        onToggleIranBypass = { viewModel.setIranBypass(it) },
                         bottomContentPadding = totalNavBarHeight
                     )
                     Screen.Logs -> LogsScreen(

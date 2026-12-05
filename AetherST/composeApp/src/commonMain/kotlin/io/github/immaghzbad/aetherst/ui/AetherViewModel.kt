@@ -14,6 +14,7 @@ import io.github.immaghzbad.aetherst.shared.data.IpInfo
 import io.github.immaghzbad.aetherst.shared.data.IpInfoRepository
 import io.github.immaghzbad.aetherst.shared.data.ActiveProxyProvider
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
+import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.shared.data.PingRepository
 import io.github.immaghzbad.aetherst.shared.data.PingState
 import io.github.immaghzbad.aetherst.shared.i18n.getEffectiveStrings
@@ -353,6 +354,47 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
         LogRepository.i("Routing rule removed: $pattern")
         updateConfig(current.copy(routingRules = newList))
         restartConnection()
+    }
+
+    // ---- Iran bypass -------------------------------------------------------
+    fun setIranBypass(enabled: Boolean) {
+        val current = config.value
+        if (current.iranBypass == enabled) return
+        LogRepository.i("Iran bypass: ${if (enabled) "on" else "off"}")
+        repository.updateConfig(current.copy(iranBypass = enabled))
+        restartConnection()
+    }
+
+    fun setIranBypassApps(enabled: Boolean) {
+        val current = config.value
+        if (current.iranBypassApps == enabled) return
+        LogRepository.i("Iran bypass apps: ${if (enabled) "on" else "off"}")
+        repository.updateConfig(current.copy(iranBypassApps = enabled))
+        restartConnection()
+    }
+
+    /** Parses the two text boxes (one entry per line) and stores them; returns true if anything changed. */
+    fun saveIranBypassCustom(domains: String, apps: String): Boolean {
+        val current = config.value
+        val newDomains = domains.lines().map { it.trim().lowercase() }
+            .filter { it.isNotEmpty() && it.indexOf('.') > 0 && !it.startsWith('#') }.toSet()
+        val newApps = apps.lines().map { it.trim() }
+            .filter { it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() || c == '.' || c == '_' } }.toSet()
+        if (newDomains == current.iranCustomDomains && newApps == current.iranCustomApps) return false
+        LogRepository.i("Iran bypass custom: ${newDomains.size} domains, ${newApps.size} apps")
+        repository.updateConfig(current.copy(iranCustomDomains = newDomains, iranCustomApps = newApps))
+        restartConnection()
+        return true
+    }
+
+    /** Domain / network / app counts for the Iran bypass card (system list + user entries). */
+    fun iranBypassStats(): Triple<Int, Int, Int> {
+        val cfg = config.value.copy(iranBypass = true, iranBypassApps = true)
+        val read: (String) -> String? = { systemUtils.readInternalAsset(it) }
+        val domains = IranBypass.directRuleLines(cfg, read).count { !it.startsWith("ip:") }
+        val networks = IranBypass.networks(cfg, read).size
+        val apps = IranBypass.packages(cfg, read).size
+        return Triple(domains, networks, apps)
     }
 
     fun updateRoutingRuleMode(pattern: String, mode: RoutingMode) {

@@ -61,6 +61,9 @@ import io.github.immaghzbad.aetherst.shared.ui.screens.DashboardScreen
 import io.github.immaghzbad.aetherst.shared.ui.screens.OnboardingScreen
 import io.github.immaghzbad.aetherst.shared.ui.screens.SettingsPage
 import io.github.immaghzbad.aetherst.shared.ui.screens.SettingsScreen
+import io.github.immaghzbad.aetherst.shared.ui.screens.RoutingRulesScreen
+import io.github.immaghzbad.aetherst.shared.model.RoutingRule
+import io.github.immaghzbad.aetherst.shared.model.RoutingMode
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import java.io.File
 import org.junit.After
@@ -240,7 +243,7 @@ class LayoutAuditScreenshots {
                 connectionStatus = status,
                 ipInfo = ip,
                 pingState = ping,
-                appVersion = "1.14.0",
+                appVersion = "1.15.0",
                 onToggleVpn = {},
                 onUpdateProtocol = {},
                 bottomContentPadding = 90.dp,
@@ -265,6 +268,35 @@ class LayoutAuditScreenshots {
             onOptimizeMtu = {},
             initialPage = page,
             bottomContentPadding = 90.dp,
+        )
+    }
+
+    @Composable
+    private fun Routing(iranBypass: Boolean, rules: List<RoutingRule>) {
+        RoutingRulesScreen(
+            rules = rules,
+            importConflictRules = null,
+            importErrorMessage = null,
+            onAddRule = { _, _ -> },
+            onRemoveRule = { _ -> },
+            onUpdateMode = { _, _ -> },
+            onClearAllRules = {},
+            onCleanPattern = { it },
+            onValidatePattern = { true },
+            onExportRules = {},
+            onImportRules = {},
+            onImportInternalRules = {},
+            onResolveConflict = { _, _ -> },
+            onCancelImport = {},
+            onClearImportError = {},
+            onShowToast = { _, _ -> },
+            onBack = {},
+            scaleFactor = 1f,
+            iranBypass = iranBypass,
+            iranBypassApps = true,
+            iranCustomDomains = setOf("shop-example.ir", "my-company.com"),
+            iranCustomApps = setOf("com.example.bank"),
+            iranStats = Triple(57546, 2455, 165),
         )
     }
 
@@ -529,6 +561,22 @@ class LayoutAuditScreenshots {
     @Test
     fun audit_settings_fa_connection() = frame("audit_settings_fa_connection", rtl = true, fa = true, fontScale = 1f) {
         Settings(page = SettingsPage.CONNECTION)
+    }
+
+    @Test
+    fun audit_routing_fa_iran_bypass() = frame("audit_routing_fa_iran_bypass", rtl = true, fa = true, fontScale = 1f) {
+        Routing(
+            iranBypass = true,
+            rules = listOf(
+                RoutingRule("domain:streaming-example.com", RoutingMode.TUNNEL),
+                RoutingRule("domain:ads-example.com", RoutingMode.BLOCK),
+            ),
+        )
+    }
+
+    @Test
+    fun audit_routing_fa_iran_bypass_off() = frame("audit_routing_fa_iran_bypass_off", rtl = true, fa = true, fontScale = 1f) {
+        Routing(iranBypass = false, rules = emptyList())
     }
 
     @Test

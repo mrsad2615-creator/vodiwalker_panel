@@ -250,6 +250,19 @@ interface AppStrings {
     val KILL_SWITCH_SUB: String
     val IPV6_LEAK: String
     val IPV6_LEAK_SUB: String
+    // Iran bypass
+    val IRAN_BYPASS: String
+    val IRAN_BYPASS_SUB: String
+    val IRAN_BYPASS_APPS: String
+    val IRAN_BYPASS_APPS_SUB: String
+    val IRAN_BYPASS_CUSTOM_DOMAINS: String
+    val IRAN_BYPASS_CUSTOM_DOMAINS_HINT: String
+    val IRAN_BYPASS_CUSTOM_APPS: String
+    val IRAN_BYPASS_CUSTOM_APPS_HINT: String
+    val IRAN_BYPASS_SAVE: String
+    val IRAN_BYPASS_SAVED: String
+    val IRAN_BYPASS_STATS: String
+    val IRAN_BYPASS_INFO: String
     val SMART_RECONNECT: String
     val SMART_RECONNECT_SUB: String
     val MAX_RETRIES: String

@@ -259,6 +259,10 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             dualLayer = settings.getBoolean("${prefix}dual_layer", true),
             smartChainEgress = settings.getBoolean("${prefix}smart_chain_egress", true),
             tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
+            iranBypass = settings.getBoolean("${prefix}iran_bypass", true),
+            iranBypassApps = settings.getBoolean("${prefix}iran_bypass_apps", true),
+            iranCustomDomains = settings.getStringSet("${prefix}iran_custom_domains", emptySet()),
+            iranCustomApps = settings.getStringSet("${prefix}iran_custom_apps", emptySet()),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
             blockedPackages = settings.getStringSet("${prefix}blocked_packages", emptySet()),
             tunneledPackages = settings.getStringSet("${prefix}tunneled_packages", emptySet()),
@@ -515,6 +519,10 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putBoolean("${prefix}dual_layer", cfg.dualLayer)
         settings.putBoolean("${prefix}smart_chain_egress", cfg.smartChainEgress)
         settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
+        settings.putBoolean("${prefix}iran_bypass", cfg.iranBypass)
+        settings.putBoolean("${prefix}iran_bypass_apps", cfg.iranBypassApps)
+        settings.putStringSet("${prefix}iran_custom_domains", cfg.iranCustomDomains)
+        settings.putStringSet("${prefix}iran_custom_apps", cfg.iranCustomApps)
         settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)
         settings.putStringSet("${prefix}blocked_packages", cfg.blockedPackages)
         settings.putStringSet("${prefix}tunneled_packages", cfg.tunneledPackages)

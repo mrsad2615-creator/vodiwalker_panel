@@ -4,6 +4,7 @@ import android.content.Context
 import io.github.immaghzbad.aetherst.core.PsiphonController
 import io.github.immaghzbad.aetherst.core.TorController
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
+import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.shared.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -688,10 +689,12 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
     }
 
     private fun writeRoutingFile(config: AetherConfig): java.io.File? {
-        val rules = config.routingRules
-        val block = rules.filter { it.mode == RoutingMode.BLOCK }
+        val block = config.routingRules.filter { it.mode == RoutingMode.BLOCK }
+        val direct = IranBypass.directRuleLines(config) { asset ->
+            runCatching { context.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
+        }
 
-        if (block.isEmpty()) return null
+        if (block.isEmpty() && direct.isEmpty()) return null
 
         return try {
             val file = java.io.File(context.filesDir, "routing.ast")
@@ -701,6 +704,12 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
                 content.append("[block]\n")
                 block.forEach { content.append(formatRoutingPattern(it.pattern)).append("\n") }
                 content.append("\n")
+            }
+            if (direct.isNotEmpty()) {
+                content.append("[direct]\n")
+                direct.forEach { content.append(it).append("\n") }
+                content.append("\n")
+                LogRepository.i("[Route] direct rules for the core: ${direct.size} (${if (IranBypass.isEnabled(config)) "Iran system list on" else "Iran system list off"})")
             }
 
             file.writeText(content.toString())

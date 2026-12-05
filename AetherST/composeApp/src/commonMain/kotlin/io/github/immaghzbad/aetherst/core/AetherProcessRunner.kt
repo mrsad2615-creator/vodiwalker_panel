@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.shared.core
 
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
+import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.shared.model.*
 import io.github.immaghzbad.aetherst.platform.PlatformContext
 import io.github.immaghzbad.aetherst.platform.getSystemUtils
@@ -361,14 +362,24 @@ class AetherProcessRunner(private val context: PlatformContext) {
 
     private fun writeRoutingFile(config: AetherConfig): java.io.File? {
         val block = config.routingRules.filter { it.mode == RoutingMode.BLOCK }
-        if (block.isEmpty()) return null
+        val direct = IranBypass.directRuleLines(config) { asset -> systemUtils.readInternalAsset(asset) }
+
+        if (block.isEmpty() && direct.isEmpty()) return null
 
         return try {
             val file = java.io.File(systemUtils.getFilesDir(), "routing.ast")
             val content = StringBuilder()
-            content.append("[block]\n")
-            block.forEach { content.append(formatRoutingPattern(it.pattern)).append("\n") }
-            content.append("\n")
+            if (block.isNotEmpty()) {
+                content.append("[block]\n")
+                block.forEach { content.append(formatRoutingPattern(it.pattern)).append("\n") }
+                content.append("\n")
+            }
+            if (direct.isNotEmpty()) {
+                content.append("[direct]\n")
+                direct.forEach { content.append(it).append("\n") }
+                content.append("\n")
+                LogRepository.i("[Route] direct rules for the core: ${direct.size} (${if (IranBypass.isEnabled(config)) "Iran system list on" else "Iran system list off"})")
+            }
             file.writeText(content.toString())
             file
         } catch (e: Exception) {

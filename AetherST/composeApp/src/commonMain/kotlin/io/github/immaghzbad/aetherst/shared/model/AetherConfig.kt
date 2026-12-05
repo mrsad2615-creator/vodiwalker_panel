@@ -186,6 +186,11 @@ data class AetherConfig(
     val blockedPackages: Set<String> = emptySet(),
     val tunneledPackages: Set<String> = emptySet(),
     val routingRules: List<RoutingRule> = emptyList(),
+    // Iran bypass: Iranian destinations leave through the real interface instead of the tunnel.
+    val iranBypass: Boolean = true,
+    val iranBypassApps: Boolean = true,
+    val iranCustomDomains: Set<String> = emptySet(),
+    val iranCustomApps: Set<String> = emptySet(),
     val teamName: String = "",
     val accessEmail: String = "",
     val accessId: String = "",

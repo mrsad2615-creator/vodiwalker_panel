@@ -60,6 +60,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
+import io.github.immaghzbad.aetherst.shared.ui.components.IosIconBadge
+import io.github.immaghzbad.aetherst.shared.ui.components.pressScale
+import io.github.immaghzbad.aetherst.shared.ui.components.popOnChange
+import io.github.immaghzbad.aetherst.shared.ui.theme.Design
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.testTag
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import io.github.immaghzbad.aetherst.shared.ui.components.textOrNull
 import io.github.immaghzbad.aetherst.shared.model.*
 
@@ -96,7 +103,15 @@ fun RoutingRulesScreen(
     onClearImportError: () -> Unit,
     onShowToast: (String, Boolean) -> Unit = { _, _ -> },
     onBack: () -> Unit,
-    scaleFactor: Float = 1f
+    scaleFactor: Float = 1f,
+    iranBypass: Boolean = true,
+    iranBypassApps: Boolean = true,
+    iranCustomDomains: Set<String> = emptySet(),
+    iranCustomApps: Set<String> = emptySet(),
+    iranStats: Triple<Int, Int, Int> = Triple(0, 0, 0),
+    onToggleIranBypass: (Boolean) -> Unit = {},
+    onToggleIranBypassApps: (Boolean) -> Unit = {},
+    onSaveIranCustom: (String, String) -> Boolean = { _, _ -> false },
 ) {
     val focusManager = LocalFocusManager.current
 
@@ -383,6 +398,18 @@ fun RoutingRulesScreen(
             )
         }
 
+        IranBypassCard(
+            enabled = iranBypass,
+            appsEnabled = iranBypassApps,
+            customDomains = iranCustomDomains,
+            customApps = iranCustomApps,
+            stats = iranStats,
+            onToggle = onToggleIranBypass,
+            onToggleApps = onToggleIranBypassApps,
+            onSaveCustom = onSaveIranCustom,
+            onShowToast = onShowToast,
+            scaleFactor = scaleFactor,
+        )
         ModeFilterChips(
             tunnelCount = tunnelCount,
             directCount = directCount,
@@ -1653,17 +1680,6 @@ private fun InternalRulesDialog(
                 Spacer(modifier = Modifier.height(20.dp))
 
                 InternalRuleButton(
-                    title = strings.ROUTING_IRAN_DIRECT,
-                    desc = strings.ROUTING_IRAN_DIRECT_DESC,
-                    icon = Icons.Default.Public,
-                    color = IosActiveGreen,
-                    onClick = { onImport("iran-direct-domains-ipv4-ipv6.astb") },
-                    scaleFactor = scaleFactor
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                InternalRuleButton(
                     title = strings.ROUTING_ADULT_BLOCK,
                     desc = strings.ROUTING_ADULT_BLOCK_DESC,
                     icon = Icons.Default.Block,
@@ -1736,4 +1752,254 @@ private fun InternalRuleButton(
             modifier = Modifier.size((20 * scaleFactor).dp)
         )
     }
+}
+
+
+// ---------------------------------------------------------------------------
+// Iran bypass card — three layers (domains / IP ranges / whole apps) that keep
+// Iranian traffic on the real interface. Lives at the top of the routing screen
+// because it is the one rule set most users want without touching anything.
+// ---------------------------------------------------------------------------
+
+@Composable
+private fun IranBypassCard(
+    enabled: Boolean,
+    appsEnabled: Boolean,
+    customDomains: Set<String>,
+    customApps: Set<String>,
+    stats: Triple<Int, Int, Int>,
+    onToggle: (Boolean) -> Unit,
+    onToggleApps: (Boolean) -> Unit,
+    onSaveCustom: (String, String) -> Boolean,
+    onShowToast: (String, Boolean) -> Unit,
+    scaleFactor: Float,
+) {
+    val strings = LocalAppStrings.current
+    var showEditor by remember { mutableStateOf(false) }
+    var showInfo by remember { mutableStateOf(false) }
+    val accent = AppPalette.statusConnected
+    val badge = if (enabled) accent else AppPalette.accentVariant
+    val (domains, networks, apps) = stats
+
+    StaggeredAppear(index = 0, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(Design.radiusLg))
+                .background(Design.surface)
+                .border(0.5.dp, if (enabled) accent.copy(alpha = 0.35f) else Design.glassBorder, RoundedCornerShape(Design.radiusLg))
+                .padding(16.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IosIconBadge(icon = Icons.Default.Public, backgroundColor = badge, scaleFactor = scaleFactor)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = strings.IRAN_BYPASS,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color.White,
+                        fontSize = (15 * scaleFactor).sp,
+                    )
+                    Text(
+                        text = strings.IRAN_BYPASS_STATS.format(domains, networks, apps),
+                        color = if (enabled) accent else AppPalette.textSecondary,
+                        fontSize = (11 * scaleFactor).sp,
+                        modifier = Modifier.popOnChange(stats),
+                    )
+                }
+                IconButton(
+                    onClick = { showInfo = true },
+                    modifier = Modifier.size((36 * scaleFactor).dp).testTag("iran_bypass_info")
+                ) {
+                    Icon(Icons.Default.Info, null, tint = AppPalette.textSecondary, modifier = Modifier.size((20 * scaleFactor).dp))
+                }
+                Switch(
+                    checked = enabled,
+                    onCheckedChange = onToggle,
+                    modifier = Modifier.testTag("switch_iran_bypass").graphicsLayer { scaleX = scaleFactor * 0.9f; scaleY = scaleFactor * 0.9f },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = Color.White,
+                        checkedTrackColor = accent,
+                        checkedBorderColor = Color.Transparent,
+                        uncheckedThumbColor = Color.White,
+                        uncheckedTrackColor = AppPalette.accentVariant,
+                        uncheckedBorderColor = Color.Transparent,
+                    ),
+                )
+            }
+
+            Text(
+                text = strings.IRAN_BYPASS_SUB,
+                color = AppPalette.textSecondary,
+                fontSize = (12 * scaleFactor).sp,
+                lineHeight = (17 * scaleFactor).sp,
+                modifier = Modifier.padding(top = 10.dp, start = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 0.dp else 42.dp, end = if (LocalLayoutDirection.current == LayoutDirection.Rtl) 42.dp else 0.dp),
+            )
+
+            if (enabled) {
+                Column(modifier = Modifier.animateContentSize()) {
+                    if (!isDesktop) {
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.06f), thickness = 0.5.dp, modifier = Modifier.padding(vertical = 12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(strings.IRAN_BYPASS_APPS, fontWeight = FontWeight.Medium, color = Color.White, fontSize = (14 * scaleFactor).sp)
+                                Text(strings.IRAN_BYPASS_APPS_SUB, color = AppPalette.textSecondary, fontSize = (11 * scaleFactor).sp, lineHeight = (15 * scaleFactor).sp)
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = appsEnabled,
+                                onCheckedChange = onToggleApps,
+                                enabled = enabled,
+                                modifier = Modifier.testTag("switch_iran_bypass_apps").graphicsLayer { scaleX = scaleFactor * 0.9f; scaleY = scaleFactor * 0.9f },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = accent,
+                                    checkedBorderColor = Color.Transparent,
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = AppPalette.accentVariant,
+                                    uncheckedBorderColor = Color.Transparent,
+                                ),
+                            )
+                        }
+                    }
+
+                    val editInteraction = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 12.dp)
+                            .pressScale(editInteraction)
+                            .clip(RoundedCornerShape(Design.radiusSm))
+                            .background(Design.inset)
+                            .border(0.5.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(Design.radiusSm))
+                            .clickable(interactionSource = editInteraction, indication = null) { showEditor = true }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("iran_bypass_edit"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Default.Tune, null, tint = accent, modifier = Modifier.size((18 * scaleFactor).dp))
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(strings.IRAN_BYPASS_CUSTOM_DOMAINS, color = Color.White, fontSize = (13 * scaleFactor).sp, fontWeight = FontWeight.Medium)
+                            Text(
+                                text = if (customDomains.isEmpty() && customApps.isEmpty()) strings.IRAN_BYPASS_CUSTOM_DOMAINS_HINT
+                                else "${customDomains.size} · ${customApps.size}",
+                                color = AppPalette.textSecondary,
+                                fontSize = (11 * scaleFactor).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppPalette.textSecondary, modifier = Modifier.size((18 * scaleFactor).dp))
+                    }
+                }
+            }
+        }
+    }
+
+    if (showInfo) {
+        AlertDialog(
+            onDismissRequest = { showInfo = false },
+            confirmButton = {
+                TextButton(onClick = { showInfo = false }) { Text(strings.OK, color = accent) }
+            },
+            title = { Text(strings.IRAN_BYPASS, color = Color.White, fontWeight = FontWeight.SemiBold) },
+            text = { Text(strings.IRAN_BYPASS_INFO, color = AppPalette.textSecondary, fontSize = 13.sp, lineHeight = 19.sp) },
+            containerColor = AppPalette.surfaceRaised,
+        )
+    }
+
+    if (showEditor) {
+        IranBypassEditorDialog(
+            initialDomains = customDomains.joinToString("\n"),
+            initialApps = customApps.joinToString("\n"),
+            onDismiss = { showEditor = false },
+            onSave = { d, a ->
+                val changed = onSaveCustom(d, a)
+                showEditor = false
+                onShowToast(strings.IRAN_BYPASS_SAVED, false)
+                changed
+            },
+            scaleFactor = scaleFactor,
+        )
+    }
+}
+
+@Composable
+private fun IranBypassEditorDialog(
+    initialDomains: String,
+    initialApps: String,
+    onDismiss: () -> Unit,
+    onSave: (String, String) -> Boolean,
+    scaleFactor: Float,
+) {
+    val strings = LocalAppStrings.current
+    var domains by remember { mutableStateOf(initialDomains) }
+    var apps by remember { mutableStateOf(initialApps) }
+
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalLayoutDirection provides if (LocalLayoutDirection.current == LayoutDirection.Rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .clip(RoundedCornerShape(Design.radiusLg))
+                    .background(AppPalette.surfaceRaised)
+                    .border(0.5.dp, Design.glassBorder, RoundedCornerShape(Design.radiusLg))
+                    .padding(20.dp)
+                    .testTag("iran_bypass_editor")
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IosIconBadge(icon = Icons.Default.Tune, backgroundColor = AppPalette.statusConnected, scaleFactor = scaleFactor)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(strings.IRAN_BYPASS_CUSTOM_DOMAINS, fontWeight = FontWeight.SemiBold, color = Color.White, fontSize = (17 * scaleFactor).sp)
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(strings.IRAN_BYPASS_CUSTOM_DOMAINS, color = AppPalette.textSecondary, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                IranBypassTextField(value = domains, onValueChange = { domains = it }, hint = strings.IRAN_BYPASS_CUSTOM_DOMAINS_HINT, minLines = 3)
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(strings.IRAN_BYPASS_CUSTOM_APPS, color = AppPalette.textSecondary, fontSize = 12.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                IranBypassTextField(value = apps, onValueChange = { apps = it }, hint = strings.IRAN_BYPASS_CUSTOM_APPS_HINT, minLines = 3)
+                Spacer(modifier = Modifier.height(18.dp))
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text(strings.CANCEL, color = AppPalette.textSecondary) }
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Button(
+                        onClick = { onSave(domains, apps) },
+                        modifier = Modifier.testTag("iran_bypass_save"),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppPalette.statusConnected),
+                        shape = RoundedCornerShape(Design.radiusSm),
+                    ) { Text(strings.IRAN_BYPASS_SAVE, color = Color.White, fontWeight = FontWeight.SemiBold) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IranBypassTextField(value: String, onValueChange: (String) -> Unit, hint: String, minLines: Int) {
+    BasicTextField(
+        value = value,
+        onValueChange = onValueChange,
+        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 13.sp, lineHeight = 18.sp),
+        cursorBrush = SolidColor(AppPalette.statusConnected),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Default),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Design.radiusSm))
+            .background(Design.inset)
+            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(Design.radiusSm))
+            .padding(12.dp)
+            .heightIn(min = (44 * minLines).dp),
+        decorationBox = { inner ->
+            Box {
+                if (value.isEmpty()) {
+                    Text(hint, color = AppPalette.textSecondary.copy(alpha = 0.6f), fontSize = 12.sp)
+                }
+                inner()
+            }
+        },
+    )
 }

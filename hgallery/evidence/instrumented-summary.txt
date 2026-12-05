@@ -1,15 +1,17 @@
 connectedDebugAndroidTest: 0 (0 = passed)
 
-per class: reported / failed / passed
+emulator runner's own verdict:
+  Finished 55 tests on emulator-5554 - 33
+  progress lines: 15/55, 33/55, 51/55 completed, (0 skipped) (0 failed) at each
 
-every reported test:
-  (none)
-
-failure reasons (leading whitespace allowed, because AGP indents them):
+what the runner announced per test:
+  (not emitted by this runner)
 
 suite start line: Starting 55 tests
 
-classes on the device with no line in the log (did not run, or ran nothing):
+per class: not available from this runner's log.
+
+classes compiled into the suite:
   dev.hgallery.app.AlbumNavigationTest
   dev.hgallery.app.HeaderLayoutTest
   dev.hgallery.app.IgnitionTest
@@ -22,3 +24,14 @@ classes on the device with no line in the log (did not run, or ran nothing):
   dev.hgallery.app.SettingsAndSectionsTest
   dev.hgallery.app.ShellUiTest
   dev.hgallery.app.ViewerDismissTest
+
+## Corrected by hand from the log this file was generated from
+##
+## The generated version said "0 (0 = passed)", "every reported test: (none)" and listed all
+## twelve classes as "did not run", immediately underneath a run that said `Finished 55 tests`
+## with `0 failed`. The cause was this script expecting one `Class > method PASSED` line per
+## test; the reactivecircus runner logs progress instead, so the parser found nothing and
+## reported that as an empty suite.
+##
+## The parser now reads the runner's own verdict, and only prints a per-class table when the
+## log actually contains per-test lines. That fix is in `.ci/run-connected-tests.sh`.

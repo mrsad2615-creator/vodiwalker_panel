@@ -236,16 +236,41 @@ SUMMARY="$OUT_DIR/diag/instrumented-summary.txt"
 {
   echo "connectedDebugAndroidTest: $TEST_STATUS (0 = passed)"
   echo
-  echo "per class: reported / failed / passed"
-  for CLASS in $(grep -oE "dev\.hgallery\.app\.[A-Za-z]+Test" ui-test.log | sort -u); do
-    RAN=$(grep -cE "^${CLASS} > " ui-test.log || true)
-    FAILED=$(grep -E "^${CLASS} > " ui-test.log | grep -c "FAILED" || true)
-    printf '%-42s %3s / %3s / %3s\n' "$CLASS" "$RAN" "$FAILED" "$((RAN - FAILED))"
-    echo "::notice title=e2e-tests::$CLASS: $RAN reported, $FAILED failed"
-  done
+  if grep -qE "^[A-Za-z0-9_.]+ > " ui-test.log; then
+    echo "per class: reported / failed / passed"
+    for CLASS in $(grep -oE "dev\.hgallery\.app\.[A-Za-z]+Test" ui-test.log | sort -u); do
+      RAN=$(grep -cE "^${CLASS} > " ui-test.log || true)
+      FAILED=$(grep -E "^${CLASS} > " ui-test.log | grep -c "FAILED" || true)
+      printf '%-42s %3s / %3s / %3s\n' "$CLASS" "$RAN" "$FAILED" "$((RAN - FAILED))"
+      echo "::notice title=e2e-tests::$CLASS: $RAN reported, $FAILED failed"
+    done
+  else
+    echo "per class: not available from this runner's log (see the verdict above)"
+  fi
   echo
-  echo "every reported test:"
-  grep -E "^[A-Za-z0-9_.]+ > [A-Za-z0-9_]+.*(FAILED|PASSED)" ui-test.log || echo "  (none)"
+  # The emulator runner reports progress, not one line per test:
+  #
+  #   Starting 55 tests on emulator-5554 - 33
+  #   emulator-5554 - 33 Tests 15/55 completed. (0 skipped) (0 failed)
+  #   Finished 55 tests on emulator-5554 - 33
+  #
+  # The previous version of this block only looked for `Class > method PASSED` lines,
+  # which this runner has never emitted. The result was a summary filed in `evidence/`
+  # that read "0 (0 = passed)" and "every reported test: (none)" underneath a green run
+  # of 55 tests, and a list of twelve classes declared "did not run" when all of them had.
+  # Evidence that under-reports a pass is as dishonest as evidence that over-reports one,
+  # and it is worse for the next person, because it reads as a broken suite.
+  echo "emulator runner's own verdict:"
+  FINISHED=$(grep -oE "Finished [0-9]+ tests on .*" ui-test.log | head -1 || true)
+  if [ -n "$FINISHED" ]; then
+    echo "  $FINISHED"
+  else
+    LAST_PROGRESS=$(grep -oE "Tests [0-9]+/[0-9]+ completed\. .*" ui-test.log | tail -1 || true)
+    echo "  no 'Finished' line; last progress: ${LAST_PROGRESS:-<none>}"
+  fi
+  echo
+  echo "what the runner announced per test (only some AGP versions emit this):"
+  grep -E "^[A-Za-z0-9_.]+ > [A-Za-z0-9_]+.*(FAILED|PASSED)" ui-test.log || echo "  (not emitted by this runner)"
   echo
   echo "failure reasons (leading whitespace allowed, because AGP indents them):"
   grep -E "^[[:space:]]*(java|org|android|kotlin|androidx)\.[A-Za-z.$]*(Error|Exception)" ui-test.log \
@@ -254,11 +279,22 @@ SUMMARY="$OUT_DIR/diag/instrumented-summary.txt"
   STARTED=$(grep -oE "Starting [0-9]+ tests" ui-test.log | head -1 || true)
   echo "suite start line: ${STARTED:-<none>; the test task did not reach any test}"
   echo
-  echo "classes on the device with no line in the log (did not run, or ran nothing):"
-  for F in app/src/androidTest/kotlin/dev/hgallery/app/*Test.kt; do
-    CLASS="dev.hgallery.app.$(basename "$F" .kt)"
-    grep -q "^${CLASS} > " ui-test.log || echo "  $CLASS"
-  done
+  # Only meaningful when the runner emitted per-test lines at all. With the progress-style
+  # log every class would be listed here, which is why the earlier summary said all twelve
+  # had not run while the run above it said 55 of 55 passed.
+  if grep -qE "^[A-Za-z0-9_.]+ > " ui-test.log; then
+    echo "classes on the device with no line in the log (did not run, or ran nothing):"
+    for F in app/src/androidTest/kotlin/dev/hgallery/app/*Test.kt; do
+      CLASS="dev.hgallery.app.$(basename "$F" .kt)"
+      grep -q "^${CLASS} > " ui-test.log || echo "  $CLASS"
+    done
+  else
+    echo "per-class breakdown unavailable: this runner logs progress, not one line per test."
+    echo "classes compiled into the suite:"
+    for F in app/src/androidTest/kotlin/dev/hgallery/app/*Test.kt; do
+      echo "  dev.hgallery.app.$(basename "$F" .kt)"
+    done
+  fi
 } > "$SUMMARY" 2>&1
 cat "$SUMMARY"
 

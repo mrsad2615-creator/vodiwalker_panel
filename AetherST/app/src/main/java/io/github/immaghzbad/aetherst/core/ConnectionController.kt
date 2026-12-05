@@ -1204,7 +1204,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * the TUN stays up, nothing is re-established. The chain settings are untouched — the next connect tries the chain again.
      */
     private fun evaluateChainEgress(attemptId: Long, r: FastestResult) {
-        val cfg = scoutSessionConfig ?: return
+        // The session's configuration (the psiphon-first chain never sets scoutSessionConfig: the live config then).
+        val cfg = scoutSessionConfig ?: liveConfig()
         if (!cfg.smartChainEgress || !cfg.psiphonEnabled || cfg.psiphonOnly) return
         if (r.kbps <= 0 || r.directKbps <= 0) return
         val now = System.currentTimeMillis()
@@ -1257,7 +1258,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         Bridge.dualLayerActive.value = false
         Bridge.fastestResult.value = null
         stopChainWatch()
-        psiphonChaining = false
         scope.launch {
             // Two seconds for the engine to settle on the direct core before Psiphon is torn down.
             delay(2_000)

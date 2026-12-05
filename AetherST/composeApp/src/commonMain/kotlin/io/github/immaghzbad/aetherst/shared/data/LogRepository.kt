@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.tryReceiveOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -117,7 +116,7 @@ object LogRepository {
             while (waited < MAX_SAVE_DELAY_MS) {
                 delay(SAVE_QUIET_MS)
                 waited += SAVE_QUIET_MS
-                if (saveSignal.tryReceiveOrNull() == null) break
+                if (!saveSignal.tryReceive().isSuccess) break
             }
             writeLogsNow()
         }

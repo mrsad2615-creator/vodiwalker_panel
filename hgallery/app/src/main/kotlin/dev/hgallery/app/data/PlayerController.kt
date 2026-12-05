@@ -63,7 +63,6 @@ class PlayerController(
      * a preview or a test host that has no window, which is not a reason to fail.
      */
     val hostWindow: android.view.Window? = (context as? android.app.Activity)?.window
-        private set
 
     /**
      * One player for the whole screen session.

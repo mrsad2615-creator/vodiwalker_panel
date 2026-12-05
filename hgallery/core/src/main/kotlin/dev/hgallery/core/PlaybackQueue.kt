@@ -60,15 +60,6 @@ data class PlaybackQueue(
     /** The clip before [id], or null at the start or when [id] is absent. */
     fun previous(id: Long): MediaItem? = indexOf(id).takeIf { it > 0 }?.let { at(it - 1) }
 
-    /**
-     * The one-line caption for a strip cell: the length, and nothing else.
-     *
-     * A file name is not used because a strip cell is about 80 dp wide and a truncated name
-     * reads as noise. The cell still gets a spoken label from the media, which the strip
-     * supplies.
-     */
-    fun badgeOf(item: MediaItem): String = DurationFormatter.badge(item.durationMs)
-
     /** Whether a control that moves to another clip should be enabled. */
     fun canGoNext(id: Long): Boolean = next(id) != null
 

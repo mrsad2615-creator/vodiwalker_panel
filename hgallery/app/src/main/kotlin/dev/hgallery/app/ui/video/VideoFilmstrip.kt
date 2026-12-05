@@ -42,6 +42,7 @@ import dev.hgallery.app.R
 import dev.hgallery.app.data.ThumbnailStore
 import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.ui.components.MediaThumbnail
+import dev.hgallery.core.DurationFormatter
 import dev.hgallery.core.MediaItem
 import dev.hgallery.core.PlaybackQueue
 
@@ -200,7 +201,7 @@ private fun FilmstripCell(
                     ),
             )
             Text(
-                text = queue.badgeOf(video),
+                text = DurationFormatter.badge(video.durationMs),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White,
                 modifier = Modifier

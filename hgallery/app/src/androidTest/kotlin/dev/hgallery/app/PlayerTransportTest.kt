@@ -2,7 +2,10 @@ package dev.hgallery.app
 
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,6 +47,17 @@ import org.junit.runner.RunWith
  * the first tile there is a video without needing to inspect the media kind. The album's tag
  * is its synthetic name, which does not depend on the device's library.
  */
+/**
+ * Every node carrying [tag].
+ *
+ * `onAllNodesWithTag` is a member of `SemanticsNodeInteractionsProvider`, which the rule
+ * implements. Going through one named helper keeps "does this exist at all" separate from
+ * "is it displayed", which is the question this file asks: a control that is absent and a
+ * control that is hidden both fail, but only the first is a missing feature.
+ */
+private fun AndroidComposeTestRule<*, *>.onAllNodesWithTagFor(tag: String) =
+    (this as SemanticsNodeInteractionsProvider).onAllNodes(hasTestTag(tag))
+
 @RunWith(AndroidJUnit4::class)
 class PlayerTransportTest {
 
@@ -127,15 +141,3 @@ class PlayerTransportTest {
         ).forEach { tag -> rule.onNodeWithTag(tag).assertIsDisplayed() }
     }
 }
-
-/**
- * Every node carrying [tag].
- *
- * `onAllNodesWithTag` is a member of `SemanticsNodeInteractionsProvider`, which the rule
- * implements; calling it through one place keeps the "does the library have this at all"
- * question separate from "is it displayed", which is the question these tests ask.
- */
-private fun androidx.compose.ui.test.junit4.AndroidComposeTestRule<*, *>.onAllNodesWithTagFor(
-    tag: String,
-) = (this as androidx.compose.ui.test.SemanticsNodeInteractionsProvider)
-    .onAllNodes(androidx.compose.ui.test.hasTestTag(tag))

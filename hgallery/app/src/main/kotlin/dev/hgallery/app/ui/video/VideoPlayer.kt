@@ -491,6 +491,11 @@ private fun PlayerSurface(
  * the close button, Back, the composition being torn down -- runs `onDispose`. The effect
  * that owns a window flag should be the one defined by its teardown.
  */
+// `controller.hostWindow` is reached through `PlayerController`, which is itself annotated
+// `@UnstableApi` because it owns a media3 `ExoPlayer`. Touching any of its members therefore
+// needs the same opt-in; the annotation is on the declaration rather than the call so the
+// lint requirement is satisfied where the reference is written.
+@UnstableApi
 @Composable
 private fun KeepScreenOn(active: Boolean, controller: dev.hgallery.app.data.PlayerController) {
     val window = controller.hostWindow ?: return

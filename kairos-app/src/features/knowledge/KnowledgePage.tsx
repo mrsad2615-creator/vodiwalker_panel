@@ -8,13 +8,14 @@ import { SectionHeader } from '@/components/ui/SectionHeader';
 export function KnowledgePage() {
   const notes = useLiveQuery(() => db.knowledgeNotes.orderBy('updatedAt').reverse().toArray(), [], []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editorRequested, setEditorRequested] = useState(false);
   const [query, setQuery] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tags, setTags] = useState('');
   const [error, setError] = useState('');
   const selected = notes.find((note) => note.id === selectedId) ?? null;
-  const editorOpen = selectedId !== null || notes.length > 0;
+  const editorOpen = selectedId !== null || notes.length > 0 || editorRequested;
   const filtered = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase();
     return [...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt))
@@ -22,6 +23,7 @@ export function KnowledgePage() {
   }, [notes, query]);
 
   function open(note: KnowledgeNote | null) {
+    setEditorRequested(true);
     setSelectedId(note?.id ?? null);
     setTitle(note?.title ?? '');
     setContent(note?.content ?? '');

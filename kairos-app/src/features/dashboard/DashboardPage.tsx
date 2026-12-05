@@ -691,6 +691,7 @@ export function DashboardPage() {
                 <button
                   key={habit.id}
                   type="button"
+                  aria-label={habit.trackingMode === 'quantitative' ? `${habit.name} — ${currentVal} از ${habit.targetValue}` : `${habit.name} — ${isCompleted ? 'ثبت شده' : 'ثبت نشده'}`}
                   onClick={() => void handleQuickHabitAction(habit, log ?? null)}
                   className="flex shrink-0 items-center gap-2.5 rounded-[var(--r-rail)] border px-3 py-2.5 transition-colors"
                   style={{

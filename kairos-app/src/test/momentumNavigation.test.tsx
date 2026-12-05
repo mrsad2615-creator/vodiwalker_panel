@@ -77,7 +77,8 @@ describe('motivation', () => {
     await boot();
     fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(within(screen.getByRole('dialog', { name: 'بخش‌های دیگر' })).getByRole('button', { name: 'بخش بینش سیاسی' }));
-    const page = await screen.findByTestId('motivation-page');
+    const pages = await screen.findAllByTestId('motivation-page');
+    const page = pages[pages.length - 1];
     fireEvent.click(within(page).getByRole('button', { name: 'قدرت' }));
     const driveLines = MOTIVATION_LINES.filter((item) => item.category === 'drive');
     const selectedDrive = driveLines[dailyLineIndex(getTodayKey(), driveLines.length)];

@@ -23,10 +23,10 @@ describe('dashboard habit data integrity', () => {
   it('increments a numerical habit instead of marking 1 as a completed target of 20', async () => {
     const habit = await makeHabit();
     render(<AppProvider><HomeHarness /></AppProvider>);
-    const card = await screen.findByRole('button', { name: /آب — 0 از 20/ });
+    const card = await screen.findByRole('button', { name: /آب؛ امروز/ });
     fireEvent.click(card);
     await waitFor(async () => expect(await db.habitLogs.get(`${habit.id}::${getTodayKey()}`)).toMatchObject({ status: 'partial', value: 5 }));
-    const updated = await screen.findByRole('button', { name: /آب — 5 از 20/ });
+    const updated = await screen.findByRole('button', { name: /آب؛ امروز/ });
     fireEvent.click(updated);
     await waitFor(async () => expect(await db.habitLogs.get(`${habit.id}::${getTodayKey()}`)).toMatchObject({ status: 'partial', value: 10 }));
   });
@@ -34,7 +34,7 @@ describe('dashboard habit data integrity', () => {
   it('reports an unsuccessful write and leaves the habit log unchanged', async () => {
     const habit = await makeHabit();
     render(<AppProvider><HomeHarness /></AppProvider>);
-    const card = await screen.findByRole('button', { name: /آب — 0 از 20/ });
+    const card = await screen.findByRole('button', { name: /آب؛ امروز/ });
     vi.spyOn(db.undoHistory, 'add').mockRejectedValueOnce(new Error('storage unavailable'));
     fireEvent.click(card);
     expect(await screen.findByText('ثبت عادت انجام نشد')).toBeInTheDocument();

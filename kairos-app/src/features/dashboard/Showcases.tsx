@@ -302,9 +302,9 @@ const HABIT_CELL_STYLE: Record<string, { background: string; border: string; col
     color: 'var(--accent-on)',
   },
   partial: {
-    background: 'linear-gradient(145deg,color-mix(in srgb,#f0bd79 30%,var(--surface-2)),color-mix(in srgb,#f0bd79 14%,var(--surface-1)))',
-    border: 'color-mix(in srgb,#f0bd79 58%,var(--border))',
-    color: '#f0bd79',
+    background: 'linear-gradient(145deg,color-mix(in srgb,var(--accent-fg) 30%,var(--surface-2)),color-mix(in srgb,var(--accent-fg) 14%,var(--surface-1)))',
+    border: 'color-mix(in srgb,var(--accent-fg) 58%,var(--border))',
+    color: 'var(--accent-fg)',
   },
   missed: {
     background: 'color-mix(in srgb,var(--text) 4%,transparent)',
@@ -367,8 +367,8 @@ export function HabitsShowcase({
           <div className="mt-4 grid grid-cols-3 gap-2">
             {[
               { value: doneToday, label: 'انجام امروز', color: 'var(--accent-fg)' },
-              { value: matrix.bestStreak, label: 'روز پیوسته', color: '#f0bd79' },
-              { value: completedInWeek, label: 'تکمیل هفتگی', color: '#71d4bd' },
+              { value: matrix.bestStreak, label: 'روز پیوسته', color: 'var(--accent-fg)' },
+              { value: completedInWeek, label: 'تکمیل هفتگی', color: 'var(--accent-fg)' },
             ].map((stat) => (
               <div key={stat.label} className="min-w-0 rounded-[13px] border border-[var(--border)]/80 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--surface-2)_54%,transparent),color-mix(in_srgb,var(--surface-1)_78%,transparent))] px-2.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
                 <Numeric value={stat.value} variant="display" className="block text-[20px] font-bold leading-none" />
@@ -477,19 +477,19 @@ export function AnalyticsShowcase({
   const animate = useMotionLevel() !== 'standard';
   const metrics = [
     {
-      key: 'focus', label: 'تمرکز', unit: 'دقیقه', color: '#a895ff',
+      key: 'focus', label: 'تمرکز', unit: 'دقیقه', color: 'var(--accent-fg)',
       total: points.reduce((sum, point) => sum + point.focusMinutes, 0),
       values: points.map((point) => point.focusMinutes),
       format: (value: number) => formatDurationShort(value),
     },
     {
-      key: 'tasks', label: 'وظیفه', unit: 'کار', color: '#f0bd79',
+      key: 'tasks', label: 'وظیفه', unit: 'کار', color: 'var(--accent-fg)',
       total: points.reduce((sum, point) => sum + point.tasksDone, 0),
       values: points.map((point) => point.tasksDone),
       format: (value: number) => String(Math.round(value)),
     },
     {
-      key: 'habits', label: 'عادت', unit: 'بار', color: '#71d4bd',
+      key: 'habits', label: 'عادت', unit: 'بار', color: 'var(--accent-fg)',
       total: points.reduce((sum, point) => sum + point.habitsDone, 0),
       values: points.map((point) => point.habitsDone),
       format: (value: number) => String(Math.round(value)),
@@ -791,10 +791,10 @@ export function PlanShowcase({
           </ol>
 
           {plan.overflow.length > 0 && (
-            <div className="mt-3 flex items-center gap-2.5 rounded-[14px] border border-[color-mix(in_srgb,var(--warning,#eab977)_28%,var(--border))] bg-[linear-gradient(100deg,color-mix(in_srgb,var(--warning,#eab977)_8%,transparent),color-mix(in_srgb,var(--surface-2)_55%,transparent))] p-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--warning,#eab977)_14%,transparent)] text-[#eab977]"><AlertCircle className="h-4 w-4" /></span>
+            <div className="mt-3 flex items-center gap-2.5 rounded-[14px] border border-[color-mix(in_srgb,var(--warning,var(--accent-fg))_28%,var(--border))] bg-[linear-gradient(100deg,color-mix(in_srgb,var(--warning,var(--accent-fg))_8%,transparent),color-mix(in_srgb,var(--surface-2)_55%,transparent))] p-3">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--warning,var(--accent-fg))_14%,transparent)] text-[var(--accent-fg)]"><AlertCircle className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold text-[var(--text)]"><Numeric value={plan.overflow.length} variant="geo" /> کار بیرون از برنامه</span><span className="mt-1 block text-[11px] leading-5 text-[var(--text-2)]">به‌خاطر محدودیت زمان در برنامهٔ امروز جا نشده‌اند؛ چیزی حذف نشده است.</span></span>
-              <button type="button" onClick={onOpenTasks} className="min-h-11 shrink-0 rounded-xl px-2 text-[10px] font-semibold text-[#eab977] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#eab977]">مرور</button>
+              <button type="button" onClick={onOpenTasks} className="min-h-11 shrink-0 rounded-xl px-2 text-[10px] font-semibold text-[var(--accent-fg)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]">مرور</button>
             </div>
           )}
 

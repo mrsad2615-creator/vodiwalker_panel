@@ -10,7 +10,7 @@ describe('local knowledge vault', () => {
 
   it('creates and searches a local note, pins it and requires confirmation before deletion', async () => {
     render(<KnowledgePage />);
-    fireEvent.click(screen.getByRole('button', { name: 'یادداشت تازه' }));
+    fireEvent.click(screen.getByRole('button', { name: 'ساخت اولین یادداشت' }));
     fireEvent.change(screen.getByLabelText('عنوان'), { target: { value: 'نکتهٔ محلی' } });
     fireEvent.change(screen.getByLabelText('متن'), { target: { value: 'متن محرمانهٔ من' } });
     fireEvent.change(screen.getByLabelText('برچسب‌ها، با ویرگول جدا شوند'), { target: { value: 'کار، ایده' } });
@@ -34,6 +34,7 @@ describe('local knowledge vault', () => {
 
   it('rejects empty titles and keeps the table unchanged', async () => {
     render(<KnowledgePage />);
+    fireEvent.click(screen.getByRole('button', { name: 'ساخت اولین یادداشت' }));
     fireEvent.click(screen.getByRole('button', { name: 'ذخیرهٔ یادداشت' }));
     expect(screen.getByRole('alert')).toHaveTextContent('عنوان وارد کنید');
     expect(await db.knowledgeNotes.count()).toBe(0);

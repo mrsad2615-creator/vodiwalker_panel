@@ -308,8 +308,13 @@ class PlayerController(
         if (resume) player.play()
     }
 
-    /** The rate a long press applies, and the rate it restores. */
-    fun setHolding(holding: Boolean) {
+    /**
+     * Starts or ends a long-press hold.
+     *
+     * Not named `setHolding`: `var isHolding` already generates `setHolding(Z)V` for its
+     * own property setter, and the two cannot share a JVM signature.
+     */
+    fun setHold(holding: Boolean) {
         isHolding = holding
         player.setPlaybackSpeed(PlayerPolicy.speedWhileHolding(speed, holding))
     }

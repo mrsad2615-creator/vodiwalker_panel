@@ -256,8 +256,8 @@ fun VideoPlayerScreen(
                     else -> controller.togglePlay()
                 }
             },
-            onLongPressStart = { controller.setHolding(true) },
-            onLongPressEnd = { controller.setHolding(false) },
+            onLongPressStart = { controller.setHold(true) },
+            onLongPressEnd = { controller.setHold(false) },
         )
 
         // A long press plays fast, and the badge is the only thing that says so. Without

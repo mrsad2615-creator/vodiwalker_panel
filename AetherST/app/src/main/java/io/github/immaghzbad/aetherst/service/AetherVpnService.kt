@@ -434,7 +434,7 @@ class AetherVpnService : VpnService() {
                     TunnelEngine.SOCKS_TUN_BRIDGE
                 } else {
                     if (config.tunnelAllApps && config.tunnelEngine == TunnelEngine.HEV_TUN2SOCKS) {
-                        LogRepository.i("[VpnService] Effective engine=HEV_TUN2SOCKS reason=whole-device stays on configured engine; domain BLOCK and DIRECT routing rules are not enforced on the native engine")
+                        LogRepository.i("[VpnService] Effective engine=HEV_TUN2SOCKS reason=whole-device stays on the fast native engine; BLOCK and DIRECT rules (incl. the Iran list) are enforced by the core's routing file")
                     } else {
                         LogRepository.i("[VpnService] Effective engine=${config.tunnelEngine} reason=configured engine kept")
                     }
@@ -597,29 +597,40 @@ class AetherVpnService : VpnService() {
                     runCatching { builder.addRoute("::", 0) }
                 }
 
-                // Iran bypass layer 2: Iranian networks never enter the TUN on Android 11+
-                // (kernel-level, zero user-space cost). On older Android the core's [direct]
-                // IP rules take the same traffic out through the real interface instead.
+                /** Returns the number of networks excluded; 0 when this device's VpnService.Builder has no `excludeRoute(IpPrefix)`. Never throws. */
+                fun excludeIranRoutesReflectively(builder: android.net.VpnService.Builder, networks: List<String>): Int {
+                    var excluded = 0
+                    runCatching {
+                        val excludeRoute = builder.javaClass.getMethod("excludeRoute", IpPrefix::class.java)
+                        for (cidr in networks) {
+                            val parts = cidr.split('/')
+                            if (parts.size != 2) continue
+                            val prefix = parts[1].toIntOrNull() ?: continue
+                            excludeRoute.invoke(builder, IpPrefix(InetAddress.getByName(parts[0]), prefix))
+                            excluded++
+                        }
+                    }.onFailure {
+                        excluded = 0
+                        LogRepository.w("[Tun] Iran bypass: excludeRoute unavailable on this device (${it.javaClass.simpleName}); relying on the core's IP rules")
+                    }
+                    return excluded
+                }
+
+                // Iran bypass layer 2 is an optional accelerator: where the device's VpnService.Builder exposes
+                // excludeRoute(IpPrefix) the Iranian networks stay out of the TUN at the kernel level. That
+                // method only became public in Android 13 - 1.15.0 called it directly, on older phones it threw
+                // NoSuchMethodError inside every TUN candidate, so all three candidates were rejected and nothing
+                // connected. It is now resolved by reflection inside a helper that older devices never enter,
+                // and any failure is swallowed: the core's [direct] IP rules send the same traffic out through
+                // the real interface on every device.
                 val iranNetworks = IranBypass.networks(config) { asset ->
                     runCatching { assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
                 }
-                if (iranNetworks.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    var excludedRoutes = 0
-                    for (cidr in iranNetworks) {
-                        val parts = cidr.split('/')
-                        if (parts.size != 2) continue
-                        val prefix = parts[1].toIntOrNull() ?: continue
-                        val route = runCatching { IpPrefix(InetAddress.getByName(parts[0]), prefix) }.getOrNull() ?: continue
-                        try {
-                            builder.excludeRoute(route)
-                            excludedRoutes++
-                        } catch (e: Exception) {
-                            LogRepository.w("[Tun] excludeRoute $cidr failed: ${e.message}")
-                        }
-                    }
-                    LogRepository.i("[Tun] Iran bypass: $excludedRoutes Iranian networks excluded from the TUN")
+                if (iranNetworks.isNotEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val excluded = excludeIranRoutesReflectively(builder, iranNetworks)
+                    if (excluded > 0) LogRepository.i("[Tun] Iran bypass: $excluded Iranian networks excluded from the TUN")
+                    else LogRepository.i("[Tun] Iran bypass: kernel-level route exclusion unavailable; Iranian networks go direct through the core's IP rules")
                 }
-
                 val iranPackages = IranBypass.packages(config) { asset ->
                     runCatching { assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
                 }
@@ -644,7 +655,7 @@ class AetherVpnService : VpnService() {
                     } catch (e: Exception) {
                         LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
                     }
-                    disallowIranApps()
+                    runCatching { disallowIranApps() }.onFailure { LogRepository.w("[Tun] Iran bypass: app exclusion skipped: ${it.message}") }
                     LogRepository.i("[Tun] Whole-device: tunneling all apps except Iranian ones, split lists ignored")
                 } else {
                     if (config.tunneledPackages.isNotEmpty()) {

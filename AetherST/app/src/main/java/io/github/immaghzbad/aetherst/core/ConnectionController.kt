@@ -211,7 +211,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     .drop(1)
                     .collect { newCfg ->
                         val warm = preWarmConfig ?: return@collect
-                        if (warm.coreSignature() != newCfg.effectiveZeroTrustConfig().coreSignature()) {
+                        if (warm.coreSignature() != preWarmCoreCfg(newCfg.effectiveZeroTrustConfig()).coreSignature()) {
                             LogRepository.i("[Controller] Config changed while core was pre-warmed -> refreshing warm core")
                             cancelPreWarm()
                             preWarm()
@@ -1887,11 +1887,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // In the scout layout the session core's HTTP proxy sits 100 above its SOCKS port (the HTTP mux owns the
             // configured HTTP port): the warm core must be raised exactly like that, or it could never be adopted.
             val layout = usesScoutLayout(config)
-            val coreCfg = if (layout) config.copy(httpPort = (corePortFor(config) + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else config
+            val coreCfg = preWarmCoreCfg(config)
             val psiphonFirst = config.psiphonEnabled && config.protocol == AetherProtocol.MASQUE && config.psiphonMasqueOrder.lowercase().trim() == "psiphon_first"
             val skip = when {
                 !config.instantConnect -> "disabled in settings"
                 config.strongConnection && scoutSupported(config) -> "strong connection measures before the connect"
+                // Already warm with exactly this signature: keep it. (Restarting here turned every network
+                // capability callback into a kill-and-respawn of the healthy core - the 1-4 s restart loop
+                // that made instant connect slow.) A core that died clears preWarmConfig, so this only
+                // short-circuits while the warm core is really alive.
+                preWarmConfig?.coreSignature() == coreCfg.coreSignature() && warmCoreAlive() -> "already warm"
                 preWarmConfig?.coreSignature() == coreCfg.coreSignature() -> null
                 config.protocol == AetherProtocol.ZERO_TRUST -> "zero trust"
                 config.torEnabled -> "tor chain"
@@ -1902,7 +1907,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 else -> null
             }
             if (skip != null) {
-                if (skip != "disabled in settings") LogRepository.i("[Controller] Pre-warm skipped: $skip")
+                if (skip != "disabled in settings" && skip != "already warm") LogRepository.i("[Controller] Pre-warm skipped: $skip")
                 return
             }
             if (preWarmConfig != null) cancelPreWarm()
@@ -1922,6 +1927,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } finally {
             preWarmMutex.unlock()
         }
+    }
+
+    /** The core config the warm core must run with (scout layout moves the HTTP proxy 100 above the SOCKS port). */
+    private fun preWarmCoreCfg(config: AetherConfig): AetherConfig =
+        if (usesScoutLayout(config)) config.copy(httpPort = (corePortFor(config) + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else config
+
+    private fun warmCoreAlive(): Boolean = runner.connectionStatus.value.let {
+        it != ConnectionStatus.STOPPED && it != ConnectionStatus.ERROR && it != ConnectionStatus.FAILED
     }
 
     fun cancelPreWarm() {

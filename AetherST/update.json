@@ -1,7 +1,7 @@
 {
-  "version": "1.15.0",
-  "version_code": 26,
+  "version": "1.15.1",
+  "version_code": 27,
   "is_beta": false,
-  "changelog": "Iranian sites and apps no longer go through the tunnel. Three layers, checked in order: every .ir domain plus about 57,500 Iranian sites hosted on other TLDs (read from the domain name, or from the TLS name / HTTP host when an app connects by bare IP, so hard-coded addresses are covered), then about 2,450 Iranian IP ranges (RIPE allocations plus Arvan, Derak, IranServer and ParsPack CDNs - on Android 11+ these are excluded from the TUN at the kernel level, so they never reach the app), then about 165 Iranian apps (banks, Snapp, Tapsi, Digikala, Cafe Bazaar, Divar, Snappfood, operators, government services) which use the real connection as a whole. Banking, government and domestic sites see your Iranian IP again, load at full speed, and everything else stays tunneled. A card at the top of Routing Rules and a switch in Settings > Connection turn it on or off; your own domains and apps can be added there and apply on the next reconnect. Also fixed: DIRECT routing rules you add yourself now actually reach the core (previously only BLOCK rules were passed through). The bundled list is refreshed with each release.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.15.0-android"
+  "changelog": "Fixes 1.15.0: on phones whose VpnService has no public excludeRoute, raising the tunnel failed with NoSuchMethodError, so nothing connected (the Iranian-network exclusion is now resolved by reflection and any failure is swallowed - the core's direct IP rules cover the same traffic on every device). Fixes the warm-core restart loop: every network capability callback killed and respawned the healthy pre-warmed core every few seconds, which made instant connect slow; a warm core with the same configuration is now kept, and configuration changes are compared against the same layout-adjusted signature. Everything else from 1.15.0 (Iranian sites and apps bypass the tunnel: every .ir plus about 57,500 Iran-hosted domains, 2,450 Iranian IP ranges, 165 Iranian apps; editable lists; user DIRECT rules reach the core).",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.15.1-android"
 }

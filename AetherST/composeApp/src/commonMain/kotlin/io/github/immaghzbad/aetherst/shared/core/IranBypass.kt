@@ -35,9 +35,9 @@ object IranBypass {
     fun isAppsEnabled(config: AetherConfig): Boolean = config.iranBypass && config.iranBypassApps
 
     /**
-     * Lines for the `[direct]` section of the core routing file: the system list plus the
-     * user's custom domains (and their DIRECT routing rules, which previously never reached
-     * the core). Each line is already in the core's own entry syntax.
+     * Lines for the `[direct]` section of the core routing file: the system list (networks,
+     * then names) plus the user's custom domains (and their DIRECT routing rules, which
+     * previously never reached the core). Each line is already in the core's own entry syntax.
      */
     fun directRuleLines(
         config: AetherConfig,
@@ -48,7 +48,11 @@ object IranBypass {
             .filter { it.mode == RoutingMode.DIRECT }
             .forEach { out.add(formatEntry(it.pattern)) }
         if (isEnabled(config)) {
-            systemList(readAsset).nameRules.forEach { out.add(it) }
+            val list = systemList(readAsset)
+            // Networks first: they are the cheapest check in the core's linear scan, and they are the only
+            // layer that catches a hard-coded Iranian IP on devices without kernel-level route exclusion.
+            list.networks.forEach { out.add("ip:$it") }
+            list.nameRules.forEach { out.add(it) }
             config.iranCustomDomains
                 .map { it.trim().lowercase() }
                 .filter { it.isNotEmpty() }

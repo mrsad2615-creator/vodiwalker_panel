@@ -1,7 +1,7 @@
 {
-  "version": "1.11.0",
-  "version_code": 21,
+  "version": "1.12.0",
+  "version_code": 22,
   "is_beta": false,
-  "changelog": "Live link panel: a one-minute throughput chart under the session totals (download lit, upload quiet, breathing head, scale that eases with the link), speeds that glide instead of jumping, the active edge's quality as a ring gauge next to a ranked-bar comparison of the measured field, a status label that cross-fades on every state change and a haptic tap when the tunnel comes up or drops. Installs next to the official app (AetherST Preview) so both can be on the phone at once. Connection path unchanged from 1.10.7.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.11.0-android"
+  "changelog": "Turbo connect: a new switch above the connect button. On, nothing is measured before the connect — the core is raised at once on the last proven edge of your own protocol (or the default edge the first time), so the tunnel is up in a few seconds instead of after the 10-24 s search; if that edge does not answer, the connect falls back to the default edge by itself. The best-connection search then runs in the background (the first re-check 90 s after the connect, then every 3 minutes) and still swaps in a stronger link without a disconnect. New motion: a burst of rings and sparks when the tunnel comes up, a soft light band crossing the status card while connected, an electric outline on the turbo pill, a gliding indicator in the protocol picker. Installs next to the official app (AetherST Preview).",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.12.0-android"
 }

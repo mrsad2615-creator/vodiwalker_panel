@@ -303,7 +303,7 @@ fun BestConnectionCard(
                                             modifier = Modifier.fillMaxSize(),
                                         ) {
                                             Text(
-                                                text = "${(active.score * 100f).toInt()}",
+                                                text = if (active.score > 0f) "${(active.score * 100f).toInt()}" else "\u2014",
                                                 color = Design.white,
                                                 fontSize = (12 * s).sp,
                                                 fontWeight = FontWeight.Bold,

@@ -124,6 +124,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val DATA_PLANE_TRIES = 3
         /** How many other measured links a connect may try after the chosen one goes silent. */
         const val MAX_LINK_SWITCHES = 3
+        /** Turbo connect skipped the pre-connect search: the first background re-search comes this soon after the connect. */
+        const val TURBO_FIRST_RECHECK_MS: Long = 90_000L
         const val HEARTBEAT_MS: Long = 10_000L
         /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
         const val HEARTBEAT_SILENT_MISSES = 6
@@ -946,7 +948,51 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (!ok && activeAttemptId.get() == attemptId) {
                     try {
                         val liveScout = if (useScout) scout else null
-                        if (liveScout != null) {
+                        if (config.turboConnect) {
+                            // Turbo connect: connect first, optimise later. Nothing is measured before the core comes up.
+                            // A pre-warmed core of exactly this configuration is adopted as-is (instant); otherwise the
+                            // core is raised at once on the last proven edge of the user's own protocol (remembered by
+                            // the scout, 24 h), else on the default edge. Should the remembered edge not answer, the
+                            // connect falls back to the default edge — and the background re-search still follows.
+                            val remembered = if (connectAdopted) null else turboRememberedLink(config)
+                            val pinned = remembered?.let { applySavedBest(effectiveConfig, it) }
+                            if (pinned != null) {
+                                scoutStartOverride = remembered
+                                scoutAlternates = null
+                                LogRepository.i("[Turbo] connecting at once on the last proven ${config.protocol} link: ${remembered!!.label} ${remembered.endpoint} (no search before the connect)")
+                            } else {
+                                LogRepository.i("[Turbo] ${if (connectAdopted) "adopting the pre-warmed core" else "no proven ${config.protocol} link remembered -> default edge"} (no search before the connect)")
+                            }
+                            val turboStarted = System.currentTimeMillis()
+                            ok = try {
+                                startAetherInternal(pinned ?: effectiveConfig, bindAddress, attemptId)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                LogRepository.w("[Turbo] the remembered link did not come up (${e.localizedMessage}) -> default edge")
+                                false
+                            }
+                            if (ok && pinned != null) {
+                                // The scout card shows the link the tunnel runs on from the first second; the first
+                                // background re-search fills in its latency and throughput.
+                                val cand = ConnectionScout.savedAsCandidate(remembered!!)?.copy(ok = true, isCurrent = true)
+                                if (cand != null) {
+                                    effectiveConfig = pinned
+                                    scoutSessionConfig = pinned
+                                    search = ConnectionScout.SearchResult(cand, listOf(cand), 1, System.currentTimeMillis() - turboStarted)
+                                }
+                            }
+                            if (!ok && activeAttemptId.get() == attemptId && pinned != null) {
+                                scoutStartOverride = null
+                                forgetRememberedLink(remembered!!)
+                                effectiveConfig = effectiveConfig.copy(h2Mode = config.h2Mode, peer = if (effectiveConfig.cloakEnabled) effectiveConfig.peer else config.peer, wgPeer = config.wgPeer)
+                                scoutSessionConfig = effectiveConfig
+                                runCatching { runner.stop() }
+                                waitForPortFree(bindHost, corePort, 1500)
+                                notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+                                ok = startAetherInternal(effectiveConfig, bindAddress, attemptId)
+                            }
+                        } else if (liveScout != null) {
                             val pre = scoutPreSearch(effectiveConfig, attemptId, ConnectionScout.PRE_BUDGET_MS)
                             effectiveConfig = pre.cfg
                             scoutSessionConfig = effectiveConfig
@@ -995,6 +1041,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 if (ok && activeAttemptId.get() == attemptId && (effectiveConfig.dualLayer || config.bestConnectionEnabled)) {
                     measureFastest(attemptId, activeCorePort, "edge", search?.winner?.latencyMs, search?.winner?.kbps)
+                }
+                if (ok && config.turboConnect && useScout && activeAttemptId.get() == attemptId) {
+                    // The pre-connect search was skipped: the first background re-search comes sooner (never a
+                    // disconnect), then the normal interval.
+                    val scoutRef = scout
+                    scope.launch {
+                        delay(TURBO_FIRST_RECHECK_MS)
+                        if (activeAttemptId.get() == attemptId && _status.value == ConnectionStatus.RUNNING && scoutRef === scout) {
+                            LogRepository.i("[Turbo] first background re-search ${TURBO_FIRST_RECHECK_MS / 1000}s after the connect (the pre-connect search was skipped)")
+                            scoutRef.requestRecheck()
+                        }
+                    }
                 }
                 if (useScout) {
                     val liveScout = scout
@@ -1797,6 +1855,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /** Pins the session configuration onto a measured link (protocol, carrier, edge address). */
+    /** The last proven edge of the user's own protocol (the scout's remembered top links, best first, 24 h) — never another protocol's. */
+    private fun turboRememberedLink(cfg: AetherConfig): ConnectionScout.SavedBest? {
+        if (cfg.protocol == AetherProtocol.ZERO_TRUST) return null
+        val wanted = cfg.protocol.name.lowercase()
+        return ConnectionScout.loadTop(appContext).firstOrNull { it.protocol.lowercase() == wanted && it.endpoint.isNotBlank() }
+    }
+
+    /** Drops an edge that did not answer from the remembered links, so the next turbo connect does not try it first again. */
+    private fun forgetRememberedLink(link: ConnectionScout.SavedBest) {
+        runCatching {
+            val rest = ConnectionScout.loadTop(appContext).filterNot { it.endpoint == link.endpoint }
+            if (rest.isNotEmpty()) ConnectionScout.rememberTop(appContext, rest.mapNotNull { ConnectionScout.savedAsCandidate(it)?.copy(ok = true) })
+        }
+    }
+
     private fun applySavedBest(cfg: AetherConfig, saved: ConnectionScout.SavedBest): AetherConfig {
         val proto = runCatching { AetherProtocol.valueOf(saved.protocol.uppercase()) }.getOrNull() ?: return cfg
         if (proto == AetherProtocol.ZERO_TRUST) return cfg

@@ -13,6 +13,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -338,35 +342,58 @@ fun IosSegmentedOptions(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
 ) {
-    Row(
+    val inset = 3.dp
+    val gap = 3.dp
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(Design.inset)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(inset),
     ) {
-        options.forEachIndexed { index, label ->
-            val selected = index == selectedIndex
+        val n = options.size.coerceAtLeast(1)
+        val cellW = ((maxWidth - gap * (n - 1)) / n).coerceAtLeast(0.dp)
+        // The selection is one pill that glides between the options instead of each option recolouring.
+        val indicatorX by animateDpAsState(
+            targetValue = (cellW + gap) * selectedIndex.coerceIn(0, n - 1),
+            animationSpec = tween(260, easing = FastOutSlowInEasing),
+            label = "segmentIndicator",
+        )
+        Box(modifier = Modifier.matchParentSize()) {
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .offset(x = indicatorX)
+                    .width(cellW)
+                    .fillMaxHeight()
                     .clip(RoundedCornerShape(9.dp))
-                    .background(if (selected) Design.accentDeep else Color.Transparent)
-                    .clickable(enabled = enabled) { onSelect(index) }
-                    .padding(vertical = 9.dp, horizontal = 6.dp)
-                    .testTag("segment_option_$index"),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    color = if (selected) Design.white else Design.secondaryText.copy(alpha = if (enabled) 1f else 0.4f),
-                    fontSize = 13.sp,
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                    .background(Design.accentDeep),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(gap),
+        ) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable(enabled = enabled) { onSelect(index) }
+                        .padding(vertical = 9.dp, horizontal = 6.dp)
+                        .testTag("segment_option_$index"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) Design.white else Design.secondaryText.copy(alpha = if (enabled) 1f else 0.4f),
+                        fontSize = 13.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }

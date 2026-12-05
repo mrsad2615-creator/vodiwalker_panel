@@ -29,9 +29,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -115,7 +113,6 @@ class LayoutAuditScreenshots {
         rtl: Boolean,
         fa: Boolean,
         fontScale: Float,
-        scrollToTag: String? = null,
         content: @Composable () -> Unit,
     ) {
         val density = composeTestRule.density
@@ -146,13 +143,6 @@ class LayoutAuditScreenshots {
             }
             composeTestRule.mainClock.advanceTimeBy(1_500L)
             composeTestRule.waitForIdle()
-            if (scrollToTag != null) {
-                // Bring a card that lives below the fold (the 360x760dp viewport) into view, then let
-                // whatever the scroll revealed settle before the capture.
-                composeTestRule.onNodeWithTag(scrollToTag, useUnmergedTree = true).performScrollTo()
-                composeTestRule.mainClock.advanceTimeBy(1_500L)
-                composeTestRule.waitForIdle()
-            }
             composeTestRule.onRoot().captureRoboImage(File(dir, "$name.png"))
             preview(name)
 
@@ -250,7 +240,7 @@ class LayoutAuditScreenshots {
                 connectionStatus = status,
                 ipInfo = ip,
                 pingState = ping,
-                appVersion = "1.11.0",
+                appVersion = "1.12.0",
                 onToggleVpn = {},
                 onUpdateProtocol = {},
                 bottomContentPadding = 90.dp,
@@ -323,6 +313,18 @@ class LayoutAuditScreenshots {
     @Test
     fun audit_dashboard_fa_idle() = frame("audit_dashboard_fa_idle", rtl = true, fa = true, fontScale = 1f) {
         Dashboard(fa = true, status = ConnectionStatus.STOPPED)
+    }
+
+    /** Turbo connect switched on, disconnected: the pill above the connect button is lit. */
+    @Test
+    fun audit_dashboard_fa_turbo() = frame("audit_dashboard_fa_turbo", rtl = true, fa = true, fontScale = 1f) {
+        Dashboard(fa = true, status = ConnectionStatus.STOPPED, cfg = config(fa = true).copy(turboConnect = true))
+    }
+
+    /** A turbo connect in flight: no search, the core is being raised on the remembered link. */
+    @Test
+    fun audit_dashboard_fa_turbo_connecting() = frame("audit_dashboard_fa_turbo_connecting", rtl = true, fa = true, fontScale = 1f) {
+        Dashboard(fa = true, status = ConnectionStatus.STARTING, cfg = config(fa = true).copy(turboConnect = true, bestConnectionEnabled = true))
     }
 
     @Test
@@ -504,10 +506,11 @@ class LayoutAuditScreenshots {
         }
     }
 
-    /** Same state, scrolled to the best-connection card: the quality gauge and ranked bars live there. */
+    /** Same state on a tall viewport, so the best-connection card (quality gauge, ranked bars) is in frame. */
     @Test
+    @Config(sdk = [35], qualifiers = "w360dp-h1300dp-xxhdpi")
     fun audit_dashboard_fa_scout_locked_card() = withLockedScout {
-        frame("audit_dashboard_fa_scout_locked_card", rtl = true, fa = true, fontScale = 1f, scrollToTag = "best_connection_card") {
+        frame("audit_dashboard_fa_scout_locked_card", rtl = true, fa = true, fontScale = 1f) {
             Dashboard(fa = true, status = ConnectionStatus.RUNNING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
         }
     }

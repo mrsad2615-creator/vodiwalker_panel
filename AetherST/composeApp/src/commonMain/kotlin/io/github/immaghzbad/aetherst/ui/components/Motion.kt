@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -41,6 +43,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 // ---------------------------------------------------------------------------
 // Motion vocabulary for the flagship UI: press feedback, staggered entrances,
@@ -250,5 +255,84 @@ fun Modifier.shimmerLoading(active: Boolean): Modifier = composed {
                 endX = x + w * 0.35f,
             ),
         )
+    }
+}
+
+/**
+ * One-shot celebration when the tunnel comes up: three rings expand and fade from the status dot
+ * while eight sparks fly out (~1.1 s), then nothing. Re-fires whenever [trigger] turns true. Drawn
+ * from a small box, so the rings extend past its bounds — the card around it clips them to its shape.
+ */
+@Composable
+fun TurboBurst(color: Color, trigger: Boolean, modifier: Modifier = Modifier) {
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(trigger) {
+        if (trigger) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(1100, easing = FastOutSlowInEasing))
+        }
+    }
+    val p = progress.value
+    Canvas(modifier = modifier) {
+        if (p <= 0f || p >= 1f) return@Canvas
+        val c = center
+        val reach = size.minDimension * 2.2f
+        for (i in 0 until 3) {
+            val q = ((p - i * 0.12f) / 0.7f).coerceIn(0f, 1f)
+            if (q <= 0f) continue
+            drawCircle(
+                color = color.copy(alpha = (1f - q) * 0.55f),
+                radius = reach * q,
+                center = c,
+                style = Stroke(width = (2f - q).coerceAtLeast(0.6f) * 1.dp.toPx()),
+            )
+        }
+        val sparks = 8
+        val base = size.minDimension * (0.5f + 1.6f * p)
+        val len = size.minDimension * 0.35f * (1f - p * 0.5f)
+        for (i in 0 until sparks) {
+            val ang = (i.toFloat() / sparks) * (2f * PI).toFloat() + 0.4f
+            val dx = cos(ang)
+            val dy = sin(ang)
+            drawLine(
+                color = color.copy(alpha = (1f - p) * 0.9f),
+                start = Offset(c.x + dx * base, c.y + dy * base),
+                end = Offset(c.x + dx * (base + len), c.y + dy * (base + len)),
+                strokeWidth = 1.5.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+/**
+ * A soft band of light that crosses a card every few seconds while the tunnel is up: it travels
+ * for ~3 s and rests for the rest of the 7 s period, so most frames draw nothing extra. One narrow
+ * gradient, drawn after the content; the caller clips it to the card.
+ */
+fun Modifier.auroraSweep(active: Boolean, color: Color): Modifier = composed {
+    if (!active) return@composed Modifier
+    val t = rememberInfiniteTransition(label = "aurora")
+    val p by t.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart),
+        label = "auroraP",
+    )
+    drawWithContent {
+        drawContent()
+        val q = (p / 0.45f).coerceAtMost(1f)
+        if (q < 1f) {
+            val w = size.width
+            val band = w * 0.28f
+            val x = -band + (w + 2 * band) * q
+            drawRect(
+                brush = Brush.horizontalGradient(
+                    colors = listOf(Color.Transparent, color.copy(alpha = 0.10f), Color.Transparent),
+                    startX = x,
+                    endX = x + band,
+                ),
+            )
+        }
     }
 }

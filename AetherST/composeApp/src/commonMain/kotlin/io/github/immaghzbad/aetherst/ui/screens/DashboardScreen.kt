@@ -407,6 +407,19 @@ fun DashboardScreen(
                     .padding(bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy((12 * scaleFactor).dp)
             ) {
+                if (!isDesktop) {
+                    // Turbo connect: the mode of the very next connect, so it sits right above the button.
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        TurboPill(
+                            active = config.turboConnect,
+                            connecting = connectionStatus == ConnectionStatus.STARTING && config.turboConnect,
+                            enabled = connectionStatus == ConnectionStatus.STOPPED || connectionStatus == ConnectionStatus.ERROR || connectionStatus == ConnectionStatus.FAILED,
+                            label = strings.TURBO_CONNECT,
+                            onClick = { onUpdateConfig(config.copy(turboConnect = !config.turboConnect)) },
+                            scaleFactor = scaleFactor,
+                        )
+                    }
+                }
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1138,11 +1151,14 @@ fun IosStatusHeroCard(
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
+    // Turbo applies to the plain protocol connect only (no Psiphon/Tor chain, no Zero Trust).
+    val turboActive = config.turboConnect && !config.psiphonEnabled && !config.torEnabled && config.protocol != AetherProtocol.ZERO_TRUST
     val statusText = when (connectionStatus) {
         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"; dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"; else -> "" }
         ConnectionStatus.STARTING -> when {
             dualPhase == 1 -> strings.DUAL_LAYER_PHASE_ROAD
             dualPhase == 2 -> strings.DUAL_LAYER_PHASE_CORE
+            turboActive -> strings.STATUS_TURBO_CONNECTING
             scoutSearching -> strings.STATUS_SCOUT_SEARCHING
             else -> strings.STATUS_FINDING_SERVERS
         }
@@ -1171,7 +1187,9 @@ fun IosStatusHeroCard(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(Design.radiusLg))
                 .background(statusColor.copy(alpha = 0.07f))
+                .auroraSweep(active = connectionStatus == ConnectionStatus.RUNNING, color = statusColor)
                 .padding((14 * scaleFactor).dp)
         ) {
             Column {
@@ -1181,9 +1199,10 @@ fun IosStatusHeroCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        // Status dot with a halo that breathes outward while the tunnel is up: the
-                        // one element on the card that is allowed an infinite animation.
+                        // Status dot with a halo that breathes outward while the tunnel is up, and a
+                        // one-shot burst of rings and sparks the moment the tunnel comes up.
                         Box(modifier = Modifier.size((18 * scaleFactor).dp), contentAlignment = Alignment.Center) {
+                            TurboBurst(color = statusColor, trigger = connectionStatus == ConnectionStatus.RUNNING, modifier = Modifier.fillMaxSize())
                             if (connectionStatus == ConnectionStatus.RUNNING) {
                                 BreathingHalo(color = statusColor, modifier = Modifier.fillMaxSize(), active = true, periodMillis = 2600)
                             }
@@ -1252,7 +1271,7 @@ fun IosStatusHeroCard(
                                 Icon(
                                     imageVector = Icons.Default.Bolt,
                                     contentDescription = null,
-                                    tint = IosActiveBlue,
+                                    tint = if (turboActive) IosScanningAmber else IosActiveBlue,
                                     modifier = Modifier.size((10 * scaleFactor).dp)
                                 )
                                 Spacer(modifier = Modifier.width(3.dp))

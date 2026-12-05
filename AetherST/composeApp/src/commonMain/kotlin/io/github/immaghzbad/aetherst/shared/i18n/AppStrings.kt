@@ -114,6 +114,11 @@ interface AppStrings {
     val PRESET_CHIP_FLAGSHIP: String
     val INSTANT_CONNECT: String
     val INSTANT_CONNECT_SUB: String
+    /** Turbo connect ("ultra-fast"): connect on the last proven link at once, optimise in the background. */
+    val TURBO_CONNECT: String
+    val TURBO_CONNECT_SUB: String
+    /** Hero status while a turbo connect is in flight. */
+    val STATUS_TURBO_CONNECTING: String
     val LAYERS_ACTIVE: String
     val BEST_CONNECTION: String
     val BEST_CONNECTION_SUB: String

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.AllInclusive
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CheckCircle
@@ -353,6 +354,8 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
     IosGroupCard { Column {
         val opts = if (isAndroid) listOf(strings.TUN_MODE, strings.PROXY_ONLY) else if (isDesktop) listOf(strings.TUN_MODE_GLOBAL, strings.SYSTEM_PROXY, strings.PROXY_ONLY) else listOf(strings.TUN_MODE_GLOBAL, strings.SYSTEM_PROXY, strings.PROXY_ONLY)
         if (isAndroid) {
+            IosSwitchRow(icon = Icons.Default.FlashOn, iconBg = AppPalette.statusScanning, title = strings.TURBO_CONNECT, subtitle = strings.TURBO_CONNECT_SUB, checked = config.turboConnect, onCheckedChange = { on -> onUpdateConfig(config.copy(turboConnect = on)) }, testTag = "turbo_connect_switch")
+            AppDivider()
             IosSwitchRow(icon = Icons.Default.Bolt, iconBg = AppPalette.accent, title = strings.INSTANT_CONNECT, subtitle = strings.INSTANT_CONNECT_SUB, checked = config.instantConnect, onCheckedChange = { on -> onUpdateConfig(config.copy(instantConnect = on)) }, testTag = "instant_connect_switch")
             AppDivider()
             IosSwitchRow(icon = Icons.Default.Radar, iconBg = AppPalette.statusScanning, title = strings.BEST_CONNECTION, subtitle = strings.BEST_CONNECTION_SUB, checked = config.bestConnectionEnabled, onCheckedChange = { on -> onUpdateConfig(config.copy(bestConnectionEnabled = on)) }, testTag = "best_connection_switch")

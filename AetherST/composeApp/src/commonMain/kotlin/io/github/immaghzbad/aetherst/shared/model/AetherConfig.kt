@@ -259,6 +259,13 @@ data class AetherConfig(
     val ambientBackground: Boolean = true,
     /** Keep the tunnel core warm while disconnected so connecting is instant. */
     val instantConnect: Boolean = true,
+    /**
+     * Turbo connect ("ultra-fast"): connect first, optimise later. The core is raised at once on the last proven
+     * edge of the user's own protocol (remembered by the best-connection scout for 24 h), else on the default
+     * edge — no search before the connect. The background re-search still follows (sooner for the first one),
+     * so the link is optimised without a disconnect. The chosen protocol is never changed.
+     */
+    val turboConnect: Boolean = false,
     /** "Best & strongest connection" (Android): one or two quick waves of edge search BEFORE each connect, then a re-search every few minutes. */
     val bestConnectionEnabled: Boolean = false,
     /** Minutes between background re-searches while best-connection mode is on (the default is every 3 minutes). */

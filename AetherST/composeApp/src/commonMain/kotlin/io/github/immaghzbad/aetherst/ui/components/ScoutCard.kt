@@ -4,6 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,6 +79,8 @@ fun BestConnectionCard(
     val phase = state?.phase ?: ScoutPhase.IDLE
     val searching = phase == ScoutPhase.SEARCHING
     val switching = phase == ScoutPhase.SWITCHING
+    // The live link faded at the last check: the card says so (amber) and the countdown ring turns amber with it.
+    val weak = state?.linkWeak == true && (phase == ScoutPhase.KEEPING || phase == ScoutPhase.LOCKED)
 
     GlassCard(
         modifier = modifier
@@ -92,10 +95,13 @@ fun BestConnectionCard(
                 .padding((14 * s).dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IosIconBadge(
-                    icon = Icons.Default.Radar,
-                    backgroundColor = if (searching || switching) Design.accent else Design.accentDeep,
-                    scaleFactor = s,
+                ScoutBadge(
+                    lit = searching || switching,
+                    tracking = phase == ScoutPhase.KEEPING || phase == ScoutPhase.LOCKED,
+                    weak = weak,
+                    intervalSec = config.bestConnectionIntervalMin.coerceIn(2, 30) * 60,
+                    fallbackSeconds = state?.nextCheckInSeconds ?: 0,
+                    s = s,
                 )
                 Spacer(modifier = Modifier.width((10 * s).dp))
                 Column(modifier = Modifier.weight(1f)) {
@@ -112,12 +118,13 @@ fun BestConnectionCard(
                             ScoutPhase.SEARCHING -> strings.BEST_CONN_SEARCHING
                             ScoutPhase.SWITCHING -> strings.BEST_CONN_SWITCHING
                             ScoutPhase.LOCKED -> strings.BEST_CONN_LOCKED
-                            ScoutPhase.KEEPING -> strings.BEST_CONN_KEEPING
+                            ScoutPhase.KEEPING -> if (weak) strings.BEST_CONN_WEAK else strings.BEST_CONN_KEEPING
                             ScoutPhase.IDLE -> strings.BEST_CONN_IDLE
                         },
                         color = when (phase) {
                             ScoutPhase.SEARCHING, ScoutPhase.SWITCHING -> Design.accent
-                            ScoutPhase.LOCKED, ScoutPhase.KEEPING -> ScoutGreen
+                            ScoutPhase.LOCKED -> ScoutGreen
+                            ScoutPhase.KEEPING -> if (weak) ScoutAmber else ScoutGreen
                             ScoutPhase.IDLE -> ScoutSecondary
                         },
                         fontSize = (10.5 * s).sp,
@@ -148,7 +155,8 @@ fun BestConnectionCard(
 
             AnimatedContent(
                 targetState = phase,
-                transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(160)) },
+                // A new phase rises into place (fade + 6 dp slide) instead of cutting in.
+                transitionSpec = { (fadeIn(tween(260)) + slideInHorizontally(tween(300)) { it / 12 }) togetherWith fadeOut(tween(160)) },
                 label = "scoutPhase",
                 modifier = Modifier.fillMaxWidth(),
             ) { p ->
@@ -270,15 +278,11 @@ fun BestConnectionCard(
                                 ActiveLinkRow(candidate = active, s = s, strings = strings)
                                 Spacer(modifier = Modifier.height((8 * s).dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "${strings.BEST_CONN_NEXT_CHECK} ${formatClock(st?.nextCheckInSeconds ?: 0)}",
-                                        color = ScoutSecondary,
-                                        fontSize = (10.5 * s).sp,
-                                        maxLines = 1,
-                                    )
+                                    // The countdown lives in its own leaf: the once-a-second tick re-composes this text only.
+                                    NextCheckLeaf(fallbackSeconds = st?.nextCheckInSeconds ?: 0, s = s, strings = strings)
                                     if ((st?.switches ?: 0) > 0) {
                                         Spacer(modifier = Modifier.width((8 * s).dp))
-                                        MiniTag(icon = Icons.Default.SwapHoriz, text = strings.BEST_CONN_SWITCHED, color = ScoutAmber, s = s)
+                                        MiniTag(icon = Icons.Default.SwapHoriz, text = strings.BEST_CONN_SWITCHED, color = ScoutAmber, s = s, popKey = st?.switches ?: 0)
                                     }
                                 }
                                 val others = (st?.candidates ?: emptyList())
@@ -370,6 +374,8 @@ private fun CandidateRow(candidate: ScoutCandidate, s: Float, highlight: Boolean
             .fillMaxWidth()
             .clip(RoundedCornerShape((10 * s).dp))
             .background(if (highlight) color.copy(alpha = 0.12f) else Design.inset.copy(alpha = 0.55f))
+            // A fresh measurement of this row (a re-check that re-measured it) lights the row up once.
+            .flashOnChange(key = candidate.endpoint to candidate.score, color = color, strength = 0.28f)
             .padding(horizontal = (10 * s).dp, vertical = (7 * s).dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -428,6 +434,8 @@ private fun ActiveLinkRow(candidate: ScoutCandidate, s: Float, strings: AppStrin
             .fillMaxWidth()
             .clip(RoundedCornerShape((12 * s).dp))
             .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0.08f))))
+            // The seamless hand-off: the new link's panel lights up once as it takes over.
+            .flashOnChange(key = candidate.endpoint, color = ScoutGreen, strength = 0.32f)
             .gradientBorder(
                 colors = listOf(color.copy(alpha = 0.55f), Color.White.copy(alpha = 0.04f)),
                 cornerRadius = (12 * s).dp,
@@ -474,10 +482,12 @@ private fun ActiveLinkRow(candidate: ScoutCandidate, s: Float, strings: AppStrin
     }
 }
 
+/** Small pill tag; with [popKey] it pops once whenever that key changes (the switch counter going up). */
 @Composable
-private fun MiniTag(icon: ImageVector?, text: String, color: Color, s: Float) {
+private fun MiniTag(icon: ImageVector?, text: String, color: Color, s: Float, popKey: Any? = null) {
     Row(
         modifier = Modifier
+            .popOnChange(popKey)
             .clip(RoundedCornerShape(50))
             .background(color.copy(alpha = 0.16f))
             .padding(horizontal = (7 * s).dp, vertical = (3 * s).dp),
@@ -489,6 +499,44 @@ private fun MiniTag(icon: ImageVector?, text: String, color: Color, s: Float) {
         }
         Text(text = text, color = color, fontSize = (9.5 * s).sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+}
+
+/**
+ * The radar badge with the re-check countdown drawn as a ring around it: the ring fills as the interval
+ * elapses (green while the link is healthy, amber while it has faded) and starts over at each check.
+ * Reads the per-second countdown flow itself — the tick re-composes this badge only.
+ */
+@Composable
+private fun ScoutBadge(lit: Boolean, tracking: Boolean, weak: Boolean, intervalSec: Int, fallbackSeconds: Int, s: Float) {
+    val live = Bridge.scoutCountdown.collectAsState().value
+    val seconds = if (live > 0) live else fallbackSeconds
+    val fraction = if (tracking && intervalSec > 0) (1f - seconds.toFloat() / intervalSec.toFloat()).coerceIn(0f, 1f) else 0f
+    Box(modifier = Modifier.size((38 * s).dp), contentAlignment = Alignment.Center) {
+        IosIconBadge(
+            icon = Icons.Default.Radar,
+            backgroundColor = if (lit) Design.accent else Design.accentDeep,
+            scaleFactor = s,
+        )
+        CountdownRing(
+            fraction = fraction,
+            color = if (weak) ScoutAmber else ScoutGreen,
+            modifier = Modifier.matchParentSize(),
+            stroke = (1.8f * s).dp,
+        )
+    }
+}
+
+/** "Next check 2:41" — its own leaf so the once-a-second tick never re-composes the card around it. */
+@Composable
+private fun NextCheckLeaf(fallbackSeconds: Int, s: Float, strings: AppStrings) {
+    val live = Bridge.scoutCountdown.collectAsState().value
+    val seconds = if (live > 0) live else fallbackSeconds
+    Text(
+        text = "${strings.BEST_CONN_NEXT_CHECK} ${formatClock(seconds)}",
+        color = ScoutSecondary,
+        fontSize = (10.5 * s).sp,
+        maxLines = 1,
+    )
 }
 
 /** Compact segmented selector for in-card options (no outer padding, small type). */

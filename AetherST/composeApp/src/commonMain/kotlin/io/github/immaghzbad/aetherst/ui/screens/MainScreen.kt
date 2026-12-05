@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.shared.ui.screens
 
 import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -742,11 +743,13 @@ private fun CurvedNavBar(
                     },
                 contentAlignment = Alignment.Center
             ) {
-                val iconScale by animateFloatAsState(
-                    targetValue = 1f,
-                    animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow),
-                    label = "iconScale"
-                )
+                // The floating button pops once each time the selection lands on it (0.84 → 1 on a soft spring);
+                // the scale is read in the icon's layer, so the bar around it is never recomposed for it.
+                val iconPop = remember { Animatable(1f) }
+                LaunchedEffect(selectedTab) {
+                    iconPop.snapTo(0.84f)
+                    iconPop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                }
 
                 Box(
                     modifier = Modifier
@@ -771,7 +774,10 @@ private fun CurvedNavBar(
                             tint = Color.White,
                             modifier = Modifier
                                 .size((28 * scaleFactor).dp)
-                                .graphicsLayer(scaleX = iconScale, scaleY = iconScale)
+                                .graphicsLayer {
+                                    scaleX = iconPop.value
+                                    scaleY = iconPop.value
+                                }
                         )
                     }
                 }

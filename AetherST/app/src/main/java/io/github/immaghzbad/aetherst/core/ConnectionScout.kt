@@ -125,6 +125,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      */
     suspend fun searchBeforeConnect(config: AetherConfig, seeds: List<ScoutCandidate> = emptyList(), budgetMs: Long = PRE_BUDGET_MS): SearchResult {
         val started = System.currentTimeMillis()
+        Bridge.scoutCountdown.value = 0
         val deadline = started + budgetMs
         val bytes = downloadBytes()
         val base = host.sessionConfig()
@@ -312,6 +313,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         job = null
         releaseCore()
         Bridge.scoutState.value = ScoutState(phase = ScoutPhase.IDLE)
+        Bridge.scoutCountdown.value = 0
     }
 
     private suspend fun watch(config: AetherConfig, initial: SearchResult) {
@@ -326,6 +328,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         var best = initial.winner
         var active = initial.winner?.copy(isCurrent = true)
         var current = active
+        // The link as it measured when it was locked on — or last switched in. Every check compares the live link
+        // against it, so a link that faded is seen as faded even though it still answers.
+        var baseline = active
+        var weak = false
 
         fun state(phase: ScoutPhase, nextCheck: Int, switchingTo: ScoutCandidate? = null) = ScoutState(
             phase = phase,
@@ -339,45 +345,32 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             nextCheckInSeconds = nextCheck,
             switches = switches,
             lastDurationMs = initial.durationMs,
+            linkWeak = weak,
         )
 
         publish(state(ScoutPhase.KEEPING, intervalSec))
+        Bridge.scoutCountdown.value = intervalSec
 
-        // ---- background watch: every few minutes measure the live link again and search a fresh wave of edges
-        while (running && host.sessionLive()) {
-            var left = intervalSec
-            while (left > 0 && running && host.sessionLive() && !recheckNow) {
-                publish(state(ScoutPhase.KEEPING, left))
-                delay(1_000)
-                left -= 1
-            }
-            recheckNow = false
-            if (!running || !host.sessionLive()) break
-
-            val cfg = host.sessionConfig()
-            val now = measureCurrent(cfg, userPort, bytes, active).copy(isCurrent = true)
-            current = now
-            val activeNow = active?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true) ?: now
-            active = activeNow
-            // The candidates: the strongest edges measured earlier in this session, filled up with new ones,
-            // never the edge in use — one wave, all in parallel.
+        // One wave of probes: the session's strongest edges so far (never the one in use) filled up with fresh
+        // ones, at most [PARALLEL] cores at a time — the session core is carrying the user's traffic right now,
+        // and six cores racing next to it slowed the link it was meant to improve. Every candidate keeps its own
+        // port for the whole pass (a probe released a moment ago may still hold its listener for a few hundred
+        // ms, and a core started on a taken port dies on "Address already in use").
+        suspend fun probeWave(cfg: AetherConfig, excluded: Set<String>): List<Probe> {
             val known = results
-                .filter { it.ok && !it.isCurrent && it.endpoint != activeNow.endpoint }
+                .filter { it.ok && it.endpoint !in excluded }
                 .distinctBy { it.endpoint }
                 .sortedByDescending { it.score }
                 .take(RECHECK_TOP)
             val fresh = buildCandidates(cfg, emptyList())
-                .filter { c -> known.none { it.endpoint == c.endpoint } && c.endpoint != activeNow.endpoint }
+                .filter { c -> c.endpoint !in excluded && known.none { it.endpoint == c.endpoint } }
                 .take((RESEARCH_WIDTH - known.size).coerceAtLeast(0))
             // The session core's port (it may be an adopted probe's) is never handed to a probe.
             val sessionPort = host.activeCorePort()
             val pool = probePorts(userPort).filter { it != sessionPort }
             val candidates = (known + fresh).take(min(RESEARCH_WIDTH, pool.size))
-            // At most [PARALLEL] probe cores at a time, as before the connect: the session core is carrying the
-            // user's traffic right now, and six cores racing next to it slowed the link it was meant to improve.
-            // Every candidate keeps its own port for the whole pass (a probe released a moment ago may still hold
-            // its listener for a few hundred ms, and a core started on a taken port dies on "Address already in use").
-            val probes = if (candidates.isEmpty()) emptyList() else coroutineScope {
+            if (candidates.isEmpty()) return emptyList()
+            return coroutineScope {
                 val window = Semaphore(PARALLEL)
                 candidates.mapIndexed { i, c ->
                     async {
@@ -387,24 +380,80 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     }
                 }.awaitAll()
             }
-            val ranked = probes.filter { it.candidate.ok }.sortedByDescending { it.candidate.score }
+        }
+
+        // ---- background watch: every few minutes measure the live link again and search a fresh wave of edges
+        var nextWaitSec = intervalSec
+        while (running && host.sessionLive()) {
+            var left = nextWaitSec
+            while (left > 0 && running && host.sessionLive() && !recheckNow) {
+                // The countdown is its own flow: the once-a-second tick reaches one small leaf of the dashboard card.
+                Bridge.scoutCountdown.value = left
+                delay(1_000)
+                left -= 1
+            }
+            recheckNow = false
+            if (!running || !host.sessionLive()) break
+
+            val cfg = host.sessionConfig()
+            // 1. The link in use, measured through the user's own port before any probe starts, so the probes never
+            //    compete with the measurement they are compared against.
+            val now = measureCurrent(cfg, userPort, bytes, active).copy(isCurrent = true)
+            current = now
+            val activeNow = active?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true) ?: now
+            active = activeNow
+            // 2. Faded? Not answering, weak in absolute terms, or well below what it delivered when it was locked on.
+            val base = baseline
+            val faded = !now.ok ||
+                now.score < WEAK_LINK_SCORE ||
+                (base != null && base.ok && base.score >= WEAK_LINK_SCORE && now.score < base.score * FADE_SHARE)
+            weak = faded
+            LogRepository.i(
+                "[Scout] check: ${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms ${activeNow.kbps} kb/s " +
+                    "score=${(activeNow.score * 100).toInt()}%" + (base?.let { " (locked on ${(it.score * 100).toInt()}%)" } ?: "") +
+                    if (faded) " -> faded" else " -> healthy",
+            )
+            publish(state(ScoutPhase.KEEPING, intervalSec))
+
+            // 3. Search: one wave; a faded link that nothing beat gets a second, wider wave before it is kept.
+            val probed = HashSet<String>()
+            probed += activeNow.endpoint
+            var probes = probeWave(cfg, probed)
+            probed += probes.map { it.candidate.endpoint }
+            var ranked = probes.filter { it.candidate.ok }.sortedByDescending { it.candidate.score }
+            var winner = pickWinner(ranked.map { it.candidate }, activeNow, faded)
+            if (winner == null && faded) {
+                val second = probeWave(cfg, probed)
+                probed += second.map { it.candidate.endpoint }
+                probes = probes + second
+                ranked = probes.filter { it.candidate.ok }.sortedByDescending { it.candidate.score }
+                winner = pickWinner(ranked.map { it.candidate }, activeNow, faded)
+            }
             // Background probes never become the session unless they win: the rest is released now.
-            val win = pickWinner(ranked.map { it.candidate }, activeNow)
-            val liveProbe = ranked.firstOrNull()?.takeIf { win != null && it.candidate.endpoint == win!!.endpoint }
+            val liveProbe = winner?.let { w -> ranked.firstOrNull { it.candidate.endpoint == w.endpoint } }
             for (p in probes) {
                 if (p !== liveProbe) runCatching { p.runner.release() }
             }
-            val rechecked = probes.map { it.candidate }
-            results = mergeResults(results, rechecked)
-            if (win == null || liveProbe == null) {
-                LogRepository.i("[Scout] re-search: nothing stronger than the link in use (${activeNow.label} ${activeNow.endpoint}, score=${(activeNow.score * 100).toInt()}%) -> keeping it")
-                publish(state(ScoutPhase.KEEPING, intervalSec))
+            results = mergeResults(results, probes.map { it.candidate })
+
+            // A healthy link is looked at again at the interval; a faded one that nothing beat, at half of it.
+            nextWaitSec = if (winner == null && faded) (intervalSec / 2).coerceAtLeast(60) else intervalSec
+
+            if (winner == null || liveProbe == null) {
+                LogRepository.i(
+                    "[Scout] re-search: nothing stronger than the link in use (${activeNow.label} ${activeNow.endpoint}, " +
+                        "score=${(activeNow.score * 100).toInt()}%, ${probes.size} edges measured) -> keeping it; next check in ${nextWaitSec}s",
+                )
+                // The faded link is the new reference: a further drop — or a weak absolute score — is what flags the next
+                // check, so one bad stretch does not turn every later check into a double search.
+                baseline = activeNow
+                publish(state(ScoutPhase.KEEPING, nextWaitSec))
                 continue
             }
-            publish(state(ScoutPhase.SWITCHING, 0, switchingTo = win))
+            publish(state(ScoutPhase.SWITCHING, 0, switchingTo = winner))
             val live = LiveCore(liveProbe.runner, liveProbe.candidate, liveProbe.cfg, liveProbe.port, liveProbe.httpPort)
             val ok = try {
-                host.switchTo(win, live)
+                host.switchTo(winner, live)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -414,16 +463,22 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
             if (ok) {
                 switches += 1
-                active = win.copy(isCurrent = true)
+                active = winner.copy(isCurrent = true)
                 current = active
-                best = win
-                persistBest(win)
+                best = winner
+                // The new link's own probe measurement is what later checks compare it against.
+                baseline = active
+                weak = false
+                persistBest(winner)
                 rememberTop(context, results)
-                LogRepository.i("[Scout] re-search moved the tunnel to ${win.label} ${win.endpoint} (latency=${win.latencyMs}ms kbps=${win.kbps}, score=${(win.score * 100).toInt()}% vs ${(activeNow.score * 100).toInt()}%) without a gap")
+                LogRepository.i(
+                    "[Scout] re-search moved the tunnel to ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms " +
+                        "kbps=${winner.kbps}, score=${(winner.score * 100).toInt()}% vs ${(activeNow.score * 100).toInt()}%) without a gap",
+                )
             } else {
-                LogRepository.w("[Scout] re-search switch to ${win.endpoint} did not happen -> keeping the current link")
+                LogRepository.w("[Scout] re-search switch to ${winner.endpoint} did not happen -> keeping the current link")
             }
-            publish(state(ScoutPhase.KEEPING, intervalSec))
+            publish(state(ScoutPhase.KEEPING, nextWaitSec))
         }
     }
 
@@ -655,17 +710,22 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     /**
      * A candidate wins only when it is clearly stronger than the link in use, on the number the user feels:
-     * its throughput has to beat the live link's by [SWITCH_MARGIN] (not just its score, where a lower latency
-     * can make up for a slower link), and the live link's own figure must be a real measurement. A switch on
-     * noise costs the user a hiccup and gains nothing, so a tie keeps the link in use.
+     * its score by [SWITCH_MARGIN] and its throughput by [SWITCH_KBPS_MARGIN] (not just its score, where a lower
+     * latency can make up for a slower link). A switch on noise costs the user a hiccup and gains nothing, so a
+     * tie keeps the link in use. A link that has [faded] (see the watch loop) yields to any candidate that is
+     * merely stronger ([SWITCH_MARGIN_FADED] / [SWITCH_KBPS_MARGIN_FADED]): sitting on a bad link to avoid a
+     * hiccup is the worse trade.
      */
-    private fun pickWinner(ranked: List<ScoutCandidate>, current: ScoutCandidate?): ScoutCandidate? {
+    private fun pickWinner(ranked: List<ScoutCandidate>, current: ScoutCandidate?, faded: Boolean = false): ScoutCandidate? {
         val best = ranked.firstOrNull() ?: return null
         val currentOk = current != null && current.ok
         if (!currentOk) return best
         val cur = current!!
-        if (best.score <= cur.score * SWITCH_MARGIN + 0.03f) return null
-        if (cur.kbps > 0 && best.kbps > 0 && best.kbps < cur.kbps * SWITCH_KBPS_MARGIN) return null
+        val scoreMargin = if (faded) SWITCH_MARGIN_FADED else SWITCH_MARGIN
+        val floor = if (faded) 0f else 0.03f
+        val kbpsMargin = if (faded) SWITCH_KBPS_MARGIN_FADED else SWITCH_KBPS_MARGIN
+        if (best.score <= cur.score * scoreMargin + floor) return null
+        if (cur.kbps > 0 && best.kbps > 0 && best.kbps < cur.kbps * kbpsMargin) return null
         return best
     }
 
@@ -769,6 +829,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val SWITCH_MARGIN = 1.2f
         /** ... and its throughput by this factor: the number on the dashboard has to go up, not just the score. */
         const val SWITCH_KBPS_MARGIN = 1.25f
+        /** A link at or below this score is weak in absolute terms (about 1.3 Mbit/s at 300 ms, 2 Mbit/s at 600 ms):
+         *  the watch searches wider for a replacement and looks again sooner. */
+        const val WEAK_LINK_SCORE: Float = 0.35f
+        /** The live link has faded when its score fell below this share of what it measured when it was locked on. */
+        const val FADE_SHARE: Float = 0.6f
+        /** Margins a candidate has to beat a *faded* link by: any stronger link takes over. */
+        const val SWITCH_MARGIN_FADED = 1.05f
+        const val SWITCH_KBPS_MARGIN_FADED = 1.0f
 
         /** Ports the WARP edges answer WireGuard on (the core's own scan list, most-open first). */
         private val WG_PORTS = listOf(2408, 1701, 4500, 880, 908, 854, 500, 955)

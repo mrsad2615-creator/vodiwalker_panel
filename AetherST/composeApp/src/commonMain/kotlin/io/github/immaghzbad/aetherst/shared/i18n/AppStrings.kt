@@ -142,6 +142,8 @@ interface AppStrings {
     val BEST_CONN_KEEPING: String
     val BEST_CONN_NONE: String
     val BEST_CONN_SWITCHED: String
+    /** Amber tag while the live link has faded and the scout is looking for a stronger one. */
+    val BEST_CONN_WEAK: String
     val BEST_CONN_LATENCY: String
     val BEST_CONN_SPEED: String
     val BEST_CONN_DATA_NOTE: String

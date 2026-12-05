@@ -25,6 +25,9 @@ object Bridge : BridgeContract {
     override val isWaitingForCode = MutableStateFlow<Boolean?>(null)
     /** Live state of the "best & strongest connection" scout (Android engine writes, the UI reads). */
     val scoutState = MutableStateFlow<ScoutState?>(null)
+    /** Seconds until the scout's next background check — updated once a second on its own, so the countdown tick
+     *  re-composes one small leaf of the scout card and not the card (or anything above it). */
+    val scoutCountdown = MutableStateFlow(0)
     /** Wall-clock length of the last successful connect, shown as a "connected in" badge. */
     val connectDurationMs = MutableStateFlow<Long?>(null)
     /** True when the last connect adopted a pre-warmed core. */

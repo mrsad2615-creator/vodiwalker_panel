@@ -76,4 +76,7 @@ data class ScoutState(
     val switches: Int = 0,
     /** Wall-clock length of the last deep search. */
     val lastDurationMs: Long = 0L,
+    /** The last background check found the live link faded (not answering, weak, or well below what it delivered when it was
+     *  locked on): the scout searches wider and with a lower bar until a stronger link takes over. */
+    val linkWeak: Boolean = false,
 )

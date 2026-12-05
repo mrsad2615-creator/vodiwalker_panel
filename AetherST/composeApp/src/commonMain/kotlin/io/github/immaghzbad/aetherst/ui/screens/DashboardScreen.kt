@@ -7,6 +7,10 @@ import io.github.immaghzbad.aetherst.shared.ui.components.*
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -429,6 +433,7 @@ fun DashboardScreen(
                 val tunUp = Bridge.tunActive.collectAsState().value
                 if (!isDesktop) {
                     // Turbo connect: the mode of the very next connect, so it sits right above the button.
+                    StaggeredAppear(index = 2, modifier = Modifier.fillMaxWidth()) {
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         TurboPill(
                             active = config.turboConnect,
@@ -438,6 +443,7 @@ fun DashboardScreen(
                             onClick = { onUpdateConfig(config.withConnectStrategy(if (config.turboConnect) null else io.github.immaghzbad.aetherst.shared.model.ConnectStrategy.TURBO)) },
                             scaleFactor = scaleFactor,
                         )
+                    }
                     }
                 }
                 Box(
@@ -503,15 +509,18 @@ fun DashboardScreen(
 
                 if (!isVeryCompactHeight) {
                     if (!isDesktop) {
+                        StaggeredAppear(index = 3, modifier = Modifier.fillMaxWidth()) {
                         if (config.chainProvider == ChainProvider.TOR) {
                         val torAllowed = config.protocol != AetherProtocol.ZERO_TRUST
                         val torOn = config.torEnabled && torAllowed
+                        val torCorner by animateDpAsState(targetValue = if (torOn) Design.radiusLg else 50.dp, animationSpec = tween(320, easing = FastOutSlowInEasing), label = "torCorner")
                         GlassCard(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = if (torOn) Design.radiusLg else 50.dp,
+                            cornerRadius = torCorner,
                             containerColor = Design.glassFillStrong,
                         ) {
-                            Column {
+                        // The capsule grows into a rounded card and back as the options row unfolds.
+                        Column(modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -534,7 +543,12 @@ fun DashboardScreen(
                                     colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = IosActiveGreen, checkedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White, uncheckedTrackColor = AppPalette.inactiveTrack, uncheckedBorderColor = Color.Transparent, disabledCheckedTrackColor = IosActiveGreen.copy(alpha = 0.4f), disabledCheckedThumbColor = Color.White.copy(alpha = 0.9f), disabledCheckedBorderColor = Color.Transparent,                                     disabledUncheckedTrackColor = AppPalette.inactiveTrack.copy(alpha = 0.6f), disabledUncheckedThumbColor = Color.White.copy(alpha = 0.7f), disabledUncheckedBorderColor = Color.Transparent)
                                 )
                             }
-                                if (torOn) {
+                                AnimatedVisibility(
+                                    visible = torOn,
+                                    enter = expandVertically(tween(320, easing = FastOutSlowInEasing)) + fadeIn(tween(320)),
+                                    exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
+                                ) {
+                                    Column {
                                     HorizontalDivider(color = Color.White.copy(alpha = 0.1f), thickness = 0.5.dp, modifier = Modifier.padding(start = 50.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth().clickable { showTorSheet = true }.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -550,18 +564,20 @@ fun DashboardScreen(
                                         }
                                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = IosSecondaryLabel, modifier = Modifier.size(16.dp))
                                     }
+                                    }
                                 }
                             }
                         }
                         } else {
                         val psiphonAllowed = config.protocol != AetherProtocol.ZERO_TRUST
                         val psiphonOn = config.psiphonEnabled && psiphonAllowed
+                        val psiphonCorner by animateDpAsState(targetValue = if (psiphonOn) Design.radiusLg else 50.dp, animationSpec = tween(320, easing = FastOutSlowInEasing), label = "psiphonCorner")
                         GlassCard(
                             modifier = Modifier.fillMaxWidth(),
-                            cornerRadius = if (psiphonOn) Design.radiusLg else 50.dp,
+                            cornerRadius = psiphonCorner,
                             containerColor = Design.glassFillStrong,
                         ) {
-                            Column {
+                        Column(modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -584,7 +600,12 @@ fun DashboardScreen(
                                     colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = IosActiveGreen, checkedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White, uncheckedTrackColor = AppPalette.inactiveTrack, uncheckedBorderColor = Color.Transparent, disabledCheckedTrackColor = IosActiveGreen.copy(alpha = 0.4f), disabledCheckedThumbColor = Color.White.copy(alpha = 0.9f), disabledCheckedBorderColor = Color.Transparent,                                     disabledUncheckedTrackColor = AppPalette.inactiveTrack.copy(alpha = 0.6f), disabledUncheckedThumbColor = Color.White.copy(alpha = 0.7f), disabledUncheckedBorderColor = Color.Transparent)
                                 )
                             }
-                                if (psiphonOn) {
+                                AnimatedVisibility(
+                                    visible = psiphonOn,
+                                    enter = expandVertically(tween(320, easing = FastOutSlowInEasing)) + fadeIn(tween(320)),
+                                    exit = shrinkVertically(tween(220)) + fadeOut(tween(160)),
+                                ) {
+                                    Column {
                                     HorizontalDivider(color = Color.White.copy(alpha = 0.1f), thickness = 0.5.dp, modifier = Modifier.padding(start = 50.dp))
                                     Row(
                                         modifier = Modifier.fillMaxWidth().clickable { showPsiphonSheet = true }.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -600,8 +621,10 @@ fun DashboardScreen(
                                         }
                                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = IosSecondaryLabel, modifier = Modifier.size(16.dp))
                                     }
+                                    }
                                 }
                             }
+                        }
                         }
                         }
                     }
@@ -637,6 +660,7 @@ fun DashboardScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                     }
+                    StaggeredAppear(index = 4, modifier = Modifier.fillMaxWidth()) {
                     IosProtocolSegmentedControl(
                         selectedProtocol = config.protocol,
                         onProtocolSelected = onUpdateProtocol,
@@ -644,6 +668,7 @@ fun DashboardScreen(
                         allowedProtocols = if (config.isPsiphonActive() || config.isTorActive()) setOf(AetherProtocol.MASQUE, AetherProtocol.WG, AetherProtocol.GOOL) else null,
                         scaleFactor = scaleFactor
                     )
+                    }
                 }
             }
         }
@@ -1169,6 +1194,9 @@ fun IosStatusHeroCard(
     // Best-connection mode: the connect spends its first minute searching, say so instead of "finding servers".
     val scoutSnapshot = Bridge.scoutState.collectAsState()
     val scoutPhase by remember { derivedStateOf { scoutSnapshot.value?.phase } }
+    // Key of the protocol chip's one-shot pop: the active link's edge. Derived, so a probe result that only
+    // moves the search's progress never re-composes this card — only a new link does.
+    val activeLinkKey by remember(config.protocol) { derivedStateOf { scoutSnapshot.value?.activeLink?.endpoint ?: config.protocol.name } }
     val scoutSearching = connectionStatus == ConnectionStatus.STARTING && scoutPhase == ScoutPhase.SEARCHING
     /** Two-layer connect progress: 1 = Psiphon road coming up, 2 = Cloudflare tunnel through it. */
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
@@ -1221,10 +1249,8 @@ fun IosStatusHeroCard(
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(Design.radiusLg))
                 .background(statusColor.copy(alpha = 0.07f))
-                .auroraSweep(active = connectionStatus == ConnectionStatus.RUNNING, color = statusColor)
-                .padding((14 * scaleFactor).dp)
         ) {
-            Column {
+            Column(modifier = Modifier.padding((14 * scaleFactor).dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -1235,9 +1261,6 @@ fun IosStatusHeroCard(
                         // one-shot burst of rings and sparks the moment the tunnel comes up.
                         Box(modifier = Modifier.size((18 * scaleFactor).dp), contentAlignment = Alignment.Center) {
                             TurboBurst(color = statusColor, trigger = connectionStatus == ConnectionStatus.RUNNING, modifier = Modifier.fillMaxSize())
-                            if (connectionStatus == ConnectionStatus.RUNNING) {
-                                BreathingHalo(color = statusColor, modifier = Modifier.fillMaxSize(), active = true, periodMillis = 2600)
-                            }
                             PulsingDot(
                                 color = statusColor,
                                 size = (7 * scaleFactor).dp,
@@ -1269,11 +1292,11 @@ fun IosStatusHeroCard(
                     }
 
                     Surface(
+                        modifier = Modifier.popOnChange(activeLinkKey),
                         shape = RoundedCornerShape(Design.radiusSm),
                         color = Design.inset
                     ) {
-                        val scoutState by Bridge.scoutState.collectAsState()
-                        val activeLink = scoutState?.activeLink
+                        val activeLink = scoutSnapshot.value?.activeLink
                         val protocolText = when {
                             activeLink != null -> activeLink.label
                             config.protocol == AetherProtocol.MASQUE -> if (config.h2Mode) "MASQUE (H2)" else "MASQUE (H3)"
@@ -1346,7 +1369,16 @@ fun IosStatusHeroCard(
                     }
                 }
 
-                Spacer(modifier = Modifier.height((10 * scaleFactor).dp))
+                // "Data is moving": a soft light travels along a hairline under the status row while the tunnel
+                // is up or coming up; a flat hairline while idle. Its own layer, nothing recomposes for it.
+                Spacer(modifier = Modifier.height((8 * scaleFactor).dp))
+                FlowLine(
+                    active = connectionStatus != ConnectionStatus.STOPPED && connectionStatus != ConnectionStatus.ERROR && connectionStatus != ConnectionStatus.FAILED,
+                    color = statusColor,
+                    modifier = Modifier.fillMaxWidth().height((2 * scaleFactor).dp),
+                )
+
+                Spacer(modifier = Modifier.height((8 * scaleFactor).dp))
 
                 Row(
                     verticalAlignment = Alignment.Bottom,
@@ -1364,19 +1396,21 @@ fun IosStatusHeroCard(
                                 .shimmerLoading(active = pingState.isPinging)
                                 .padding(2.dp)
                         ) {
-                            if (pingState.isPinging) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size((11 * scaleFactor).dp),
-                                    color = IosActiveBlue,
-                                    strokeWidth = 1.5.dp
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Speed,
-                                    contentDescription = "Ping",
-                                    tint = if (pingState.error != null) IosErrorRed else IosActiveBlue,
-                                    modifier = Modifier.size((15 * scaleFactor).dp)
-                                )
+                            Box(modifier = Modifier.spinOnce(pingState.ms)) {
+                                if (pingState.isPinging) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size((11 * scaleFactor).dp),
+                                        color = IosActiveBlue,
+                                        strokeWidth = 1.5.dp
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Speed,
+                                        contentDescription = "Ping",
+                                        tint = if (pingState.error != null) IosErrorRed else IosActiveBlue,
+                                        modifier = Modifier.size((15 * scaleFactor).dp)
+                                    )
+                                }
                             }
                             Spacer(modifier = Modifier.width(2.dp))
                             Text(
@@ -1483,19 +1517,22 @@ fun IosStatusHeroCard(
                             }
                         }
 
-                        if (ipInfo.isLoading) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size((12 * scaleFactor).dp),
-                                color = IosActiveBlue,
-                                strokeWidth = 1.5.dp
-                            )
-                        } else {
-                            Icon(
-                                imageVector = Icons.Default.Refresh,
-                                contentDescription = "Refresh",
-                                tint = IosSecondaryLabel,
-                                modifier = Modifier.size((12 * scaleFactor).dp)
-                            )
+                        // The refresh mark turns once each time a lookup lands (the key is the answer itself).
+                        Box(modifier = Modifier.spinOnce(trigger = "${ipInfo.ip}|${ipInfo.countryCode}")) {
+                            if (ipInfo.isLoading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size((12 * scaleFactor).dp),
+                                    color = IosActiveBlue,
+                                    strokeWidth = 1.5.dp
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.Refresh,
+                                    contentDescription = "Refresh",
+                                    tint = IosSecondaryLabel,
+                                    modifier = Modifier.size((12 * scaleFactor).dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -1569,6 +1606,8 @@ fun IosStatusHeroCard(
                     }
                 }
             }
+            // Light passing over the glass every 7 s while the tunnel is up (over the content, under the clip).
+            AuroraBand(active = connectionStatus == ConnectionStatus.RUNNING, color = statusColor, modifier = Modifier.matchParentSize())
         }
     }
 }
@@ -1978,13 +2017,14 @@ fun WindowsSwipeSwitch(
             }
         }
     }
-    val hintShift = hintNudge.value
     val sf = scaleFactor.coerceIn(0.7f, 1.1f)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
     BoxWithConstraints(
         modifier = modifier
             .widthIn(min = (280 * sf).dp, max = (360 * sf).dp)
             .height((64 * sf).dp.coerceIn(52.dp, 72.dp))
+            // While the tunnel is up the switch breathes a soft halo (its own layer; nothing recomposes for it).
+            .breathingGlow(color = trackColor, radius = (72 * sf).dp, active = isConnected)
             .shadow(
                 elevation = if (isConnected) 28.dp else 14.dp,
                 shape = RoundedCornerShape(36.dp),
@@ -2079,14 +2119,15 @@ fun WindowsSwipeSwitch(
             }
         }
 
-        val hintOffset = if (!isDragging && !isWorking) {
-            if (!isConnected) hintShift else -hintShift
-        } else 0f
+        // The idle nudge is read in the layout lambda, so its 1.4 s of motion never recomposes the switch.
         Box(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .padding(horizontal = horizontalPadding)
-                .offset { androidx.compose.ui.unit.IntOffset((offsetX.value + hintOffset).toInt(), 0) }
+                .offset {
+                    val hint = if (!isDragging && !isWorking) { if (!isConnected) hintNudge.value else -hintNudge.value } else 0f
+                    androidx.compose.ui.unit.IntOffset((offsetX.value + hint).toInt(), 0)
+                }
                 .size(thumbSize)
                 .shadow(8.dp, CircleShape, clip = false, spotColor = Color.Black.copy(alpha = 0.5f))
                 .clip(CircleShape)
@@ -2172,14 +2213,17 @@ fun WindowsSwipeSwitch(
                 }
             }
         if (!isWorking && !isConnected) {
-            val connectFraction = if (maxDrag > 0f) (offsetX.value / maxDrag).coerceIn(0f, 1f) else 0f
-            val rightAlpha = if (isDragging) (1f - connectFraction).coerceIn(0f, 1f) else 1f
-            val rightShift = if (isDragging) connectFraction * 40f else hintShift * 0.6f
             Row(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .padding(end = 24.dp)
-                    .graphicsLayer { translationX = rightShift; alpha = rightAlpha },
+                    // The drag fraction and the nudge are read in the layer: a drag moves this arrow and the
+                    // thumb's layer only — the switch itself is not recomposed per pointer move.
+                    .graphicsLayer {
+                        val connectFraction = if (maxDrag > 0f) (offsetX.value / maxDrag).coerceIn(0f, 1f) else 0f
+                        alpha = if (isDragging) (1f - connectFraction).coerceIn(0f, 1f) else 1f
+                        translationX = if (isDragging) connectFraction * 40f else hintNudge.value * (if (isConnected) -1f else 1f) * 0.6f
+                    },
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(3) { idx ->
@@ -2640,7 +2684,7 @@ private fun ActiveLayersStrip(config: AetherConfig, scaleFactor: Float) {
             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            tags.forEach { LayerTag(it, scaleFactor) }
+            tags.forEachIndexed { i, tag -> StaggeredAppear(index = i, stepMillis = 40, distance = 8.dp) { LayerTag(tag, scaleFactor) } }
         }
     }
 }

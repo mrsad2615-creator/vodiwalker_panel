@@ -356,3 +356,215 @@ fun Modifier.auroraSweep(active: Boolean, color: Color): Modifier = composed {
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// v1.14 — one-shot accents (spin, pop, flash), contained overlays (aurora band,
+// flow line, countdown ring) and a breathing glow. Every animated value here is
+// read inside a graphics layer or a draw lambda, so a frame never recomposes
+// the host and never redraws anything outside the element's own layer.
+// ---------------------------------------------------------------------------
+
+/**
+ * One-shot 360° spin whenever [trigger] changes — a refresh that just landed. The rotation is read
+ * in the layer only; nothing recomposes while it turns. Never spins on first composition.
+ */
+fun Modifier.spinOnce(trigger: Any?, durationMillis: Int = 720): Modifier = composed {
+    val rotation = remember { Animatable(360f) }
+    var lastTrigger by remember { mutableStateOf(trigger) }
+    LaunchedEffect(trigger) {
+        if (trigger != lastTrigger) {
+            lastTrigger = trigger
+            rotation.snapTo(0f)
+            rotation.animateTo(360f, tween(durationMillis, easing = FastOutSlowInEasing))
+        }
+    }
+    graphicsLayer { rotationZ = rotation.value }
+}
+
+/**
+ * One-shot scale pop (0.9 → 1 on a soft spring) whenever [key] changes: a chip whose value just
+ * updated reads as an event, not a text swap. Scale read in the layer; the host never recomposes.
+ */
+fun Modifier.popOnChange(key: Any?): Modifier = composed {
+    val scale = remember { Animatable(1f) }
+    var lastKey by remember { mutableStateOf(key) }
+    LaunchedEffect(key) {
+        if (key != lastKey) {
+            lastKey = key
+            scale.snapTo(0.9f)
+            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+        }
+    }
+    graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+    }
+}
+
+/**
+ * One-shot soft flash of [color] over the composable when [key] changes (a measurement that landed,
+ * a link that was just switched in). Drawn in its own layer beneath the content's input handling —
+ * it never intercepts a tap — and fades out over ~650 ms.
+ */
+fun Modifier.flashOnChange(key: Any?, color: Color, strength: Float = 0.35f): Modifier = composed {
+    val alpha = remember { Animatable(0f) }
+    var lastKey by remember { mutableStateOf(key) }
+    LaunchedEffect(key) {
+        if (key != lastKey) {
+            lastKey = key
+            alpha.snapTo(strength)
+            alpha.animateTo(0f, tween(650, easing = FastOutSlowInEasing))
+        }
+    }
+    Modifier
+        .graphicsLayer { }
+        .drawBehind {
+            val a = alpha.value
+            if (a > 0.001f) drawRect(color = color.copy(alpha = a))
+        }
+}
+
+/**
+ * Soft glow behind a live control that breathes slowly (alpha [minAlpha] ↔ [maxAlpha]) while
+ * [active]; gone entirely while not. The pulse is read while drawing, inside its own layer, so the
+ * control it lights is neither recomposed nor redrawn for it.
+ */
+fun Modifier.breathingGlow(
+    color: Color,
+    radius: Dp,
+    active: Boolean,
+    periodMillis: Int = 3200,
+    minAlpha: Float = 0.3f,
+    maxAlpha: Float = 0.7f,
+): Modifier = composed {
+    if (!active) return@composed Modifier
+    val pulse = rememberInfiniteTransition(label = "breathingGlow").animateFloat(
+        initialValue = minAlpha,
+        targetValue = maxAlpha,
+        animationSpec = infiniteRepeatable(tween(periodMillis, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "breathingGlowA",
+    )
+    Modifier.graphicsLayer { }.softGlow(color = color, radius = radius, alpha = { pulse.value })
+}
+
+/**
+ * A soft band of light that crosses a card every [periodMillis] while the tunnel is up: it travels
+ * for ~45 % of the period and rests for the rest. Drawn OVER the card's content as a sheen of light
+ * passing over glass, in its own layer — the card is neither recomposed nor redrawn for it, and
+ * the band takes no input. Place it last inside a clipped Box with `Modifier.matchParentSize()`.
+ */
+@Composable
+fun AuroraBand(active: Boolean, color: Color, modifier: Modifier = Modifier, periodMillis: Int = 7000) {
+    val p = if (active) {
+        rememberInfiniteTransition(label = "auroraBand").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(periodMillis, easing = LinearEasing), RepeatMode.Restart),
+            label = "auroraBandP",
+        )
+    } else {
+        remember { mutableStateOf(1f) }
+    }
+    Box(
+        modifier = modifier.graphicsLayer { }.drawWithCache {
+            val w = size.width
+            val band = (w * 0.32f).coerceAtLeast(1f)
+            // One gradient for the whole life of the band (per size); a frame only translates it.
+            val brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, color.copy(alpha = 0.09f), Color.Transparent),
+                startX = 0f,
+                endX = band,
+            )
+            onDrawBehind {
+                val q = (p.value / 0.45f).coerceAtMost(1f)
+                if (q >= 1f) return@onDrawBehind
+                val x = -band + (w + 2 * band) * q
+                translate(left = x) {
+                    drawRect(brush = brush, size = Size(band, size.height))
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Hairline with a soft light travelling along it while [active] — "data is moving" under the status
+ * row. Own layer; the gradient is built once per size and only the light's position changes per frame.
+ */
+@Composable
+fun FlowLine(active: Boolean, color: Color, modifier: Modifier = Modifier, periodMillis: Int = 2600) {
+    val p = if (active) {
+        rememberInfiniteTransition(label = "flowLine").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(periodMillis, easing = LinearEasing), RepeatMode.Restart),
+            label = "flowLineP",
+        )
+    } else {
+        remember { mutableStateOf(0f) }
+    }
+    Box(
+        modifier = modifier.graphicsLayer { }.drawWithCache {
+            val w = size.width
+            val h = size.height
+            val band = (w * 0.3f).coerceAtLeast(1f)
+            val brush = Brush.horizontalGradient(
+                colors = listOf(Color.Transparent, color.copy(alpha = 0.85f), Color.Transparent),
+                startX = 0f,
+                endX = band,
+            )
+            val track = Color.White.copy(alpha = 0.07f)
+            onDrawBehind {
+                val mid = h / 2f
+                drawLine(track, Offset(0f, mid), Offset(w, mid), strokeWidth = 1.dp.toPx())
+                if (!active) return@onDrawBehind
+                val x = -band + (w + band) * p.value
+                translate(left = x) {
+                    drawRect(brush = brush, topLeft = Offset(0f, mid - 0.75.dp.toPx()), size = Size(band, 1.5.dp.toPx()))
+                }
+            }
+        },
+    )
+}
+
+/**
+ * Thin ring that fills as [fraction] grows (0..1): the share of the re-check interval that has
+ * elapsed, drawn around the scout badge. The eased value is read while drawing, inside the ring's
+ * own layer — a per-second tick redraws a 40 dp ring and nothing else.
+ */
+@Composable
+fun CountdownRing(fraction: Float, color: Color, modifier: Modifier = Modifier, stroke: Dp = 2.dp) {
+    val f by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = tween(600, easing = FastOutSlowInEasing),
+        label = "countdownRing",
+    )
+    Box(
+        modifier = modifier.graphicsLayer { }.drawBehind {
+            val r = size.minDimension / 2f - stroke.toPx()
+            if (r <= 0f) return@drawBehind
+            val topLeft = Offset(center.x - r, center.y - r)
+            val arc = Size(r * 2f, r * 2f)
+            drawArc(
+                color = Color.White.copy(alpha = 0.10f),
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arc,
+                style = Stroke(width = stroke.toPx()),
+            )
+            if (f > 0.005f) {
+                drawArc(
+                    color = color,
+                    startAngle = -90f,
+                    sweepAngle = 360f * f,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arc,
+                    style = Stroke(width = stroke.toPx(), cap = StrokeCap.Round),
+                )
+            }
+        },
+    )
+}

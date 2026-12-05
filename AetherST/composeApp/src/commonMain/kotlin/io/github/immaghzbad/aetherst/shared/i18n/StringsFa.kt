@@ -133,6 +133,7 @@ object StringsFa : AppStrings {
     override val BEST_CONN_KEEPING = "مراقب مسیر هستیم — هر چند دقیقه یک جست‌وجوی تازه"
     override val BEST_CONN_NONE = "دوباره جست‌وجو شد: سروری سریع‌تر از این پیدا نشد"
     override val BEST_CONN_SWITCHED = "تعویض بدون قطعی"
+    override val BEST_CONN_WEAK = "افت سرعت روی این مسیر — دنبال مسیر قوی‌تر می‌گردیم"
     override val BEST_CONN_LATENCY = "تأخیر"
     override val BEST_CONN_SPEED = "سرعت"
     override val BEST_CONN_DATA_NOTE = "حالت سبک: تا ۱۲ سرور در هر جست‌وجو، حدود ۵ مگابایت روی اینترنت موبایل، و هر جست‌وجوی ۳ دقیقه‌ای حدود ۲ مگابایت. با روشن بودن این حالت، اتصال لحظه‌ای کنار می‌رود"

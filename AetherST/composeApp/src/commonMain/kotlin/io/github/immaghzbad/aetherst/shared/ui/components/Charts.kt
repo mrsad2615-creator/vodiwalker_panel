@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.Alignment
@@ -160,94 +161,91 @@ fun SpeedHistoryChart(
     } else {
         remember { mutableStateOf(0.8f) }
     }
-    Canvas(
+    // The clip is the layer: everything below invalidates inside it. The curves, their fill and the grid
+    // are built in the cache block — re-built once per sample (the tick read) and for the ~700 ms the
+    // vertical scale eases after a new peak — while the breathing head is read in the draw block only,
+    // so its 60 fps cost is three circles, never a path or a gradient.
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(10.dp)),
-    ) {
-            val w = size.width
-            val h = size.height
-            if (w <= 0f || h <= 0f) return@Canvas
-            val down = history.downSeries()
-            val up = history.upSeries()
-            val n = down.size
-            if (n == 0) {
-                drawBaseline(w, h)
-                return@Canvas
-            }
-            val maxV = (scaleMax.toDouble()).coerceAtLeast(1.0)
-            // Inset by the head's halo so the newest point (and its glow) is never cut by the edge.
-            val padX = 6.dp.toPx()
-            val innerW = (w - padX * 2f).coerceAtLeast(1f)
-            // The line is right-anchored: the window fills from the right as the session ages, so the
-            // chart "grows" into place over its first minute rather than sliding in from the left.
-            val stepX = innerW / (history.capacity - 1).coerceAtLeast(1).toFloat()
-            val startX = padX + innerW - stepX * (n - 1)
-            val y = { v: Double -> (h - (v / maxV).coerceIn(0.0, 1.0) * h * 0.92f).toFloat() }
-            // Faint horizontal grid: three hairlines.
-            val grid = Color.White.copy(alpha = 0.06f)
-            for (i in 1..3) {
-                val gy = h * i / 4f
-                drawLine(grid, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
-            }
-            // Lead-in: while the window is still filling, a faint flat run from the left edge to the
-            // first sample keeps the chart reading as one curve instead of a floating fragment.
-            if (startX - padX > 1f) {
-                val ly = y(down[0])
-                drawLine(downColor.copy(alpha = 0.22f), Offset(padX, ly), Offset(startX, ly), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
-            }
-            // Upload — the quiet curve behind the download.
-            val upPath = Path().apply {
-                for (i in 0 until n) {
-                    val x = startX + stepX * i
-                    val yy = y(up[i])
-                    if (i == 0) moveTo(x, yy) else lineTo(x, yy)
+            .clip(RoundedCornerShape(10.dp))
+            .drawWithCache {
+                val w = size.width
+                val h = size.height
+                tick() // the read that re-composes this composable once a second (and re-builds this cache)
+                val down = history.downSeries()
+                val up = history.upSeries()
+                val n = down.size
+                val maxV = scaleMax.toDouble().coerceAtLeast(1.0)
+                // Inset by the head's halo so the newest point (and its glow) is never cut by the edge.
+                val padX = 6.dp.toPx()
+                val innerW = (w - padX * 2f).coerceAtLeast(1f)
+                // The line is right-anchored: the window fills from the right as the session ages, so the
+                // chart "grows" into place over its first minute rather than sliding in from the left.
+                val stepX = innerW / (history.capacity - 1).coerceAtLeast(1).toFloat()
+                val startX = padX + innerW - stepX * (n - 1).coerceAtLeast(0)
+                val y = { v: Double -> (h - (v / maxV).coerceIn(0.0, 1.0) * h * 0.92f).toFloat() }
+                val grid = Color.White.copy(alpha = 0.06f)
+                val gridYs = FloatArray(3) { i -> h * (i + 1) / 4f }
+                val upPath = Path()
+                val downPath = Path()
+                val fill = Path()
+                var headX = 0f
+                var headY = h * 0.92f
+                var leadIn = false
+                var leadY = 0f
+                if (n > 0) {
+                    for (i in 0 until n) {
+                        val x = startX + stepX * i
+                        val yy = y(up[i])
+                        if (i == 0) upPath.moveTo(x, yy) else upPath.lineTo(x, yy)
+                    }
+                    for (i in 0 until n) {
+                        val x = startX + stepX * i
+                        val yy = y(down[i])
+                        if (i == 0) downPath.moveTo(x, yy) else downPath.lineTo(x, yy)
+                    }
+                    fill.addPath(downPath)
+                    fill.lineTo(startX + stepX * (n - 1), h)
+                    fill.lineTo(startX, h)
+                    fill.close()
+                    headX = startX + stepX * (n - 1)
+                    headY = y(down[n - 1])
+                    // Lead-in: while the window is still filling, a faint flat run from the left edge to the
+                    // first sample keeps the chart reading as one curve instead of a floating fragment.
+                    leadIn = startX - padX > 1f
+                    leadY = y(down[0])
                 }
-            }
-            drawPath(upPath, color = upColor.copy(alpha = 0.55f), style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            // Download — the lit curve with its gradient fill.
-            val downPath = Path().apply {
-                for (i in 0 until n) {
-                    val x = startX + stepX * i
-                    val yy = y(down[i])
-                    if (i == 0) moveTo(x, yy) else lineTo(x, yy)
-                }
-            }
-            val fill = Path().apply {
-                addPath(downPath)
-                lineTo(startX + stepX * (n - 1), h)
-                lineTo(startX, h)
-                close()
-            }
-            drawPath(
-                fill,
-                brush = Brush.verticalGradient(
+                val fillBrush = Brush.verticalGradient(
                     colors = listOf(downColor.copy(alpha = 0.32f), downColor.copy(alpha = 0.02f), Color.Transparent),
                     startY = 0f,
                     endY = h,
-                ),
-            )
-            drawPath(downPath, color = downColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-            // The head: a bright dot at the newest sample with a breathing halo.
-            val hx = startX + stepX * (n - 1)
-            val hy = y(down[n - 1])
-            val headR = 3.dp.toPx()
-            drawCircle(color = downColor.copy(alpha = 0.28f * glow.value), radius = headR * 3.2f, center = Offset(hx, hy))
-            drawCircle(color = downColor.copy(alpha = 0.22f), radius = headR * 1.9f, center = Offset(hx, hy))
-            drawCircle(color = Color.White.copy(alpha = 0.95f), radius = headR * 0.7f, center = Offset(hx, hy))
-    }
-}
-
-private fun DrawScope.drawBaseline(w: Float, h: Float) {
-    val grid = Color.White.copy(alpha = 0.06f)
-    for (i in 1..3) {
-        val gy = h * i / 4f
-        drawLine(grid, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
-    }
-    // Idle: a flat line along the floor so the chart is never an empty box.
-    val y = h * 0.92f
-    drawLine(Color.White.copy(alpha = 0.10f), Offset(0f, y), Offset(w, y), strokeWidth = 1.dp.toPx())
+                )
+                onDrawBehind {
+                    if (w <= 0f || h <= 0f) return@onDrawBehind
+                    for (gy in gridYs) drawLine(grid, Offset(0f, gy), Offset(w, gy), strokeWidth = 1.dp.toPx())
+                    if (n == 0) {
+                        // Idle: a flat line along the floor so the chart is never an empty box.
+                        drawLine(Color.White.copy(alpha = 0.10f), Offset(0f, h * 0.92f), Offset(w, h * 0.92f), strokeWidth = 1.dp.toPx())
+                        return@onDrawBehind
+                    }
+                    if (leadIn) {
+                        drawLine(downColor.copy(alpha = 0.22f), Offset(padX, leadY), Offset(startX, leadY), strokeWidth = 1.2.dp.toPx(), cap = StrokeCap.Round)
+                    }
+                    // Upload — the quiet curve behind the download.
+                    drawPath(upPath, color = upColor.copy(alpha = 0.55f), style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(fill, brush = fillBrush)
+                    drawPath(downPath, color = downColor, style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    // The head: a bright dot at the newest sample with a breathing halo (the only per-frame read).
+                    val headR = 3.dp.toPx()
+                    val c = Offset(headX, headY)
+                    drawCircle(color = downColor.copy(alpha = 0.28f * glow.value), radius = headR * 3.2f, center = c)
+                    drawCircle(color = downColor.copy(alpha = 0.22f), radius = headR * 1.9f, center = c)
+                    drawCircle(color = Color.White.copy(alpha = 0.95f), radius = headR * 0.7f, center = c)
+                }
+            },
+    )
 }
 
 /**
@@ -378,44 +376,52 @@ fun RingGauge(
         remember { mutableStateOf(0.8f) }
     }
     Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val r = size.minDimension / 2f - stroke.toPx()
-            val topLeft = Offset(size.width / 2f - r, size.height / 2f - r)
-            val arcSize = Size(r * 2f, r * 2f)
-            val arcStroke = Stroke(width = stroke.toPx(), cap = StrokeCap.Round)
-            // Track
-            drawArc(
-                color = Design.trackIdle,
-                startAngle = 135f,
-                sweepAngle = 270f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = arcStroke,
-            )
-            // Progress
-            if (f > 0.005f) {
-                drawArc(
-                    brush = Brush.sweepGradient(listOf(color.copy(alpha = 0.65f), color, color.copy(alpha = 0.85f))),
-                    startAngle = 135f,
-                    sweepAngle = 270f * f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = arcStroke,
-                )
-                // Soft inner glow, breathing while live.
-                drawArc(
-                    color = color.copy(alpha = 0.18f * pulse.value),
-                    startAngle = 135f,
-                    sweepAngle = 270f * f,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = stroke.toPx() * 2.4f, cap = StrokeCap.Round),
-                )
-            }
-        }
+        // The sweep brush and the geometry live in the cache block; the eased value and the breathing
+        // glow are read in the draw block only, so a frame costs two arcs and nothing is allocated.
+        Spacer(
+            modifier = Modifier.fillMaxSize().drawWithCache {
+                val r = size.minDimension / 2f - stroke.toPx()
+                val topLeft = Offset(size.width / 2f - r, size.height / 2f - r)
+                val arcSize = Size(r * 2f, r * 2f)
+                val arcStroke = Stroke(width = stroke.toPx(), cap = StrokeCap.Round)
+                val glowStroke = Stroke(width = stroke.toPx() * 2.4f, cap = StrokeCap.Round)
+                val progress = Brush.sweepGradient(listOf(color.copy(alpha = 0.65f), color, color.copy(alpha = 0.85f)))
+                onDrawBehind {
+                    // Track
+                    drawArc(
+                        color = Design.trackIdle,
+                        startAngle = 135f,
+                        sweepAngle = 270f,
+                        useCenter = false,
+                        topLeft = topLeft,
+                        size = arcSize,
+                        style = arcStroke,
+                    )
+                    // Progress + its soft inner glow, breathing while live.
+                    val v = f
+                    if (v > 0.005f) {
+                        drawArc(
+                            brush = progress,
+                            startAngle = 135f,
+                            sweepAngle = 270f * v,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = arcStroke,
+                        )
+                        drawArc(
+                            color = color.copy(alpha = 0.18f * pulse.value),
+                            startAngle = 135f,
+                            sweepAngle = 270f * v,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = glowStroke,
+                        )
+                    }
+                }
+            },
+        )
         content()
     }
 }

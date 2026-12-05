@@ -133,6 +133,7 @@ object StringsEn : AppStrings {
     override val BEST_CONN_KEEPING = "Watching the link — a fresh search every few minutes"
     override val BEST_CONN_NONE = "Searched again: no faster server than this one"
     override val BEST_CONN_SWITCHED = "Switched without a drop"
+    override val BEST_CONN_WEAK = "Link faded — searching for a stronger one"
     override val BEST_CONN_LATENCY = "latency"
     override val BEST_CONN_SPEED = "speed"
     override val BEST_CONN_DATA_NOTE = "Light profile: up to 12 servers per search, about 5 MB on mobile data, and each 3-minute re-search about 2 MB. Instant connect steps aside while this is on"

@@ -63,6 +63,7 @@ import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.ui.components.IosIconBadge
 import io.github.immaghzbad.aetherst.shared.ui.components.pressScale
 import io.github.immaghzbad.aetherst.shared.ui.components.popOnChange
+import io.github.immaghzbad.aetherst.shared.ui.components.StaggeredAppear
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
@@ -1952,7 +1953,7 @@ private fun IranBypassEditorDialog(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IosIconBadge(icon = Icons.Default.Tune, backgroundColor = AppPalette.statusConnected, scaleFactor = scaleFactor)
                     Spacer(modifier = Modifier.width(12.dp))
-                    Text(strings.IRAN_BYPASS_CUSTOM_DOMAINS, fontWeight = FontWeight.SemiBold, color = Color.White, fontSize = (17 * scaleFactor).sp)
+                    Text(strings.IRAN_BYPASS_EDIT, fontWeight = FontWeight.SemiBold, color = Color.White, fontSize = (17 * scaleFactor).sp)
                 }
                 Spacer(modifier = Modifier.height(14.dp))
                 Text(strings.IRAN_BYPASS_CUSTOM_DOMAINS, color = AppPalette.textSecondary, fontSize = 12.sp)

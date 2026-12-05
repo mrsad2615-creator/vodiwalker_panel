@@ -166,10 +166,6 @@ fun MainScreen(viewModel: AetherViewModel, onboardingViewModel: OnboardingViewMo
         val screenWidth = this.maxWidth
         val scaleFactor = (screenWidth.value / 411f).coerceIn(0.7f, 1.1f)
 
-        val iranStats by produceState(Triple(0, 0, 0), config.iranBypass, config.iranBypassApps, config.iranCustomDomains, config.iranCustomApps, config.routingRules) {
-            value = withContext(Dispatchers.Default) { viewModel.iranBypassStats() }
-        }
-
         if (config.ambientBackground) AmbientBackground(tone = ambientTone, modifier = Modifier.fillMaxSize())
 
         if (!isOnboardingComplete) {
@@ -294,6 +290,11 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
 
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val totalNavBarHeight = BarContentHeight + navBarPadding
+
+    // Iran-bypass counters (domains / networks / apps) parsed off the main thread.
+    val iranStats by produceState(Triple(0, 0, 0), config.iranBypass, config.iranBypassApps, config.iranCustomDomains, config.iranCustomApps, config.routingRules) {
+        value = withContext(Dispatchers.Default) { viewModel.iranBypassStats() }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         // Crisp sub-headers: 220 ms in, 140 ms out, a short slide. (The library default — 700 ms fade with a

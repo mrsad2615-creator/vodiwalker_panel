@@ -260,6 +260,7 @@ interface AppStrings {
     val IRAN_BYPASS_CUSTOM_APPS: String
     val IRAN_BYPASS_CUSTOM_APPS_HINT: String
     val IRAN_BYPASS_SAVE: String
+    val IRAN_BYPASS_EDIT: String
     val IRAN_BYPASS_SAVED: String
     val IRAN_BYPASS_STATS: String
     val IRAN_BYPASS_INFO: String

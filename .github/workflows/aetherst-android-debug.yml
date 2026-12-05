@@ -124,25 +124,36 @@ jobs:
                 dd if="$f" of="$chunk" bs=1 skip=$(( offset + sent - sent % 1048576 )) count=$(( sent % 1048576 )) conv=notrunc oflag=append status=none
               fi
               if [ $(( offset + sent )) -ge "$size" ]; then cmd="upload, finalize"; else cmd="upload"; fi
-              local attempt=0
+              local attempt=0 rc=1
               while :; do
                 attempt=$(( attempt + 1 ))
+                : > "$hdr"; : > "$body"
                 curl -sS --http1.1 --max-time 600 -D "$hdr" -o "$body" -X PUT \
+                  -H "Expect:" \
                   -H "X-Goog-Upload-Offset: $offset" \
                   -H "X-Goog-Upload-Command: $cmd" \
                   -H "Content-Type: application/octet-stream" \
-                  --data-binary "@$chunk" "$u" && break
+                  --data-binary "@$chunk" "$u"
+                rc=$?
+                code=$(head -1 "$hdr" | tr -d '\r' | awk '{print $2}')
+                status=$(grep -i "x-goog-upload-status" "$hdr" | tail -1 | tr -d '\r' | awk '{print $2}')
+                if [ "$rc" -eq 0 ] && [ -n "$code" ] && [ "$code" -lt 300 ] && [ -n "$status" ]; then break; fi
+                echo "piece at $offset: curl rc=$rc http=$code status=$status body=$(head -c 300 "$body" | tr '\n' ' ')"
+                echo "::warning title=Drive piece failed ($f)::$offset rc=$rc http=$code status=$status $(head -c 300 "$body" | tr '\n' ' ')"
                 if [ "$attempt" -ge 5 ]; then ok=0; break; fi
-                echo "piece at $offset failed (attempt $attempt), retrying"; sleep $(( attempt * 5 ))
+                sleep $(( attempt * 5 ))
               done
-              grep -i -E "^HTTP/|x-goog-upload-status" "$hdr" | tail -2 || true
+              echo "piece offset=$offset sent=$sent cmd=$cmd -> http=$code status=$status"
               if [ "$ok" -eq 0 ]; then break; fi
-              status=$(grep -i "x-goog-upload-status" "$hdr" | tail -1 | tr -d '\r' | awk '{print $2}')
               offset=$(( offset + sent ))
             done
             if [ "$ok" -eq 1 ] && echo "$status" | grep -qi "final"; then
               meta=$(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)
-              echo "::notice title=Drive upload ok::$f -> ${meta}"
+              if [ -z "$meta" ]; then
+                echo "::warning title=Drive upload finalised without id::$f body=$(head -c 400 "$body" | tr '\n' ' ')"
+              else
+                echo "::notice title=Drive upload ok::$f -> ${meta}"
+              fi
             else
               echo "::warning title=Drive upload failed for $f::status=$status $(head -c 400 "$body" | tr '\n' ' ')"
             fi

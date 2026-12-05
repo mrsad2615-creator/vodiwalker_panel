@@ -1,0 +1,10 @@
+# build/run artefacts
+.venv/
+__pycache__/
+*.pyc
+
+# video build intermediates (regenerable, kept out of git)
+media/fox/raw/
+media/fox/voice/
+media/fox/preview/
+media/fox/out/score.wav

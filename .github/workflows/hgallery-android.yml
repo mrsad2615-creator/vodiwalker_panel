@@ -411,7 +411,29 @@ jobs:
             set -uo pipefail
             APK=$(find hgallery/app/build/outputs/apk/release -name '*.apk' | head -1)
             echo "apk: $APK ($(stat -c%s "$APK") bytes)"
-            adb install -r -g "$APK" || { echo "::error title=r8::install failed"; exit 1; }
+            # The failure reason has to be in the annotation, not only in the console: this
+            # job reported "install failed" and nothing else, which is not enough to tell an
+            # unsigned APK from a signature mismatch from a missing emulator.
+            if ! adb install -r -g "$APK" > install.txt 2>&1; then
+              cat install.txt
+              # Everything needed to tell the possible causes apart, gathered in one run:
+              # a device that is not ready, an APK the device refuses to parse, a signature
+              # it rejects, or no space to unpack it into.
+              echo "----- device -----"
+              adb devices -l
+              adb shell getprop ro.build.version.sdk
+              adb shell getprop ro.product.cpu.abi
+              echo "----- storage -----"
+              adb shell df -h /data | tail -2
+              echo "----- apk -----"
+              ls -l "$APK"
+              # The signing scheme matters: a v3-only APK is rejected below API 28, and
+              # apksigner reports the schemes separately.
+              (build-tools/*/apksigner verify --print-certs -v "$APK" 2>&1 | head -20) || true
+              echo "::error title=r8::install failed::$(tr '\n' ' ' < install.txt | cut -c1-300)"
+              exit 1
+            fi
+            cat install.txt
             adb shell input keyevent KEYCODE_WAKEUP >/dev/null 2>&1 || true
             adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
             adb shell am start -W -n dev.hgallery.app/.MainActivity || true

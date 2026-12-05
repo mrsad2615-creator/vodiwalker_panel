@@ -3,6 +3,8 @@ package io.github.immaghzbad.aetherst
 import android.app.Application
 import androidx.annotation.Keep
 import io.github.immaghzbad.aetherst.core.ConnectionController
+import io.github.immaghzbad.aetherst.core.CrashGuard
+import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.service.AetherWidgetProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +17,7 @@ import java.io.StringWriter
 @Keep
 class AetherSTApp : Application() {
 
-    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CrashGuard.handler)
 
     override fun onCreate() {
         super.onCreate()
@@ -38,7 +40,7 @@ class AetherSTApp : Application() {
     private fun observeStatusForWidgets() {
         applicationScope.launch {
             ConnectionController.status.collect {
-                AetherWidgetProvider.updateAllWidgets(this@AetherSTApp)
+                CrashGuard.guard("widget update") { AetherWidgetProvider.updateAllWidgets(this@AetherSTApp) }
             }
         }
     }
@@ -54,6 +56,13 @@ class AetherSTApp : Application() {
                 val crashLog = "Thread: ${thread.name}\n\nException: ${throwable.localizedMessage}\n\nStack Trace:\n$stackTrace"
                 val file = File(cacheDir, "last_crash.log")
                 file.writeText(crashLog)
+                // The in-app log gets it too (written synchronously: the process is about to end), so the next
+                // launch shows the crash in the exported log even when the crash screen is dismissed.
+                runCatching {
+                    LogRepository.e("[Crash] uncaught ${throwable::class.java.name} on ${thread.name}: ${throwable.localizedMessage}")
+                    LogRepository.e("[Crash] " + throwable.stackTrace?.take(12)?.joinToString(" | ") { "${it.className}.${it.methodName}(${it.fileName}:${it.lineNumber})" })
+                    LogRepository.flushSync()
+                }
             } catch (e: Exception) {
                 e.printStackTrace()
             } finally {

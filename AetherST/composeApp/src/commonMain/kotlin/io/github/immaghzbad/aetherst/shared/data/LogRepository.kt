@@ -8,9 +8,14 @@ import io.github.immaghzbad.aetherst.shared.model.AetherLogLevel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Job
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -96,14 +101,46 @@ object LogRepository {
         return output
     }
 
-    private fun saveLogs(list: List<LogEntry>) {
-        scope.launch {
-            try {
-                val json = Json.encodeToString(list)
-                settings?.putString("saved_logs", json)
-            } catch (_: Exception) {}
+    /**
+     * Persistence is debounced: a connect produces dozens of lines a second, and writing a thousand entries as
+     * JSON on every line used to cost more than the tunnel work itself. One write after a quiet spell of 1.5 s,
+     * never postponed by more than ~10 s during a long burst.
+     */
+    private val saveSignal = Channel<Unit>(Channel.CONFLATED)
+    private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
+        // Nothing else to do: the next save writes the whole list again.
+    })
+    private val saveJob: Job = saveScope.launch {
+        for (signal in saveSignal) {
+            var waited = 0L
+            while (waited < MAX_SAVE_DELAY_MS) {
+                delay(SAVE_QUIET_MS)
+                waited += SAVE_QUIET_MS
+                if (saveSignal.tryReceiveOrNull() == null) break
+            }
+            writeLogsNow()
         }
     }
+
+    private fun saveLogs(list: List<LogEntry>) {
+        saveSignal.trySend(Unit)
+    }
+
+    /** Writes the current list right away and waits for the disk (the crash handler cannot wait for the debounce). */
+    fun flushSync() {
+        writeLogsNow()
+        settings?.flush()
+    }
+
+    private fun writeLogsNow() {
+        try {
+            val json = Json.encodeToString(_logs.value)
+            settings?.putString("saved_logs", json)
+        } catch (_: Exception) {}
+    }
+
+    private const val SAVE_QUIET_MS = 1_500L
+    private const val MAX_SAVE_DELAY_MS = 10_000L
 
     fun i(message: String, tag: String = "AetherSystem") = log(LogLevel.INFO, message, tag)
     fun w(message: String, tag: String = "AetherSystem") = log(LogLevel.WARN, message, tag)
@@ -113,7 +150,7 @@ object LogRepository {
     fun clear() {
         synchronized(this) {
             _logs.value = emptyList()
-            saveLogs(emptyList())
+            writeLogsNow()
         }
     }
 }

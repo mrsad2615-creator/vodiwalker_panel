@@ -119,6 +119,12 @@ interface AppStrings {
     val TURBO_CONNECT_SUB: String
     /** Hero status while a turbo connect is in flight. */
     val STATUS_TURBO_CONNECTING: String
+    /** A tap on a control locked while the tunnel is live. */
+    val LOCKED_WHILE_CONNECTED: String
+    /** The chain was released for this session because it was several times slower than the direct link. */
+    val CHAIN_RELEASED_FOR_SPEED: String
+    /** Chip form: "CHAIN OFF · 3.4× slower" ({x} = the factor). */
+    val CHAIN_RELEASED_SHORT: String
     val LAYERS_ACTIVE: String
     val BEST_CONNECTION: String
     val BEST_CONNECTION_SUB: String

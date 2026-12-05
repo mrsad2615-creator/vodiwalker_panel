@@ -278,6 +278,12 @@ data class AetherConfig(
      * falls back to the single-layer link automatically. Needs [lastResortFallback] semantics: never offline.
      */
     val dualLayer: Boolean = true,
+    /**
+     * Smart chain egress (Psiphon chain on): when the chain measures several times slower than the direct link of
+     * the user's own protocol — twice in a row — the chain is released for this session and the engine goes back
+     * to the direct link without dropping the TUN. The chain settings stay as they are (the next connect tries it again).
+     */
+    val smartChainEgress: Boolean = true,
 ) {
     /** Fields the tunnel core actually consumes — decides whether a warm core must be restarted. */
     fun coreSignature(): List<Any?> = listOf(
@@ -366,7 +372,32 @@ data class AetherConfig(
 
     fun effectiveIpMode(): AetherIpMode = if (ipMode == AetherIpMode.AUTO) AetherIpMode.DUAL else ipMode
 
+    /** One connect strategy at a time: turbo and strong are never both on (turbo wins when a stored config has both). */
+    val connectStrategy: ConnectStrategy
+        get() = when {
+            turboConnect -> ConnectStrategy.TURBO
+            bestConnectionEnabled -> ConnectStrategy.STRONG
+            else -> ConnectStrategy.NORMAL
+        }
+
+    /** Strong ("best & strongest connection") mode with the exclusivity applied. */
+    val strongConnection: Boolean get() = bestConnectionEnabled && !turboConnect
+
+    /**
+     * The one place the two flagship modes are chosen: switching one on switches the other off — they are never
+     * active together. `null` or [ConnectStrategy.NORMAL] switches the current one off (both off = plain connect).
+     */
+    fun withConnectStrategy(strategy: ConnectStrategy?): AetherConfig = when (strategy) {
+        null, ConnectStrategy.NORMAL -> copy(turboConnect = false, bestConnectionEnabled = false)
+        ConnectStrategy.TURBO -> copy(turboConnect = true, bestConnectionEnabled = false)
+        ConnectStrategy.STRONG -> copy(turboConnect = false, bestConnectionEnabled = true)
+    }
+
     fun isPsiphonActive(): Boolean = chainProvider == ChainProvider.PSIPHON && psiphonEnabled
 
     fun isTorActive(): Boolean = chainProvider == ChainProvider.TOR && torEnabled
 }
+
+/** How the next connect picks its link. NORMAL: the core's own fast scan (cached edge first). TURBO: connect first on the
+ * last proven edge, optimise in the background. STRONG: measure the edges first, connect on the strongest, keep watching. */
+enum class ConnectStrategy { NORMAL, TURBO, STRONG }

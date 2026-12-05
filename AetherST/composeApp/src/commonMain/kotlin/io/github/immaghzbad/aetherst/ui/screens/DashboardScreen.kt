@@ -33,6 +33,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -67,6 +68,7 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
@@ -115,6 +117,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.runtime.CompositionLocalProvider
@@ -189,7 +192,9 @@ fun DashboardScreen(
     onOpenSettingsToZeroTrust: () -> Unit = {},
     bottomContentPadding: Dp = 0.dp,
     platformContext: PlatformContext? = null,
-    onSwipeDragging: (Boolean) -> Unit = {}
+    onSwipeDragging: (Boolean) -> Unit = {},
+    /** A tap on a control that is locked while the tunnel is live explains itself here (never a dead control). */
+    onShowToast: (String) -> Unit = {},
 ) {
     var showProxyOverlay by remember { mutableStateOf(true) }
     var showAdminRequiredDialog by remember { mutableStateOf(false) }
@@ -215,6 +220,14 @@ fun DashboardScreen(
         }
     }
 
+    // While the tunnel is live the protocol/mode/layer controls are locked (a change would rebuild the session);
+    // their taps answer with a haptic and this line instead of doing nothing.
+    val haptics = LocalHapticFeedback.current
+    val lockedTap: () -> Unit = {
+        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+        onShowToast(strings.LOCKED_WHILE_CONNECTED)
+    }
+    CompositionLocalProvider(LocalLockedFeedback provides lockedTap) {
     // The ambient background (gradient + aurora) is painted once by MainScreen behind the pager.
     BoxWithConstraints(
         modifier = Modifier
@@ -407,6 +420,8 @@ fun DashboardScreen(
                     .padding(bottom = 4.dp),
                 verticalArrangement = Arrangement.spacedBy((12 * scaleFactor).dp)
             ) {
+                // The TUN's state for the button: a core without its interface is shown as reconnecting, never as connected.
+                val tunUp = Bridge.tunActive.collectAsState().value
                 if (!isDesktop) {
                     // Turbo connect: the mode of the very next connect, so it sits right above the button.
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -415,7 +430,7 @@ fun DashboardScreen(
                             connecting = connectionStatus == ConnectionStatus.STARTING && config.turboConnect,
                             enabled = connectionStatus == ConnectionStatus.STOPPED || connectionStatus == ConnectionStatus.ERROR || connectionStatus == ConnectionStatus.FAILED,
                             label = strings.TURBO_CONNECT,
-                            onClick = { onUpdateConfig(config.copy(turboConnect = !config.turboConnect)) },
+                            onClick = { onUpdateConfig(config.withConnectStrategy(if (config.turboConnect) null else io.github.immaghzbad.aetherst.shared.model.ConnectStrategy.TURBO)) },
                             scaleFactor = scaleFactor,
                         )
                     }
@@ -466,7 +481,8 @@ fun DashboardScreen(
                             scaleFactor = scaleFactor,
                             onDraggingChanged = onSwipeDragging,
                             isSwipeMode = config.connectButtonStyle != "capsule",
-                            turbo = config.turboConnect && !config.psiphonEnabled && !config.torEnabled,
+                            turbo = config.turboConnect && !config.torEnabled,
+                            effectiveStatus = if (connectionStatus == ConnectionStatus.RUNNING && config.connectionMode == ConnectionMode.TUNNEL && !tunUp) ConnectionStatus.RECONNECTING else connectionStatus,
                         )
                     } else {
                         val minDim = if (screenWidth < screenHeight) screenWidth else screenHeight
@@ -605,11 +621,11 @@ fun DashboardScreen(
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                     }
-                    if (config.bestConnectionEnabled && !isDesktop) {
+                    if (config.strongConnection && !isDesktop) {
                         StaggeredAppear(index = 1, modifier = Modifier.fillMaxWidth()) {
                             BestConnectionCard(
                                 config = config,
-                                onToggle = { enabled -> onUpdateConfig(config.copy(bestConnectionEnabled = enabled)) },
+                                onToggle = { enabled -> onUpdateConfig(config.withConnectStrategy(if (enabled) io.github.immaghzbad.aetherst.shared.model.ConnectStrategy.STRONG else null)) },
                                 onIntervalChange = { minutes -> onUpdateConfig(config.copy(bestConnectionIntervalMin = minutes)) },
                                 scaleFactor = scaleFactor,
                             )
@@ -720,6 +736,7 @@ fun DashboardScreen(
                 scaleFactor = scaleFactor
             )
         }
+    }
     }
 }
 
@@ -1152,10 +1169,22 @@ fun IosStatusHeroCard(
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
-    // Turbo applies to the plain protocol connect only (no Psiphon/Tor chain, no Zero Trust).
-    val turboActive = config.turboConnect && !config.psiphonEnabled && !config.torEnabled && config.protocol != AetherProtocol.ZERO_TRUST
+    // Turbo applies to every protocol (the chain too); only Tor and Zero Trust keep the plain path.
+    val turboActive = config.turboConnect && !config.torEnabled && config.protocol != AetherProtocol.ZERO_TRUST
+    // Smart chain egress: the controller set this when it released the Psiphon chain for the session.
+    val chainReleasedRatio = Bridge.chainAutoReleasedRatio.collectAsState().value
+    // The VPN service's word on the TUN: in TUNNEL mode this is what "connected" is conditioned on.
+    val tunActive = Bridge.tunActive.collectAsState().value
+    val chainReleased = chainReleasedRatio > 0f && connectionStatus == ConnectionStatus.RUNNING
+    LaunchedEffect(chainReleasedRatio > 0f) {
+        if (chainReleasedRatio > 0f) onShowToast(strings.CHAIN_RELEASED_FOR_SPEED)
+    }
     val statusText = when (connectionStatus) {
-        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"; dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"; else -> "" }
+        // TUNNEL mode: the core alone is not a VPN — "connected" needs the interface up (Bridge.tunActive).
+        ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> when {
+            config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
+            else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"; dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"; else -> "" }
+        }
         ConnectionStatus.STARTING -> when {
             dualPhase == 1 -> strings.DUAL_LAYER_PHASE_ROAD
             dualPhase == 2 -> strings.DUAL_LAYER_PHASE_CORE
@@ -1281,6 +1310,33 @@ fun IosStatusHeroCard(
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = IosActiveBlue,
+                                    fontSize = (8.5 * scaleFactor).sp
+                                )
+                            }
+                        }
+                    }
+                    if (chainReleased) {
+                        Spacer(modifier = Modifier.width((6 * scaleFactor).dp))
+                        Surface(
+                            shape = RoundedCornerShape(Design.radiusSm),
+                            color = IosScanningAmber.copy(alpha = 0.16f)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = (7 * scaleFactor).dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.LinkOff,
+                                    contentDescription = null,
+                                    tint = IosScanningAmber,
+                                    modifier = Modifier.size((10 * scaleFactor).dp)
+                                )
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(
+                                    text = strings.CHAIN_RELEASED_SHORT.replace("{x}", formatTenths(chainReleasedRatio)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = IosScanningAmber,
                                     fontSize = (8.5 * scaleFactor).sp
                                 )
                             }
@@ -1865,24 +1921,27 @@ fun WindowsSwipeSwitch(
     onDraggingChanged: (Boolean) -> Unit = {},
     isSwipeMode: Boolean = true,
     turbo: Boolean = false,
+    /** The status the whole dashboard shows: in TUNNEL mode a core without its TUN is not "connected". */
+    effectiveStatus: ConnectionStatus = connectionStatus,
 ) {
     val strings = LocalAppStrings.current
-    val isConnected = connectionStatus == ConnectionStatus.RUNNING
-    val isWorking = connectionStatus == ConnectionStatus.STARTING ||
-            connectionStatus == ConnectionStatus.VALIDATING ||
-            connectionStatus == ConnectionStatus.DATAPLANE_VALIDATED ||
-            connectionStatus == ConnectionStatus.SOCKS_READY ||
-            connectionStatus == ConnectionStatus.TUN_ACTIVE ||
-            connectionStatus == ConnectionStatus.RECONNECTING ||
-            connectionStatus == ConnectionStatus.STOPPING
-    val isError = connectionStatus == ConnectionStatus.ERROR
+    val shown = effectiveStatus
+    val isConnected = shown == ConnectionStatus.RUNNING
+    val isWorking = shown == ConnectionStatus.STARTING ||
+            shown == ConnectionStatus.VALIDATING ||
+            shown == ConnectionStatus.DATAPLANE_VALIDATED ||
+            shown == ConnectionStatus.SOCKS_READY ||
+            shown == ConnectionStatus.TUN_ACTIVE ||
+            shown == ConnectionStatus.RECONNECTING ||
+            shown == ConnectionStatus.STOPPING
+    val isError = shown == ConnectionStatus.ERROR || shown == ConnectionStatus.FAILED
     val canSwipe = true
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
     var isDragging by remember { mutableStateOf(false) }
     val latestOnToggle by rememberUpdatedState(onToggle)
     val latestOnRecover by rememberUpdatedState(onRecover)
-    val latestConnectionStatus by rememberUpdatedState(connectionStatus)
+    val latestConnectionStatus by rememberUpdatedState(shown)
     val latestIsConnected by rememberUpdatedState(isConnected)
     val latestIsWorking by rememberUpdatedState(isWorking)
     val trackColor by animateColorAsState(
@@ -1893,7 +1952,7 @@ fun WindowsSwipeSwitch(
             else -> IosGroupBg
         }, label = "trackColor"
     )
-    val text = when (connectionStatus) {
+    val text = when (shown) {
         ConnectionStatus.STARTING -> if (turbo) strings.STATUS_TURBO_CONNECTING else strings.FINDING_SERVERS
         ConnectionStatus.VALIDATING -> strings.VALIDATING
         ConnectionStatus.DATAPLANE_VALIDATED, ConnectionStatus.SOCKS_READY, ConnectionStatus.TUN_ACTIVE -> strings.CONNECTING_DOTS
@@ -1940,14 +1999,33 @@ fun WindowsSwipeSwitch(
         val horizontalPadding = (8 * sf).dp
         val paddingPx = with(androidx.compose.ui.platform.LocalDensity.current) { horizontalPadding.toPx() }
         val maxDrag = (maxWidthPx - thumbPx - paddingPx * 2).coerceAtLeast(0f)
-        val dragFraction = when {
+        // The drag fraction is a function of the thumb's live position; it is read where it is drawn (the track's
+        // colour), never in composition — a drag used to recompose the whole switch on every pointer move.
+        fun dragFractionNow(): Float = when {
             !canSwipe || maxDrag == 0f -> 0f
             isConnected -> (1f - offsetX.value / maxDrag).coerceIn(0f, 1f)
             isWorking -> (offsetX.value / maxDrag).coerceIn(0f, 1f)
             else -> 0f
         }
-        val isDisconnectDrag = (isConnected || isWorking) && isDragging && dragFraction > 0.05f
-        val effectiveTrackColor = if (isDisconnectDrag) lerp(trackColor, IosErrorRed, dragFraction) else trackColor
+        // Only the crossing of the threshold (the label switching to "release to disconnect") is a state change.
+        val isDisconnectDrag by remember(isConnected, isWorking, canSwipe, maxDrag) {
+            derivedStateOf { (isConnected || isWorking) && isDragging && dragFractionNow() > 0.05f }
+        }
+    // What a completed gesture (a swipe past the threshold, or a tap) does: toggle, then settle the thumb.
+    val commitToggle: () -> Unit = {
+        scope.launch {
+            val success = if (latestConnectionStatus == ConnectionStatus.STOPPING) {
+                latestOnRecover()
+                true
+            } else latestOnToggle()
+            val settle = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+            when {
+                success && latestIsWorking -> offsetX.animateTo(0f, settle)
+                success -> offsetX.animateTo(if (!latestIsConnected) maxDrag else 0f, settle)
+                else -> offsetX.animateTo(if (latestIsConnected) maxDrag else 0f, settle)
+            }
+        }
+    }
 
         LaunchedEffect(isConnected, isWorking, maxDrag) {
             if (isDragging) return@LaunchedEffect
@@ -1970,7 +2048,17 @@ fun WindowsSwipeSwitch(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(36.dp))
-                .background(effectiveTrackColor),
+                .background(trackColor)
+                // The track reddens with the drag, drawn in the draw phase from the thumb's live position.
+                .drawBehind {
+                    val f = if ((isConnected || isWorking) && isDragging) dragFractionNow() else 0f
+                    if (f > 0f) drawRect(color = lerp(trackColor, IosErrorRed, f))
+                }
+                // A tap anywhere on the switch toggles too: the swipe is the gesture, not the only way in.
+                .pointerInput(canSwipe) {
+                    if (!canSwipe) return@pointerInput
+                    detectTapGestures { commitToggle() }
+                },
             contentAlignment = Alignment.Center
         ) {
             androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides if (strings is StringsFa) androidx.compose.ui.unit.LayoutDirection.Rtl else androidx.compose.ui.unit.LayoutDirection.Ltr) {
@@ -2056,10 +2144,8 @@ fun WindowsSwipeSwitch(
                             },
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
-                                scope.launch {
-                                    val next = (offsetX.value + dragAmount).coerceIn(0f, maxDrag)
-                                    offsetX.snapTo(next)
-                                }
+                                // Synchronous: one pointer move = one thumb position, no coroutine per event.
+                                offsetX.trySnapTo((offsetX.value + dragAmount).coerceIn(0f, maxDrag))
                             }
                         )
                     },
@@ -2068,7 +2154,8 @@ fun WindowsSwipeSwitch(
                 if (isWorking && !isDragging) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
-                        color = effectiveTrackColor,
+                        // The track colour (the red tint exists only during a drag, when the spinner is not shown).
+                        color = trackColor,
                         strokeWidth = 2.5.dp
                     )
                 } else {
@@ -2127,7 +2214,7 @@ fun IosConnectionModeSegmentedControl(
         ConnectionMode.PROXY_ONLY to strings.PROXY_ONLY
     )
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.lockedFeedback(locked = !enabled).fillMaxWidth(),
         shape = RoundedCornerShape(28.dp),
         color = IosCardBg,
         shadowElevation = 8.dp,
@@ -2200,7 +2287,7 @@ fun IosProtocolSegmentedControl(
     scaleFactor: Float = 1f
 ) {
     GlassCard(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.lockedFeedback(locked = !enabled).fillMaxWidth(),
             cornerRadius = Design.radiusXl,
             containerColor = Design.glassFillStrong,
             elevation = 12.dp
@@ -2271,6 +2358,12 @@ fun IosProtocolSegmentedControl(
 }
 
 /** 820 ms -> "0.8" (no platform number formatting). */
+/** "3.4" for 3.42 — pure Kotlin (commonMain has no String.format). */
+private fun formatTenths(value: Float): String {
+    val tenths = (value * 10f).toInt().coerceAtLeast(1)
+    return "${tenths / 10}.${tenths % 10}"
+}
+
 private fun formatConnectSeconds(ms: Long): String {
     val tenths = (ms / 100L).toInt()
     return "${tenths / 10}.${tenths % 10}"

@@ -5,6 +5,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -282,10 +288,16 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
     val totalNavBarHeight = BarContentHeight + navBarPadding
 
     Box(modifier = Modifier.fillMaxSize()) {
+        // Crisp sub-headers: 220 ms in, 140 ms out, a short slide. (The library default — 700 ms fade with a
+        // 0.9 scale — is what made every section change feel slow.)
         NavHost(
             navController = navController,
             startDestination = Screen.None.route,
-            modifier = Modifier.fillMaxSize()
+            modifier = Modifier.fillMaxSize(),
+            enterTransition = { fadeIn(tween(220, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 10 } },
+            exitTransition = { fadeOut(tween(140)) },
+            popEnterTransition = { fadeIn(tween(220, easing = FastOutSlowInEasing)) + slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 10 } },
+            popExitTransition = { fadeOut(tween(140)) + slideOutHorizontally(tween(200)) { it / 10 } },
         ) {
             composable(Screen.None.route) { }
             composable(Screen.SplitTunneling.route) {
@@ -400,7 +412,8 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
                         appVersion = viewModel.appVersion,
                         bottomContentPadding = totalNavBarHeight,
                         platformContext = platformContext,
-                        onSwipeDragging = { isSwipeDragging = it }
+                        onSwipeDragging = { isSwipeDragging = it },
+                        onShowToast = { viewModel.showToast(it) },
                     )
                     Screen.Settings -> SettingsScreen(
                         config = config,

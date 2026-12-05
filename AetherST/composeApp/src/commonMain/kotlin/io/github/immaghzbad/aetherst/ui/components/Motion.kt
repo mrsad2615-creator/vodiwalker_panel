@@ -32,13 +32,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -129,6 +132,8 @@ fun RadarSweep(color: Color, modifier: Modifier = Modifier, progress: Float = 0f
         animationSpec = infiniteRepeatable(animation = tween(2600, easing = LinearEasing), repeatMode = RepeatMode.Restart),
         label = "radarA",
     )
+    // The beam's brush depends on neither the size nor the frame: built once, only the rotation is per frame.
+    val beam = remember(color) { Brush.sweepGradient(listOf(Color.Transparent, Color.Transparent, color.copy(alpha = 0.5f))) }
     Canvas(modifier = modifier) {
         val r = size.minDimension / 2f
         for (i in 1..3) {
@@ -136,7 +141,7 @@ fun RadarSweep(color: Color, modifier: Modifier = Modifier, progress: Float = 0f
         }
         rotate(degrees = angle) {
             drawArc(
-                brush = Brush.sweepGradient(listOf(Color.Transparent, Color.Transparent, color.copy(alpha = 0.5f))),
+                brush = beam,
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = true,
@@ -224,10 +229,15 @@ fun BreathingHalo(color: Color, modifier: Modifier = Modifier, active: Boolean =
     } else {
         remember { mutableStateOf(0f) }
     }
-    val p = pulse.value
-    Canvas(modifier = modifier.graphicsLayer { alpha = if (active) (1f - p) * 0.55f else 0f }) {
+    // The pulse is read where it is used (the layer's alpha and the draw), so a frame costs a redraw of this
+    // small layer only — never a recomposition of the halo or of whatever hosts it.
+    Canvas(
+        modifier = modifier.graphicsLayer {
+            alpha = if (active) (1f - pulse.value) * 0.55f else 0f
+        },
+    ) {
         if (!active) return@Canvas
-        val r = size.minDimension * (0.55f + 0.45f * p)
+        val r = size.minDimension * (0.55f + 0.45f * pulse.value)
         drawCircle(color = color, radius = r, style = Stroke(width = 2.dp.toPx()))
     }
 }
@@ -245,16 +255,21 @@ fun Modifier.shimmerLoading(active: Boolean): Modifier = composed {
         animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), repeatMode = RepeatMode.Restart),
         label = "shimmerP",
     )
-    drawBehind {
+    drawWithCache {
+        // The gradient is built once per size; a frame only translates it (a brush per frame used to be the cost).
         val w = size.width
-        val x = w * p
-        drawRect(
-            brush = Brush.horizontalGradient(
-                colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.06f), Color.Transparent),
-                startX = x - w * 0.35f,
-                endX = x + w * 0.35f,
-            ),
+        val band = w * 0.7f
+        val brush = Brush.horizontalGradient(
+            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.06f), Color.Transparent),
+            startX = 0f,
+            endX = band,
         )
+        onDrawBehind {
+            val x = size.width * p - band / 2f
+            translate(left = x) {
+                drawRect(brush = brush, size = Size(band, size.height))
+            }
+        }
     }
 }
 
@@ -272,8 +287,9 @@ fun TurboBurst(color: Color, trigger: Boolean, modifier: Modifier = Modifier) {
             progress.animateTo(1f, tween(1100, easing = FastOutSlowInEasing))
         }
     }
-    val p = progress.value
     Canvas(modifier = modifier) {
+        // Read here, not in composition: the burst redraws its own layer for ~1.1 s and composes nothing.
+        val p = progress.value
         if (p <= 0f || p >= 1f) return@Canvas
         val c = center
         val reach = size.minDimension * 2.2f
@@ -319,20 +335,24 @@ fun Modifier.auroraSweep(active: Boolean, color: Color): Modifier = composed {
         animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart),
         label = "auroraP",
     )
-    drawWithContent {
-        drawContent()
-        val q = (p / 0.45f).coerceAtMost(1f)
-        if (q < 1f) {
-            val w = size.width
-            val band = w * 0.28f
-            val x = -band + (w + 2 * band) * q
-            drawRect(
-                brush = Brush.horizontalGradient(
-                    colors = listOf(Color.Transparent, color.copy(alpha = 0.10f), Color.Transparent),
-                    startX = x,
-                    endX = x + band,
-                ),
-            )
+    drawWithCache {
+        // One gradient for the whole life of the modifier (per size); the sweep is a translation.
+        val w = size.width
+        val band = w * 0.28f
+        val brush = Brush.horizontalGradient(
+            colors = listOf(Color.Transparent, color.copy(alpha = 0.10f), Color.Transparent),
+            startX = 0f,
+            endX = band,
+        )
+        onDrawWithContent {
+            drawContent()
+            val q = (p / 0.45f).coerceAtMost(1f)
+            if (q < 1f) {
+                val x = -band + (w + 2 * band) * q
+                translate(left = x) {
+                    drawRect(brush = brush, size = Size(band, size.height))
+                }
+            }
         }
     }
 }

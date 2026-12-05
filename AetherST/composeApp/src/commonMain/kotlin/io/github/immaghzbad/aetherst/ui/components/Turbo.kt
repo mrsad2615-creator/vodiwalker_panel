@@ -97,6 +97,8 @@ fun TurboPill(
             .background(tint)
             .turboBorder(active = active, fast = connecting, color = TurboAmber)
             .border(1.dp, borderColor, RoundedCornerShape(50))
+            // Locked while the tunnel is live: the tap answers (haptic + a line) instead of vanishing.
+            .lockedFeedback(locked = !enabled)
             .pressScale(interaction)
             .clickable(interactionSource = interaction, indication = null, enabled = enabled, onClick = onClick)
             .padding(horizontal = (12 * scaleFactor).dp),

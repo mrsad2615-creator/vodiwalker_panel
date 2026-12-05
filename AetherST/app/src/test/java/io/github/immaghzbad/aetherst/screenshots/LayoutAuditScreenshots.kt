@@ -240,7 +240,7 @@ class LayoutAuditScreenshots {
                 connectionStatus = status,
                 ipInfo = ip,
                 pingState = ping,
-                appVersion = "1.12.1",
+                appVersion = "1.13.0",
                 onToggleVpn = {},
                 onUpdateProtocol = {},
                 bottomContentPadding = 90.dp,
@@ -321,10 +321,11 @@ class LayoutAuditScreenshots {
         Dashboard(fa = true, status = ConnectionStatus.STOPPED, cfg = config(fa = true).copy(turboConnect = true))
     }
 
-    /** A turbo connect in flight: no search, the core is being raised on the remembered link. */
+    /** A turbo connect in flight: no search, the core is being raised on the remembered link (the two flagship
+     *  modes are exclusive now, so this frame is turbo alone — the strong-connection card is not shown). */
     @Test
     fun audit_dashboard_fa_turbo_connecting() = frame("audit_dashboard_fa_turbo_connecting", rtl = true, fa = true, fontScale = 1f) {
-        Dashboard(fa = true, status = ConnectionStatus.STARTING, cfg = config(fa = true).copy(turboConnect = true, bestConnectionEnabled = true))
+        Dashboard(fa = true, status = ConnectionStatus.STARTING, cfg = config(fa = true).copy(turboConnect = true))
     }
 
     @Test

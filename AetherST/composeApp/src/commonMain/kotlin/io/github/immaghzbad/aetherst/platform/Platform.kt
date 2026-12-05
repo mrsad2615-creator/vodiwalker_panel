@@ -66,6 +66,9 @@ interface Settings {
     fun putInt(key: String, value: Int)
     fun getStringSet(key: String, defaultValue: Set<String>): Set<String>
     fun putStringSet(key: String, value: Set<String>)
+
+    /** Waits until every pending write is on disk. Only the crash path needs it (a normal write is asynchronous). */
+    fun flush() {}
 }
 
 expect fun getVpnController(context: PlatformContext): VpnController

@@ -11,6 +11,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
@@ -34,11 +37,14 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
@@ -47,6 +53,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -66,19 +74,61 @@ import io.github.immaghzbad.aetherst.shared.ui.theme.Design
  * behind the element — used for status dots, the connect switch and nav button.
  */
 fun Modifier.softGlow(color: Color, radius: Dp, alpha: Float = 1f): Modifier = drawBehind {
+    drawSoftGlow(color, radius) { alpha }
+}
+
+/**
+ * Same glow with the alpha read while drawing: an animated glow changes every frame, and a lambda
+ * keeps that change in the draw phase — the host is not recomposed (and its modifier chain rebuilt) per frame.
+ */
+fun Modifier.softGlow(color: Color, radius: Dp, alpha: () -> Float): Modifier = drawBehind {
+    drawSoftGlow(color, radius, alpha)
+}
+
+private fun DrawScope.drawSoftGlow(color: Color, radius: Dp, alpha: () -> Float) {
     val r = radius.toPx()
-    if (r <= 0f || alpha <= 0f || color.alpha <= 0f) return@drawBehind
+    val a = alpha()
+    if (r <= 0f || a <= 0f || color.alpha <= 0f) return
     val bleed = r * 0.45f
     val center = Offset(size.width / 2f, size.height / 2f)
     drawRect(
         brush = Brush.radialGradient(
-            colors = listOf(color.copy(alpha = color.alpha * alpha.coerceIn(0f, 1f)), Color.Transparent),
+            colors = listOf(color.copy(alpha = color.alpha * a.coerceIn(0f, 1f)), Color.Transparent),
             center = center,
             radius = r,
         ),
         topLeft = Offset(-bleed, -bleed),
         size = Size(size.width + bleed * 2f, size.height + bleed * 2f),
     )
+}
+
+// ---------------------------------------------------------------------------
+// Locked controls answer
+// ---------------------------------------------------------------------------
+
+/** What a tap on a control locked while the tunnel is live does (the screen provides a toast + a haptic). */
+val LocalLockedFeedback = staticCompositionLocalOf<(() -> Unit)?> { null }
+
+/**
+ * A locked control (`enabled = false` while the tunnel is live) still answers its tap instead of
+ * swallowing it: the gesture is taken on the control's root only while it is locked, so a tap explains itself.
+ * A scroll that starts on the control is left to the list (the tap is cancelled when the pointer moves).
+ */
+fun Modifier.lockedFeedback(locked: Boolean): Modifier = composed {
+    val feedback = LocalLockedFeedback.current
+    if (!locked || feedback == null) {
+        Modifier
+    } else {
+        Modifier.pointerInput(Unit) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                down.consume()
+                val up = waitForUpOrCancellation(pass = PointerEventPass.Initial) ?: return@awaitEachGesture
+                up.consume()
+                feedback()
+            }
+        }
+    }
 }
 
 /**
@@ -314,7 +364,8 @@ fun PulsingDot(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .softGlow(color = color, radius = size * 1.6f, alpha = pulse.value * 0.45f),
+                    // The pulse is read while drawing: the dot's host (the hero card) is not recomposed 60x a second.
+                    .softGlow(color = color, radius = size * 1.6f, alpha = { pulse.value * 0.45f }),
             )
         }
         Box(
@@ -346,6 +397,7 @@ fun IosSegmentedOptions(
     val gap = 3.dp
     BoxWithConstraints(
         modifier = modifier
+            .lockedFeedback(locked = !enabled)
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 10.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -411,6 +463,7 @@ fun LayerChip(
 ) {
     Row(
         modifier = modifier
+            .lockedFeedback(locked = !enabled)
             .heightIn(min = (40 * scaleFactor).dp)
             .clip(RoundedCornerShape(12.dp))
             .background(if (active) Design.accentDeep else Design.surface)

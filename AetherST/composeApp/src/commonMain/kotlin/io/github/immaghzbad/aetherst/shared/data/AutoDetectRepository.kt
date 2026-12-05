@@ -435,7 +435,7 @@ object AutoDetectRepository {
     }
 
     private suspend fun probeProtocol(protocol: AetherProtocol, context: PlatformContext): ProtocolProbeResult {
-        return withContext(Dispatchers.Default) {
+        return withContext(Dispatchers.IO) {
             try {
                 when (protocol) {
                     AetherProtocol.MASQUE -> probeMasque(context)
@@ -451,7 +451,7 @@ object AutoDetectRepository {
     }
 
     private suspend fun probeMasque(context: PlatformContext): ProtocolProbeResult {
-        return withContext(Dispatchers.Default) {
+        return withContext(Dispatchers.IO) {
             updateState(_state.value.copy(currentStep = "MASQUE: TCP latency..."))
             val tcpSamplesCc = measureTcpLatency(CONNECTIVITY_CHECK_HOST, CONNECTIVITY_CHECK_PORT, 1)
             val tcpMedianCc = medianLatency(tcpSamplesCc)
@@ -479,7 +479,7 @@ object AutoDetectRepository {
     }
 
     private suspend fun probeWireGuard(context: PlatformContext): ProtocolProbeResult {
-        return withContext(Dispatchers.Default) {
+        return withContext(Dispatchers.IO) {
             updateState(_state.value.copy(currentStep = "WireGuard: TCP latency..."))
             val udpSamples = measureUdpDnsLatency(UDP_TARGET_HOST, UDP_TARGET_PORT, 1)
             val tcpSamplesCc = measureTcpLatency(CONNECTIVITY_CHECK_HOST, CONNECTIVITY_CHECK_PORT, 1)
@@ -498,7 +498,7 @@ object AutoDetectRepository {
     }
 
     private suspend fun probeGool(context: PlatformContext): ProtocolProbeResult {
-        return withContext(Dispatchers.Default) {
+        return withContext(Dispatchers.IO) {
             updateState(_state.value.copy(currentStep = "Gool: TCP latency..."))
             val udpSamples = measureUdpDnsLatency(UDP_TARGET_HOST, UDP_TARGET_PORT, 1)
             val tcpSamplesCc = measureTcpLatency(CONNECTIVITY_CHECK_HOST, CONNECTIVITY_CHECK_PORT, 1)
@@ -518,7 +518,7 @@ object AutoDetectRepository {
 
     private suspend fun probeMtu(context: PlatformContext): MtuProbeResult {
         val systemUtils = getSystemUtils(context)
-        return withContext(Dispatchers.Default) {
+        return withContext(Dispatchers.IO) {
             try {
                 val localMtu = systemUtils.getInterfaceMtu().coerceIn(1280, 9000)
                 LogRepository.i("MTU Probe: Local interface MTU = $localMtu", "AutoDetect")

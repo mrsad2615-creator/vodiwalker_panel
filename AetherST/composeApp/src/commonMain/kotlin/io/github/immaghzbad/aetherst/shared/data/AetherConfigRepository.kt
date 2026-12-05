@@ -79,7 +79,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         migrateCoreLoggingDefault()
         migrateFlagshipPreset()
         migratePureLink()
-        return readFromSettings("")
+        return normalizeStrategy(readFromSettings(""))
     }
 
     /** One-time upgrade to the flagship profile for installs still on the default profile. */
@@ -118,7 +118,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
     }
 
     private fun loadManualConfig(): AetherConfig {
-        return readFromSettings("manual_")
+        return normalizeStrategy(readFromSettings("manual_"))
     }
 
     private fun readFromSettings(prefix: String): AetherConfig {
@@ -252,10 +252,12 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             appLanguage = sanitizeAppLanguage(settings.getString("${prefix}app_language", "auto")),
             ambientBackground = settings.getBoolean("${prefix}ambient_background", true),
             instantConnect = settings.getBoolean("${prefix}instant_connect", true),
+            turboConnect = settings.getBoolean("${prefix}turbo_connect", false),
             bestConnectionEnabled = settings.getBoolean("${prefix}best_connection_enabled", false),
             bestConnectionIntervalMin = (settings.getString("${prefix}best_connection_interval_min", "5").toIntOrNull() ?: 5).coerceIn(3, 30),
             lastResortFallback = settings.getBoolean("${prefix}last_resort_fallback", true),
             dualLayer = settings.getBoolean("${prefix}dual_layer", true),
+            smartChainEgress = settings.getBoolean("${prefix}smart_chain_egress", true),
             tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
             blockedPackages = settings.getStringSet("${prefix}blocked_packages", emptySet()),
@@ -344,9 +346,16 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         return if (v.isEmpty() || v.matches(Regex("^[a-z]{2}$"))) v else ""
     }
 
+    /** Turbo and strong are one choice: a config with both on (an older build, or two controls racing) resolves to turbo. */
+    private fun normalizeStrategy(cfg: AetherConfig): AetherConfig {
+        if (!cfg.turboConnect || !cfg.bestConnectionEnabled) return cfg
+        LogRepository.i("[Config] turbo and strong connection were both on -> turbo (one connect strategy at a time)")
+        return cfg.copy(bestConnectionEnabled = false)
+    }
+
     fun updateConfig(newConfig: AetherConfig) {
         val oldConfig = _config.value
-        val sanitized = newConfig
+        val sanitized = normalizeStrategy(newConfig)
         var manualConfig = enforceWireGuardConstraints(sanitized.copy(presetId = "custom"))
         
         val finalConfig = if (oldConfig.protocol != manualConfig.protocol) {
@@ -366,7 +375,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
 
     fun applyDetectedConfig(newConfig: AetherConfig) {
         val oldConfig = _config.value
-        var manualConfig = enforceWireGuardConstraints(newConfig.copy(presetId = "custom"))
+        var manualConfig = enforceWireGuardConstraints(normalizeStrategy(newConfig).copy(presetId = "custom"))
 
         if (oldConfig.protocol != manualConfig.protocol) {
             saveProtocolSettings(oldConfig)
@@ -499,10 +508,12 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putString("${prefix}app_language", sanitizeAppLanguage(cfg.appLanguage))
         settings.putBoolean("${prefix}ambient_background", cfg.ambientBackground)
         settings.putBoolean("${prefix}instant_connect", cfg.instantConnect)
+        settings.putBoolean("${prefix}turbo_connect", cfg.turboConnect)
         settings.putBoolean("${prefix}best_connection_enabled", cfg.bestConnectionEnabled)
         settings.putString("${prefix}best_connection_interval_min", cfg.bestConnectionIntervalMin.toString())
         settings.putBoolean("${prefix}last_resort_fallback", cfg.lastResortFallback)
         settings.putBoolean("${prefix}dual_layer", cfg.dualLayer)
+        settings.putBoolean("${prefix}smart_chain_egress", cfg.smartChainEgress)
         settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
         settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)
         settings.putStringSet("${prefix}blocked_packages", cfg.blockedPackages)

@@ -39,6 +39,17 @@ object Bridge : BridgeContract {
     val fastestResult = MutableStateFlow<FastestResult?>(null)
     /** True while that measurement runs (the dashboard says "measuring…" instead of a stale number). */
     val fastestMeasuring = MutableStateFlow(false)
+    /**
+     * Written by the VPN service: true only while the TUN interface and its engine are live; "connected" in the UI
+     * (TUNNEL mode) needs this. The default is true — the signal means "the service reports the TUN gone"
+     * (revoked, destroyed, rolled back), never "nobody has told us yet": a service instance clears it on creation
+     * and sets it again once the interface is up.
+     */
+    val tunActive = MutableStateFlow(true)
+    /** True for a session that was connected in turbo mode (connect first, optimise later). */
+    val turboSession = MutableStateFlow(false)
+    /** Smart chain egress released the Psiphon chain for this session; the value is how many times slower it was (0 = not released). */
+    val chainAutoReleasedRatio = MutableStateFlow(0f)
 
     var pickFile: ((onResult: (String?) -> Unit) -> Unit)? = null
     var saveFile: ((fileName: String, content: String, onResult: (Boolean) -> Unit) -> Unit)? = null

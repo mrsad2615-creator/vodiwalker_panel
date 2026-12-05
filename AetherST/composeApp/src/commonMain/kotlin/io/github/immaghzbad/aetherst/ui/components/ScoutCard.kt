@@ -127,7 +127,7 @@ fun BestConnectionCard(
                 }
                 Spacer(modifier = Modifier.width((8 * s).dp))
                 Switch(
-                    checked = config.bestConnectionEnabled,
+                    checked = config.strongConnection,
                     onCheckedChange = onToggle,
                     modifier = Modifier
                         .testTag("best_connection_switch")

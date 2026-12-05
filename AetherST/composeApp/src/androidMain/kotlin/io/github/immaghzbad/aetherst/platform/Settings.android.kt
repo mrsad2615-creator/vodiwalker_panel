@@ -36,6 +36,11 @@ class AndroidSettings(context: Context) : Settings {
             )
         }
     }
+
+    /** A commit() waits for the apply() writes still in flight, so the crash log survives the process. */
+    override fun flush() {
+        runCatching { prefs.edit().commit() }
+    }
 }
 
 actual fun getSettings(context: PlatformContext): Settings = AndroidSettings(context.context)

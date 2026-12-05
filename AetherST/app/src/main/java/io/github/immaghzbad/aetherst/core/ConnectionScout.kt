@@ -196,15 +196,30 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
         // Hard bound: new probes stop starting at the deadline, and the ones still running (a handshake that is
         // retransmitting, a download in flight) are cut this much later; whatever was measured by then is the result.
-        withTimeoutOrNull(budgetMs + PROBE_TIMEOUT_MS + MEASURE_TIMEOUT_MS) {
+        // Every edge gets its own coroutine at once; the semaphore keeps only [PARALLEL] of them measuring.
+        val probes = ArrayList<Job>()
+        withTimeoutOrNull(budgetMs + PRE_TAIL_MS) {
             coroutineScope {
-                // Every edge gets its own coroutine at once; the semaphore keeps only [PARALLEL] of them measuring.
                 candidates.forEachIndexed { i, c ->
-                    launch {
+                    probes += launch {
                         window.withPermit {
                             if (!host.sessionLive() || stop.get() || System.currentTimeMillis() > deadline) return@withPermit
                             runOne(c, i)
                         }
+                    }
+                }
+                // Nothing answered for most of the budget: nothing is listening. Cut the probes in flight and connect
+                // on the default edge instead of waiting the tail out (the 43 s -> "nothing answered" case).
+                launch {
+                    val giveUpAt = started + (budgetMs * PRE_GIVEUP_SHARE).toLong()
+                    fun anyAnswered(): Boolean = synchronized(lock) { measured.any { it.ok } }
+                    while (isActive && System.currentTimeMillis() < giveUpAt) {
+                        delay(500)
+                        if (anyAnswered()) return@launch
+                    }
+                    if (isActive && !anyAnswered()) {
+                        LogRepository.w("[Scout] no edge answered after ${(budgetMs * PRE_GIVEUP_SHARE / 1000).toInt()}s -> giving the search up; the core's own hunt takes over")
+                        probes.forEach { it.cancel() }
                     }
                 }
             }
@@ -707,8 +722,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Per-candidate budget for auto-scan candidates (the core has to find a gateway first). */
         const val AUTO_PROBE_TIMEOUT_MS: Long = 20_000L
         const val BEST_TTL_MS: Long = 12 * 60 * 60 * 1000L
-        /** Wall-clock budget of the search that runs before every connect (a bounded window of [PARALLEL] probes). */
-        const val PRE_BUDGET_MS: Long = 24_000L
+        /** Wall-clock budget of the search that runs before every connect (a bounded window of [PARALLEL] probes).
+         *  14 s: a link that needs longer than this to answer is not a fast link — the core's own hunt (0.2 s per edge
+         *  on average) takes over and the background watch optimises later. */
+        const val PRE_BUDGET_MS: Long = 14_000L
+        /** Past the budget, the probes still in flight get this long to finish; then they are cut and the result stands. */
+        const val PRE_TAIL_MS: Long = 12_000L
+        /** When no probe has answered after this share of the budget, the search is given up: nothing is listening. */
+        const val PRE_GIVEUP_SHARE: Float = 0.75f
         /** Budget of one probe core's handshake (the listener wait) — the core's own window for a pinned edge, which
          *  retransmits the handshake at 0.75 s, 2 s, 5 s and 10 s; the measurement has [MEASURE_TIMEOUT_MS] of its own. */
         const val PROBE_TIMEOUT_MS: Long = 10_000L
@@ -726,8 +747,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val PORT_RELEASE_WAIT_MS: Long = 1_500L
         const val MAX_CANDIDATES = 12
         /** Probe cores measuring at the same time. Six at once on an 8-core phone starved each other and the
-         *  measurements themselves (the same edge read 2-3x apart between runs); four leave the cores room. */
-        const val PARALLEL = 4
+         *  measurements themselves (the same edge read 2-3x apart between runs); three leave the cores room and
+         *  the phone's radios, while a wave of 12 edges still fits the budget. */
+        const val PARALLEL = 3
         /** Probe cores bind userPort+10..+10+PROBE_PORT_COUNT-1 (their HTTP proxies 100 above). */
         const val PROBE_PORT_COUNT = 8
         /** Edges raced in each background re-search (the session's best so far plus new ones). */
@@ -783,7 +805,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 val top = ranked.filter { it.ok && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
                     .sortedByDescending { it.score }
                     .take(REMEMBERED_FIRST)
-                if (top.isEmpty()) return
+                // An empty ranked list means "forget them all": the stale link must not survive a failed turbo pin.
                 val now = System.currentTimeMillis()
                 getSettings(PlatformContext(context)).putString(KEY_TOP, top.joinToString("\n") { c ->
                     "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|$now"

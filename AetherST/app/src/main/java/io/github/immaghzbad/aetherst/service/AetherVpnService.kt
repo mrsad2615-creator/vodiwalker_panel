@@ -22,6 +22,7 @@ import androidx.core.app.NotificationCompat
 import io.github.immaghzbad.aetherst.MainActivity
 import io.github.immaghzbad.aetherst.R
 import io.github.immaghzbad.aetherst.core.ConnectionController
+import io.github.immaghzbad.aetherst.core.CrashGuard
 import io.github.immaghzbad.aetherst.core.DnsMap
 import io.github.immaghzbad.aetherst.core.HevEngineSettings
 import io.github.immaghzbad.aetherst.core.HevTun2SocksConfig
@@ -50,11 +51,11 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import java.io.InputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -72,7 +73,7 @@ class AetherVpnService : VpnService() {
     private var activeTunnelEngine: TunnelEngine? = null
 
     private var wakeLock: PowerManager.WakeLock? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val scope = CrashGuard.ownedScope()
     private val stateMutex = Mutex()
     private val activeAttemptId = AtomicLong(0)
     private val commandCounter = AtomicLong(0)
@@ -87,8 +88,13 @@ class AetherVpnService : VpnService() {
     private var isNetworkCallbackRegistered = false
     private var autoReconnectJob: Job? = null
     private var lastNetworkLostTime: Long = 0L
+    private val instanceId: Int = (instanceSeq.incrementAndGet()).toInt().also { liveInstance = it }
 
     companion object {
+        /** Id of the live instance: a late onDestroy must not stop a session a newer instance already owns. */
+        @Volatile
+        private var liveInstance: Int = 0
+        private val instanceSeq = AtomicLong(0)
         const val ACTION_START = "io.github.immaghzbad.aetherst.ACTION_START"
         const val ACTION_STOP = "io.github.immaghzbad.aetherst.ACTION_STOP"
         const val ACTION_RESTART = "io.github.immaghzbad.aetherst.ACTION_RESTART"
@@ -130,6 +136,9 @@ class AetherVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        // A fresh instance has no interface yet: the dashboard must not show "connected" for a core that may
+        // still be running from before (the TUN is raised again by startAttempt).
+        Bridge.tunActive.value = false
         LogRepository.initialize(getSettings(PlatformContext(this)))
         PsiphonController.setVpnService(this)
         TorController.setVpnService(this)
@@ -140,10 +149,10 @@ class AetherVpnService : VpnService() {
 
         scope.launch {
             ConnectionController.status.collect { status ->
-                updateNotification()
-                handleTunLifecycle(status)
-                handleAutoReconnectOnStatus(status)
-                runCatching { AetherWidgetProvider.updateAllWidgets(this@AetherVpnService) }
+                CrashGuard.guardSuspend("notification update") { updateNotification() }
+                CrashGuard.guardSuspend("TUN lifecycle ($status)") { handleTunLifecycle(status) }
+                CrashGuard.guardSuspend("auto-reconnect ($status)") { handleAutoReconnectOnStatus(status) }
+                CrashGuard.guardSuspend("widget update") { AetherWidgetProvider.updateAllWidgets(this@AetherVpnService) }
             }
         }
 
@@ -348,42 +357,60 @@ class AetherVpnService : VpnService() {
     override fun onRevoke() {
         super.onRevoke()
         isUserInitiatedStop = false
-        LogRepository.w("[VpnService] VPN revoked by system or other app")
-        val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
+        LogRepository.w("[VpnService] VPN revoked by system or other app -> the TUN is gone; tearing the session down now")
+        val config = CrashGuard.guard("read config on revoke") { AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value }
         val attemptId = activeAttemptId.getAndSet(0)
+        commandCounter.incrementAndGet()
         runCatching { startupJob?.cancel() }
         stopStatsJob()
-        runCatching {
-            kotlinx.coroutines.runBlocking {
-                stateMutex.withLock {
-                    hevEngine?.requestStop()
-                    hevEngine = null
-                    socksBridge?.stop()
-                    socksBridge = null
-                    closeVpnInterface(attemptId)
-                    activeTunnelEngine = null
+        autoReconnectJob?.cancel()
+        autoReconnectJob = null
+        // The dashboard stops saying "connected" this instant, whatever the core does next: without a TUN there is no VPN.
+        ConnectionController.markStoppedForUi()
+        Bridge.tunActive.value = false
+        // Hand the live objects over and tear them down off the main thread (onRevoke runs on it; a blocking
+        // wait here used to freeze the UI). The stop runs on the guard scope: onDestroy may cancel ours any moment.
+        val engine = hevEngine
+        val bridge = socksBridge
+        val descriptor = vpnInterface
+        hevEngine = null
+        socksBridge = null
+        vpnInterface = null
+        activeTunnelEngine = null
+        CrashGuard.scope.launch {
+            runCatching { engine?.requestStop() }
+            runCatching { bridge?.stop() }
+            runCatching { descriptor?.close() }
+            if (descriptor != null) LogRepository.i("[Tun] [attempt=$attemptId] Closed (revoked)")
+            if (config == null || config.connectionMode != ConnectionMode.PROXY_ONLY) {
+                runCatching { withTimeoutOrNull(12_000) { getController().stop() } }
+                    .onFailure { LogRepository.e("[VpnService] controller stop after revoke failed: ${it.localizedMessage}") }
+                if (ConnectionController.status.value != ConnectionStatus.STOPPED) {
+                    LogRepository.w("[VpnService] controller did not reach STOPPED after the revoke -> marking the session stopped for the UI")
+                    ConnectionController.markStoppedForUi()
                 }
-            }
-        }
-        scope.launch {
-            if (config.connectionMode != ConnectionMode.PROXY_ONLY) {
-                getController().stop()
             } else {
                 LogRepository.i("[VpnService] Revoked but keeping core alive for Proxy Mode")
             }
-            stopForeground(STOP_FOREGROUND_REMOVE)
-            stopSelf()
+            withContext(Dispatchers.Main) {
+                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+                runCatching { stopSelf() }
+            }
         }
     }
 
-    private fun startAttempt(commandId: Long) {
+    /**
+     * Raises the TUN and its engine, then the core. With [reattach] the core is already running (RUNNING arrived while
+     * the interface was gone: a revoke, a destroyed service) and only the TUN is put back in front of it.
+     */
+    private fun startAttempt(commandId: Long, reattach: Boolean = false) {
         startupJob = scope.launch {
             if (commandCounter.get() != commandId) return@launch
 
             val attemptId = stateMutex.withLock {
                 if (commandCounter.get() != commandId) return@launch
                 val current = ConnectionController.status.value
-                if (current == ConnectionStatus.RUNNING || current == ConnectionStatus.VALIDATING) return@launch
+                if (!reattach && (current == ConnectionStatus.RUNNING || current == ConnectionStatus.VALIDATING)) return@launch
                 
                 val id = System.currentTimeMillis()
                 activeAttemptId.set(id)
@@ -461,9 +488,13 @@ class AetherVpnService : VpnService() {
                     lastBridgeUpstream = "$bridgeHost:$bridgePort"
                 }
 
-                getController().start()
-                if (ConnectionController.status.value != ConnectionStatus.RUNNING) {
-                    throw IllegalStateException("Core failed to start")
+                // The engine is live in front of the core: from here the TUN counts as active for the dashboard.
+                Bridge.tunActive.value = true
+                if (!reattach) {
+                    getController().start()
+                    if (ConnectionController.status.value != ConnectionStatus.RUNNING) {
+                        throw IllegalStateException("Core failed to start")
+                    }
                 }
                 ensureCurrentAttempt(attemptId)
 
@@ -698,6 +729,7 @@ class AetherVpnService : VpnService() {
     private suspend fun rollback(attemptId: Long, reason: String) {
         LogRepository.e("[VpnService] Rollback: $reason")
         stopStatsJob()
+        Bridge.tunActive.value = false
         val status = ConnectionController.status.value
         val pauseOnly = !isUserInitiatedStop &&
                 (status == ConnectionStatus.RECONNECTING || status == ConnectionStatus.DATAPLANE_VALIDATED || status == ConnectionStatus.SOCKS_READY)
@@ -711,6 +743,7 @@ class AetherVpnService : VpnService() {
     }
 
     private fun stopVpnService(commandId: Long) {
+        Bridge.tunActive.value = false
         autoReconnectJob?.cancel()
         autoReconnectJob = null
         scope.launch {
@@ -764,6 +797,7 @@ class AetherVpnService : VpnService() {
                 stopStatsJob()
                 hevEngine?.pause()
             } else {
+                Bridge.tunActive.value = false
                 hevEngine?.requestStop()
                 hevEngine = null
                 socksBridge?.stop()
@@ -792,6 +826,18 @@ class AetherVpnService : VpnService() {
                 hevEngine?.pause()
             }
             ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> {
+                // The core runs but the interface is gone (a START_STICKY restart after the process was killed, a
+                // destroyed service, a revoked TUN): put it back in front of the core. Nothing else shows "connected".
+                if (vpnInterface == null && !isUserInitiatedStop && startupJob?.isActive != true) {
+                    val mode = CrashGuard.guard("read mode") {
+                        AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value.connectionMode
+                    }
+                    if (mode == ConnectionMode.TUNNEL) {
+                        LogRepository.w("[VpnService] RUNNING without a TUN -> putting the interface back in front of the core")
+                        startAttempt(commandCounter.incrementAndGet(), reattach = true)
+                        return
+                    }
+                }
                 if (!wasEverRunning) return
                 val psiphonUrl = ActiveProxyProvider.psiphonProxyUrl
                 val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
@@ -946,6 +992,7 @@ class AetherVpnService : VpnService() {
     }
 
     private fun closeVpnInterface(attemptId: Long) {
+        Bridge.tunActive.value = false
         vpnInterface?.let {
             runCatching { it.close() }
             vpnInterface = null
@@ -1176,6 +1223,22 @@ class AetherVpnService : VpnService() {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         manager.cancel(NOTIFICATION_ID)
         stopForeground(STOP_FOREGROUND_REMOVE)
+        Bridge.tunActive.value = false
+        // The service is gone, so the TUN is gone. A core that still reports a session would be a ghost (the dashboard
+        // "connected" with no VPN — the 1.13 bug): stop it on the guard scope, unless a newer instance took over.
+        val st = ConnectionController.status.value
+        if (st == ConnectionStatus.RUNNING || st == ConnectionStatus.RECONNECTING || st == ConnectionStatus.VALIDATING || st == ConnectionStatus.STARTING) {
+            LogRepository.w("[VpnService] service destroyed while $st -> the session cannot outlive its TUN")
+            CrashGuard.scope.launch {
+                delay(1_500)
+                if (liveInstance != instanceId) {
+                    LogRepository.i("[VpnService] a newer service instance (\$liveInstance) owns the session -> leaving the core alone")
+                    return@launch
+                }
+                ConnectionController.markStoppedForUi()   // drops "connecting" right away
+                runCatching { withTimeoutOrNull(12_000) { getController().stop() } }
+            }
+        }
         super.onDestroy()
     }
 }

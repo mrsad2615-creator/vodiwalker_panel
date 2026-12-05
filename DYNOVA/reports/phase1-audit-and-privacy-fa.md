@@ -118,7 +118,11 @@ _(در ادامه با نتایج دقیق گزارش API هر اجرا تکمی
 
 | `47441746197` | `c90f584` | **مرحلهٔ ۲ سبز — بازیابی ترتیب خانهٔ ۶.۴.۵** | ✅ **موفق** — APK: `26,620,285` B، SHA-256 `af45ab3e97e3b48690d46d09a1f3faeae75d21d6294c91f1daf95870795c1021` | ✅ **PASS — 185/185 در 46 سوئیت (0 شکست / 0 خطا / 0 ردشده)** | ✅ **موفق — ۰ خطا، ۴۱ هشدار** |
 
+| `47478136590` | `f0a03ea` | **مرحلهٔ ۳ سبز — تفکیک Music/Notification بازشده + مستثنای بکاپ تاریخچهٔ OTP** | ✅ **موفق** — APK: `26,637,674` B، SHA-256 `1bb46e5ee6a10f633f7ee51363fe42a21dbc7be3d6c99c2a2860cdaa609802e2` (artifact `15914693879`) | ✅ **PASS — 186/186 در 47 سوئیت (0 شکست / 0 خطا / 0 ردشده)** — شامل `BackupPrivacyRulesTests`، `IslandShellArchitectureTests` (بودجهٔ هر ۴ توزیع‌کننده)، `MusicSeek645UiTests` و `IslandSampleDisclosureTests` | ✅ **موفق — ۰ خطا، ۴۱ هشدار** |
+
 بستهٔ مرحلهٔ ۲ (`c90f584`): `DYNOVA-stage2-phase1-c90f584.zip` — `22,027,806` بایت (۱۹۸ فایل، CRC سالم، بدون `build/` و اسرار)، SHA-256 `0ff2740bc985dc06673cb2bfcab1cd70ff5281fa9e8384fa53027e3dec0c20bd`؛ در Google Drive (`154IdK_MMLa-W_ilAO3lT7sCkOzR4Iwp0`) و Dropbox (`/DYNOVA-stage2-phase1-c90f584.zip`، rev `01661d6db3a3a920000000304e90c93`) با تطبیق هش ذخیره شد.
+
+> کامیت نهایی پس از `f0a03ea` صرفاً ثبت همین ردیف تأییدشده در مستندات است (بدون هیچ تغییری در کد برنامه، منابع یا تست‌ها)؛ هش APK و ZIP بستهٔ نهایی در فایل `SHA256SUMS` همراه بسته در Drive/Dropbox و در کامنت کامیت CI همان کامیت ثبت شده است.
 
 ### محدودیت شبکهٔ سندباکس
 دانلود مستقیم artifact و لاگ ZIP گیت‌هاب (میزبانی‌شده روی Azure / `results-receiver.actions.githubusercontent.com`) در سندباکس مسدود است؛ اما خود artifactها در GitHub Actions آپلود می‌شوند و از رابط وب گیت‌هاب قابل دانلود هستند. برای راستی‌آزمایی کامل از درون سندباکس، workflow خلاصهٔ JUnit XML، Lint XML، SHA-256 و حجم APK و دم لاگ خطاهای کنسول را در Step Summary و یک کامیت‌کامنت یکتا (`<!-- dynova-ci-report -->`) از طریق `api.github.com` منتشر می‌کند.

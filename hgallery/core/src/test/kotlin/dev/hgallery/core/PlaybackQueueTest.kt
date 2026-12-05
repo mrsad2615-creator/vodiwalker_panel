@@ -42,7 +42,12 @@ class PlaybackQueueTest {
 
     @Test
     fun onlyVideosAreQueued() {
-        val queue = PlaybackQueue.from(listOf(item(1), photo(2), item(3)))
+        // Dates given explicitly: the helper's default (`id * 1000`) makes a larger id an
+        // *older* clip, and the queue is newest first, so relying on it here would have
+        // asserted the ordering rule by accident and hidden which rule failed.
+        val queue = PlaybackQueue.from(
+            listOf(item(1, dateMs = 3_000), photo(2), item(3, dateMs = 1_000)),
+        )
         assertEquals(listOf(1L, 3L), queue.ids)
     }
 
@@ -79,18 +84,30 @@ class PlaybackQueueTest {
     fun metadataChangesAloneDoNotMakeANewQueue() {
         // A thumbnail generated, a duration re-read, a favourite written: all of these
         // change the item and none of them change what plays next.
-        val first = PlaybackQueue.from(listOf(item(1, durationMs = 1_000), item(2, durationMs = 2_000)))
-        val refreshed = listOf(item(1, durationMs = 9_999), item(2, durationMs = 8_888))
+        val first = PlaybackQueue.from(
+            listOf(
+                item(1, durationMs = 1_000, dateMs = 2_000),
+                item(2, durationMs = 2_000, dateMs = 1_000),
+            ),
+        )
+        val refreshed = listOf(
+            item(1, durationMs = 9_999, dateMs = 2_000),
+            item(2, durationMs = 8_888, dateMs = 1_000),
+        )
         val stable = PlaybackQueue.stable(first, refreshed)
         assertSame(first, stable)
-        // and the stale durations do not leak: the queue kept is the first one on purpose
+        // The queue kept is the first one, durations included: a caller that needed the
+        // refreshed metadata would be asking `stable` the wrong question.
         assertEquals(1_000L, stable.items[0].durationMs)
     }
 
     @Test
     fun aClipAddedMakesANewQueue() {
-        val first = PlaybackQueue.from(listOf(item(1)))
-        val grown = PlaybackQueue.stable(first, listOf(item(1), item(2)))
+        val first = PlaybackQueue.from(listOf(item(1, dateMs = 2_000)))
+        val grown = PlaybackQueue.stable(
+            first,
+            listOf(item(1, dateMs = 2_000), item(2, dateMs = 1_000)),
+        )
         assertEquals(listOf(1L, 2L), grown.ids)
     }
 

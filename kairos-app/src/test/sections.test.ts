@@ -28,6 +28,7 @@ describe('section identity', () => {
       'projects',
       'settings',
       'motivation',
+      'knowledge',
     ];
     expect(SECTION_LIST).toHaveLength(tabs.length);
 

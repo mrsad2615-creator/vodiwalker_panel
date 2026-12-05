@@ -78,6 +78,7 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
           role="dialog"
           aria-modal="true"
           aria-label={title}
+          data-motion-dialog
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -86,6 +87,7 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
             transition={{ duration: reduceMotion ? 0 : 0.18 }}
             onClick={onClose}
             className="fixed inset-0 bg-[color-mix(in_srgb,var(--bg)_84%,transparent)] backdrop-blur-[6px]"
+            data-motion-backdrop
           />
 
           <motion.div

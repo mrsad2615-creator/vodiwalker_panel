@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, CornerDownLeft, X } from '@/components/ui/icons';
 import { useGoals, useHabits, useTasks } from '@/lib/queries';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { db } from '@/lib/db';
 import { buildSearchIndex, searchEverything, type SearchResult } from '@/lib/search';
 import { useApp } from '@/context/AppContext';
 
@@ -9,6 +11,7 @@ const KIND_LABEL: Record<SearchResult['kind'], string> = {
   task: 'وظیفه',
   habit: 'عادت',
   goal: 'هدف',
+  note: 'یادداشت',
 };
 
 interface SearchSheetProps {
@@ -29,14 +32,15 @@ export function SearchSheet({ open, onClose }: SearchSheetProps) {
   const tasks = useTasks();
   const habits = useHabits();
   const goals = useGoals();
+  const notes = useLiveQuery(() => db.knowledgeNotes.toArray(), [], []);
 
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const index = useMemo(
-    () => buildSearchIndex({ tasks, habits, goals }),
-    [tasks, habits, goals]
+    () => buildSearchIndex({ tasks, habits, goals, notes }),
+    [tasks, habits, goals, notes]
   );
   const results = useMemo(() => searchEverything(query, index), [query, index]);
 

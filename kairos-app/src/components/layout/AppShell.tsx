@@ -12,6 +12,7 @@ import {
   Lightning,
   Sliders,
   Sparkles,
+  BookOpen,
 } from '@/components/ui/icons';
 import type { NavTab } from '@/types/domain';
 import { applySectionAppearance } from '@/lib/sections';
@@ -37,11 +38,12 @@ const DESTINATIONS: { id: NavTab; label: string; hint: string; icon: typeof Home
   { id: 'tasks', label: 'وظایف', hint: 'کارها و اولویت‌ها', icon: CheckSquare },
   { id: 'habits', label: 'عادت‌ها', hint: 'عادت‌ها و پیگیری', icon: Flame },
   { id: 'focus', label: 'تمرکز', hint: 'زمان‌سنج و فضای صوتی', icon: Timer },
-  { id: 'motivation', label: 'انگیزه', hint: 'قدرت، حرکت و امید', icon: Lightning },
+  { id: 'motivation', label: 'بینش سیاسی', hint: 'قدرت، ذهن و کنش جمعی', icon: Lightning },
   { id: 'projects', label: 'پروژه‌ها', hint: 'هدف ← پروژه ← مرحله ← کار', icon: FolderOpen },
   { id: 'calendar', label: 'تقویم', hint: 'نمای ماهانه شمسی و برنامه‌ی روز', icon: CalendarDays },
   { id: 'analytics', label: 'تحلیل عملکرد', hint: 'روند، گزارش ماهانه و سالانه', icon: BarChart3 },
   { id: 'settings', label: 'تنظیمات', hint: 'پروفایل، یادآوری و پشتیبان‌گیری', icon: Settings },
+  { id: 'knowledge', label: 'خزانه دانش', hint: 'یادداشت‌های محلی و برچسب‌ها', icon: BookOpen },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {
@@ -206,7 +208,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <button
             type="button"
             onClick={() => handleNav('dashboard')}
-            aria-label="خانه"
+            aria-label="خانه KAIROS"
             className="flex min-h-11 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
           >
             <KairosMarkTile size={26} />

@@ -28,6 +28,7 @@ import type { AssistantHistoryEntry, NavTab } from '@/types/domain';
  */
 
 const EMPTY_SNAPSHOT: AssistantSnapshot = { tasks: [], habits: [], habitLogs: [], goals: [], projects: [], stages: [], sessions: [], lastChange: null, lastBatch: null };
+const CINEMATIC_VIEWS = ['full', 'portrait', 'face-soft', 'profile', 'back', 'details'] as const;
 
 const CHANGE_LABELS = {
   'task.complete': 'تکمیل وظیفه', 'task.today': 'انتقال موعد به امروز', 'task.tomorrow': 'انتقال موعد به فردا',
@@ -36,52 +37,34 @@ const CHANGE_LABELS = {
 
 export function CommandCenter() {
   const [query, setQuery] = useState('');
-  const [companionMood, setCompanionMood] = useState<'soft' | 'smile' | 'wink' | 'surprise'>('soft');
-  const [companionPose, setCompanionPose] = useState<'hero' | 'portrait' | 'seated' | 'reclined' | 'turned'>('hero');
+  const [companionPose, setCompanionPose] = useState<'full' | 'portrait' | 'back' | 'profile' | 'details' | 'face-open' | 'face-soft' | 'face-surprise' | 'face-wink'>('full');
   const [companionExpanded, setCompanionExpanded] = useState(false);
-  const [companionDance, setCompanionDance] = useState(false);
-  const [companionInteraction, setCompanionInteraction] = useState('لمس: واکنش · نگه‌داشتن: جشن · کشیدن: تغییر ژست');
-  const gestureStart = useRef<{ x: number; y: number; longPress: boolean } | null>(null);
-  const gestureTimer = useRef<number | null>(null);
-  const companionPoses = ['hero', 'portrait', 'seated', 'reclined', 'turned'] as const;
-  const beginCompanionGesture = (event: React.PointerEvent<HTMLDivElement>) => {
-    if ((event.target as HTMLElement).closest('button')) return;
-    gestureStart.current = { x: event.clientX, y: event.clientY, longPress: false };
-    gestureTimer.current = window.setTimeout(() => {
-      if (!gestureStart.current) return;
-      gestureStart.current.longPress = true;
-      setCompanionDance(true);
-      setCompanionMood('smile');
-      setCompanionInteraction('جشن کوتاه!');
-      void triggerHaptic('light');
-    }, 520);
-  };
-  const endCompanionGesture = (event: React.PointerEvent<HTMLDivElement>) => {
-    const start = gestureStart.current;
-    if (!start) return;
-    if (gestureTimer.current !== null) window.clearTimeout(gestureTimer.current);
-    gestureTimer.current = null;
-    gestureStart.current = null;
-    if (start.longPress) return;
-    const dx = event.clientX - start.x;
-    const dy = event.clientY - start.y;
-    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy)) {
-      const current = companionPoses.indexOf(companionPose);
-      setCompanionPose(companionPoses[(current + (dx < 0 ? 1 : companionPoses.length - 1)) % companionPoses.length]);
-      setCompanionInteraction('ژست همراه عوض شد');
-      void triggerHaptic('light');
-    } else if (Math.abs(dx) < 12 && Math.abs(dy) < 12) {
-      setCompanionMood((mood) => mood === 'soft' ? 'smile' : 'soft');
-      setCompanionInteraction('واکنش همراه تغییر کرد');
-      void triggerHaptic('light');
-    }
-  };
-  useEffect(() => () => { if (gestureTimer.current !== null) window.clearTimeout(gestureTimer.current); }, []);
+  const [cinematicPlay, setCinematicPlay] = useState(false);
+  const [modelRevealed, setModelRevealed] = useState(false);
+  const activationHoldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const companionViews = {
+    full: { label: 'تمام‌قد', src: '/companions/kai/full.webp' },
+    portrait: { label: 'چهره', src: '/companions/kai/portrait.webp' },
+    back: { label: 'نمای پشت', src: '/companions/kai/back.webp' },
+    profile: { label: 'نمای کناری', src: '/companions/kai/profile.webp' },
+    details: { label: 'نمای نزدیک آویز', src: '/companions/kai/heart-detail.webp' },
+    'face-open': { label: 'برش چهره · نگاه روبه‌رو', src: '/companions/kai/face-open.webp' },
+    'face-soft': { label: 'برش چهره · چشم‌های بسته', src: '/companions/kai/face-soft.webp' },
+    'face-surprise': { label: 'برش چهره · نگاه بالا', src: '/companions/kai/face-surprise.webp' },
+    'face-wink': { label: 'برش چهره · نمای نزدیک', src: '/companions/kai/face-wink.webp' },
+  } as const;
   useEffect(() => {
-    if (!companionDance) return;
-    const timeout = window.setTimeout(() => setCompanionDance(false), 1700);
-    return () => window.clearTimeout(timeout);
-  }, [companionDance]);
+    if (!cinematicPlay) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setCinematicPlay(false); setModelRevealed(false); return; }
+    const timer = window.setInterval(() => {
+      setCompanionPose((current) => {
+        const index = CINEMATIC_VIEWS.indexOf(current as (typeof CINEMATIC_VIEWS)[number]);
+        return CINEMATIC_VIEWS[(index + 1) % CINEMATIC_VIEWS.length];
+      });
+    }, 2800);
+    const shutdownTimer = window.setTimeout(() => { setCinematicPlay(false); setModelRevealed(false); }, CINEMATIC_VIEWS.length * 2800);
+    return () => { window.clearInterval(timer); window.clearTimeout(shutdownTimer); };
+  }, [cinematicPlay]);
   const commandInputRef = useRef<HTMLInputElement>(null);
   const [readError, setReadError] = useState('');
   const lastReadTopic = useRef<ReadTopic | null>(null);
@@ -112,6 +95,28 @@ export function CommandCenter() {
   const snapshot = useLiveQuery(readAssistantSnapshot);
   const { tasks, habits, habitLogs, goals, projects, stages, sessions, lastChange, lastBatch } = snapshot ?? EMPTY_SNAPSHOT;
   const { activeTab, setActiveTab, pushToast, focus } = useApp();
+  const beginActivationHold = () => {
+    if (cinematicPlay || activationHoldTimer.current) return;
+    // Start fetching the first cinematic frames during the five-second hold.
+    for (const pose of CINEMATIC_VIEWS) {
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = companionViews[pose].src;
+    }
+    activationHoldTimer.current = setTimeout(() => {
+      activationHoldTimer.current = null;
+      setModelRevealed(true);
+      setCinematicPlay(true);
+      void triggerHaptic('light');
+    }, 5000);
+  };
+  const cancelActivationHold = () => {
+    if (!activationHoldTimer.current) return;
+    clearTimeout(activationHoldTimer.current);
+    activationHoldTimer.current = null;
+  };
+  useEffect(() => () => cancelActivationHold(), []);
+  const stopCinematic = () => { setCinematicPlay(false); setModelRevealed(false); };
   const [batchReview, setBatchReview] = useState<UndoEntry | null>(null);
   const batchReviewRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (batchReview) batchReviewRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' }); }, [batchReview]);
@@ -344,52 +349,57 @@ export function CommandCenter() {
           <h1 className="assistant-hero__title">دستیار کایروس</h1>
           <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
         </div>
+        <button type="button" className="assistant-hero__secret-trigger" aria-label="برای فعال‌سازی نمایش ویژه، پنج ثانیه نگه دارید" disabled={cinematicPlay} onPointerDown={beginActivationHold} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>
+        <span className="sr-only" aria-live="polite">{modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
       </header>
-      <section className="companion-studio" aria-label="استودیوی همراه کایروس" data-mood={companionMood} data-expanded={companionExpanded} data-animation={companionDance ? 'dance' : 'idle'}>
-        <div className="companion-studio__art" onPointerDown={beginCompanionGesture} onPointerUp={endCompanionGesture} onPointerCancel={() => { if (gestureTimer.current !== null) window.clearTimeout(gestureTimer.current); gestureStart.current = null; }}>
-          <img key={companionPose} className="companion-studio__figure" src={companionPose === 'portrait' ? '/companion-luna-portrait.webp' : companionPose === 'seated' ? '/companion-luna-seated.webp' : companionPose === 'reclined' ? '/companion-luna-recline.webp' : companionPose === 'turned' ? '/companion-luna-turn.webp' : '/companion-luna.webp'} alt="" width="300" height="375" fetchPriority="high" />
-          <img key={companionMood} className="companion-studio__expression-portrait" src={`/companion-expression-${companionMood}.webp`} alt="" />
-          <span aria-hidden="true" className="companion-studio__orbit companion-studio__orbit--one" />
-          <span aria-hidden="true" className="companion-studio__orbit companion-studio__orbit--two" />
-          <span aria-hidden="true" className="companion-studio__spark companion-studio__spark--one">✦</span>
-          <span aria-hidden="true" className="companion-studio__spark companion-studio__spark--two">✧</span>
-          <button type="button" className="companion-studio__tap" aria-label="تعامل لمسی با همراه" onClick={() => { void triggerHaptic('light'); setCompanionDance(true); }}>♥</button>
+      {modelRevealed && <section className="companion-studio companion-studio--kai" aria-label="گالری شخصیت کای" data-expanded={companionExpanded} data-cinematic={cinematicPlay}>
+        <div className="companion-studio__art companion-studio__art--kai">
+          <span className="companion-studio__art-caption">KAI · CHARACTER STUDY</span>
+          <img key={companionPose} data-view={companionPose} className="companion-studio__figure companion-studio__figure--kai" src={companionViews[companionPose].src} alt={`کای، ${companionViews[companionPose].label}`} width="450" height="1254" loading="eager" decoding="async" fetchPriority="high" />
+          <span aria-hidden="true" className="companion-studio__light-rake companion-studio__light-rake--one" />
+          <span aria-hidden="true" className="companion-studio__light-rake companion-studio__light-rake--two" />
+          <div className="companion-studio__art-footer"><span className="companion-studio__art-index" dir="ltr">{String(Object.keys(companionViews).indexOf(companionPose) + 1).padStart(2, '0')} / 09</span><span>{companionViews[companionPose].label}</span><i aria-hidden="true" /></div>
         </div>
         <div className="companion-studio__content">
-          <p className="eyebrow">KAIROS · COMPANION STUDIO</p>
+          <p className="eyebrow">KAIROS · CHARACTER GALLERY</p>
           <div className="companion-studio__title-row">
-            <h2>همراه برنامه‌ریزی تو</h2>
+            <h2>کای، همراه کایروس</h2>
             <button type="button" className="companion-studio__expand" aria-expanded={companionExpanded} onClick={() => setCompanionExpanded((expanded) => !expanded)}>
-              {companionExpanded ? 'بستن' : 'نمای بزرگ'}
+              {companionExpanded ? 'نمای عادی' : 'نمای بزرگ'}
             </button>
           </div>
-          <p className="companion-studio__message" aria-live="polite">
-            {companionMood === 'soft' ? 'سلام، خوش اومدی. از یک قدم کوچک شروع کنیم؟' : companionMood === 'smile' ? 'آفرین! پیشرفتت از چیزی که فکر می‌کردی بیشتره.' : companionMood === 'wink' ? 'یه قدم دیگه؛ بعدش جشن کوچولو با من!' : 'اوه! این اتفاق غیرمنتظره بود؛ با هم از پسش برمیایم.'}
-          </p>
-          <p className="companion-studio__interaction" aria-live="polite">{companionInteraction}</p>
-          <p className="companion-studio__section-label">حالت چهره</p>
-          <div className="companion-studio__expressions" role="group" aria-label="انتخاب حالت چهره">
-            <button type="button" aria-label="حالت آرام" aria-pressed={companionMood === 'soft'} onClick={() => setCompanionMood('soft')}><img src="/companion-expression-soft.webp" alt="" /><span>آرام</span></button>
-            <button type="button" aria-label="لبخند" aria-pressed={companionMood === 'smile'} onClick={() => setCompanionMood('smile')}><img src="/companion-expression-smile.webp" alt="" /><span>لبخند</span></button>
-            <button type="button" aria-label="چشمک" aria-pressed={companionMood === 'wink'} onClick={() => setCompanionMood('wink')}><img src="/companion-expression-wink.webp" alt="" /><span>چشمک</span></button>
-            <button type="button" aria-label="تعجب" aria-pressed={companionMood === 'surprise'} onClick={() => setCompanionMood('surprise')}><img src="/companion-expression-surprise.webp" alt="" /><span>تعجب</span></button>
+          <p className="companion-studio__message">نه قاب از تصویر مرجع، با برش‌های دقیق چهره و اکسسوری‌ها؛ نماها را عوض کن یا حرکت سینمایی را پخش کن.</p>
+          <p className="companion-studio__section-label">نماهای تصویر مرجع</p>
+          <div className="companion-studio__poses companion-studio__poses--kai" role="group" aria-label="انتخاب نمای تصویر کای">
+            {(['full', 'portrait', 'back', 'profile', 'details'] as const).map((key) => (
+              <button key={key} type="button" aria-pressed={companionPose === key} onClick={() => setCompanionPose(key)}>{companionViews[key].label}</button>
+            ))}
           </div>
-          <div className="companion-studio__poses" role="group" aria-label="ژست همراه">
-            <button type="button" aria-pressed={companionPose === 'hero'} onClick={() => setCompanionPose('hero')}>ایستاده</button>
-            <button type="button" aria-pressed={companionPose === 'portrait'} onClick={() => setCompanionPose('portrait')}>پرتره</button>
-            <button type="button" aria-pressed={companionPose === 'seated'} onClick={() => setCompanionPose('seated')}>نشسته</button>
-            <button type="button" aria-pressed={companionPose === 'reclined'} onClick={() => setCompanionPose('reclined')}>لمیده</button>
-            <button type="button" aria-pressed={companionPose === 'turned'} onClick={() => setCompanionPose('turned')}>از پشت</button>
+          <p className="companion-studio__section-label">چهره در قاب‌های مرجع</p>
+          <div className="companion-studio__face-strip" role="group" aria-label="قاب‌های چهره از تصویر مرجع">
+            {(['face-open', 'face-soft', 'face-surprise', 'face-wink'] as const).map((key) => (
+              <button key={key} type="button" aria-label={companionViews[key].label} aria-pressed={companionPose === key} onClick={() => setCompanionPose(key)}>
+                <img src={companionViews[key].src} alt="" loading="lazy" /><span>{companionViews[key].label.replace('برش چهره · ', '')}</span>
+              </button>
+            ))}
           </div>
-          <button type="button" className="companion-studio__dance" disabled={companionDance} onClick={() => setCompanionDance(true)}>
-            {companionDance ? 'یک لحظهٔ شاد ✨' : 'حرکت نمایشی کوتاه ✨'}
+          <p className="companion-studio__section-label">ریزجزئیات طراحی</p>
+          <div className="companion-studio__details-grid" aria-label="جزئیات اکسسوری‌های کای">
+            <figure><img src="/companions/kai/heart-detail.webp" alt="آویز قلبی و زنجیرهای کای" loading="lazy" /><figcaption>آویز قلبی</figcaption></figure>
+            <figure><img src="/companions/kai/bow-detail.webp" alt="روبان و آویزهای کای" loading="lazy" /><figcaption>روبان و آویز</figcaption></figure>
+            <figure><img src="/companions/kai/tail-detail.webp" alt="دم پشمالوی کای" loading="lazy" /><figcaption>دم پشمالو</figcaption></figure>
+            <figure><img src="/companions/kai/boots-detail.webp" alt="چکمه‌های پاشنه‌بلند کای" loading="lazy" /><figcaption>چکمه‌ها</figcaption></figure>
+          </div>
+          <button type="button" className="companion-studio__cinema" aria-pressed={cinematicPlay} onClick={() => cinematicPlay ? stopCinematic() : setCinematicPlay(true)}>
+            <span aria-hidden="true">{cinematicPlay ? 'Ⅱ' : '▶'}</span>{cinematicPlay ? 'توقف حرکت سینمایی قاب‌ها' : 'اجرای حرکت سینمایی قاب‌ها'}
           </button>
+          <p className="companion-studio__cinema-note" aria-live="polite">{cinematicPlay ? 'قاب‌های اصلی تصویر مرجع با حرکت نرم در حال نمایش‌اند.' : 'حرکت سینمایی، جابه‌جایی نرم میان قاب‌های اصلی تصویر است؛ انیمیشن بدنی نیست.'}</p>
           <button type="button" className="companion-studio__start" onClick={() => { setQuery(QUICK_COMMANDS[0] ?? ''); commandInputRef.current?.focus(); }}>
             شروع با یک پرسش <span aria-hidden="true">←</span>
           </button>
-          <p className="companion-studio__note">حالت‌ها فقط نمایشی‌اند؛ پاسخ‌های دستیار با قواعد محلی و داده‌های خودت ساخته می‌شوند.</p>
+          <p className="companion-studio__note">این نماها از تصویر ارسالی بریده شده‌اند؛ فعلاً تصویر ثابت است و ریگ یا انیمیشن چهره/بدن ساخته نشده.</p>
         </div>
-      </section>
+      </section>}
       <div className="assistant-safety-note">
         <span className="assistant-safety-note__dot" aria-hidden="true" />
         <span>فرمان‌های محلی · تغییرهای پشتیبانی‌شده با تأیید تو</span>

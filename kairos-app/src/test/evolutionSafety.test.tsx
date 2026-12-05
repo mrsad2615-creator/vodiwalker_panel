@@ -221,7 +221,6 @@ describe('offline local workflow', () => {
     try {
       const task = await makeTask('آزمون آفلاین');
       await db.tasks.update(task.id, { dueDate: getTodayKey() });
-      await db.settings.update('default', { aiEnabled: true, aiKey: 'old-key', aiModel: 'old' });
       render(<App />);
       fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();

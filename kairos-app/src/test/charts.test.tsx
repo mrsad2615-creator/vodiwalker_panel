@@ -21,6 +21,18 @@ describe('charts', () => {
     });
   });
 
+  it('rounds the bar scale up so the maximum datapoint is never clipped', () => {
+    const { container } = render(<LuxuryBarChart data={[{ key: 'peak', label: 'امروز', value: 16 }]} />);
+    expect(container.querySelector('svg')).toHaveTextContent('۲۰');
+    expect(container.innerHTML).not.toContain('NaN');
+    expect(container.innerHTML).not.toContain('Infinity');
+  });
+
+  it('reports invalid values rather than silently plotting them as zero', () => {
+    render(<LuxuryBarChart data={[{ key: 'bad', label: 'امروز', value: Number.NaN }]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('دادهٔ این نمودار قابل نمایش نیست.');
+  });
+
   it('renders the area chart with axis ticks and the peak readout', () => {
     render(
       <LuxuryAreaChart
@@ -45,6 +57,11 @@ describe('charts', () => {
   it('survives an empty series', () => {
     const { container } = render(<LuxuryAreaChart points={[]} />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('reports invalid area values instead of drawing misleading zero geometry', () => {
+    render(<LuxuryAreaChart points={[{ key: 'bad', label: 'امروز', value: Number.NaN }]} />);
+    expect(screen.getByRole('status')).toHaveTextContent('دادهٔ این نمودار قابل نمایش نیست.');
   });
 });
 

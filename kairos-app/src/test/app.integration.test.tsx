@@ -42,8 +42,9 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     expect(splash).toHaveAttribute('aria-label', expect.stringContaining('KAIROS'));
     expect(screen.getByRole('progressbar', { name: /آماده‌سازی KAIROS/i })).toBeInTheDocument();
 
-    // Tap splash to skip directly into Dashboard
+    // Tapping during database startup must not skip readiness into a blank shell.
     fireEvent.click(splash);
+    expect(screen.getByRole('status', { name: /kairos/i })).toBeInTheDocument();
     await completeFirstRun();
     await waitFor(() => {
       expect(screen.getByText('پیشرفت امروز')).toBeInTheDocument();
@@ -99,6 +100,12 @@ describe('KAIROS Full Application End-to-End Flow', () => {
       expect(screen.getByText('مدیریت حرفه‌ای عادت‌ها')).toBeInTheDocument();
     });
     expect(screen.getByText('تقویم حرارتی سالانه')).toBeInTheDocument();
+    expect(screen.getByTestId('habit-day-status')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /0 از 0 عادت کامل شده/ })).toBeInTheDocument();
+    expect(screen.getByText('انجام‌شده')).toBeInTheDocument();
+
+    // Panoramic heatmap is the persisted default after upgrade.
+    expect(screen.getByRole('button', { name: 'نمای افقی تقویم' })).toHaveAttribute('aria-pressed', 'true');
 
     // Switch heatmap between Horizontal & Vertical orientations
     fireEvent.click(screen.getByRole('button', { name: 'نمای افقی تقویم' }));

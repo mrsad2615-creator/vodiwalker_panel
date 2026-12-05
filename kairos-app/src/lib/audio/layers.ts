@@ -17,7 +17,11 @@ export type LayerId =
   | 'pink'
   | 'white'
   | 'drone'
-  | 'binaural';
+  | 'binaural'
+  | 'stream'
+  | 'night'
+  | 'vinyl'
+  | 'space';
 
 export type LayerKind = 'nature' | 'noise' | 'tone';
 
@@ -50,6 +54,10 @@ export const LAYERS: LayerDefinition[] = [
     kind: 'tone',
     headphonesOnly: true,
   },
+  { id: 'stream', label: 'جویبار', hint: 'بافت آب روانِ ساخته‌شده از نویز فیلترشده', kind: 'nature' },
+  { id: 'night', label: 'شبِ حشرات', hint: 'وزوز نرم و متغیر با تُن‌های باریک', kind: 'nature' },
+  { id: 'vinyl', label: 'وینیل', hint: 'هیس ملایم و خش‌خش‌های پراکندهٔ مصنوعی', kind: 'noise' },
+  { id: 'space', label: 'فضای کیهانی', hint: 'پد چندلایهٔ آرام با نوسان آهسته', kind: 'tone' },
 ];
 
 export const LAYER_BY_ID: Record<LayerId, LayerDefinition> = LAYERS.reduce(
@@ -117,26 +125,22 @@ export const SOUND_PROFILES: SoundProfile[] = [
 
 export const SLEEP_TIMER_PRESETS = [0, 15, 30, 45, 60] as const;
 
-export const MAX_LAYERS = 4;
-
 function clamp01(value: number): number {
   if (!Number.isFinite(value)) return 0;
   return Math.min(1, Math.max(0, value));
 }
 
 /**
- * Normalises an untrusted mix (localStorage, older builds) into something the
- * engine can schedule: clamped levels, no near-silent layers, at most
- * `MAX_LAYERS` of the loudest layers so the mix never turns into mud.
+ * Normalises an untrusted mix (localStorage, older builds): clamp levels and
+ * remove near-silent or unknown layers. There is deliberately no layer-count cap;
+ * the output limiter protects headroom when users build dense soundscapes.
  */
 export function normalizeMix(input: SoundMix | null | undefined): SoundMix {
   if (!input) return {};
   const entries = Object.entries(input)
     .filter(([id]) => id in LAYER_BY_ID)
     .map(([id, level]) => [id as LayerId, clamp01(Number(level))] as const)
-    .filter(([, level]) => level > 0.01)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, MAX_LAYERS);
+    .filter(([, level]) => level > 0.01);
 
   return entries.reduce<SoundMix>((acc, [id, level]) => {
     acc[id] = Math.round(level * 100) / 100;

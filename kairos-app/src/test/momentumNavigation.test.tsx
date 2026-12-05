@@ -6,6 +6,7 @@ import { clearAllUserData, db, ensureSettings, exportBackup, importBackup, setTa
 import { populateStarterWorkspace } from '@/lib/seed';
 import { changeShortcut, DEFAULT_SHORTCUTS, normalizeShortcuts } from '@/lib/navigation';
 import { dailyLineIndex, MOTIVATION_LINES } from '@/lib/motivation';
+import { getTodayKey } from '@/lib/date';
 
 beforeEach(async () => {
   window.localStorage.clear();
@@ -47,7 +48,7 @@ describe('shortcut model', () => {
     expect(normalizeShortcuts((await db.settings.get('default'))?.navShortcuts)).toEqual(DEFAULT_SHORTCUTS);
     fireEvent.click(within(nav).getByRole('button', { name: 'بیشتر' }));
     const directory = await screen.findByRole('dialog', { name: 'بخش‌های دیگر' });
-    for (const label of ['خانه', 'دستیار', 'وظایف', 'عادت‌ها', 'تمرکز', 'انگیزه', 'پروژه‌ها', 'تقویم', 'تحلیل عملکرد', 'تنظیمات']) {
+    for (const label of ['خانه', 'دستیار', 'وظایف', 'عادت‌ها', 'تمرکز', 'بینش سیاسی', 'پروژه‌ها', 'تقویم', 'تحلیل عملکرد', 'تنظیمات']) {
       expect(within(directory).getByRole('button', { name: `بخش ${label}` })).toBeInTheDocument();
     }
     fireEvent.click(within(directory).getByRole('button', { name: 'شخصی‌سازی' }));
@@ -69,28 +70,38 @@ describe('motivation', () => {
     expect(new Set(MOTIVATION_LINES.map((item) => item.id)).size).toBe(MOTIVATION_LINES.length);
     expect(dailyLineIndex('2026-01-01', MOTIVATION_LINES.length)).toBe(dailyLineIndex('2026-01-01', MOTIVATION_LINES.length));
     expect(dailyLineIndex('2026-01-01', 0)).toBe(0);
+    expect(MOTIVATION_LINES.every((item) => item.title && item.question && item.action && item.evidenceNote && item.sourceUrl.startsWith('https://'))).toBe(true);
   });
 
   it('filters, advances and persists favorites in the local database', async () => {
     await boot();
     fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'بیشتر' }));
-    fireEvent.click(within(screen.getByRole('dialog', { name: 'بخش‌های دیگر' })).getByRole('button', { name: 'بخش انگیزه' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'بخش‌های دیگر' })).getByRole('button', { name: 'بخش بینش سیاسی' }));
     const page = await screen.findByTestId('motivation-page');
     fireEvent.click(within(page).getByRole('button', { name: 'قدرت' }));
+    const driveLines = MOTIVATION_LINES.filter((item) => item.category === 'drive');
+    const selectedDrive = driveLines[dailyLineIndex(getTodayKey(), driveLines.length)];
+    await within(page).findByRole('heading', { name: selectedDrive.title, level: 2 });
+    await waitFor(() => expect(page.querySelectorAll('[data-lesson-id]')).toHaveLength(1));
     const first = within(page).getByRole('blockquote').textContent;
     fireEvent.click(within(page).getByRole('button', { name: 'افزودن به علاقه‌مندی‌ها' }));
     await waitFor(async () => expect((await db.settings.get('default'))?.motivationFavorites).toHaveLength(1));
     // Dexie's live query can render after the database commit; wait for the
     // visible state rather than assuming the two notifications are synchronous.
     await within(page).findByRole('button', { name: 'حذف از علاقه‌مندی‌ها' });
-    fireEvent.click(within(page).getByRole('button', { name: 'جملهٔ بعدی' }));
+    fireEvent.click(within(page).getByRole('button', { name: 'درس بعدی' }));
+    const nextDrive = driveLines[(dailyLineIndex(getTodayKey(), driveLines.length) + 1) % driveLines.length];
+    await within(page).findByRole('heading', { name: nextDrive.title, level: 2 });
+    await waitFor(() => expect(page.querySelectorAll('[data-lesson-id]')).toHaveLength(1));
     expect(within(page).getByRole('blockquote').textContent).not.toBe(first);
     fireEvent.click(within(page).getByRole('button', { name: 'علاقه‌مندی‌ها' }));
+    await within(page).findByRole('heading', { name: selectedDrive.title, level: 2 });
+    await waitFor(() => expect(page.querySelectorAll('[data-lesson-id]')).toHaveLength(1));
     expect(within(page).getByRole('blockquote').textContent).toBe(first);
     await waitFor(() => expect(within(page).getByRole('button', { name: 'حذف از علاقه‌مندی‌ها' })).toBeEnabled());
     fireEvent.click(within(page).getByRole('button', { name: 'حذف از علاقه‌مندی‌ها' }));
     await waitFor(async () => expect((await db.settings.get('default'))?.motivationFavorites).toHaveLength(0));
-    await within(page).findByText('هنوز جمله‌ای ذخیره نکرده‌ای');
+    await within(page).findByText('هنوز درسی ذخیره نکرده‌ای');
   });
 });
 

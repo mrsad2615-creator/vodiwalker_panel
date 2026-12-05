@@ -10,6 +10,7 @@
 type AudioCtor = typeof AudioContext;
 
 let context: AudioContext | null = null;
+let visualAnalyser: AnalyserNode | null = null;
 let unlocked = false;
 
 function ctor(): AudioCtor | null {
@@ -33,6 +34,19 @@ export function getAudioContext(): AudioContext | null {
     void context.resume().catch(() => undefined);
   }
   return context;
+}
+
+/** Shared analyser for a truthful, low-cost audio-reactive visualizer. */
+export function getSharedAnalyser(): AnalyserNode | null {
+  const ctx = getAudioContext();
+  if (!ctx) return null;
+  if (!visualAnalyser) {
+    visualAnalyser = ctx.createAnalyser();
+    visualAnalyser.fftSize = 512;
+    visualAnalyser.smoothingTimeConstant = 0.78;
+    visualAnalyser.connect(ctx.destination);
+  }
+  return visualAnalyser;
 }
 
 /**

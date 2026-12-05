@@ -12,6 +12,7 @@ import type {
   HabitLogStatus,
   JournalEntry,
   KairosBackupPayload,
+  KnowledgeNote,
   Project,
   ProjectStage,
   Task,
@@ -54,12 +55,6 @@ export const DEFAULT_SETTINGS: UserSettings = {
   sampleVisible: true,
   widgetShowTitles: true,
   widgetTaskFilter: 'all',
-  aiEnabled: false,
-  aiBaseUrl: '',
-  aiModel: '',
-  aiKey: '',
-  aiAutoApply: false,
-  aiConsentAt: null,
   updatedAt: new Date().toISOString(),
 };
 
@@ -85,6 +80,7 @@ class KairosDatabase extends Dexie {
   projects!: Table<Project, string>;
   projectStages!: Table<ProjectStage, string>;
   assistantHistory!: Table<AssistantHistoryEntry, string>;
+  knowledgeNotes!: Table<KnowledgeNote, string>;
 
   constructor() {
     super('KairosLuxuryProductivityDB');
@@ -186,8 +182,38 @@ class KairosDatabase extends Dexie {
         });
       });
 
-    // New table only; existing rows and all previous schemas stay untouched.
+    // v6 — local command-center history.
     this.version(6).stores({ assistantHistory: 'id, createdAt' });
+
+    // v7 — absolute-offline / no-AI policy. Purge legacy endpoint and credential
+    // fields from settings in the same upgrade transaction; retain every other
+    // preference and record. Never copy an obsolete secret into a migration log.
+    this.version(7).upgrade(async (tx) => {
+      const rows = await tx.table('settings').toArray();
+      const legacyKeys = ['aiEnabled', 'aiBaseUrl', 'aiModel', 'aiKey', 'aiAutoApply', 'aiConsentAt'];
+      let removedValues = 0;
+      for (const row of rows) {
+        const next = { ...row } as Record<string, unknown>;
+        for (const key of legacyKeys) {
+          if (Object.prototype.hasOwnProperty.call(next, key)) {
+            delete next[key];
+            removedValues++;
+          }
+        }
+        await tx.table('settings').put(next);
+      }
+      await tx.table('migrationLog').put({
+        id: `mig-offline-${Date.now()}`,
+        at: new Date().toISOString(),
+        from: 6,
+        to: 7,
+        counts: { settings: rows.length, legacyAiValuesRemoved: removedValues },
+        ok: true,
+      });
+    });
+
+    // v8 — local knowledge vault notes. Existing rows remain untouched.
+    this.version(8).stores({ knowledgeNotes: 'id, updatedAt, pinned, *tags' });
   }
 }
 
@@ -244,12 +270,21 @@ export function makeHabitLogId(habitId: string, dateKey: string): string {
   return `${habitId}::${dateKey}`;
 }
 
+const LEGACY_AI_SETTING_KEYS = ['aiEnabled', 'aiBaseUrl', 'aiModel', 'aiKey', 'aiAutoApply', 'aiConsentAt'] as const;
+
+function withoutLegacyAiSettings(settings: UserSettings): UserSettings {
+  const clean = { ...settings } as UserSettings & Record<string, unknown>;
+  for (const key of LEGACY_AI_SETTING_KEYS) delete clean[key];
+  return clean;
+}
+
 async function ensureSettingsInTransaction(): Promise<UserSettings> {
   const existing = await db.settings.get('default');
   if (existing) {
-    const merged: UserSettings = { ...DEFAULT_SETTINGS, ...existing, id: 'default' };
+    const merged = withoutLegacyAiSettings({ ...DEFAULT_SETTINGS, ...existing, id: 'default' });
     const missing = (Object.keys(DEFAULT_SETTINGS) as (keyof UserSettings)[]).some((key) => existing[key] === undefined);
-    if (missing) await db.settings.put(merged);
+    const hasLegacyAi = LEGACY_AI_SETTING_KEYS.some((key) => Object.prototype.hasOwnProperty.call(existing, key));
+    if (missing || hasLegacyAi) await db.settings.put(merged);
     return merged;
   }
   const fresh: UserSettings = { ...DEFAULT_SETTINGS, updatedAt: new Date().toISOString() };
@@ -883,8 +918,8 @@ export async function exportBackup(): Promise<KairosBackupPayload> {
   // Initialise before opening the readonly transaction; all exported tables
   // must be read in one snapshot so concurrent edits cannot mix two states.
   await ensureSettings();
-  const [tasks, habits, habitLogs, focusSessions, goals, settingsRow, journal, projects, projectStages, assistantHistory] =
-    await db.transaction('r', [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.settings, db.journal, db.projects, db.projectStages, db.assistantHistory],
+  const [tasks, habits, habitLogs, focusSessions, goals, settingsRow, journal, projects, projectStages, assistantHistory, knowledgeNotes] =
+    await db.transaction('r', [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.settings, db.journal, db.projects, db.projectStages, db.assistantHistory, db.knowledgeNotes],
       () => Promise.all([
         db.tasks.toArray(),
         db.habits.toArray(),
@@ -896,11 +931,12 @@ export async function exportBackup(): Promise<KairosBackupPayload> {
         db.projects.toArray(),
         db.projectStages.toArray(),
         db.assistantHistory.toArray(),
+        db.knowledgeNotes.toArray(),
       ]));
   const settings = settingsRow ?? { ...DEFAULT_SETTINGS };
   return {
-    // v4 adds assistant history. Older v1–v3 files remain readable.
-    version: 4,
+    // v5 adds local knowledge notes. Older v1–v4 files remain readable.
+    version: 5,
     exportedAt: new Date().toISOString(),
     app: 'KAIROS',
     tasks,
@@ -908,13 +944,14 @@ export async function exportBackup(): Promise<KairosBackupPayload> {
     habitLogs,
     focusSessions,
     goals,
-    // The API key is a device secret, not user data: a backup is a file the user
-    // may hand to someone else, so the key never enters it.
-    settings: { ...settings, aiKey: '' },
+    // Legacy AI connection fields are excluded from backups. The v7 migration
+    // removes any stored credentials and endpoint configuration from local DB.
+    settings: withoutLegacyAiSettings(settings),
     journal,
     projects,
     projectStages,
     assistantHistory,
+    knowledgeNotes,
   };
 }
 
@@ -961,7 +998,7 @@ export async function importBackup(payload: KairosBackupPayload, options?: { res
     (sampleEligibleRows.length > 0 && payload.settings?.hasSampleData === true);
   await db.transaction(
     'rw',
-    [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.journal, db.projects, db.projectStages, db.assistantHistory, db.settings, db.activeRun],
+    [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.journal, db.projects, db.projectStages, db.assistantHistory, db.knowledgeNotes, db.settings, db.activeRun],
     async () => {
       if (preferences && await db.activeRun.get('active')) throw new Error('focus-session-active');
       await addMissing(db.tasks, payload.tasks);
@@ -973,6 +1010,7 @@ export async function importBackup(payload: KairosBackupPayload, options?: { res
       await addMissing(db.projects, payload.projects);
       await addMissing(db.projectStages, payload.projectStages);
       await addMissing(db.assistantHistory, payload.assistantHistory);
+      await addMissing(db.knowledgeNotes, payload.knowledgeNotes);
       if (containsSamples || preferences) {
         const current = await db.settings.get('default');
         await db.settings.put({
@@ -1009,6 +1047,7 @@ export async function clearAllUserData(): Promise<void> {
       db.permissionGrants,
       db.migrationLog,
       db.assistantHistory,
+      db.knowledgeNotes,
     ],
     async () => {
       // The UI can be stale, or another context may have persisted a session
@@ -1030,6 +1069,7 @@ export async function clearAllUserData(): Promise<void> {
         db.permissionGrants.clear(),
         db.migrationLog.clear(),
         db.assistantHistory.clear(),
+        db.knowledgeNotes.clear(),
       ]);
       await db.settings.put({
         ...current,

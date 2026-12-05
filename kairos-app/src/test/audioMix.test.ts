@@ -3,15 +3,14 @@ import {
   activeLayerCount,
   formatSleepRemaining,
   LAYERS,
-  MAX_LAYERS,
   normalizeMix,
   SLEEP_TIMER_PRESETS,
   SOUND_PROFILES,
 } from '@/lib/audio/layers';
 
 describe('sound mix', () => {
-  it('ships eleven real layers and seven profiles', () => {
-    expect(LAYERS).toHaveLength(11);
+  it('ships fifteen sound layers and seven profiles', () => {
+    expect(LAYERS).toHaveLength(15);
     expect(SOUND_PROFILES).toHaveLength(7);
     expect(SLEEP_TIMER_PRESETS).toContain(0);
   });
@@ -21,18 +20,15 @@ describe('sound mix', () => {
     expect(mix).toEqual({ rain: 1, brown: 0.4 });
   });
 
-  it('keeps only the loudest layers so the mix never turns to mud', () => {
-    const messy = { rain: 0.1, ocean: 0.2, wind: 0.3, fire: 0.4, forest: 0.5, cafe: 0.6 };
-    const mix = normalizeMix(messy);
-    expect(Object.keys(mix)).toHaveLength(MAX_LAYERS);
-    expect(mix).not.toHaveProperty('rain');
-    expect(mix).not.toHaveProperty('ocean');
-    expect(mix.cafe).toBe(0.6);
+  it('keeps every requested layer in a dense mix', () => {
+    const dense = Object.fromEntries(LAYERS.map((layer) => [layer.id, 0.6]));
+    const mix = normalizeMix(dense);
+    expect(Object.keys(mix)).toHaveLength(LAYERS.length);
+    expect(mix).toEqual(dense);
   });
 
   it('ignores unknown layer ids from older builds', () => {
-    // @ts-expect-error deliberately invalid key
-    expect(normalizeMix({ vinyl: 0.7, rain: 0.5 })).toEqual({ rain: 0.5 });
+    expect(normalizeMix({ 'old-layer': 0.7, rain: 0.5 } as never)).toEqual({ rain: 0.5 });
   });
 
   it('every profile is a valid, non-empty mix', () => {

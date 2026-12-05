@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createTask, db, ensureSettings, exportBackup, importBackup, inspectBackup } from '@/lib/db';
+import type { UserSettings } from '@/types/domain';
 
 beforeEach(async () => {
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((table) => table.clear())));
@@ -7,6 +8,15 @@ beforeEach(async () => {
 });
 
 describe('consistent backup snapshot', () => {
+  it('exports and restores knowledge vault notes in backup format v5', async () => {
+    await db.knowledgeNotes.put({ id: 'note-1', title: 'Local', content: 'Only local', tags: ['idea'], pinned: true, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' });
+    const backup = await exportBackup();
+    expect(backup.version).toBe(5);
+    expect(backup.knowledgeNotes).toEqual(await db.knowledgeNotes.toArray());
+    await db.knowledgeNotes.clear();
+    expect(await importBackup(backup)).toEqual({ added: 1, skipped: 0 });
+    expect(await db.knowledgeNotes.get('note-1')).toMatchObject({ title: 'Local', pinned: true });
+  });
   it('exports related records at the same committed state while another transaction updates them', async () => {
     const task = await createTask({ title: '0', description: '', dueDate: null, dueTime: null, priority: 'medium', quadrant: 'q2', category: 'work', tags: [], status: 'todo', subtasks: [], recurrence: 'none', reminderEnabled: false, reminderOffsetMin: 0, projectId: 'p' });
     await db.projects.put({ id: 'p', title: '0', description: '', category: 'work', status: 'active', goalId: null, startDate: null, dueDate: null, createdAt: '2026-01-01', updatedAt: '2026-01-01' });
@@ -35,13 +45,16 @@ describe('consistent backup snapshot', () => {
   });
 
   it('restores explicitly chosen preferences without importing secrets or device permissions', async () => {
-    await db.settings.update('default', { displayName: 'فایل', homeMode: 'compact', accentColor: '#123456', navShortcuts: ['projects', 'habits', 'focus', 'motivation'], motivationFavorites: ['m1'], aiKey: 'not-exported', notificationsEnabled: false });
+    await db.settings.update('default', { displayName: 'فایل', homeMode: 'compact', accentColor: '#123456', navShortcuts: ['projects', 'habits', 'focus', 'motivation'], motivationFavorites: ['m1'], notificationsEnabled: false });
     const backup = await exportBackup();
-    await db.settings.update('default', { displayName: 'دستگاه', homeMode: 'detailed', aiKey: 'device-secret', notificationsEnabled: true, aiAutoApply: false });
-    backup.settings.aiKey = 'attacker-secret';
-    backup.settings.aiAutoApply = true;
+    await db.settings.update('default', { displayName: 'دستگاه', homeMode: 'detailed', notificationsEnabled: true });
+    const legacyBackupSettings = backup.settings as UserSettings & Record<string, unknown>;
+    legacyBackupSettings.aiKey = 'attacker-secret';
+    legacyBackupSettings.aiAutoApply = true;
     await importBackup(backup, { restorePreferences: true });
-    expect(await db.settings.get('default')).toMatchObject({ displayName: 'فایل', homeMode: 'compact', accentColor: '#123456', navShortcuts: ['projects', 'habits', 'focus', 'motivation'], motivationFavorites: ['m1'], aiKey: 'device-secret', notificationsEnabled: true, aiAutoApply: false });
+    const restored = await db.settings.get('default');
+    expect(restored).toMatchObject({ displayName: 'فایل', homeMode: 'compact', accentColor: '#123456', navShortcuts: ['projects', 'habits', 'focus', 'motivation'], motivationFavorites: ['m1'], notificationsEnabled: true });
+    expect(restored && 'aiKey' in restored).toBe(false);
   });
 
   it('rejects malformed opted-in preferences before writing records', async () => {
@@ -81,11 +94,13 @@ describe('consistent backup snapshot', () => {
     expect(await db.focusSessions.get('focus')).toMatchObject({ durationMinutes: 2 });
   });
 
-  it('excludes the device AI key without modifying stored settings', async () => {
-    await db.settings.update('default', { aiKey: 'secret-not-for-export' });
+  it('purges legacy AI settings and never serializes their credentials', async () => {
+    const legacy = { ...(await db.settings.get('default'))!, aiEnabled: true, aiKey: 'secret-not-for-export', aiModel: 'legacy' } as UserSettings;
+    await db.settings.put(legacy);
     const backup = await exportBackup();
-    expect(backup.settings.aiKey).toBe('');
-    expect((await db.settings.get('default'))?.aiKey).toBe('secret-not-for-export');
+    const current = await db.settings.get('default');
     expect(JSON.stringify(backup)).not.toContain('secret-not-for-export');
+    expect(current && 'aiKey' in current).toBe(false);
+    expect(current && 'aiModel' in current).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { SoundStudio } from '@/components/focus/SoundStudio';
-import { LAYERS } from '@/lib/audio/layers';
+import { LAYERS, normalizeMix } from '@/lib/audio/layers';
 
 describe('Sound Studio', () => {
   beforeEach(() => {
@@ -10,16 +10,26 @@ describe('Sound Studio', () => {
 
   it('lists every synthesised layer with its own slider', () => {
     render(<SoundStudio />);
+    expect(screen.getByRole('heading', { name: 'فضای صوتی تمرکز (آفلاین)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByText(/میکسر لایه‌ها/));
     for (const layer of LAYERS) {
       expect(screen.getByLabelText(`سطح ${layer.label}`)).toBeInTheDocument();
       expect(screen.getByText(layer.label)).toBeInTheDocument();
     }
-    expect(screen.getByText('فضای صوتی تمرکز (آفلاین)')).toBeInTheDocument();
+  });
+
+  it('keeps a dense mix intact without an arbitrary layer cap', () => {
+    const mix = Object.fromEntries(LAYERS.map((layer, index) => [layer.id, 0.2 + index * 0.01]));
+    expect(Object.keys(normalizeMix(mix))).toHaveLength(LAYERS.length);
+    render(<SoundStudio />);
+    fireEvent.click(screen.getByText(/میکسر لایه‌ها/));
+    expect(screen.getByLabelText('سطح فضای کیهانی')).toBeInTheDocument();
   });
 
   it('applies a profile to the mixer', () => {
     render(<SoundStudio />);
     fireEvent.click(screen.getByText('تمرکز عمیق'));
+    fireEvent.click(screen.getByText(/میکسر لایه‌ها/));
 
     // deep = brown 0.55 + rain 0.3
     expect(screen.getByLabelText('نویز قهوه‌ای — روشن')).toBeInTheDocument();
@@ -29,12 +39,11 @@ describe('Sound Studio', () => {
 
   it('starts and stops cleanly without an audio device', () => {
     render(<SoundStudio />);
-    fireEvent.click(screen.getByText('پخش ترکیب'));
-    // No layers chosen → the studio falls back to the deep profile.
-    expect(screen.getByText('توقف صدا')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'پخش ترکیب' }));
+    expect(screen.getByText('توقف')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByText('توقف صدا'));
-    expect(screen.getByText('پخش ترکیب')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'توقف صدا' }));
+    expect(screen.getByText('پخش')).toBeInTheDocument();
   });
 
   it('remembers the mix between mounts', () => {
@@ -60,7 +69,7 @@ describe('Sound Studio', () => {
 
   it('sets a sleep timer without pretending sound is playing', () => {
     render(<SoundStudio />);
-    fireEvent.click(screen.getByText('30د'));
+    fireEvent.click(screen.getByRole('button', { name: '30 دقیقه' }));
     // A sleep timer on a loaded-but-silent mixer says «آماده», not «در حال پخش»:
     // the studio never pretends to be playing before the user presses play.
     expect(screen.getByText('آماده')).toBeInTheDocument();

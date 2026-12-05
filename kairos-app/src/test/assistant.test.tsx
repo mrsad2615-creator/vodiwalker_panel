@@ -234,20 +234,18 @@ describe('brain switch', () => {
     expect(screen.queryByTestId('brain-switch')).toBeNull();
   });
 
-  it('remains local even when legacy cloud settings exist', async () => {
-    await db.settings.put({
-      ...(await db.settings.get('default'))!,
-      aiEnabled: true,
-      aiKey: 'sk-test',
-      aiModel: 'test/model',
-      aiBaseUrl: 'https://example.test/v1',
-    });
+  it('purges legacy AI credentials and remains fully local', async () => {
+    const legacy = { ...(await db.settings.get('default'))!, aiEnabled: true, aiKey: 'sk-test', aiModel: 'test/model', aiBaseUrl: 'https://example.test/v1' } as import('@/types/domain').UserSettings;
+    await db.settings.put(legacy);
     await boot();
     fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));
     await screen.findByTestId('manager-brief');
     expect(screen.queryByTestId('brain-switch')).toBeNull();
     expect(screen.queryByTestId('cloud-chat')).toBeNull();
-    expect((await db.settings.get('default'))?.aiKey).toBe('sk-test');
+    const settings = await db.settings.get('default');
+    expect(settings?.displayName).toBe('کاربر کایروس');
+    expect(settings && 'aiKey' in settings).toBe(false);
+    expect(settings && 'aiBaseUrl' in settings).toBe(false);
   });
 });
 
@@ -320,33 +318,41 @@ describe('command centre', () => {
 });
 
 describe('assistant workspace', () => {
-  it('offers an original companion studio with honest, interactive display modes', async () => {
+  it('keeps KAI hidden until X is held for five seconds, then reveals one short cinematic pass', async () => {
     await boot();
     fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));
-    const studio = await screen.findByRole('region', { name: 'استودیوی همراه کایروس' });
-    expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna.webp');
-    expect(within(studio).getByText(/فقط نمایشی‌اند/)).toBeInTheDocument();
-    fireEvent.click(within(studio).getByRole('button', { name: 'لمیده' }));
-    expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna-recline.webp');
-    expect(within(studio).getByRole('button', { name: 'لمیده' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(within(studio).getByRole('button', { name: 'از پشت' }));
-    expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna-turn.webp');
-    fireEvent.click(within(studio).getByRole('button', { name: 'چشمک' }));
-    expect(within(studio).getByRole('button', { name: 'چشمک' })).toHaveAttribute('aria-pressed', 'true');
-    expect(within(studio).getByText(/یه قدم دیگه/)).toBeInTheDocument();
-    expect(studio.querySelector('.companion-studio__expression-portrait')).toHaveAttribute('src', '/companion-expression-wink.webp');
-    fireEvent.click(within(studio).getByRole('button', { name: 'تعامل لمسی با همراه' }));
-    expect(studio).toHaveAttribute('data-animation', 'dance');
-    expect(within(studio).getByRole('button', { name: /یک لحظهٔ شاد/ })).toBeDisabled();
-    const art = studio.querySelector('.companion-studio__art')!;
-    art.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 180, clientY: 180 }));
-    art.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 90, clientY: 182 }));
-    await waitFor(() => expect(studio.querySelector('img')).toHaveAttribute('src', '/companion-luna.webp'));
-    expect(within(studio).getByText('ژست همراه عوض شد')).toBeInTheDocument();
+    await screen.findByTestId('assistant-page');
+    expect(screen.queryByRole('region', { name: 'گالری شخصیت کای' })).not.toBeInTheDocument();
+    const holdButton = document.querySelector('.assistant-hero__secret-trigger')!;
+    fireEvent.pointerDown(holdButton);
+    expect(screen.queryByRole('region', { name: 'گالری شخصیت کای' })).not.toBeInTheDocument();
+    fireEvent.pointerUp(holdButton);
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    expect(screen.queryByRole('region', { name: 'گالری شخصیت کای' })).not.toBeInTheDocument();
+    fireEvent.pointerDown(holdButton);
+    await new Promise((resolve) => window.setTimeout(resolve, 5100));
+    const studio = await screen.findByRole('region', { name: 'گالری شخصیت کای' });
+    expect(studio).toHaveAttribute('data-cinematic', 'true');
+    expect(screen.getByText('نمایش مخفی شخصیت برای یک دور فعال شد.')).toBeInTheDocument();
+    expect(within(studio).getByRole('button', { name: 'توقف حرکت سینمایی قاب‌ها' })).toHaveAttribute('aria-pressed', 'true');
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companions/kai/full.webp');
+    expect(within(studio).getByText(/تصویر ثابت است و ریگ یا انیمیشن/)).toBeInTheDocument();
+    fireEvent.click(within(studio).getByRole('button', { name: 'چهره' }));
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companions/kai/portrait.webp');
+    expect(within(studio).getByRole('button', { name: 'چهره' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(studio).getByRole('button', { name: 'نمای پشت' }));
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companions/kai/back.webp');
+    fireEvent.click(within(studio).getByRole('button', { name: 'نمای کناری' }));
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companions/kai/profile.webp');
+    fireEvent.click(within(studio).getByRole('button', { name: 'نمای نزدیک آویز' }));
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companions/kai/heart-detail.webp');
+    fireEvent.click(within(studio).getByRole('button', { name: 'برش چهره · چشم‌های بسته' }));
+    expect(studio.querySelector('img')).toHaveAttribute('src', '/companions/kai/face-soft.webp');
+    expect(within(studio).getByText(/حرکت نرم در حال نمایش‌اند/)).toBeInTheDocument();
     const expandStudio = within(studio).getByRole('button', { name: 'نمای بزرگ' });
     fireEvent.click(expandStudio);
     expect(expandStudio).toHaveAttribute('aria-expanded', 'true');
-    fireEvent.click(within(studio).getByRole('button', { name: 'بستن' }));
+    fireEvent.click(within(studio).getByRole('button', { name: 'نمای عادی' }));
     fireEvent.click(within(studio).getByRole('button', { name: /شروع با یک پرسش/ }));
     expect(within(screen.getByRole('region', { name: 'پرسش از داده‌های کایروس' })).getByRole('textbox', { name: 'فرمان' })).toHaveFocus();
   });

@@ -1,4 +1,4 @@
-import type { Goal, Habit, NavTab, Task } from '@/types/domain';
+import type { Goal, Habit, KnowledgeNote, NavTab, Task } from '@/types/domain';
 
 /**
  * Global search.
@@ -13,7 +13,7 @@ import type { Goal, Habit, NavTab, Task } from '@/types/domain';
  * however fast it is.
  */
 
-export type SearchKind = 'task' | 'habit' | 'goal' | 'section';
+export type SearchKind = 'task' | 'habit' | 'goal' | 'note' | 'section';
 
 export interface SearchableItem {
   id: string;
@@ -54,6 +54,7 @@ const KIND_WEIGHT: Record<SearchKind, number> = {
   task: 3,
   habit: 2,
   goal: 1,
+  note: 2,
 };
 
 /**
@@ -106,7 +107,7 @@ export function searchEverything(
   return scored.slice(0, limit);
 }
 
-/** The seven rooms, so the box can also be used as navigation. */
+/** App rooms, so the box can also be used as navigation. */
 export function sectionItems(): SearchableItem[] {
   return [
     { id: 'nav:dashboard', kind: 'section', title: 'خانه', subtitle: 'پیشرفت امروز و کارت‌های بخش‌ها', tab: 'dashboard', keywords: ['داشبورد', 'خانه'] },
@@ -114,10 +115,11 @@ export function sectionItems(): SearchableItem[] {
     { id: 'nav:tasks', kind: 'section', title: 'وظایف', subtitle: 'فهرست کارها و ماتریس آیزنهاور', tab: 'tasks', keywords: ['کار', 'تسک'] },
     { id: 'nav:habits', kind: 'section', title: 'عادت‌ها', subtitle: 'زنجیره‌ها و ثبت روزانه', tab: 'habits', keywords: ['روتین', 'زنجیره'] },
     { id: 'nav:projects', kind: 'section', title: 'پروژه‌ها', subtitle: 'پروژه‌ها و مراحل', tab: 'projects', keywords: ['پروژه'] },
-    { id: 'nav:motivation', kind: 'section', title: 'نیروی حرکت', subtitle: 'جمله‌های امیدبخش و انرژی‌زا', tab: 'motivation', keywords: ['انگیزه', 'قدرت', 'امید'] },
+    { id: 'nav:motivation', kind: 'section', title: 'قدرت و روان‌شناسی سیاست', subtitle: 'درس‌های مستند دربارهٔ قدرت، ذهن و کنش جمعی', tab: 'motivation', keywords: ['انگیزه', 'سیاست', 'روان‌شناسی سیاسی', 'قدرت', 'کنش جمعی'] },
     { id: 'nav:calendar', kind: 'section', title: 'تقویم', subtitle: 'نمای ماه و سال شمسی', tab: 'calendar', keywords: ['تاریخ', 'ماه', 'سال'] },
     { id: 'nav:analytics', kind: 'section', title: 'تحلیل عملکرد', subtitle: 'گزارش هفته، ماه و سال', tab: 'analytics', keywords: ['گزارش', 'آمار'] },
     { id: 'nav:settings', kind: 'section', title: 'تنظیمات', subtitle: 'ظاهر، یادآوری، پشتیبان', tab: 'settings', keywords: ['تنظیم', 'پشتیبان'] },
+    { id: 'nav:knowledge', kind: 'section', title: 'خزانهٔ دانش', subtitle: 'یادداشت‌های محلی و برچسب‌ها', tab: 'knowledge', keywords: ['دانش', 'یادداشت', 'نوت'] },
   ];
 }
 
@@ -125,10 +127,11 @@ export interface SearchIndexInput {
   tasks: Task[];
   habits: Habit[];
   goals: Goal[];
+  notes?: KnowledgeNote[];
 }
 
 /** Builds the searchable index from live rows. */
-export function buildSearchIndex({ tasks, habits, goals }: SearchIndexInput): SearchableItem[] {
+export function buildSearchIndex({ tasks, habits, goals, notes = [] }: SearchIndexInput): SearchableItem[] {
   const items: SearchableItem[] = [...sectionItems()];
 
   for (const task of tasks) {
@@ -155,6 +158,10 @@ export function buildSearchIndex({ tasks, habits, goals }: SearchIndexInput): Se
       tab: 'habits',
       keywords: [habit.description].filter(Boolean) as string[],
     });
+  }
+
+  for (const note of notes) {
+    items.push({ id: `note:${note.id}`, kind: 'note', title: note.title, subtitle: 'یادداشت محلی', tab: 'knowledge', keywords: [note.content, ...note.tags], done: false });
   }
 
   for (const goal of goals) {

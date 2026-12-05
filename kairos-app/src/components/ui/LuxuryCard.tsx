@@ -19,7 +19,7 @@ export function LuxuryCard({
       : 'luxury-card';
 
   return (
-    <div className={`${variantClass} ${className}`} {...rest}>
+    <div className={`${variantClass} ${className}`} data-motion-surface={variant} {...rest}>
       {children}
     </div>
   );

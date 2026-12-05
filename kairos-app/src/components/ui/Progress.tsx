@@ -38,7 +38,8 @@ export function LinearProgress({
       aria-valuemax={100}
       aria-valuenow={indeterminate ? undefined : pct}
       aria-busy={indeterminate || pct < 100}
-      className={`relative w-full overflow-hidden rounded-full bg-[var(--surface-3)] ${className}`}
+      className={`kairos-linear-progress relative w-full overflow-hidden rounded-full bg-[var(--surface-3)] ${className}`}
+      data-progress-motion={indeterminate ? 'indeterminate' : pct >= 100 ? 'complete' : 'active'}
       style={{ height: thickness }}
     >
       {indeterminate ? (
@@ -83,7 +84,8 @@ export function ProgressRing({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(pct * 100)}
-      className={`relative inline-flex items-center justify-center ${className}`}
+      className={`kairos-loading-ring relative inline-flex items-center justify-center ${className}`}
+      data-progress-motion={pct >= 1 ? 'active' : 'idle'}
       style={{ width: size, height: size }}
     >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
@@ -149,6 +151,7 @@ export function SkeletonBlock({
     <span
       aria-hidden="true"
       className={`kairos-skeleton block rounded-full bg-[var(--surface-2)] ${className}`}
+      data-motion-skeleton
       style={{ height, width }}
     />
   );

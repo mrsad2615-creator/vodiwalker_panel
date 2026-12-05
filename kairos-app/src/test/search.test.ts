@@ -7,7 +7,7 @@ import {
   sectionItems,
   type SearchableItem,
 } from '@/lib/search';
-import type { Goal, Habit, Task } from '@/types/domain';
+import type { Goal, Habit, KnowledgeNote, Task } from '@/types/domain';
 
 /**
  * Persian search has to survive what Persian keyboards actually produce: two
@@ -61,7 +61,7 @@ describe('Global search — normalisation and ranking', () => {
     expect(searchEverything('قققق', sectionItems())).toEqual([]);
   });
 
-  it('makes the seven sections searchable by name and by keyword', () => {
+  it('makes all sections searchable by name and by keyword', () => {
     const results = searchEverything('تقویم', sectionItems());
     expect(results[0].tab).toBe('calendar');
 
@@ -80,7 +80,8 @@ describe('Global search — normalisation and ranking', () => {
     ] as unknown as Habit[];
     const goals = [{ id: 'g1', title: 'کتاب نوشتن', description: '', completed: false, category: 'personal' }] as unknown as Goal[];
 
-    const index = buildSearchIndex({ tasks, habits, goals });
+    const notes = [{ id: 'n1', title: 'ایدهٔ کتاب', content: 'پژوهش محلی', tags: ['نوشتن'], pinned: false }] as KnowledgeNote[];
+    const index = buildSearchIndex({ tasks, habits, goals, notes });
     const titles = index.map((entry) => entry.title);
 
     expect(titles).toContain('تمرین پیانو');
@@ -88,6 +89,8 @@ describe('Global search — normalisation and ranking', () => {
     expect(titles).toContain('مطالعهٔ شبانه');
     expect(titles).not.toContain('عادتبایگانی');
     expect(titles).toContain('کتاب نوشتن');
+    expect(titles).toContain('ایدهٔ کتاب');
+    expect(searchEverything('پژوهش محلی', index)[0].tab).toBe('knowledge');
 
     // A habit name is found even when the query drops the ZWNJ.
     expect(searchEverything('مطالعه شبانه', index)[0].id).toBe('habit:h1');

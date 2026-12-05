@@ -13,7 +13,7 @@ const TODAY = '2025-06-10';
 const series = buildDailySeries({ focusSessions: [], tasks: [], habitLogs: [] }, TODAY, 14);
 
 describe('Home showcases', () => {
-  it('focus ring is driven by the real minutes', () => {
+  it('focus week compares daily minutes with accessible selectable bars', () => {
     render(
       <FocusShowcase minutes={45} goalMinutes={120} series={series} onStart={vi.fn()} />
     );
@@ -21,6 +21,13 @@ describe('Home showcases', () => {
     // Numeric renders the digits and the suffix as separate nodes.
     expect(screen.getByText('38')).toBeInTheDocument();
     expect(screen.getByText('تمرکز امروز')).toBeInTheDocument();
+    const days = screen.getAllByRole('button', { name: /2025-06-/ });
+    expect(days).toHaveLength(7);
+    expect(days[6]).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(days[0]);
+    expect(days[0]).toHaveAttribute('aria-pressed', 'true');
+    expect(days[6]).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText('روز انتخاب‌شده')).toBeInTheDocument();
   });
 
   it('tasks bar counts every status and toggles a row', () => {
@@ -62,7 +69,7 @@ describe('Home showcases', () => {
       <HabitsShowcase matrix={matrix} onToggle={onToggle} onOpenAll={vi.fn()} onStart={vi.fn()} />
     );
 
-    const card = screen.getByRole('button', { name: /کتاب — ثبت نشده/ });
+    const card = screen.getByRole('button', { name: /کتاب؛ امروز بدون ثبت/ });
     expect(card).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(card);
     expect(onToggle).toHaveBeenCalledWith('h1');
@@ -82,13 +89,13 @@ describe('Home showcases', () => {
     render(
       <HabitsShowcase matrix={matrix} onToggle={vi.fn()} onOpenAll={vi.fn()} onStart={vi.fn()} />
     );
-    expect(screen.getByRole('button', { name: /کتاب — انجام شد/ })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /کتاب؛ امروز انجام‌شده/ })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
   });
 
-  it('analytics sparkline plots one point per day of the window', () => {
+  it('analytics trend layers 14-day focus, task, and habit data on aligned small multiples', () => {
     const { container } = render(
       <AnalyticsShowcase
         series={series}
@@ -96,19 +103,21 @@ describe('Home showcases', () => {
         onOpen={vi.fn()}
       />
     );
-    // A smooth path (not a raw polyline) that visits one point per day: the
-    // curve has 13 segments for 14 days, and the last point is marked.
-    const line = container.querySelector('path[stroke="var(--accent-fg)"]');
-    expect(line).not.toBeNull();
-    const commands = line!.getAttribute('d') ?? '';
-    expect((commands.match(/ C /g) ?? []).length).toBe(13);
-    expect(container.querySelectorAll('circle').length).toBe(2);
-    expect(screen.getByRole('img', { name: /روند فعالیت/ })).toBeInTheDocument();
+    const charts = [...container.querySelectorAll<SVGSVGElement>('svg[data-trend-series]')];
+    expect(charts.map((chart) => chart.dataset.trendSeries)).toEqual(['focus', 'tasks', 'habits']);
+    for (const chart of charts) {
+      const line = chart.querySelector('path[data-trend-line]');
+      expect(line).not.toBeNull();
+      expect((line!.getAttribute('d')?.match(/ C /g) ?? []).length).toBe(13);
+      expect(chart).toHaveAttribute('aria-label', expect.stringContaining('۱۴ روز'));
+    }
+    expect(screen.getByText(/مجموع تمرکز/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'تحلیل کامل' })).toBeInTheDocument();
   });
 
   it('renders an empty habit board as an invitation, not a blank box', () => {
     const matrix = habitWeekMatrix([], [], TODAY, 7);
     render(<HabitsShowcase matrix={matrix} onOpenAll={vi.fn()} onStart={vi.fn()} />);
-    expect(screen.getByText(/اولین عادت/)).toBeInTheDocument();
+    expect(screen.getByText(/یک کار کوتاه و تکرارپذیر/)).toBeInTheDocument();
   });
 });

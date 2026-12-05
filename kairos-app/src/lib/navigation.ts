@@ -3,7 +3,7 @@ import type { NavTab } from '@/types/domain';
 /** Keep all four legacy shortcut slots, including the two not currently visible,
  * so upgrading the dock never overwrites the user's earlier preferences. */
 export type ShortcutTab = Exclude<NavTab, 'dashboard' | 'assistant'>;
-export const SHORTCUTS: readonly ShortcutTab[] = ['tasks', 'habits', 'focus', 'motivation', 'projects', 'calendar', 'analytics', 'settings'];
+export const SHORTCUTS: readonly ShortcutTab[] = ['tasks', 'habits', 'focus', 'motivation', 'projects', 'calendar', 'analytics', 'settings', 'knowledge'];
 export const DEFAULT_SHORTCUTS: ShortcutTab[] = ['tasks', 'habits', 'focus', 'motivation'];
 
 export function normalizeShortcuts(value: unknown): ShortcutTab[] {

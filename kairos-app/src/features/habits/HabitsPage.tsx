@@ -1,4 +1,3 @@
-import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { ConfirmDeleteButton } from '@/components/ui/ConfirmDeleteButton';
 import { useMemo, useState } from 'react';
 import {
@@ -54,6 +53,7 @@ import {
 import { EmptyState } from '@/components/ui/EmptyState';
 import { HabitModal } from './HabitModal';
 import { HabitDetailView } from './HabitDetailView';
+import { HabitDayStatusPanel } from './HabitDayStatusPanel';
 
 type HabitLayoutMode = 'vertical' | 'compact' | 'grid';
 type HabitFilterMode = 'all' | 'scheduled' | 'pending' | 'completed' | 'archived';
@@ -96,7 +96,8 @@ export function HabitsPage() {
 
   // Pro Management Controls (persisted across sessions)
   const [heatmapOrientation, setHeatmapOrientation] = useState<HeatmapOrientation>(() =>
-    readStoredPref<HeatmapOrientation>('kairos_heatmap_orient', 'vertical')
+    // v2 starts in the new panoramic default; user choices are saved independently of the old portrait default.
+    readStoredPref<HeatmapOrientation>('kairos_heatmap_orient_v2', 'horizontal')
   );
   const [layoutMode, setLayoutMode] = useState<HabitLayoutMode>(() =>
     readStoredPref<HabitLayoutMode>('kairos_habit_layout', 'vertical')
@@ -172,11 +173,15 @@ export function HabitsPage() {
   const daySummary = useMemo(() => {
     const scheduled = activeHabits.filter((h) => isHabitScheduledOnDate(h, selectedDateKey));
     let completed = 0;
+    let partial = 0;
     let missed = 0;
+    let unlogged = 0;
     for (const h of scheduled) {
       const log = logLookup.get(`${h.id}::${selectedDateKey}`);
       if (log?.status === 'completed') completed += 1;
+      else if (log?.status === 'partial') partial += 1;
       else if (log?.status === 'missed') missed += 1;
+      else unlogged += 1;
     }
     const percent = scheduled.length > 0 ? Math.round((completed / scheduled.length) * 100) : 0;
     let topStreak = 0;
@@ -193,7 +198,9 @@ export function HabitsPage() {
     return {
       scheduledCount: scheduled.length,
       completedCount: completed,
+      partialCount: partial,
       missedCount: missed,
+      unloggedCount: unlogged,
       pendingCount: Math.max(0, scheduled.length - completed),
       percent,
       topStreak,
@@ -336,7 +343,7 @@ export function HabitsPage() {
 
   const handleHeatmapOrient = (next: HeatmapOrientation) => {
     setHeatmapOrientation(next);
-    writeStoredPref('kairos_heatmap_orient', next);
+    writeStoredPref('kairos_heatmap_orient_v2', next);
   };
 
   const handleLayoutChange = (next: HabitLayoutMode) => {
@@ -1156,18 +1163,19 @@ export function HabitsPage() {
       </section>
 
       {/* ===================== 365-DAY VERTICAL / HORIZONTAL HEATMAP CARD ===================== */}
-      <LuxuryCard className="space-y-3.5 p-4">
+      <LuxuryCard className="annual-heatmap-card space-y-3.5 p-4" data-testid="annual-habits-card">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={() => setHeatmapExpanded((v) => !v)}
-            className="flex min-h-11 items-center gap-2 text-right focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]"
+            className="flex min-h-11 min-w-0 items-center gap-3 text-right focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]"
           >
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/16 bg-[var(--surface-3)]/75 text-[var(--accent-fg)]">
-              <CalendarDays className="h-4 w-4" />
+            <div className="annual-heatmap__icon flex h-11 w-11 shrink-0 items-center justify-center rounded-[15px] border border-[var(--accent-fg)]/22 bg-[linear-gradient(145deg,color-mix(in_srgb,var(--accent-fg)_18%,var(--surface-2)),var(--surface-1))] text-[var(--accent-fg)]">
+              <CalendarDays className="h-[18px] w-[18px]" />
             </div>
-            <div>
-              <h2 className="text-xs font-bold text-[var(--text)]">تقویم حرارتی سالانه</h2>
+            <div className="min-w-0 text-start">
+              <span className="annual-heatmap__eyebrow">ANNUAL · 365-DAY TRACE</span>
+              <h2 className="mt-0.5 text-[13px] font-bold text-[var(--text)]">تقویم حرارتی سالانه</h2>
               <p className="text-[10px] text-[var(--text-2)]">
                 <Numeric value={heatmap.activeDays} className="font-semibold text-[var(--accent-fg)]" /> روز
                 فعال •{' '}
@@ -1257,14 +1265,14 @@ export function HabitsPage() {
         )}
       </LuxuryCard>
 
-      <ComparisonChart title="وضعیت عادت‌ها در روز انتخاب‌شده" subtitle="فقط عادت‌های برنامه‌ریزی‌شده برای این روز شمرده می‌شوند." unit="عادت" data={(() => {
-        const scheduled = activeHabits.filter((habit) => isHabitScheduledOnDate(habit, selectedDateKey));
-        const count = (status: HabitLog['status'] | undefined) => scheduled.filter((habit) => logLookup.get(`${habit.id}::${selectedDateKey}`)?.status === status).length;
-        return [
-          { label: 'انجام‌شده', value: count('completed') }, { label: 'ناقص', value: count('partial') },
-          { label: 'انجام‌نشده', value: count('missed') }, { label: 'ثبت‌نشده', value: count(undefined) },
-        ];
-      })()} />
+      <HabitDayStatusPanel
+        scheduled={daySummary.scheduledCount}
+        completed={daySummary.completedCount}
+        partial={daySummary.partialCount}
+        missed={daySummary.missedCount}
+        unlogged={daySummary.unloggedCount}
+        future={selectedDateKey > todayKey}
+      />
 
       <HabitModal
         open={modalState.open}

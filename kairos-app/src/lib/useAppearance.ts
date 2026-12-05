@@ -1,30 +1,39 @@
-import { useEffect, useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { MotionLevel } from './theme';
 
 /**
- * Reads the motion level the theme engine wrote on <html data-motion>.
- *
- * CSS can switch loops off with an attribute selector, but JS-driven chart
- * entrances (SVG dash offsets) cannot — they need to know before they paint, or
- * they end up invisible when the animation is suppressed. This hook keeps them
- * in sync and re-renders when the user changes the level in the studio.
+ * Read the motion preference from the single theme attribute on <html>.
+ * Charts and motion components share one observer instead of installing one
+ * MutationObserver per mounted component. This avoids a burst of duplicate
+ * subscriptions when a dashboard contains many animated visualizations.
  */
-export function useMotionLevel(): MotionLevel {
-  const read = (): MotionLevel => {
-    if (typeof document === 'undefined') return 'cinematic';
-    const value = document.documentElement.dataset.motion;
-    return value === 'standard' || value === 'ultra' ? value : 'cinematic';
-  };
+function readMotionLevel(): MotionLevel {
+  if (typeof document === 'undefined') return 'cinematic';
+  const value = document.documentElement.dataset.motion;
+  return value === 'standard' || value === 'ultra' ? value : 'cinematic';
+}
 
-  const [level, setLevel] = useState<MotionLevel>(read);
+const listeners = new Set<() => void>();
+let observer: MutationObserver | null = null;
 
-  useEffect(() => {
-    if (typeof document === 'undefined') return;
-    const observer = new MutationObserver(() => setLevel(read()));
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  if (listeners.size === 1 && typeof document !== 'undefined' && typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver(() => {
+      for (const subscriber of listeners) subscriber();
+    });
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-motion'] });
-    setLevel(read());
-    return () => observer.disconnect();
-  }, []);
+  }
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0) {
+      observer?.disconnect();
+      observer = null;
+    }
+  };
+}
 
-  return level;
+/** Subscribe once per active component; React compares the primitive snapshot. */
+export function useMotionLevel(): MotionLevel {
+  return useSyncExternalStore(subscribe, readMotionLevel, () => 'cinematic');
 }

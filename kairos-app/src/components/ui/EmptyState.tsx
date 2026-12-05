@@ -9,7 +9,7 @@ interface EmptyStateProps {
 
 export function EmptyState({ icon, title, description, action }: EmptyStateProps) {
   return (
-    <div className="luxury-card-subtle flex flex-col items-center justify-center px-6 py-10 text-center">
+    <div className="luxury-card-subtle flex flex-col items-center justify-center px-6 py-10 text-center" data-motion-empty>
       <div className="empty-state__icon mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--accent-fg)]/18 bg-[var(--surface-3)]/75 text-[var(--accent-fg)]">
         {icon}
       </div>

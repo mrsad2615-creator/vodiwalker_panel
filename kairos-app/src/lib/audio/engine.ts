@@ -1,4 +1,4 @@
-import { getAudioContext } from '../audioContext';
+import { getAudioContext, getSharedAnalyser } from '../audioContext';
 import { fillNoise, type NoiseColor } from './noise';
 import { normalizeMix, type LayerId, type SoundMix } from './layers';
 
@@ -165,6 +165,78 @@ function buildLayer(ctx: AudioContext, id: LayerId, handleTimers: number[], modu
       return { input: [a, b], output: low };
     }
 
+    case 'stream': {
+      const source = noiseSource(ctx, 'brown');
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 900;
+      band.Q.value = 0.45;
+      const flow = ctx.createGain();
+      flow.gain.value = 0.6;
+      lfo(ctx, band.frequency, 0.17, 380, modulators);
+      lfo(ctx, flow.gain, 0.11, 0.25, modulators);
+      source.connect(band).connect(flow);
+      return { input: [source], output: flow };
+    }
+
+    case 'night': {
+      const source = noiseSource(ctx, 'pink');
+      const band = ctx.createBiquadFilter();
+      band.type = 'bandpass';
+      band.frequency.value = 4200;
+      band.Q.value = 5;
+      const shimmer = ctx.createGain();
+      shimmer.gain.value = 0.24;
+      lfo(ctx, band.frequency, 0.09, 650, modulators);
+      lfo(ctx, shimmer.gain, 0.13, 0.16, modulators);
+      source.connect(band).connect(shimmer);
+      return { input: [source], output: shimmer };
+    }
+
+    case 'vinyl': {
+      const source = noiseSource(ctx, 'pink');
+      const low = ctx.createBiquadFilter();
+      low.type = 'lowpass';
+      low.frequency.value = 5200;
+      const texture = ctx.createGain();
+      texture.gain.value = 0.24;
+      source.connect(low).connect(texture);
+      const crackle = () => {
+        const click = ctx.createOscillator();
+        const gain = ctx.createGain();
+        click.type = 'triangle';
+        click.frequency.value = 900 + Math.random() * 2600;
+        click.connect(gain).connect(texture);
+        const now = ctx.currentTime;
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.08, now + 0.002);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.018);
+        click.start(now);
+        click.stop(now + 0.025);
+        handleTimers.push(window.setTimeout(crackle, 90 + Math.random() * 900) as unknown as number);
+      };
+      handleTimers.push(window.setTimeout(crackle, 350) as unknown as number);
+      return { input: [source], output: texture };
+    }
+
+    case 'space': {
+      const a = ctx.createOscillator();
+      const b = ctx.createOscillator();
+      const c = ctx.createOscillator();
+      const filter = ctx.createBiquadFilter();
+      const pad = ctx.createGain();
+      a.type = 'sine'; b.type = 'triangle'; c.type = 'sine';
+      a.frequency.value = 55; b.frequency.value = 82.41; c.frequency.value = 110.3;
+      filter.type = 'lowpass'; filter.frequency.value = 540;
+      pad.gain.value = 0.23;
+      a.connect(filter); b.connect(filter); c.connect(filter);
+      filter.connect(pad);
+      a.start(); b.start(); c.start();
+      lfo(ctx, pad.gain, 0.035, 0.12, modulators);
+      lfo(ctx, filter.frequency, 0.025, 160, modulators);
+      return { input: [a, b, c], output: pad };
+    }
+
     case 'binaural': {
       // Honest implementation: two pure tones, one per ear. The beat frequency
       // is the difference (10 Hz). Without headphones each ear hears both, so
@@ -312,6 +384,20 @@ class SoundStudioEngine {
     return this.ctx.state;
   }
 
+  /** RMS from the actual output path, sampled by the UI only while playing. */
+  visualLevel(): number {
+    const analyser = getSharedAnalyser();
+    if (!analyser || analyser.context.state !== 'running') return 0;
+    const samples = new Uint8Array(analyser.fftSize);
+    analyser.getByteTimeDomainData(samples);
+    let energy = 0;
+    for (const sample of samples) {
+      const normalized = (sample - 128) / 128;
+      energy += normalized * normalized;
+    }
+    return Math.min(1, Math.sqrt(energy / samples.length) * 3.5);
+  }
+
   /** Called from a real gesture (the play button) — resume and warm the graph. */
   async unlock(): Promise<boolean> {
     const ctx = this.ensureContext();
@@ -383,7 +469,7 @@ class SoundStudioEngine {
         this.limiter.release.value = 0.22;
 
         this.master.connect(this.limiter);
-        this.limiter.connect(this.ctx.destination);
+        this.limiter.connect(getSharedAnalyser() ?? this.ctx.destination);
       }
     }
     if (this.ctx?.state === 'suspended') void this.ctx.resume().catch(() => undefined);

@@ -5,6 +5,7 @@ import {
   Check,
   ChevronLeft,
   CheckSquare,
+  CalendarDays,
   Clock,
   Columns3,
   Grid2x2,
@@ -36,13 +37,21 @@ import { triggerHaptic } from '@/lib/native';
 import { useApp } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Rail, RailRow } from '@/components/ui/Rail';
-import { SectionHeader } from '@/components/ui/SectionHeader';
 import { sectionEyebrow } from '@/lib/sections';
 import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { EmptyState } from '@/components/ui/EmptyState';
 
 type TaskViewMode = 'list' | 'kanban' | 'eisenhower' | 'archive';
+type TaskGroupId = 'overdue' | 'today' | 'upcoming' | 'unscheduled' | 'completed';
+
+const TASK_GROUP_VISUAL: Record<TaskGroupId, { eyebrow: string; detail: string; icon: typeof Clock }> = {
+  overdue: { eyebrow: 'PAST DUE', detail: 'مهلت گذشته · نیازمند بازتنظیم اولویت', icon: Clock },
+  today: { eyebrow: 'DUE TODAY', detail: 'تمرکز این روز · کارهای زمان‌دار', icon: CheckSquare },
+  upcoming: { eyebrow: 'UP NEXT', detail: 'موعدهای پیش‌رو · مرتب‌شده بر اساس تاریخ', icon: CalendarDays },
+  unscheduled: { eyebrow: 'NO DATE', detail: 'کارهای باز بدون موعد مشخص', icon: SlidersHorizontal },
+  completed: { eyebrow: 'COMPLETED', detail: 'کارهای انجام‌شده', icon: Check },
+};
 
 export function TasksPage() {
   const { openCreateTask, openEditTask, pushToast, settings } = useApp();
@@ -87,6 +96,8 @@ export function TasksPage() {
       archived: tasks.filter((t) => t.archived).length,
     };
   }, [tasks]);
+
+  const completionRate = counts.total ? Math.round((counts.done / counts.total) * 100) : 0;
 
   const handleStatusChange = async (task: Task, nextStatus: TaskStatus) => {
     const { spawnedNext } = await setTaskStatus(task.id, nextStatus);
@@ -214,7 +225,7 @@ export function TasksPage() {
         draggable={viewMode === 'kanban'}
         onDragStart={() => setDragTaskId(task.id)}
         onDragEnd={() => setDragTaskId(null)}
-        className={`transition ${compact ? 'p-3' : 'p-3.5'} ${
+        className={`tasks-task-card tasks-task-card--${task.priority} transition ${compact ? 'p-3' : 'p-3.5'} ${
           isDone && viewMode === 'list' ? 'opacity-65' : 'hover:border-[var(--accent-fg)]/24'
         }`}
       >
@@ -360,40 +371,30 @@ export function TasksPage() {
   };
 
   return (
-    <div className="space-y-4">
-      {/* Page header — one rhythm across the product */}
-      <SectionHeader
-        eyebrow={sectionEyebrow('tasks')}
-        title="مدیریت وظایف"
-        meta={
-          <>
-            <Numeric value={counts.done} className="font-semibold text-[var(--accent-fg)]" />
-            <span>تکمیل‌شده از</span>
-            <Numeric value={counts.total} className="font-semibold text-[var(--text)]" />
-            <span>وظیفه</span>
-            {counts.inProgress > 0 && (
-              <>
-                <span className="opacity-50">·</span>
-                <Numeric value={counts.inProgress} className="text-[var(--accent-fg)]" />
-                <span>در جریان</span>
-              </>
-            )}
-          </>
-        }
-        action={
-          <button
-            type="button"
-            onClick={() => openCreateTask({ defaultDueDate: todayKey })}
-            className="btn-royal flex items-center gap-1.5 rounded-[var(--r-field)] px-3 py-2 text-[11px] font-semibold"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>وظیفه جدید</span>
+    <div className="tasks-page-shell space-y-5">
+      <section className="tasks-hero" aria-labelledby="tasks-page-title">
+        <div className="tasks-hero__topline"><span>{sectionEyebrow('tasks')}</span><span className="tasks-hero__live"><i /> نمای امروز</span></div>
+        <div className="tasks-hero__main">
+          <div className="tasks-hero__copy">
+            <h1 id="tasks-page-title">مدیریت وظایف</h1>
+            <p>کارهای مهمت را با تمرکز جلو ببر؛ هر قدم کوچک، بخشی از پیشرفت توست.</p>
+          </div>
+          <button type="button" onClick={() => openCreateTask({ defaultDueDate: todayKey })} className="tasks-hero__add">
+            <Plus aria-hidden="true" /><span>وظیفه جدید</span>
           </button>
-        }
-      />
+        </div>
+        <div className="tasks-hero__insights">
+          <div className="tasks-hero__metric tasks-hero__metric--progress">
+            <div className="tasks-hero__ring" style={{ '--progress': `${completionRate}%` } as React.CSSProperties} aria-label={`${completionRate} درصد وظایف تکمیل شده`}><span><Numeric value={`${completionRate}`} />٪</span></div>
+            <div><strong>پیشرفت کلی</strong><small><Numeric value={counts.done} /> از <Numeric value={counts.total} /> وظیفه</small></div>
+          </div>
+          <div className="tasks-hero__metric"><span className="tasks-hero__metric-icon"><Clock aria-hidden="true" /></span><div><strong><Numeric value={counts.inProgress} /></strong><small>در حال انجام</small></div></div>
+          <div className="tasks-hero__metric"><span className="tasks-hero__metric-icon tasks-hero__metric-icon--archive"><Archive aria-hidden="true" /></span><div><strong><Numeric value={counts.archived} /></strong><small>در آرشیو</small></div></div>
+        </div>
+        <div className="tasks-hero__progress-track" aria-hidden="true"><span style={{ width: `${completionRate}%` }} /></div>
+      </section>
 
-      {/* View modes — editorial tabs on a rule, not a segmented pill */}
-      <div className="grid grid-cols-4 border-b border-[var(--border)]">
+      <div className="tasks-view-switcher" role="group" aria-label="حالت نمایش وظایف">
         {(
           [
             { id: 'list', label: 'لیست', icon: List },
@@ -410,18 +411,14 @@ export function TasksPage() {
               type="button"
               onClick={() => setViewMode(tab.id)}
               aria-pressed={active}
-              className={`relative flex min-h-12 items-center justify-center gap-1 pb-2.5 pt-1 text-xs font-medium transition-colors ${
-                active
-                  ? 'text-[var(--text)]'
-                  : 'text-[var(--text-3)] hover:text-[var(--text-2)]'
-              }`}
+              className={`tasks-view-tab ${active ? 'is-active' : ''}`}
             >
               <Icon className={`h-3.5 w-3.5 ${active ? 'text-[var(--accent-fg)]' : ''}`} />
               <span>{tab.label}</span>
               {active && (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-x-2 -bottom-px h-[2px] rounded-full"
+                  className="tasks-view-tab__indicator"
                   style={{ background: 'var(--accent)' }}
                 />
               )}
@@ -431,7 +428,7 @@ export function TasksPage() {
       </div>
 
       {/* Search & Filter Row */}
-      <div className="flex items-center gap-2">
+      <div className="tasks-toolbar flex items-center gap-2">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-[var(--text-3)]" />
           <input
@@ -440,7 +437,7 @@ export function TasksPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جست‌وجوی عنوان، توضیحات یا برچسب..."
-            className="luxury-input py-2.5 pr-9 pl-3 text-xs"
+            className="tasks-search-input luxury-input py-2.5 pr-9 pl-3 text-xs"
           />
         </div>
         <button
@@ -535,16 +532,27 @@ export function TasksPage() {
               }
             />
           ) : (
-            listGroups.map((group) => (
-              <section key={group.id} className="space-y-2">
-                <SectionHeader
-                  size="section"
-                  title={group.title}
-                  meta={<Numeric value={group.items.length} variant="geo" />}
-                />
-                <Rail>{group.items.map((t) => renderTaskRow(t))}</Rail>
-              </section>
-            ))
+            listGroups.map((group) => {
+              const visual = TASK_GROUP_VISUAL[group.id as TaskGroupId];
+              const GroupIcon = visual.icon;
+              return (
+                <section id={`tasks-group-${group.id}`} key={group.id} className={`tasks-list-group tasks-list-group--${group.id}`} aria-labelledby={`tasks-group-title-${group.id}`}>
+                  <header className={`tasks-group-heading tasks-group-heading--${group.id}`}>
+                    <span className="tasks-group-heading__mark" aria-hidden="true"><GroupIcon /></span>
+                    <div className="tasks-group-heading__copy">
+                      <span className="tasks-group-heading__eyebrow">{visual.eyebrow}</span>
+                      <h2 id={`tasks-group-title-${group.id}`}>{group.title}</h2>
+                      <p>{visual.detail}</p>
+                    </div>
+                    <span className="tasks-group-heading__count" aria-label={`${group.items.length} وظیفه`}>
+                      <Numeric value={group.items.length} variant="display" />
+                      <small>وظیفه</small>
+                    </span>
+                  </header>
+                  <Rail className="tasks-list-rail">{group.items.map((t) => renderTaskRow(t))}</Rail>
+                </section>
+              );
+            })
           )}
         </div>
       )}

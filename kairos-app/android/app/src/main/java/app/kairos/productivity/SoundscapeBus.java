@@ -90,6 +90,10 @@ public final class SoundscapeBus {
         return engine != null;
     }
 
+    public static synchronized float visualLevel() {
+        return engine == null ? 0f : engine.visualLevel();
+    }
+
     /** Called by the service when it is destroyed by the system. */
     static synchronized void onServiceDestroyed() {
         serviceRunning = false;

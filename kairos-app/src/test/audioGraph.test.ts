@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const context = vi.hoisted(() => ({ current: null as unknown }));
-vi.mock('@/lib/audioContext', () => ({ getAudioContext: () => context.current }));
+vi.mock('@/lib/audioContext', () => ({ getAudioContext: () => context.current, getSharedAnalyser: () => null }));
 import { soundStudio } from '@/lib/audio/engine';
 
 function param() {

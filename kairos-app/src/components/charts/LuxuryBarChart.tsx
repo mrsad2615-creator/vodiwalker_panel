@@ -1,6 +1,7 @@
 import { useId, useMemo, useState } from 'react';
 import { Numeric } from '@/components/ui/Numeric';
 import { useMotionLevel } from '@/lib/useAppearance';
+import { useChartVisibility } from './useChartVisibility';
 
 const faDigits = (value: number | string) => String(value).replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
 
@@ -23,8 +24,9 @@ interface LuxuryBarChartProps {
 function niceTicks(max: number, count = 3): number[] {
   if (max <= 0) return [0];
   const step = Math.max(1, Math.ceil(max / count / 5) * 5);
+  const top = Math.ceil(max / step) * step;
   const ticks: number[] = [];
-  for (let v = 0; v <= max + step * 0.001; v += step) ticks.push(v);
+  for (let value = 0; value <= top; value += step) ticks.push(value);
   if (ticks.length < 2) ticks.push(step);
   return ticks;
 }
@@ -42,7 +44,9 @@ export function LuxuryBarChart({
 }: LuxuryBarChartProps) {
   const gradientId = useId().replace(/:/g, '');
   const [activeKey, setActiveKey] = useState<string | null>(null);
-  const animate = useMotionLevel() !== 'standard';
+  const motionLevel = useMotionLevel();
+  const { ref: chartRef, visible } = useChartVisibility<HTMLDivElement>();
+  const animate = motionLevel !== 'standard' && visible;
 
   const width = 340;
   const gutter = 26; // left space for the value axis
@@ -51,7 +55,13 @@ export function LuxuryBarChart({
   const plotW = width - gutter - 8;
   const plotH = height - padTop - padBottom;
 
-  const maxValue_ = Math.max(1, maxValue ?? Math.max(...data.map((d) => d.value), 1));
+  const hasInvalidData = data.some((item) => !Number.isFinite(item.value));
+  const observedMax = data.reduce(
+    (max, item) => Number.isFinite(item.value) ? Math.max(max, item.value) : max,
+    1,
+  );
+  const requestedMax = Number.isFinite(maxValue) && (maxValue ?? 0) > 0 ? maxValue as number : observedMax;
+  const maxValue_ = Math.max(1, observedMax, requestedMax);
   const ticks = useMemo(() => niceTicks(maxValue_), [maxValue_]);
   const axisMax = ticks[ticks.length - 1] || maxValue_;
 
@@ -61,8 +71,12 @@ export function LuxuryBarChart({
 
   const yOf = (value: number) => padTop + plotH - (Math.max(0, value) / axisMax) * plotH;
 
+  if (hasInvalidData) {
+    return <p className="text-sm text-[var(--danger)]" role="status">دادهٔ این نمودار قابل نمایش نیست.</p>;
+  }
+
   return (
-    <div className="space-y-2">
+    <div ref={chartRef} className="space-y-2">
       <div className="flex h-5 items-center justify-between text-[11px]">
         {activeItem ? (
           <>
@@ -81,7 +95,8 @@ export function LuxuryBarChart({
 
       <svg
         viewBox={`0 0 ${width} ${height}`}
-        className="w-full"
+        className="kairos-chart kairos-chart--bar w-full"
+        data-chart-motion={animate ? 'cinematic' : 'standard'}
         style={{ height }}
         role="group"
         aria-label="نمودار ستونی؛ برای مرور ستون‌ها از کلیدهای جهت‌دار استفاده کن"
@@ -117,7 +132,7 @@ export function LuxuryBarChart({
                 textAnchor="end"
                 className="num-geo"
                 fill="var(--text-3)"
-                fontSize="8.5"
+                fontSize="10"
               >
                 {faDigits(tick)}
               </text>
@@ -158,6 +173,8 @@ export function LuxuryBarChart({
               onPointerDown={() => setActiveKey(item.key)}
               onClick={() => setActiveKey(isActive ? null : item.key)}
               style={{ cursor: 'pointer' }}
+              className="kairos-chart__datum"
+              data-chart-active={isActive ? 'true' : 'false'}
             >
               {/* full-height hit area */}
               <rect x={gutter + index * slot} y={padTop} width={slot} height={plotH} fill="transparent" />
@@ -188,6 +205,19 @@ export function LuxuryBarChart({
                 />
               )}
 
+              {isActive && item.value > 0 && (
+                <circle
+                  className="kairos-chart__ripple"
+                  cx={x + barW / 2}
+                  cy={y + 2}
+                  r={Math.max(8, barW * 0.42)}
+                  fill="none"
+                  stroke="var(--accent-fg)"
+                  strokeWidth="1"
+                  aria-hidden="true"
+                />
+              )}
+
               {highlighted && item.value > 0 && (
                 <text
                   x={x + barW / 2}
@@ -195,10 +225,10 @@ export function LuxuryBarChart({
                   textAnchor="middle"
                   className="num-geo"
                   fill={isActive ? 'var(--accent-fg)' : 'var(--text-2)'}
-                  fontSize="8.5"
+                  fontSize="9.5"
                   fontWeight={600}
                 >
-                  {item.value}
+                  {faDigits(item.value)}
                 </text>
               )}
 
@@ -224,7 +254,7 @@ export function LuxuryBarChart({
           return (
             <span
               key={item.key}
-              className={`flex-1 truncate text-center text-[9.5px] transition-colors ${
+              className={`flex-1 truncate text-center text-[11px] transition-colors ${
                 isActive ? 'font-semibold text-[var(--text)]' : 'text-[var(--text-3)]'
               }`}
             >

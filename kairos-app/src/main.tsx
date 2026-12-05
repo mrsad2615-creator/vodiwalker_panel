@@ -10,6 +10,11 @@ import '@fontsource-variable/fraunces';
 
 
 import '@/styles/design-system.css';
+import '@/styles/motion-system.css';
+import '@/styles/motion-details.css';
+import '@/styles/motivation-flagship.css';
+import '@/styles/annual-heatmap.css';
+import '@/styles/habit-day-status.css';
 import { startSafeAreaSync } from '@/lib/safeArea';
 import { bootstrapAppearance } from '@/lib/theme';
 import { installAudioUnlock } from '@/lib/audioContext';

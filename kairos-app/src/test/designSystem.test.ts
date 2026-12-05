@@ -16,6 +16,8 @@ const CSS = readFileSync(join(ROOT, 'styles/design-system.css'), 'utf8');
 const ALLOWED = [
   'components/ui/KairosMark.tsx',
   'components/ui/LaunchScreen.tsx',
+  'components/ui/CivicPowerVisualizer.tsx',
+  'features/motivation/CivicPowerHero.tsx',
   'lib/theme.ts',
   'lib/seed.ts',
 ];

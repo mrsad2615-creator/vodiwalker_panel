@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FocusClockState } from '@/lib/focusTimer';
 
 const native = vi.hoisted(() => ({ start: vi.fn(), update: vi.fn(), stop: vi.fn() }));
@@ -17,6 +17,7 @@ const state: FocusClockState = {
 };
 
 describe('native mirror ordering', () => {
+  beforeEach(() => { native.start.mockReset(); native.update.mockReset(); native.stop.mockReset(); });
   it('waits for a delayed stop before starting a new session and projects its current clock', async () => {
     let finish!: () => void;
     native.stop.mockImplementationOnce(() => new Promise<void>((resolve) => { finish = resolve; }));
@@ -41,7 +42,7 @@ describe('native mirror ordering', () => {
     native.stop.mockClear().mockResolvedValue(undefined);
     const update = mirrorChronoRun({ ...state, isRunning: false });
     const stop = stopChronoNotification();
-    await vi.waitFor(() => expect(native.start).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(native.start).toHaveBeenCalledTimes(1));
     expect(native.stop).not.toHaveBeenCalled();
     finish();
     await Promise.all([update, stop]);

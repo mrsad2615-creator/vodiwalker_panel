@@ -12,6 +12,15 @@ export default tseslint.config(
     },
     rules: {
       ...reactHooks.configs.recommended.rules,
+      // React Compiler diagnostic rules are kept visible as CI warnings while
+      // legacy editor/state-sync patterns are refactored module by module.
+      // Core Rules of Hooks and exhaustive-deps remain blocking errors.
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/refs': 'warn',
+      'react-hooks/use-memo': 'warn',
+      'react-hooks/immutability': 'warn',
+      'react-hooks/purity': 'warn',
+      'no-useless-assignment': 'warn',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
     },
   }

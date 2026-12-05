@@ -1,4 +1,5 @@
 import type { LayerId, SoundMix } from './layers';
+import { getAudioContext, getSharedAnalyser } from '../audioContext';
 
 /** Packaged recordings, never network streams. The other five layers are synthesised. */
 export const RECORDING_FILES: Partial<Record<LayerId, string>> = {
@@ -18,6 +19,7 @@ export function splitRecordedMix(mix: SoundMix): { recorded: SoundMix; generated
 /** Browser playback; the Android foreground service has its own native players. */
 export class RecordedWebMixer {
   private players = new Map<LayerId, HTMLAudioElement>();
+  private sources = new Map<LayerId, MediaElementAudioSourceNode>();
   private pending = new Map<LayerId, Promise<void>>();
   private generation = 0;
 
@@ -27,7 +29,7 @@ export class RecordedWebMixer {
     const total = Object.values(mix).reduce<number>((sum, value) => sum + (value ?? 0), 0);
     const divisor = Math.max(1, total);
     for (const [id, player] of this.players) {
-      if (!recorded[id]) { player.pause(); this.players.delete(id); this.pending.delete(id); }
+      if (!recorded[id]) { player.pause(); this.players.delete(id); this.pending.delete(id); this.sources.get(id)?.disconnect(); this.sources.delete(id); }
     }
     const starts: Promise<void>[] = [];
     for (const [id, level] of Object.entries(recorded) as [LayerId, number][]) {
@@ -37,6 +39,14 @@ export class RecordedWebMixer {
         player.loop = true;
         player.preload = 'auto';
         this.players.set(id, player);
+        try {
+          const context = getAudioContext();
+          const analyser = getSharedAnalyser();
+          const source = context && analyser ? context.createMediaElementSource(player) : null;
+          if (source && analyser) { source.connect(analyser); this.sources.set(id, source); }
+        } catch {
+          // If Web Audio cannot attach a media element, HTML audio still plays normally.
+        }
         const entry = player;
         const start = player.play().then(() => {
           if (this.players.get(id) !== entry) entry.pause();
@@ -64,6 +74,8 @@ export class RecordedWebMixer {
     this.generation++;
     for (const player of this.players.values()) { player.pause(); player.currentTime = 0; }
     this.players.clear();
+    for (const source of this.sources.values()) source.disconnect();
+    this.sources.clear();
     this.pending.clear();
   }
 }

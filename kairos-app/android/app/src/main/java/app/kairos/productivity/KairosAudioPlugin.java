@@ -110,6 +110,13 @@ public class KairosAudioPlugin extends Plugin {
         resolveState(call);
     }
 
+    @PluginMethod
+    public void visualLevel(PluginCall call) {
+        JSObject result = new JSObject();
+        result.put("level", SoundscapeBus.visualLevel());
+        call.resolve(result);
+    }
+
     private void resolveState(PluginCall call) {
         JSObject result = new JSObject();
         result.put("playing", SoundscapeBus.isPlaying());

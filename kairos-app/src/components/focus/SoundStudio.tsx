@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pause, Play, Volume2, Waves } from '@/components/ui/icons';
+import { Leaf, Pause, Play, Radio, Volume2, Waves } from '@/components/ui/icons';
 import { Numeric } from '@/components/ui/Numeric';
 import { audioController } from '@/lib/audio/controller';
 import {
@@ -60,6 +60,28 @@ function loadPersisted(): PersistedSound {
   }
 }
 
+type AuroraPalette = { curtains: [number, number, number][]; wash: [number, number, number]; mote: [number, number, number] };
+const AURORA_PALETTES: Record<string, AuroraPalette> = {
+  forest: { curtains: [[50,220,134],[103,245,167],[59,181,151],[140,224,111],[61,207,190]], wash: [37,120,82], mote: [187,255,208] },
+  ocean: { curtains: [[51,190,236],[80,222,225],[94,146,255],[66,202,189],[125,169,255]], wash: [41,100,162], mote: [190,242,255] },
+  fire: { curtains: [[255,111,86],[255,167,77],[245,87,132],[255,201,116],[215,88,171]], wash: [151,67,62], mote: [255,225,186] },
+  cafe: { curtains: [[255,166,106],[246,124,123],[255,205,135],[213,119,164],[255,154,105]], wash: [139,77,67], mote: [255,226,196] },
+  sleep: { curtains: [[135,132,255],[177,132,255],[109,174,255],[200,143,222],[129,195,236]], wash: [78,72,144], mote: [220,218,255] },
+  neutral: { curtains: [[77,211,187],[128,163,255],[232,125,191],[255,181,111],[113,221,226]], wash: [66,83,126], mote: [224,246,255] },
+};
+
+function paletteForMix(mix: SoundMix): string {
+  const ranked = Object.entries(mix).filter(([, value]) => (value ?? 0) > 0).sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
+  const dominant = ranked[0]?.[0];
+  if (dominant === 'forest') return 'forest';
+  if (dominant === 'ocean' || dominant === 'rain' || dominant === 'wind') return dominant === 'ocean' ? 'ocean' : 'forest';
+  if (dominant === 'fire') return 'fire';
+  if (dominant === 'cafe') return 'cafe';
+  if (dominant === 'pink' || dominant === 'binaural' || dominant === 'drone') return 'sleep';
+  if (dominant === 'brown' || dominant === 'white') return 'neutral';
+  return 'forest';
+}
+
 const KIND_LABEL: Record<LayerKind, string> = {
   nature: 'طبیعت',
   noise: 'نویز',
@@ -78,6 +100,10 @@ export function SoundStudio() {
   const [master, setMaster] = useState(persisted.master);
   const [playing, setPlaying] = useState(false);
   const [playbackError, setPlaybackError] = useState(false);
+  const visualRef = useRef<HTMLDivElement>(null);
+  const visualCanvasRef = useRef<HTMLCanvasElement>(null);
+  const visualEnergyRef = useRef(0);
+  const visualSpectrumRef = useRef<number[]>(Array(36).fill(0));
   const [sleepMinutes, setSleepMinutes] = useState(0);
   const [sleepLeft, setSleepLeft] = useState(0);
 
@@ -89,6 +115,8 @@ export function SoundStudio() {
   const lastPhaseRef = useRef<string>('');
 
   const layerCount = activeLayerCount(mix);
+  const activeProfileId = SOUND_PROFILES.find((profile) => JSON.stringify(normalizeMix(profile.mix)) === JSON.stringify(mix))?.id;
+  const sleepProgress = sleepMinutes > 0 && sleepLeft > 0 ? sleepLeft / (sleepMinutes * 60) : sleepMinutes > 0 ? 1 : 0;
 
   // ── persistence ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -121,6 +149,182 @@ export function SoundStudio() {
     if (!playing) return;
     void audioController.update(mix, master).catch(() => { setPlaybackError(true); setPlaying(false); });
   }, [playing, mix, master]);
+
+  // Sample real rendered audio at a modest rate; keep animation updates off React's render path.
+  useEffect(() => {
+    const node = visualRef.current;
+    if (!playing || !node) {
+      visualEnergyRef.current = 0;
+      node?.style.setProperty('--audio-level', '0');
+      node?.style.setProperty('--audio-shift-small', '0px');
+      node?.style.setProperty('--audio-shift-medium', '0px');
+      node?.style.setProperty('--audio-core-scale', '.45');
+      node?.style.setProperty('--audio-core-opacity', '.45');
+      node?.style.setProperty('--audio-spark-opacity', '.22');
+      node?.style.setProperty('--audio-lift-far', '0px');
+      node?.style.setProperty('--audio-lift-mid', '0px');
+      node?.style.setProperty('--audio-lift-front', '0px');
+      node?.style.setProperty('--audio-scale-far', '1');
+      node?.style.setProperty('--audio-scale-mid', '1');
+      node?.style.setProperty('--audio-scale-front', '1');
+      return;
+    }
+    let cancelled = false;
+    let timer = 0;
+    const sample = async () => {
+      const [level, spectrum] = await Promise.all([
+        audioController.visualLevel().catch(() => null),
+        Promise.resolve(audioController.visualSpectrum()),
+      ]);
+      if (cancelled) return;
+      if (spectrum) visualSpectrumRef.current = spectrum;
+      else visualSpectrumRef.current = Array.from({ length: 36 }, (_, index) => {
+        const focus = Math.exp(-Math.pow((index - 8) / 12, 2)) * 0.72 + 0.18;
+        return Math.min(1, Math.pow(Math.max(0, level ?? 0), 0.58) * focus * 1.45);
+      });
+      // Quiet ambient layers have a low RMS; perceptual compression makes their
+      // movement visible without turning gentle sound into a violent pulse.
+      const raw = level === null ? 0 : Math.max(0, Math.min(1, level));
+      const energy = raw < 0.002 ? 0 : Math.min(1, Math.pow(raw, 0.58) * 1.45);
+      visualEnergyRef.current = energy;
+      node.style.setProperty('--audio-level', energy.toFixed(3));
+      node.style.setProperty('--audio-shift-small', `${(energy * 10).toFixed(2)}px`);
+      node.style.setProperty('--audio-shift-medium', `${(energy * 13).toFixed(2)}px`);
+      node.style.setProperty('--audio-core-scale', (0.45 + energy * 1.7).toFixed(3));
+      node.style.setProperty('--audio-core-opacity', (0.45 + energy * 0.55).toFixed(3));
+      node.style.setProperty('--audio-spark-opacity', (0.22 + energy * 0.75).toFixed(3));
+      node.style.setProperty('--audio-lift-far', `${(-energy * 8).toFixed(2)}px`);
+      node.style.setProperty('--audio-lift-mid', `${(-energy * 16).toFixed(2)}px`);
+      node.style.setProperty('--audio-lift-front', `${(-energy * 23).toFixed(2)}px`);
+      node.style.setProperty('--audio-scale-far', (1 + energy * 0.08).toFixed(3));
+      node.style.setProperty('--audio-scale-mid', (1 + energy * 0.16).toFixed(3));
+      node.style.setProperty('--audio-scale-front', (1 + energy * 0.22).toFixed(3));
+      timer = window.setTimeout(() => { void sample(); }, 70);
+    };
+    void sample();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      visualEnergyRef.current = 0;
+      node.style.setProperty('--audio-level', '0');
+      node.style.setProperty('--audio-shift-small', '0px');
+      node.style.setProperty('--audio-shift-medium', '0px');
+      node.style.setProperty('--audio-core-scale', '.45');
+      node.style.setProperty('--audio-core-opacity', '.45');
+      node.style.setProperty('--audio-spark-opacity', '.22');
+      node.style.setProperty('--audio-lift-far', '0px');
+      node.style.setProperty('--audio-lift-mid', '0px');
+      node.style.setProperty('--audio-lift-front', '0px');
+      node.style.setProperty('--audio-scale-far', '1');
+      node.style.setProperty('--audio-scale-mid', '1');
+      node.style.setProperty('--audio-scale-front', '1');
+    };
+  }, [playing]);
+
+  // A dense cinematic aurora field: broad volumetric curtains, layered colour
+  // blooms and airborne motes follow live energy and frequency-band movement.
+  useEffect(() => {
+    const canvas = visualCanvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    let frame = 0;
+    let width = 1;
+    let height = 1;
+    let energy = 0;
+    let lastPaint = 0;
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      width = Math.max(1, rect.width);
+      height = Math.max(1, rect.height);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    const draw = (time: number) => {
+      if (time - lastPaint < 1000 / 36) { frame = window.requestAnimationFrame(draw); return; }
+      lastPaint = time;
+      const target = playing ? visualEnergyRef.current : 0;
+      energy += (target - energy) * (target > energy ? 0.16 : 0.035);
+      const t = time * 0.00015;
+      ctx.clearRect(0, 0, width, height);
+      ctx.globalCompositeOperation = 'screen';
+      const palette = AURORA_PALETTES[canvas.dataset.palette ?? 'forest'];
+      const wash = ctx.createRadialGradient(width * (0.48 + Math.sin(t) * 0.06), height * 0.5, 2, width * 0.5, height * 0.55, width * 0.7);
+      wash.addColorStop(0, `rgba(${palette.wash.join(',')},${0.18 + energy * 0.15})`);
+      wash.addColorStop(0.48, 'rgba(82,54,112,.10)');
+      wash.addColorStop(1, 'rgba(7,12,26,0)');
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, width, height);
+
+      const curtains = [
+        { color: palette.curtains[0], x: -0.08, y: 0.42, amp: 19, phase: 0.2, band: 3 },
+        { color: palette.curtains[1], x: 0.16, y: 0.55, amp: 23, phase: 1.8, band: 8 },
+        { color: palette.curtains[2], x: 0.38, y: 0.38, amp: 21, phase: 3.7, band: 15 },
+        { color: palette.curtains[3], x: 0.62, y: 0.53, amp: 24, phase: 5.2, band: 23 },
+        { color: palette.curtains[4], x: 0.82, y: 0.43, amp: 18, phase: 6.8, band: 31 },
+      ];
+      for (const curtain of curtains) {
+        const bandEnergy = visualSpectrumRef.current[curtain.band] ?? energy;
+        const intensity = Math.min(1, energy * 0.58 + bandEnergy * 0.62);
+        const drift = t * (0.7 + intensity * 1.5) + curtain.phase;
+        const centerY = height * curtain.y + Math.sin(drift) * 10;
+        const centerX = width * curtain.x;
+        const span = width * 0.40;
+        const amplitude = curtain.amp * (0.6 + intensity * 1.1);
+        const thickness = height * (0.28 + intensity * 0.13);
+        const gradient = ctx.createLinearGradient(0, centerY - thickness, 0, centerY + thickness);
+        gradient.addColorStop(0, `rgba(${curtain.color.join(',')},0)`);
+        gradient.addColorStop(0.36, `rgba(${curtain.color.join(',')},${0.09 + intensity * 0.12})`);
+        gradient.addColorStop(0.5, `rgba(${curtain.color.join(',')},${0.16 + intensity * 0.22})`);
+        gradient.addColorStop(0.64, `rgba(${curtain.color.join(',')},${0.08 + intensity * 0.1})`);
+        gradient.addColorStop(1, `rgba(${curtain.color.join(',')},0)`);
+        ctx.fillStyle = gradient;
+        ctx.filter = 'blur(12px)';
+        ctx.beginPath();
+        const steps = 18;
+        for (let i = 0; i <= steps; i++) {
+          const u = i / steps;
+          const x = centerX - span / 2 + u * span;
+          const y = centerY + Math.sin(u * 6.2 + drift) * amplitude + Math.sin(u * 12 + drift * 0.7) * amplitude * 0.24;
+          if (i === 0) ctx.moveTo(x, y - thickness);
+          else ctx.lineTo(x, y - thickness);
+        }
+        for (let i = steps; i >= 0; i--) {
+          const u = i / steps;
+          const x = centerX - span / 2 + u * span;
+          const y = centerY + Math.sin(u * 6.2 + drift) * amplitude + Math.sin(u * 12 + drift * 0.7) * amplitude * 0.24;
+          ctx.lineTo(x, y + thickness);
+        }
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.filter = 'none';
+      // Fine suspended lights add scale and richness without turning into a graph.
+      for (let i = 0; i < 34; i++) {
+        const seed = i * 127.1;
+        const x = ((seed * 0.618033) % 1) * width;
+        const y = height * (0.17 + ((seed * 0.3721) % 1) * 0.66);
+        const twinkle = 0.18 + 0.42 * (0.5 + 0.5 * Math.sin(t * 5 + i * 2.13)) + energy * 0.25;
+        const radius = 0.45 + ((i * 7) % 4) * 0.22;
+        ctx.fillStyle = `rgba(${palette.mote.join(',')},${twinkle})`;
+        ctx.shadowColor = `rgba(${palette.mote.join(',')},.8)`;
+        ctx.shadowBlur = 5 + energy * 9;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      ctx.globalCompositeOperation = 'source-over';
+      frame = window.requestAnimationFrame(draw);
+    };
+    frame = window.requestAnimationFrame(draw);
+    return () => { window.cancelAnimationFrame(frame); observer.disconnect(); };
+  }, [playing]);
 
   // ── sleep timer ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -230,76 +434,32 @@ export function SoundStudio() {
   const ringCircumference = 2 * Math.PI * ringRadius;
 
   return (
-    <section aria-labelledby="sound-studio-title" className="space-y-3">
-      <div className="flex items-center justify-between">
-        <span
-          id="sound-studio-title"
-          className="inline-flex items-center gap-1.5 text-[10.5px] font-medium text-[var(--text-2)]"
-        >
-          <Volume2 className="h-3 w-3 text-[var(--accent-fg)]" />
-          فضای صوتی تمرکز (آفلاین)
-        </span>
-        <span className="text-[9.5px] text-[var(--text-3)]">
-          {layerCount === 0
-            ? 'خاموش'
-            : !playing
-            ? 'آماده'
-            : sleepLeft > 0
-            ? `پایان تا ${formatSleepRemaining(sleepLeft)}`
-            : 'در حال پخش'}
-        </span>
+    <section aria-labelledby="sound-studio-title" className={`sound-studio-root space-y-3 ${playing ? 'is-playing' : ''}`}>
+      <div className={`sound-console ${playing ? 'is-playing' : ''}`}>
+        <div className="sound-console__head">
+          <div className="sound-console__identity">
+            <span className="sound-console__glyph"><Waves aria-hidden="true" /></span>
+            <div><h3 id="sound-studio-title">فضای صوتی تمرکز (آفلاین)</h3><p>میکس آفلاین · {layerCount ? `${layerCount} لایه` : 'آمادهٔ پخش'}</p></div>
+          </div>
+          <div className="sound-console__head-actions">
+            <span className={`sound-console__status ${playing ? 'is-live' : ''}`}><i />{playing ? 'در حال پخش' : layerCount ? 'آماده' : 'خاموش'}</span>
+            {layerCount > 0 && <button type="button" className="sound-console__clear" onClick={clearAll}>پاک‌سازی</button>}
+          </div>
+        </div>
+        <div ref={visualRef} data-palette={paletteForMix(mix)} className="sound-console__visual soundscape-visual" aria-hidden="true">
+          <div className="soundscape-visual__aurora soundscape-visual__aurora--mint" /><div className="soundscape-visual__aurora soundscape-visual__aurora--violet" />
+          <div className="soundscape-visual__meta"><span>{playing ? 'SOUND IN MOTION / LIVE' : 'SOUND IN MOTION / READY'}</span><i>{String(layerCount).padStart(2,'0')} LAYERS</i></div>
+          <canvas ref={visualCanvasRef} data-palette={paletteForMix(mix)} className="soundscape-visual__field" aria-hidden="true" />
+          <div className="soundscape-visual__grain" />
+          <div className="soundscape-visual__foot"><span>AMBIENT · LIVE RESPONSE</span></div>
+        </div>
+        <div className="sound-console__controls">
+          <button type="button" onClick={togglePlay} className="sound-console__play" aria-label={playing ? 'توقف صدا' : 'پخش ترکیب'}>{playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}<span>{playing ? 'توقف' : 'پخش'}</span></button>
+          <label className="sound-console__master"><span className="sound-console__master-label"><Volume2 aria-hidden="true" /> حجم میکس</span><input type="range" min={0} max={100} step={5} value={Math.round(master * 100)} onChange={(event) => setMaster(Number(event.target.value) / 100)} aria-label="صدای کلی" className="sound-range min-h-11 min-w-0 flex-1 accent-[var(--accent)]" /><Numeric value={Math.round(master * 100)} variant="geo" className="sound-console__volume-value" /></label>
+        </div>
       </div>
-
-      {/* Which engine is actually making the sound, stated plainly. On Android the
-          audio lives in a foreground service, so it keeps playing with the screen
-          off and the headset buttons work. */}
-      <p className="text-[9.5px] leading-4 text-[var(--text-3)]">
-        {audioController.isNative
-          ? 'پخش اندروید از سرویس استفاده می‌کند؛ عملکرد پس‌زمینه به محدودیت‌های گوشی بستگی دارد.'
-          : 'موتور مرورگر: صدا تا وقتی این صفحه باز است پخش می‌شود.'}
-      </p>
-
+      <p className="sound-console__engine-note">{audioController.isNative ? 'پخش اندروید از سرویس استفاده می‌کند؛ عملکرد پس‌زمینه به محدودیت‌های گوشی بستگی دارد.' : 'موتور مرورگر: صدا تا وقتی این صفحه باز است پخش می‌شود.'}</p>
       {playbackError && <p role="alert" className="text-xs text-[var(--danger)]">پخش صدا شروع نشد؛ دوباره تلاش کنید و صدای دستگاه را بررسی کنید.</p>}
-      {/* Transport + master */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={togglePlay}
-          className="btn-royal flex h-11 items-center gap-2 rounded-full px-4 text-[11.5px] font-bold"
-        >
-          {playing ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
-          {playing ? 'توقف صدا' : 'پخش ترکیب'}
-        </button>
-
-        <label className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="text-[9px] text-[var(--text-3)]">میکس</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            step={5}
-            value={Math.round(master * 100)}
-            onChange={(event) => setMaster(Number(event.target.value) / 100)}
-            aria-label="صدای کلی"
-            className="sound-range min-h-11 min-w-0 flex-1 accent-[var(--accent)]"
-          />
-          <Numeric
-            value={Math.round(master * 100)}
-            variant="geo"
-            className="w-7 text-[9px] text-[var(--text-3)]"
-          />
-        </label>
-
-        {layerCount > 0 && (
-          <button
-            type="button"
-            onClick={clearAll}
-            className="min-h-11 min-w-11 shrink-0 text-[9.5px] text-[var(--text-3)] underline-offset-4 hover:underline"
-          >
-            پاک
-          </button>
-        )}
-      </div>
 
       {/* Profiles */}
       <div className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1">
@@ -308,7 +468,8 @@ export function SoundStudio() {
             key={profile.id}
             type="button"
             onClick={() => applyProfile(profile.id)}
-            className="min-h-11 shrink-0 rounded-xl border border-[var(--border)] px-3 py-1.5 text-start transition-colors hover:border-[var(--accent-fg)]/50"
+            aria-pressed={activeProfileId === profile.id}
+            className={`sound-profile-card min-h-11 shrink-0 rounded-xl border border-[var(--border)] px-3 py-1.5 text-start transition-colors hover:border-[var(--accent-fg)]/50 ${activeProfileId === profile.id ? 'is-selected' : ''}`}
           >
             <span className="block text-xs font-medium text-[var(--text)]">{profile.label}</span>
             <span className="block text-[10px] text-[var(--text-2)]">{profile.hint}</span>
@@ -316,78 +477,37 @@ export function SoundStudio() {
         ))}
       </div>
 
-      {/* Sleep timer */}
-      <div className="flex items-center gap-1.5 border-y border-[var(--border)] py-2">
-        <span className="text-[9px] text-[var(--text-3)]">خواب</span>
-        {SLEEP_TIMER_PRESETS.map((minutes) => (
-          <button
-            key={minutes}
-            type="button"
-            onClick={() => setSleepMinutes(minutes)}
-            aria-pressed={sleepMinutes === minutes}
-            className={`min-h-11 min-w-11 rounded-full px-2 py-2 text-[9.5px] font-medium transition-colors ${
-              sleepMinutes === minutes
-                ? 'bg-[color-mix(in_srgb,var(--accent)_22%,transparent)] text-[var(--text)]'
-                : 'text-[var(--text-3)] hover:text-[var(--text-2)]'
-            }`}
-          >
-            {minutes === 0 ? 'بدون' : `${minutes}د`}
-          </button>
-        ))}
+      <div className="sound-sleep-panel">
+        <div className="sound-sleep-panel__dial" role="img" aria-label={sleepLeft > 0 ? `زمان باقی‌مانده ${formatSleepRemaining(sleepLeft)}` : sleepMinutes > 0 ? `تایمر ${sleepMinutes} دقیقه` : 'تایمر خواب خاموش'}>
+          <svg viewBox="0 0 54 54" aria-hidden="true"><circle cx="27" cy="27" r="23" /><circle className="sound-sleep-panel__progress" cx="27" cy="27" r="23" style={{ strokeDashoffset: 144.5 * (1 - sleepProgress) }} /></svg>
+          <span>{sleepLeft > 0 ? formatSleepRemaining(sleepLeft) : sleepMinutes > 0 ? `${sleepMinutes}د` : '∞'}</span>
+        </div>
+        <div className="sound-sleep-panel__body">
+          <div className="sound-sleep-panel__heading"><strong>تایمر خواب</strong><small>{sleepLeft > 0 ? 'تا توقف خودکار صدا' : 'مدت پخش را انتخاب کن'}</small></div>
+          <div className="sound-sleep-panel__presets">{SLEEP_TIMER_PRESETS.map((minutes) => <button key={minutes} type="button" onClick={() => setSleepMinutes(minutes)} aria-pressed={sleepMinutes === minutes}>{minutes === 0 ? 'خاموش' : `${minutes} دقیقه`}</button>)}</div>
+        </div>
       </div>
 
-      {/* Layer mixer */}
-      <div className="space-y-2.5">
-        {(['nature', 'noise', 'tone'] as LayerKind[]).map((kind) => (
-          <div key={kind}>
-            <span className="text-[8.5px] font-semibold tracking-[0.08em] text-[var(--text-3)]">
-              {KIND_LABEL[kind]}
-            </span>
-            <div className="mt-1 space-y-1">
-              {LAYERS.filter((layer) => layer.kind === kind).map((layer) => {
+      <details className="sound-mixer-details">
+        <summary>میکسر لایه‌ها <span>{layerCount} فعال از {LAYERS.length}</span></summary>
+        <div className="sound-mixer-details__body">
+          {(['nature', 'noise', 'tone'] as LayerKind[]).map((kind) => {
+            const groupLayers = LAYERS.filter((layer) => layer.kind === kind);
+            const activeInGroup = groupLayers.filter((layer) => (mix[layer.id] ?? 0) > 0).length;
+            const GroupIcon = kind === 'nature' ? Leaf : kind === 'noise' ? Waves : Radio;
+            return <section key={kind} className={`sound-layer-group sound-layer-group--${kind}`}>
+              <header className="sound-layer-group__head"><span className="sound-layer-group__mark"><GroupIcon aria-hidden="true" /></span><div><h4>{KIND_LABEL[kind]}</h4><p>{kind === 'nature' ? 'بافت‌های ضبط‌شده' : kind === 'noise' ? 'طیف نویز' : 'تون‌های پایدار'}</p></div><span className="sound-layer-group__count">{activeInGroup}<i>/{groupLayers.length}</i></span></header>
+              <div className="sound-layer-group__items">{groupLayers.map((layer, index) => {
                 const level = mix[layer.id] ?? 0;
-                return (
-                  <div key={layer.id} className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => toggleLayer(layer.id)}
-                      aria-pressed={level > 0}
-                      aria-label={`${layer.label} — ${level > 0 ? 'روشن' : 'خاموش'}`}
-                      className={`flex min-h-11 w-[92px] shrink-0 items-center gap-1.5 rounded-md px-1 py-1 text-start transition-colors ${
-                        level > 0 ? 'text-[var(--text)]' : 'text-[var(--text-3)]'
-                      }`}
-                    >
-                      <span
-                        className="h-1.5 w-1.5 shrink-0 rounded-full"
-                        style={{
-                          background: level > 0 ? 'var(--accent)' : 'var(--border-strong)',
-                        }}
-                      />
-                      <span className="truncate text-[10px]">{layer.label}</span>
-                    </button>
-
-                    <input
-                      type="range"
-                      min={0}
-                      max={100}
-                      step={5}
-                      value={Math.round(level * 100)}
-                      onChange={(event) => setLevel(layer.id, Number(event.target.value) / 100)}
-                      aria-label={`سطح ${layer.label}`}
-                      className="sound-range min-h-11 min-w-0 flex-1 accent-[var(--accent)]"
-                    />
-                    <Numeric
-                      value={Math.round(level * 100)}
-                      variant="geo"
-                      className="w-6 text-end text-[8.5px] text-[var(--text-3)]"
-                    />
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ))}
-      </div>
+                return <div key={layer.id} className={`sound-layer-row ${level > 0 ? 'is-on' : ''}`} style={{ '--layer-index': index } as React.CSSProperties}>
+                  <button type="button" onClick={() => toggleLayer(layer.id)} aria-pressed={level > 0} aria-label={`${layer.label} — ${level > 0 ? 'روشن' : 'خاموش'}`} className="sound-layer-toggle"><i aria-hidden="true" /><span>{layer.label}</span><small><span>{level > 0 ? 'روشن' : 'خاموش'}</span><b className="sound-layer-mini-meter" aria-hidden="true"><i /><i /><i /></b></small></button>
+                  <div className="sound-layer-control"><input type="range" min={0} max={100} step={5} value={Math.round(level * 100)} onChange={(event) => setLevel(layer.id, Number(event.target.value) / 100)} aria-label={`سطح ${layer.label}`} className="sound-layer-range" style={{ '--level': `${Math.round(level * 100)}%` } as React.CSSProperties} /><Numeric value={Math.round(level * 100)} variant="geo" className="sound-layer-value" /></div>
+                </div>;
+              })}</div>
+            </section>;
+          })}
+        </div>
+      </details>
 
       <p className="text-[8.5px] leading-4 text-[var(--text-3)]">
         باران، موج، باد، پرندگان، آتش و کافه ضبط‌شده و همراه برنامه‌اند؛ نویز و تُن ساخته می‌شوند. «بیت دوگوشی» به هدفون نیاز دارد و اثر درمانی ثابت‌شده‌ای ادعا نمی‌شود. با صدای کم شروع کنید. تایمر خواب به صفحه وابسته است و در پس‌زمینه ممکن است دیر متوقف کند. منابع و مجوزها در گزارش نسخه و بخش منابع صدا ثبت شده‌اند.

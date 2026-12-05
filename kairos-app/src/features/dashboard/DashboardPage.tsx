@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { ArrowUpLeft, Check, ChevronLeft, Plus, Timer } from '@/components/ui/icons';
+import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Plus, Timer } from '@/components/ui/icons';
 import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
 import {
   clearHabitLog,
@@ -33,6 +33,7 @@ import {
 import { formatDurationShort, PRIORITY_META } from '@/lib/format';
 import { triggerHaptic } from '@/lib/native';
 import { useApp } from '@/context/AppContext';
+import { useMotionLevel } from '@/lib/useAppearance';
 import { Numeric } from '@/components/ui/Numeric';
 import { SampleDataControl } from '@/components/settings/SampleDataControl';
 import { HabitIcon } from '@/components/ui/KairosMark';
@@ -66,6 +67,7 @@ import { RecentTimeChanges } from './RecentTimeChanges';
 
 export function DashboardPage() {
   const { setActiveTab, openCreateTask, openEditTask, settings, pushToast } = useApp();
+  const motionEnabled = useMotionLevel() !== 'standard';
   const [clock, setClock] = useState(() => formatClockHHMM());
   const [planOpen, setPlanOpen] = useState(false);
   const pendingActions = useRef(new Set<string>());
@@ -439,19 +441,33 @@ export function DashboardPage() {
       <JournalCard />
       <RecentTimeChanges />
 
-      {/* ── NOTICES — hairline rows, never cards ───────────────────────────── */}
+      {/* ── OVERDUE — clear, calm, and large enough to act on ─────────────── */}
       {summary.overdueCount > 0 && (
-        <button
+        <motion.button
           type="button"
           onClick={() => setActiveTab('tasks')}
-          className="flex min-h-11 w-full items-center justify-between border-s-2 border-[var(--danger)] px-3 py-2 text-start"
+          initial={motionEnabled ? { opacity: 0, y: 8 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: motionEnabled ? 0.4 : 0, ease: [0.22, 1, 0.36, 1] }}
+          whileTap={motionEnabled ? { scale: 0.99 } : undefined}
+          className="group relative isolate flex min-h-[92px] w-full items-center gap-3 overflow-hidden rounded-[18px] border border-[color-mix(in_srgb,var(--danger-fg)_26%,var(--border))] bg-[linear-gradient(115deg,color-mix(in_srgb,var(--danger)_12%,var(--surface-1)),color-mix(in_srgb,var(--surface-1)_90%,var(--danger)_4%))] px-4 py-3 text-start shadow-[inset_0_1px_0_rgba(255,255,255,.04),0_8px_24px_color-mix(in_srgb,var(--danger)_7%,transparent)] transition-colors hover:border-[color-mix(in_srgb,var(--danger-fg)_42%,var(--border))] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--danger-fg)]"
         >
-          <span className="text-[11px] text-[var(--text-2)]">
-            <Numeric value={summary.overdueCount} className="font-semibold text-[var(--danger-fg)]" />{' '}
-            وظیفه عقب‌افتاده
+          <span aria-hidden="true" className="absolute inset-y-3 start-0 w-[3px] rounded-full bg-[var(--danger-fg)] shadow-[0_0_14px_color-mix(in_srgb,var(--danger-fg)_45%,transparent)]" />
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-[14px] border border-[color-mix(in_srgb,var(--danger-fg)_22%,transparent)] bg-[color-mix(in_srgb,var(--danger)_15%,transparent)] text-[var(--danger-fg)] transition-transform duration-300 group-hover:scale-105">
+            <AlertCircle className="h-5 w-5" />
           </span>
-          <ArrowUpLeft className="h-3.5 w-3.5 text-[var(--text-3)]" />
-        </button>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[11px] font-bold text-[var(--danger-fg)]">نیاز به رسیدگی</span>
+            <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+              <Numeric value={summary.overdueCount} variant="display" className="text-[25px] font-bold leading-none text-[var(--text)]" />
+              <span className="text-[13px] font-semibold text-[var(--text)]">وظیفه عقب‌افتاده</span>
+            </span>
+            <span className="mt-1 block text-[11px] leading-5 text-[var(--text-2)]">برای مرور و انتخاب قدم بعدی باز کن</span>
+          </span>
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-1)_50%,transparent)] text-[var(--text-2)] transition-all group-hover:border-[var(--danger-fg)]/40 group-hover:text-[var(--danger-fg)]">
+            <ArrowUpLeft className="h-4 w-4" />
+          </span>
+        </motion.button>
       )}
 
       {!settings.hasSampleData && <SampleDataControl />}
@@ -464,10 +480,8 @@ export function DashboardPage() {
         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
       >
       {boardMode === 'compact' ? (
-        <div className="space-y-2">
-          <div className="grid grid-cols-2 gap-2">
+        <div className="space-y-2.5">
           <FocusShowcase
-            dense
             minutes={summary.todayFocusMinutes}
             goalMinutes={summary.focusGoalMinutes}
             series={series}
@@ -482,19 +496,16 @@ export function DashboardPage() {
             onOpenAll={() => setActiveTab('tasks')}
           />
           <HabitsShowcase
-            dense
             matrix={habitMatrix}
             onToggle={toggleHabitById}
             onOpenAll={() => setActiveTab('habits')}
             onStart={() => setActiveTab('habits')}
           />
           <AnalyticsShowcase
-            dense
             series={series}
             comparison={comparison}
             onOpen={() => setActiveTab('analytics')}
           />
-          </div>
           <InsightShowcase
             dense
             insight={insights[0] ?? null}

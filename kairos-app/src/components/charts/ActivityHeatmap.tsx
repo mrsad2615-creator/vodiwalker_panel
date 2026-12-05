@@ -68,7 +68,7 @@ export function ActivityHeatmap({
   onOrientationChange,
   showOrientationToggle = true,
 }: ActivityHeatmapProps) {
-  const [internalOrientation, setInternalOrientation] = useState<HeatmapOrientation>('vertical');
+  const [internalOrientation, setInternalOrientation] = useState<HeatmapOrientation>('horizontal');
   const orientation = controlledOrientation ?? internalOrientation;
 
   const setOrientation = (next: HeatmapOrientation) => {
@@ -174,8 +174,8 @@ export function ActivityHeatmap({
     if (orientation !== 'horizontal') return;
     const el = horizontalScrollRef.current;
     if (!el || columns.length === 0) return;
-    const cellPitch = 15;
-    const targetLeft = Math.max(0, todayColIndex * cellPitch - el.clientWidth + 90);
+    const cellPitch = 17;
+    const targetLeft = Math.max(0, todayColIndex * cellPitch - el.clientWidth * 0.68);
     el.scrollLeft = targetLeft;
   }, [orientation, columns.length, todayColIndex]);
 
@@ -195,21 +195,26 @@ export function ActivityHeatmap({
   }, [monthHeaders]);
 
   return (
-    <div className="space-y-3">
-      {/* Orientation Control Strip (Vertical Portrait vs Horizontal 365-Day) */}
+    <div className="annual-heatmap space-y-3">
+      {/* Panoramic annual view is the default; portrait remains available as an intentional alternative. */}
       {showOrientationToggle && (
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[10.5px] font-medium text-[var(--text-2)]">
-            {orientation === 'vertical'
-              ? 'نمای عمودی (خوانا و لمسی)'
-              : 'نمای افقی سالانه (365 روز)'}
-          </span>
-          <div className="inline-flex items-center gap-0.5 rounded-xl border border-[var(--accent-fg)]/14 bg-[var(--bg)]/80 p-0.5">
+        <div className="annual-heatmap__toolbar">
+          <div className="annual-heatmap__toolbar-copy">
+            <span className="annual-heatmap__eyebrow">ANNUAL · HABIT RHYTHM</span>
+            <span className="annual-heatmap__view-label">
+              {orientation === 'vertical'
+                ? 'نمای عمودی (خوانا و لمسی)'
+                : 'نمای افقی سالانه (365 روز)'}
+            </span>
+            <span className="annual-heatmap__hint">یک نگاه به ریتم ثبت‌ها در سراسر سال</span>
+          </div>
+          <div role="group" aria-label="چیدمان تقویم حرارتی" className="annual-heatmap__switch">
             <button
               type="button"
               onClick={() => setOrientation('vertical')}
               aria-label="نمای عمودی تقویم"
-              className={`flex min-h-11 min-w-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[10.5px] font-semibold transition ${
+              aria-pressed={orientation === 'vertical'}
+              className={`annual-heatmap__switch-button flex min-h-10 items-center gap-1 rounded-[11px] px-2.5 py-2 text-[10px] font-semibold transition ${
                 orientation === 'vertical'
                   ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -222,7 +227,8 @@ export function ActivityHeatmap({
               type="button"
               onClick={() => setOrientation('horizontal')}
               aria-label="نمای افقی تقویم"
-              className={`flex min-h-11 min-w-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[10.5px] font-semibold transition ${
+              aria-pressed={orientation === 'horizontal'}
+              className={`annual-heatmap__switch-button flex min-h-10 items-center gap-1 rounded-[11px] px-2.5 py-2 text-[10px] font-semibold transition ${
                 orientation === 'horizontal'
                   ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -340,30 +346,31 @@ export function ActivityHeatmap({
         </div>
       ) : (
         /* ===================== HORIZONTAL 365-DAY PANORAMA ===================== */
-        <div className="flex items-start gap-2">
-          {/* Weekday Axis */}
-          <div className="flex flex-col gap-[3px] pt-[22px] text-[9px] font-medium text-[var(--text-3)]">
-            {PERSIAN_WEEKDAYS_SHORT.map((label, idx) => (
+        <div className="annual-heatmap__panorama flex items-start gap-2">
+          {/* Weekday axis keeps the seven-day rhythm readable at a glance. */}
+          <div className="annual-heatmap__weekday-axis flex flex-col gap-[3px] pt-[25px] text-[8px] font-medium text-[var(--text-3)]">
+            {PERSIAN_WEEKDAYS_SHORT.map((label) => (
               <div
                 key={label}
-                className="flex h-[12px] w-4 items-center justify-center leading-none"
+                className="flex h-[14px] w-5 items-center justify-center leading-none"
+                aria-label={label}
               >
-                {idx % 2 === 0 ? label : ''}
+                {label}
               </div>
             ))}
           </div>
 
-          <div ref={horizontalScrollRef} dir="ltr" className="flex-1 overflow-x-auto pb-2">
-            <div className="inline-flex gap-[3px]">
+          <div ref={horizontalScrollRef} dir="ltr" className="annual-heatmap__scroll flex-1 overflow-x-auto pb-2">
+            <div className="annual-heatmap__grid inline-flex gap-[3px]">
               {columns.map((col, colIdx) => {
                 const monthName = monthByCol.get(colIdx);
                 return (
                   <div key={colIdx} className="flex flex-col gap-[3px]">
-                    <div className="relative h-[18px] w-[12px]">
+                    <div className="relative h-5 w-[14px]">
                       {monthName && (
                         <span
                           dir="rtl"
-                          className="absolute top-0 left-0 whitespace-nowrap text-[9.5px] font-medium text-[var(--text-2)]"
+                          className="absolute top-0 left-0 whitespace-nowrap text-[9px] font-semibold text-[var(--text-2)]"
                         >
                           {monthName}
                         </span>
@@ -372,7 +379,7 @@ export function ActivityHeatmap({
 
                     {col.map((cell, rowIdx) => {
                       if (!cell) {
-                        return <div key={`empty_${rowIdx}`} className="h-[12px] w-[12px]" />;
+                        return <div key={`empty_${rowIdx}`} className="h-[14px] w-[14px]" />;
                       }
                       const style = STATE_STYLES[cell.state];
                       const isSelected = cell.dateKey === selectedDateKey;
@@ -384,8 +391,12 @@ export function ActivityHeatmap({
                           type="button"
                           onClick={() => onSelectDay(cell)}
                           title={`${cell.jd} ${getJalaaliMonthName(cell.jm)} ${cell.jy} — امتیاز ${cell.score}%`}
-                          aria-label={`${cell.jd} ${getJalaaliMonthName(cell.jm)} ${cell.jy}`}
-                          className={`relative h-[12px] w-[12px] rounded-[3px] transition-transform duration-100 hover:scale-125 focus:outline-none ${
+                          aria-label={`${cell.jd} ${getJalaaliMonthName(cell.jm)} ${cell.jy}؛ ${cell.state === 'future' ? 'آینده' : cell.state === 'unlogged' ? 'ثبت‌نشده' : cell.state === 'missed' ? 'انجام‌نشده' : `امتیاز ${cell.score} درصد`}`}
+                          data-heatmap-cell="true"
+                          data-today={isToday || undefined}
+                          data-selected={isSelected || undefined}
+                          data-state={cell.state}
+                          className={`annual-heatmap__cell relative h-[14px] w-[14px] rounded-[4px] transition-[transform,box-shadow,border-color] duration-200 hover:scale-[1.22] focus:outline-none ${
                             isSelected
                               ? 'z-10 scale-125 ring-2 ring-[var(--text)]'
                               : isToday

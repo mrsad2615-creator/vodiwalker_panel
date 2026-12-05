@@ -19,6 +19,18 @@ if (typeof window !== 'undefined') {
   });
 }
 
+// Canvas rendering is browser-only; return no context in JSDOM without noisy not-implemented logs.
+if (typeof HTMLCanvasElement !== 'undefined') {
+  HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext;
+}
+if (typeof globalThis.ResizeObserver === 'undefined') {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  } as unknown as typeof ResizeObserver;
+}
+
 // jsdom has no media playback. Tests model a successful browser gesture here;
 // codec, audio output, and Android playback must be verified separately.
 if (typeof HTMLMediaElement !== 'undefined') {

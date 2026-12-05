@@ -52,13 +52,14 @@ public final class NativeSoundscape {
     private volatile boolean running = false;
     private volatile boolean stopped = false;
     private volatile boolean paused = false;
+    private volatile float visualLevel = 0f;
 
     private AudioTrack track;
     private Thread thread;
 
     private static final String[] IDS = {
             "rain", "ocean", "wind", "fire", "forest", "cafe",
-            "brown", "pink", "white", "drone", "binaural"
+            "brown", "pink", "white", "drone", "binaural", "stream", "night", "vinyl", "space"
     };
 
     private final Layer[] layers;
@@ -85,6 +86,11 @@ public final class NativeSoundscape {
 
     public boolean isRunning() {
         return running && !paused && !stopped;
+    }
+
+    /** Smoothed RMS of the actual generated PCM output, normalized for the UI visualizer. */
+    public float visualLevel() {
+        return paused ? 0f : visualLevel;
     }
 
     public synchronized void start() {
@@ -262,6 +268,7 @@ public final class NativeSoundscape {
             }
 
             float reverbMix = 0.22f;
+            float blockEnergy = 0f;
             for (int i = 0; i < BLOCK; i++) {
                 float l = left[i];
                 float r = right[i];
@@ -271,10 +278,15 @@ public final class NativeSoundscape {
 
                 float mixL = softClip((l * (1f - reverbMix) + wetL * reverbMix) * env * OUTPUT_GAIN);
                 float mixR = softClip((r * (1f - reverbMix) + wetR * reverbMix) * env * OUTPUT_GAIN);
+                blockEnergy += (mixL * mixL + mixR * mixR) * 0.5f;
 
                 out[i * 2] = (short) (mixL * 32767f);
                 out[i * 2 + 1] = (short) (mixR * 32767f);
             }
+
+            float blockRms = (float) Math.sqrt(blockEnergy / BLOCK);
+            float normalizedLevel = Math.min(1f, blockRms * 3.5f);
+            visualLevel = visualLevel * 0.58f + normalizedLevel * 0.42f;
 
             try {
                 local.write(out, 0, out.length);
@@ -501,6 +513,28 @@ public final class NativeSoundscape {
                 p.toneB = 110.7f;
                 p.ampRate = 0.05f;
                 p.ampDepth = 0.12f;
+                return p;
+            }
+            case "stream": {
+                Preset p = new Preset(BROWN, BANDPASS, 900f, 0.45f);
+                p.lfoRate = 0.14f; p.lfoDepth = 320f; p.ampRate = 0.11f; p.ampDepth = 0.28f;
+                return p;
+            }
+            case "night": {
+                Preset p = new Preset(PINK, BANDPASS, 4200f, 5f);
+                p.lfoRate = 0.08f; p.lfoDepth = 620f; p.ampRate = 0.12f; p.ampDepth = 0.16f;
+                return p;
+            }
+            case "vinyl": {
+                Preset p = new Preset(PINK, LOWPASS, 5200f, 0.7f);
+                p.ampRate = 0.7f; p.ampDepth = 0.07f; p.transientRate = 1.8f;
+                p.transientFreq = 1800f; p.transientQ = 2f;
+                return p;
+            }
+            case "space": {
+                Preset p = new Preset(TONES, LOWPASS, 540f, 0.65f);
+                p.toneA = 55f; p.toneB = 82.41f; p.lfoRate = 0.035f; p.lfoDepth = 150f;
+                p.ampRate = 0.04f; p.ampDepth = 0.12f;
                 return p;
             }
             case "binaural":

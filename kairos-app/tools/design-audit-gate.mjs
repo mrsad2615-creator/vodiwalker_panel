@@ -15,6 +15,8 @@ for (const row of report.rows) {
     failures.push(`${screen}: horizontal overflow ${row.metrics.documentScrollWidth - row.metrics.documentWidth}px`);
   }
   if (row.metrics.under24?.length) warnings.push(`${screen}: ${row.metrics.under24.length} interactive target(s) below 24px`);
+  if (Number.isFinite(row.score?.overall) && row.score.overall < 75) warnings.push(`${screen}: heuristic design score ${row.score.overall}/100 (<75 review threshold)`);
+  if (!Number.isFinite(row.score?.overall)) warnings.push(`${screen}: missing score dimensions; rerun current design audit`);
 }
 console.log(`Reviewed ${report.rows.length} responsive screen states with axe-core.`);
 if (warnings.length) {

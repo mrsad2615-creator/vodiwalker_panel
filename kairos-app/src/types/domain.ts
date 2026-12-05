@@ -12,7 +12,8 @@ export type NavTab =
   | 'focus'
   | 'analytics'
   | 'settings'
-  | 'motivation';
+  | 'motivation'
+  | 'knowledge';
 
 export type TaskStatus = 'todo' | 'in_progress' | 'completed';
 
@@ -244,19 +245,6 @@ export interface UserSettings {
   /** Four retained shortcut preferences; the first two are shown in the five-button dock. */
   navShortcuts?: NavTab[];
   motivationFavorites?: string[];
-  /* ── The optional cloud manager (3.7) ──────────────────────────────────────
-     Off by default. With it off, the offline engine answers and nothing ever
-     leaves the device. With it on, only the conversation and a compact summary
-     of the user's rows are sent, and only to the endpoint the user typed. */
-  aiEnabled: boolean;
-  aiBaseUrl: string;
-  aiModel: string;
-  /** Stored locally in IndexedDB. Never written to a backup file. */
-  aiKey: string;
-  /** Apply the assistant's level-2 writes without asking first. Level 3 is never exposed. */
-  aiAutoApply: boolean;
-  /** When the user last said, in plain terms, that data may leave the device. */
-  aiConsentAt: string | null;
   updatedAt: string;
 }
 
@@ -274,6 +262,16 @@ export interface ToastMessage {
  * stacks. `mood` is 1–5 — the only scale a human answers honestly in one second
  * — and `highlight` is the one line worth keeping from the day.
  */
+export interface KnowledgeNote {
+  id: string;
+  title: string;
+  content: string;
+  tags: string[];
+  pinned: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface JournalEntry {
   id: string;
   dateKey: string;
@@ -364,4 +362,6 @@ export interface KairosBackupPayload {
   projectStages?: ProjectStage[];
   /** v4+: historical local assistant exchanges, not executable instructions. */
   assistantHistory?: AssistantHistoryEntry[];
+  /** v5+: local knowledge vault. Older backup files omit it. */
+  knowledgeNotes?: KnowledgeNote[];
 }

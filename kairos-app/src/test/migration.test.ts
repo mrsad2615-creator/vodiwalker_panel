@@ -136,6 +136,12 @@ beforeAll(async () => {
     homeMode: 'detailed',
     displayName: 'کاربر قدیمی',
     updatedAt: now,
+    aiEnabled: true,
+    aiBaseUrl: 'https://retired.example.invalid',
+    aiModel: 'legacy-model',
+    aiKey: 'legacy-secret-that-must-be-purged',
+    aiAutoApply: true,
+    aiConsentAt: now,
   };
 
   await legacy.table('tasks').bulkPut(tasks);
@@ -193,17 +199,22 @@ describe('schema v3 → v4 migration', () => {
     expect(settings?.displayName).toBe('کاربر قدیمی');
   });
 
-  it('creates the four new tables, empty', async () => {
+  it('creates the new local-history tables, empty', async () => {
     expect(await db.eventHistory.count()).toBe(0);
     expect(await db.undoHistory.count()).toBe(0);
     expect(await db.permissionGrants.count()).toBe(0);
   });
 
-  it('leaves one honest record per upgrade step', async () => {
-    const logs = (await db.migrationLog.toArray()).sort((a, b) => a.at.localeCompare(b.at));
-    // v3 → v4 (new ledger tables) and v4 → v5 (projects + task fields).
-    expect(logs.map((log) => `${log.from}->${log.to}`)).toEqual(['3->4', '4->5']);
+  it('records the history, project and secure legacy-setting migrations', async () => {
+    const logs = (await db.migrationLog.toArray()).sort((a, b) => a.from - b.from);
+    expect(logs.map((log) => `${log.from}->${log.to}`)).toEqual(['3->4', '4->5', '6->7']);
     expect(logs.every((log) => log.ok)).toBe(true);
+
+    const migratedSettings = await db.settings.get('default');
+    expect(migratedSettings?.displayName).toBe('کاربر قدیمی');
+    expect(migratedSettings && 'aiKey' in migratedSettings).toBe(false);
+    expect(JSON.stringify(logs)).not.toContain('legacy-secret-that-must-be-purged');
+    expect(logs[2].counts.legacyAiValuesRemoved).toBe(6);
 
     const first = logs[0];
     expect(first.counts.tasks).toBe(seededCounts.tasks);
@@ -244,7 +255,7 @@ describe('schema v3 → v4 migration', () => {
   it('does not run the upgrade a second time', async () => {
     db.close();
     await db.open();
-    expect(await db.migrationLog.count()).toBe(2);
+    expect(await db.migrationLog.count()).toBe(3);
     expect(await db.tasks.count()).toBeGreaterThan(seededCounts.tasks);
   });
 });

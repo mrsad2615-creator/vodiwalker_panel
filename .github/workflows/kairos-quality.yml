@@ -43,11 +43,17 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Dependency vulnerability audit
+        run: npm audit --audit-level=high
+
       - name: Typecheck
         run: npm run typecheck
 
       - name: Lint
         run: npm run lint
+
+      - name: Test custom design-scoring tool
+        run: npm run test:tooling
 
       - name: Run complete test suite
         run: npm test -- --run

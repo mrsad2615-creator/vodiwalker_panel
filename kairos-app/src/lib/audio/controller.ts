@@ -2,6 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { soundStudio } from './engine';
 import { normalizeMix, type SoundMix } from './layers';
 import { recordedWebMixer, splitRecordedMix } from './recordings';
+import { getSharedAnalyser } from '../audioContext';
 
 /**
  * One interface, two engines.
@@ -22,6 +23,7 @@ interface KairosAudioPlugin {
   stop(): Promise<{ playing: boolean }>;
   playBell(): Promise<{ ok: boolean }>;
   state(): Promise<{ playing: boolean; supported: boolean }>;
+  visualLevel(): Promise<{ level: number }>;
 }
 
 const NativeAudio = registerPlugin<KairosAudioPlugin>('KairosAudio');
@@ -111,6 +113,36 @@ export const audioController = {
       }
     }
     await applyWeb(mix, master);
+  },
+
+  /** A small RMS sample from the real output, used only while the visualizer is visible. */
+  async visualLevel(): Promise<number | null> {
+    if (nativeAvailable()) {
+      try {
+        const result = await NativeAudio.visualLevel();
+        return Math.max(0, Math.min(1, result.level));
+      } catch {
+        return null;
+      }
+    }
+    return soundStudio.visualLevel();
+  },
+
+  /** Log-spaced live spectrum for the scrolling waterfall visualizer (web output). */
+  visualSpectrum(): number[] | null {
+    if (nativeAvailable()) return null;
+    const analyser = getSharedAnalyser();
+    if (!analyser || analyser.context.state !== 'running') return null;
+    const bins = new Uint8Array(analyser.frequencyBinCount);
+    analyser.getByteFrequencyData(bins);
+    const count = 36;
+    return Array.from({ length: count }, (_, index) => {
+      const low = Math.max(1, Math.floor(Math.pow(index / count, 2.1) * bins.length));
+      const high = Math.max(low + 1, Math.floor(Math.pow((index + 1) / count, 2.1) * bins.length));
+      let peak = 0;
+      for (let bin = low; bin < Math.min(high, bins.length); bin++) peak = Math.max(peak, bins[bin] / 255);
+      return Math.min(1, Math.pow(peak, 0.72) * 1.35);
+    });
   },
 
   /** The end-of-session bell. Native on Android, Web Audio elsewhere. */

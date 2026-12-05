@@ -33,10 +33,8 @@ const config: CapacitorConfig = {
       backgroundColor: '#000000',
       showSpinner: false,
     },
-    // Native HTTP is used explicitly (see src/lib/ai/transport.ts) rather than by
-    // letting the plugin patch window.fetch for the whole app: the patch would
-    // intercept every request the WebView makes, and one failure there is a blank
-    // screen, not a failed API call.
+    // No remote service transport is configured. Essential features run locally;
+    // the Android manifest also strips the INTERNET permission.
     LocalNotifications: {
       iconColor: '#6D4AFF',
       sound: 'default',

@@ -2,7 +2,7 @@ import type { KairosBackupPayload } from '@/types/domain';
 
 /** Supported historical JSON backup formats, independent of Dexie's schema version. */
 const REQUIRED = ['tasks', 'habits', 'habitLogs', 'focusSessions', 'goals'] as const;
-const OPTIONAL = ['journal', 'projects', 'projectStages', 'assistantHistory'] as const;
+const OPTIONAL = ['journal', 'projects', 'projectStages', 'assistantHistory', 'knowledgeNotes'] as const;
 export const BACKUP_COLLECTIONS = [...REQUIRED, ...OPTIONAL] as const;
 export type BackupCollection = (typeof BACKUP_COLLECTIONS)[number];
 
@@ -16,6 +16,7 @@ const REQUIRED_STRINGS: Record<BackupCollection, readonly string[]> = {
   projects: ['id', 'title', 'status'],
   projectStages: ['id', 'projectId', 'title', 'kind'],
   assistantHistory: ['id', 'createdAt', 'intent', 'title'],
+  knowledgeNotes: ['id', 'title', 'content', 'createdAt', 'updatedAt'],
 };
 
 const STRING_FIELDS: Record<BackupCollection, readonly string[]> = {
@@ -28,6 +29,7 @@ const STRING_FIELDS: Record<BackupCollection, readonly string[]> = {
   projects: ['description', 'category', 'createdAt', 'updatedAt'],
   projectStages: ['createdAt', 'updatedAt'],
   assistantHistory: [],
+  knowledgeNotes: [],
 };
 const NUMBER_FIELDS: Record<BackupCollection, readonly string[]> = {
   tasks: ['reminderOffsetMin', 'postponeCount'],
@@ -39,17 +41,18 @@ const NUMBER_FIELDS: Record<BackupCollection, readonly string[]> = {
   projects: [],
   projectStages: ['order', 'weight'],
   assistantHistory: [],
+  knowledgeNotes: [],
 };
 const BOOLEAN_FIELDS: Record<BackupCollection, readonly string[]> = {
   tasks: ['reminderEnabled', 'archived'], habits: ['archived'], habitLogs: [],
-  focusSessions: ['completedNaturally'], goals: ['completed'], journal: [], projects: [], projectStages: ['done'], assistantHistory: ['sample'],
+  focusSessions: ['completedNaturally'], goals: ['completed'], journal: [], projects: [], projectStages: ['done'], assistantHistory: ['sample'], knowledgeNotes: ['pinned'],
 };
 
 const CATEGORIES = ['work', 'personal', 'health', 'learning', 'finance', 'creative'];
 const DATE_FIELDS: Record<BackupCollection, readonly string[]> = {
   tasks: ['dueDate', 'completedDate'], habits: ['startDate'], habitLogs: ['dateKey'],
   focusSessions: ['dateKey'], goals: ['deadline'], journal: ['dateKey'],
-  projects: ['startDate', 'dueDate'], projectStages: ['dueDate'], assistantHistory: [],
+  projects: ['startDate', 'dueDate'], projectStages: ['dueDate'], assistantHistory: [], knowledgeNotes: [],
 };
 function validDay(value: unknown): boolean {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -70,12 +73,12 @@ function validOptionalTime(value: unknown): boolean {
 export function validateBackup(value: unknown): asserts value is KairosBackupPayload {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid-backup');
   const data = value as Record<string, unknown>;
-  if (data.app !== 'KAIROS' || !Number.isInteger(data.version) || ![1, 2, 3, 4].includes(data.version as number)) {
+  if (data.app !== 'KAIROS' || !Number.isInteger(data.version) || ![1, 2, 3, 4, 5].includes(data.version as number)) {
     throw new Error('invalid-backup');
   }
   for (const name of BACKUP_COLLECTIONS) {
     const rows = data[name];
-    if (rows === undefined && (OPTIONAL as readonly string[]).includes(name) && !(name === 'assistantHistory' && data.version === 4)) continue;
+    if (rows === undefined && (OPTIONAL as readonly string[]).includes(name) && !(name === 'assistantHistory' && (data.version as number) >= 4) && !(name === 'knowledgeNotes' && (data.version as number) >= 5)) continue;
     if (!Array.isArray(rows)) throw new Error('invalid-backup');
     const ids = new Set<string>();
     for (const value of rows) {
@@ -90,6 +93,7 @@ export function validateBackup(value: unknown): asserts value is KairosBackupPay
       const id = row.id as string;
       if (ids.has(id)) throw new Error('invalid-backup');
       ids.add(id);
+      if (name === 'knowledgeNotes' && (!Array.isArray(row.tags) || row.tags.length > 50 || row.tags.some((tag: unknown) => typeof tag !== 'string' || tag.length > 80) || (row.title as string).length > 300 || (row.content as string).length > 200_000)) throw new Error('invalid-backup');
       if (row.sample !== undefined && typeof row.sample !== 'boolean') throw new Error('invalid-backup');
       if (DATE_FIELDS[name].some((field) => row[field] !== undefined && row[field] !== null && !validDay(row[field]))) throw new Error('invalid-backup');
       if (['tasks', 'goals', 'projects'].includes(name) && !CATEGORIES.includes(row.category as string)) throw new Error('invalid-backup');

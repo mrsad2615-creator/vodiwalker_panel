@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence } from 'framer-motion';
+import { normalizeMotionSection, SectionRouteMotion } from '@/components/motion/SectionMotion';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { AppShell } from '@/components/layout/AppShell';
 import { LaunchScreen } from '@/components/ui/LaunchScreen';
@@ -16,6 +17,7 @@ import { SettingsPage } from '@/features/settings/SettingsPage';
 import { ProjectsPage } from '@/features/projects/ProjectsPage';
 import { MotivationPage } from '@/features/motivation/MotivationPage';
 import { SampleSetup } from '@/components/settings/SampleSetup';
+import { KnowledgePage } from '@/features/knowledge/KnowledgePage';
 
 type SplashPhase = 'playing' | 'exiting' | 'done';
 
@@ -51,6 +53,7 @@ function BootRecovery() {
 
 function KairosRouter() {
   const { ready, activeTab, settings } = useApp();
+  const routeTab = normalizeMotionSection(String(activeTab));
   const [phase, setPhase] = useState<SplashPhase>('playing');
   const [bootStalled, setBootStalled] = useState(false);
   const [fontsReady, setFontsReady] = useState(false);
@@ -109,7 +112,10 @@ function KairosRouter() {
     return () => window.clearTimeout(timer);
   }, [phase]);
 
-  const handleSkipIntro = useCallback(() => setPhase('done'), []);
+  const handleSkipIntro = useCallback(() => {
+    // Never bypass readiness: the shell is gated on local data and would be blank.
+    if (ready) setPhase('done');
+  }, [ready]);
 
   const progress = phase !== 'playing' ? 1 : ready ? (fontsReady ? 0.94 : 0.62) : fontsReady ? 0.34 : 0.16;
   // Mount the shell only once we start handing over: while the splash owns the
@@ -128,23 +134,19 @@ function KairosRouter() {
       {shouldRenderApp && settings.sampleSetupComplete === true && (
         <AppShell>
           <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.12, ease: 'easeOut' }}
-            >
-              {activeTab === 'dashboard' && <DashboardPage />}
-              {activeTab === 'tasks' && <TasksPage />}
-              {activeTab === 'habits' && <HabitsPage />}
-              {activeTab === 'projects' && <ProjectsPage />}
-              {activeTab === 'calendar' && <CalendarPage />}
-              {activeTab === 'focus' && <FocusPage />}
-              {activeTab === 'analytics' && <AnalyticsPage />}
-              {activeTab === 'settings' && <SettingsPage />}
-              {activeTab === 'motivation' && <MotivationPage />}
-            </motion.div>
+            <SectionRouteMotion key={routeTab} section={routeTab}>
+              {routeTab === 'dashboard' && <DashboardPage />}
+              {routeTab === 'tasks' && <TasksPage />}
+              {routeTab === 'habits' && <HabitsPage />}
+              {routeTab === 'projects' && <ProjectsPage />}
+              {routeTab === 'calendar' && <CalendarPage />}
+              {routeTab === 'focus' && <FocusPage />}
+              {routeTab === 'analytics' && <AnalyticsPage />}
+              {routeTab === 'settings' && <SettingsPage />}
+              {routeTab === 'motivation' && <MotivationPage />}
+              {routeTab === 'motivation' && <MotivationPage />}
+              {routeTab === 'knowledge' && <KnowledgePage />}
+            </SectionRouteMotion>
           </AnimatePresence>
 
           <TaskModal />

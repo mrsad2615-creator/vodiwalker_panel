@@ -1,11 +1,9 @@
 name: Build KAIROS Android APK
 
+# Android release publishing is manual only. Source pushes must not create a
+# public APK until signing-key custody and continuity are resolved.
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'kairos-app/**'
-      - '.github/workflows/kairos-android-apk.yml'
 
 permissions:
   contents: write

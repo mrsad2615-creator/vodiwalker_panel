@@ -6,6 +6,7 @@ import { chromium } from 'playwright-core';
 import { createRequire } from 'node:module';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { scoreScreen } from './design-score.mjs';
 
 const require = createRequire(import.meta.url);
 const exe = process.env.KAIROS_AUDIT_CHROME;
@@ -19,7 +20,7 @@ const axeSource = await readFile(require.resolve('axe-core/axe.min.js'), 'utf8')
 const destinations = [
   ['home', 'خانه'], ['assistant', 'دستیار'], ['tasks', 'وظایف'], ['habits', 'عادت‌ها'],
   ['focus', 'تمرکز'], ['projects', 'پروژه‌ها'], ['calendar', 'تقویم'],
-  ['analytics', 'تحلیل عملکرد'], ['motivation', 'انگیزه'], ['settings', 'تنظیمات'],
+  ['analytics', 'تحلیل عملکرد'], ['motivation', 'بینش سیاسی'], ['knowledge', 'خزانه دانش'], ['settings', 'تنظیمات'],
 ];
 const scenarios = [
   { width: 320, height: 844, sample: true }, { width: 390, height: 844, sample: true },
@@ -69,10 +70,11 @@ try {
         return { violations: result.violations.map((v) => ({ id: v.id, impact: v.impact, description: v.description, helpUrl: v.helpUrl, nodes: v.nodes.map((n) => ({ target: n.target, html: n.html, summary: n.failureSummary })) })),
           incomplete: result.incomplete.map((v) => ({ id: v.id, impact: v.impact, count: v.nodes.length })) };
       });
+      const score = scoreScreen(metrics, axe);
       const file = `${scenario.sample ? 'sample' : 'empty'}-${scenario.width}-${id}.png`;
       await page.screenshot({ path: path.join(out, file) });
-      rows.push({ scenario, id, label, metrics, axe, screenshot: file });
-      console.log(`${scenario.sample ? 'sample' : 'empty'} ${scenario.width} ${id}: ${axe.violations.length} axe rules, ${metrics.under24.length} controls <24px, ${metrics.documentScrollWidth - metrics.documentWidth}px overflow`);
+      rows.push({ scenario, id, label, metrics, axe, score, screenshot: file });
+      console.log(`${scenario.sample ? 'sample' : 'empty'} ${scenario.width} ${id}: score ${score.overall}/100 (a11y ${score.accessibility}, targets ${score.touchTargets}, responsive ${score.responsive}, legibility ${score.legibility}), ${axe.violations.length} axe rules, ${metrics.under24.length} controls <24px, ${metrics.documentScrollWidth - metrics.documentWidth}px overflow`);
     }
     await context.close();
   }

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { useMotionLevel } from '@/lib/useAppearance';
 
 interface ProgressRingProps {
   percent: number;
@@ -16,14 +17,19 @@ export function ProgressRing({
   children,
 }: ProgressRingProps) {
   const gradId = useId();
-  const clamped = Math.max(0, Math.min(100, percent));
+  const motionLevel = useMotionLevel();
+  const animate = motionLevel !== 'standard';
+  const safePercent = Number.isFinite(percent) ? percent : 0;
+  const clamped = Math.max(0, Math.min(100, safePercent));
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference - (clamped / 100) * circumference;
 
   return (
     <div
-      className="relative inline-flex items-center justify-center shrink-0"
+      className="kairos-progress-ring relative inline-flex items-center justify-center shrink-0"
+      data-progress-motion={clamped >= 100 ? 'complete' : clamped > 0 ? 'active' : 'idle'}
+      data-progress-level={motionLevel}
       style={{ width: size, height: size }}
     >
       <svg
@@ -59,7 +65,7 @@ export function ProgressRing({
           strokeDasharray={circumference}
           strokeDashoffset={dashOffset}
           style={{
-            transition: 'stroke-dashoffset 0.55s cubic-bezier(0.22, 1, 0.36, 1)',
+            transition: animate ? 'stroke-dashoffset 0.72s cubic-bezier(0.22, 1, 0.36, 1)' : 'none',
             filter: clamped > 0 ? 'drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 45%, transparent))' : undefined,
           }}
         />

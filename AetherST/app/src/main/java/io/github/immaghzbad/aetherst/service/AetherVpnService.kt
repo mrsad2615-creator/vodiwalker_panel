@@ -10,6 +10,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.IpPrefix
+import java.net.InetAddress
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
@@ -609,7 +610,7 @@ class AetherVpnService : VpnService() {
                         val parts = cidr.split('/')
                         if (parts.size != 2) continue
                         val prefix = parts[1].toIntOrNull() ?: continue
-                        val route = runCatching { IpPrefix(parts[0], prefix) }.getOrNull() ?: continue
+                        val route = runCatching { IpPrefix(InetAddress.getByName(parts[0]), prefix) }.getOrNull() ?: continue
                         try {
                             builder.excludeRoute(route)
                             excludedRoutes++

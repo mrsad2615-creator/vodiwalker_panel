@@ -1050,7 +1050,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         delay(TURBO_FIRST_RECHECK_MS)
                         if (activeAttemptId.get() == attemptId && _status.value == ConnectionStatus.RUNNING && scoutRef === scout) {
                             LogRepository.i("[Turbo] first background re-search ${TURBO_FIRST_RECHECK_MS / 1000}s after the connect (the pre-connect search was skipped)")
-                            scoutRef.requestRecheck()
+                            scoutRef?.requestRecheck()
                         }
                     }
                 }

@@ -245,6 +245,7 @@ object StringsFa : AppStrings {
     override val IRAN_BYPASS_CUSTOM_APPS_HINT = "نام پکیج در هر خط، مثل com.example.app"
     override val IRAN_BYPASS_SAVE = "ذخیره"
     override val IRAN_BYPASS_EDIT = "سایت‌ها و اپ‌های ایرانی خودت"
+    override val IRAN_BYPASS_CUSTOM_COUNT = "%1\$d دامنه · %2\$d اپ"
     override val IRAN_BYPASS_SAVED = "لیست عبور ایرانی به‌روز شد — یک بار قطع و وصل کن"
     override val IRAN_BYPASS_STATS = "%1\$d دامنه · %2\$d شبکه · %3\$d اپ"
     override val IRAN_BYPASS_INFO = "سه لایه که به ترتیب بررسی می‌شن: نام دامنه (همه .ir و سایت‌های ایرانی روی دامنه‌های خارجی)، بعد بازه آی‌پی (آلوکشن‌های ایران در RIPE و CDNهای ایرانی)، بعد کل اپلیکیشن. وقتی اپی با آی‌پی ثابت وصل می‌شه، نام دامنه از داخل اتصال خونده می‌شه، پس آی‌پی‌های هاردکد هم پوشش دارن. لیست‌ها با هر نسخه به‌روز می‌شن و می‌تونی هر وقت مورد خودت رو اضافه کنی."

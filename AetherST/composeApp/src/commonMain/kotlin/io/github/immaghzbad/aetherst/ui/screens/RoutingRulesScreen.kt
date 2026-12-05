@@ -1884,7 +1884,7 @@ private fun IranBypassCard(
                             Text(strings.IRAN_BYPASS_CUSTOM_DOMAINS, color = Color.White, fontSize = (13 * scaleFactor).sp, fontWeight = FontWeight.Medium)
                             Text(
                                 text = if (customDomains.isEmpty() && customApps.isEmpty()) strings.IRAN_BYPASS_CUSTOM_DOMAINS_HINT
-                                else "${customDomains.size} · ${customApps.size}",
+                                else strings.IRAN_BYPASS_CUSTOM_COUNT.format(customDomains.size, customApps.size),
                                 color = AppPalette.textSecondary,
                                 fontSize = (11 * scaleFactor).sp,
                                 maxLines = 1,

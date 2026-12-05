@@ -245,6 +245,7 @@ object StringsEn : AppStrings {
     override val IRAN_BYPASS_CUSTOM_APPS_HINT = "package name per line, e.g. com.example.app"
     override val IRAN_BYPASS_SAVE = "Save"
     override val IRAN_BYPASS_EDIT = "Your own Iranian sites and apps"
+    override val IRAN_BYPASS_CUSTOM_COUNT = "%1\$d domains · %2\$d apps"
     override val IRAN_BYPASS_SAVED = "Iran bypass list updated — reconnect to apply"
     override val IRAN_BYPASS_STATS = "%1\$d domains · %2\$d networks · %3\$d apps"
     override val IRAN_BYPASS_INFO = "Three layers, checked in order: the domain name (every .ir plus Iranian-hosted sites on other TLDs), then the IP range (RIPE Iran allocations and Iranian CDNs), then whole apps. Domains are read from the TLS name or HTTP host when an app connects by IP, so hard-coded addresses are covered too. Lists update with each app release; add your own entries any time."

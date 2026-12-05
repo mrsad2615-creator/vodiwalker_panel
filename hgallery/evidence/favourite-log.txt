@@ -1,3 +1,3 @@
-12-05 00:22:48.702  8520  8520 W HGalleryViewer: favourite id=1000000028 direct=false
-12-05 00:22:48.709  8520  8520 W HGalleryViewer: favourite id=1000000028 target=true sender=true
-12-05 00:22:48.994  8520  8520 W HGalleryViewer: favourite consent result=-1 pending=(1000000028, true)
+12-05 00:43:38.182  9531  9531 W HGalleryViewer: favourite id=1000000028 direct=false
+12-05 00:43:38.184  9531  9531 W HGalleryViewer: favourite id=1000000028 target=true sender=true
+12-05 00:43:38.327  9531  9531 W HGalleryViewer: favourite consent result=-1 pending=(1000000028, true)

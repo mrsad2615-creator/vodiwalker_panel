@@ -1,13 +1,16 @@
 connectedDebugAndroidTest: 1 (0 = passed)
 
 per class: reported / failed / passed
+dev.hgallery.app.RepeatModeTest              1 /   1 /   0
+::notice title=e2e-tests::dev.hgallery.app.RepeatModeTest: 1 reported, 1 failed
 
 every reported test:
-  (none)
+dev.hgallery.app.RepeatModeTest > theChoiceSurvivesLeavingAndReopeningTheScreen[emulator-5554 - 13] [31mFAILED [0m
 
 failure reasons (leading whitespace allowed, because AGP indents them):
+      1 java.lang.AssertionError: Failed to assert the following: (Selected = 'true')
 
-suite start line: <none>; the test task did not reach any test
+suite start line: Starting 51 tests
 
 classes on the device with no line in the log (did not run, or ran nothing):
   dev.hgallery.app.AlbumNavigationTest
@@ -16,7 +19,6 @@ classes on the device with no line in the log (did not run, or ran nothing):
   dev.hgallery.app.LocalisationTest
   dev.hgallery.app.MonthViewTest
   dev.hgallery.app.PlayerSessionTest
-  dev.hgallery.app.RepeatModeTest
   dev.hgallery.app.SelectionTest
   dev.hgallery.app.SettingsAndSectionsTest
   dev.hgallery.app.ShellUiTest

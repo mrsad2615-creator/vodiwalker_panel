@@ -9,6 +9,10 @@ claim this project keeps having to remove.
 
 Date of the audit: 2026-11-25. Code at `c874d2c`.
 
+**Updated after CI run 47485584027** (commit `801bd06`), which is the first run in this project
+where every job passed: 51 of 51 instrumented tests, and the release job installed and launched
+its own minified APK on an emulator.
+
 ---
 
 ## 1. Media permissions, including partial access
@@ -52,8 +56,9 @@ The observer sets a flag that `refreshIfStale()` reads on `ON_START`, so a resum
 changes costs nothing. A revoked permission makes registration throw, which is recorded as
 an error and does not crash.
 
-**Verified by.** Not yet by a run. The behaviour needs a device with media added while the
-app is open, which no current test does.
+**Verified by.** Nothing. The code is there and is exercised by every screen, but no test adds
+media while the app is open and asserts that the grid grows. That is a gap, stated here rather
+than described as done.
 
 ---
 
@@ -72,7 +77,9 @@ what it had, so the loss looked like files that do not exist.
 arithmetic is `PageCursor` in `core`, with six unit tests covering the exact-multiple case,
 the short-page case, the empty-first-page case, and the advance-by-rows-read rule.
 
-**Verified by.** `PageCursorTest`, 6 tests, running in the `core-tests` job.
+**Verified by.** `PageCursorTest`, 6 tests, green in run 47485584027. The arithmetic is pinned;
+the integration with `ContentResolver` is not, and cannot be without a device holding several
+thousand rows.
 
 ---
 
@@ -110,6 +117,9 @@ optimisation.
 generated composable members, the enum `values`/`valueOf` pairs whose names are persisted,
 the no-argument constructors of `dev.hgallery.core.**`).
 
+The APK is **4,788,077 bytes**, against 17,114,521 before: a 72% reduction, well past the 25%
+Play requires. Release `hgallery-v0.1.241`.
+
 **Verified by.** A new release-job step that installs the signed release APK on an emulator
 and fails if the process crashes or never reaches the foreground. Before this, no job had
 ever run the release build — the only APK users get was never executed in CI, which is why
@@ -137,6 +147,11 @@ a bound on the animation and not on the start-up, and the two must not be confus
 `FrameTimingMetric`, run on the emulator, with the numbers committed as evidence. That is a
 new Gradle module and roughly one CI cycle per configuration, and it is the next thing worth
 building rather than the next thing worth claiming.
+
+One number did come out of this work indirectly: a DataStore read was running on the main
+thread. It was moved to IO (`flowOn`), and the effect was visible as seven tests that had
+passed started failing because the first frame arrived late. That is evidence the read was
+significant to start-up, not a measurement of it.
 
 ---
 
@@ -166,6 +181,19 @@ but nothing asserts a layout survives 1.3× or 2.0×.
 | Baseline profile | Absent |
 | Font-scale layout test | Absent |
 | Accessibility audit | Absent |
+| Observer behaviour under real media changes | Code present, unverified |
+| Paging against a real >1-page library | Unit-tested only |
 
-Six rows. Each is a known absence rather than an untested claim, which is the difference
+Eight rows. Each is a known absence rather than an untested claim, which is the difference
 between this file and the acceptance tables it replaces.
+
+## What the green run does and does not prove
+
+Run 47485584027 passed 51 instrumented tests on an emulator and launched the minified release
+APK. That proves the app navigates, that its screens exist, that the preference write survives
+leaving the screen that made it, that the release binary does not crash on start, and that R8
+did not strip anything needed at launch.
+
+It does not prove the app looks right, that a real photo library pages correctly, that video
+plays with sound, or that anything is fast. Those need a person with a phone, a library of a
+few thousand items, and a macrobenchmark respectively.

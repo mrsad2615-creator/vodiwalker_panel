@@ -261,6 +261,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
             iranBypass = settings.getBoolean("${prefix}iran_bypass", true),
             iranBypassApps = settings.getBoolean("${prefix}iran_bypass_apps", true),
+            iranBypassAutoApps = settings.getBoolean("${prefix}iran_bypass_auto_apps", true),
             iranCustomDomains = settings.getStringSet("${prefix}iran_custom_domains", emptySet()),
             iranCustomApps = settings.getStringSet("${prefix}iran_custom_apps", emptySet()),
             excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
@@ -521,6 +522,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
         settings.putBoolean("${prefix}iran_bypass", cfg.iranBypass)
         settings.putBoolean("${prefix}iran_bypass_apps", cfg.iranBypassApps)
+        settings.putBoolean("${prefix}iran_bypass_auto_apps", cfg.iranBypassAutoApps)
         settings.putStringSet("${prefix}iran_custom_domains", cfg.iranCustomDomains)
         settings.putStringSet("${prefix}iran_custom_apps", cfg.iranCustomApps)
         settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)

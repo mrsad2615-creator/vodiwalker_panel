@@ -634,9 +634,22 @@ class AetherVpnService : VpnService() {
                 val iranPackages = IranBypass.packages(config) { asset ->
                     runCatching { assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
                 }
+                // Automatic layer: every installed app whose package starts with `ir.` (the Iranian reverse-domain
+                // prefix) leaves the tunnel as well, so an Iranian app the curated list has never heard of is not
+                // routed through the VPN until someone adds it by hand.
+                val autoPackages: Set<String> = if (IranBypass.isAppsEnabled(config) && config.iranBypassAutoApps) runCatching {
+                    val pm = packageManager
+                    val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+                    } else {
+                        @Suppress("DEPRECATION") pm.getInstalledApplications(0)
+                    }
+                    installed.map { it.packageName }.filter { IranBypass.isAutoIranPackage(it, packageName) }.toSet()
+                }.getOrDefault(emptySet()) else emptySet()
+                val iranPackagesAll = iranPackages + autoPackages
                 fun disallowIranApps() {
                     var disallowed = 0
-                    for (pkg in iranPackages) {
+                    for (pkg in iranPackagesAll) {
                         if (pkg == packageName) continue
                         try {
                             builder.addDisallowedApplication(pkg)
@@ -646,7 +659,14 @@ class AetherVpnService : VpnService() {
                             LogRepository.w("[Tun] Skipping Iran app $pkg: ${e.message}")
                         }
                     }
-                    if (disallowed > 0) LogRepository.i("[Tun] Iran bypass: $disallowed Iranian apps use the real interface")
+                    if (disallowed > 0) LogRepository.i("[Tun] Iran bypass: $disallowed Iranian apps use the real interface (curated list + custom ${iranPackages.size}, ir.* auto ${autoPackages.size}; ${iranPackagesAll.size - disallowed} of them not installed)")
+                }
+
+                /** Split "bypass-default" mode: the user picked apps to tunnel - Iranian apps are dropped from that list so they stay on the real interface. */
+                fun tunneledWithoutIran(pkgs: Set<String>): Set<String> {
+                    val dropped = pkgs.filter { it != packageName && (it in iranPackagesAll || (config.iranBypassAutoApps && IranBypass.isAutoIranPackage(it, packageName))) }.toSet()
+                    if (dropped.isNotEmpty()) LogRepository.i("[Tun] Iran bypass: ${dropped.size} Iranian app(s) removed from the tunneled list -> they use the real interface")
+                    return pkgs - dropped
                 }
 
                 if (config.tunnelAllApps) {
@@ -660,7 +680,7 @@ class AetherVpnService : VpnService() {
                 } else {
                     if (config.tunneledPackages.isNotEmpty()) {
                         var added = 0
-                        (config.tunneledPackages + config.blockedPackages)
+                        (if (IranBypass.isAppsEnabled(config)) tunneledWithoutIran(config.tunneledPackages) + config.blockedPackages else config.tunneledPackages + config.blockedPackages)
                             .asSequence()
                             .filterNot { it == packageName }
                             .forEach { pkg ->

@@ -83,6 +83,13 @@ object IranBypass {
         return result
     }
 
+    /** The Iranian reverse-domain prefix: nearly every Iranian app's package starts with it (ir.snapp, ir.tapsi, ir.digikala, ir.farsitel.bazaar). */
+    const val IR_PACKAGE_PREFIX = "ir."
+
+    /** True for a package the automatic layer takes out of the tunnel: the user's own app is never touched. */
+    fun isAutoIranPackage(pkg: String, selfPackage: String): Boolean =
+        pkg.startsWith(IR_PACKAGE_PREFIX) && pkg != selfPackage && pkg.count { it == '.' } >= 2
+
     private fun systemList(readAsset: (String) -> String?): SystemList {
         cachedSystem?.let { return it }
         val names = ArrayList<String>(60_000)

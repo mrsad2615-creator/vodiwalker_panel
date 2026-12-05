@@ -373,6 +373,31 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
         restartConnection()
     }
 
+    fun setIranBypassAutoApps(enabled: Boolean) {
+        val current = config.value
+        if (current.iranBypassAutoApps == enabled) return
+        LogRepository.i("Iran bypass auto ir.* apps: ${if (enabled) "on" else "off"}")
+        repository.updateConfig(current.copy(iranBypassAutoApps = enabled))
+        restartConnection()
+    }
+
+    /** Picker: adds one installed app to the Iranian app list (its traffic leaves the tunnel). */
+    fun addIranApp(pkg: String) {
+        val current = config.value
+        if (pkg in current.iranCustomApps) return
+        LogRepository.i("Iran bypass: app added from the picker: $pkg")
+        repository.updateConfig(current.copy(iranCustomApps = current.iranCustomApps + pkg))
+        restartConnection()
+    }
+
+    fun removeIranApp(pkg: String) {
+        val current = config.value
+        if (pkg !in current.iranCustomApps) return
+        LogRepository.i("Iran bypass: app removed: $pkg")
+        repository.updateConfig(current.copy(iranCustomApps = current.iranCustomApps - pkg))
+        restartConnection()
+    }
+
     /** Parses the two text boxes (one entry per line) and stores them; returns true if anything changed. */
     fun saveIranBypassCustom(domains: String, apps: String): Boolean {
         val current = config.value

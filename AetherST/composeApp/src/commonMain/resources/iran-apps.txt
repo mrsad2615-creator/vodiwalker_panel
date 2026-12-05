@@ -158,6 +158,49 @@ com.shatel.mobile
 ir.shatel.mobile
 ir.asiatech
 com.asiatech
+# --- Known package names (from memory of the publishers' naming; uninstalled ones are simply skipped - the ir.* automatic layer is the safety net) ---
+# Messengers / social
+ir.eitaa
+ir.bale
+ir.rubika
+ir.gap
+ir.soroush
+ir.igap
+# Streaming / video / music
+ir.filimo
+ir.aparat
+ir.nameh
+ir.radiojavan
+ir.telewebion
+com.namava
+# Telecom self-care
+ir.mci
+# Banks (mobile banking apps commonly follow ir.bank.<name>)
+ir.bmi
+ir.pasargad.banking
+ir.pasargadbank
+ir.saman
+ir.ayandehbank
+ir.bank.ayandeh
+# Government / services
+ir.dolat
+# Transport / delivery / maps
+ir.tapsi
+ir.alopeyk
+ir.divar
+# Shopping / marketplaces
+ir.digikala
+ir.basalam
+ir.technolife
+ir.snappfood
+ir.emalls
+# Payment / wallet
+# Insurance / airline / railway (common)
+ir.iranair
+ir.mahanair
+ir.iranrail
+# End of list
+
 # --- Persian media / general ---
 com.yektanet
 ir.yektanet

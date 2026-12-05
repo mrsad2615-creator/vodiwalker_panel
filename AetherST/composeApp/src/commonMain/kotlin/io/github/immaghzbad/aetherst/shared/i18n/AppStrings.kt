@@ -262,6 +262,15 @@ interface AppStrings {
     val IRAN_BYPASS_SAVE: String
     val IRAN_BYPASS_EDIT: String
     val IRAN_BYPASS_CUSTOM_COUNT: String
+    val IRAN_BYPASS_AUTO_APPS: String
+    val IRAN_BYPASS_AUTO_APPS_SUB: String
+    val IRAN_BYPASS_PICK_APP: String
+    val IRAN_BYPASS_PICK_TITLE: String
+    val IRAN_BYPASS_PICK_SEARCH: String
+    val IRAN_BYPASS_PICK_EMPTY: String
+    val IRAN_BYPASS_PICK_ADDED: String
+    val IRAN_BYPASS_PICK_REMOVED: String
+    val IRAN_BYPASS_INSTALLED: String
     val IRAN_BYPASS_SAVED: String
     val IRAN_BYPASS_STATS: String
     val IRAN_BYPASS_INFO: String

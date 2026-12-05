@@ -1,7 +1,7 @@
 {
-  "version": "1.15.1",
-  "version_code": 27,
+  "version": "1.15.2",
+  "version_code": 28,
   "is_beta": false,
-  "changelog": "Fixes 1.15.0: on phones whose VpnService has no public excludeRoute, raising the tunnel failed with NoSuchMethodError, so nothing connected (the Iranian-network exclusion is now resolved by reflection and any failure is swallowed - the core's direct IP rules cover the same traffic on every device). Fixes the warm-core restart loop: every network capability callback killed and respawned the healthy pre-warmed core every few seconds, which made instant connect slow; a warm core with the same configuration is now kept, and configuration changes are compared against the same layout-adjusted signature. Everything else from 1.15.0 (Iranian sites and apps bypass the tunnel: every .ir plus about 57,500 Iran-hosted domains, 2,450 Iranian IP ranges, 165 Iranian apps; editable lists; user DIRECT rules reach the core).",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.15.1-android"
+  "changelog": "Iranian apps no longer go through the tunnel: new automatic layer takes every installed app whose package starts with ir. (ir.snapp, ir.tapsi, ir.digikala, ...) out of the VPN - no waiting for a curated list; a new picker (Routing rules > Iran bypass > Pick from installed apps) adds or removes any installed app with one tap; the card shows how many installed apps bypass the tunnel; in the per-app split mode Iranian apps are dropped from the tunneled list. Includes the 1.15.1 fixes (tunnel establishes on Android < 13, warm-core restart loop removed, Iranian IP ranges reach the core).",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.15.2-android"
 }

@@ -389,6 +389,11 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
                     onToggleIranBypass = { viewModel.setIranBypass(it) },
                     onToggleIranBypassApps = { viewModel.setIranBypassApps(it) },
                     onSaveIranCustom = { d, a -> viewModel.saveIranBypassCustom(d, a) },
+                    iranBypassAutoApps = config.iranBypassAutoApps,
+                    onToggleIranBypassAutoApps = { viewModel.setIranBypassAutoApps(it) },
+                    installedApps = installedApps,
+                    onAddIranApp = { viewModel.addIranApp(it) },
+                    onRemoveIranApp = { viewModel.removeIranApp(it) },
                 )
             }
         }

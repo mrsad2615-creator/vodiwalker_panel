@@ -189,6 +189,8 @@ data class AetherConfig(
     // Iran bypass: Iranian destinations leave through the real interface instead of the tunnel.
     val iranBypass: Boolean = true,
     val iranBypassApps: Boolean = true,
+    /** Every installed app whose package name starts with `ir.` (the Iranian reverse-domain prefix: ir.snapp, ir.tapsi, ir.digikala, ...) bypasses the tunnel too, without waiting for a curated list. */
+    val iranBypassAutoApps: Boolean = true,
     val iranCustomDomains: Set<String> = emptySet(),
     val iranCustomApps: Set<String> = emptySet(),
     val teamName: String = "",

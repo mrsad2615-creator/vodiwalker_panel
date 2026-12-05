@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Rule
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -112,6 +113,11 @@ fun RoutingRulesScreen(
     iranStats: Triple<Int, Int, Int> = Triple(0, 0, 0),
     onToggleIranBypass: (Boolean) -> Unit = {},
     onToggleIranBypassApps: (Boolean) -> Unit = {},
+    iranBypassAutoApps: Boolean = true,
+    onToggleIranBypassAutoApps: (Boolean) -> Unit = {},
+    installedApps: List<AppInfo> = emptyList(),
+    onAddIranApp: (String) -> Unit = {},
+    onRemoveIranApp: (String) -> Unit = {},
     onSaveIranCustom: (String, String) -> Boolean = { _, _ -> false },
 ) {
     val focusManager = LocalFocusManager.current
@@ -410,6 +416,11 @@ fun RoutingRulesScreen(
             onSaveCustom = onSaveIranCustom,
             onShowToast = onShowToast,
             scaleFactor = scaleFactor,
+            autoApps = iranBypassAutoApps,
+            onToggleAutoApps = onToggleIranBypassAutoApps,
+            installedApps = installedApps,
+            onAddApp = onAddIranApp,
+            onRemoveApp = onRemoveIranApp,
         )
         ModeFilterChips(
             tunnelCount = tunnelCount,
@@ -1774,10 +1785,22 @@ private fun IranBypassCard(
     onSaveCustom: (String, String) -> Boolean,
     onShowToast: (String, Boolean) -> Unit,
     scaleFactor: Float,
+    autoApps: Boolean = true,
+    onToggleAutoApps: (Boolean) -> Unit = {},
+    installedApps: List<AppInfo> = emptyList(),
+    onAddApp: (String) -> Unit = {},
+    onRemoveApp: (String) -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
     var showEditor by remember { mutableStateOf(false) }
     var showInfo by remember { mutableStateOf(false) }
+    var showPicker by remember { mutableStateOf(false) }
+    // What the automatic layer + the lists cover on THIS phone: installed apps that leave the tunnel.
+    val coveredInstalled = remember(installedApps, customApps, autoApps, appsEnabled) {
+        if (!appsEnabled) 0 else installedApps.count { app ->
+            app.packageName in customApps || (autoApps && app.packageName.startsWith("ir.") && app.packageName.count { it == '.' } >= 2)
+        }
+    }
     val accent = AppPalette.statusConnected
     val badge = if (enabled) accent else AppPalette.accentVariant
     val (domains, networks, apps) = stats
@@ -1845,6 +1868,11 @@ private fun IranBypassCard(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(strings.IRAN_BYPASS_APPS, fontWeight = FontWeight.Medium, color = Color.White, fontSize = (14 * scaleFactor).sp)
                                 Text(strings.IRAN_BYPASS_APPS_SUB, color = AppPalette.textSecondary, fontSize = (11 * scaleFactor).sp, lineHeight = (15 * scaleFactor).sp)
+                                if (appsEnabled) Text(
+                                    strings.IRAN_BYPASS_INSTALLED.format(coveredInstalled),
+                                    color = accent.copy(alpha = 0.9f), fontSize = (11 * scaleFactor).sp, lineHeight = (15 * scaleFactor).sp,
+                                    modifier = Modifier.padding(top = 2.dp).testTag("iran_bypass_installed"),
+                                )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Switch(
@@ -1864,6 +1892,46 @@ private fun IranBypassCard(
                         }
                     }
 
+                    if (appsEnabled && !isDesktop) {
+                        // Automatic layer: every installed app named ir.* leaves the tunnel.
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 10.dp)) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(strings.IRAN_BYPASS_AUTO_APPS, fontWeight = FontWeight.Medium, color = Color.White, fontSize = (14 * scaleFactor).sp)
+                                Text(strings.IRAN_BYPASS_AUTO_APPS_SUB, color = AppPalette.textSecondary, fontSize = (11 * scaleFactor).sp, lineHeight = (15 * scaleFactor).sp)
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Switch(
+                                checked = autoApps,
+                                onCheckedChange = onToggleAutoApps,
+                                enabled = enabled,
+                                modifier = Modifier.testTag("switch_iran_bypass_auto_apps").graphicsLayer { scaleX = scaleFactor * 0.9f; scaleY = scaleFactor * 0.9f },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White, checkedTrackColor = accent, checkedBorderColor = Color.Transparent,
+                                    uncheckedThumbColor = Color.White, uncheckedTrackColor = AppPalette.accentVariant, uncheckedBorderColor = Color.Transparent,
+                                ),
+                            )
+                        }
+                        // Picker: the installed apps, tap to add / remove.
+                        val pickInteraction = remember { MutableInteractionSource() }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 12.dp)
+                                .pressScale(pickInteraction)
+                                .clip(RoundedCornerShape(Design.radiusSm))
+                                .background(Design.inset)
+                                .border(0.5.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(Design.radiusSm))
+                                .clickable(interactionSource = pickInteraction, indication = null) { showPicker = true }
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
+                                .testTag("iran_bypass_pick_app"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(Icons.Default.Apps, null, tint = accent, modifier = Modifier.size((18 * scaleFactor).dp))
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(strings.IRAN_BYPASS_PICK_APP, color = Color.White, fontSize = (13 * scaleFactor).sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+                            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = AppPalette.textSecondary, modifier = Modifier.size((18 * scaleFactor).dp))
+                        }
+                    }
                     val editInteraction = remember { MutableInteractionSource() }
                     Row(
                         modifier = Modifier
@@ -1910,6 +1978,18 @@ private fun IranBypassCard(
         )
     }
 
+    if (showPicker) {
+        IranAppPickerDialog(
+            apps = installedApps,
+            customApps = customApps,
+            autoApps = autoApps,
+            onAdd = onAddApp,
+            onRemove = onRemoveApp,
+            onDismiss = { showPicker = false },
+            scaleFactor = scaleFactor,
+        )
+    }
+
     if (showEditor) {
         IranBypassEditorDialog(
             initialDomains = customDomains.joinToString("\n"),
@@ -1923,6 +2003,112 @@ private fun IranBypassCard(
             },
             scaleFactor = scaleFactor,
         )
+    }
+}
+
+/** Installed apps with a search box: tap to add to the Iranian list (bypass) or remove again. ir.* apps are marked. */
+@Composable
+private fun IranAppPickerDialog(
+    apps: List<AppInfo>,
+    customApps: Set<String>,
+    autoApps: Boolean,
+    onAdd: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onDismiss: () -> Unit,
+    scaleFactor: Float,
+) {
+    val strings = LocalAppStrings.current
+    var query by remember { mutableStateOf("") }
+    val accent = AppPalette.statusConnected
+    val filtered = remember(apps, query) {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) apps else apps.filter { it.name.lowercase().contains(q) || it.packageName.lowercase().contains(q) }
+    }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 24.dp)
+                .clip(RoundedCornerShape(Design.radiusLg))
+                .background(AppPalette.surfaceRaised)
+                .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(Design.radiusLg))
+                .padding(16.dp),
+        ) {
+            Text(strings.IRAN_BYPASS_PICK_TITLE, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = (16 * scaleFactor).sp)
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(Design.radiusSm))
+                    .background(Design.inset)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Default.Search, null, tint = AppPalette.textSecondary, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(8.dp))
+                var searchInteraction = remember { MutableInteractionSource() }
+                BasicTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = (14 * scaleFactor).sp),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(accent),
+                    interactionSource = searchInteraction,
+                    modifier = Modifier.fillMaxWidth().testTag("iran_bypass_pick_search"),
+                    decorationBox = { inner ->
+                        Box {
+                            if (query.isEmpty()) Text(strings.IRAN_BYPASS_PICK_SEARCH, color = AppPalette.textSecondary, fontSize = (14 * scaleFactor).sp)
+                            inner()
+                        }
+                    },
+                )
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = (420 * scaleFactor).dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (filtered.isEmpty()) {
+                    item { Text(strings.IRAN_BYPASS_PICK_EMPTY, color = AppPalette.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(vertical = 18.dp)) }
+                }
+                items(filtered, key = { it.packageName }) { app ->
+                    val custom = app.packageName in customApps
+                    val auto = autoApps && app.packageName.startsWith("ir.") && app.packageName.count { it == '.' } >= 2
+                    val covered = custom || auto
+                    val rowInteraction = remember { MutableInteractionSource() }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Design.radiusSm))
+                            .clickable(interactionSource = rowInteraction, indication = null) { if (custom) onRemove(app.packageName) else onAdd(app.packageName) }
+                            .background(if (covered) accent.copy(alpha = 0.08f) else Color.Transparent)
+                            .padding(horizontal = 10.dp, vertical = 9.dp)
+                            .testTag("iran_pick_${app.packageName}"),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(app.name, color = Color.White, fontSize = (14 * scaleFactor).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                app.packageName,
+                                color = AppPalette.textSecondary, fontSize = (11 * scaleFactor).sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.graphicsLayer { alpha = 1f },
+                            )
+                        }
+                        if (auto && !custom) {
+                            Text("ir.*", color = accent, fontSize = (10 * scaleFactor).sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 8.dp))
+                        }
+                        Icon(
+                            if (covered) Icons.Default.CheckCircle else Icons.Default.Add,
+                            null,
+                            tint = if (covered) accent else AppPalette.textSecondary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) { Text(strings.OK, color = accent) }
+        }
     }
 }
 

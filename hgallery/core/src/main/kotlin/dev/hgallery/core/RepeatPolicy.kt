@@ -22,7 +22,7 @@ package dev.hgallery.core
  *   It is the mode that makes a filmstrip worth having: a queue that stops at the end
  *   is a queue the user has to babysit.
  *
- * An earlier version of the queue deliberately refused to wrap ([VideoQueue.next]
+ * An earlier version of the queue deliberately refused to wrap ([PlaybackQueue.next]
  * returns null at the end) on the grounds that wrapping looks like ignoring intent. The
  * decision is reversible only by a mode the user selected, which is why wrapping lives
  * here and not in the queue: the queue still answers "what is after this one", and the
@@ -95,9 +95,9 @@ sealed interface EndOfClip {
  * The end-of-clip rule.
  *
  * [nextInQueue] is passed in rather than computed here so that "next" keeps meaning
- * what [VideoQueue.next] says it means. For [RepeatMode.ALL] the caller passes the
+ * what [PlaybackQueue.next] says it means. For [RepeatMode.ALL] the caller passes the
  * wrapper: the clip after this one, or the first clip of the queue when this one is
- * last. Passing the raw `VideoQueue.next` result for [RepeatMode.ONE] would be wrong,
+ * last. Passing the raw `PlaybackQueue.next` result for [RepeatMode.ONE] would be wrong,
  * which is why the mode decides before the queue is consulted at all.
  */
 object RepeatPolicy {

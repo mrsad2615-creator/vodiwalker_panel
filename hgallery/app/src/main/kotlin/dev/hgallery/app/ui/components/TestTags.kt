@@ -72,6 +72,20 @@ object HgTestTags {
     /** The repeat mode control in the player's top bar. Displays the mode, cycles it. */
     const val VIDEO_REPEAT = "video-repeat"
 
+    // The transport controls that were missing. Each is a real affordance a user asked for
+    // by name, and each is tagged so that a test can prove the button exists, is enabled
+    // when there is somewhere to go, and disabled when there is not.
+    const val VIDEO_NEXT = "video-next"
+    const val VIDEO_PREVIOUS = "video-previous"
+    const val VIDEO_REWIND = "video-rewind"
+    const val VIDEO_FORWARD = "video-forward"
+
+    /** The "+10 s" flash in the middle of the picture. */
+    const val VIDEO_SKIP_HINT = "video-skip-hint"
+
+    /** The rate badge shown while a long press is holding the picture fast. */
+    const val VIDEO_HOLD_BADGE = "video-hold-badge"
+
     /** The one-tap filter row under the gallery title, and one chip inside it. */
     const val FILTER_CHIPS = "filter-chips"
     fun filterChip(kind: String) = "filter-chip-$kind"

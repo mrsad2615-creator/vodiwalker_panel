@@ -43,7 +43,7 @@ import dev.hgallery.app.data.ThumbnailStore
 import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.ui.components.MediaThumbnail
 import dev.hgallery.core.MediaItem
-import dev.hgallery.core.VideoQueue
+import dev.hgallery.core.PlaybackQueue
 
 /**
  * The video filmstrip.
@@ -69,7 +69,7 @@ import dev.hgallery.core.VideoQueue
  */
 @Composable
 fun VideoFilmstrip(
-    queue: List<MediaItem>,
+    queue: PlaybackQueue,
     selectedId: Long,
     store: ThumbnailStore,
     expanded: Boolean,
@@ -77,7 +77,7 @@ fun VideoFilmstrip(
     onSelect: (Long) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    if (queue.isEmpty()) return
+    if (queue.size == 0) return
 
     val listState = rememberLazyListState()
     val cellSize = if (expanded) 96.dp else 64.dp
@@ -85,7 +85,7 @@ fun VideoFilmstrip(
     // Auto-scroll to the selection. Keyed on the id, so it runs when the queue advances and
     // also on the first frame, when the player may open in the middle of the queue.
     LaunchedEffect(selectedId, expanded) {
-        val index = VideoQueue.indexOf(queue, selectedId)
+        val index = queue.indexOf(selectedId)
         if (index >= 0) listState.animateScrollToItem(index)
     }
 
@@ -118,7 +118,7 @@ fun VideoFilmstrip(
                 .fillMaxWidth()
                 .height(if (expanded) cellSize + 26.dp else cellSize + 4.dp),
         ) {
-            items(queue, key = { it.id }) { video ->
+            items(queue.items, key = { it.id }) { video ->
                 FilmstripCell(
                     video = video,
                     selected = video.id == selectedId,
@@ -200,7 +200,7 @@ private fun FilmstripCell(
                     ),
             )
             Text(
-                text = VideoQueue.badge(video),
+                text = queue.badgeOf(video),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color.White,
                 modifier = Modifier

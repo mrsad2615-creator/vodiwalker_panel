@@ -75,6 +75,20 @@ object PlayerPolicy {
     /** Double-tap step, and the step of the +/-10 s buttons. */
     const val SKIP_SMALL_MS = 10_000L
 
+    /**
+     * The rate a long press plays at, and the rate it returns to.
+     *
+     * Holding the picture is the fastest way to scan a clip on a phone: it needs no menu,
+     * no target and no precision. This is the one gesture a desktop shortcut bar cannot
+     * replace, which is why it exists despite [SPEEDS] offering 2x already.
+     */
+    const val HOLD_SPEED = 2.0f
+
+    // The threshold itself is not configurable here: `detectTapGestures` fires `onLongPress`
+    // after `ViewConfiguration.getLongPressTimeout()`, which is the platform's own 500 ms and
+    // is what makes the gesture feel like every other long press on the device. A constant
+    // in this file would either be ignored or disagree with the gesture detector.
+
     /** Horizontal drag on the video surface: how many ms per dp of travel. */
     const val SEEK_MS_PER_DP = 250f
 
@@ -132,10 +146,11 @@ object PlayerPolicy {
         scrubbing: Boolean,
         chromePinned: Boolean,
         menuOpen: Boolean,
+        holding: Boolean = false,
     ): Boolean = state.isPlaying &&
         !state.isBuffering &&
         !state.hasError &&
-        !scrubbing &&
+        !isInteracting(scrubbing, holding) &&
         !chromePinned &&
         !menuOpen
 
@@ -188,6 +203,47 @@ object PlayerPolicy {
         if (kotlin.math.abs(deltaMs) < MIN_SEEK_DELTA_MS) return null
         return (startMs + deltaMs).coerceIn(0L, durationMs)
     }
+
+    /**
+     * Where a skip lands.
+     *
+     * ## The bug this replaces
+     *
+     * `PlayerController.skip` computed
+     * `(currentPosition + delta).coerceIn(0, duration.coerceAtLeast(0))`. Before the media
+     * has reported its duration, `durationMs` is 0, so the range is `0..0` and **every skip
+     * before the first `STATE_READY` jumped to zero** -- pressing "+10 s" on a clip that was
+     * still opening sent it back to the beginning, and pressing it twice sent it back again.
+     * It looked like the button did nothing.
+     *
+     * @param durationMs the source's duration, or 0 when it is not known yet. When it is
+     *   not known, only the lower bound is applied: clamping to an unknown upper bound is
+     *   what produced the defect.
+     */
+    fun skipTarget(currentMs: Long, deltaMs: Long, durationMs: Long): Long {
+        val target = currentMs.coerceAtLeast(0L) + deltaMs
+        return if (durationMs > 0L) target.coerceIn(0L, durationMs) else target.coerceAtLeast(0L)
+    }
+
+    /**
+     * The playback rate while a long press is held.
+     *
+     * Returns [speed] unchanged when the gesture cannot apply, so a caller can pass the
+     * result to the player unconditionally. Holding does not stack with a speed the user
+     * picked from the menu: the point is a temporary fast-forward, and coming back to 2x
+     * because 2x was selected is a surprise.
+     */
+    fun speedWhileHolding(speed: Float, holding: Boolean): Float =
+        if (holding) HOLD_SPEED else speed
+
+    /**
+     * True when the chrome may hide.
+     *
+     * A hold is an interaction: the user's finger is on the picture and the speed badge is
+     * on screen. Hiding the chrome mid-hold removes the only indication that the clip is
+     * running fast.
+     */
+    fun isInteracting(scrubbing: Boolean, holding: Boolean): Boolean = scrubbing || holding
 
     /** Formats a position for the timecode: `m:ss`, or `h:mm:ss` past an hour. */
     fun timecode(ms: Long): String {

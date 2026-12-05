@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,11 +23,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import dev.hgallery.app.data.rememberPlayerController
 import dev.hgallery.app.ui.components.HgTestTags
 import dev.hgallery.app.HGalleryApplication
 import dev.hgallery.core.MediaItem
 import dev.hgallery.core.EndOfClip
+import dev.hgallery.core.PlaybackQueue
 import dev.hgallery.core.PlayerPolicy
 import dev.hgallery.core.RepeatMode
 import dev.hgallery.core.RepeatPolicy
@@ -85,7 +90,7 @@ data class VideoNavigation(
 @Composable
 fun VideoPlayerScreen(
     item: MediaItem,
-    queue: List<MediaItem>,
+    queue: PlaybackQueue,
     filmstripEnabled: Boolean,
     /**
      * What happens at the end of a clip. Replaces the old `autoplayNext` boolean, which
@@ -122,6 +127,11 @@ fun VideoPlayerScreen(
     var chromePinned by remember { mutableStateOf(false) }
     var fillScreen by remember { mutableStateOf(false) }
 
+    // Whether there is anywhere to go. The strip and the transport both read this, so the
+    // two cannot disagree about whether the current clip is the last one.
+    val hasNext = queue.canGoNext(item.id)
+    val hasPrevious = queue.canGoPrevious(item.id)
+
     // A new clip from the strip starts playing without a second tap: the user already said
     // "play this one" by choosing it. Only the first clip waits for a press, because
     // opening a video is a request to see it, not always a request for sound.
@@ -147,12 +157,14 @@ fun VideoPlayerScreen(
     }
 
     // Auto-hide, keyed on everything the policy looks at.
-    LaunchedEffect(chromeVisible, controller.state, controller.scrub, chromePinned) {
+    LaunchedEffect(chromeVisible, controller.state, controller.scrub, chromePinned, controller.isHolding) {
+        val holding = controller.isHolding
         if (PlayerPolicy.shouldAutoHide(
                 controller.state,
                 controller.scrub != null,
                 chromePinned,
                 menuOpen = false,
+                holding = holding,
             )
         ) {
             delay(PlayerPolicy.CHROME_TIMEOUT_MS)
@@ -161,6 +173,7 @@ fun VideoPlayerScreen(
                     controller.scrub != null,
                     chromePinned,
                     menuOpen = false,
+                    holding = holding,
                 )
             ) {
                 chromeVisible = false
@@ -176,13 +189,43 @@ fun VideoPlayerScreen(
     // clip of the queue and a one-clip queue.
     LaunchedEffect(controller.reachedEnd, item.id, repeatMode) {
         if (!controller.reachedEnd) return@LaunchedEffect
-        val wrapped = RepeatPolicy.nextWithWrap(queue, item.id)
+        val wrapped = RepeatPolicy.nextWithWrap(queue.items, item.id)
         when (val outcome = RepeatPolicy.onEnd(repeatMode, wrapped?.id)) {
             is EndOfClip.PlayNext -> navigation.onAdvance(outcome.id)
             EndOfClip.ReplayThis -> controller.replay()
             // The chrome is already revealed by the effect below, which shows replay.
             EndOfClip.DoNothing -> Unit
         }
+    }
+
+    // The display stays on while a clip is playing, and only then.
+    //
+    // This replaces a `FLAG_KEEP_SCREEN_ON` set once in `MainActivity.onCreate`, which kept
+    // the phone awake for as long as the gallery was open. A player that lets the screen
+    // sleep during playback is broken; a gallery that never sleeps is a battery complaint
+    // nobody can diagnose. The flag belongs to the screen that needs it.
+    KeepScreenOn(active = !controller.state.isPaused && !controller.released, controller = controller)
+
+    // Playback stops when the app leaves the foreground, and starts again only if this is
+    // what stopped it.
+    //
+    // Without this, pressing Home with a clip playing left the audio running with no
+    // surface attached to the decoder -- the reported "sound but no picture". `ON_STOP`
+    // rather than `ON_PAUSE`, because a paused-but-visible activity can still be on screen
+    // behind a translucent panel and stopping the picture there would be a visible fault.
+    // The pair is deliberately asymmetric: `resumeFromBackground` cannot start a clip the
+    // user paused themselves.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, controller) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> controller.pauseForBackground()
+                Lifecycle.Event.ON_START -> controller.resumeFromBackground()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     // The skip hint is transient.
@@ -213,7 +256,17 @@ fun VideoPlayerScreen(
                     else -> controller.togglePlay()
                 }
             },
+            onLongPressStart = { controller.setHolding(true) },
+            onLongPressEnd = { controller.setHolding(false) },
         )
+
+        // A long press plays fast, and the badge is the only thing that says so. Without
+        // it the gesture is indistinguishable from the clip having been speeded up for some
+        // other reason. It sits at the top of the player rather than in the centre, so it is
+        // not mistaken for the status spinner or the skip hint, the two other overlays.
+        Box(Modifier.align(Alignment.TopCenter)) {
+            PlayerHoldBadge(visible = controller.isHolding)
+        }
 
         Box(Modifier.align(Alignment.Center)) {
             PlayerStatusOverlay(controller.state, chrome.showSpinner)
@@ -282,12 +335,24 @@ fun VideoPlayerScreen(
                         fillScreen = fillScreen,
                         muted = controller.muted,
                         repeatMode = repeatMode,
+                        hasNext = hasNext,
+                        hasPrevious = hasPrevious,
                     ),
                     actions = PlayerActions(
                         onTogglePlay = {
                             controller.togglePlay()
                             chromeVisible = true
                         },
+                        onSkip = { delta ->
+                            controller.skip(delta)
+                            chromeVisible = true
+                        },
+                        // Moving to another clip from a button is a deliberate choice, so
+                        // the clip that arrives keeps its sound: the same rule a tapped
+                        // tile follows, and the reason `onSelectItem` exists. The strip is
+                        // not involved, so nothing here mutes a clip the user asked for.
+                        onNext = { queue.next(item.id)?.let { navigation.onSelectItem(it.id) } },
+                        onPrevious = { queue.previous(item.id)?.let { navigation.onSelectItem(it.id) } },
                         onScrubStart = { controller.beginScrub() },
                         onScrubMove = { controller.moveScrub(it) },
                         onScrubEnd = { controller.endScrub() },
@@ -329,6 +394,8 @@ private fun PlayerSurface(
     fillScreen: Boolean,
     onTap: () -> Unit,
     onDoubleTap: (fraction: Float) -> Unit,
+    onLongPressStart: () -> Unit,
+    onLongPressEnd: () -> Unit,
 ) {
     AndroidView(
         factory = { ctx ->
@@ -360,6 +427,16 @@ private fun PlayerSurface(
                 detectTapGestures(
                     onTap = { onTap() },
                     onDoubleTap = { offset -> onDoubleTap(offset.x / size.width) },
+                    onLongPress = { onLongPressStart() },
+                    // `detectTapGestures` has no long-press *release* callback. It does have
+                    // `onPress`, which is a suspending scope that ends when the finger goes
+                    // up, and that is the moment a hold stops being a hold. Suspending is
+                    // why this is not a plain callback: `tryAwaitRelease` suspends until the
+                    // release or the cancellation, so the speed is restored on both.
+                    onPress = {
+                        tryAwaitRelease()
+                        onLongPressEnd()
+                    },
                 )
             }
             .pointerInput(Unit) {
@@ -392,4 +469,41 @@ private fun PlayerSurface(
                 }
             },
     )
+}
+
+/**
+ * Keeps the display awake while [active], and releases the flag when it changes.
+ *
+ * ## Why the flag moved out of `MainActivity`
+ *
+ * It was set once in `onCreate` and never cleared, so the gallery kept the phone awake in the
+ * grid, in Settings and on the permission screen. The flag is a property of what is on
+ * screen, so it is added and removed with the thing that needs it.
+ *
+ * ## Why the window comes from the controller
+ *
+ * `LocalContext` inside a composition is usually a `ContextThemeWrapper`, not the activity,
+ * so a cast here would silently do nothing and the screen would sleep mid-clip -- the same
+ * class of fault as the one being fixed. `PlayerController` resolves the real window from the
+ * context it was constructed with, which is the activity.
+ *
+ * `DisposableEffect` is what makes the removal reliable: leaving the player by any route --
+ * the close button, Back, the composition being torn down -- runs `onDispose`. The effect
+ * that owns a window flag should be the one defined by its teardown.
+ */
+@Composable
+private fun KeepScreenOn(active: Boolean, controller: dev.hgallery.app.data.PlayerController) {
+    val window = controller.hostWindow ?: return
+    DisposableEffect(window, active) {
+        if (active) {
+            window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            // Unconditional on the way out: this screen owns the flag for its whole
+            // lifetime, so nothing else can be holding it when the player closes.
+            window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
 }

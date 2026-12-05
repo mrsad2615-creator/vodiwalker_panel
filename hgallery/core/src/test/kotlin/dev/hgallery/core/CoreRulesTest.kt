@@ -504,7 +504,7 @@ class DiscoverBuilderTest {
     }
 }
 
-class VideoQueueTest {
+class PlaybackQueueOrderingTest {
 
     private fun video(id: Long, day: Long) = MediaItem(
         id = id,
@@ -531,32 +531,32 @@ class VideoQueueTest {
 
     @Test
     fun `only videos enter the queue, newest first`() {
-        val queue = VideoQueue.build(listOf(video(1, 100), image(9, 500), video(2, 300)))
-        assertEquals(listOf(2L, 1L), queue.map { it.id })
+        val queue = PlaybackQueue.from(listOf(video(1, 100), image(9, 500), video(2, 300)))
+        assertEquals(listOf(2L, 1L), queue.ids)
     }
 
     @Test
     fun `next and previous follow the queue`() {
         // Newest first, so the queue is 3, 2, 1. The neighbour of 2 is 3 behind it and
         // 1 in front of it; the first version of this test had the two swapped.
-        val queue = VideoQueue.build(listOf(video(1, 100), video(2, 200), video(3, 300)))
-        assertEquals(2L, VideoQueue.next(queue, 3L)?.id)
-        assertEquals(3L, VideoQueue.previous(queue, 2L)?.id)
-        assertEquals(1L, VideoQueue.next(queue, 2L)?.id)
+        val queue = PlaybackQueue.from(listOf(video(1, 100), video(2, 200), video(3, 300)))
+        assertEquals(2L, queue.next(3L)?.id)
+        assertEquals(3L, queue.previous(2L)?.id)
+        assertEquals(1L, queue.next(2L)?.id)
     }
 
     @Test
     fun `the ends of the queue do not wrap`() {
-        val queue = VideoQueue.build(listOf(video(1, 100), video(2, 200)))
-        assertEquals(null, VideoQueue.next(queue, 1L))
-        assertEquals(null, VideoQueue.previous(queue, 2L))
+        val queue = PlaybackQueue.from(listOf(video(1, 100), video(2, 200)))
+        assertEquals(null, queue.next(1L))
+        assertEquals(null, queue.previous(2L))
     }
 
     @Test
     fun `an unknown id has no neighbours`() {
-        val queue = VideoQueue.build(listOf(video(1, 100)))
-        assertEquals(null, VideoQueue.next(queue, 99L))
-        assertEquals(-1, VideoQueue.indexOf(queue, 99L))
+        val queue = PlaybackQueue.from(listOf(video(1, 100)))
+        assertEquals(null, queue.next(99L))
+        assertEquals(-1, queue.indexOf(99L))
     }
 
     @Test
@@ -564,39 +564,39 @@ class VideoQueueTest {
         // The viewer pages the whole list, so "after this one" must mean the next video
         // the user would reach by swiping, even though a photograph sits in between.
         val timeline = listOf(video(1, 500), image(9, 400), video(2, 300), image(8, 200), video(3, 100))
-        assertEquals(listOf(2L, 3L), VideoQueue.videosAfter(timeline, 1L).map { it.id })
+        assertEquals(listOf(2L, 3L), PlaybackQueue.videosAfter(timeline, 1L).ids)
     }
 
     @Test
     fun `the clips after a photo start at the next one, and the last clip has none`() {
         val timeline = listOf(image(9, 500), video(2, 400), video(3, 300))
-        assertEquals(listOf(2L, 3L), VideoQueue.videosAfter(timeline, 9L).map { it.id })
-        assertEquals(emptyList<Long>(), VideoQueue.videosAfter(timeline, 3L).map { it.id })
+        assertEquals(listOf(2L, 3L), PlaybackQueue.videosAfter(timeline, 9L).ids)
+        assertEquals(emptyList<Long>(), PlaybackQueue.videosAfter(timeline, 3L).ids)
     }
 
     @Test
     fun `an item that is not in the timeline has no following clips`() {
         val timeline = listOf(video(1, 100))
-        assertEquals(emptyList<Long>(), VideoQueue.videosAfter(timeline, 99L).map { it.id })
+        assertEquals(emptyList<Long>(), PlaybackQueue.videosAfter(timeline, 99L).ids)
     }
 
     @Test
     fun `an empty timeline and a timeline with no videos both yield nothing`() {
-        assertEquals(emptyList<Long>(), VideoQueue.videosAfter(emptyList(), 1L).map { it.id })
+        assertEquals(emptyList<Long>(), PlaybackQueue.videosAfter(emptyList(), 1L).ids)
         val photosOnly = listOf(image(1, 300), image(2, 200))
-        assertEquals(emptyList<Long>(), VideoQueue.videosAfter(photosOnly, 1L).map { it.id })
+        assertEquals(emptyList<Long>(), PlaybackQueue.videosAfter(photosOnly, 1L).ids)
     }
 
     @Test
     fun `a single clip has nothing after it`() {
-        assertEquals(emptyList<Long>(), VideoQueue.videosAfter(listOf(video(1, 100)), 1L).map { it.id })
+        assertEquals(emptyList<Long>(), PlaybackQueue.videosAfter(listOf(video(1, 100)), 1L).ids)
     }
 
     @Test
     fun `a run of clips answers the next one at each position`() {
         val timeline = listOf(video(1, 300), video(2, 200), video(3, 100))
-        assertEquals(listOf(2L, 3L), VideoQueue.videosAfter(timeline, 1L).map { it.id })
-        assertEquals(listOf(3L), VideoQueue.videosAfter(timeline, 2L).map { it.id })
+        assertEquals(listOf(2L, 3L), PlaybackQueue.videosAfter(timeline, 1L).ids)
+        assertEquals(listOf(3L), PlaybackQueue.videosAfter(timeline, 2L).ids)
     }
 }
 

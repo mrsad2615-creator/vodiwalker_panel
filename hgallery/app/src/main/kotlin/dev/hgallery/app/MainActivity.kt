@@ -91,10 +91,19 @@ class MainActivity : androidx.fragment.app.FragmentActivity() {
         // borrows it.
         container = (application as HGalleryApplication).container
 
-        // Video playback must not stop because the screen dimmed. Scoped to this
-        // activity rather than set on the window globally, so the flag cannot
-        // keep the display awake while the user is in a static grid.
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // No FLAG_KEEP_SCREEN_ON here.
+        //
+        // The comment that used to sit on this line claimed the flag was "scoped to this
+        // activity rather than set on the window globally, so it cannot keep the display
+        // awake while the user is in a static grid". Both halves were wrong: an activity's
+        // window *is* the window, and the flag was set unconditionally in `onCreate`, so
+        // the display stayed awake for as long as the app was open -- in the grid, in
+        // Settings, on the permission screen, forever.
+        //
+        // The cost is a phone that never sleeps while the gallery is in the foreground,
+        // which is a battery complaint a user cannot diagnose. The flag now lives in the
+        // video player, added while a clip is playing and removed when the screen is left:
+        // see `KeepScreenOn` in `ui/video`.
 
         // Read the current state, but do not ask yet. Asking in onCreate put the system
         // dialog over a blank window with no explanation; PermissionScreen now explains

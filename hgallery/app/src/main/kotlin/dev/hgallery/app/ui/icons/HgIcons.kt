@@ -454,6 +454,37 @@ object HgIcons {
         arcTo(9.2f, 9.2f, 0f, isMoreThanHalf = false, isPositiveArc = false, 20.4f, 14.4f)
     }
 
+    /**
+     * Next clip: a triangle against a bar.
+     *
+     * Solid rather than stroked, because it sits beside the stroked transport glyphs at
+     * 24 dp and a hollow triangle at that size reads as a play button rotated.
+     */
+    val SkipNext: ImageVector = solid("HG.SkipNext") {
+        moveTo(6f, 5.6f)
+        lineTo(15.2f, 12f)
+        lineTo(6f, 18.4f)
+        close()
+        moveTo(16.9f, 5.6f)
+        lineTo(18.6f, 5.6f)
+        lineTo(18.6f, 18.4f)
+        lineTo(16.9f, 18.4f)
+        close()
+    }
+
+    /** Previous clip: [SkipNext] mirrored. */
+    val SkipPrevious: ImageVector = solid("HG.SkipPrevious") {
+        moveTo(18f, 5.6f)
+        lineTo(8.8f, 12f)
+        lineTo(18f, 18.4f)
+        close()
+        moveTo(5.4f, 5.6f)
+        lineTo(7.1f, 5.6f)
+        lineTo(7.1f, 18.4f)
+        lineTo(5.4f, 18.4f)
+        close()
+    }
+
     /** Expand/Maximise: an arrowhead in each corner. */
     val FillScreen: ImageVector = icon("HG.FillScreen") {
         moveTo(4f, 9f)

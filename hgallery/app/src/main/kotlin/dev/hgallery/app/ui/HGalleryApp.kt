@@ -45,8 +45,8 @@ import dev.hgallery.app.ui.video.VideoPlayerScreen
 import dev.hgallery.app.ui.viewer.ViewerScreen
 import dev.hgallery.core.Album
 import dev.hgallery.core.AlbumBuilder
+import dev.hgallery.core.PlaybackQueue
 import dev.hgallery.core.PlayerPolicy
-import dev.hgallery.core.VideoQueue
 
 /**
  * Application shell.
@@ -115,7 +115,19 @@ fun HGalleryApp(container: AppContainer) {
     )
     // One queue for the whole app: the strip and the autoplay advance read the same list,
     // so the two cannot disagree about which video is next.
-    val videoQueue = remember(items) { VideoQueue.build(items) }
+    //
+    // `PlaybackQueue.stable` is not decoration. `items` has a new identity after every
+    // MediaStore notification -- a screenshot, a download, a file deleted over USB -- and a
+    // `remember(items)` therefore rebuilt the queue while a video was playing. The player's
+    // end-of-clip effect keys on that queue, so it re-ran on an unrelated refresh and acted
+    // on the clip that had already finished: the video jumped to another one, or restarted,
+    // with no input. `stable` keeps the previous instance when the *clip ids* are unchanged,
+    // which is the only thing "what plays next" depends on. `PlaybackQueueTest` pins it.
+    val rebuiltQueue = remember(items) { PlaybackQueue.from(items) }
+    var videoQueue by remember { mutableStateOf(rebuiltQueue) }
+    LaunchedEffect(rebuiltQueue) {
+        videoQueue = PlaybackQueue.stable(videoQueue, rebuiltQueue.items)
+    }
 
     LaunchedEffect(Unit) {
         container.mediaStore.load()

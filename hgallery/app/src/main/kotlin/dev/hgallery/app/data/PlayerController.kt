@@ -52,6 +52,17 @@ class PlayerController(
      * cannot call into a released object.
      */
     var released by mutableStateOf(false)
+
+    /**
+     * The activity's window, captured while the player is being built.
+     *
+     * Held here rather than looked up in a composable because `LocalContext` inside a
+     * composition is a `ContextThemeWrapper` in every theme that wraps one, and the player is
+     * always hosted by an activity -- so resolving the window at the one moment the context
+     * is known to be the real one is both correct and simpler than unwrapping later. Null in
+     * a preview or a test host that has no window, which is not a reason to fail.
+     */
+    val hostWindow: android.view.Window? = (context as? android.app.Activity)?.window
         private set
 
     /**
@@ -126,6 +137,16 @@ class PlayerController(
         private set
 
     var speed by mutableStateOf(1f)
+        private set
+
+    /**
+     * True while the user is holding the picture at [PlayerPolicy.HOLD_SPEED].
+     *
+     * Read by the chrome to show the rate and to stop auto-hiding, and read by
+     * [changeSpeed] so a speed picked from the menu during a hold replaces the hold rather
+     * than being overwritten when the finger lifts.
+     */
+    var isHolding by mutableStateOf(false)
         private set
 
     /** Non-null exactly while a finger is on the progress bar. */
@@ -214,16 +235,84 @@ class PlayerController(
         player.release()
     }
 
-    fun togglePlay() {
-        if (player.isPlaying) player.pause() else player.play()
-    }
-
+    /**
+     * Seeks by [deltaMs] and reports it as a hint.
+     *
+     * The target comes from [PlayerPolicy.skipTarget], which is the tested form. The
+     * version that lived here computed the same thing inline with
+     * `coerceIn(0, durationMs)` -- so before the clip had reported its duration, the range
+     * was `0..0` and every skip jumped to the beginning.
+     */
     fun skip(deltaMs: Long) {
-        val clamped = (player.currentPosition + deltaMs).coerceIn(0L, durationMs.coerceAtLeast(0L))
-        player.seekTo(clamped)
-        positionMs = clamped
+        val target = PlayerPolicy.skipTarget(
+            currentMs = player.currentPosition,
+            deltaMs = deltaMs,
+            durationMs = durationMs,
+        )
+        player.seekTo(target)
+        positionMs = target
         hintMs = deltaMs
         hintAt = System.currentTimeMillis()
+    }
+
+    /**
+     * Play or pause, decided from the player rather than from our own copy of its state.
+     *
+     * The previous version asked `player.isPlaying`, which is `false` both when paused and
+     * while buffering. A tap during a buffer therefore called `play()`, which is a no-op on
+     * a player that is already trying to play -- so the tap appeared to be swallowed right
+     * when the user most wanted to stop it. `playWhenReady` is the intent, and it is the
+     * value that survives buffering.
+     */
+    fun togglePlay() {
+        if (player.playWhenReady) player.pause() else player.play()
+    }
+
+    /**
+     * Whether playback is stopped because the app left the foreground, and not by the user.
+     *
+     * Kept apart from the player's own state because the two decisions look identical from
+     * outside and must not be: coming back to a clip the user had paused themselves must not
+     * start it playing. Resuming is allowed only for a stop this class performed.
+     */
+    private var pausedForBackground = false
+
+    /**
+     * Stops playback because the player is no longer visible.
+     *
+     * ## The bug this fixes
+     *
+     * There was no lifecycle handling anywhere in the player. Pressing Home with a clip
+     * playing left the audio running, and because the picture's surface was detached the
+     * sound continued with no video: reported as "sound with no picture". It also meant the
+     * decoder kept a hardware video surface reserved for an app the user could not see.
+     *
+     * The stop is a pause, not a release. A release would drop the buffered position and the
+     * clip would restart from the beginning on return, which is a worse fault than the one
+     * being fixed. `pausedForBackground` records that the pause was ours.
+     */
+    fun pauseForBackground() {
+        if (released) return
+        pausedForBackground = player.playWhenReady
+        if (pausedForBackground) player.pause()
+    }
+
+    /**
+     * Restarts playback only if [pauseForBackground] stopped it.
+     *
+     * A no-op when the user had already paused, or had left the screen by closing it.
+     */
+    fun resumeFromBackground() {
+        if (released) return
+        val resume = pausedForBackground
+        pausedForBackground = false
+        if (resume) player.play()
+    }
+
+    /** The rate a long press applies, and the rate it restores. */
+    fun setHolding(holding: Boolean) {
+        isHolding = holding
+        player.setPlaybackSpeed(PlayerPolicy.speedWhileHolding(speed, holding))
     }
 
     fun replay() {
@@ -246,7 +335,10 @@ class PlayerController(
      */
     fun changeSpeed(value: Float) {
         speed = value
-        player.setPlaybackSpeed(value)
+        // A hold that is still in progress would otherwise swallow this when it ends,
+        // restoring the rate from before the menu was opened.
+        isHolding = false
+        player.setPlaybackSpeed(PlayerPolicy.speedWhileHolding(value, holding = false))
     }
 
     fun beginScrub() {

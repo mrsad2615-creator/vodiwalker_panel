@@ -203,4 +203,63 @@ class PlayerPolicyTest {
     fun aDragSeekCannotBeAppliedWithoutADuration() {
         assertNull(PlayerPolicy.seekByDrag(0, deltaDp = 50f, durationMs = 0))
     }
+
+    // ------------------------------------------------------- skip before duration is known
+
+    @Test
+    fun aSkipBeforeTheDurationIsKnownDoesNotJumpToZero() {
+        // The defect: `(current + delta).coerceIn(0, duration)` with duration still 0 gave
+        // 0..0, so the first "+10 s" of every clip sent it back to the start. It read as a
+        // button that did nothing.
+        assertEquals(15_000L, PlayerPolicy.skipTarget(currentMs = 5_000, deltaMs = 10_000, durationMs = 0))
+    }
+
+    @Test
+    fun aBackSkipBeforeTheDurationIsKnownStopsAtZero() {
+        assertEquals(0L, PlayerPolicy.skipTarget(currentMs = 2_000, deltaMs = -10_000, durationMs = 0))
+    }
+
+    @Test
+    fun aSkipIsClampedToTheClipOnceTheDurationIsKnown() {
+        assertEquals(60_000L, PlayerPolicy.skipTarget(currentMs = 55_000, deltaMs = 10_000, durationMs = 60_000))
+        assertEquals(0L, PlayerPolicy.skipTarget(currentMs = 3_000, deltaMs = -10_000, durationMs = 60_000))
+    }
+
+    @Test
+    fun aSkipFromANegativePositionIsTreatedAsZero() {
+        // Some decoders report -1 before the first sync frame.
+        assertEquals(10_000L, PlayerPolicy.skipTarget(currentMs = -1, deltaMs = 10_000, durationMs = 0))
+    }
+
+    // ------------------------------------------------------------ long press
+
+    @Test
+    fun holdingSpeedsUpAndReleasingReturnsToTheChosenRate() {
+        assertEquals(2.0f, PlayerPolicy.speedWhileHolding(1.0f, holding = true))
+        assertEquals(1.0f, PlayerPolicy.speedWhileHolding(1.0f, holding = false))
+    }
+
+    @Test
+    fun holdingDoesNotStackWithASpeedTheUserPicked() {
+        // Coming back to 2x because 2x was already selected would be a surprise; the hold
+        // is a temporary state and its release restores exactly what was chosen.
+        assertEquals(2.0f, PlayerPolicy.speedWhileHolding(0.5f, holding = true))
+        assertEquals(0.5f, PlayerPolicy.speedWhileHolding(0.5f, holding = false))
+    }
+
+    @Test
+    fun aHoldCountsAsInteractionAndBlocksAutoHide() {
+        assertTrue(PlayerPolicy.isInteracting(scrubbing = false, holding = true))
+        assertTrue(PlayerPolicy.isInteracting(scrubbing = true, holding = false))
+        assertFalse(PlayerPolicy.isInteracting(scrubbing = false, holding = false))
+        assertFalse(
+            PlayerPolicy.shouldAutoHide(
+                state = PlayerState(isPlaying = true),
+                scrubbing = false,
+                chromePinned = false,
+                menuOpen = false,
+                holding = true,
+            ),
+        )
+    }
 }

@@ -157,6 +157,15 @@ data class PlayerTransport(
     val muted: Boolean,
     /** What happens at the end of this clip. Drawn as the state of the repeat control. */
     val repeatMode: RepeatMode,
+    /**
+     * Whether there is another clip after this one.
+     *
+     * The control is disabled rather than hidden. A button that appears and disappears
+     * makes the row reflow under the user's finger; a disabled one says "this is the last
+     * clip" without moving anything.
+     */
+    val hasNext: Boolean = false,
+    val hasPrevious: Boolean = false,
 )
 
 /** The callbacks the bottom bar fires. Grouped for the same reason as the state. */
@@ -171,6 +180,11 @@ data class PlayerActions(
     val onToggleMute: () -> Unit,
     /** Steps the repeat mode to its next value. */
     val onCycleRepeat: () -> Unit,
+    /** Seeks by a signed number of milliseconds. The hint is drawn by the screen. */
+    val onSkip: (Long) -> Unit = {},
+    /** Moves to the next clip in the queue. The player's own end-of-clip rule does not apply. */
+    val onNext: () -> Unit = {},
+    val onPrevious: () -> Unit = {},
 )
 
 /**
@@ -335,6 +349,41 @@ fun PlayerProgress(
 }
 
 /**
+ * The rate badge shown while a long press is playing the clip fast.
+ *
+ * It exists because a gesture with no visible result is indistinguishable from a fault:
+ * the picture is moving faster and nothing on screen says why. Dismissing a hold by
+ * lifting a finger is the natural end of it, so this has no close control.
+ */
+@Composable
+fun PlayerHoldBadge(visible: Boolean) {
+    AnimatedVisibility(visible = visible, enter = fadeIn(tween(120)), exit = fadeOut(tween(180))) {
+        Row(
+            modifier = Modifier
+                .padding(top = 72.dp)
+                .clip(RoundedCornerShape(50))
+                .background(hgColors.scrim)
+                .padding(horizontal = 16.dp, vertical = 9.dp)
+                .testTag(HgTestTags.VIDEO_HOLD_BADGE),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = HgIcons.Forward10,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.video_hold_speed),
+                style = TimecodeLabel,
+                color = Color.White,
+            )
+        }
+    }
+}
+
+/**
  * The bottom row: play/pause, timecode, speed, fill-screen.
  *
  * Takes plain values rather than the controller so it can be rendered in a
@@ -373,6 +422,44 @@ fun PlayerBottomBar(
                     .padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                // Previous clip, then rewind, then play, then forward, then next: the
+                // order a transport is read in, and the order the controls a user reaches
+                // for most often sit under their thumb. Before this row existed the player
+                // had play, mute, speed and fill-screen and no way at all to move by ten
+                // seconds or to another clip except the filmstrip -- which is hidden for
+                // anyone who turned it off, and absent entirely for a one-clip queue.
+                //
+                // ## Why the middle group is centred rather than left-aligned
+                //
+                // Five controls at the 48 dp minimum touch target take 220 dp. Put in a
+                // left-aligned row beside a timecode and three more controls they need
+                // about 308 dp before the right-hand group starts, and a 360 dp phone does
+                // not have it: the next button and the fill button would be pushed past the
+                // edge and clipped, not wrapped. The timecode is the only element that can
+                // give up width, so it is placed against the right-hand group where it can
+                // shrink, and the transport is centred in the space that leaves. A
+                // left-to-right reading of the controls is preserved; the timecode simply
+                // stops being wedged between them, where it was also the hardest thing in
+                // the row to read against moving video.
+                Spacer(Modifier.weight(1f))
+
+                HgIconButton(
+                    icon = HgIcons.SkipPrevious,
+                    contentDescription = stringResource(R.string.video_previous),
+                    onClick = actions.onPrevious,
+                    enabled = transport.hasPrevious,
+                    tint = Color.White,
+                    modifier = Modifier.testTag(HgTestTags.VIDEO_PREVIOUS),
+                )
+
+                HgIconButton(
+                    icon = HgIcons.Rewind10,
+                    contentDescription = stringResource(R.string.video_rewind),
+                    onClick = { actions.onSkip(-PlayerPolicy.SKIP_SMALL_MS) },
+                    tint = Color.White,
+                    modifier = Modifier.testTag(HgTestTags.VIDEO_REWIND),
+                )
+
                 HgIconButton(
                     icon = if (transport.isPlaying) HgIcons.Pause else HgIcons.Play,
                     contentDescription = stringResource(
@@ -383,13 +470,30 @@ fun PlayerBottomBar(
                     modifier = Modifier.testTag(HgTestTags.VIDEO_PLAY_PAUSE),
                 )
 
+                HgIconButton(
+                    icon = HgIcons.Forward10,
+                    contentDescription = stringResource(R.string.video_forward),
+                    onClick = { actions.onSkip(PlayerPolicy.SKIP_SMALL_MS) },
+                    tint = Color.White,
+                    modifier = Modifier.testTag(HgTestTags.VIDEO_FORWARD),
+                )
+
+                HgIconButton(
+                    icon = HgIcons.SkipNext,
+                    contentDescription = stringResource(R.string.video_next),
+                    onClick = actions.onNext,
+                    enabled = transport.hasNext,
+                    tint = Color.White,
+                    modifier = Modifier.testTag(HgTestTags.VIDEO_NEXT),
+                )
+
                 Text(
                     text = "${PlayerPolicy.timecode(transport.positionMs)} / " +
                         PlayerPolicy.timecode(transport.durationMs),
                     style = TimecodeLabel,
                     color = Color.White.copy(alpha = 0.9f),
                     modifier = Modifier
-                        .padding(start = 6.dp)
+                        .padding(start = 2.dp)
                         .testTag(HgTestTags.VIDEO_TIMECODE),
                 )
 
@@ -557,7 +661,8 @@ fun PlayerSkipHint(hintMs: Long) {
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
                 .background(Color.Black.copy(alpha = 0.55f))
-                .padding(horizontal = 18.dp, vertical = 10.dp),
+                .padding(horizontal = 18.dp, vertical = 10.dp)
+                .testTag(HgTestTags.VIDEO_SKIP_HINT),
         )
     }
 }

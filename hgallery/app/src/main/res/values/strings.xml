@@ -84,6 +84,13 @@
     <string name="video_replay">Replay</string>
     <string name="video_rotate">Rotate</string>
     <string name="video_fill_screen">Fill screen</string>
+    <string name="video_next">Next video</string>
+    <string name="video_previous">Previous video</string>
+    <string name="video_rewind">Back 10 seconds</string>
+    <string name="video_forward">Forward 10 seconds</string>
+    <!-- Announced while a long press holds the picture at double speed. -->
+    <string name="video_hold_speed">2x — release to resume normal speed</string>
+    <!-- The two-second hint drawn after a double tap or a skip button. -->
     <string name="video_mute">Mute</string>
     <string name="video_unmute">Unmute</string>
     <string name="video_cannot_play">This video cannot be played</string>

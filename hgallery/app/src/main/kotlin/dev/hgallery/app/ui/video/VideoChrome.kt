@@ -9,16 +9,19 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -102,11 +105,24 @@ fun PlayerTopBar(
         enter = fadeIn(tween(140)) + slideInVertically(tween(180, easing = HgMotion.emphasizedDecelerate)) { -it },
         exit = fadeOut(tween(160)) + slideOutVertically(tween(160, easing = HgMotion.emphasizedAccelerate)) { -it },
     ) {
+        // Order matters: the scrim is drawn on the full-bleed surface and the *content* is
+        // inset. `.background(...).statusBarsPadding()` draws the gradient on a box that has
+        // already been shrunk by the inset, leaving the strip behind the status bar black.
+        //
+        // The side insets are not decoration. In landscape the system navigation bar is
+        // vertical and on the right, and `enableEdgeToEdge()` means the composition extends
+        // under it: without `safeDrawingPadding` on the horizontal axis the rotate and
+        // full-screen controls sit underneath the navigation buttons, which is what the
+        // landscape screenshot of the player showed.
         Column(
             Modifier
                 .fillMaxWidth()
                 .background(TopScrim)
-                .statusBarsPadding(),
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Top + WindowInsetsSides.Horizontal,
+                    ),
+                ),
         ) {
             Row(
                 modifier = Modifier
@@ -405,7 +421,11 @@ fun PlayerBottomBar(
             Modifier
                 .fillMaxWidth()
                 .background(BottomScrim)
-                .navigationBarsPadding()
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal,
+                    ),
+                )
                 .padding(bottom = 6.dp),
         ) {
             PlayerProgress(

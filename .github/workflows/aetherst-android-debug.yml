@@ -137,7 +137,8 @@ jobs:
                 rc=$?
                 code=$(head -1 "$hdr" | tr -d '\r' | awk '{print $2}')
                 status=$(grep -i "x-goog-upload-status" "$hdr" | tail -1 | tr -d '\r' | awk '{print $2}')
-                if [ "$rc" -eq 0 ] && [ -n "$code" ] && [ "$code" -lt 300 ] && [ -n "$status" ]; then break; fi
+                # 308 Resume Incomplete is the normal answer to a non-final piece; 200/201 to the final one.
+                if [ "$rc" -eq 0 ] && { [ "$code" = "308" ] || { [ "$code" -ge 200 ] && [ "$code" -lt 300 ]; }; } && [ -n "$status" ]; then break; fi
                 echo "piece at $offset: curl rc=$rc http=$code status=$status body=$(head -c 300 "$body" | tr '\n' ' ')"
                 echo "::warning title=Drive piece failed ($f)::$offset rc=$rc http=$code status=$status $(head -c 300 "$body" | tr '\n' ' ')"
                 if [ "$attempt" -ge 5 ]; then ok=0; break; fi

@@ -90,6 +90,12 @@ class RepeatModeTest {
      * reimplemented against an API that is not there.
      */
     private fun assertSelection(mode: RepeatMode, selected: Boolean) {
+        // Scroll first, every time. `selectMode` moves the list to the row it taps, so the
+        // row asserted next is frequently outside the composed window -- and a row that has
+        // not been composed has no semantics to read, which `assertIsSelected` reports as an
+        // empty dump rather than as "not on screen". Asserting without scrolling made these
+        // assertions depend on which row happened to be tapped last.
+        scrollTo(HgTestTags.repeatOption(mode.name))
         repeatModeRows(mode).let { node ->
             if (selected) node.assertIsSelected() else node.assertIsNotSelected()
         }
@@ -137,13 +143,9 @@ class RepeatModeTest {
         rule.waitForIdle()
         openSettings()
 
-        // Reopening recreates the list, so it is scrolled back to the top and the repeat
-        // rows are not composed. Asserting on them without scrolling first fails with
-        // "could not find any node" -- which looks like a lost setting and is a row that
-        // has not been drawn. The other three tests in this class scroll through
-        // `selectMode`; this one asserts without selecting, so it needs to scroll itself.
-        scrollTo(HgTestTags.repeatOption(RepeatMode.ONE.name))
-
+        // Reopening recreates the list and scrolls it back to the top, so the repeat rows
+        // are not composed until something asks for them. `assertSelection` scrolls, which
+        // is what makes this test about persistence rather than about scroll position.
         assertSelection(RepeatMode.ONE, selected = true)
     }
 

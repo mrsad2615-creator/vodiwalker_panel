@@ -101,7 +101,7 @@ class SelectionTest {
         rule.waitForIdle()
         rule.onNodeWithTag(HgTestTags.SELECTION_COUNT).assertIsDisplayed()
         rule.onNodeWithTag(HgTestTags.SELECTION_SELECT_ALL).performClick()
-        rule.waitForIdle()
+        rule.waitForTag(HgTestTags.PHOTOS_GRID)
         rule.onNodeWithTag(HgTestTags.PHOTOS_GRID).assertIsDisplayed()
     }
 

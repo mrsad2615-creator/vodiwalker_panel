@@ -47,7 +47,15 @@ class IgnitionTest {
             rule.onAllNodesWithTag(HgTestTags.tab("Photos")).fetchSemanticsNodes().isNotEmpty()
         }
         rule.onNodeWithTag(HgTestTags.tab("Photos")).performClick()
-        rule.waitForIdle()
+        // The tab row is up as soon as the cover lifts, but the grid inside the
+        // Photos screen is still being built. `waitForIdle()` waits for the frame in
+        // flight, not for the library query that fills the grid, so asserting here is
+        // a race: it passed on a warm emulator and failed on a cold one with "The
+        // component is not displayed". Waiting for the node is the right form, and it
+        // still fails on a hang because the wait has a budget.
+        rule.waitUntil(timeoutMillis = budgetMs) {
+            rule.onAllNodesWithTag(HgTestTags.PHOTOS_GRID).fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithTag(HgTestTags.PHOTOS_GRID).assertIsDisplayed()
     }
 
@@ -88,7 +96,15 @@ class IgnitionTest {
         rule.activityRule.scenario.recreate()
         rule.waitForIdle()
         rule.onNodeWithTag(HgTestTags.tab("Photos")).performClick()
-        rule.waitForIdle()
+        // The tab row is up as soon as the cover lifts, but the grid inside the
+        // Photos screen is still being built. `waitForIdle()` waits for the frame in
+        // flight, not for the library query that fills the grid, so asserting here is
+        // a race: it passed on a warm emulator and failed on a cold one with "The
+        // component is not displayed". Waiting for the node is the right form, and it
+        // still fails on a hang because the wait has a budget.
+        rule.waitUntil(timeoutMillis = budgetMs) {
+            rule.onAllNodesWithTag(HgTestTags.PHOTOS_GRID).fetchSemanticsNodes().isNotEmpty()
+        }
         rule.onNodeWithTag(HgTestTags.PHOTOS_GRID).assertIsDisplayed()
     }
 }

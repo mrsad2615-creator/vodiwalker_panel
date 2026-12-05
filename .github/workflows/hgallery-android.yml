@@ -414,7 +414,18 @@ jobs:
             # instead of on the app.
             set -u
             set +e
-            APK=$(find hgallery/app/build/outputs/apk/release -name '*.apk' | head -1)
+            # `working-directory` defaults differ per job in this file and the emulator
+            # action does not guarantee the shell starts where the earlier steps ran. The
+            # previous version searched one relative path and, from the wrong directory,
+            # found nothing -- `adb install ""` then failed for a reason that had nothing to
+            # do with the APK. Searching from the workspace root removes the assumption.
+            echo "cwd: $(pwd)"
+            APK=$(find "$GITHUB_WORKSPACE" -path '*outputs/apk/release/*.apk' 2>/dev/null | head -1)
+            if [ -z "$APK" ]; then
+              echo "::error title=r8::no release APK was found under the workspace"
+              find "$GITHUB_WORKSPACE" -name '*.apk' 2>/dev/null | head -20
+              exit 1
+            fi
             echo "apk: $APK ($(stat -c%s "$APK") bytes)"
             # The failure reason has to be in the annotation, not only in the console: this
             # job reported "install failed" and nothing else, which is not enough to tell an

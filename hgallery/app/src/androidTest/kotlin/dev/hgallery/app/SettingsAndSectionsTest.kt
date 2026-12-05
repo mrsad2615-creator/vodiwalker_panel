@@ -68,7 +68,7 @@ class SettingsAndSectionsTest {
     fun backReturnsFromSettingsToTheTimeline() {
         openSettings()
         rule.onNodeWithTag(HgTestTags.SETTINGS_BACK).performClick()
-        rule.waitForIdle()
+        rule.waitForTag(HgTestTags.PHOTOS_GRID)
         rule.onNodeWithTag(HgTestTags.PHOTOS_GRID).assertExists()
     }
 
@@ -85,7 +85,7 @@ class SettingsAndSectionsTest {
     @Test
     fun discoverIsARealScreen() {
         rule.onNodeWithTag(HgTestTags.tab("Discover")).performClick()
-        rule.waitForIdle()
+        rule.waitForTag(HgTestTags.DISCOVER_LIST)
         rule.onNodeWithTag(HgTestTags.DISCOVER_LIST).assertExists()
     }
 }

@@ -64,7 +64,7 @@ class ShellUiTest {
         // What is worth asserting is the thing the placeholder was standing in for: the tab
         // is not empty and not borrowed from another tab.
         rule.onNodeWithTag(HgTestTags.tab("Highlights")).performClick()
-        rule.waitForIdle()
+        rule.waitForTag(HgTestTags.HIGHLIGHTS_LIST)
         rule.onNodeWithTag(HgTestTags.HIGHLIGHTS_LIST).assertExists()
         rule.onNodeWithTag(HgTestTags.DISCOVER_LIST).assertDoesNotExist()
     }

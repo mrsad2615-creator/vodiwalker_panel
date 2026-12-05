@@ -1232,7 +1232,7 @@ class AetherVpnService : VpnService() {
             CrashGuard.scope.launch {
                 delay(1_500)
                 if (liveInstance != instanceId) {
-                    LogRepository.i("[VpnService] a newer service instance (\$liveInstance) owns the session -> leaving the core alone")
+                    LogRepository.i("[VpnService] a newer service instance (${liveInstance}) owns the session -> leaving the core alone")
                     return@launch
                 }
                 ConnectionController.markStoppedForUi()   // drops "connecting" right away

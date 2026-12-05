@@ -2647,7 +2647,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         // shows "connected" only while Bridge.tunActive is set, and the service puts the interface back in
                         // front of a running core that lost it (handleTunLifecycle) — never a ghost "connected".
                         if (!Bridge.tunActive.value && tunRequiredForAppMode()) {
-                            LogRepository.w("[Controller] core RUNNING but no TUN is up (mode=${'$'}currentModeLabel()) -> the service re-raises the interface")
+                            LogRepository.w("[Controller] core RUNNING but no TUN is up (mode=${currentModeLabel()}) -> the service re-raises the interface")
                         }
                         ConnectionStatus.RUNNING
                     } else {

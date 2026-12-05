@@ -227,6 +227,11 @@ fun DashboardScreen(
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         onShowToast(strings.LOCKED_WHILE_CONNECTED)
     }
+    // Smart chain egress: say it once when the controller releases the Psiphon chain for this session.
+    val chainReleasedAtTop = Bridge.chainAutoReleasedRatio.collectAsState().value
+    LaunchedEffect(chainReleasedAtTop > 0f) {
+        if (chainReleasedAtTop > 0f) onShowToast(strings.CHAIN_RELEASED_FOR_SPEED)
+    }
     CompositionLocalProvider(LocalLockedFeedback provides lockedTap) {
     // The ambient background (gradient + aurora) is painted once by MainScreen behind the pager.
     BoxWithConstraints(
@@ -1176,9 +1181,6 @@ fun IosStatusHeroCard(
     // The VPN service's word on the TUN: in TUNNEL mode this is what "connected" is conditioned on.
     val tunActive = Bridge.tunActive.collectAsState().value
     val chainReleased = chainReleasedRatio > 0f && connectionStatus == ConnectionStatus.RUNNING
-    LaunchedEffect(chainReleasedRatio > 0f) {
-        if (chainReleasedRatio > 0f) onShowToast(strings.CHAIN_RELEASED_FOR_SPEED)
-    }
     val statusText = when (connectionStatus) {
         // TUNNEL mode: the core alone is not a VPN — "connected" needs the interface up (Bridge.tunActive).
         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> when {
@@ -2144,8 +2146,10 @@ fun WindowsSwipeSwitch(
                             },
                             onHorizontalDrag = { change, dragAmount ->
                                 change.consume()
-                                // Synchronous: one pointer move = one thumb position, no coroutine per event.
-                                offsetX.trySnapTo((offsetX.value + dragAmount).coerceIn(0f, maxDrag))
+                                // One launch per move is cheap (snapTo cancels the previous one); what used to cost
+                                // was the recomposition of the whole switch per move, which is gone (dragFractionNow).
+                                val next = (offsetX.value + dragAmount).coerceIn(0f, maxDrag)
+                                scope.launch { offsetX.snapTo(next) }
                             }
                         )
                     },

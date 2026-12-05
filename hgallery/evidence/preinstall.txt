@@ -22,26 +22,26 @@ Daemon will be stopped at the end of the build
 > Task :app:checkDebugAarMetadata
 > Task :app:mapDebugSourceSetPaths
 > Task :app:generateDebugResources
-> Task :core:compileKotlin
-> Task :core:compileJava NO-SOURCE
-> Task :core:classes UP-TO-DATE
-> Task :core:jar
 > Task :app:packageDebugResources
-> Task :app:mergeDebugResources
 > Task :app:createDebugCompatibleScreenManifests
 > Task :app:extractDeepLinksDebug
 > Task :app:parseDebugLocalResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
+> Task :app:mergeDebugResources
 > Task :app:javaPreCompileDebug
-> Task :app:processDebugManifestForPackage
 > Task :app:mergeDebugShaders
 > Task :app:compileDebugShaders NO-SOURCE
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :app:mergeDebugAssets
+> Task :app:processDebugManifestForPackage
 > Task :app:compressDebugAssets
 > Task :app:desugarDebugFileDependencies
+> Task :core:compileKotlin
 > Task :app:processDebugResources
+> Task :core:compileJava NO-SOURCE
+> Task :core:classes UP-TO-DATE
+> Task :core:jar
 > Task :app:checkDebugDuplicateClasses
 > Task :app:compileDebugKotlin
 > Task :app:mergeExtDexDebug
@@ -57,8 +57,8 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/hgallery/app/src/m
 > Task :app:mergeLibDexDebug
 > Task :app:mergeDebugNativeLibs
 > Task :app:mergeProjectDexDebug
-> Task :app:validateSigningDebug
 > Task :app:mergeDebugJavaResource
+> Task :app:validateSigningDebug
 > Task :app:writeDebugAppMetadata
 
 > Task :app:stripDebugDebugSymbols
@@ -72,9 +72,9 @@ Unable to strip the following libraries, packaging them as they are: libandroidx
 [EmulatorConsole]: Failed to start Emulator console for 5554
 Installing APK 'app-debug.apk' on 'emulator-5554 - 13' for :app:debug
 Installed on 1 device.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796451437986.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796490863215.json
 
-BUILD SUCCESSFUL in 4m 16s
+BUILD SUCCESSFUL in 4m 37s
 40 actionable tasks: 40 executed
 
 Exception occurred while executing 'grant':

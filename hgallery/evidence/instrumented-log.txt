@@ -1,7 +1,7 @@
 To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.11.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
 Daemon will be stopped at the end of the build 
-> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :core:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :app:generateDebugBuildConfig UP-TO-DATE
@@ -30,8 +30,8 @@ Daemon will be stopped at the end of the build
 > Task :app:bundleDebugClassesToCompileJar
 > Task :app:processDebugAndroidTestManifest
 > Task :app:generateDebugAndroidTestBuildConfig
-> Task :app:checkDebugAndroidTestAarMetadata
 > Task :app:generateDebugAndroidTestResValues FROM-CACHE
+> Task :app:checkDebugAndroidTestAarMetadata
 > Task :app:mapDebugAndroidTestSourceSetPaths
 > Task :app:generateDebugAndroidTestResources
 > Task :app:javaPreCompileDebugAndroidTest FROM-CACHE
@@ -53,10 +53,10 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeDebugJniLibFolders UP-TO-DATE
 > Task :app:mergeDebugNativeLibs UP-TO-DATE
 > Task :app:stripDebugDebugSymbols UP-TO-DATE
+> Task :app:processDebugAndroidTestResources
 > Task :app:validateSigningDebug UP-TO-DATE
 > Task :app:writeDebugAppMetadata UP-TO-DATE
 > Task :app:writeDebugSigningConfigVersions UP-TO-DATE
-> Task :app:processDebugAndroidTestResources
 > Task :app:packageDebug UP-TO-DATE
 > Task :app:createDebugApkListingFileRedirect UP-TO-DATE
 > Task :app:mergeDebugAndroidTestShaders
@@ -68,16 +68,12 @@ Daemon will be stopped at the end of the build
 > Task :app:mergeDebugAndroidTestJniLibFolders
 > Task :app:checkDebugAndroidTestDuplicateClasses
 > Task :app:mergeDebugAndroidTestNativeLibs NO-SOURCE
-
-> Task :app:compileDebugAndroidTestKotlin
-e: The daemon has terminated unexpectedly on startup attempt #1 with error code: 0. The daemon process output:
-    1. Kotlin compile daemon is ready
-
 > Task :app:stripDebugAndroidTestDebugSymbols NO-SOURCE
 > Task :app:mergeLibDexDebugAndroidTest
 > Task :app:validateSigningDebugAndroidTest
 > Task :app:writeDebugAndroidTestSigningConfigVersions
 > Task :app:mergeExtDexDebugAndroidTest
+> Task :app:compileDebugAndroidTestKotlin
 > Task :app:compileDebugAndroidTestJavaWithJavac
 > Task :app:dexBuilderDebugAndroidTest
 > Task :app:mergeDebugAndroidTestGlobalSynthetics FROM-CACHE
@@ -89,13 +85,38 @@ e: The daemon has terminated unexpectedly on startup attempt #1 with error code:
 [EmulatorConsole]: Failed to start Emulator console for 5554
 
 > Task :app:connectedDebugAndroidTest
-Starting 51 tests on emulator-5554 - 13
+Starting 55 tests on emulator-5554 - 13
 
-emulator-5554 - 13 Tests 12/51 completed. (0 skipped) (0 failed)
-emulator-5554 - 13 Tests 28/51 completed. (0 skipped) (0 failed)
-emulator-5554 - 13 Tests 44/51 completed. (0 skipped) (0 failed)
-Finished 51 tests on emulator-5554 - 13
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796451686641.json
+emulator-5554 - 13 Tests 12/55 completed. (0 skipped) (0 failed)
 
-BUILD SUCCESSFUL in 1m 31s
+> Task :app:connectedDebugAndroidTest
+
+dev.hgallery.app.PlayerTransportTest > theOlderControlsSurvivedTheRowChange[emulator-5554 - 13] [31mFAILED [0m
+	java.lang.AssertionError: Assert failed: The component is not displayed!
+	at androidx.compose.ui.test.AssertionsKt.assertIsDisplayed(Assertions.kt:34)
+
+emulator-5554 - 13 Tests 29/55 completed. (0 skipped) (1 failed)
+emulator-5554 - 13 Tests 37/55 completed. (0 skipped) (1 failed)
+emulator-5554 - 13 Tests 53/55 completed. (0 skipped) (1 failed)
+Finished 55 tests on emulator-5554 - 13
+
+> Task :app:connectedDebugAndroidTest
+Tests on emulator-5554 - 13 failed: There was 1 failure(s).
+
+> Task :app:connectedDebugAndroidTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__reactivecircus_android-emulator-runner-1796491130817.json
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:connectedDebugAndroidTest'.
+> There were failing tests. See the report at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/hgallery/app/build/reports/androidTests/connected/debug/index.html
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 1m 37s
 69 actionable tasks: 25 executed, 5 from cache, 39 up-to-date

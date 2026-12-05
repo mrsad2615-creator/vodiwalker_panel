@@ -1,15 +1,14 @@
 connectedDebugAndroidTest: 1 (0 = passed)
 
 per class: reported / failed / passed
-dev.hgallery.app.RepeatModeTest              2 /   2 /   0
-::notice title=e2e-tests::dev.hgallery.app.RepeatModeTest: 2 reported, 2 failed
+dev.hgallery.app.RepeatModeTest              1 /   1 /   0
+::notice title=e2e-tests::dev.hgallery.app.RepeatModeTest: 1 reported, 1 failed
 
 every reported test:
 dev.hgallery.app.RepeatModeTest > theChoiceSurvivesLeavingAndReopeningTheScreen[emulator-5554 - 13] [31mFAILED [0m
-dev.hgallery.app.RepeatModeTest > pickingAModeSelectsItAndOnlyIt[emulator-5554 - 13] [31mFAILED [0m
 
 failure reasons (leading whitespace allowed, because AGP indents them):
-      2 java.lang.AssertionError: Failed to assert the following: (Selected = 'true')
+      1 java.lang.AssertionError: Failed to assert the following: (Selected = 'true')
 
 suite start line: Starting 51 tests
 

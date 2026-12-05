@@ -1,2 +1,2 @@
-  mCurrentFocus=Window{904a32e u0 dev.hgallery.app.debug/dev.hgallery.app.MainActivity}
-  mFocusedApp=ActivityRecord{8eae35a u0 dev.hgallery.app.debug/dev.hgallery.app.MainActivity} t93}
+  mCurrentFocus=Window{465c15b u0 dev.hgallery.app.debug/dev.hgallery.app.MainActivity}
+  mFocusedApp=ActivityRecord{ef5318f u0 dev.hgallery.app.debug/dev.hgallery.app.MainActivity} t93}

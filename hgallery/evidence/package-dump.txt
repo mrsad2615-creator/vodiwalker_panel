@@ -1,53 +1,53 @@
 Activity Resolver Table:
   Non-Data Actions:
       android.intent.action.MAIN:
-        6fb3c33 dev.hgallery.app.debug/dev.hgallery.app.MainActivity filter 7c25bf0
+        d75cdd6 dev.hgallery.app.debug/dev.hgallery.app.MainActivity filter 9640857
           Action: "android.intent.action.MAIN"
           Category: "android.intent.category.LAUNCHER"
 
 Receiver Resolver Table:
   Non-Data Actions:
       androidx.profileinstaller.action.SAVE_PROFILE:
-        1647569 dev.hgallery.app.debug/androidx.profileinstaller.ProfileInstallReceiver filter d89471c
+        46c3f44 dev.hgallery.app.debug/androidx.profileinstaller.ProfileInstallReceiver filter a36d2f3
           Action: "androidx.profileinstaller.action.SAVE_PROFILE"
       androidx.profileinstaller.action.INSTALL_PROFILE:
-        1647569 dev.hgallery.app.debug/androidx.profileinstaller.ProfileInstallReceiver filter bc22bee
+        46c3f44 dev.hgallery.app.debug/androidx.profileinstaller.ProfileInstallReceiver filter ff5d82d
           Action: "androidx.profileinstaller.action.INSTALL_PROFILE"
       androidx.profileinstaller.action.SKIP_FILE:
-        1647569 dev.hgallery.app.debug/androidx.profileinstaller.ProfileInstallReceiver filter 323688f
+        46c3f44 dev.hgallery.app.debug/androidx.profileinstaller.ProfileInstallReceiver filter 358f162
           Action: "androidx.profileinstaller.action.SKIP_FILE"
       androidx.profileinstaller.action.BENCHMARK_OPERATION:
-        1647569 dev.hgallery.app.debug/androidx.profileinstaller.ProfileInstallReceiver filter 2c5ff25
+        46c3f44 dev.hgallery.app.debug/androidx.profileinstaller.ProfileInstallReceiver filter 8900bb0
           Action: "androidx.profileinstaller.action.BENCHMARK_OPERATION"
 
 Domain verification status:
 
 Permissions:
-  Permission [dev.hgallery.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION] (aa320e0):
+  Permission [dev.hgallery.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION] (81f8486):
     sourcePackage=dev.hgallery.app.debug
     uid=10176 gids=[] type=0 prot=signature
-    perm=PermissionInfo{8b96f99 dev.hgallery.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION}
+    perm=PermissionInfo{5707147 dev.hgallery.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION}
 
 Registered ContentProviders:
   dev.hgallery.app.debug/androidx.startup.InitializationProvider:
-    Provider{4b525e dev.hgallery.app.debug/androidx.startup.InitializationProvider}
+    Provider{74e0d74 dev.hgallery.app.debug/androidx.startup.InitializationProvider}
 
 ContentProvider Authorities:
   [dev.hgallery.app.debug.androidx-startup]:
-    Provider{4b525e dev.hgallery.app.debug/androidx.startup.InitializationProvider}
-      applicationInfo=ApplicationInfo{5dee63f dev.hgallery.app.debug}
+    Provider{74e0d74 dev.hgallery.app.debug/androidx.startup.InitializationProvider}
+      applicationInfo=ApplicationInfo{d429d dev.hgallery.app.debug}
 
 Key Set Manager:
   [dev.hgallery.app.debug]
       Signing KeySets: 54
 
 Packages:
-  Package [dev.hgallery.app.debug] (dc96b0c):
+  Package [dev.hgallery.app.debug] (65fcc1f):
     userId=10176
-    pkg=Package{4a86c55 dev.hgallery.app.debug}
-    codePath=/data/app/~~GHhEtAnU0etgq00d-KjEdA==/dev.hgallery.app.debug-xizk5se0pqo7gCr5w3_xsQ==
-    resourcePath=/data/app/~~GHhEtAnU0etgq00d-KjEdA==/dev.hgallery.app.debug-xizk5se0pqo7gCr5w3_xsQ==
-    legacyNativeLibraryDir=/data/app/~~GHhEtAnU0etgq00d-KjEdA==/dev.hgallery.app.debug-xizk5se0pqo7gCr5w3_xsQ==/lib
+    pkg=Package{5f58b6c dev.hgallery.app.debug}
+    codePath=/data/app/~~vg0AyDxo2ALmujixCRGgHA==/dev.hgallery.app.debug-9Q_8qQ99DVGDzG8c-jzbwQ==
+    resourcePath=/data/app/~~vg0AyDxo2ALmujixCRGgHA==/dev.hgallery.app.debug-9Q_8qQ99DVGDzG8c-jzbwQ==
+    legacyNativeLibraryDir=/data/app/~~vg0AyDxo2ALmujixCRGgHA==/dev.hgallery.app.debug-9Q_8qQ99DVGDzG8c-jzbwQ==/lib
     extractNativeLibs=false
     primaryCpuAbi=x86_64
     secondaryCpuAbi=null
@@ -63,10 +63,10 @@ Packages:
     forceQueryable=false
     dataDir=/data/user/0/dev.hgallery.app.debug
     supportsScreens=[small, medium, large, xlarge, resizeable, anyDensity]
-    timeStamp=2026-12-05 01:18:58
-    lastUpdateTime=2026-12-05 01:18:58
+    timeStamp=2026-12-05 01:38:28
+    lastUpdateTime=2026-12-05 01:38:28
     packageSource=0
-    signatures=PackageSignatures{7282bf8 version:2, signatures:[15414ebc], past signatures:[]}
+    signatures=PackageSignatures{b8f7535 version:2, signatures:[e37e1f47], past signatures:[]}
     installPermissionsFixed=false
     pkgFlags=[ DEBUGGABLE HAS_CODE ALLOW_CLEAR_USER_DATA ]
     declared permissions:
@@ -84,14 +84,14 @@ Packages:
       android.permission.USE_FINGERPRINT: granted=true
       dev.hgallery.app.debug.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION: granted=true
       android.permission.USE_BIOMETRIC: granted=true
-    User 0: ceDataInode=131575 installed=true hidden=false suspended=false distractionFlags=0 stopped=true notLaunched=true enabled=0 instant=false virtual=false
+    User 0: ceDataInode=131753 installed=true hidden=false suspended=false distractionFlags=0 stopped=true notLaunched=true enabled=0 instant=false virtual=false
       installReason=0
-      firstInstallTime=2026-12-05 01:18:58
+      firstInstallTime=2026-12-05 01:38:28
       uninstallReason=0
       overlay paths:
         /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
-        /data/resource-cache/com.android.systemui-neutral-fONf.frro
-        /data/resource-cache/com.android.systemui-accent-I9Ep.frro
+        /data/resource-cache/com.android.systemui-neutral-VJog.frro
+        /data/resource-cache/com.android.systemui-accent-A6OU.frro
       legacy overlay paths:
         /product/overlay/NavigationBarModeGestural/NavigationBarModeGesturalOverlay.apk
       runtime permissions:
@@ -111,7 +111,7 @@ Queries:
 
 Dexopt state:
   [dev.hgallery.app.debug]
-    path: /data/app/~~GHhEtAnU0etgq00d-KjEdA==/dev.hgallery.app.debug-xizk5se0pqo7gCr5w3_xsQ==/base.apk
+    path: /data/app/~~vg0AyDxo2ALmujixCRGgHA==/dev.hgallery.app.debug-9Q_8qQ99DVGDzG8c-jzbwQ==/base.apk
       x86_64: [status=run-from-apk] [reason=unknown]
   BgDexopt state:
     enabled:true
@@ -123,7 +123,7 @@ Dexopt state:
     mLastExecutionDurationIncludingSleepMs:0
     mLastExecutionStartUptimeMs:0
     mLastExecutionDurationMs:0
-    now:266627
+    now:328356
     mLastCancelledPackages:
     mFailedPackageNamesPrimary:
     mFailedPackageNamesSecondary:

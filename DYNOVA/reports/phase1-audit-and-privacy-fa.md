@@ -40,11 +40,14 @@
 7. **گیرندهٔ بوت (`BootCompletedReceiver`):** `exported="true"` اما فقط دو action سیستمی محافظت‌شده (`BOOT_COMPLETED` و `MY_PACKAGE_REPLACED`) را می‌پذیرد، با `goAsync()` و سقف `2_500ms` منتظر DataStore می‌ماند و `islandEnabled=false` را محترم می‌شمارد (بدون ریسک ANR یا جعل توسط اپ‌های شخص ثالث).
 8. **`MainActivity`:** فقط فیلتر `MAIN`/`LAUNCHER` دارد و هیچ extra یا دیپ‌لینک خارجی خوانایی ندارد.
 
-### یافتهٔ حریم خصوصی نیازمند تصمیم محصول — پشتیبان‌گیری تاریخچهٔ اعلان/OTP
-- `allowBackup="true"` طبق دستور کاربر **حفظ شده است** و هیچ قانون مستثنای `fullBackupContent` / `dataExtractionRules` وجود ندارد.
-- `NotificationHistoryStore` (`data/.../DataRepositories.kt`) تا **۸۰ اعلان واقعی** (شامل عنوان، متن و کد OTP استخراج‌شده) را به‌صورت JSON متن‌ساده در `filesDir/notification_history_v2.json` با `AtomicFile` ذخیره می‌کند (دارای حذف تکی `deleteById` و پاک‌سازی کامل `clearAll`).
-- **اثر:** این فایل داخل `filesDir` واجد شرایط **Auto Backup ابری و انتقال دستگاه‌به‌دستگاه (D2D)** است. در مقابل، تایمر فعال درست در `noBackupFilesDir/active_timer_v1.json` ذخیره می‌شود. تنظیمات DataStore نیز در `filesDir/datastore` قابل پشتیبان‌گیری هستند (برای حفظ تنظیمات کاربر مطلوب است).
-- **پیشنهاد بدون تغییر یک‌طرفهٔ رفتار:** افزودن `res/xml/backup_rules.xml` (API ≤ 30) و `res/xml/data_extraction_rules.xml` (API ≥ 31) که **فقط** `notification_history_v2.json` را از backup/D2D مستثنا کند و در عین حال `allowBackup="true"` و پشتیبان‌گیری تنظیمات باقی بماند؛ یا انتقال فایل تاریخچه به `noBackupFilesDir`. این تغییر به تأیید کاربر موکول شده است.
+### یافتهٔ حریم خصوصی — پشتیبان‌گیری تاریخچهٔ اعلان/OTP (✅ تصمیم کاربر اعمال شد)
+- `allowBackup="true"` طبق دستور کاربر **حفظ شده است** تا تنظیمات DataStore (`files/datastore/*.preferences_pb`) همچنان پشتیبان‌گیری شوند.
+- **ریسک شناسایی‌شده:** `NotificationHistoryStore` (`data/.../DataRepositories.kt`) تا **۸۰ اعلان واقعی** (شامل عنوان، متن و کد OTP استخراج‌شده) را به‌صورت JSON متن‌ساده در `filesDir/notification_history_v2.json` با `AtomicFile` ذخیره می‌کند (دارای حذف تکی `deleteById` و پاک‌سازی کامل `clearAll`). بدون قانون مستثنا، این فایل در Auto Backup ابری و انتقال دستگاه‌به‌دستگاه (D2D) کپی می‌شد. تایمر فعال از قبل در `noBackupFilesDir/active_timer_v1.json` است.
+- **تصمیم کاربر (گزینهٔ `exclude_via_rules`):** با تأیید صریح کاربر، بدون تغییر منطق ذخیره‌سازی:
+  - در مانیفست `android:fullBackupContent="@xml/backup_rules"` و `android:dataExtractionRules="@xml/data_extraction_rules"` اضافه شد.
+  - `res/xml/backup_rules.xml` (API 29–30) و `res/xml/data_extraction_rules.xml` (API 31+) فایل‌های `notification_history_v2.json`، `notification_history_v2.json.new` و `notification_history_v2.json.bak` (فایل‌های موقت `AtomicFile` هنگام نوشتن هم‌زمان با بکاپ) را مستثنا می‌کنند — در API 31+ به‌طور صریح در **هر دو** بخش `<cloud-backup>` و `<device-transfer>`.
+  - تست خالص JVM `BackupPrivacyRulesTests.kt` مانیفست و هر دو XML را با DOM پارس می‌کند و تضمین می‌کند `allowBackup="true"` بماند، هر سه فایل تاریخچه در هر سه بخش مستثنا باشند و پوشهٔ `datastore` مستثنا نشده باشد.
+  - **نکتهٔ صادقانهٔ پلتفرم:** بکاپ ابری گوگل در صورت فعال بودن قفل صفحه رمزگذاری سمت‌کلاینت دارد؛ همچنین در برخی رام‌های OEM اندروید ۱۲+ (از جمله MIUI)، `allowBackup=false` به‌تنهایی انتقال D2D را متوقف نمی‌کند، اما قواعد `<device-transfer><exclude>` در `data_extraction_rules.xml` توسط BackupManager سیستم اعمال می‌شود. فایل قبلاً بکاپ‌گرفته‌شده در حساب گوگل/گوشی قبلی (پیش از این نسخه) با نصب این نسخه حذف نمی‌شود.
 
 ### قوانین R8 / ProGuard (`app/proguard-rules.pro`)
 - keep سرویس‌ها، `MainActivity`، `Application`، `BootCompletedReceiver`، مدل‌های دامنه و اعضای enum موجود است.
@@ -93,8 +96,11 @@
 
 - قراردادهای حساس حفظ شدند: `dynova_morph_shell`، `activity_panel_<CAT>`، `titanium_music_panel`، `drawOuterShadow = false` در `DynovaIslandCapsule.kt`.
 - تست معماری `IslandShellArchitectureTests.kt` سقف ۴۷۰ خط کد، ۲۰ لامبدا و ۱۸ `remember(` را برای بدنهٔ اصلی تضمین می‌کند تا رگرسیون اتفاق نیفتد.
-- `CompactCapsuleContent` نیز از **550 خط / 31 `->`** به یک توزیع‌کنندهٔ **93 خطی / 7 `->`** + ۷ تابع مستقل (`CompactIdlePill`، `CompactMusicPill`، `CompactCallPill`، `CompactTimerPill`، `CompactBatteryPill`، `CompactConnectivityPill`، `CompactNotificationPill`؛ هرکدام ۵۰ تا ۱۶۸ خط) تفکیک شد و سقف آن نیز در `IslandShellArchitectureTests` قفل شده است.
-- **باقی‌ماندهٔ تفکیک در مراحل بعد:** `ExpandedMusicContent` (487 خط)، `ExpandedNotificationContent` (330 خط)، و در `presentation`: `MusicSettingsScreen` (733 خط)، `NotificationsSettingsScreen` (593 خط)، `CustomizationScreen` (477 خط).
+- `CompactCapsuleContent` از **550 خط / 31 `->`** به توزیع‌کنندهٔ **89 خطی (72 خط کد) / 7 `->`** + ۷ تابع مستقل (`CompactIdlePill`، `CompactMusicPill`، `CompactCallPill`، `CompactTimerPill`، `CompactBatteryPill`، `CompactConnectivityPill`، `CompactNotificationPill`؛ ۴۳ تا ۱۵۳ خط کد) تفکیک شد.
+- `ExpandedMusicContent` (مرحلهٔ ۳) از **۴۸۷ خط** به توزیع‌کنندهٔ **۹۳ خطی (۷۰ خط کد) / ۰ `->`** + ۴ تابع مستقل (`ExpandedMusicHeaderRow` 172 خط کد، `ExpandedMusicTransportConsole` 136، `ExpandedMusicVolumeDrawer` 84، `MusicSessionSwitcher` 13) تفکیک شد؛ `MusicScrubTimeline` از قبل برگ مجزا بود.
+- `ExpandedNotificationContent` (مرحلهٔ ۳) از **۳۲۸ خط** به توزیع‌کنندهٔ **۸۱ خطی (۶۲ خط کد) / ۰ `->`** + ۳ تابع مستقل (`ExpandedNotificationHeader` 101 خط کد، `ExpandedNotificationReplyComposer` 68، `ExpandedNotificationActions` 99) تفکیک شد.
+- **اثبات عدم تغییر رفتار:** در هر دو تفکیک مرحلهٔ ۳، تمام بلوک‌های جابه‌جاشده پس از حذف تورفتگی **بایت‌به‌بایت** با متن اصلی برابرند؛ تنها دو تغییر عبارت‌اند از state hoisting برای `volumeDrawerOpen = !volumeDrawerOpen` (`onToggleVolumeDrawer`) و `draftText` (`onDraftChange`) که با اعمال تبدیل معکوس نیز دقیقاً برابر متن اصلی تأیید شدند. هیچ گره `Layout`، کلید `remember`/`LaunchedEffect` یا testTag جدیدی اضافه/حذف نشده است. سقف هر سه توزیع‌کننده در `IslandShellArchitectureTests` قفل شده است (≤۱۲۰ خط برای Compact و ≤۱۱۰ خط برای Music/Notification).
+- **خارج از دامنهٔ تصمیم کاربر (داخل فرآیند اپ، نه سرویس اورلی):** `MusicSettingsScreen` (733 خط)، `NotificationsSettingsScreen` (593 خط)، `CustomizationScreen` (477 خط) و `ExpandedQuickActionsContent` (222 خط) دست‌نخورده ماندند. همچنین فایل‌های بزرگ غیر UI مثل `IslandCoordinator.kt` (~1659 خط) و `DynovaMediaEngine.kt` (~1204 خط) تغییر نکرده‌اند.
 
 ---
 
@@ -109,6 +115,10 @@ _(در ادامه با نتایج دقیق گزارش API هر اجرا تکمی
 | `47437311063` | `ee80ec0` | تفکیک کپسول + هیپ ۴GB واقعی دیمون (`-Dorg.gradle.jvmargs`) | ✅ **موفق (5m00s)** — APK: `26,583,441` B، SHA-256 `f55feb107beb767ae01f0bf5ea144be4b0ab044e2e3e3106ff44834155c57c8a` | ❌ فقط ۲ خطای کامپایل در `IslandSampleDisclosureTests.kt:70,100` (`Unresolved reference 'assert'` → ایمپورت `androidx.compose.ui.test.assert` در کامیت بعد اضافه شد) | ✅ **موفق — ۰ خطا، ۴۱ هشدار** (`GradleDependency` 33، `AndroidGradlePluginVersion` 6، `ObsoleteSdkInt` 1، `OldTargetApi` 1) |
 | `47438974450` | `32b5d2b` | تفکیک ۷ شاخهٔ Compact + LUNA ضدپراکندگی سبز + گزارش فاز ۱ | ❌ خطای کامپایل در ۴ فراخوانی `badgeSize` (پارامتر اضافی در اسکریپت استخراج) | ❌ متوقف در کامپایل `:overlay` | ❌ متوقف در کامپایل `:overlay` |
 | `47439987722` | `6a13bcf` | اصلاح امضای ۴ تابع Compact (`compactHeight` تنها منبع `badgeSize`) | ✅ **موفق** — APK: `26,620,285` B، SHA-256 `803e0a9e8473f880a868db5375bacee06b0a600e91bf4fd30d079cecc079d423` | ❌ **۱۸۱/۱۸۵ قبول** — هر ۴ شکست در تست‌های صفحهٔ خانهٔ ۶.۴.۵ (`DynovaTitaniumUiTests` ×۲، `DynovaV604PermissionUiTests`، `DynovaV620ThemeUiTests`): کارت ۳۰۰dp لونا در WIP بالاتر از کنترل‌های جزیره قرار گرفته بود و `شروع حالت فیلم`/`فعال‌کردن شیشهٔ مشکی` را بیرون از Viewport اولیه برده بود؛ تمام تست‌های کپسول، LUNA و API 31 قبول شدند | ✅ **موفق — ۰ خطا، ۴۱ هشدار** |
+
+| `47441746197` | `c90f584` | **مرحلهٔ ۲ سبز — بازیابی ترتیب خانهٔ ۶.۴.۵** | ✅ **موفق** — APK: `26,620,285` B، SHA-256 `af45ab3e97e3b48690d46d09a1f3faeae75d21d6294c91f1daf95870795c1021` | ✅ **PASS — 185/185 در 46 سوئیت (0 شکست / 0 خطا / 0 ردشده)** | ✅ **موفق — ۰ خطا، ۴۱ هشدار** |
+
+بستهٔ مرحلهٔ ۲ (`c90f584`): `DYNOVA-stage2-phase1-c90f584.zip` — `22,027,806` بایت (۱۹۸ فایل، CRC سالم، بدون `build/` و اسرار)، SHA-256 `0ff2740bc985dc06673cb2bfcab1cd70ff5281fa9e8384fa53027e3dec0c20bd`؛ در Google Drive (`154IdK_MMLa-W_ilAO3lT7sCkOzR4Iwp0`) و Dropbox (`/DYNOVA-stage2-phase1-c90f584.zip`، rev `01661d6db3a3a920000000304e90c93`) با تطبیق هش ذخیره شد.
 
 ### محدودیت شبکهٔ سندباکس
 دانلود مستقیم artifact و لاگ ZIP گیت‌هاب (میزبانی‌شده روی Azure / `results-receiver.actions.githubusercontent.com`) در سندباکس مسدود است؛ اما خود artifactها در GitHub Actions آپلود می‌شوند و از رابط وب گیت‌هاب قابل دانلود هستند. برای راستی‌آزمایی کامل از درون سندباکس، workflow خلاصهٔ JUnit XML، Lint XML، SHA-256 و حجم APK و دم لاگ خطاهای کنسول را در Step Summary و یک کامیت‌کامنت یکتا (`<!-- dynova-ci-report -->`) از طریق `api.github.com` منتشر می‌کند.

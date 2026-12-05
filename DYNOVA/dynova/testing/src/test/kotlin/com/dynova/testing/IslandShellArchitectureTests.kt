@@ -95,15 +95,25 @@ class IslandShellArchitectureTests {
         }
         val capsule = File(dir, "DynovaIslandCapsule.kt").readText()
         assertTrue(capsule.contains("drawOuterShadow = false"))
-        for (helper in listOf("ExpandedPanelSlot(", "ExpandedActivityBody(", "SampleScenarioBadge(")) {
+        for (helper in listOf(
+            "ExpandedPanelSlot(", "ExpandedActivityBody(", "SampleScenarioBadge(",
+            "ExpandedMusicHeaderRow(", "ExpandedMusicTransportConsole(", "ExpandedMusicVolumeDrawer(",
+            "ExpandedNotificationHeader(", "ExpandedNotificationReplyComposer(", "ExpandedNotificationActions("
+        )) {
             assertTrue("Missing extracted $helper", capsule.contains(helper))
         }
 
-        val (_, compactBody) = extractFunctionBody(capsule, "private fun CompactCapsuleContent(")
-        val compactCode = compactBody.lines().joinToString("\n") { it.substringBefore("//") }
-        val compactLines = compactCode.lines().count { it.isNotBlank() }
-        val compactLambdas = Regex("->").findAll(compactCode).count()
-        assertTrue("CompactCapsuleContent must stay a thin dispatcher ($compactLines lines)", compactLines <= 120)
-        assertTrue("CompactCapsuleContent lambda budget exceeded ($compactLambdas)", compactLambdas <= 12)
+        for ((signature, maxLines, maxLambdas) in listOf(
+            Triple("private fun CompactCapsuleContent(", 120, 12),
+            Triple("private fun ExpandedMusicContent(", 110, 12),
+            Triple("private fun ExpandedNotificationContent(", 110, 12)
+        )) {
+            val (_, body) = extractFunctionBody(capsule, signature)
+            val code = body.lines().joinToString("\n") { it.substringBefore("//") }
+            val lines = code.lines().count { it.isNotBlank() }
+            val lambdas = Regex("->").findAll(code).count()
+            assertTrue("$signature must stay a thin dispatcher ($lines lines)", lines <= maxLines)
+            assertTrue("$signature lambda budget exceeded ($lambdas)", lambdas <= maxLambdas)
+        }
     }
 }

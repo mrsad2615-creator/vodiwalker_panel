@@ -1926,7 +1926,6 @@ private fun ExpandedMusicContent(
     screenInteractive: Boolean,
     isFa: Boolean
 ) {
-    val colors = DynovaTheme.colors
     val isReducedMotion = DynovaTheme.motion.batterySaverActive || settings.batterySaverMode
     val artBitmap = remember(music.artworkCacheKey, music.trackSignature, artworkVersion) {
         artworkCache.getArtwork(music.artworkCacheKey)
@@ -1957,182 +1956,19 @@ private fun ExpandedMusicContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // Row 1: Studio Artwork / Spinning Vinyl + Track/Artist/Route Metadata + Visualizer & Collapse
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            if (settings.showAlbumArtwork) {
-                if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO ||
-                    settings.rotateArtworkSubtly
-                ) {
-                    DynovaSpinningVinylDisc(
-                        size = 58.dp,
-                        isPlaying = music.isPlaying && screenInteractive,
-                        palette = palette,
-                        animateContinuously = !isReducedMotion,
-                        modifier = Modifier.dynovaPressable(onClick = { coordinator.openPrimarySourceApp() })
-                    ) { labelSize ->
-                        if (artBitmap != null && !artBitmap.isRecycled) {
-                            Image(
-                                bitmap = artBitmap.asImageBitmap(),
-                                contentDescription = null,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier
-                                    .size(labelSize)
-                                    .clip(CircleShape)
-                            )
-                        } else {
-                            DynovaIcon(
-                                imageVector = DynovaIcons.MusicNote,
-                                contentDescription = null,
-                                tint = palette.primary,
-                                size = 14.dp
-                            )
-                        }
-                    }
-                } else {
-                    MusicArtworkView(
-                        artworkKey = music.artworkCacheKey,
-                        trackSignature = "${music.trackSignature}_$artworkVersion",
-                        artworkCache = artworkCache,
-                        size = 58.dp,
-                        cornerRadius = 15.dp,
-                        rotate = false,
-                        showSoftHalo = false,
-                        accentBorderColor = palette.primary,
-                        modifier = Modifier
-                            .graphicsLayer {
-                                val s = artScaleState.value
-                                scaleX = s
-                                scaleY = s
-                            }
-                            .dynovaPressable(onClick = { coordinator.openPrimarySourceApp() })
-                    )
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .dynovaPressable(onClick = { coordinator.openPrimarySourceApp() }),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                DynovaText(
-                    text = music.title ?: (if (isFa) "در حال پخش" else "Now Playing"),
-                    style = DynovaTheme.typography.title,
-                    color = colors.textHeadline,
-                    maxLines = 1
-                )
-                DynovaText(
-                    text = buildString {
-                        append(usableMediaArtist(music.artist) ?: music.appName)
-                        if (settings.showAlbumName &&
-                            !music.album.isNullOrBlank() &&
-                            !music.album.equals(music.artist, ignoreCase = true)
-                        ) {
-                            append(" · ")
-                            append(music.album)
-                        }
-                    },
-                    style = DynovaTheme.typography.label,
-                    color = colors.textSecondary,
-                    maxLines = 1
-                )
-                if (settings.showPlayerBadge || !music.audioRouteName.isNullOrBlank() || !music.isPlaying) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(5.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (music.isPlaying) palette.primary
-                                    else colors.textSecondary.copy(alpha = 0.55f)
-                                )
-                        )
-                        val metaBadge = buildString {
-                            if (settings.showPlayerBadge) append(music.appName)
-                            val route = music.audioRouteName?.takeIf { it.isNotBlank() }
-                            if (route != null) {
-                                if (isNotEmpty()) append(" · ")
-                                append(route)
-                            } else if (!music.isPlaying) {
-                                if (isNotEmpty()) append(" · ")
-                                append(if (isFa) "متوقف" else "Paused")
-                            }
-                        }
-                        DynovaText(
-                            text = metaBadge,
-                            style = DynovaTheme.typography.caption,
-                            color = if (music.isHeadphonesConnected) {
-                                palette.secondary.copy(alpha = 0.92f)
-                            } else {
-                                colors.textSecondary.copy(alpha = 0.76f)
-                            },
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
-            // Trailing cluster: Live Equalizer (while playing) + Paused Dismiss / Smooth Collapse button
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                if (settings.waveformEnabled && music.isPlaying) {
-                    DynovaMusicVisualizer(
-                        isPlaying = screenInteractive,
-                        style = if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO) {
-                            MusicVisualizerStyle.HARMONIC_BARS
-                        } else {
-                            settings.musicVisualizerStyle
-                        },
-                        palette = palette,
-                        modifier = Modifier.size(width = 30.dp, height = 22.dp),
-                        trackSeed = music.trackSignature.hashCode(),
-                        compact = false,
-                        animateContinuously = !isReducedMotion
-                    )
-                } else if (!music.isPlaying) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(colors.textHeadline.copy(alpha = 0.09f))
-                            .dynovaPressable(onClick = { coordinator.onDismissPausedMusic() }),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        DynovaIcon(
-                            imageVector = DynovaIcons.Close,
-                            contentDescription = if (isFa) "بستن پخش‌کننده" else "Dismiss player",
-                            tint = colors.textSecondary,
-                            size = 13.dp
-                        )
-                    }
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(colors.textHeadline.copy(alpha = 0.09f))
-                        .dynovaPressable(onClick = { coordinator.collapseToCompact() }),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DynovaIcon(
-                        imageVector = DynovaIcons.ChevronUp,
-                        contentDescription = if (isFa) "جمع کردن" else "Collapse",
-                        tint = colors.textSecondary,
-                        size = 14.dp
-                    )
-                }
-            }
-        }
+        ExpandedMusicHeaderRow(
+            music = music,
+            settings = settings,
+            coordinator = coordinator,
+            artworkCache = artworkCache,
+            artworkVersion = artworkVersion,
+            artBitmap = artBitmap,
+            artScaleState = artScaleState,
+            palette = palette,
+            isReducedMotion = isReducedMotion,
+            screenInteractive = screenInteractive,
+            isFa = isFa
+        )
 
         // Row 2: Isolated Leaf Timeline (ticks smoothly without EVER recomposing cover/title/transport!)
         MusicScrubTimeline(
@@ -2145,249 +1981,471 @@ private fun ExpandedMusicContent(
         )
 
 
-        // Row 3: Universal Forced-LTR 5-Slot Pro Transport Console
-        // [Like/Shuffle/Repeat/-10s]  [Prev]  [Hero Play/Pause]  [Next]  [Volume & Output]
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        ExpandedMusicTransportConsole(
+            music = music,
+            coordinator = coordinator,
+            palette = palette,
+            liveVolumePercent = liveVolumePercent,
+            volumeDrawerOpen = volumeDrawerOpen,
+            onToggleVolumeDrawer = {
+                coordinator.hapticEngine.tick()
+                coordinator.notifyUserInteraction()
+                volumeDrawerOpen = !volumeDrawerOpen
+            },
+            isFa = isFa
+        )
+
+        ExpandedMusicVolumeDrawer(
+            music = music,
+            coordinator = coordinator,
+            palette = palette,
+            liveVolumePercent = liveVolumePercent,
+            volumeDrawerOpen = volumeDrawerOpen,
+            isFa = isFa
+        )
+
+        MusicSessionSwitcher(music = music, coordinator = coordinator)
+    }
+}
+
+@Composable
+private fun ExpandedMusicHeaderRow(
+    music: IslandActivity.Music,
+    settings: DynovaSettings,
+    coordinator: IslandCoordinator,
+    artworkCache: ArtworkMemoryCache,
+    artworkVersion: Long,
+    artBitmap: Bitmap?,
+    artScaleState: State<Float>,
+    palette: ConcertPalette,
+    isReducedMotion: Boolean,
+    screenInteractive: Boolean,
+    isFa: Boolean,
+) {
+    val colors = DynovaTheme.colors
+    // Row 1: Studio Artwork / Spinning Vinyl + Track/Artist/Route Metadata + Visualizer & Collapse
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        if (settings.showAlbumArtwork) {
+            if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO ||
+                settings.rotateArtworkSubtly
             ) {
-                val primaryCustom = remember(music.customActions) {
-                    music.customActions.firstOrNull { it.kind == MediaCustomActionKind.LIKE }
-                        ?: music.customActions.firstOrNull { it.kind == MediaCustomActionKind.SHUFFLE }
-                        ?: music.customActions.firstOrNull { it.kind == MediaCustomActionKind.REPEAT }
-                        ?: music.customActions.firstOrNull()
-                }
-                if (primaryCustom != null) {
-                    val (actionIcon, activeTint) = when (primaryCustom.kind) {
-                        MediaCustomActionKind.LIKE -> DynovaIcons.Heart to SignalRose
-                        MediaCustomActionKind.SHUFFLE -> DynovaIcons.Shuffle to palette.primary
-                        MediaCustomActionKind.REPEAT -> DynovaIcons.Repeat to palette.secondary
-                        MediaCustomActionKind.SKIP_BACK -> DynovaIcons.Rewind to colors.textHeadline
-                        MediaCustomActionKind.SKIP_FORWARD -> DynovaIcons.FastForward to colors.textHeadline
-                        MediaCustomActionKind.GENERIC -> DynovaIcons.Sparkle to palette.primary
-                    }
-                    val isOn = primaryCustom.isActive
-                    Box(
-                        modifier = Modifier
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (isOn) activeTint.copy(alpha = 0.22f)
-                                else colors.textHeadline.copy(alpha = 0.09f)
-                            )
-                            .then(
-                                if (isOn) {
-                                    Modifier.border(0.75.dp, activeTint.copy(alpha = 0.38f), CircleShape)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .dynovaPressable(
-                                onClick = { coordinator.onMusicCustomAction(primaryCustom.actionId) }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
+                DynovaSpinningVinylDisc(
+                    size = 58.dp,
+                    isPlaying = music.isPlaying && screenInteractive,
+                    palette = palette,
+                    animateContinuously = !isReducedMotion,
+                    modifier = Modifier.dynovaPressable(onClick = { coordinator.openPrimarySourceApp() })
+                ) { labelSize ->
+                    if (artBitmap != null && !artBitmap.isRecycled) {
+                        Image(
+                            bitmap = artBitmap.asImageBitmap(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(labelSize)
+                                .clip(CircleShape)
+                        )
+                    } else {
                         DynovaIcon(
-                            imageVector = actionIcon,
-                            contentDescription = primaryCustom.label,
-                            tint = if (isOn) {
-                                activeTint
-                            } else if (primaryCustom.kind == MediaCustomActionKind.LIKE) {
-                                SignalRose.copy(alpha = 0.88f)
-                            } else {
-                                colors.textHeadline.copy(alpha = 0.90f)
-                            },
-                            size = 17.dp
+                            imageVector = DynovaIcons.MusicNote,
+                            contentDescription = null,
+                            tint = palette.primary,
+                            size = 14.dp
                         )
                     }
-                } else {
-                    IslandCircleControl(
-                        icon = DynovaIcons.Rewind,
-                        size = 38.dp,
-                        iconSize = 17.dp,
-                        enabled = music.capabilities.canSeek && music.isDurationKnown,
-                        prominent = false,
-                        onClick = { coordinator.onMusicSeekBy(-10_000L) }
+                }
+            } else {
+                MusicArtworkView(
+                    artworkKey = music.artworkCacheKey,
+                    trackSignature = "${music.trackSignature}_$artworkVersion",
+                    artworkCache = artworkCache,
+                    size = 58.dp,
+                    cornerRadius = 15.dp,
+                    rotate = false,
+                    showSoftHalo = false,
+                    accentBorderColor = palette.primary,
+                    modifier = Modifier
+                        .graphicsLayer {
+                            val s = artScaleState.value
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .dynovaPressable(onClick = { coordinator.openPrimarySourceApp() })
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .dynovaPressable(onClick = { coordinator.openPrimarySourceApp() }),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            DynovaText(
+                text = music.title ?: (if (isFa) "در حال پخش" else "Now Playing"),
+                style = DynovaTheme.typography.title,
+                color = colors.textHeadline,
+                maxLines = 1
+            )
+            DynovaText(
+                text = buildString {
+                    append(usableMediaArtist(music.artist) ?: music.appName)
+                    if (settings.showAlbumName &&
+                        !music.album.isNullOrBlank() &&
+                        !music.album.equals(music.artist, ignoreCase = true)
+                    ) {
+                        append(" · ")
+                        append(music.album)
+                    }
+                },
+                style = DynovaTheme.typography.label,
+                color = colors.textSecondary,
+                maxLines = 1
+            )
+            if (settings.showPlayerBadge || !music.audioRouteName.isNullOrBlank() || !music.isPlaying) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (music.isPlaying) palette.primary
+                                else colors.textSecondary.copy(alpha = 0.55f)
+                            )
+                    )
+                    val metaBadge = buildString {
+                        if (settings.showPlayerBadge) append(music.appName)
+                        val route = music.audioRouteName?.takeIf { it.isNotBlank() }
+                        if (route != null) {
+                            if (isNotEmpty()) append(" · ")
+                            append(route)
+                        } else if (!music.isPlaying) {
+                            if (isNotEmpty()) append(" · ")
+                            append(if (isFa) "متوقف" else "Paused")
+                        }
+                    }
+                    DynovaText(
+                        text = metaBadge,
+                        style = DynovaTheme.typography.caption,
+                        color = if (music.isHeadphonesConnected) {
+                            palette.secondary.copy(alpha = 0.92f)
+                        } else {
+                            colors.textSecondary.copy(alpha = 0.76f)
+                        },
+                        maxLines = 1
                     )
                 }
+            }
+        }
 
-                IslandCircleControl(
-                    icon = DynovaIcons.SkipPrevious,
-                    size = 42.dp,
-                    iconSize = 21.dp,
-                    enabled = music.capabilities.canSkipPrevious,
-                    prominent = false,
-                    onClick = { coordinator.onMusicPrevious() },
-                    description = if (isFa) "آهنگ قبلی" else "Previous track",
-                    onLongClick = if (music.capabilities.canSeek && music.isDurationKnown) ({ coordinator.onMusicSeekBy(-10_000L) }) else null,
-                    longClickLabel = if (isFa) "۱۰ ثانیه عقب" else "Back 10 seconds"
+        // Trailing cluster: Live Equalizer (while playing) + Paused Dismiss / Smooth Collapse button
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            if (settings.waveformEnabled && music.isPlaying) {
+                DynovaMusicVisualizer(
+                    isPlaying = screenInteractive,
+                    style = if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO) {
+                        MusicVisualizerStyle.HARMONIC_BARS
+                    } else {
+                        settings.musicVisualizerStyle
+                    },
+                    palette = palette,
+                    modifier = Modifier.size(width = 30.dp, height = 22.dp),
+                    trackSeed = music.trackSignature.hashCode(),
+                    compact = false,
+                    animateContinuously = !isReducedMotion
                 )
-
-                IslandCircleControl(
-                    icon = if (music.isPlaying) DynovaIcons.Pause else DynovaIcons.Play,
-                    size = 52.dp,
-                    iconSize = 24.dp,
-                    enabled = music.capabilities.hasPlayOrPause,
-                    prominent = true,
-                    onClick = { coordinator.onMusicTogglePlayPause() }
-                )
-
-                IslandCircleControl(
-                    icon = DynovaIcons.SkipNext,
-                    size = 42.dp,
-                    iconSize = 21.dp,
-                    enabled = music.capabilities.canSkipNext,
-                    prominent = false,
-                    onClick = { coordinator.onMusicNext() },
-                    description = if (isFa) "آهنگ بعدی" else "Next track",
-                    onLongClick = if (music.capabilities.canSeek && music.isDurationKnown) ({ coordinator.onMusicSeekBy(10_000L) }) else null,
-                    longClickLabel = if (isFa) "۱۰ ثانیه جلو" else "Forward 10 seconds"
-                )
-
-                // Slot 5: Audio Output / Inline Volume Console Toggle
-                val volIcon = when {
-                    liveVolumePercent == 0 -> DynovaIcons.Silent
-                    music.isHeadphonesConnected -> DynovaIcons.Headphones
-                    else -> DynovaIcons.SpeakerOutput
+            } else if (!music.isPlaying) {
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(CircleShape)
+                        .background(colors.textHeadline.copy(alpha = 0.09f))
+                        .dynovaPressable(onClick = { coordinator.onDismissPausedMusic() }),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DynovaIcon(
+                        imageVector = DynovaIcons.Close,
+                        contentDescription = if (isFa) "بستن پخش‌کننده" else "Dismiss player",
+                        tint = colors.textSecondary,
+                        size = 13.dp
+                    )
                 }
+            }
+
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(CircleShape)
+                    .background(colors.textHeadline.copy(alpha = 0.09f))
+                    .dynovaPressable(onClick = { coordinator.collapseToCompact() }),
+                contentAlignment = Alignment.Center
+            ) {
+                DynovaIcon(
+                    imageVector = DynovaIcons.ChevronUp,
+                    contentDescription = if (isFa) "جمع کردن" else "Collapse",
+                    tint = colors.textSecondary,
+                    size = 14.dp
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpandedMusicTransportConsole(
+    music: IslandActivity.Music,
+    coordinator: IslandCoordinator,
+    palette: ConcertPalette,
+    liveVolumePercent: Int,
+    volumeDrawerOpen: Boolean,
+    onToggleVolumeDrawer: () -> Unit,
+    isFa: Boolean,
+) {
+    val colors = DynovaTheme.colors
+    // Row 3: Universal Forced-LTR 5-Slot Pro Transport Console
+    // [Like/Shuffle/Repeat/-10s]  [Prev]  [Hero Play/Pause]  [Next]  [Volume & Output]
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            val primaryCustom = remember(music.customActions) {
+                music.customActions.firstOrNull { it.kind == MediaCustomActionKind.LIKE }
+                    ?: music.customActions.firstOrNull { it.kind == MediaCustomActionKind.SHUFFLE }
+                    ?: music.customActions.firstOrNull { it.kind == MediaCustomActionKind.REPEAT }
+                    ?: music.customActions.firstOrNull()
+            }
+            if (primaryCustom != null) {
+                val (actionIcon, activeTint) = when (primaryCustom.kind) {
+                    MediaCustomActionKind.LIKE -> DynovaIcons.Heart to SignalRose
+                    MediaCustomActionKind.SHUFFLE -> DynovaIcons.Shuffle to palette.primary
+                    MediaCustomActionKind.REPEAT -> DynovaIcons.Repeat to palette.secondary
+                    MediaCustomActionKind.SKIP_BACK -> DynovaIcons.Rewind to colors.textHeadline
+                    MediaCustomActionKind.SKIP_FORWARD -> DynovaIcons.FastForward to colors.textHeadline
+                    MediaCustomActionKind.GENERIC -> DynovaIcons.Sparkle to palette.primary
+                }
+                val isOn = primaryCustom.isActive
                 Box(
                     modifier = Modifier
                         .size(38.dp)
                         .clip(CircleShape)
                         .background(
-                            if (volumeDrawerOpen) palette.secondary.copy(alpha = 0.24f)
+                            if (isOn) activeTint.copy(alpha = 0.22f)
                             else colors.textHeadline.copy(alpha = 0.09f)
                         )
-                        .border(
-                            width = 0.7.dp,
-                            color = if (volumeDrawerOpen) {
-                                palette.secondary.copy(alpha = 0.42f)
+                        .then(
+                            if (isOn) {
+                                Modifier.border(0.75.dp, activeTint.copy(alpha = 0.38f), CircleShape)
                             } else {
-                                colors.borderStrong.copy(alpha = 0.18f)
-                            },
-                            shape = CircleShape
+                                Modifier
+                            }
                         )
                         .dynovaPressable(
-                            onClick = {
-                                coordinator.hapticEngine.tick()
-                                coordinator.notifyUserInteraction()
-                                volumeDrawerOpen = !volumeDrawerOpen
-                            }
+                            onClick = { coordinator.onMusicCustomAction(primaryCustom.actionId) }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     DynovaIcon(
-                        imageVector = volIcon,
-                        contentDescription = if (isFa) "صدا و خروجی" else "Volume & Output",
-                        tint = if (volumeDrawerOpen || music.isHeadphonesConnected) {
-                            palette.secondary
+                        imageVector = actionIcon,
+                        contentDescription = primaryCustom.label,
+                        tint = if (isOn) {
+                            activeTint
+                        } else if (primaryCustom.kind == MediaCustomActionKind.LIKE) {
+                            SignalRose.copy(alpha = 0.88f)
                         } else {
                             colors.textHeadline.copy(alpha = 0.90f)
                         },
                         size = 17.dp
                     )
                 }
+            } else {
+                IslandCircleControl(
+                    icon = DynovaIcons.Rewind,
+                    size = 38.dp,
+                    iconSize = 17.dp,
+                    enabled = music.capabilities.canSeek && music.isDurationKnown,
+                    prominent = false,
+                    onClick = { coordinator.onMusicSeekBy(-10_000L) }
+                )
+            }
+
+            IslandCircleControl(
+                icon = DynovaIcons.SkipPrevious,
+                size = 42.dp,
+                iconSize = 21.dp,
+                enabled = music.capabilities.canSkipPrevious,
+                prominent = false,
+                onClick = { coordinator.onMusicPrevious() },
+                description = if (isFa) "آهنگ قبلی" else "Previous track",
+                onLongClick = if (music.capabilities.canSeek && music.isDurationKnown) ({ coordinator.onMusicSeekBy(-10_000L) }) else null,
+                longClickLabel = if (isFa) "۱۰ ثانیه عقب" else "Back 10 seconds"
+            )
+
+            IslandCircleControl(
+                icon = if (music.isPlaying) DynovaIcons.Pause else DynovaIcons.Play,
+                size = 52.dp,
+                iconSize = 24.dp,
+                enabled = music.capabilities.hasPlayOrPause,
+                prominent = true,
+                onClick = { coordinator.onMusicTogglePlayPause() }
+            )
+
+            IslandCircleControl(
+                icon = DynovaIcons.SkipNext,
+                size = 42.dp,
+                iconSize = 21.dp,
+                enabled = music.capabilities.canSkipNext,
+                prominent = false,
+                onClick = { coordinator.onMusicNext() },
+                description = if (isFa) "آهنگ بعدی" else "Next track",
+                onLongClick = if (music.capabilities.canSeek && music.isDurationKnown) ({ coordinator.onMusicSeekBy(10_000L) }) else null,
+                longClickLabel = if (isFa) "۱۰ ثانیه جلو" else "Forward 10 seconds"
+            )
+
+            // Slot 5: Audio Output / Inline Volume Console Toggle
+            val volIcon = when {
+                liveVolumePercent == 0 -> DynovaIcons.Silent
+                music.isHeadphonesConnected -> DynovaIcons.Headphones
+                else -> DynovaIcons.SpeakerOutput
+            }
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (volumeDrawerOpen) palette.secondary.copy(alpha = 0.24f)
+                        else colors.textHeadline.copy(alpha = 0.09f)
+                    )
+                    .border(
+                        width = 0.7.dp,
+                        color = if (volumeDrawerOpen) {
+                            palette.secondary.copy(alpha = 0.42f)
+                        } else {
+                            colors.borderStrong.copy(alpha = 0.18f)
+                        },
+                        shape = CircleShape
+                    )
+                    .dynovaPressable(
+                        onClick = onToggleVolumeDrawer
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                DynovaIcon(
+                    imageVector = volIcon,
+                    contentDescription = if (isFa) "صدا و خروجی" else "Volume & Output",
+                    tint = if (volumeDrawerOpen || music.isHeadphonesConnected) {
+                        palette.secondary
+                    } else {
+                        colors.textHeadline.copy(alpha = 0.90f)
+                    },
+                    size = 17.dp
+                )
             }
         }
+    }
+}
 
-        // Row 4 (On-demand): Inline Studio Volume Slider + System Audio Output Chooser + ±10s Quick Seek
-        AnimatedVisibility(
-            visible = volumeDrawerOpen,
-            enter = fadeIn(tween(150)) + expandVertically(tween(180)),
-            exit = fadeOut(tween(110)) + shrinkVertically(tween(140))
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+@Composable
+private fun ExpandedMusicVolumeDrawer(
+    music: IslandActivity.Music,
+    coordinator: IslandCoordinator,
+    palette: ConcertPalette,
+    liveVolumePercent: Int,
+    volumeDrawerOpen: Boolean,
+    isFa: Boolean,
+) {
+    val colors = DynovaTheme.colors
+    // Row 4 (On-demand): Inline Studio Volume Slider + System Audio Output Chooser + ±10s Quick Seek
+    AnimatedVisibility(
+        visible = volumeDrawerOpen,
+        enter = fadeIn(tween(150)) + expandVertically(tween(180)),
+        exit = fadeOut(tween(110)) + shrinkVertically(tween(140))
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    DynovaIcon(
+                        imageVector = if (liveVolumePercent == 0) DynovaIcons.Silent else DynovaIcons.VolumeUp,
+                        contentDescription = null,
+                        tint = colors.textSecondary,
+                        size = 14.dp
+                    )
+                    DynovaInlineVolumeBar(
+                        volumePercent = liveVolumePercent,
+                        accentColor = palette.secondary,
+                        onVolumeChange = { pct -> coordinator.onSetMusicVolume(pct) },
+                        onDragStateChanged = { dragging -> coordinator.onUserControlDragChanged(dragging) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    DynovaText(
+                        text = "$liveVolumePercent%",
+                        style = DynovaTheme.typography.captionTabular,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        modifier = Modifier.widthIn(min = 30.dp)
+                    )
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(palette.secondary.copy(alpha = 0.16f))
+                            .dynovaPressable(onClick = { coordinator.onOpenAudioOutputSwitcher() })
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        DynovaIcon(
-                            imageVector = if (liveVolumePercent == 0) DynovaIcons.Silent else DynovaIcons.VolumeUp,
-                            contentDescription = null,
-                            tint = colors.textSecondary,
-                            size = 14.dp
-                        )
-                        DynovaInlineVolumeBar(
-                            volumePercent = liveVolumePercent,
-                            accentColor = palette.secondary,
-                            onVolumeChange = { pct -> coordinator.onSetMusicVolume(pct) },
-                            onDragStateChanged = { dragging -> coordinator.onUserControlDragChanged(dragging) },
-                            modifier = Modifier.weight(1f)
-                        )
-                        DynovaText(
-                            text = "$liveVolumePercent%",
-                            style = DynovaTheme.typography.captionTabular,
-                            color = colors.textSecondary,
-                            maxLines = 1,
-                            modifier = Modifier.widthIn(min = 30.dp)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .background(palette.secondary.copy(alpha = 0.16f))
-                                .dynovaPressable(onClick = { coordinator.onOpenAudioOutputSwitcher() })
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                            contentAlignment = Alignment.Center
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                DynovaIcon(
-                                    imageVector = DynovaIcons.SpeakerOutput,
-                                    contentDescription = if (isFa) "خروجی صدا" else "Audio Output",
-                                    tint = palette.secondary,
-                                    size = 13.dp
-                                )
-                                DynovaText(
-                                    text = if (isFa) "خروجی" else "Output",
-                                    style = DynovaTheme.typography.caption,
-                                    color = palette.secondary,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Distribute actions within the panel width; long player labels are ellipsized.
-                if ((music.capabilities.canSeek && music.isDurationKnown) || music.capabilities.canOpenApp || music.customActions.size > 1) {
-                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            if (music.capabilities.canSeek && music.isDurationKnown) {
-                                GlassChip(label = "−10s", selected = false, modifier = Modifier.weight(1f),
-                                    onClick = { coordinator.onMusicSeekBy(-10_000L) })
-                                GlassChip(label = "+10s", selected = false, modifier = Modifier.weight(1f),
-                                    onClick = { coordinator.onMusicSeekBy(10_000L) })
-                            }
-                            music.customActions.getOrNull(1)?.let { action ->
-                                GlassChip(label = action.label, selected = action.isActive, modifier = Modifier.weight(1f),
-                                    onClick = { coordinator.onMusicCustomAction(action.actionId) })
-                            }
-                            if (music.capabilities.canOpenApp) {
-                                GlassChip(label = if (isFa) "باز کردن" else "Open", selected = false,
-                                    modifier = Modifier.weight(1f), onClick = { coordinator.openPrimarySourceApp() })
-                            }
+                            DynovaIcon(
+                                imageVector = DynovaIcons.SpeakerOutput,
+                                contentDescription = if (isFa) "خروجی صدا" else "Audio Output",
+                                tint = palette.secondary,
+                                size = 13.dp
+                            )
+                            DynovaText(
+                                text = if (isFa) "خروجی" else "Output",
+                                style = DynovaTheme.typography.caption,
+                                color = palette.secondary,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
             }
-        }
 
-        // Keep all player sessions reachable; on ordinary screens up to three fit in one row.
-        if (music.availableSessions.size > 1) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                music.availableSessions.chunked(3).forEach { sessions ->
+            // Distribute actions within the panel width; long player labels are ellipsized.
+            if ((music.capabilities.canSeek && music.isDurationKnown) || music.capabilities.canOpenApp || music.customActions.size > 1) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        sessions.forEach { session ->
-                            GlassChip(label = session.appName, selected = session.isSelected, modifier = Modifier.weight(1f),
-                                onClick = { coordinator.onSelectMusicSession(session.sessionKey) })
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (music.capabilities.canSeek && music.isDurationKnown) {
+                            GlassChip(label = "−10s", selected = false, modifier = Modifier.weight(1f),
+                                onClick = { coordinator.onMusicSeekBy(-10_000L) })
+                            GlassChip(label = "+10s", selected = false, modifier = Modifier.weight(1f),
+                                onClick = { coordinator.onMusicSeekBy(10_000L) })
+                        }
+                        music.customActions.getOrNull(1)?.let { action ->
+                            GlassChip(label = action.label, selected = action.isActive, modifier = Modifier.weight(1f),
+                                onClick = { coordinator.onMusicCustomAction(action.actionId) })
+                        }
+                        if (music.capabilities.canOpenApp) {
+                            GlassChip(label = if (isFa) "باز کردن" else "Open", selected = false,
+                                modifier = Modifier.weight(1f), onClick = { coordinator.openPrimarySourceApp() })
                         }
                     }
                 }
@@ -2395,6 +2453,28 @@ private fun ExpandedMusicContent(
         }
     }
 }
+
+@Composable
+private fun MusicSessionSwitcher(
+    music: IslandActivity.Music,
+    coordinator: IslandCoordinator,
+) {
+    // Keep all player sessions reachable; on ordinary screens up to three fit in one row.
+    if (music.availableSessions.size > 1) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            music.availableSessions.chunked(3).forEach { sessions ->
+                Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    sessions.forEach { session ->
+                        GlassChip(label = session.appName, selected = session.isSelected, modifier = Modifier.weight(1f),
+                            onClick = { coordinator.onSelectMusicSession(session.sessionKey) })
+                    }
+                }
+            }
+        }
+    }
+}
+
 
 /**
  * Isolated leaf composable for real-time track progress & interactive liquid scrubbing.
@@ -2582,109 +2662,15 @@ private fun ExpandedNotificationContent(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            AppPackageBadge(
-                packageName = notif.packageName,
-                artworkCache = artworkCache,
-                size = 42.dp,
-                fallbackIcon = if (notif.isContentRedacted) DynovaIcons.Lock else DynovaIcons.Bell
-            )
-
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .then(
-                        if (notif.canOpen) {
-                            Modifier.dynovaPressable(onClick = { coordinator.openPrimarySourceApp() })
-                        } else Modifier
-                    ),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
-            ) {
-                if (settings.titanium.enabled || settings.legacyAdditions.fullNotificationBody) {
-                    DynovaText(text = notif.appName, style = DynovaTheme.typography.caption,
-                        color = colors.textSecondary, maxLines = 1)
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    DynovaText(
-                        text = when {
-                            notif.isContentRedacted -> notif.appName
-                            !notif.title.isNullOrBlank() -> notif.title.orEmpty()
-                            else -> notif.appName
-                        },
-                        style = DynovaTheme.typography.title,
-                        color = colors.textHeadline,
-                        maxLines = 1,
-                        modifier = Modifier.weight(1f)
-                    )
-                    if (notifCount > 1) {
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Row(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(SignalViolet.copy(alpha = 0.16f))
-                                    .dynovaPressable(onClick = { coordinator.onStepNotificationPage(1) })
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                DynovaText(
-                                    text = "${notifIndex + 1}/$notifCount",
-                                    style = DynovaTheme.typography.captionTabular,
-                                    color = SignalViolet,
-                                    maxLines = 1
-                                )
-                                DynovaIcon(
-                                    imageVector = DynovaIcons.ChevronRight,
-                                    contentDescription = null,
-                                    tint = SignalViolet,
-                                    size = 11.dp
-                                )
-                            }
-                        }
-                    } else {
-                        DynovaText(
-                            text = notif.conversationTitle ?: notif.appName,
-                            style = DynovaTheme.typography.caption,
-                            color = colors.textSecondary.copy(alpha = 0.72f),
-                            maxLines = 1
-                        )
-                    }
-                }
-
-                val body = when {
-                    notif.isContentRedacted -> if (isFa) "محتوای اعلان برای حفظ حریم خصوصی مخفی شد" else "Notification content hidden"
-                    !notif.body.isNullOrBlank() -> notif.body.orEmpty()
-                    else -> ""
-                }
-                if (body.isNotEmpty()) {
-                    DynovaText(
-                        text = body,
-                        style = DynovaTheme.typography.body,
-                        color = colors.textSecondary,
-                        maxLines = if (settings.titanium.enabled || settings.legacyAdditions.fullNotificationBody) 100 else 3
-                    )
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(colors.textHeadline.copy(alpha = 0.08f))
-                    .dynovaPressable(onClick = { coordinator.dismissTransientPrimary() }),
-                contentAlignment = Alignment.Center
-            ) {
-                DynovaIcon(imageVector = DynovaIcons.Close, contentDescription = null, tint = colors.textSecondary, size = 14.dp)
-            }
-        }
+        ExpandedNotificationHeader(
+            notif = notif,
+            settings = settings,
+            coordinator = coordinator,
+            artworkCache = artworkCache,
+            notifIndex = notifIndex,
+            notifCount = notifCount,
+            isFa = isFa
+        )
 
         // Optional determinate download / delivery progress bar
         if (notif.hasProgress) {
@@ -2708,178 +2694,335 @@ private fun ExpandedNotificationContent(
 
         // Inline RemoteInput Quick Reply Input Box (when opened)
         if (replyOpen && notif.canInlineReply && !notif.isContentRedacted) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(colors.textHeadline.copy(alpha = 0.10f))
-                    .border(
-                        width = 0.75.dp,
-                        color = colors.borderStrong.copy(alpha = 0.25f),
-                        shape = RoundedCornerShape(18.dp)
-                    )
-                    .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(modifier = Modifier.weight(1f)) {
-                    if (draftText.isEmpty()) {
-                        DynovaText(
-                            text = notif.replyLabel ?: (if (isFa) "پاسخ خود را بنویسید…" else "Type a reply…"),
-                            style = DynovaTheme.typography.body,
-                            color = colors.textSecondary.copy(alpha = 0.72f),
-                            maxLines = 1
-                        )
-                    }
-                    BasicTextField(
-                        value = draftText,
-                        onValueChange = { if (it.length <= 400) draftText = it },
-                        singleLine = true,
-                        textStyle = DynovaTheme.typography.body.copy(color = colors.textHeadline),
-                        cursorBrush = SolidColor(colors.textHeadline),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                        keyboardActions = KeyboardActions(
-                            onSend = {
-                                if (draftText.isNotBlank()) {
-                                    coordinator.onSendInlineReply(notif.notificationKey, draftText)
-                                    draftText = ""
-                                }
-                            }
-                        ),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(focusRequester)
-                    )
-                }
-                val canSend = draftText.isNotBlank()
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (canSend) colors.textHeadline else colors.textHeadline.copy(alpha = 0.12f)
-                        )
-                        .dynovaPressable(
-                            enabled = canSend,
-                            onClick = {
-                                coordinator.onSendInlineReply(notif.notificationKey, draftText)
-                                draftText = ""
-                            }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DynovaIcon(
-                        imageVector = DynovaIcons.Send,
-                        contentDescription = null, tint = if (canSend) colors.background else colors.textSecondary.copy(alpha = 0.72f),
-                        size = 16.dp
-                    )
-                }
-            }
+            ExpandedNotificationReplyComposer(
+                notif = notif,
+                coordinator = coordinator,
+                draftText = draftText,
+                onDraftChange = { draftText = it },
+                focusRequester = focusRequester,
+                isFa = isFa
+            )
         } else {
-            // v6.0 Instant 1-Tap Smart Reply Chips: prioritizes native app RemoteInput.choices, else clean bilingual suggestions
-            val showSmartReplies = notif.canInlineReply &&
-                settings.inlineReplyEnabled &&
-                settings.smartReplyChipsEnabled &&
-                !notif.isContentRedacted &&
-                otp == null
-            if (showSmartReplies) {
-                val quickReplies = remember(notif.systemSmartReplies, isFa) {
-                    notif.systemSmartReplies.takeIf { it.isNotEmpty() } ?: if (isFa) {
-                        listOf("باشه 👍", "مرسی 🙏", "الان میام", "تماس می‌گیرم")
-                    } else {
-                        listOf("Sounds good 👍", "Thanks 🙏", "On my way", "Call soon")
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    quickReplies.forEach { suggestion ->
-                        Box(
+            ExpandedNotificationActions(
+                notif = notif,
+                settings = settings,
+                coordinator = coordinator,
+                otp = otp,
+                isOtpCopied = isOtpCopied,
+                isFa = isFa
+            )
+        }
+    }
+}
+
+@Composable
+private fun ExpandedNotificationHeader(
+    notif: IslandActivity.Notification,
+    settings: DynovaSettings,
+    coordinator: IslandCoordinator,
+    artworkCache: ArtworkMemoryCache,
+    notifIndex: Int,
+    notifCount: Int,
+    isFa: Boolean,
+) {
+    val colors = DynovaTheme.colors
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        AppPackageBadge(
+            packageName = notif.packageName,
+            artworkCache = artworkCache,
+            size = 42.dp,
+            fallbackIcon = if (notif.isContentRedacted) DynovaIcons.Lock else DynovaIcons.Bell
+        )
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .then(
+                    if (notif.canOpen) {
+                        Modifier.dynovaPressable(onClick = { coordinator.openPrimarySourceApp() })
+                    } else Modifier
+                ),
+            verticalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            if (settings.titanium.enabled || settings.legacyAdditions.fullNotificationBody) {
+                DynovaText(text = notif.appName, style = DynovaTheme.typography.caption,
+                    color = colors.textSecondary, maxLines = 1)
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                DynovaText(
+                    text = when {
+                        notif.isContentRedacted -> notif.appName
+                        !notif.title.isNullOrBlank() -> notif.title.orEmpty()
+                        else -> notif.appName
+                    },
+                    style = DynovaTheme.typography.title,
+                    color = colors.textHeadline,
+                    maxLines = 1,
+                    modifier = Modifier.weight(1f)
+                )
+                if (notifCount > 1) {
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .background(colors.textHeadline.copy(alpha = 0.08f))
-                                .border(
-                                    width = 0.65.dp,
-                                    color = colors.borderStrong.copy(alpha = 0.20f),
-                                    shape = CircleShape
-                                )
-                                .dynovaPressable(
-                                    onClick = { coordinator.onSendInlineReply(notif.notificationKey, suggestion) }
-                                )
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
-                            contentAlignment = Alignment.Center
+                                .background(SignalViolet.copy(alpha = 0.16f))
+                                .dynovaPressable(onClick = { coordinator.onStepNotificationPage(1) })
+                                .padding(horizontal = 7.dp, vertical = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
                             DynovaText(
-                                text = suggestion,
-                                style = DynovaTheme.typography.caption,
-                                color = colors.textHeadline.copy(alpha = 0.92f),
+                                text = "${notifIndex + 1}/$notifCount",
+                                style = DynovaTheme.typography.captionTabular,
+                                color = SignalViolet,
                                 maxLines = 1
+                            )
+                            DynovaIcon(
+                                imageVector = DynovaIcons.ChevronRight,
+                                contentDescription = null,
+                                tint = SignalViolet,
+                                size = 11.dp
                             )
                         }
                     }
+                } else {
+                    DynovaText(
+                        text = notif.conversationTitle ?: notif.appName,
+                        style = DynovaTheme.typography.caption,
+                        color = colors.textSecondary.copy(alpha = 0.72f),
+                        maxLines = 1
+                    )
                 }
             }
 
-            // Action Row: 1-Tap OTP Copy + Custom Keyboard Reply + Native Notification Actions + Open
-            val hasAnyAction = otp != null ||
-                (notif.canInlineReply && settings.inlineReplyEnabled && !notif.isContentRedacted) ||
-                notif.actions.isNotEmpty() ||
-                notif.canOpen
-            if (hasAnyAction) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (otp != null) {
-                        IslandPillButton(
-                            label = if (isOtpCopied) {
-                                if (isFa) "کپی شد · $otp" else "Copied · $otp"
-                            } else {
-                                if (isFa) "کپی کد $otp" else "Copy $otp"
-                            },
-                            icon = if (isOtpCopied) DynovaIcons.Check else DynovaIcons.Copy,
-                            accent = if (isOtpCopied) SignalEmerald else SignalIce,
-                            filled = true,
-                            onClick = { coordinator.onCopyOtpCode(notif.notificationKey, otp) }
-                        )
-                    }
-                    if (notif.canInlineReply && settings.inlineReplyEnabled && !notif.isContentRedacted) {
-                        IslandPillButton(
-                            label = if (isFa) "پاسخ سریع" else "Reply",
-                            icon = DynovaIcons.Reply,
-                            accent = null,
-                            filled = otp == null,
-                            onClick = { coordinator.openReplyComposer() }
-                        )
-                    }
-                    notif.actions.take(if (otp != null) 1 else 2).forEach { act ->
-                        IslandPillButton(
-                            label = act.title,
-                            icon = null,
-                            accent = null,
-                            filled = false,
-                            onClick = { coordinator.onNotificationAction(notif.notificationKey, act.index) }
-                        )
-                    }
-                    if (notif.canOpen && otp == null && notif.actions.isEmpty()) {
-                        IslandPillButton(
-                            label = if (isFa) "باز کردن" else "Open",
-                            icon = DynovaIcons.ExternalLink,
-                            accent = null,
-                            filled = false,
-                            onClick = { coordinator.openPrimarySourceApp() }
+            val body = when {
+                notif.isContentRedacted -> if (isFa) "محتوای اعلان برای حفظ حریم خصوصی مخفی شد" else "Notification content hidden"
+                !notif.body.isNullOrBlank() -> notif.body.orEmpty()
+                else -> ""
+            }
+            if (body.isNotEmpty()) {
+                DynovaText(
+                    text = body,
+                    style = DynovaTheme.typography.body,
+                    color = colors.textSecondary,
+                    maxLines = if (settings.titanium.enabled || settings.legacyAdditions.fullNotificationBody) 100 else 3
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(colors.textHeadline.copy(alpha = 0.08f))
+                .dynovaPressable(onClick = { coordinator.dismissTransientPrimary() }),
+            contentAlignment = Alignment.Center
+        ) {
+            DynovaIcon(imageVector = DynovaIcons.Close, contentDescription = null, tint = colors.textSecondary, size = 14.dp)
+        }
+    }
+}
+
+@Composable
+private fun ExpandedNotificationReplyComposer(
+    notif: IslandActivity.Notification,
+    coordinator: IslandCoordinator,
+    draftText: String,
+    onDraftChange: (String) -> Unit,
+    focusRequester: FocusRequester,
+    isFa: Boolean,
+) {
+    val colors = DynovaTheme.colors
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(colors.textHeadline.copy(alpha = 0.10f))
+                .border(
+                    width = 0.75.dp,
+                    color = colors.borderStrong.copy(alpha = 0.25f),
+                    shape = RoundedCornerShape(18.dp)
+                )
+                .padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Box(modifier = Modifier.weight(1f)) {
+                if (draftText.isEmpty()) {
+                    DynovaText(
+                        text = notif.replyLabel ?: (if (isFa) "پاسخ خود را بنویسید…" else "Type a reply…"),
+                        style = DynovaTheme.typography.body,
+                        color = colors.textSecondary.copy(alpha = 0.72f),
+                        maxLines = 1
+                    )
+                }
+                BasicTextField(
+                    value = draftText,
+                    onValueChange = { if (it.length <= 400) onDraftChange(it) },
+                    singleLine = true,
+                    textStyle = DynovaTheme.typography.body.copy(color = colors.textHeadline),
+                    cursorBrush = SolidColor(colors.textHeadline),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(
+                        onSend = {
+                            if (draftText.isNotBlank()) {
+                                coordinator.onSendInlineReply(notif.notificationKey, draftText)
+                                onDraftChange("")
+                            }
+                        }
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(focusRequester)
+                )
+            }
+            val canSend = draftText.isNotBlank()
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (canSend) colors.textHeadline else colors.textHeadline.copy(alpha = 0.12f)
+                    )
+                    .dynovaPressable(
+                        enabled = canSend,
+                        onClick = {
+                            coordinator.onSendInlineReply(notif.notificationKey, draftText)
+                            onDraftChange("")
+                        }
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                DynovaIcon(
+                    imageVector = DynovaIcons.Send,
+                    contentDescription = null, tint = if (canSend) colors.background else colors.textSecondary.copy(alpha = 0.72f),
+                    size = 16.dp
+                )
+            }
+        }
+}
+
+@Composable
+private fun ExpandedNotificationActions(
+    notif: IslandActivity.Notification,
+    settings: DynovaSettings,
+    coordinator: IslandCoordinator,
+    otp: String?,
+    isOtpCopied: Boolean,
+    isFa: Boolean,
+) {
+    val colors = DynovaTheme.colors
+        // v6.0 Instant 1-Tap Smart Reply Chips: prioritizes native app RemoteInput.choices, else clean bilingual suggestions
+        val showSmartReplies = notif.canInlineReply &&
+            settings.inlineReplyEnabled &&
+            settings.smartReplyChipsEnabled &&
+            !notif.isContentRedacted &&
+            otp == null
+        if (showSmartReplies) {
+            val quickReplies = remember(notif.systemSmartReplies, isFa) {
+                notif.systemSmartReplies.takeIf { it.isNotEmpty() } ?: if (isFa) {
+                    listOf("باشه 👍", "مرسی 🙏", "الان میام", "تماس می‌گیرم")
+                } else {
+                    listOf("Sounds good 👍", "Thanks 🙏", "On my way", "Call soon")
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                quickReplies.forEach { suggestion ->
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.textHeadline.copy(alpha = 0.08f))
+                            .border(
+                                width = 0.65.dp,
+                                color = colors.borderStrong.copy(alpha = 0.20f),
+                                shape = CircleShape
+                            )
+                            .dynovaPressable(
+                                onClick = { coordinator.onSendInlineReply(notif.notificationKey, suggestion) }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        DynovaText(
+                            text = suggestion,
+                            style = DynovaTheme.typography.caption,
+                            color = colors.textHeadline.copy(alpha = 0.92f),
+                            maxLines = 1
                         )
                     }
                 }
             }
         }
-    }
+
+        // Action Row: 1-Tap OTP Copy + Custom Keyboard Reply + Native Notification Actions + Open
+        val hasAnyAction = otp != null ||
+            (notif.canInlineReply && settings.inlineReplyEnabled && !notif.isContentRedacted) ||
+            notif.actions.isNotEmpty() ||
+            notif.canOpen
+        if (hasAnyAction) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (otp != null) {
+                    IslandPillButton(
+                        label = if (isOtpCopied) {
+                            if (isFa) "کپی شد · $otp" else "Copied · $otp"
+                        } else {
+                            if (isFa) "کپی کد $otp" else "Copy $otp"
+                        },
+                        icon = if (isOtpCopied) DynovaIcons.Check else DynovaIcons.Copy,
+                        accent = if (isOtpCopied) SignalEmerald else SignalIce,
+                        filled = true,
+                        onClick = { coordinator.onCopyOtpCode(notif.notificationKey, otp) }
+                    )
+                }
+                if (notif.canInlineReply && settings.inlineReplyEnabled && !notif.isContentRedacted) {
+                    IslandPillButton(
+                        label = if (isFa) "پاسخ سریع" else "Reply",
+                        icon = DynovaIcons.Reply,
+                        accent = null,
+                        filled = otp == null,
+                        onClick = { coordinator.openReplyComposer() }
+                    )
+                }
+                notif.actions.take(if (otp != null) 1 else 2).forEach { act ->
+                    IslandPillButton(
+                        label = act.title,
+                        icon = null,
+                        accent = null,
+                        filled = false,
+                        onClick = { coordinator.onNotificationAction(notif.notificationKey, act.index) }
+                    )
+                }
+                if (notif.canOpen && otp == null && notif.actions.isEmpty()) {
+                    IslandPillButton(
+                        label = if (isFa) "باز کردن" else "Open",
+                        icon = DynovaIcons.ExternalLink,
+                        accent = null,
+                        filled = false,
+                        onClick = { coordinator.openPrimarySourceApp() }
+                    )
+                }
+            }
+        }
 }
+
 
 @Composable
 private fun ExpandedTimerContent(

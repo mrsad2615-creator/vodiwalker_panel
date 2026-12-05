@@ -35,6 +35,17 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Make the wrapper executable
         run: chmod +x ./gradlew
+      # Ten seconds of Python in front of an eleven-minute Gradle job. Every one of the four
+      # mistakes this checks for was found by the compiler below, one CI round trip each; this
+      # catches them first and says which file and line in the same breath.
+      #
+      # The self-test runs too: a check nobody has watched fail is indistinguishable from a
+      # check that has been broken since it was written.
+      - name: Kotlin shape check
+        run: |
+          set -o pipefail
+          python3 tools/kotlin_check.py --self-test
+          python3 tools/kotlin_check.py app/src/main core/src app/src/androidTest
       - name: Core unit tests
         run: |
           set -o pipefail

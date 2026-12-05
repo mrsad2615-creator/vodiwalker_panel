@@ -10,7 +10,6 @@ import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.IpPrefix
-import java.net.InetAddress
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest

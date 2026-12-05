@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
@@ -145,19 +146,36 @@ final class SectionWidget {
     /** Bitmap contains shapes only: all Persian text remains native and accessible.
      * Rightmost bar is Farvardin; zero values are a baseline, never fake bars. */
     private static Bitmap annualChart(int[] values, int max, int accent) {
-        int width = 600, height = 100;
+        int width = 600, height = 120;
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float slot = width / 12f, barWidth = 22f, base = 94f;
-        paint.setColor(Color.rgb(64, 60, 78));
-        canvas.drawRoundRect(0, base, width, base + 2, 1, 1, paint);
+        float slot = width / 12f, barWidth = 24f, base = 108f;
+        // Hairline grid and a brighter baseline turn the tiny chart into a real graph.
+        paint.setStrokeWidth(1f);
+        paint.setColor(Color.argb(34, 220, 212, 248));
+        for (int i = 1; i <= 3; i++) {
+            float y = base - i * 25f;
+            canvas.drawLine(4f, y, width - 4f, y, paint);
+        }
+        paint.setColor(Color.argb(86, 194, 177, 231));
+        canvas.drawRoundRect(2f, base, width - 2f, base + 2.5f, 2f, 2f, paint);
         for (int i = 0; i < 12; i++) {
             if (values[i] <= 0) continue;
             float x = width - (i + 0.5f) * slot;
-            float barHeight = Math.max(3f, 86f * ((float) values[i] / max));
-            paint.setColor(accent);
-            canvas.drawRoundRect(x - barWidth / 2, base - barHeight, x + barWidth / 2, base, 5, 5, paint);
+            float barHeight = Math.max(5f, 82f * ((float) values[i] / max));
+            RectF bar = new RectF(x - barWidth / 2, base - barHeight, x + barWidth / 2, base);
+            // Soft halo + vertical jewel gradient; no fake bars for zero-value months.
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(ColorUtils.setAlphaComponent(accent, 52));
+            canvas.drawRoundRect(new RectF(bar.left - 4f, bar.top - 3f, bar.right + 4f, bar.bottom + 1f), 9f, 9f, paint);
+            paint.setShader(new android.graphics.LinearGradient(bar.left, bar.top, bar.right, base,
+                    ColorUtils.blendARGB(accent, Color.WHITE, .34f), accent,
+                    android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(bar, 7f, 7f, paint);
+            paint.setShader(null);
+            paint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, 92));
+            canvas.drawRoundRect(bar.left + 3f, bar.top + 3f, bar.right - 3f, bar.top + 5f, 2f, 2f, paint);
         }
         return bitmap;
     }

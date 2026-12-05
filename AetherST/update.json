@@ -1,7 +1,7 @@
 {
-  "version": "1.15.2",
-  "version_code": 28,
+  "version": "1.15.3",
+  "version_code": 29,
   "is_beta": false,
-  "changelog": "Iranian apps no longer go through the tunnel: new automatic layer takes every installed app whose package starts with ir. (ir.snapp, ir.tapsi, ir.digikala, ...) out of the VPN - no waiting for a curated list; a new picker (Routing rules > Iran bypass > Pick from installed apps) adds or removes any installed app with one tap; the card shows how many installed apps bypass the tunnel; in the per-app split mode Iranian apps are dropped from the tunneled list. Includes the 1.15.1 fixes (tunnel establishes on Android < 13, warm-core restart loop removed, Iranian IP ranges reach the core).",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.15.2-android"
+  "changelog": "Fixes the crash about four seconds after disconnecting (Android 12: ForegroundServiceDidNotStartInTimeException). Cause: a settings change applied to a live session stopped the VPN service and started it again from the UI, and the stop of the old session raced the new start - the service dropped its foreground state while the system was still waiting for it, so Android killed the app. Now every change to a live session restarts the tunnel inside the running service (one foreground state, never stop-then-start), the service never leaves the foreground while a connect is pending, a stop waits briefly for a quick re-connect and is dropped when one arrives, and the foreground state is re-asserted before the tunnel is raised. Same in proxy mode. Includes everything from 1.15.2 (Iranian apps bypass the tunnel: automatic ir.* installed-app layer, installed-app picker, split-mode hole closed) and 1.15.1.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.15.3-android"
 }

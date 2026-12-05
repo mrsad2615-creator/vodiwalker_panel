@@ -262,30 +262,43 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                 oldConfig.validateSecs != effectiveNewConfig.validateSecs ||
                 oldConfig.reconnectSecs != effectiveNewConfig.reconnectSecs
         if (needsRestart) {
-            restartConnection()
+            restartConnection(previousMode = oldConfig.connectionMode)
         }
     }
 
-    private fun restartConnection() {
+    /**
+     * Applies a configuration change to a live session. The restart happens INSIDE the VPN service
+     * (ACTION_RESTART: tear the core down, raise the TUN again) - a separate stop + start from here
+     * raced the service's own stopSelf() on 1.15.1 and Android killed the app with
+     * ForegroundServiceDidNotStartInTimeException. Only a mode switch (tunnel <-> proxy) still goes
+     * through stop + start, because that is a different service.
+     */
+    private fun restartConnection(previousMode: ConnectionMode? = null) {
         val state = connectionStatus.value
         if (state == ConnectionStatus.STOPPED || state == ConnectionStatus.ERROR || state == ConnectionStatus.STOPPING) return
 
-        viewModelScope.launch {
-            val oldCfg = config.value
-            if (oldCfg.connectionMode == ConnectionMode.TUNNEL) vpnController.stopVpn() else vpnController.stopProxy()
+        val cfg = config.value
+        val newMode = if (cfg.connectionMode == ConnectionMode.PROXY_ONLY) ConnectionMode.PROXY_ONLY else ConnectionMode.TUNNEL
+        val oldMode = previousMode?.let { if (it == ConnectionMode.PROXY_ONLY) ConnectionMode.PROXY_ONLY else ConnectionMode.TUNNEL }
 
-            withTimeoutOrNull(5.seconds) {
-                connectionStatus.first { it == ConnectionStatus.STOPPED || it == ConnectionStatus.ERROR }
-                true
+        // Same service (tunnel settings, protocol, rules, apps, chain): restart inside the running service.
+        if (oldMode == null || oldMode == newMode) {
+            if (newMode == ConnectionMode.TUNNEL) {
+                if (!vpnController.prepareVpn {}) return
+                vpnController.restartVpn()
+            } else {
+                vpnController.restartProxy()
             }
+            return
+        }
 
+        // Tunnel <-> proxy: two different services, so the old one is stopped and the other one started.
+        viewModelScope.launch {
+            if (oldMode == ConnectionMode.TUNNEL) vpnController.stopVpn() else vpnController.stopProxy()
+            withTimeoutOrNull(5.seconds) { connectionStatus.first { it == ConnectionStatus.STOPPED || it == ConnectionStatus.ERROR }; true }
             delay(500.milliseconds)
-
-            val newCfg = config.value
-            if (newCfg.connectionMode == ConnectionMode.TUNNEL) {
-                if (vpnController.prepareVpn {}) {
-                    vpnController.startVpn()
-                }
+            if (newMode == ConnectionMode.TUNNEL) {
+                if (vpnController.prepareVpn {}) vpnController.startVpn()
             } else {
                 vpnController.startProxy()
             }
@@ -631,7 +644,7 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                 oldConfig.torEnabled != newConfig.torEnabled ||
                 oldConfig.torMode != newConfig.torMode
         if (needsRestart) {
-            restartConnection()
+            restartConnection(previousMode = oldConfig.connectionMode)
         }
         showToast(localizedToast { TOAST_AUTODETECT_APPLIED })
     }
@@ -894,11 +907,12 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
     }
 
     fun importFullBackup() {
+        val modeBefore = config.value.connectionMode
         systemUtils.importFile { content ->
             if (content != null) {
                 if (repository.restoreFullConfig(content)) {
                     showToast(localizedToast { TOAST_CONFIG_RESTORED }, false)
-                    restartConnection()
+                    restartConnection(previousMode = modeBefore)
                 } else {
                     showToast(localizedToast { TOAST_INVALID_BACKUP }, true)
                 }

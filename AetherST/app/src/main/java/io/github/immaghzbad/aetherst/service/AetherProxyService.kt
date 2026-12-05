@@ -144,10 +144,15 @@ class AetherProxyService : Service() {
 
             if (commandCounter.get() != commandId) return@launch
 
-            scope.launch(Dispatchers.Main) {
+            // Same guard as the VPN service: never yank the foreground state out from under a quick re-connect
+            // (ForegroundServiceDidNotStartInTimeException on Android 12 when the stop wins the race).
+            delay(1_200)
+            withContext(Dispatchers.Main) {
                 if (isActive && commandCounter.get() == commandId) {
                     stopForeground(STOP_FOREGROUND_REMOVE)
                     stopSelf()
+                } else {
+                    LogRepository.i("[ProxyService] stop superseded by a newer command -> not stopping the service")
                 }
             }
         }

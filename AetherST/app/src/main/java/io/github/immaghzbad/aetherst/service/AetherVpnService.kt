@@ -322,11 +322,13 @@ class AetherVpnService : VpnService() {
             }
             ACTION_RESTART -> {
                 isUserInitiatedStop = false
+                commandInFlight = true
                 showInitialNotification()
                 restartTunnel(commandCounter.incrementAndGet())
             }
             ACTION_STOP -> {
                 isUserInitiatedStop = true
+                commandInFlight = true
                 showInitialNotification()
                 stopVpnService(commandCounter.incrementAndGet())
             }
@@ -395,7 +397,7 @@ class AetherVpnService : VpnService() {
                 LogRepository.i("[VpnService] Revoked but keeping core alive for Proxy Mode")
             }
             withContext(Dispatchers.Main) {
-                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
+                leaveForeground()
                 runCatching { stopSelf() }
             }
         }
@@ -408,6 +410,9 @@ class AetherVpnService : VpnService() {
     private fun startAttempt(commandId: Long, reattach: Boolean = false) {
         startupJob = scope.launch {
             if (commandCounter.get() != commandId) return@launch
+            // The status collector may have dropped the foreground state (STOPPED) between the start command and
+            // this attempt; a startForegroundService() call is only honoured while the service is foreground.
+            ensureForeground()
 
             val attemptId = stateMutex.withLock {
                 if (commandCounter.get() != commandId) return@launch
@@ -822,24 +827,34 @@ class AetherVpnService : VpnService() {
         autoReconnectJob?.cancel()
         autoReconnectJob = null
         scope.launch {
-            val attemptId = activeAttemptId.getAndSet(0)
-            startupJob?.cancelAndJoin()
-            stopStatsJob()
+            try {
+                val attemptId = activeAttemptId.getAndSet(0)
+                startupJob?.cancelAndJoin()
+                stopStatsJob()
 
-            cleanupResources(attemptId, forceTeardown = true)
-            if (commandCounter.get() != commandId) return@launch
+                cleanupResources(attemptId, forceTeardown = true)
+                if (commandCounter.get() != commandId) return@launch
 
-            runCatching { getController().stop() }.onFailure {
-                LogRepository.e("[VpnService] Controller stop failed: ${it.localizedMessage}")
-            }
-
-            if (commandCounter.get() != commandId) return@launch
-
-            scope.launch(Dispatchers.Main) {
-                if (isActive && commandCounter.get() == commandId) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                    stopSelf()
+                runCatching { getController().stop() }.onFailure {
+                    LogRepository.e("[VpnService] Controller stop failed: ${it.localizedMessage}")
                 }
+
+                if (commandCounter.get() != commandId) return@launch
+
+                // Give a quick re-connect (settings change, double tap) a chance to arrive while the service
+                // is still alive: the new start then reuses this instance instead of racing its teardown.
+                delay(1_200)
+                withContext(Dispatchers.Main) {
+                    if (isActive && commandCounter.get() == commandId) {
+                        commandInFlight = false
+                        leaveForeground(force = true)
+                        stopSelf()
+                    } else {
+                        LogRepository.i("[VpnService] stop superseded by a newer command (${commandCounter.get()} != $commandId) -> not stopping the service")
+                    }
+                }
+            } finally {
+                commandInFlight = false
             }
         }
     }
@@ -848,17 +863,26 @@ class AetherVpnService : VpnService() {
         autoReconnectJob?.cancel()
         autoReconnectJob = null
         scope.launch {
-            val attemptId = activeAttemptId.getAndSet(0)
-            startupJob?.cancelAndJoin()
-            stopStatsJob()
+            try {
+                val attemptId = activeAttemptId.getAndSet(0)
+                startupJob?.cancelAndJoin()
+                stopStatsJob()
 
-            cleanupResources(attemptId, forceTeardown = true)
-            runCatching { getController().stop() }.onFailure {
-                LogRepository.e("[VpnService] Controller stop failed during restart: ${it.localizedMessage}")
+                cleanupResources(attemptId, forceTeardown = true)
+                runCatching { getController().stop() }.onFailure {
+                    LogRepository.e("[VpnService] Controller stop failed during restart: ${it.localizedMessage}")
+                }
+
+                if (commandCounter.get() != commandId || isUserInitiatedStop) {
+                    LogRepository.i("[VpnService] restart superseded (command ${commandCounter.get()}) -> not starting")
+                    return@launch
+                }
+                // The service never leaves the foreground across a restart: the new attempt keeps the same
+                // foreground state, so no stopForeground()/startForeground() pair can race a system deadline.
+                startAttempt(commandCounter.get())
+            } finally {
+                commandInFlight = false
             }
-
-            if (commandCounter.get() != commandId || isUserInitiatedStop) return@launch
-            startAttempt(commandCounter.incrementAndGet())
         }
     }
 
@@ -1179,6 +1203,37 @@ class AetherVpnService : VpnService() {
         return true
     }
 
+    /**
+     * True once startForeground() succeeded and no stopForeground() ran since. The system holds every
+     * startForegroundService() call against us until the service is in the foreground for it; a stopForeground()
+     * that lands after a new start leaves the service "not foreground" while the system still expects it to be,
+     * and Android kills the app with ForegroundServiceDidNotStartInTimeException (1.15.1, the stop-then-connect race).
+     */
+    @Volatile private var inForeground = false
+    /** True from the moment a restart/stop command arrives until its teardown has decided whether a start follows. */
+    @Volatile private var commandInFlight = false
+
+    /**
+     * Re-asserts the foreground state for an attempt that is already running inside this service (reattach,
+     * auto-reconnect, restart): it only repairs a state we dropped ourselves and never tears the session down
+     * if the platform refuses - the start commands still go through [showInitialNotification].
+     */
+    private fun ensureForeground() {
+        if (inForeground) return
+        try {
+            val notification = buildNotification("Connecting...")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            inForeground = true
+            LogRepository.i("[VpnService] foreground state re-asserted for the running attempt")
+        } catch (e: Exception) {
+            LogRepository.w("[VpnService] foreground re-assert refused: ${e.message}")
+        }
+    }
+
     private fun showInitialNotification() {
         val text = when (ConnectionController.status.value) {
             ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> "VPN connected"
@@ -1194,18 +1249,33 @@ class AetherVpnService : VpnService() {
             } else {
                 startForeground(NOTIFICATION_ID, notification)
             }
+            inForeground = true
         } catch (e: Exception) {
+            inForeground = false
             LogRepository.w("[VpnService] startForeground failed: ${e.message}")
             try { stopSelf() } catch (_: Exception) {}
         }
+    }
+
+    /**
+     * Leaves the foreground only when no start is pending; a stop that races a new connect must never win.
+     * [force] is for the final decision of a stop command itself, which already knows no newer command exists.
+     */
+    private fun leaveForeground(force: Boolean = false) {
+        if (!force && (commandInFlight || startupJob?.isActive == true)) {
+            LogRepository.i("[VpnService] a connect is in flight -> keeping the foreground state")
+            return
+        }
+        inForeground = false
+        runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }
     }
 
     private fun updateNotification() {
         val status = ConnectionController.status.value
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         if (status == ConnectionStatus.STOPPED) {
-            manager.cancel(NOTIFICATION_ID)
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            leaveForeground()
+            if (!inForeground) manager.cancel(NOTIFICATION_ID)
             return
         }
         val text = when (status) {
@@ -1296,6 +1366,7 @@ class AetherVpnService : VpnService() {
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
         wakeLock = null
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        inForeground = false
         manager.cancel(NOTIFICATION_ID)
         stopForeground(STOP_FOREGROUND_REMOVE)
         Bridge.tunActive.value = false

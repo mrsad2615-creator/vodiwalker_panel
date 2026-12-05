@@ -407,8 +407,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           disable-animations: true
           script: |
-            set -uo pipefail
-            set -uo pipefail
+            # No `set -o pipefail`: the runner hands this to `sh`, and dash rejects it.
+            # With `-e` folded in it exited 2 before installing anything, which the job
+            # reported as a smoke-test failure -- the same class of mistake as the `tee`
+            # exit status earlier in this file, where the harness reported on itself
+            # instead of on the app.
+            set -u
+            set +e
             APK=$(find hgallery/app/build/outputs/apk/release -name '*.apk' | head -1)
             echo "apk: $APK ($(stat -c%s "$APK") bytes)"
             # The failure reason has to be in the annotation, not only in the console: this

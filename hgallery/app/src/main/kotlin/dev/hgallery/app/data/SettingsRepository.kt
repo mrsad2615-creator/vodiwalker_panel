@@ -10,6 +10,10 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.hgallery.app.ui.theme.HgThemeMode
 import dev.hgallery.core.RepeatMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -72,6 +76,31 @@ class SettingsRepository(context: Context) {
 
     private val appContext = context.applicationContext
 
+    /**
+     * A scope for writes that outlives the screen that asked for them.
+     *
+     * Every write below used to be launched from the Settings screen's
+     * `rememberCoroutineScope()`, which is cancelled when the screen leaves composition. A
+     * tap and a tap on Back in quick succession cancelled the write, so the setting appeared
+     * to change and was never stored -- `theChoiceSurvivesLeavingAndReopeningTheScreen` failed
+     * on exactly that, the only failing test in run 47454318694.
+     *
+     * A preference write is a user action with a result, so it must not be owned by a
+     * composition that may be disposed mid-write. `SupervisorJob` so one failed write does
+     * not cancel the others; `Dispatchers.IO` because DataStore touches disk.
+     */
+    private val writeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+    /**
+     * Stores the repeat mode and does not return until it is written.
+     *
+     * `suspend` rather than fire-and-forget so a test can await it, but it is also safe to
+     * call from a screen's own scope because the write itself survives that scope ending.
+     */
+    suspend fun setRepeatMode(mode: RepeatMode) = withContext(writeScope.coroutineContext) {
+        appContext.preferences.edit { it[Keys.REPEAT_MODE] = mode.name }
+    }
+
     val settings: Flow<HgSettings> = appContext.preferences.data.map { prefs ->
         HgSettings(
             themeMode = HgThemeMode.fromStored(prefs[Keys.THEME_MODE]),
@@ -82,7 +111,7 @@ class SettingsRepository(context: Context) {
         )
     }
 
-    suspend fun setThemeMode(mode: HgThemeMode) {
+    suspend fun setThemeMode(mode: HgThemeMode) = withContext(writeScope.coroutineContext) {
         appContext.preferences.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
@@ -92,7 +121,7 @@ class SettingsRepository(context: Context) {
      * A pinch gesture computes its target from finger distance and can overshoot; storing
      * an unclamped value would leave the grid in a state the setting can never return to.
      */
-    suspend fun setGridColumns(columns: Int) {
+    suspend fun setGridColumns(columns: Int) = withContext(writeScope.coroutineContext) {
         appContext.preferences.edit {
             it[Keys.GRID_COLUMNS] = columns.coerceIn(
                 HgSettings.MIN_GRID_COLUMNS,
@@ -101,12 +130,8 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    suspend fun setFilmstripVisible(visible: Boolean) {
+    suspend fun setFilmstripVisible(visible: Boolean) = withContext(writeScope.coroutineContext) {
         appContext.preferences.edit { it[Keys.FILMSTRIP_VISIBLE] = visible }
-    }
-
-    suspend fun setRepeatMode(mode: RepeatMode) {
-        appContext.preferences.edit { it[Keys.REPEAT_MODE] = mode.name }
     }
 
     /**

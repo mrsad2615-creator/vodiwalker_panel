@@ -110,19 +110,43 @@ jobs:
             [ -n "$u" ] || { echo "no session url for $f, skipping"; return 0; }
             local size; size=$(stat -c %s "$f")
             echo "uploading $f ($size bytes)"
-            local hdr; hdr=$(mktemp); local body; body=$(mktemp)
-            curl -sS --http1.1 --retry 4 --retry-delay 5 --retry-all-errors -D "$hdr" -o "$body" -X PUT \
-              -H "X-Goog-Upload-Offset: 0" \
-              -H "X-Goog-Upload-Command: upload, finalize" \
-              -H "Content-Type: application/octet-stream" \
-              --data-binary "@$f" "$u"
-            grep -i -E "^HTTP/|x-goog-upload-status" "$hdr" || true
-            if grep -qi "x-goog-upload-status: final" "$hdr"; then
+            # Chunked resumable upload (8 MiB pieces): a single 100 MB PUT was dropped by the runner network
+            # for the universal APK twice, while the 46 MB arm64 one went through - chunks retry per piece.
+            local hdr; hdr=$(mktemp); local body; body=$(mktemp); local chunk; chunk=$(mktemp)
+            local offset=0 piece=8388608 sent status=""
+            local ok=1
+            while [ "$offset" -lt "$size" ]; do
+              sent=$(( size - offset < piece ? size - offset : piece ))
+              # pieces are whole MiBs (the last one may be shorter), so dd works in 1 MiB blocks instead of bytes
+              if [ $(( offset + sent )) -lt "$size" ]; then sent=$(( sent / 1048576 * 1048576 )); fi
+              dd if="$f" of="$chunk" bs=1048576 skip=$(( offset / 1048576 )) count=$(( sent / 1048576 )) status=none
+              if [ $(( sent % 1048576 )) -ne 0 ]; then
+                dd if="$f" of="$chunk" bs=1 skip=$(( offset + sent - sent % 1048576 )) count=$(( sent % 1048576 )) conv=notrunc oflag=append status=none
+              fi
+              if [ $(( offset + sent )) -ge "$size" ]; then cmd="upload, finalize"; else cmd="upload"; fi
+              local attempt=0
+              while :; do
+                attempt=$(( attempt + 1 ))
+                curl -sS --http1.1 --max-time 600 -D "$hdr" -o "$body" -X PUT \
+                  -H "X-Goog-Upload-Offset: $offset" \
+                  -H "X-Goog-Upload-Command: $cmd" \
+                  -H "Content-Type: application/octet-stream" \
+                  --data-binary "@$chunk" "$u" && break
+                if [ "$attempt" -ge 5 ]; then ok=0; break; fi
+                echo "piece at $offset failed (attempt $attempt), retrying"; sleep $(( attempt * 5 ))
+              done
+              grep -i -E "^HTTP/|x-goog-upload-status" "$hdr" | tail -2 || true
+              if [ "$ok" -eq 0 ]; then break; fi
+              status=$(grep -i "x-goog-upload-status" "$hdr" | tail -1 | tr -d '\r' | awk '{print $2}')
+              offset=$(( offset + sent ))
+            done
+            if [ "$ok" -eq 1 ] && echo "$status" | grep -qi "final"; then
               meta=$(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)
               echo "::notice title=Drive upload ok::$f -> ${meta}"
             else
-              echo "::warning title=Drive upload failed for $f::$(head -c 400 "$body" | tr '\n' ' ')"
+              echo "::warning title=Drive upload failed for $f::status=$status $(head -c 400 "$body" | tr '\n' ' ')"
             fi
+            rm -f "$chunk"
           }
           for apk in *.apk; do
             case "$apk" in

@@ -260,6 +260,18 @@ private fun ChoiceRow(
     val palette = hgPalette
     Row(
         modifier = modifier
+            // The tag and the selection have to live on the same node.
+            //
+            // `selectable` merges its descendants into a semantics node of its own, and
+            // `Selected` is reported by the merger rather than by the child beneath it. With
+            // the tag supplied by the call site it landed on this Row while the merger sat
+            // above it, so the tagged node carried no `Selected` property at all -- the
+            // assertion failed with an empty semantics dump, which is what an absent
+            // property looks like.
+            //
+            // Merging here makes this Row the node a test or a screen reader is pointed at,
+            // with the tag, the role and the selected state readable from it.
+            .semantics(mergeDescendants = true) {}
             .fillMaxWidth()
             .heightIn(min = HgMetrics.MinTouchTarget)
             .clip(RoundedCornerShape(hgShapes.tile))

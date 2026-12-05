@@ -137,6 +137,13 @@ class RepeatModeTest {
         rule.waitForIdle()
         openSettings()
 
+        // Reopening recreates the list, so it is scrolled back to the top and the repeat
+        // rows are not composed. Asserting on them without scrolling first fails with
+        // "could not find any node" -- which looks like a lost setting and is a row that
+        // has not been drawn. The other three tests in this class scroll through
+        // `selectMode`; this one asserts without selecting, so it needs to scroll itself.
+        scrollTo(HgTestTags.repeatOption(RepeatMode.ONE.name))
+
         assertSelection(RepeatMode.ONE, selected = true)
     }
 

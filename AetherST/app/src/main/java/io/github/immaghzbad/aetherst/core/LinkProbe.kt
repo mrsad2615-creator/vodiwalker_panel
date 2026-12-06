@@ -86,7 +86,7 @@ object LinkProbe {
 
     /** One small HTTPS request through 127.0.0.1:[port]: the round-trip in ms, -1 when nothing answered. */
     suspend fun ping(port: Int, tag: String, timeoutSec: Int = 4): Int = withContext(Dispatchers.IO) {
-        val c = client(port, timeoutSec)
+        val c = client(port, timeoutSec.toLong())
         val t0 = System.nanoTime()
         val ok = runCatching {
             c.newCall(Request.Builder().url(TRACE_URL).build()).execute().use { resp ->

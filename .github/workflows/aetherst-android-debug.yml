@@ -80,8 +80,10 @@ jobs:
           set -e
           tail -n 300 ../ci/logs/build.log > ../ci/logs/build.tail.log && mv -f ../ci/logs/build.tail.log ../ci/logs/build.log
           if [ "$status" -ne 0 ]; then
-            summary=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/build.log | head -n 14 | cut -c1-180 | tr '\n' '|')
-            echo "::error title=Gradle assembleDebug failed (exit $status)::${summary:0:1500}"
+            # Every compiler error as an annotation of its own: the job log itself is not readable from outside.
+            grep -E '^e: ' ../ci/logs/build.log | sed -E 's#^e: file:///home/runner/work/[^/]+/[^/]+/##' | cut -c1-400 | head -n 30 | while IFS= read -r line; do echo "::error title=kotlinc::$line"; done
+            summary=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/build.log | grep -vE '^e: ' | head -n 6 | cut -c1-180 | tr '\n' '|')
+            echo "::error title=Gradle assembleDebug failed (exit $status)::${summary:0:900}"
             exit "$status"
           fi
 
@@ -243,8 +245,9 @@ jobs:
           set -e
           tail -n 300 ../ci/logs/render.log > ../ci/logs/render.tail.log && mv -f ../ci/logs/render.tail.log ../ci/logs/render.log
           if [ "$status" -ne 0 ]; then
-            summary=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/render.log | head -n 14 | cut -c1-180 | tr '\n' '|')
-            echo "::error title=Screenshots render failed (exit $status)::${summary:0:1500}"
+            grep -E '^e: ' ../ci/logs/render.log | sed -E 's#^e: file:///home/runner/work/[^/]+/[^/]+/##' | cut -c1-400 | head -n 30 | while IFS= read -r line; do echo "::error title=kotlinc::$line"; done
+            summary=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/render.log | grep -vE '^e: ' | head -n 6 | cut -c1-180 | tr '\n' '|')
+            echo "::error title=Screenshots render failed (exit $status)::${summary:0:900}"
             exit "$status"
           fi
 

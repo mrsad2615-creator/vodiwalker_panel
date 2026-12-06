@@ -144,7 +144,7 @@ object StringsEn : AppStrings {
     override val AGENT_WHY_CHAIN = "Psiphon chain raised"
     override val AGENT_WHY_TREND = "round trip climbing"
     override val AGENT_LEVEL_WIDE = "wide search"
-    override val AGENT_MEMORY = "%1$d edges remembered, %2$d proven"
+    override val AGENT_MEMORY = "%1\$d edges remembered, %2\$d proven"
     override val AGENT_WHY_SWITCH_FAILED = "Switch did not happen"
     override val BEST_CONN_LATENCY = "latency"
     override val BEST_CONN_SPEED = "speed"

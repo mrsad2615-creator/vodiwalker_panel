@@ -320,7 +320,7 @@ fun BestConnectionCard(
                                 if (memEdges > 0) {
                                     Spacer(modifier = Modifier.height((5 * s).dp))
                                     Text(
-                                        text = strings.AGENT_MEMORY.replace("%1$d", memEdges.toString()).replace("%2$d", (st?.memoryProven ?: 0).toString()) +
+                                        text = strings.AGENT_MEMORY.replace("%1\$d", memEdges.toString()).replace("%2\$d", (st?.memoryProven ?: 0).toString()) +
                                             if ((st?.agentLevel ?: 0) >= 2) " \u00b7 ${strings.AGENT_LEVEL_WIDE}" else "",
                                         color = ScoutSecondary.copy(alpha = 0.85f),
                                         fontSize = (10 * s).sp,

@@ -596,7 +596,7 @@ private fun OnboardingFooter(currentStep: OnboardingStep, scaleFactor: Float) {
             val isSelected = step == currentStep
             val width by animateDpAsState(
                 targetValue = if (isSelected) 24.dp else 8.dp,
-                animationSpec = Motion.ContentSpring,
+                animationSpec = Motion.ContentSpringDp,
                 label = "indicator_width"
             )
             val color by animateColorAsState(

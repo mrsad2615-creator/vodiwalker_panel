@@ -41,7 +41,7 @@ enum class SpeedUnit(val label: String, val factor: Double) {
     BPS("B/s", 1.0),
     KBPS("KB/s", 1024.0),
     MBPS("MB/s", 1024.0 * 1024.0),
-    GBPS("GB/s", 1024.0 * 1024.0 * 1024.0)
+    GBPS("GB/s", 1024.0 * 1024.0 * 1024.0);
 
     companion object {
         fun autoSelect(bytesPerSec: Double): SpeedUnit {

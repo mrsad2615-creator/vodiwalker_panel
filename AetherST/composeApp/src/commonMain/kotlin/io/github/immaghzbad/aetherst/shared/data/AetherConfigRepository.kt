@@ -712,7 +712,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             else -> current
         }
         updated = enforceWireGuardConstraints(updated)
-        LogRepository.i("Configuration profile applied: ${p}resetId")
+        LogRepository.i("Configuration profile applied: $presetId")
         saveToSettings("", updated)
         saveProtocolSettings(updated)
         saveToSettings("manual_", updated)

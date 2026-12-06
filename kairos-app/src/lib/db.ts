@@ -4,6 +4,7 @@ import type { ClockSegment } from '@/lib/chrono/plan';
 import type { PomodoroPhase } from '@/lib/focusTimer';
 import type {
   AssistantHistoryEntry,
+  CompanionMediaRecord,
   FocusModeType,
   FocusSession,
   Goal,
@@ -26,6 +27,7 @@ import { createId } from './format';
 import type { Authority, EventEntity, EventKind, EventSource, KairosEvent } from './events';
 import type { PermissionGrant } from './permissions';
 import type { UndoEntry } from './undo';
+import { encryptCompanionImagesFromBackup, exportCompanionImagesForEncryptedBackup } from './companionVault';
 
 export const DEFAULT_SETTINGS: UserSettings = {
   id: 'default',
@@ -81,6 +83,8 @@ class KairosDatabase extends Dexie {
   projectStages!: Table<ProjectStage, string>;
   assistantHistory!: Table<AssistantHistoryEntry, string>;
   knowledgeNotes!: Table<KnowledgeNote, string>;
+  companionMedia!: Table<CompanionMediaRecord, string>;
+  companionVaultKeys!: Table<{ id: 'gallery'; key: CryptoKey }, string>;
 
   constructor() {
     super('KairosLuxuryProductivityDB');
@@ -214,6 +218,10 @@ class KairosDatabase extends Dexie {
 
     // v8 — local knowledge vault notes. Existing rows remain untouched.
     this.version(8).stores({ knowledgeNotes: 'id, updatedAt, pinned, *tags' });
+
+    // v9 — user-owned companion images are stored only as encrypted ciphertext.
+    // A device-local, non-extractable CryptoKey is structured-cloned by IndexedDB.
+    this.version(9).stores({ companionMedia: 'id, createdAt, isHidden, isFeatured', companionVaultKeys: 'id' });
   }
 }
 
@@ -934,9 +942,10 @@ export async function exportBackup(): Promise<KairosBackupPayload> {
         db.knowledgeNotes.toArray(),
       ]));
   const settings = settingsRow ?? { ...DEFAULT_SETTINGS };
+  const companionImages = await exportCompanionImagesForEncryptedBackup();
   return {
-    // v5 adds local knowledge notes. Older v1–v4 files remain readable.
-    version: 5,
+    // v6 adds private companion images; SettingsPage requires encrypted export when present.
+    version: 6,
     exportedAt: new Date().toISOString(),
     app: 'KAIROS',
     tasks,
@@ -952,6 +961,7 @@ export async function exportBackup(): Promise<KairosBackupPayload> {
     projectStages,
     assistantHistory,
     knowledgeNotes,
+    ...(companionImages.length ? { companionImages } : {}),
   };
 }
 
@@ -963,7 +973,7 @@ export interface BackupImportResult {
 /** Point-in-time estimate only; import repeats the checks inside its write transaction. */
 export async function inspectBackup(payload: KairosBackupPayload): Promise<BackupImportResult> {
   validateBackup(payload);
-  return db.transaction('r', BACKUP_COLLECTIONS.map((name) => db.table(name)), async () => {
+  return db.transaction('r', [...BACKUP_COLLECTIONS.map((name) => db.table(name)), db.companionMedia], async () => {
     let added = 0;
     let skipped = 0;
     for (const name of BACKUP_COLLECTIONS) {
@@ -973,6 +983,11 @@ export async function inspectBackup(payload: KairosBackupPayload): Promise<Backu
       skipped += present;
       added += rows.length - present;
     }
+    const galleryRows = payload.companionImages ?? [];
+    const galleryExisting = await db.companionMedia.bulkGet(galleryRows.map((row) => row.id));
+    const galleryPresent = galleryExisting.filter((row) => row !== undefined).length;
+    skipped += galleryPresent;
+    added += galleryRows.length - galleryPresent;
     return { added, skipped };
   });
 }
@@ -981,6 +996,7 @@ export async function inspectBackup(payload: KairosBackupPayload): Promise<Backu
 export async function importBackup(payload: KairosBackupPayload, options?: { restorePreferences?: boolean }): Promise<BackupImportResult> {
   validateBackup(payload);
   const preferences = options?.restorePreferences ? restorableSettings(payload.settings) : undefined;
+  const encryptedCompanionImages = await encryptCompanionImagesFromBackup(payload.companionImages ?? []);
   let added = 0;
   let skipped = 0;
   async function addMissing<T extends { id: string }>(table: Table<T, string>, rows?: T[]) {
@@ -998,7 +1014,7 @@ export async function importBackup(payload: KairosBackupPayload, options?: { res
     (sampleEligibleRows.length > 0 && payload.settings?.hasSampleData === true);
   await db.transaction(
     'rw',
-    [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.journal, db.projects, db.projectStages, db.assistantHistory, db.knowledgeNotes, db.settings, db.activeRun],
+    [db.tasks, db.habits, db.habitLogs, db.focusSessions, db.goals, db.journal, db.projects, db.projectStages, db.assistantHistory, db.knowledgeNotes, db.companionMedia, db.settings, db.activeRun],
     async () => {
       if (preferences && await db.activeRun.get('active')) throw new Error('focus-session-active');
       await addMissing(db.tasks, payload.tasks);
@@ -1011,6 +1027,7 @@ export async function importBackup(payload: KairosBackupPayload, options?: { res
       await addMissing(db.projectStages, payload.projectStages);
       await addMissing(db.assistantHistory, payload.assistantHistory);
       await addMissing(db.knowledgeNotes, payload.knowledgeNotes);
+      await addMissing(db.companionMedia, encryptedCompanionImages);
       if (containsSamples || preferences) {
         const current = await db.settings.get('default');
         await db.settings.put({
@@ -1048,6 +1065,8 @@ export async function clearAllUserData(): Promise<void> {
       db.migrationLog,
       db.assistantHistory,
       db.knowledgeNotes,
+      db.companionMedia,
+      db.companionVaultKeys,
     ],
     async () => {
       // The UI can be stale, or another context may have persisted a session
@@ -1070,6 +1089,8 @@ export async function clearAllUserData(): Promise<void> {
         db.migrationLog.clear(),
         db.assistantHistory.clear(),
         db.knowledgeNotes.clear(),
+        db.companionMedia.clear(),
+        db.companionVaultKeys.clear(),
       ]);
       await db.settings.put({
         ...current,

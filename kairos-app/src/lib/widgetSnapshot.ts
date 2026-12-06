@@ -1,9 +1,10 @@
 import type { Task } from '@/types/domain';
-import { dateKeyToJalaali } from '@/lib/date';
+import { dateKeyToJalaali, formatJalaaliFull } from '@/lib/date';
 import { contrastRatio, DEFAULT_ACCENT, deriveAccent, WIDGET_SURFACE, WIDGET_TEXT_FALLBACK } from '@/lib/theme';
 
 export interface WidgetSnapshot {
   day: string;
+  dayLabel: string;
   year: number;
   updatedAt: number;
   accent: string;
@@ -36,8 +37,11 @@ export function buildWidgetSnapshot(tasks: Task[], day: string, showTitles: bool
       // An invalid historical date must not stop other widget data from updating.
     }
   }
+  const dateLabel = formatJalaaliFull(day);
+  const dayLabel = `${dateLabel.weekday} · ${dateLabel.day} ${dateLabel.month}`
+    .replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)]);
   return {
-    day, year, updatedAt, accent, showTitles, taskFilter,
+    day, dayLabel, year, updatedAt, accent, showTitles, taskFilter,
     todayTotal: today.length,
     todayDone: today.filter((task) => task.status === 'completed').length,
     tasks: showTitles ? today.filter((task) => taskFilter !== 'open' || task.status !== 'completed').slice(0, 3).map((task) => ({ id: task.id, title: task.title.slice(0, 80), status: task.status, sample: task.sample === true })) : [],

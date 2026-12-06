@@ -8,10 +8,10 @@ beforeEach(async () => {
 });
 
 describe('consistent backup snapshot', () => {
-  it('exports and restores knowledge vault notes in backup format v5', async () => {
+  it('exports and restores knowledge vault notes in backup format v6', async () => {
     await db.knowledgeNotes.put({ id: 'note-1', title: 'Local', content: 'Only local', tags: ['idea'], pinned: true, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-02T00:00:00.000Z' });
     const backup = await exportBackup();
-    expect(backup.version).toBe(5);
+    expect(backup.version).toBe(6);
     expect(backup.knowledgeNotes).toEqual(await db.knowledgeNotes.toArray());
     await db.knowledgeNotes.clear();
     expect(await importBackup(backup)).toEqual({ added: 1, skipped: 0 });

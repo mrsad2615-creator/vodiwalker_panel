@@ -13,6 +13,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.widget.RemoteViews;
 import android.view.View;
 import androidx.core.graphics.ColorUtils;
@@ -46,7 +47,7 @@ public final class ChronoWidget {
         }
     }
 
-    private static RemoteViews build(Context context, int height) {
+    static RemoteViews build(Context context, int height) {
         SharedPreferences prefs = context.getSharedPreferences("kairos_chrono", Context.MODE_PRIVATE);
         String label = prefs.getString("label", "KAIROS");
         String subtitle = prefs.getString("subtitle", "");
@@ -79,10 +80,12 @@ public final class ChronoWidget {
         views.setViewVisibility(R.id.widget_live, present && running ? View.VISIBLE : View.GONE);
         if (progress >= 0) {
             views.setProgressBar(R.id.widget_progress, 100, progress, false);
-            views.setImageViewBitmap(R.id.widget_progress_ring, progressRing(progress));
+            views.setImageViewBitmap(R.id.widget_progress_ring_frame_a, progressRing(progress, false));
+            views.setImageViewBitmap(R.id.widget_progress_ring_frame_b, progressRing(progress, true));
             views.setContentDescription(R.id.widget_progress_ring, "پیشرفت جلسه " + progress + " درصد");
         } else {
-            views.setImageViewBitmap(R.id.widget_progress_ring, progressRing(-1));
+            views.setImageViewBitmap(R.id.widget_progress_ring_frame_a, progressRing(-1, false));
+            views.setImageViewBitmap(R.id.widget_progress_ring_frame_b, progressRing(-1, true));
             views.setContentDescription(R.id.widget_progress_ring,
                     present ? "جلسهٔ آزاد؛ زمان سپری‌شده" : "آمادهٔ شروع تمرکز");
         }
@@ -113,43 +116,72 @@ public final class ChronoWidget {
         return views;
     }
 
-    /** Segmented instrument dial. A live Chronometer carries the time; this ring
-     * communicates the real elapsed fraction without a second-by-second redraw. */
-    private static Bitmap progressRing(int progress) {
+    /** Beveled luminous progress dial; restrained cardinal marks keep the timer legible. */
+    private static Bitmap progressRing(int progress, boolean highlight) {
         final int size = 240;
-        final float cx = size / 2f, cy = size / 2f, inner = 84f, outer = 106f;
+        final float cx = size / 2f, cy = size / 2f, radius = 91f;
         Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        RectF arc = new RectF(cx - radius, cy - radius, cx + radius, cy + radius);
+        int clamped = Math.max(0, Math.min(100, progress));
+
+        // Dark bezel with a fine cool-metal edge.
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeCap(Paint.Cap.ROUND);
-        paint.setColor(Color.argb(20, 255, 255, 255));
-        paint.setStrokeWidth(1.5f);
+        paint.setStrokeWidth(1.6f);
+        paint.setColor(Color.argb(54, 222, 222, 222));
         canvas.drawCircle(cx, cy, 114f, paint);
-        int ticks = 72;
-        int lit = progress < 0 ? 0 : Math.round(ticks * Math.min(100, progress) / 100f);
-        for (int i = 0; i < ticks; i++) {
-            double angle = Math.toRadians(-90d + i * 360d / ticks);
-            float start = i % 6 == 0 ? inner - 7f : inner;
-            float end = i % 6 == 0 ? outer + 1f : outer - 2f;
-            paint.setStrokeWidth(i % 6 == 0 ? 4.2f : 2.5f);
-            if (i < lit) {
-                float position = lit <= 1 ? 0f : (float) i / (lit - 1);
-                int color = position < .62f
-                        ? ColorUtils.blendARGB(Color.rgb(159, 112, 255), Color.rgb(105, 203, 255), position / .62f)
-                        : ColorUtils.blendARGB(Color.rgb(105, 203, 255), Color.rgb(255, 194, 126), (position - .62f) / .38f);
-                paint.setColor(color);
-                paint.setAlpha(248);
-            } else {
-                paint.setColor(Color.rgb(113, 111, 125));
-                paint.setAlpha(progress < 0 ? 100 : 88);
-            }
-            float x1 = cx + (float) Math.cos(angle) * start;
-            float y1 = cy + (float) Math.sin(angle) * start;
-            float x2 = cx + (float) Math.cos(angle) * end;
-            float y2 = cy + (float) Math.sin(angle) * end;
-            canvas.drawLine(x1, y1, x2, y2, paint);
+        paint.setStrokeWidth(1f);
+        paint.setColor(Color.argb(22, 255, 255, 255));
+        canvas.drawCircle(cx, cy, 76f, paint);
+
+        // Fine minute marks and four heavier anchors form a precise monochrome instrument dial.
+        paint.setStrokeCap(Paint.Cap.ROUND);
+        for (int i = 0; i < 24; i++) {
+            double angle = Math.toRadians(-90 + i * 15d);
+            boolean major = i % 6 == 0;
+            paint.setStrokeWidth(major ? 2.6f : 1.2f);
+            paint.setColor(Color.argb(major ? (highlight ? 150 : 92) : (highlight ? 62 : 34), 224, 224, 224));
+            float inner = major ? 102f : 106f;
+            canvas.drawLine(cx + (float) Math.cos(angle) * inner, cy + (float) Math.sin(angle) * inner,
+                    cx + (float) Math.cos(angle) * 112f, cy + (float) Math.sin(angle) * 112f, paint);
+        }
+
+        paint.setStrokeWidth(11f);
+        paint.setColor(Color.argb(62, 194, 194, 194));
+        canvas.drawArc(arc, -90, 360, false, paint);
+        if (progress >= 0 && clamped > 0) {
+            paint.setStrokeWidth(20f);
+            paint.setColor(Color.argb(highlight ? 106 : 64, 127, 127, 127));
+            paint.setMaskFilter(new android.graphics.BlurMaskFilter(10f, android.graphics.BlurMaskFilter.Blur.NORMAL));
+            canvas.drawArc(arc, -90, clamped * 3.6f, false, paint);
+            paint.setMaskFilter(null);
+
+            int violet = Color.rgb(141, 141, 141);
+            int cyan = Color.rgb(193, 193, 193);
+            int blue = Color.rgb(152, 152, 152);
+            android.graphics.SweepGradient gradient = new android.graphics.SweepGradient(cx, cy,
+                    new int[] { violet, cyan, blue, violet }, new float[] { 0f, .4f, .76f, 1f });
+            android.graphics.Matrix rotation = new android.graphics.Matrix();
+            rotation.setRotate(-90, cx, cy);
+            gradient.setLocalMatrix(rotation);
+            paint.setShader(gradient);
+            paint.setStrokeWidth(11f);
+            canvas.drawArc(arc, -90, clamped * 3.6f, false, paint);
+            paint.setShader(null);
+
+            double angle = Math.toRadians(-90 + clamped * 3.6f);
+            float x = cx + (float) Math.cos(angle) * radius;
+            float y = cy + (float) Math.sin(angle) * radius;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(Color.argb(highlight ? 150 : 92, 201, 201, 201));
+            canvas.drawCircle(x, y, highlight ? 9f : 7f, paint);
+            paint.setColor(Color.WHITE);
+            canvas.drawCircle(x, y, highlight ? 3.8f : 2.8f, paint);
         }
         return bitmap;
     }
+
+
+
 }

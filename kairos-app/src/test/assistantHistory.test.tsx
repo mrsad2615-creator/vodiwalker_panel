@@ -90,7 +90,7 @@ describe('assistant history durability and recovery', () => {
   it('round-trips history in v5 backups, preserves collisions, validates rows, and wipes it', async () => {
     await db.assistantHistory.put(entry);
     const backup = await exportBackup();
-    expect(backup.version).toBe(5);
+    expect(backup.version).toBe(6);
     expect(backup.assistantHistory).toEqual([entry]);
     const corrupt = { ...backup, assistantHistory: [{ ...entry, action: { label: 'x', tab: 'delete' } }] };
     expect(() => validateBackup(corrupt)).toThrow('invalid-backup');

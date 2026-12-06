@@ -16,6 +16,8 @@ import { applyConfirmedChange, interpretAssistantRequest, previewChange, revertA
 import { buildDailyBrief } from '@/lib/coach';
 import { triggerHaptic } from '@/lib/native';
 import { db } from '@/lib/db';
+import { decryptCompanionImage, encryptCompanionImage, requestPersistentLocalStorage } from '@/lib/companionVault';
+import type { CompanionMediaRecord } from '@/types/domain';
 import { createId } from '@/lib/format';
 import { deleteAssistantHistorySnapshot } from '@/lib/assistantHistory';
 import type { AssistantHistoryEntry, NavTab } from '@/types/domain';
@@ -41,6 +43,15 @@ export function CommandCenter() {
   const [companionExpanded, setCompanionExpanded] = useState(false);
   const [cinematicPlay, setCinematicPlay] = useState(false);
   const [modelRevealed, setModelRevealed] = useState(false);
+  const [userGallery, setUserGallery] = useState<CompanionMediaRecord[]>([]);
+  const [galleryReady, setGalleryReady] = useState(false);
+  const [selectedGalleryId, setSelectedGalleryId] = useState<string | null>(null);
+  const [galleryUrls, setGalleryUrls] = useState<Record<string, string>>({});
+  const [galleryError, setGalleryError] = useState('');
+  const galleryInputRef = useRef<HTMLInputElement>(null);
+  const visibleUserGallery = userGallery.filter((row) => !row.isHidden);
+  const hasCustomGallery = userGallery.length > 0;
+  const featuredUserPhoto = visibleUserGallery.find((row) => row.id === selectedGalleryId) ?? visibleUserGallery.find((row) => row.isFeatured) ?? visibleUserGallery[0];
   const activationHoldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const companionViews = {
     full: { label: 'تمام‌قد', src: '/companions/kai/full.webp' },
@@ -65,6 +76,11 @@ export function CommandCenter() {
     const shutdownTimer = window.setTimeout(() => { setCinematicPlay(false); setModelRevealed(false); }, CINEMATIC_VIEWS.length * 2800);
     return () => { window.clearInterval(timer); window.clearTimeout(shutdownTimer); };
   }, [cinematicPlay]);
+  useEffect(() => {
+    if (!modelRevealed || !hasCustomGallery) return;
+    const timer = window.setTimeout(() => setModelRevealed(false), 60_000);
+    return () => window.clearTimeout(timer);
+  }, [modelRevealed, hasCustomGallery]);
   const commandInputRef = useRef<HTMLInputElement>(null);
   const [readError, setReadError] = useState('');
   const lastReadTopic = useRef<ReadTopic | null>(null);
@@ -95,10 +111,26 @@ export function CommandCenter() {
   const snapshot = useLiveQuery(readAssistantSnapshot);
   const { tasks, habits, habitLogs, goals, projects, stages, sessions, lastChange, lastBatch } = snapshot ?? EMPTY_SNAPSHOT;
   const { activeTab, setActiveTab, pushToast, focus } = useApp();
+  useEffect(() => {
+    let active = true;
+    const urls: Record<string, string> = {};
+    void db.companionMedia.toArray().then(async (rows) => {
+      if (!active) return;
+      setUserGallery(rows);
+      setGalleryReady(true);
+      if (!modelRevealed) return;
+      const decoded = await Promise.all(rows.map(async (row) => [row.id, URL.createObjectURL(await decryptCompanionImage(row))] as const));
+      if (!active) { decoded.forEach(([, url]) => URL.revokeObjectURL(url)); return; }
+      decoded.forEach(([id, url]) => { urls[id] = url; });
+      setGalleryUrls(urls);
+    }).catch(() => { setGalleryReady(true); setGalleryError('گالری رمزگشایی نشد؛ داده‌ها دست‌نخورده باقی مانده‌اند.'); });
+    return () => { active = false; Object.values(urls).forEach(URL.revokeObjectURL); setGalleryUrls({}); };
+  }, [modelRevealed]);
+
   const beginActivationHold = () => {
     if (cinematicPlay || activationHoldTimer.current) return;
-    // Start fetching the first cinematic frames during the five-second hold.
-    for (const pose of CINEMATIC_VIEWS) {
+    // Only prepare bundled frames when the companion's default gallery is active.
+    if (!hasCustomGallery) for (const pose of CINEMATIC_VIEWS) {
       const image = new Image();
       image.decoding = 'async';
       image.src = companionViews[pose].src;
@@ -106,9 +138,54 @@ export function CommandCenter() {
     activationHoldTimer.current = setTimeout(() => {
       activationHoldTimer.current = null;
       setModelRevealed(true);
-      setCinematicPlay(true);
+      setCinematicPlay(!hasCustomGallery);
       void triggerHaptic('light');
-    }, 5000);
+    }, 2000);
+  };
+  const addGalleryImages = async (files: File[]) => {
+    if (!files.length) return;
+    setGalleryError('');
+    try {
+      await requestPersistentLocalStorage();
+      const records = await Promise.all(files.map((file) => encryptCompanionImage(file)));
+      const currentRows = await db.companionMedia.toArray();
+      const featuredId = records[0]?.id;
+      const normalizedExisting = currentRows.map((row) => ({ ...row, isFeatured: false }));
+      const featuredRecords = records.map((record, index) => ({ ...record, isFeatured: index === 0 }));
+      await db.transaction('rw', [db.companionMedia], async () => {
+        if (normalizedExisting.length) await db.companionMedia.bulkPut(normalizedExisting);
+        await db.companionMedia.bulkAdd(featuredRecords);
+      });
+      const previews = await Promise.all(featuredRecords.map(async (record) => [record.id, URL.createObjectURL(await decryptCompanionImage(record))] as const));
+      setUserGallery([...normalizedExisting, ...featuredRecords]);
+      setSelectedGalleryId(featuredId ?? null);
+      setCinematicPlay(false);
+      setGalleryReady(true);
+      setGalleryUrls((current) => ({ ...current, ...Object.fromEntries(previews) }));
+    } catch (error) {
+      setGalleryError(error instanceof Error && error.message === 'unsupported-image' ? 'فقط فایل‌های JPEG، PNG یا WebP پذیرفته می‌شوند.' : 'افزودن عکس ناموفق بود؛ فرمت پشتیبانی‌شده و سقف ۱۲ مگابایت برای هر عکس را بررسی کن.');
+    }
+  };
+  const setGalleryDefault = async (row: CompanionMediaRecord) => {
+    await db.transaction('rw', [db.companionMedia], async () => {
+      const rows = await db.companionMedia.toArray();
+      await db.companionMedia.bulkPut(rows.map((item) => ({ ...item, isFeatured: item.id === row.id })));
+    });
+    setUserGallery((rows) => rows.map((item) => ({ ...item, isFeatured: item.id === row.id })));
+    setSelectedGalleryId(row.id);
+  };
+  const toggleGalleryHidden = async (row: CompanionMediaRecord) => {
+    const willHide = !row.isHidden;
+    const otherVisible = userGallery.find((item) => item.id !== row.id && !item.isHidden);
+    const promote = willHide && row.isFeatured ? otherVisible : undefined;
+    await db.transaction('rw', [db.companionMedia], async () => {
+      await db.companionMedia.put({ ...row, isHidden: willHide, isFeatured: willHide && !!promote ? false : row.isFeatured });
+      if (promote) await db.companionMedia.put({ ...promote, isFeatured: true });
+    });
+    setUserGallery((rows) => rows.map((item) => item.id === row.id
+      ? { ...item, isHidden: willHide, isFeatured: willHide && !!promote ? false : item.isFeatured }
+      : item.id === promote?.id ? { ...item, isFeatured: true } : item));
+    if (willHide && selectedGalleryId === row.id) setSelectedGalleryId(promote?.id ?? null);
   };
   const cancelActivationHold = () => {
     if (!activationHoldTimer.current) return;
@@ -349,16 +426,19 @@ export function CommandCenter() {
           <h1 className="assistant-hero__title">دستیار کایروس</h1>
           <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
         </div>
-        <button type="button" className="assistant-hero__secret-trigger" aria-label="برای فعال‌سازی نمایش ویژه، پنج ثانیه نگه دارید" disabled={cinematicPlay} onPointerDown={beginActivationHold} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>
+        <button type="button" className="assistant-hero__secret-trigger" aria-label="برای فعال‌سازی نمایش خصوصی، دو ثانیه نگه دارید" disabled={cinematicPlay} onPointerDown={beginActivationHold} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>
         <span className="sr-only" aria-live="polite">{modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
       </header>
       {modelRevealed && <section className="companion-studio companion-studio--kai" aria-label="گالری شخصیت کای" data-expanded={companionExpanded} data-cinematic={cinematicPlay}>
         <div className="companion-studio__art companion-studio__art--kai">
-          <span className="companion-studio__art-caption">KAI · CHARACTER STUDY</span>
-          <img key={companionPose} data-view={companionPose} className="companion-studio__figure companion-studio__figure--kai" src={companionViews[companionPose].src} alt={`کای، ${companionViews[companionPose].label}`} width="450" height="1254" loading="eager" decoding="async" fetchPriority="high" />
+          <span className="companion-studio__art-caption">{hasCustomGallery ? 'PRIVATE USER GALLERY' : 'KAI · CHARACTER STUDY'}</span>
+          {!galleryReady ? <p role="status" className="companion-studio__note">در حال آماده‌سازی گالری خصوصی…</p> : hasCustomGallery ? (featuredUserPhoto && galleryUrls[featuredUserPhoto.id]
+            ? <img key={featuredUserPhoto.id} data-view="user-photo" className="companion-studio__figure companion-studio__figure--kai" src={galleryUrls[featuredUserPhoto.id]} alt="عکس خصوصی انتخاب‌شدهٔ کاربر" loading="eager" decoding="async" />
+            : <p role="status" className="companion-studio__note">{featuredUserPhoto ? 'در حال رمزگشایی عکس خصوصی…' : 'همهٔ عکس‌های کاربر پنهان هستند؛ از فهرست پایین یکی را دوباره نمایش بده.'}</p>)
+            : <img key={companionPose} data-view={companionPose} className="companion-studio__figure companion-studio__figure--kai" src={companionViews[companionPose].src} alt={`کای، ${companionViews[companionPose].label}`} width="450" height="1254" loading="eager" decoding="async" fetchPriority="high" />}
           <span aria-hidden="true" className="companion-studio__light-rake companion-studio__light-rake--one" />
           <span aria-hidden="true" className="companion-studio__light-rake companion-studio__light-rake--two" />
-          <div className="companion-studio__art-footer"><span className="companion-studio__art-index" dir="ltr">{String(Object.keys(companionViews).indexOf(companionPose) + 1).padStart(2, '0')} / 09</span><span>{companionViews[companionPose].label}</span><i aria-hidden="true" /></div>
+          <div className="companion-studio__art-footer"><span className="companion-studio__art-index" dir="ltr">{featuredUserPhoto ? `${String(visibleUserGallery.indexOf(featuredUserPhoto) + 1).padStart(2, '0')} / ${String(visibleUserGallery.length).padStart(2, '0')}` : `${String(Object.keys(companionViews).indexOf(companionPose) + 1).padStart(2, '0')} / 09`}</span><span>{hasCustomGallery ? featuredUserPhoto ? 'عکس پیش‌فرض شخصی' : 'عکس‌های شخصی پنهان' : companionViews[companionPose].label}</span><i aria-hidden="true" /></div>
         </div>
         <div className="companion-studio__content">
           <p className="eyebrow">KAIROS · CHARACTER GALLERY</p>
@@ -368,7 +448,8 @@ export function CommandCenter() {
               {companionExpanded ? 'نمای عادی' : 'نمای بزرگ'}
             </button>
           </div>
-          <p className="companion-studio__message">نه قاب از تصویر مرجع، با برش‌های دقیق چهره و اکسسوری‌ها؛ نماها را عوض کن یا حرکت سینمایی را پخش کن.</p>
+          <p className="companion-studio__message">{hasCustomGallery ? 'گالری شخصی فعال است؛ تصاویر پیش‌فرض کنار گذاشته شده‌اند و تصویر انتخابی تو به‌عنوان عکس پیش‌فرض نمایش داده می‌شود.' : 'نه قاب از تصویر مرجع، با برش‌های دقیق چهره و اکسسوری‌ها؛ نماها را عوض کن یا حرکت سینمایی را پخش کن.'}</p>
+          {galleryReady && !hasCustomGallery && <>
           <p className="companion-studio__section-label">نماهای تصویر مرجع</p>
           <div className="companion-studio__poses companion-studio__poses--kai" role="group" aria-label="انتخاب نمای تصویر کای">
             {(['full', 'portrait', 'back', 'profile', 'details'] as const).map((key) => (
@@ -390,14 +471,28 @@ export function CommandCenter() {
             <figure><img src="/companions/kai/tail-detail.webp" alt="دم پشمالوی کای" loading="lazy" /><figcaption>دم پشمالو</figcaption></figure>
             <figure><img src="/companions/kai/boots-detail.webp" alt="چکمه‌های پاشنه‌بلند کای" loading="lazy" /><figcaption>چکمه‌ها</figcaption></figure>
           </div>
+          </>}
+          <div className="companion-studio__user-gallery">
+            <p className="companion-studio__section-label">عکس‌های خصوصی تو</p>
+            <input ref={galleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => { const selectedFiles = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ''; void addGalleryImages(selectedFiles); }} />
+            <button type="button" className="companion-studio__expand" onClick={() => galleryInputRef.current?.click()}>افزودن عکس‌های کاربر</button>
+            <p className="companion-studio__note">با افزودن عکس شخصی، تصاویر همراه پیش‌فرض کنار گذاشته می‌شوند. عکس‌ها پیش از ذخیره رمزگذاری می‌شوند و در پشتیبان فقط به‌شکل رمزگذاری‌شده قرار می‌گیرند.</p>
+            {galleryError && <p role="alert" className="companion-studio__note">{galleryError}</p>}
+            <div className="companion-studio__face-strip" aria-label="عکس‌های خصوصی">
+              {visibleUserGallery.map((row) => <figure key={row.id}><button type="button" aria-pressed={featuredUserPhoto?.id === row.id} onClick={() => void setGalleryDefault(row)}><img src={galleryUrls[row.id]} alt="" loading="lazy" /><span>{row.isFeatured ? 'عکس پیش‌فرض' : 'انتخاب به‌عنوان پیش‌فرض'}</span></button><button type="button" aria-label="پنهان‌کردن عکس" onClick={() => void toggleGalleryHidden(row)}>پنهان‌کردن</button></figure>)}
+              {userGallery.some((row) => row.isHidden) && <details><summary>عکس‌های پنهان ({userGallery.filter((row) => row.isHidden).length})</summary>{userGallery.filter((row) => row.isHidden).map((row) => <button key={row.id} type="button" onClick={() => void toggleGalleryHidden(row)}>نمایش عکس</button>)}</details>}
+            </div>
+          </div>
+          {galleryReady && !hasCustomGallery && <>
           <button type="button" className="companion-studio__cinema" aria-pressed={cinematicPlay} onClick={() => cinematicPlay ? stopCinematic() : setCinematicPlay(true)}>
             <span aria-hidden="true">{cinematicPlay ? 'Ⅱ' : '▶'}</span>{cinematicPlay ? 'توقف حرکت سینمایی قاب‌ها' : 'اجرای حرکت سینمایی قاب‌ها'}
           </button>
           <p className="companion-studio__cinema-note" aria-live="polite">{cinematicPlay ? 'قاب‌های اصلی تصویر مرجع با حرکت نرم در حال نمایش‌اند.' : 'حرکت سینمایی، جابه‌جایی نرم میان قاب‌های اصلی تصویر است؛ انیمیشن بدنی نیست.'}</p>
+          </>}
           <button type="button" className="companion-studio__start" onClick={() => { setQuery(QUICK_COMMANDS[0] ?? ''); commandInputRef.current?.focus(); }}>
             شروع با یک پرسش <span aria-hidden="true">←</span>
           </button>
-          <p className="companion-studio__note">این نماها از تصویر ارسالی بریده شده‌اند؛ فعلاً تصویر ثابت است و ریگ یا انیمیشن چهره/بدن ساخته نشده.</p>
+          {!hasCustomGallery && <p className="companion-studio__note">این نماها از تصویر ارسالی بریده شده‌اند؛ فعلاً تصویر ثابت است و ریگ یا انیمیشن چهره/بدن ساخته نشده.</p>}
         </div>
       </section>}
       <div className="assistant-safety-note">

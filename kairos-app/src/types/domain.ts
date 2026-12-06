@@ -331,6 +331,18 @@ export interface ProjectStage {
   updatedAt: string;
 }
 
+/** Encrypted, user-selected raster image in the private assistant gallery. */
+export interface CompanionMediaRecord {
+  id: string;
+  createdAt: string;
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  byteLength: number;
+  iv: ArrayBuffer;
+  ciphertext: ArrayBuffer;
+  isHidden: boolean;
+  isFeatured: boolean;
+}
+
 /** A saved answer is a historical snapshot, not live knowledge or permission to act. */
 export interface AssistantHistoryEntry {
   id: string;
@@ -364,4 +376,6 @@ export interface KairosBackupPayload {
   assistantHistory?: AssistantHistoryEntry[];
   /** v5+: local knowledge vault. Older backup files omit it. */
   knowledgeNotes?: KnowledgeNote[];
+  /** v6+: plaintext image payload exists only inside a passphrase-encrypted backup envelope. */
+  companionImages?: Array<{ id: string; createdAt: string; mimeType: CompanionMediaRecord['mimeType']; byteLength: number; imageBase64: string; isHidden: boolean; isFeatured: boolean }>;
 }

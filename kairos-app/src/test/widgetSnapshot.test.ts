@@ -22,6 +22,7 @@ describe('Android widget snapshots', () => {
       task({ id: '4', archived: true, status: 'completed', completedDate: '2025-03-21' })];
     const snapshot = buildWidgetSnapshot(items, '2025-03-21', true, false);
     expect(snapshot.year).toBe(1404);
+    expect(snapshot.dayLabel).toBe('جمعه · ۱ فروردین');
     expect(snapshot.todayTotal).toBe(2);
     expect(snapshot.todayDone).toBe(1);
     expect(snapshot.tasks.map((row) => row.status)).toEqual(['todo', 'completed']);

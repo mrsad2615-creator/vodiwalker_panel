@@ -9,6 +9,7 @@ import android.graphics.Color;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.RectF;
 import android.net.Uri;
 import android.os.Bundle;
@@ -42,10 +43,10 @@ final class SectionWidget {
         }
     }
 
-    private static RemoteViews build(Context context, boolean daily, int widgetId, int height) {
+    static RemoteViews build(Context context, boolean daily, int widgetId, int height) {
         int layout;
         if (daily) {
-            layout = height >= 280 ? R.layout.daily_widget_large
+            layout = height >= 260 ? R.layout.daily_widget_large
                     : height >= 200 ? R.layout.daily_widget_medium : R.layout.daily_widget_compact;
         } else {
             layout = height >= 220 ? R.layout.annual_widget_large
@@ -59,7 +60,7 @@ final class SectionWidget {
         boolean stale = data == null || !WidgetPolicy.fresh(data.optString("day"), today);
         int summary = daily ? R.id.daily_summary : R.id.annual_summary;
         int updated = daily ? R.id.daily_updated : R.id.annual_updated;
-        views.setTextColor(summary, safeAccent(data));
+        views.setTextColor(summary, daily ? Color.rgb(240, 240, 240) : safeAccent(data));
         views.setOnClickPendingIntent(daily ? R.id.daily_root : R.id.annual_root,
                 open(context, daily ? "tasks" : "analytics", null, widgetId * 8));
 
@@ -73,6 +74,8 @@ final class SectionWidget {
             views.setTextViewText(updated, "آخرین تصویر مربوط به امروز نیست");
             if (daily) {
                 views.setViewVisibility(R.id.daily_progress, View.GONE);
+                if (WidgetPolicy.dailyRows(height) > 0) views.setViewVisibility(R.id.daily_hero, View.GONE);
+                views.setViewVisibility(R.id.daily_date, View.GONE);
                 views.setTextViewText(R.id.daily_message, "اطلاعات امروز هنوز همگام نشده است.");
                 int availableRows = WidgetPolicy.dailyRows(height);
                 for (int i = 0; i < availableRows; i++) views.setViewVisibility(ROWS[i], View.GONE);
@@ -94,15 +97,32 @@ final class SectionWidget {
     }
 
     private static void renderDaily(Context context, RemoteViews views, JSONObject data, int widgetId, int height) {
+        String dayLabel = data.optString("dayLabel", "");
+        if (height < 200 && dayLabel.contains("·")) dayLabel = dayLabel.substring(dayLabel.lastIndexOf('·') + 1).trim();
+        views.setTextViewText(R.id.daily_date, dayLabel);
+        views.setViewVisibility(R.id.daily_date, dayLabel.isEmpty() ? View.GONE : View.VISIBLE);
         int total = Math.max(0, data.optInt("todayTotal"));
         int done = Math.max(0, Math.min(total, data.optInt("todayDone")));
-        views.setTextViewText(R.id.daily_summary, fa(done) + " از " + fa(total) + " کار امروز انجام شد");
+        views.setTextViewText(R.id.daily_summary, total == 0 ? "امروز هنوز خالی است"
+                : done == total ? "همهٔ کارها انجام شد" : fa(done) + " از " + fa(total) + " کار انجام شد");
         views.setViewVisibility(R.id.daily_progress, total > 0 ? View.VISIBLE : View.GONE);
         if (total > 0) views.setProgressBar(R.id.daily_progress, 100, (int) (100L * done / total), false);
         JSONArray tasks = data.optJSONArray("tasks");
         int availableRows = WidgetPolicy.dailyRows(height);
         int count = tasks == null ? 0 : Math.min(availableRows, tasks.length());
         int visible = count;
+        if (availableRows > 0) {
+            views.setTextViewText(R.id.daily_done_count, fa(done));
+            views.setTextViewText(R.id.daily_completion_percent, total == 0 ? "—" : fa((100L * done) / total) + "٪");
+            String headline = total == 0 ? "امروز هنوز خالی است" : done == total ? "روز کامل شد" : "از " + fa(total) + " کار امروز";
+            String detail = total == 0 ? "هنوز کاری ثبت نشده"
+                    : done == total ? fa(done) + " وظیفه انجام شد" : fa(total - done) + " کار باقی‌مانده";
+            views.setTextViewText(R.id.daily_summary, headline);
+            views.setTextViewText(R.id.daily_summary_detail, detail);
+            views.setContentDescription(R.id.daily_hero, total == 0
+                    ? "امروز هیچ وظیفه‌ای ثبت نشده است"
+                    : fa(done) + " کار از " + fa(total) + " کار امروز انجام شد");
+        }
         boolean showTitles = data.optBoolean("showTitles", false);
         for (int i = 0; i < availableRows; i++) {
             JSONObject task = i < count ? tasks.optJSONObject(i) : null;
@@ -121,7 +141,7 @@ final class SectionWidget {
             views.setOnClickPendingIntent(ROWS[i], open(context, WidgetPolicy.safeTaskId(taskId) ? "task" : "tasks", taskId, widgetId * 8 + i + 1));
             views.setViewVisibility(ROWS[i], View.VISIBLE);
         }
-        String message = !showTitles ? "عنوان‌ها در تنظیمات پنهان شده‌اند" : total == 0 ? "امروز وظیفه‌ای ثبت نشده است" : count == 0 && data.optString("taskFilter").equals("open") && done == total ? "همهٔ کارهای امروز انجام شده‌اند" : visible == 0 ? "برای دیدن کارها برنامه را باز کن" : "";
+        String message = total == 0 ? "برای افزودن نخستین کار، + را لمس کن" : !showTitles ? "عنوان‌ها در تنظیمات پنهان شده‌اند" : count == 0 && data.optString("taskFilter").equals("open") && done == total ? "همهٔ کارهای امروز انجام شده‌اند" : visible == 0 ? "برای دیدن کارها برنامه را باز کن" : "";
         views.setTextViewText(R.id.daily_message, message);
         views.setViewVisibility(R.id.daily_message, message.isEmpty() ? View.GONE : View.VISIBLE);
     }
@@ -148,50 +168,98 @@ final class SectionWidget {
             if (i > 0) accessible.append("، ");
             accessible.append(names[i]).append(" ").append(fa(values[i]));
         }
-        // Medium shows graph + month anchors; large adds exact month values/caption.
-        if (!WidgetPolicy.annualShowDetails(height)) {
-            views.setViewVisibility(R.id.annual_axis, View.GONE);
-            views.setViewVisibility(R.id.annual_labels, View.GONE);
+        int[] seasons = new int[4];
+        for (int i = 0; i < 12; i++) seasons[i / 3] += values[i];
+        int[] seasonIds = { R.id.annual_spring_total, R.id.annual_summer_total, R.id.annual_autumn_total, R.id.annual_winter_total };
+        for (int i = 0; i < seasonIds.length; i++) {
+            views.setTextViewText(seasonIds[i], fa(seasons[i]));
+            views.setViewVisibility(seasonIds[i], WidgetPolicy.annualShowDetails(height) ? View.VISIBLE : View.GONE);
         }
+        // Mid-size labels summarize seasons; only the large tier includes exact totals and graph caption.
+        if (!WidgetPolicy.annualShowDetails(height)) views.setViewVisibility(R.id.annual_axis, View.GONE);
         views.setImageViewBitmap(R.id.annual_graph, annualChart(values, max, safeAccent(data)));
         views.setContentDescription(R.id.annual_graph, accessible.toString());
     }
 
-    /** Bitmap contains shapes only: all Persian text remains native and accessible.
-     * Rightmost bar is Farvardin; zero values are a baseline, never fake bars. */
+    /** Compact 3D monthly columns: real counts, jewel-tone accent, restrained bevel and baseline. */
     private static Bitmap annualChart(int[] values, int max, int accent) {
-        int width = 600, height = 120;
+        final int width = 600, height = 144;
+        final float left = 14f, right = width - 16f, top = 14f, base = 120f, depth = 5f;
         Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bitmap);
         Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        float slot = width / 12f, barWidth = 24f, base = 108f;
-        // Hairline grid and a brighter baseline turn the tiny chart into a real graph.
+        float slot = (right - left) / 12f;
+        int scale = roundedCeiling(max);
+        float plotHeight = base - top;
+
+        paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1f);
-        paint.setColor(Color.argb(34, 220, 212, 248));
-        for (int i = 1; i <= 3; i++) {
-            float y = base - i * 25f;
-            canvas.drawLine(4f, y, width - 4f, y, paint);
+        paint.setColor(Color.argb(30, 226, 226, 226));
+        for (int i = 1; i <= 2; i++) {
+            float y = base - plotHeight * i / 3f;
+            canvas.drawLine(left, y, right, y, paint);
         }
-        paint.setColor(Color.argb(86, 194, 177, 231));
-        canvas.drawRoundRect(2f, base, width - 2f, base + 2.5f, 2f, 2f, paint);
+        paint.setStrokeWidth(1.5f);
+        paint.setColor(Color.argb(112, 210, 210, 210));
+        canvas.drawLine(left, base, right, base, paint);
+
+        int peakMonth = -1;
+        for (int i = 0; i < 12; i++) if (values[i] > 0 && (peakMonth < 0 || values[i] > values[peakMonth])) peakMonth = i;
+        float barWidth = Math.min(20f, slot * .40f);
+        int mainAccent = ColorUtils.blendARGB(accent, Color.rgb(180, 180, 180), .20f);
+        int peakAccent = ColorUtils.blendARGB(accent, Color.rgb(201, 201, 201), .42f);
         for (int i = 0; i < 12; i++) {
             if (values[i] <= 0) continue;
-            float x = width - (i + 0.5f) * slot;
-            float barHeight = Math.max(5f, 82f * ((float) values[i] / max));
-            RectF bar = new RectF(x - barWidth / 2, base - barHeight, x + barWidth / 2, base);
-            // Soft halo + vertical jewel gradient; no fake bars for zero-value months.
+            float x = right - (i + .5f) * slot;
+            float barHeight = Math.max(4f, plotHeight * values[i] / scale);
+            RectF bar = new RectF(x - barWidth / 2f, base - barHeight, x + barWidth / 2f, base);
+            int face = i == peakMonth ? peakAccent : mainAccent;
+            int topColor = ColorUtils.blendARGB(face, Color.WHITE, i == peakMonth ? .42f : .28f);
+            int bottomColor = ColorUtils.blendARGB(face, Color.BLACK, .24f);
+
+            // Low-alpha halo gives glass depth but never changes the data silhouette.
             paint.setStyle(Paint.Style.FILL);
-            paint.setColor(ColorUtils.setAlphaComponent(accent, 52));
-            canvas.drawRoundRect(new RectF(bar.left - 4f, bar.top - 3f, bar.right + 4f, bar.bottom + 1f), 9f, 9f, paint);
-            paint.setShader(new android.graphics.LinearGradient(bar.left, bar.top, bar.right, base,
-                    ColorUtils.blendARGB(accent, Color.WHITE, .34f), accent,
-                    android.graphics.Shader.TileMode.CLAMP));
-            canvas.drawRoundRect(bar, 7f, 7f, paint);
+            paint.setColor(ColorUtils.setAlphaComponent(face, i == peakMonth ? 46 : 24));
+            canvas.drawRoundRect(new RectF(bar.left - 2f, bar.top - 2f, bar.right + depth + 2f, base + 1f), 7f, 7f, paint);
+
+            Path side = new Path();
+            side.moveTo(bar.right, bar.top);
+            side.lineTo(bar.right + depth, bar.top - depth * .55f);
+            side.lineTo(bar.right + depth, base - depth * .55f);
+            side.lineTo(bar.right, base);
+            side.close();
+            paint.setColor(ColorUtils.blendARGB(face, Color.BLACK, .48f));
+            canvas.drawPath(side, paint);
+
+            Path cap = new Path();
+            cap.moveTo(bar.left, bar.top);
+            cap.lineTo(bar.left + depth, bar.top - depth * .55f);
+            cap.lineTo(bar.right + depth, bar.top - depth * .55f);
+            cap.lineTo(bar.right, bar.top);
+            cap.close();
+            paint.setColor(topColor);
+            canvas.drawPath(cap, paint);
+
+            paint.setShader(new android.graphics.LinearGradient(bar.left, bar.top, bar.right, bar.bottom,
+                    topColor, bottomColor, android.graphics.Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(bar, 3.5f, 3.5f, paint);
             paint.setShader(null);
-            paint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, 92));
-            canvas.drawRoundRect(bar.left + 3f, bar.top + 3f, bar.right - 3f, bar.top + 5f, 2f, 2f, paint);
+
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(1f);
+            paint.setColor(ColorUtils.setAlphaComponent(Color.WHITE, i == peakMonth ? 164 : 86));
+            canvas.drawLine(bar.left + 2f, bar.top + 4f, bar.left + 2f, base - 3f, paint);
+            paint.setStyle(Paint.Style.FILL);
         }
         return bitmap;
+    }
+
+    private static int roundedCeiling(int max) {
+        if (max <= 0) return 1;
+        long magnitude = (long) Math.pow(10, Math.floor(Math.log10(max)));
+        double normalized = (double) max / magnitude;
+        long step = normalized <= 2 ? 2L : normalized <= 5 ? 5L : 10L;
+        return (int) Math.min(Integer.MAX_VALUE, Math.max((long) max, step * magnitude));
     }
 
     private static PendingIntent open(Context context, String destination, String id, int request) {
@@ -201,15 +269,9 @@ final class SectionWidget {
         intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
+    /** Fixed neutral accent: widget output stays within the requested grayscale palette. */
     private static int safeAccent(JSONObject data) {
-        String value = data == null ? "" : data.optString("accent", "");
-        try {
-            if (value.matches("#[0-9a-fA-F]{6}")) {
-                int color = Color.parseColor(value);
-                if (ColorUtils.calculateContrast(color, Color.rgb(21, 19, 31)) >= 4.5) return color;
-            }
-        } catch (Exception ignored) { }
-        return Color.rgb(208, 195, 255);
+        return Color.rgb(202, 202, 202);
     }
     private static String fa(long number) { return faClock(String.valueOf(number)); }
     private static String faClock(String value) {

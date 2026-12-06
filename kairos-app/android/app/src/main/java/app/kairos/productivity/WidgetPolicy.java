@@ -5,7 +5,7 @@ final class WidgetPolicy {
     private WidgetPolicy() {}
     /** Three deliberate size tiers: summary, one-task glance, full three-task list. */
     static int dailyRows(int minHeightDp) {
-        if (minHeightDp >= 280) return 3;
+        if (minHeightDp >= 260) return 3;
         if (minHeightDp >= 200) return 1;
         return 0;
     }

@@ -1,14 +1,18 @@
-name: Inspect KAIROS widget picker on emulator
+name: Render KAIROS widget size tiers on Android
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/kairos-widget-emulator.yml'
-      - 'kairos-app/android/widget-emulator/**'
+      - 'kairos-app/android/app/src/main/java/app/kairos/productivity/ChronoWidget.java'
+      - 'kairos-app/android/app/src/main/java/app/kairos/productivity/SectionWidget.java'
+      - 'kairos-app/android/app/src/main/res/layout/**widget*.xml'
+      - 'kairos-app/android/app/src/main/res/drawable/**widget*.xml'
+      - 'kairos-app/android/app/src/androidTest/java/app/kairos/productivity/WidgetSizeRenderTest.java'
 permissions:
   contents: read
 jobs:
-  launcher-inspection:
+  render-size-tiers:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -22,7 +26,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - name: Prepare app
+      - name: Prepare app and instrumented test
         working-directory: kairos-app
         run: |
           npm ci --no-audit --no-fund
@@ -30,13 +34,13 @@ jobs:
           npx cap sync android
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          ./gradlew assembleDebug assembleDebugAndroidTest --no-daemon
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Capture actual launcher and picker
+      - name: Render real RemoteViews at all size tiers
         uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 35
@@ -44,11 +48,15 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
-          script: cd kairos-app && bash android/widget-emulator/inspect-launcher.sh
-      - name: Upload inspection captures
+          script: |
+            cd kairos-app/android
+            ./gradlew connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=app.kairos.productivity.WidgetSizeRenderTest
+            mkdir -p ../widget-captures
+            adb pull /sdcard/Android/data/app.kairos.productivity/files/Pictures/kairos-widget-review ../widget-captures
+      - name: Upload actual layout renders
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
-          name: launcher-inspection-${{ github.sha }}
+          name: kairos-widget-android-renders-${{ github.sha }}
           path: kairos-app/widget-captures/
-          if-no-files-found: warn
+          if-no-files-found: error

@@ -16,7 +16,8 @@
     "audit:design": "node tools/design-audit.mjs",
     "audit:design:gate": "node tools/design-audit-gate.mjs",
     "test:tooling": "node --test tools/*.test.mjs",
-    "audit:design:score": "node --test tools/design-score.test.mjs"
+    "audit:design:score": "node --test tools/design-score.test.mjs",
+    "audit:widgets": "python3 tools/widget-design-audit.py"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

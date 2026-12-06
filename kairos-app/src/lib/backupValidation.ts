@@ -73,7 +73,7 @@ function validOptionalTime(value: unknown): boolean {
 export function validateBackup(value: unknown): asserts value is KairosBackupPayload {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('invalid-backup');
   const data = value as Record<string, unknown>;
-  if (data.app !== 'KAIROS' || !Number.isInteger(data.version) || ![1, 2, 3, 4, 5].includes(data.version as number)) {
+  if (data.app !== 'KAIROS' || !Number.isInteger(data.version) || ![1, 2, 3, 4, 5, 6].includes(data.version as number)) {
     throw new Error('invalid-backup');
   }
   for (const name of BACKUP_COLLECTIONS) {
@@ -136,6 +136,22 @@ export function validateBackup(value: unknown): asserts value is KairosBackupPay
               typeof (action as Record<string, unknown>).label !== 'string' ||
               !['dashboard', 'tasks', 'projects', 'focus', 'analytics', 'habits'].includes((action as Record<string, unknown>).tab as string)))) throw new Error('invalid-backup');
       }
+    }
+  }
+  if (data.companionImages !== undefined) {
+    if ((data.version as number) < 6 || !Array.isArray(data.companionImages) || data.companionImages.length > 200) throw new Error('invalid-backup');
+    const ids = new Set<string>();
+    let totalImageChars = 0;
+    for (const image of data.companionImages) {
+      if (!image || typeof image !== 'object' || Array.isArray(image)) throw new Error('invalid-backup');
+      const row = image as Record<string, unknown>;
+      if (typeof row.id !== 'string' || !row.id || ids.has(row.id) || typeof row.createdAt !== 'string' || !Number.isFinite(Date.parse(row.createdAt)) ||
+          !['image/jpeg', 'image/png', 'image/webp'].includes(row.mimeType as string) || typeof row.byteLength !== 'number' || row.byteLength <= 0 || row.byteLength > 12 * 1024 * 1024 ||
+          typeof row.imageBase64 !== 'string' || row.imageBase64.length > 17 * 1024 * 1024 || !/^[A-Za-z0-9+/]*={0,2}$/.test(row.imageBase64) ||
+          typeof row.isHidden !== 'boolean' || typeof row.isFeatured !== 'boolean') throw new Error('invalid-backup');
+      totalImageChars += (row.imageBase64 as string).length;
+      if (totalImageChars > 48 * 1024 * 1024) throw new Error('invalid-backup');
+      ids.add(row.id);
     }
   }
 }

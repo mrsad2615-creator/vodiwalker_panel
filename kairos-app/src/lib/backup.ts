@@ -88,6 +88,7 @@ export async function saveTextFile(
 }
 
 export async function exportBackupFile(payload: KairosBackupPayload, password?: string): Promise<BackupSaveResult> {
+  if (payload.companionImages?.length && password === undefined) throw new Error('private-gallery-requires-encrypted-backup');
   const content = password === undefined ? payload : await encryptBackup(payload, password);
   return saveTextFile(
     password === undefined ? buildBackupFileName() : buildBackupFileName().replace('.json', '-encrypted.json'),

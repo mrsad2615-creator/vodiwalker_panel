@@ -5,6 +5,17 @@ import App from '@/App';
 import { db } from '@/lib/db';
 import { addDays, getTodayKey } from '@/lib/date';
 
+const galleryTestMocks = vi.hoisted(() => ({
+  encrypt: vi.fn(),
+  decrypt: vi.fn(),
+  persist: vi.fn(),
+}));
+vi.mock('@/lib/companionVault', () => ({
+  encryptCompanionImage: galleryTestMocks.encrypt,
+  decryptCompanionImage: galleryTestMocks.decrypt,
+  requestPersistentLocalStorage: galleryTestMocks.persist,
+}));
+
 /**
  * The three new surfaces, tested as a user meets them: a project you can build
  * stage by stage, an insight card that must not lie when there is no data, and a
@@ -36,6 +47,8 @@ beforeEach(async () => {
       db.settings,
       db.eventHistory,
       db.assistantHistory,
+      db.companionMedia,
+      db.companionVaultKeys,
     ],
     async () => {
       await Promise.all([
@@ -49,9 +62,14 @@ beforeEach(async () => {
         db.projectStages.clear(),
         db.eventHistory.clear(),
         db.assistantHistory.clear(),
+        db.companionMedia.clear(),
+        db.companionVaultKeys.clear(),
       ]);
     }
   );
+  galleryTestMocks.encrypt.mockReset();
+  galleryTestMocks.decrypt.mockReset();
+  galleryTestMocks.persist.mockReset().mockResolvedValue(true);
 });
 
 describe('projects room', () => {
@@ -318,7 +336,33 @@ describe('command centre', () => {
 });
 
 describe('assistant workspace', () => {
-  it('keeps KAI hidden until X is held for five seconds, then reveals one short cinematic pass', async () => {
+  it('persists a selected photo before clearing the native file input and makes it the active default', async () => {
+    await boot();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));
+    await screen.findByTestId('assistant-page');
+    const trigger = document.querySelector('.assistant-hero__secret-trigger')!;
+    fireEvent.pointerDown(trigger);
+    await new Promise((resolve) => window.setTimeout(resolve, 2100));
+    const studio = await screen.findByRole('region', { name: 'گالری شخصیت کای' });
+    const record = { id: 'private-test-photo', createdAt: new Date().toISOString(), mimeType: 'image/png' as const, byteLength: 4, iv: new ArrayBuffer(12), ciphertext: new ArrayBuffer(20), isHidden: false, isFeatured: true };
+    galleryTestMocks.encrypt.mockResolvedValue(record);
+    galleryTestMocks.decrypt.mockResolvedValue(new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }));
+    galleryTestMocks.persist.mockResolvedValue(true);
+    const originalCreateObjectURL = URL.createObjectURL;
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:private-test-photo' });
+    const input = studio.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3, 4])], 'my-photo.png', { type: 'image/png' });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(async () => expect(await db.companionMedia.get(record.id)).toMatchObject({ isFeatured: true }));
+    expect(galleryTestMocks.encrypt).toHaveBeenCalledWith(file);
+    expect(studio.querySelector('img[src^="/companions/kai/"]')).toBeNull();
+    expect(studio.querySelector('img[data-view="user-photo"]')).toHaveAttribute('src', 'blob:private-test-photo');
+    expect(within(studio).getByText(/تصاویر پیش‌فرض کنار گذاشته شده‌اند/)).toBeInTheDocument();
+    if (originalCreateObjectURL) Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreateObjectURL });
+    else delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
+  });
+
+  it('keeps KAI hidden until X is held for two seconds, then reveals one short cinematic pass', async () => {
     await boot();
     fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));
     await screen.findByTestId('assistant-page');
@@ -330,7 +374,7 @@ describe('assistant workspace', () => {
     await new Promise((resolve) => window.setTimeout(resolve, 50));
     expect(screen.queryByRole('region', { name: 'گالری شخصیت کای' })).not.toBeInTheDocument();
     fireEvent.pointerDown(holdButton);
-    await new Promise((resolve) => window.setTimeout(resolve, 5100));
+    await new Promise((resolve) => window.setTimeout(resolve, 2100));
     const studio = await screen.findByRole('region', { name: 'گالری شخصیت کای' });
     expect(studio).toHaveAttribute('data-cinematic', 'true');
     expect(screen.getByText('نمایش مخفی شخصیت برای یک دور فعال شد.')).toBeInTheDocument();

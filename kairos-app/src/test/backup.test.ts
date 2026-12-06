@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildBackupFileName, readBackupFile } from '@/lib/backup';
+import type { KairosBackupPayload } from '@/types/domain';
+import { buildBackupFileName, exportBackupFile, readBackupFile } from '@/lib/backup';
 
 const payload = {
   version: 1,
@@ -36,6 +37,11 @@ describe('backup files', () => {
   it('reads a valid backup file', async () => {
     const file = new File([JSON.stringify(payload)], 'kairos-backup.json', { type: 'application/json' });
     await expect(readBackupFile(file)).resolves.toMatchObject({ version: 1, app: 'KAIROS' });
+  });
+
+  it('refuses to write private gallery data into an unencrypted backup', async () => {
+    const withPrivatePhoto = { ...payload, companionImages: [{ id: 'private-1', createdAt: '2026-01-01T00:00:00.000Z', mimeType: 'image/png' as const, byteLength: 1, imageBase64: 'AA==', isHidden: false, isFeatured: false }] };
+    await expect(exportBackupFile(withPrivatePhoto as unknown as KairosBackupPayload)).rejects.toThrow('private-gallery-requires-encrypted-backup');
   });
 
   it('rejects a file that is not a KAIROS backup', async () => {

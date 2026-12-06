@@ -8,8 +8,8 @@ public final class WidgetPolicyTest {
         check(WidgetPolicy.dailyRows(0) == 0);
         check(WidgetPolicy.dailyRows(199) == 0);
         check(WidgetPolicy.dailyRows(200) == 1);
-        check(WidgetPolicy.dailyRows(279) == 1);
-        check(WidgetPolicy.dailyRows(280) == 3);
+        check(WidgetPolicy.dailyRows(259) == 1);
+        check(WidgetPolicy.dailyRows(260) == 3);
         check(!WidgetPolicy.annualShowChart(154));
         check(WidgetPolicy.annualShowChart(155));
         check(!WidgetPolicy.annualShowDetails(219));

@@ -72,6 +72,7 @@ export function SettingsPage() {
   const [encryptExport, setEncryptExport] = useState(false);
   const [exportPassword, setExportPassword] = useState('');
   const [exportConfirmation, setExportConfirmation] = useState('');
+  const privateImageCount = useLiveQuery(() => db.companionMedia.count(), [], 0) ?? 0;
   const [encryptedFile, setEncryptedFile] = useState<File | null>(null);
   const [importPassword, setImportPassword] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -160,6 +161,11 @@ export function SettingsPage() {
     let result: Awaited<ReturnType<typeof exportBackupFile>>;
     try {
       const data = await exportBackup();
+      if (data.companionImages?.length && !encryptExport) {
+        setEncryptExport(true);
+        pushToast({ title: 'گالری خصوصی نیازمند پشتیبان رمزگذاری‌شده است', description: 'برای حفاظت از عکس‌ها، گذرواژه‌ای دست‌کم ۱۲ نویسه‌ای تعیین کن و دوباره خروجی بگیر.', tone: 'warning' });
+        return;
+      }
       result = await exportBackupFile(data, encryptExport ? exportPassword : undefined);
     } catch {
       pushToast({ title: 'ساخت پشتیبان انجام نشد', description: 'خواندن داده‌ها یا رمزگذاری کامل نشد؛ دوباره تلاش کنید.', tone: 'warning' });
@@ -510,10 +516,10 @@ export function SettingsPage() {
           </div>
         </div>
 
-        <p className="text-xs leading-6 text-[var(--text-2)]">پشتیبان وظایف، عادت‌ها، تمرکز، هدف‌ها، ژورنال، پروژه‌ها، گفت‌وگوهای ذخیره‌شدهٔ دستیار و بخشی از تنظیمات را ذخیره می‌کند. بازیابی ادغامی است و ترجیحات فقط با انتخاب شما جایگزین می‌شوند؛ نشست فعال و تاریخچهٔ تغییرات در فایل نیستند. بدون انتخاب رمزگذاری، فایل شامل اطلاعات شخصی آشکار است. نسخه‌های قدیمی برنامه ممکن است این فایل را نخوانند.</p>
+        <p className="text-xs leading-6 text-[var(--text-2)]">پشتیبان وظایف، عادت‌ها، تمرکز، هدف‌ها، ژورنال، پروژه‌ها، گفت‌وگوهای ذخیره‌شدهٔ دستیار و بخشی از تنظیمات را ذخیره می‌کند. عکس‌های گالری خصوصی نیز فقط در فایل رمزگذاری‌شده با گذرواژه وارد می‌شوند. بازیابی ادغامی است و ترجیحات فقط با انتخاب شما جایگزین می‌شوند؛ نشست فعال و تاریخچهٔ تغییرات در فایل نیستند. بدون انتخاب رمزگذاری، فایل شامل اطلاعات شخصی آشکار است. نسخه‌های قدیمی برنامه ممکن است این فایل را نخوانند.</p>
         <label className="flex min-h-11 items-center gap-2 text-xs text-[var(--text)]">
-          <input className="h-6 w-6" type="checkbox" checked={encryptExport} onChange={(event) => { setEncryptExport(event.target.checked); setExportPassword(''); setExportConfirmation(''); }} />
-          رمزگذاری فایل پشتیبان با گذرواژه
+          <input className="h-6 w-6" type="checkbox" checked={encryptExport || privateImageCount > 0} disabled={privateImageCount > 0} onChange={(event) => { setEncryptExport(event.target.checked); setExportPassword(''); setExportConfirmation(''); }} />
+          رمزگذاری فایل پشتیبان با گذرواژه{privateImageCount > 0 ? ` · اجباری برای ${privateImageCount} عکس خصوصی` : ''}
         </label>
         {encryptExport && <div className="space-y-2 text-xs">
           <p className="leading-6 text-[var(--text-2)]">گذرواژه را در جای امن نگه دارید؛ در صورت فراموشی هیچ راه بازیابی فایل وجود ندارد. رمزگذاری شامل فایل‌های CSV نیست.</p>

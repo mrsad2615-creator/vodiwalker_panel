@@ -16,7 +16,6 @@ import java.io.StringWriter
 
 @Keep
 class AetherSTApp : Application() {
-
     private val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.Main + CrashGuard.handler)
 
     override fun onCreate() {
@@ -31,7 +30,7 @@ class AetherSTApp : Application() {
             kotlinx.coroutines.delay(4_000L)
             runCatching { ConnectionController.getInstance(this@AetherSTApp).preWarm() }
         }
-        
+
         io.github.immaghzbad.aetherst.shared.platform.Bridge.submitLoginCode = { code ->
             ConnectionController.getInstance(this).submitLoginCode(code)
         }

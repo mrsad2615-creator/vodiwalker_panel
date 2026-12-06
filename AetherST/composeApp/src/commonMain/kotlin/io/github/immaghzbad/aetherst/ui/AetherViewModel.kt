@@ -35,7 +35,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -474,10 +473,10 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
         if (!requireDisconnected()) return
         if (_isOptimizingMtu.value) return
         _isOptimizingMtu.value = true
-        
+
         viewModelScope.launch {
             showToast(localizedToast { TOAST_MTU_DISCOVERY_START })
-            
+
             var probeResult: Int? = null
             var dfIgnored = false
 
@@ -854,7 +853,7 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
     }
 
     fun clearLogs() { LogRepository.clear() }
-    
+
     fun copyToClipboard(text: String) {
         systemUtils.copyToClipboard(text)
         showToast(localizedToast { TOAST_COPIED })
@@ -903,7 +902,6 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
         restartConnection()
     }
 
-    
     fun exportFullBackup() {
         val json = repository.getFullConfigJson()
         systemUtils.exportFile("AetherST_Backup.astf", json) { success ->

@@ -6,7 +6,6 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 object RenderCompat {
-
     private const val SOFTWARE_API = "SOFTWARE_FAST"
     private const val MAIN_CLASS = "io.github.immaghzbad.aetherst.MainKt"
 
@@ -23,14 +22,17 @@ object RenderCompat {
     }
 
     @Volatile
+
     var decision: Decision = Decision.HARDWARE
         private set
 
     @Volatile
+
     var decisionReason: String = "default hardware rendering"
         private set
 
     @Volatile
+
     var isRelaunching: Boolean = false
         private set
 

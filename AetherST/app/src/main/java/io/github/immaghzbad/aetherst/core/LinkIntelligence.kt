@@ -19,7 +19,6 @@ import kotlin.math.min
  *   cries wolf calms down and one that misses deaths wakes up.
  */
 object LinkIntelligence {
-
     const val SIGNAL_SILENT = 0
     const val SIGNAL_SLOW = 1
     const val SIGNAL_THROUGHPUT = 2

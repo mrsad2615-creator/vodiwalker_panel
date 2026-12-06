@@ -21,7 +21,6 @@ import kotlinx.coroutines.*
 import java.util.concurrent.atomic.AtomicLong
 
 class AetherProxyService : Service() {
-
     private var wakeLock: PowerManager.WakeLock? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val commandCounter = AtomicLong(0)

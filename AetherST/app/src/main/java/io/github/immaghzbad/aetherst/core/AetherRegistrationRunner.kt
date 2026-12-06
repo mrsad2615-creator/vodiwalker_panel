@@ -16,7 +16,6 @@ import java.io.InputStreamReader
 import java.util.concurrent.atomic.AtomicLong
 
 class AetherRegistrationRunner(private val context: Context) {
-
     private val lock = Any()
     private var process: Process? = null
     private var runnerJob: Job? = null

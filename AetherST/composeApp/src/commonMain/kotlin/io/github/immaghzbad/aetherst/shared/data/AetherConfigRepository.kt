@@ -2,7 +2,6 @@ package io.github.immaghzbad.aetherst.shared.data
 
 import io.github.immaghzbad.aetherst.shared.model.*
 import io.github.immaghzbad.aetherst.platform.Settings
-import io.github.immaghzbad.aetherst.platform.isDesktop
 import io.github.immaghzbad.aetherst.platform.isWindows
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -11,7 +10,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class AetherConfigRepository private constructor(private val settings: Settings) {
-
     // Declared before _config: loadConfig() sets it while _config is being initialised.
     private var flagshipMigrationPending = false
     private var pureLinkMigrationPending = false
@@ -107,7 +105,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         if (settings.getBoolean("core_logging_default_v2", false)) return
         val current = settings.getString("core_log_level", "")
         val manual = settings.getString("manual_core_log_level", "")
-        
+
         if (current.isEmpty() || (current == AetherLogLevel.OFF.name)) {
             settings.putString("core_log_level", AetherLogLevel.INFO.name)
         }
@@ -122,16 +120,16 @@ class AetherConfigRepository private constructor(private val settings: Settings)
     }
 
     private fun readFromSettings(prefix: String): AetherConfig {
-        val protocolStr = settings.getString("${prefix}protocol", AetherProtocol.MASQUE.name)
-        val noiseStr = settings.getString("${prefix}noise", AetherNoise.FIREWALL.name)
-        val scanModeStr = settings.getString("${prefix}scan_mode", AetherScanMode.BALANCED.name)
-        val ipModeStr = settings.getString("${prefix}ip_mode", AetherIpMode.AUTO.name)
-        val appLogLevelStr = settings.getString("${prefix}app_log_level", AetherLogLevel.INFO.name)
-        val coreLogLevelStr = settings.getString("${prefix}core_log_level", AetherLogLevel.INFO.name)
-        val perfProfileStr = settings.getString("${prefix}perf_profile", AetherPerfProfile.AUTO.name)
-        val connectionModeStr = settings.getString("${prefix}connection_mode", "")
-        val legacyProxyOnly = settings.getBoolean("${prefix}proxy_only", false)
-        
+        val protocolStr = settings.getString("$prefixprotocol", AetherProtocol.MASQUE.name)
+        val noiseStr = settings.getString("$prefixnoise", AetherNoise.FIREWALL.name)
+        val scanModeStr = settings.getString("$prefixscan_mode", AetherScanMode.BALANCED.name)
+        val ipModeStr = settings.getString("$prefixip_mode", AetherIpMode.AUTO.name)
+        val appLogLevelStr = settings.getString("$prefixapp_log_level", AetherLogLevel.INFO.name)
+        val coreLogLevelStr = settings.getString("$prefixcore_log_level", AetherLogLevel.INFO.name)
+        val perfProfileStr = settings.getString("$prefixperf_profile", AetherPerfProfile.AUTO.name)
+        val connectionModeStr = settings.getString("$prefixconnection_mode", "")
+        val legacyProxyOnly = settings.getBoolean("$prefixproxy_only", false)
+
         val connectionMode = if (connectionModeStr.isNotEmpty()) {
             runCatching { ConnectionMode.valueOf(connectionModeStr) }.getOrDefault(ConnectionMode.TUNNEL)
         } else {
@@ -141,134 +139,134 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         val protocol = runCatching { AetherProtocol.valueOf(protocolStr) }.getOrDefault(AetherProtocol.MASQUE)
         val finalConnectionMode = connectionMode
 
-        val presetId = settings.getString("${prefix}preset_id", "custom")
-        val socksHost = settings.getString("${prefix}socks_host", "127.0.0.1")
+        val presetId = settings.getString("$prefixpreset_id", "custom")
+        val socksHost = settings.getString("$prefixsocks_host", "127.0.0.1")
         val cleanHost = if (socksHost == "198.18.0.1") "127.0.0.1" else socksHost
-        
+
         return AetherConfig(
             presetId = presetId,
             protocol = protocol,
             noise = runCatching { AetherNoise.valueOf(noiseStr) }.getOrDefault(AetherNoise.FIREWALL),
             scanMode = runCatching { AetherScanMode.valueOf(scanModeStr) }.getOrDefault(AetherScanMode.BALANCED),
             ipMode = runCatching { AetherIpMode.valueOf(ipModeStr) }.getOrDefault(AetherIpMode.AUTO),
-            echEnabled = settings.getBoolean("${prefix}ech_enabled", false),
-            httpProxyEnabled = settings.getBoolean("${prefix}http_proxy_enabled", false),
+            echEnabled = settings.getBoolean("$prefixech_enabled", false),
+            httpProxyEnabled = settings.getBoolean("$prefixhttp_proxy_enabled", false),
             perfProfile = runCatching { AetherPerfProfile.valueOf(perfProfileStr) }.getOrDefault(AetherPerfProfile.AUTO),
-            h2Mode = settings.getBoolean("${prefix}h2_mode", true),
-            h2Fragment = settings.getBoolean("${prefix}h2_fragment", false),
-            fragmentSize = settings.getString("${prefix}fragment_size", "16-32"),
-            fragmentDelay = settings.getString("${prefix}fragment_delay", "2-10"),
-            noDataCheck = settings.getBoolean("${prefix}no_data_check", false),
-            quickReconnect = settings.getBoolean("${prefix}quick_reconnect", true),
+            h2Mode = settings.getBoolean("$prefixh2_mode", true),
+            h2Fragment = settings.getBoolean("$prefixh2_fragment", false),
+            fragmentSize = settings.getString("$prefixfragment_size", "16-32"),
+            fragmentDelay = settings.getString("$prefixfragment_delay", "2-10"),
+            noDataCheck = settings.getBoolean("$prefixno_data_check", false),
+            quickReconnect = settings.getBoolean("$prefixquick_reconnect", true),
             socksHost = cleanHost,
-            socksPort = settings.getString("${prefix}socks_port", "1819"),
-            httpPort = settings.getString("${prefix}http_port", "1820"),
+            socksPort = settings.getString("$prefixsocks_port", "1819"),
+            httpPort = settings.getString("$prefixhttp_port", "1820"),
             appLogLevel = runCatching { AetherLogLevel.valueOf(appLogLevelStr) }.getOrDefault(AetherLogLevel.INFO),
             coreLogLevel = runCatching { AetherLogLevel.valueOf(coreLogLevelStr) }.getOrDefault(AetherLogLevel.INFO),
-            peer = settings.getString("${prefix}peer", ""),
-            wgPeer = settings.getString("${prefix}wg_peer", ""),
-            wiwOuter = settings.getString("${prefix}wiw_outer", ""),
-            wiwInner = settings.getString("${prefix}wiw_inner", ""),
-            wiwScan = settings.getBoolean("${prefix}wiw_scan", true),
-            masqueMtu = settings.getInt("${prefix}masque_mtu", 0),
-            netstackTcpRx = settings.getInt("${prefix}netstack_tcp_rx", 0),
-            netstackTcpTx = settings.getInt("${prefix}netstack_tcp_tx", 0),
-            keepaliveEnabled = settings.getBoolean("${prefix}keepalive_enabled", true),
-            keepalive = settings.getInt("${prefix}keepalive", 5),
-            validateSecs = settings.getInt("${prefix}validate_secs", 10),
-            reconnectSecs = settings.getInt("${prefix}reconnect_secs", 2),
-            wgEndpointCooldownSecs = settings.getInt("${prefix}wg_endpoint_cooldown_secs", 300),
-            noProfileRetry = settings.getBoolean("${prefix}no_profile_retry", false),
-            tlsGroups = settings.getString("${prefix}tls_groups", ""),
-            mtu = settings.getInt("${prefix}mtu", 1100),
+            peer = settings.getString("$prefixpeer", ""),
+            wgPeer = settings.getString("$prefixwg_peer", ""),
+            wiwOuter = settings.getString("$prefixwiw_outer", ""),
+            wiwInner = settings.getString("$prefixwiw_inner", ""),
+            wiwScan = settings.getBoolean("$prefixwiw_scan", true),
+            masqueMtu = settings.getInt("$prefixmasque_mtu", 0),
+            netstackTcpRx = settings.getInt("$prefixnetstack_tcp_rx", 0),
+            netstackTcpTx = settings.getInt("$prefixnetstack_tcp_tx", 0),
+            keepaliveEnabled = settings.getBoolean("$prefixkeepalive_enabled", true),
+            keepalive = settings.getInt("$prefixkeepalive", 5),
+            validateSecs = settings.getInt("$prefixvalidate_secs", 10),
+            reconnectSecs = settings.getInt("$prefixreconnect_secs", 2),
+            wgEndpointCooldownSecs = settings.getInt("$prefixwg_endpoint_cooldown_secs", 300),
+            noProfileRetry = settings.getBoolean("$prefixno_profile_retry", false),
+            tlsGroups = settings.getString("$prefixtls_groups", ""),
+            mtu = settings.getInt("$prefixmtu", 1100),
             connectionMode = finalConnectionMode,
-            routingRules = settings.getString("${prefix}routing_rules", "").let {
+            routingRules = settings.getString("$prefixrouting_rules", "").let {
                 if (it.isEmpty()) emptyList() else runCatching { Json.decodeFromString<List<RoutingRule>>(it) }.getOrDefault(emptyList())
             },
-            teamName = settings.getString("${prefix}team_name", ""),
-            accessEmail = settings.getString("${prefix}access_email", ""),
-            accessId = settings.getString("${prefix}access_id", ""),
-            accessSecret = settings.getString("${prefix}access_secret", ""),
-            accessToken = settings.getString("${prefix}access_token", ""),
-            useGateway = settings.getBoolean("${prefix}use_gateway", false),
-            smartReconnect = settings.getBoolean("${prefix}smart_reconnect", true),
-            reconnectRetryLimit = settings.getInt("${prefix}reconnect_retry_limit", 20),
-            dnsEnabled = settings.getBoolean("${prefix}dns_enabled", false),
-            dnsList = settings.getString("${prefix}dns_list", "1.1.1.1,2606:4700:4700::1111"),
-            shareHotspot = settings.getBoolean("${prefix}share_hotspot", false),
-            upstreamProxy = settings.getString("${prefix}upstream_proxy", ""),
-            upstreamProxyEnabled = settings.getBoolean("${prefix}upstream_proxy_enabled", false),
-            routeSniffing = settings.getBoolean("${prefix}route_sniffing", true),
-            sniffingTimeoutMs = settings.getInt("${prefix}sniffing_timeout_ms", 100),
-            reprovision = settings.getBoolean("${prefix}reprovision", true),
-            hevLogLevel = sanitizeHevLogLevel(settings.getString("${prefix}hev_log_level", "warn")),
-            hevConnectTimeoutMs = settings.getInt("${prefix}hev_connect_timeout_ms", 3000),
-            hevReadWriteTimeoutMs = settings.getInt("${prefix}hev_read_write_timeout_ms", 60000),
-            hevMaxSessionCount = settings.getInt("${prefix}hev_max_session_count", 0),
-            hevMapdnsCacheSize = settings.getInt("${prefix}hev_mapdns_cache_size", 10000),
-            hevUdpMode = sanitizeHevUdpMode(settings.getString("${prefix}hev_udp_mode", "udp")),
-            cloakEnabled = settings.getBoolean("${prefix}cloak_enabled", false),
-            cloakSniList = settings.getString("${prefix}cloak_sni_list", "www.hcaptcha.com,www.speedtest.net,www.bing.com"),
-            cloakTtlList = settings.getString("${prefix}cloak_ttl_list", "4,5,6,8"),
-            cloakJitterMin = settings.getInt("${prefix}cloak_jitter_min", 20),
-            cloakJitterMax = settings.getInt("${prefix}cloak_jitter_max", 80),
-            cloakFragment = settings.getBoolean("${prefix}cloak_fragment", false),
-            cloakAdaptive = settings.getBoolean("${prefix}cloak_adaptive", true),
-            cloakFallbackPorts = settings.getString("${prefix}cloak_fallback_ports", "443,2053,2083,2087,2096,8443"),
-            cloakLogLevel = sanitizeHevLogLevel(settings.getString("${prefix}cloak_log_level", "info")),
-            cloakRandomizeSniCase = settings.getBoolean("${prefix}cloak_randomize_sni_case", false),
-            psiphonEnabled = settings.getBoolean("${prefix}psiphon_enabled", false),
-            psiphonChainOuter = settings.getString("${prefix}psiphon_chain_outer", "masque"),
-            psiphonSocksPort = settings.getString("${prefix}psiphon_socks_port", "3080"),
-            psiphonEgressRegion = sanitizePsiphonEgressRegion(settings.getString("${prefix}psiphon_egress_region", "")),
-            psiphonChainMode = sanitizePsiphonChainMode(settings.getString("${prefix}psiphon_chain_mode", "AUTO")),
-            psiphonMasqueOrder = settings.getString("${prefix}psiphon_masque_order", "auto"),
-            psiphonViaAether = settings.getBoolean("${prefix}psiphon_via_aether", true),
-            psiphonOnly = settings.getBoolean("${prefix}psiphon_only", false),
-            chainProvider = sanitizeChainProvider(settings.getString("${prefix}chain_provider", "PSIPHON")),
-            torEnabled = settings.getBoolean("${prefix}tor_enabled", false),
-            torMode = sanitizeTorMode(settings.getString("${prefix}tor_mode", "TOR")),
-            torBindPort = settings.getString("${prefix}tor_bind_port", "3081"),
-            torBridgesMode = sanitizeTorBridgesMode(settings.getString("${prefix}tor_bridges_mode", "auto")),
-            torBridgeLines = settings.getString("${prefix}tor_bridge_lines", ""),
-            torPtDir = settings.getString("${prefix}tor_pt_dir", ""),
-            torPtBinaries = settings.getString("${prefix}tor_pt_binaries", ""),
-            torCountry = sanitizeTorCountry(settings.getString("${prefix}tor_country", "")),
-            mimEnabled = settings.getBoolean("${prefix}mim_enabled", false),
-            mimOuter = settings.getString("${prefix}mim_outer", ""),
-            mimInner = settings.getString("${prefix}mim_inner", ""),
-            mimScan = settings.getBoolean("${prefix}mim_scan", true),
-            quicV2Probe = settings.getBoolean("${prefix}quic_v2_probe", true),
-            firewallMark = settings.getString("${prefix}firewall_mark", ""),
-            halfCloseSecs = settings.getInt("${prefix}half_close_secs", 0),
-            tcpKeepaliveSecs = settings.getInt("${prefix}tcp_keepalive_secs", 0),
-            tcpConnectSecs = settings.getInt("${prefix}tcp_connect_secs", 0),
-            maxClients = settings.getInt("${prefix}max_clients", 0),
-            pingUrl = sanitizePingUrl(settings.getString("${prefix}ping_url", "https://www.gstatic.com/generate_204")),
-            ipInfoProvider = sanitizeIpInfoProvider(settings.getString("${prefix}ip_info_provider", "AUTO")),
-            ztStaySignedIn = settings.getBoolean("${prefix}zt_stay_signed_in", true),
-            ztTokenExpiry = settings.getString("${prefix}zt_token_expiry", "0").toLongOrNull() ?: 0,
-            connectButtonStyle = sanitizeConnectButtonStyle(settings.getString("${prefix}connect_button_style", "swipe")),
-            appLanguage = sanitizeAppLanguage(settings.getString("${prefix}app_language", "auto")),
-            ambientBackground = settings.getBoolean("${prefix}ambient_background", true),
-            instantConnect = settings.getBoolean("${prefix}instant_connect", true),
-            turboConnect = settings.getBoolean("${prefix}turbo_connect", false),
-            bestConnectionEnabled = settings.getBoolean("${prefix}best_connection_enabled", false),
+            teamName = settings.getString("$prefixteam_name", ""),
+            accessEmail = settings.getString("$prefixaccess_email", ""),
+            accessId = settings.getString("$prefixaccess_id", ""),
+            accessSecret = settings.getString("$prefixaccess_secret", ""),
+            accessToken = settings.getString("$prefixaccess_token", ""),
+            useGateway = settings.getBoolean("$prefixuse_gateway", false),
+            smartReconnect = settings.getBoolean("$prefixsmart_reconnect", true),
+            reconnectRetryLimit = settings.getInt("$prefixreconnect_retry_limit", 20),
+            dnsEnabled = settings.getBoolean("$prefixdns_enabled", false),
+            dnsList = settings.getString("$prefixdns_list", "1.1.1.1,2606:4700:4700::1111"),
+            shareHotspot = settings.getBoolean("$prefixshare_hotspot", false),
+            upstreamProxy = settings.getString("$prefixupstream_proxy", ""),
+            upstreamProxyEnabled = settings.getBoolean("$prefixupstream_proxy_enabled", false),
+            routeSniffing = settings.getBoolean("$prefixroute_sniffing", true),
+            sniffingTimeoutMs = settings.getInt("$prefixsniffing_timeout_ms", 100),
+            reprovision = settings.getBoolean("$prefixreprovision", true),
+            hevLogLevel = sanitizeHevLogLevel(settings.getString("$prefixhev_log_level", "warn")),
+            hevConnectTimeoutMs = settings.getInt("$prefixhev_connect_timeout_ms", 3000),
+            hevReadWriteTimeoutMs = settings.getInt("$prefixhev_read_write_timeout_ms", 60000),
+            hevMaxSessionCount = settings.getInt("$prefixhev_max_session_count", 0),
+            hevMapdnsCacheSize = settings.getInt("$prefixhev_mapdns_cache_size", 10000),
+            hevUdpMode = sanitizeHevUdpMode(settings.getString("$prefixhev_udp_mode", "udp")),
+            cloakEnabled = settings.getBoolean("$prefixcloak_enabled", false),
+            cloakSniList = settings.getString("$prefixcloak_sni_list", "www.hcaptcha.com,www.speedtest.net,www.bing.com"),
+            cloakTtlList = settings.getString("$prefixcloak_ttl_list", "4,5,6,8"),
+            cloakJitterMin = settings.getInt("$prefixcloak_jitter_min", 20),
+            cloakJitterMax = settings.getInt("$prefixcloak_jitter_max", 80),
+            cloakFragment = settings.getBoolean("$prefixcloak_fragment", false),
+            cloakAdaptive = settings.getBoolean("$prefixcloak_adaptive", true),
+            cloakFallbackPorts = settings.getString("$prefixcloak_fallback_ports", "443,2053,2083,2087,2096,8443"),
+            cloakLogLevel = sanitizeHevLogLevel(settings.getString("$prefixcloak_log_level", "info")),
+            cloakRandomizeSniCase = settings.getBoolean("$prefixcloak_randomize_sni_case", false),
+            psiphonEnabled = settings.getBoolean("$prefixpsiphon_enabled", false),
+            psiphonChainOuter = settings.getString("$prefixpsiphon_chain_outer", "masque"),
+            psiphonSocksPort = settings.getString("$prefixpsiphon_socks_port", "3080"),
+            psiphonEgressRegion = sanitizePsiphonEgressRegion(settings.getString("$prefixpsiphon_egress_region", "")),
+            psiphonChainMode = sanitizePsiphonChainMode(settings.getString("$prefixpsiphon_chain_mode", "AUTO")),
+            psiphonMasqueOrder = settings.getString("$prefixpsiphon_masque_order", "auto"),
+            psiphonViaAether = settings.getBoolean("$prefixpsiphon_via_aether", true),
+            psiphonOnly = settings.getBoolean("$prefixpsiphon_only", false),
+            chainProvider = sanitizeChainProvider(settings.getString("$prefixchain_provider", "PSIPHON")),
+            torEnabled = settings.getBoolean("$prefixtor_enabled", false),
+            torMode = sanitizeTorMode(settings.getString("$prefixtor_mode", "TOR")),
+            torBindPort = settings.getString("$prefixtor_bind_port", "3081"),
+            torBridgesMode = sanitizeTorBridgesMode(settings.getString("$prefixtor_bridges_mode", "auto")),
+            torBridgeLines = settings.getString("$prefixtor_bridge_lines", ""),
+            torPtDir = settings.getString("$prefixtor_pt_dir", ""),
+            torPtBinaries = settings.getString("$prefixtor_pt_binaries", ""),
+            torCountry = sanitizeTorCountry(settings.getString("$prefixtor_country", "")),
+            mimEnabled = settings.getBoolean("$prefixmim_enabled", false),
+            mimOuter = settings.getString("$prefixmim_outer", ""),
+            mimInner = settings.getString("$prefixmim_inner", ""),
+            mimScan = settings.getBoolean("$prefixmim_scan", true),
+            quicV2Probe = settings.getBoolean("$prefixquic_v2_probe", true),
+            firewallMark = settings.getString("$prefixfirewall_mark", ""),
+            halfCloseSecs = settings.getInt("$prefixhalf_close_secs", 0),
+            tcpKeepaliveSecs = settings.getInt("$prefixtcp_keepalive_secs", 0),
+            tcpConnectSecs = settings.getInt("$prefixtcp_connect_secs", 0),
+            maxClients = settings.getInt("$prefixmax_clients", 0),
+            pingUrl = sanitizePingUrl(settings.getString("$prefixping_url", "https://www.gstatic.com/generate_204")),
+            ipInfoProvider = sanitizeIpInfoProvider(settings.getString("$prefixip_info_provider", "AUTO")),
+            ztStaySignedIn = settings.getBoolean("$prefixzt_stay_signed_in", true),
+            ztTokenExpiry = settings.getString("$prefixzt_token_expiry", "0").toLongOrNull() ?: 0,
+            connectButtonStyle = sanitizeConnectButtonStyle(settings.getString("$prefixconnect_button_style", "swipe")),
+            appLanguage = sanitizeAppLanguage(settings.getString("$prefixapp_language", "auto")),
+            ambientBackground = settings.getBoolean("$prefixambient_background", true),
+            instantConnect = settings.getBoolean("$prefixinstant_connect", true),
+            turboConnect = settings.getBoolean("$prefixturbo_connect", false),
+            bestConnectionEnabled = settings.getBoolean("$prefixbest_connection_enabled", false),
             // 30 min / 1 h are the offered intervals; an older 3/5/10 min setting moves up to 30 min (the agent now
             // covers the fast reaction, the interval is only the calm scheduled look).
-            bestConnectionIntervalMin = (settings.getString("${prefix}best_connection_interval_min", "30").toIntOrNull() ?: 30).coerceIn(30, 60),
-            lastResortFallback = settings.getBoolean("${prefix}last_resort_fallback", true),
-            dualLayer = settings.getBoolean("${prefix}dual_layer", true),
-            smartChainEgress = settings.getBoolean("${prefix}smart_chain_egress", true),
-            tunnelAllApps = settings.getBoolean("${prefix}tunnel_all_apps", true),
-            iranBypass = settings.getBoolean("${prefix}iran_bypass", true),
-            iranBypassApps = settings.getBoolean("${prefix}iran_bypass_apps", true),
-            iranBypassAutoApps = settings.getBoolean("${prefix}iran_bypass_auto_apps", true),
-            iranCustomDomains = settings.getStringSet("${prefix}iran_custom_domains", emptySet()),
-            iranCustomApps = settings.getStringSet("${prefix}iran_custom_apps", emptySet()),
-            excludedPackages = settings.getStringSet("${prefix}excluded_packages", emptySet()),
-            blockedPackages = settings.getStringSet("${prefix}blocked_packages", emptySet()),
-            tunneledPackages = settings.getStringSet("${prefix}tunneled_packages", emptySet()),
+            bestConnectionIntervalMin = (settings.getString("$prefixbest_connection_interval_min", "30").toIntOrNull() ?: 30).coerceIn(30, 60),
+            lastResortFallback = settings.getBoolean("$prefixlast_resort_fallback", true),
+            dualLayer = settings.getBoolean("$prefixdual_layer", true),
+            smartChainEgress = settings.getBoolean("$prefixsmart_chain_egress", true),
+            tunnelAllApps = settings.getBoolean("$prefixtunnel_all_apps", true),
+            iranBypass = settings.getBoolean("$prefixiran_bypass", true),
+            iranBypassApps = settings.getBoolean("$prefixiran_bypass_apps", true),
+            iranBypassAutoApps = settings.getBoolean("$prefixiran_bypass_auto_apps", true),
+            iranCustomDomains = settings.getStringSet("$prefixiran_custom_domains", emptySet()),
+            iranCustomApps = settings.getStringSet("$prefixiran_custom_apps", emptySet()),
+            excludedPackages = settings.getStringSet("$prefixexcluded_packages", emptySet()),
+            blockedPackages = settings.getStringSet("$prefixblocked_packages", emptySet()),
+            tunneledPackages = settings.getStringSet("$prefixtunneled_packages", emptySet()),
         ).let { enforceWireGuardConstraints(it) }
     }
 
@@ -364,7 +362,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         val oldConfig = _config.value
         val sanitized = normalizeStrategy(newConfig)
         var manualConfig = enforceWireGuardConstraints(sanitized.copy(presetId = "custom"))
-        
+
         val finalConfig = if (oldConfig.protocol != manualConfig.protocol) {
             saveProtocolSettings(oldConfig)
             loadProtocolSettings(manualConfig.protocol, manualConfig)
@@ -411,125 +409,125 @@ class AetherConfigRepository private constructor(private val settings: Settings)
     }
 
     private fun saveToSettings(prefix: String, cfg: AetherConfig) {
-        settings.putString("${prefix}preset_id", cfg.presetId)
-        settings.putString("${prefix}protocol", cfg.protocol.name)
-        settings.putString("${prefix}noise", cfg.noise.name)
-        settings.putString("${prefix}scan_mode", cfg.scanMode.name)
-        settings.putString("${prefix}ip_mode", cfg.ipMode.name)
-        settings.putBoolean("${prefix}ech_enabled", cfg.echEnabled)
-        settings.putBoolean("${prefix}http_proxy_enabled", cfg.httpProxyEnabled)
-        settings.putString("${prefix}perf_profile", cfg.perfProfile.name)
-        settings.putBoolean("${prefix}h2_mode", cfg.h2Mode)
-        settings.putBoolean("${prefix}h2_fragment", cfg.h2Fragment)
-        settings.putString("${prefix}fragment_size", cfg.fragmentSize)
-        settings.putString("${prefix}fragment_delay", cfg.fragmentDelay)
-        settings.putBoolean("${prefix}no_data_check", cfg.noDataCheck)
-        settings.putBoolean("${prefix}quick_reconnect", cfg.quickReconnect)
-        settings.putString("${prefix}socks_host", cfg.socksHost)
-        settings.putString("${prefix}socks_port", cfg.socksPort)
-        settings.putString("${prefix}http_port", cfg.httpPort)
-        settings.putString("${prefix}app_log_level", cfg.appLogLevel.name)
-        settings.putString("${prefix}core_log_level", cfg.coreLogLevel.name)
-        settings.putString("${prefix}peer", cfg.peer)
-        settings.putString("${prefix}wg_peer", cfg.wgPeer)
-        settings.putString("${prefix}wiw_outer", cfg.wiwOuter)
-        settings.putString("${prefix}wiw_inner", cfg.wiwInner)
-        settings.putBoolean("${prefix}wiw_scan", cfg.wiwScan)
-        settings.putInt("${prefix}masque_mtu", cfg.masqueMtu.coerceIn(0, 9000))
-        settings.putInt("${prefix}netstack_tcp_rx", cfg.netstackTcpRx.coerceIn(0, 67108864))
-        settings.putInt("${prefix}netstack_tcp_tx", cfg.netstackTcpTx.coerceIn(0, 67108864))
-        settings.putBoolean("${prefix}keepalive_enabled", cfg.keepaliveEnabled)
-        settings.putInt("${prefix}keepalive", cfg.keepalive)
-        settings.putInt("${prefix}validate_secs", cfg.validateSecs)
-        settings.putInt("${prefix}reconnect_secs", cfg.reconnectSecs)
-        settings.putInt("${prefix}wg_endpoint_cooldown_secs", cfg.wgEndpointCooldownSecs)
-        settings.putBoolean("${prefix}no_profile_retry", cfg.noProfileRetry)
-        settings.putString("${prefix}tls_groups", cfg.tlsGroups)
-        settings.putInt("${prefix}mtu", cfg.mtu)
-        settings.putString("${prefix}connection_mode", cfg.connectionMode.name)
-        settings.putString("${prefix}routing_rules", Json.encodeToString(cfg.routingRules))
-        settings.putString("${prefix}team_name", cfg.teamName)
-        settings.putString("${prefix}access_email", cfg.accessEmail)
-        settings.putString("${prefix}access_id", cfg.accessId)
-        settings.putString("${prefix}access_secret", cfg.accessSecret)
-        settings.putString("${prefix}access_token", cfg.accessToken)
-        settings.putBoolean("${prefix}use_gateway", cfg.useGateway)
-        settings.putBoolean("${prefix}smart_reconnect", cfg.smartReconnect)
-        settings.putInt("${prefix}reconnect_retry_limit", cfg.reconnectRetryLimit)
-        settings.putBoolean("${prefix}dns_enabled", cfg.dnsEnabled)
-        settings.putString("${prefix}dns_list", cfg.dnsList)
-        settings.putBoolean("${prefix}share_hotspot", cfg.shareHotspot)
-        settings.putString("${prefix}upstream_proxy", cfg.upstreamProxy)
-        settings.putBoolean("${prefix}upstream_proxy_enabled", cfg.upstreamProxyEnabled)
-        settings.putBoolean("${prefix}route_sniffing", cfg.routeSniffing)
-        settings.putInt("${prefix}sniffing_timeout_ms", cfg.sniffingTimeoutMs)
-        settings.putBoolean("${prefix}reprovision", cfg.reprovision)
-        settings.putString("${prefix}hev_log_level", sanitizeHevLogLevel(cfg.hevLogLevel))
-        settings.putInt("${prefix}hev_connect_timeout_ms", cfg.hevConnectTimeoutMs.coerceIn(500, 120000))
-        settings.putInt("${prefix}hev_read_write_timeout_ms", cfg.hevReadWriteTimeoutMs.coerceIn(1000, 600000))
-        settings.putInt("${prefix}hev_max_session_count", cfg.hevMaxSessionCount.coerceIn(0, 200000))
-        settings.putInt("${prefix}hev_mapdns_cache_size", cfg.hevMapdnsCacheSize.coerceIn(100, 1000000))
-        settings.putString("${prefix}hev_udp_mode", sanitizeHevUdpMode(cfg.hevUdpMode))
-        settings.putBoolean("${prefix}cloak_enabled", cfg.cloakEnabled)
-        settings.putString("${prefix}cloak_sni_list", cfg.cloakSniList)
-        settings.putString("${prefix}cloak_ttl_list", cfg.cloakTtlList)
-        settings.putInt("${prefix}cloak_jitter_min", cfg.cloakJitterMin.coerceIn(5, 500))
-        settings.putInt("${prefix}cloak_jitter_max", cfg.cloakJitterMax.coerceIn(10, 1000))
-        settings.putBoolean("${prefix}cloak_fragment", cfg.cloakFragment)
-        settings.putBoolean("${prefix}cloak_adaptive", cfg.cloakAdaptive)
-        settings.putString("${prefix}cloak_fallback_ports", cfg.cloakFallbackPorts)
-        settings.putString("${prefix}cloak_log_level", sanitizeHevLogLevel(cfg.cloakLogLevel))
-        settings.putBoolean("${prefix}cloak_randomize_sni_case", cfg.cloakRandomizeSniCase)
-        settings.putBoolean("${prefix}psiphon_enabled", cfg.psiphonEnabled)
-        settings.putString("${prefix}psiphon_chain_outer", cfg.psiphonChainOuter)
-        settings.putString("${prefix}psiphon_socks_port", cfg.psiphonSocksPort)
-        settings.putString("${prefix}psiphon_egress_region", sanitizePsiphonEgressRegion(cfg.psiphonEgressRegion))
-        settings.putString("${prefix}psiphon_chain_mode", cfg.psiphonChainMode.name)
-        settings.putString("${prefix}psiphon_masque_order", cfg.psiphonMasqueOrder)
-        settings.putBoolean("${prefix}psiphon_via_aether", cfg.psiphonViaAether)
-        settings.putBoolean("${prefix}psiphon_only", cfg.psiphonOnly)
-        settings.putString("${prefix}chain_provider", cfg.chainProvider.name)
-        settings.putBoolean("${prefix}tor_enabled", cfg.torEnabled)
-        settings.putString("${prefix}tor_mode", cfg.torMode.name)
-        settings.putString("${prefix}tor_bind_port", cfg.torBindPort)
-        settings.putString("${prefix}tor_bridges_mode", sanitizeTorBridgesMode(cfg.torBridgesMode))
-        settings.putString("${prefix}tor_bridge_lines", cfg.torBridgeLines)
-        settings.putString("${prefix}tor_pt_dir", cfg.torPtDir)
-        settings.putString("${prefix}tor_pt_binaries", cfg.torPtBinaries)
-        settings.putString("${prefix}tor_country", sanitizeTorCountry(cfg.torCountry))
-        settings.putBoolean("${prefix}mim_enabled", cfg.mimEnabled)
-        settings.putString("${prefix}mim_outer", cfg.mimOuter)
-        settings.putString("${prefix}mim_inner", cfg.mimInner)
-        settings.putBoolean("${prefix}mim_scan", cfg.mimScan)
-        settings.putBoolean("${prefix}quic_v2_probe", cfg.quicV2Probe)
-        settings.putString("${prefix}firewall_mark", cfg.firewallMark)
-        settings.putInt("${prefix}half_close_secs", cfg.halfCloseSecs.coerceIn(0, 3600))
-        settings.putInt("${prefix}tcp_keepalive_secs", cfg.tcpKeepaliveSecs.coerceIn(0, 3600))
-        settings.putInt("${prefix}tcp_connect_secs", cfg.tcpConnectSecs.coerceIn(0, 600))
-        settings.putInt("${prefix}max_clients", cfg.maxClients.coerceIn(0, 65536))
-        settings.putString("${prefix}ping_url", sanitizePingUrl(cfg.pingUrl))
-        settings.putString("${prefix}ip_info_provider", cfg.ipInfoProvider.name)
-        settings.putBoolean("${prefix}zt_stay_signed_in", cfg.ztStaySignedIn)
-        settings.putString("${prefix}zt_token_expiry", cfg.ztTokenExpiry.toString())
-        settings.putString("${prefix}connect_button_style", sanitizeConnectButtonStyle(cfg.connectButtonStyle))
-        settings.putString("${prefix}app_language", sanitizeAppLanguage(cfg.appLanguage))
-        settings.putBoolean("${prefix}ambient_background", cfg.ambientBackground)
-        settings.putBoolean("${prefix}instant_connect", cfg.instantConnect)
-        settings.putBoolean("${prefix}turbo_connect", cfg.turboConnect)
-        settings.putBoolean("${prefix}best_connection_enabled", cfg.bestConnectionEnabled)
-        settings.putString("${prefix}best_connection_interval_min", cfg.bestConnectionIntervalMin.toString())
-        settings.putBoolean("${prefix}last_resort_fallback", cfg.lastResortFallback)
-        settings.putBoolean("${prefix}dual_layer", cfg.dualLayer)
-        settings.putBoolean("${prefix}smart_chain_egress", cfg.smartChainEgress)
-        settings.putBoolean("${prefix}tunnel_all_apps", cfg.tunnelAllApps)
-        settings.putBoolean("${prefix}iran_bypass", cfg.iranBypass)
-        settings.putBoolean("${prefix}iran_bypass_apps", cfg.iranBypassApps)
-        settings.putBoolean("${prefix}iran_bypass_auto_apps", cfg.iranBypassAutoApps)
-        settings.putStringSet("${prefix}iran_custom_domains", cfg.iranCustomDomains)
-        settings.putStringSet("${prefix}iran_custom_apps", cfg.iranCustomApps)
-        settings.putStringSet("${prefix}excluded_packages", cfg.excludedPackages)
-        settings.putStringSet("${prefix}blocked_packages", cfg.blockedPackages)
-        settings.putStringSet("${prefix}tunneled_packages", cfg.tunneledPackages)
+        settings.putString("$prefixpreset_id", cfg.presetId)
+        settings.putString("$prefixprotocol", cfg.protocol.name)
+        settings.putString("$prefixnoise", cfg.noise.name)
+        settings.putString("$prefixscan_mode", cfg.scanMode.name)
+        settings.putString("$prefixip_mode", cfg.ipMode.name)
+        settings.putBoolean("$prefixech_enabled", cfg.echEnabled)
+        settings.putBoolean("$prefixhttp_proxy_enabled", cfg.httpProxyEnabled)
+        settings.putString("$prefixperf_profile", cfg.perfProfile.name)
+        settings.putBoolean("$prefixh2_mode", cfg.h2Mode)
+        settings.putBoolean("$prefixh2_fragment", cfg.h2Fragment)
+        settings.putString("$prefixfragment_size", cfg.fragmentSize)
+        settings.putString("$prefixfragment_delay", cfg.fragmentDelay)
+        settings.putBoolean("$prefixno_data_check", cfg.noDataCheck)
+        settings.putBoolean("$prefixquick_reconnect", cfg.quickReconnect)
+        settings.putString("$prefixsocks_host", cfg.socksHost)
+        settings.putString("$prefixsocks_port", cfg.socksPort)
+        settings.putString("$prefixhttp_port", cfg.httpPort)
+        settings.putString("$prefixapp_log_level", cfg.appLogLevel.name)
+        settings.putString("$prefixcore_log_level", cfg.coreLogLevel.name)
+        settings.putString("$prefixpeer", cfg.peer)
+        settings.putString("$prefixwg_peer", cfg.wgPeer)
+        settings.putString("$prefixwiw_outer", cfg.wiwOuter)
+        settings.putString("$prefixwiw_inner", cfg.wiwInner)
+        settings.putBoolean("$prefixwiw_scan", cfg.wiwScan)
+        settings.putInt("$prefixmasque_mtu", cfg.masqueMtu.coerceIn(0, 9000))
+        settings.putInt("$prefixnetstack_tcp_rx", cfg.netstackTcpRx.coerceIn(0, 67108864))
+        settings.putInt("$prefixnetstack_tcp_tx", cfg.netstackTcpTx.coerceIn(0, 67108864))
+        settings.putBoolean("$prefixkeepalive_enabled", cfg.keepaliveEnabled)
+        settings.putInt("$prefixkeepalive", cfg.keepalive)
+        settings.putInt("$prefixvalidate_secs", cfg.validateSecs)
+        settings.putInt("$prefixreconnect_secs", cfg.reconnectSecs)
+        settings.putInt("$prefixwg_endpoint_cooldown_secs", cfg.wgEndpointCooldownSecs)
+        settings.putBoolean("$prefixno_profile_retry", cfg.noProfileRetry)
+        settings.putString("$prefixtls_groups", cfg.tlsGroups)
+        settings.putInt("$prefixmtu", cfg.mtu)
+        settings.putString("$prefixconnection_mode", cfg.connectionMode.name)
+        settings.putString("$prefixrouting_rules", Json.encodeToString(cfg.routingRules))
+        settings.putString("$prefixteam_name", cfg.teamName)
+        settings.putString("$prefixaccess_email", cfg.accessEmail)
+        settings.putString("$prefixaccess_id", cfg.accessId)
+        settings.putString("$prefixaccess_secret", cfg.accessSecret)
+        settings.putString("$prefixaccess_token", cfg.accessToken)
+        settings.putBoolean("$prefixuse_gateway", cfg.useGateway)
+        settings.putBoolean("$prefixsmart_reconnect", cfg.smartReconnect)
+        settings.putInt("$prefixreconnect_retry_limit", cfg.reconnectRetryLimit)
+        settings.putBoolean("$prefixdns_enabled", cfg.dnsEnabled)
+        settings.putString("$prefixdns_list", cfg.dnsList)
+        settings.putBoolean("$prefixshare_hotspot", cfg.shareHotspot)
+        settings.putString("$prefixupstream_proxy", cfg.upstreamProxy)
+        settings.putBoolean("$prefixupstream_proxy_enabled", cfg.upstreamProxyEnabled)
+        settings.putBoolean("$prefixroute_sniffing", cfg.routeSniffing)
+        settings.putInt("$prefixsniffing_timeout_ms", cfg.sniffingTimeoutMs)
+        settings.putBoolean("$prefixreprovision", cfg.reprovision)
+        settings.putString("$prefixhev_log_level", sanitizeHevLogLevel(cfg.hevLogLevel))
+        settings.putInt("$prefixhev_connect_timeout_ms", cfg.hevConnectTimeoutMs.coerceIn(500, 120000))
+        settings.putInt("$prefixhev_read_write_timeout_ms", cfg.hevReadWriteTimeoutMs.coerceIn(1000, 600000))
+        settings.putInt("$prefixhev_max_session_count", cfg.hevMaxSessionCount.coerceIn(0, 200000))
+        settings.putInt("$prefixhev_mapdns_cache_size", cfg.hevMapdnsCacheSize.coerceIn(100, 1000000))
+        settings.putString("$prefixhev_udp_mode", sanitizeHevUdpMode(cfg.hevUdpMode))
+        settings.putBoolean("$prefixcloak_enabled", cfg.cloakEnabled)
+        settings.putString("$prefixcloak_sni_list", cfg.cloakSniList)
+        settings.putString("$prefixcloak_ttl_list", cfg.cloakTtlList)
+        settings.putInt("$prefixcloak_jitter_min", cfg.cloakJitterMin.coerceIn(5, 500))
+        settings.putInt("$prefixcloak_jitter_max", cfg.cloakJitterMax.coerceIn(10, 1000))
+        settings.putBoolean("$prefixcloak_fragment", cfg.cloakFragment)
+        settings.putBoolean("$prefixcloak_adaptive", cfg.cloakAdaptive)
+        settings.putString("$prefixcloak_fallback_ports", cfg.cloakFallbackPorts)
+        settings.putString("$prefixcloak_log_level", sanitizeHevLogLevel(cfg.cloakLogLevel))
+        settings.putBoolean("$prefixcloak_randomize_sni_case", cfg.cloakRandomizeSniCase)
+        settings.putBoolean("$prefixpsiphon_enabled", cfg.psiphonEnabled)
+        settings.putString("$prefixpsiphon_chain_outer", cfg.psiphonChainOuter)
+        settings.putString("$prefixpsiphon_socks_port", cfg.psiphonSocksPort)
+        settings.putString("$prefixpsiphon_egress_region", sanitizePsiphonEgressRegion(cfg.psiphonEgressRegion))
+        settings.putString("$prefixpsiphon_chain_mode", cfg.psiphonChainMode.name)
+        settings.putString("$prefixpsiphon_masque_order", cfg.psiphonMasqueOrder)
+        settings.putBoolean("$prefixpsiphon_via_aether", cfg.psiphonViaAether)
+        settings.putBoolean("$prefixpsiphon_only", cfg.psiphonOnly)
+        settings.putString("$prefixchain_provider", cfg.chainProvider.name)
+        settings.putBoolean("$prefixtor_enabled", cfg.torEnabled)
+        settings.putString("$prefixtor_mode", cfg.torMode.name)
+        settings.putString("$prefixtor_bind_port", cfg.torBindPort)
+        settings.putString("$prefixtor_bridges_mode", sanitizeTorBridgesMode(cfg.torBridgesMode))
+        settings.putString("$prefixtor_bridge_lines", cfg.torBridgeLines)
+        settings.putString("$prefixtor_pt_dir", cfg.torPtDir)
+        settings.putString("$prefixtor_pt_binaries", cfg.torPtBinaries)
+        settings.putString("$prefixtor_country", sanitizeTorCountry(cfg.torCountry))
+        settings.putBoolean("$prefixmim_enabled", cfg.mimEnabled)
+        settings.putString("$prefixmim_outer", cfg.mimOuter)
+        settings.putString("$prefixmim_inner", cfg.mimInner)
+        settings.putBoolean("$prefixmim_scan", cfg.mimScan)
+        settings.putBoolean("$prefixquic_v2_probe", cfg.quicV2Probe)
+        settings.putString("$prefixfirewall_mark", cfg.firewallMark)
+        settings.putInt("$prefixhalf_close_secs", cfg.halfCloseSecs.coerceIn(0, 3600))
+        settings.putInt("$prefixtcp_keepalive_secs", cfg.tcpKeepaliveSecs.coerceIn(0, 3600))
+        settings.putInt("$prefixtcp_connect_secs", cfg.tcpConnectSecs.coerceIn(0, 600))
+        settings.putInt("$prefixmax_clients", cfg.maxClients.coerceIn(0, 65536))
+        settings.putString("$prefixping_url", sanitizePingUrl(cfg.pingUrl))
+        settings.putString("$prefixip_info_provider", cfg.ipInfoProvider.name)
+        settings.putBoolean("$prefixzt_stay_signed_in", cfg.ztStaySignedIn)
+        settings.putString("$prefixzt_token_expiry", cfg.ztTokenExpiry.toString())
+        settings.putString("$prefixconnect_button_style", sanitizeConnectButtonStyle(cfg.connectButtonStyle))
+        settings.putString("$prefixapp_language", sanitizeAppLanguage(cfg.appLanguage))
+        settings.putBoolean("$prefixambient_background", cfg.ambientBackground)
+        settings.putBoolean("$prefixinstant_connect", cfg.instantConnect)
+        settings.putBoolean("$prefixturbo_connect", cfg.turboConnect)
+        settings.putBoolean("$prefixbest_connection_enabled", cfg.bestConnectionEnabled)
+        settings.putString("$prefixbest_connection_interval_min", cfg.bestConnectionIntervalMin.toString())
+        settings.putBoolean("$prefixlast_resort_fallback", cfg.lastResortFallback)
+        settings.putBoolean("$prefixdual_layer", cfg.dualLayer)
+        settings.putBoolean("$prefixsmart_chain_egress", cfg.smartChainEgress)
+        settings.putBoolean("$prefixtunnel_all_apps", cfg.tunnelAllApps)
+        settings.putBoolean("$prefixiran_bypass", cfg.iranBypass)
+        settings.putBoolean("$prefixiran_bypass_apps", cfg.iranBypassApps)
+        settings.putBoolean("$prefixiran_bypass_auto_apps", cfg.iranBypassAutoApps)
+        settings.putStringSet("$prefixiran_custom_domains", cfg.iranCustomDomains)
+        settings.putStringSet("$prefixiran_custom_apps", cfg.iranCustomApps)
+        settings.putStringSet("$prefixexcluded_packages", cfg.excludedPackages)
+        settings.putStringSet("$prefixblocked_packages", cfg.blockedPackages)
+        settings.putStringSet("$prefixtunneled_packages", cfg.tunneledPackages)
     }
 
     fun resetToDefaults() {
@@ -725,47 +723,47 @@ class AetherConfigRepository private constructor(private val settings: Settings)
 
     private fun saveProtocolSettings(cfg: AetherConfig) {
         val p = "protocol_${cfg.protocol.name}_"
-        settings.putString("${p}noise", cfg.noise.name)
-        settings.putString("${p}scan_mode", cfg.scanMode.name)
-        settings.putString("${p}ip_mode", cfg.ipMode.name)
-        settings.putBoolean("${p}ech_enabled", cfg.echEnabled)
-        settings.putBoolean("${p}http_proxy_enabled", cfg.httpProxyEnabled)
-        settings.putBoolean("${p}h2_mode", cfg.h2Mode)
-        settings.putBoolean("${p}h2_fragment", cfg.h2Fragment)
-        settings.putString("${p}fragment_size", cfg.fragmentSize)
-        settings.putString("${p}fragment_delay", cfg.fragmentDelay)
-        settings.putBoolean("${p}no_data_check", cfg.noDataCheck)
-        settings.putBoolean("${p}quick_reconnect", cfg.quickReconnect)
-        settings.putString("${p}peer", cfg.peer)
-        settings.putString("${p}wg_peer", cfg.wgPeer)
-        settings.putString("${p}wiw_outer", cfg.wiwOuter)
-        settings.putString("${p}wiw_inner", cfg.wiwInner)
-        settings.putBoolean("${p}wiw_scan", cfg.wiwScan)
-        settings.putInt("${p}masque_mtu", cfg.masqueMtu.coerceIn(0, 9000))
-        settings.putInt("${p}netstack_tcp_rx", cfg.netstackTcpRx.coerceIn(0, 67108864))
-        settings.putInt("${p}netstack_tcp_tx", cfg.netstackTcpTx.coerceIn(0, 67108864))
-        settings.putBoolean("${p}keepalive_enabled", cfg.keepaliveEnabled)
-        settings.putInt("${p}keepalive", cfg.keepalive)
-        settings.putInt("${p}validate_secs", cfg.validateSecs)
-        settings.putInt("${p}reconnect_secs", cfg.reconnectSecs)
-        settings.putInt("${p}wg_endpoint_cooldown_secs", cfg.wgEndpointCooldownSecs)
-        settings.putBoolean("${p}no_profile_retry", cfg.noProfileRetry)
-        settings.putString("${p}tls_groups", cfg.tlsGroups)
-        settings.putInt("${p}mtu", cfg.mtu)
-        settings.putString("${p}team_name", cfg.teamName)
-        settings.putString("${p}access_email", cfg.accessEmail)
-        settings.putString("${p}access_id", cfg.accessId)
-        settings.putString("${p}access_secret", cfg.accessSecret)
-        settings.putString("${p}access_token", cfg.accessToken)
-        settings.putBoolean("${p}zt_stay_signed_in", cfg.ztStaySignedIn)
-        settings.putString("${p}zt_token_expiry", cfg.ztTokenExpiry.toString())
-        settings.putBoolean("${p}use_gateway", cfg.useGateway)
-        settings.putString("${p}upstream_proxy", cfg.upstreamProxy)
-        settings.putBoolean("${p}upstream_proxy_enabled", cfg.upstreamProxyEnabled)
-        settings.putBoolean("${p}route_sniffing", cfg.routeSniffing)
-        settings.putInt("${p}sniffing_timeout_ms", cfg.sniffingTimeoutMs)
-        settings.putBoolean("${p}reprovision", cfg.reprovision)
-        settings.putBoolean("${p}initialized", true)
+        settings.putString("$pnoise", cfg.noise.name)
+        settings.putString("$pscan_mode", cfg.scanMode.name)
+        settings.putString("$pip_mode", cfg.ipMode.name)
+        settings.putBoolean("$pech_enabled", cfg.echEnabled)
+        settings.putBoolean("$phttp_proxy_enabled", cfg.httpProxyEnabled)
+        settings.putBoolean("$ph2_mode", cfg.h2Mode)
+        settings.putBoolean("$ph2_fragment", cfg.h2Fragment)
+        settings.putString("$pfragment_size", cfg.fragmentSize)
+        settings.putString("$pfragment_delay", cfg.fragmentDelay)
+        settings.putBoolean("$pno_data_check", cfg.noDataCheck)
+        settings.putBoolean("$pquick_reconnect", cfg.quickReconnect)
+        settings.putString("$ppeer", cfg.peer)
+        settings.putString("$pwg_peer", cfg.wgPeer)
+        settings.putString("$pwiw_outer", cfg.wiwOuter)
+        settings.putString("$pwiw_inner", cfg.wiwInner)
+        settings.putBoolean("$pwiw_scan", cfg.wiwScan)
+        settings.putInt("$pmasque_mtu", cfg.masqueMtu.coerceIn(0, 9000))
+        settings.putInt("$pnetstack_tcp_rx", cfg.netstackTcpRx.coerceIn(0, 67108864))
+        settings.putInt("$pnetstack_tcp_tx", cfg.netstackTcpTx.coerceIn(0, 67108864))
+        settings.putBoolean("$pkeepalive_enabled", cfg.keepaliveEnabled)
+        settings.putInt("$pkeepalive", cfg.keepalive)
+        settings.putInt("$pvalidate_secs", cfg.validateSecs)
+        settings.putInt("$preconnect_secs", cfg.reconnectSecs)
+        settings.putInt("$pwg_endpoint_cooldown_secs", cfg.wgEndpointCooldownSecs)
+        settings.putBoolean("$pno_profile_retry", cfg.noProfileRetry)
+        settings.putString("$ptls_groups", cfg.tlsGroups)
+        settings.putInt("$pmtu", cfg.mtu)
+        settings.putString("$pteam_name", cfg.teamName)
+        settings.putString("$paccess_email", cfg.accessEmail)
+        settings.putString("$paccess_id", cfg.accessId)
+        settings.putString("$paccess_secret", cfg.accessSecret)
+        settings.putString("$paccess_token", cfg.accessToken)
+        settings.putBoolean("$pzt_stay_signed_in", cfg.ztStaySignedIn)
+        settings.putString("$pzt_token_expiry", cfg.ztTokenExpiry.toString())
+        settings.putBoolean("$puse_gateway", cfg.useGateway)
+        settings.putString("$pupstream_proxy", cfg.upstreamProxy)
+        settings.putBoolean("$pupstream_proxy_enabled", cfg.upstreamProxyEnabled)
+        settings.putBoolean("$proute_sniffing", cfg.routeSniffing)
+        settings.putInt("$psniffing_timeout_ms", cfg.sniffingTimeoutMs)
+        settings.putBoolean("$preprovision", cfg.reprovision)
+        settings.putBoolean("$pinitialized", true)
     }
 
     private fun protocolDefaults(base: AetherConfig, protocol: AetherProtocol): AetherConfig {
@@ -895,51 +893,51 @@ class AetherConfigRepository private constructor(private val settings: Settings)
 
     private fun loadProtocolSettings(protocol: AetherProtocol, base: AetherConfig): AetherConfig {
         val p = "protocol_${protocol.name}_"
-        if (!settings.getBoolean("${p}initialized", false)) {
+        if (!settings.getBoolean("$pinitialized", false)) {
             return protocolDefaults(base, protocol)
         }
         return base.copy(
             protocol = protocol,
-            noise = runCatching { AetherNoise.valueOf(settings.getString("${p}noise", "")) }.getOrDefault(base.noise),
-            scanMode = runCatching { AetherScanMode.valueOf(settings.getString("${p}scan_mode", "")) }.getOrDefault(base.scanMode),
-            ipMode = runCatching { AetherIpMode.valueOf(settings.getString("${p}ip_mode", "")) }.getOrDefault(base.ipMode),
-            echEnabled = settings.getBoolean("${p}ech_enabled", false),
-            httpProxyEnabled = settings.getBoolean("${p}http_proxy_enabled", base.httpProxyEnabled),
-            h2Mode = settings.getBoolean("${p}h2_mode", true),
-            h2Fragment = settings.getBoolean("${p}h2_fragment", false),
-            fragmentSize = settings.getString("${p}fragment_size", "16-32"),
-            fragmentDelay = settings.getString("${p}fragment_delay", "2-10"),
-            noDataCheck = settings.getBoolean("${p}no_data_check", false),
-            quickReconnect = settings.getBoolean("${p}quick_reconnect", true),
-            peer = settings.getString("${p}peer", ""),
-            wgPeer = settings.getString("${p}wg_peer", ""),
-            wiwOuter = settings.getString("${p}wiw_outer", ""),
-            wiwInner = settings.getString("${p}wiw_inner", ""),
-            wiwScan = settings.getBoolean("${p}wiw_scan", true),
-            masqueMtu = settings.getInt("${p}masque_mtu", 0),
-            netstackTcpRx = settings.getInt("${p}netstack_tcp_rx", 0),
-            netstackTcpTx = settings.getInt("${p}netstack_tcp_tx", 0),
-            keepaliveEnabled = settings.getBoolean("${p}keepalive_enabled", true),
-            keepalive = settings.getInt("${p}keepalive", 5),
-            validateSecs = settings.getInt("${p}validate_secs", 10),
-            reconnectSecs = settings.getInt("${p}reconnect_secs", 2),
-            wgEndpointCooldownSecs = settings.getInt("${p}wg_endpoint_cooldown_secs", 300),
-            noProfileRetry = settings.getBoolean("${p}no_profile_retry", false),
-            tlsGroups = settings.getString("${p}tls_groups", ""),
-            mtu = settings.getInt("${p}mtu", 1100),
-            teamName = settings.getString("${p}team_name", ""),
-            accessEmail = settings.getString("${p}access_email", ""),
-            accessId = settings.getString("${p}access_id", ""),
-            accessSecret = settings.getString("${p}access_secret", ""),
-            accessToken = settings.getString("${p}access_token", ""),
-            ztStaySignedIn = settings.getBoolean("${p}zt_stay_signed_in", true),
-            ztTokenExpiry = settings.getString("${p}zt_token_expiry", "0").toLongOrNull() ?: 0,
-            useGateway = settings.getBoolean("${p}use_gateway", false),
-            upstreamProxy = settings.getString("${p}upstream_proxy", ""),
-            upstreamProxyEnabled = settings.getBoolean("${p}upstream_proxy_enabled", false),
-            routeSniffing = settings.getBoolean("${p}route_sniffing", true),
-            sniffingTimeoutMs = settings.getInt("${p}sniffing_timeout_ms", 100),
-            reprovision = settings.getBoolean("${p}reprovision", true)
+            noise = runCatching { AetherNoise.valueOf(settings.getString("$pnoise", "")) }.getOrDefault(base.noise),
+            scanMode = runCatching { AetherScanMode.valueOf(settings.getString("$pscan_mode", "")) }.getOrDefault(base.scanMode),
+            ipMode = runCatching { AetherIpMode.valueOf(settings.getString("$pip_mode", "")) }.getOrDefault(base.ipMode),
+            echEnabled = settings.getBoolean("$pech_enabled", false),
+            httpProxyEnabled = settings.getBoolean("$phttp_proxy_enabled", base.httpProxyEnabled),
+            h2Mode = settings.getBoolean("$ph2_mode", true),
+            h2Fragment = settings.getBoolean("$ph2_fragment", false),
+            fragmentSize = settings.getString("$pfragment_size", "16-32"),
+            fragmentDelay = settings.getString("$pfragment_delay", "2-10"),
+            noDataCheck = settings.getBoolean("$pno_data_check", false),
+            quickReconnect = settings.getBoolean("$pquick_reconnect", true),
+            peer = settings.getString("$ppeer", ""),
+            wgPeer = settings.getString("$pwg_peer", ""),
+            wiwOuter = settings.getString("$pwiw_outer", ""),
+            wiwInner = settings.getString("$pwiw_inner", ""),
+            wiwScan = settings.getBoolean("$pwiw_scan", true),
+            masqueMtu = settings.getInt("$pmasque_mtu", 0),
+            netstackTcpRx = settings.getInt("$pnetstack_tcp_rx", 0),
+            netstackTcpTx = settings.getInt("$pnetstack_tcp_tx", 0),
+            keepaliveEnabled = settings.getBoolean("$pkeepalive_enabled", true),
+            keepalive = settings.getInt("$pkeepalive", 5),
+            validateSecs = settings.getInt("$pvalidate_secs", 10),
+            reconnectSecs = settings.getInt("$preconnect_secs", 2),
+            wgEndpointCooldownSecs = settings.getInt("$pwg_endpoint_cooldown_secs", 300),
+            noProfileRetry = settings.getBoolean("$pno_profile_retry", false),
+            tlsGroups = settings.getString("$ptls_groups", ""),
+            mtu = settings.getInt("$pmtu", 1100),
+            teamName = settings.getString("$pteam_name", ""),
+            accessEmail = settings.getString("$paccess_email", ""),
+            accessId = settings.getString("$paccess_id", ""),
+            accessSecret = settings.getString("$paccess_secret", ""),
+            accessToken = settings.getString("$paccess_token", ""),
+            ztStaySignedIn = settings.getBoolean("$pzt_stay_signed_in", true),
+            ztTokenExpiry = settings.getString("$pzt_token_expiry", "0").toLongOrNull() ?: 0,
+            useGateway = settings.getBoolean("$puse_gateway", false),
+            upstreamProxy = settings.getString("$pupstream_proxy", ""),
+            upstreamProxyEnabled = settings.getBoolean("$pupstream_proxy_enabled", false),
+            routeSniffing = settings.getBoolean("$proute_sniffing", true),
+            sniffingTimeoutMs = settings.getInt("$psniffing_timeout_ms", 100),
+            reprovision = settings.getBoolean("$preprovision", true)
         )
     }
 }

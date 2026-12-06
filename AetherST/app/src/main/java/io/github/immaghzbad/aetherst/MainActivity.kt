@@ -16,7 +16,6 @@ import io.github.immaghzbad.aetherst.shared.App
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
 
 class MainActivity : ComponentActivity() {
-
     private var pendingSaveContent: String? = null
     private var saveCallback: ((Boolean) -> Unit)? = null
     private var pickCallback: ((String?) -> Unit)? = null
@@ -57,13 +56,13 @@ class MainActivity : ComponentActivity() {
     @SuppressLint("SourceLockedOrientationActivity")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        
+
         Bridge.saveFile = { fileName, content, onResult ->
             pendingSaveContent = content
             saveCallback = onResult
             saveLauncher.launch(fileName)
         }
-        
+
         Bridge.pickFile = { onResult ->
             pickCallback = onResult
             pickLauncher.launch(arrayOf("application/json", "application/octet-stream", "*/*"))

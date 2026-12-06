@@ -88,6 +88,7 @@ class LocalHttpProxyServer(
             }
 
             @Suppress("USELESS_ELVIS")
+
             val domain = targetDomain ?: return
             val cachedDomain = DnsMap.get(domain)
             val decision = routingEngine.resolve(

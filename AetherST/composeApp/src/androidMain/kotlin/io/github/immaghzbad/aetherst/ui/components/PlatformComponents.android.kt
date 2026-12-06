@@ -11,7 +11,6 @@ actual fun LogsVerticalScrollbar(
     state: LazyListState,
     modifier: Modifier
 ) {
-    
 }
 
 @Composable

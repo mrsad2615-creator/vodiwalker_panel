@@ -7,7 +7,6 @@ import java.io.File
 import java.io.IOException
 
 object BinaryManager {
-
     data class ArchInfo(
         val abi: String,
         val targetName: String
@@ -32,6 +31,7 @@ object BinaryManager {
     }
 
     @Synchronized
+
     fun prepareBinary(context: Context): File {
         val archInfo = detectArchitecture()
         val nativeLibDir = context.applicationInfo.nativeLibraryDir

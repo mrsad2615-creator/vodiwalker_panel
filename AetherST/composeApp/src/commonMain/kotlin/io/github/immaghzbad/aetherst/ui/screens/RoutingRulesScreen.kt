@@ -1766,7 +1766,6 @@ private fun InternalRuleButton(
     }
 }
 
-
 // ---------------------------------------------------------------------------
 // Iran bypass card — three layers (domains / IP ranges / whole apps) that keep
 // Iranian traffic on the real interface. Lives at the top of the routing screen

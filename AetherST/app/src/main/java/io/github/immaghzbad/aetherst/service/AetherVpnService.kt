@@ -63,8 +63,8 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("VpnServicePolicy")
-class AetherVpnService : VpnService() {
 
+class AetherVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private var hevEngine: HevTun2SocksEngine? = null
     private var socksBridge: SocksTunBridge? = null
@@ -142,7 +142,7 @@ class AetherVpnService : VpnService() {
         PsiphonController.setVpnService(this)
         TorController.setVpnService(this)
         createNotificationChannel()
-        
+
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AetherST:VpnWakeLock")
 
@@ -415,7 +415,7 @@ class AetherVpnService : VpnService() {
                 if (commandCounter.get() != commandId) return@launch
                 val current = ConnectionController.status.value
                 if (!reattach && (current == ConnectionStatus.RUNNING || current == ConnectionStatus.VALIDATING)) return@launch
-                
+
                 val id = System.currentTimeMillis()
                 activeAttemptId.set(id)
                 id
@@ -566,6 +566,7 @@ class AetherVpnService : VpnService() {
 
     /** Kernel-level Iran bypass (API 33+): excludes every Iranian network from the TUN through the reflective
      * `excludeRoute(IpPrefix)`; returns how many were excluded, 0 when this device has no such method. */
+    @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
     private fun excludeIranRoutesReflectively(builder: android.net.VpnService.Builder, networks: List<String>): Int {
         var excluded = 0
         runCatching {
@@ -583,7 +584,6 @@ class AetherVpnService : VpnService() {
         }
         return excluded
     }
-
 
     /** Per-app routing for the TUN: whole-device, bypass-default with a tunneled list, or all-bypass. Iranian
      * apps always stay on the real interface (curated list + custom list + auto-detected `ir.*`). */
@@ -1384,7 +1384,7 @@ class AetherVpnService : VpnService() {
             CrashGuard.scope.launch {
                 delay(1_500)
                 if (liveInstance != instanceId) {
-                    LogRepository.i("[VpnService] a newer service instance (${liveInstance}) owns the session -> leaving the core alone")
+                    LogRepository.i("[VpnService] a newer service instance ($liveInstance) owns the session -> leaving the core alone")
                     return@launch
                 }
                 ConnectionController.markStoppedForUi()   // drops "connecting" right away

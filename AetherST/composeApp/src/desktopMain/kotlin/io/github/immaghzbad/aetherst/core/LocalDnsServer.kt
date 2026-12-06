@@ -229,4 +229,3 @@ class LocalDnsServer(
         LogRepository.i("[DnsRelay] stopped")
     }
 }
-

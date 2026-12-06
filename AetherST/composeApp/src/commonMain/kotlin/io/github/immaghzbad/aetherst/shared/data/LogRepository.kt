@@ -24,6 +24,7 @@ object LogRepository {
     val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()
 
     @Volatile
+
     var currentAppLogLevel: AetherLogLevel = AetherLogLevel.INFO
     @Volatile
     var currentCoreLogLevel: AetherLogLevel = AetherLogLevel.INFO

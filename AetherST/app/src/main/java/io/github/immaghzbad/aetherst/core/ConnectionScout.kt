@@ -55,7 +55,6 @@ import kotlin.random.Random
  * The last winners are remembered for [TOP_TTL_MS] and seeded first into the next search.
  */
 class ConnectionScout(private val context: Context, private val host: Host) {
-
     interface Host {
         /** Port the tunnel engine dials (the user-facing SOCKS port). */
         fun userPort(): Int
@@ -527,7 +526,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // detector has had its say.
             val whyDetail = when (why) {
                 "silent" -> "silent for ${silentStreak * AGENT_TICK_MS / 1000}s"
-                "slow" -> "rtt ${ewma.toInt()} ms (smoothed) vs ${baseRtt} ms when locked on (factor $slowFactor)"
+                "slow" -> "rtt ${ewma.toInt()} ms (smoothed) vs $baseRtt ms when locked on (factor $slowFactor)"
                 "trend" -> "rtt climbing ${slope.toInt()} ms per tick over the last ${rttHistory.size}, now ${rttHistory.lastOrNull() ?: -1} vs $baseRtt when locked on"
                 "throughput" -> whyText
                 else -> ""
@@ -563,7 +562,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             cooldownUntil = System.currentTimeMillis() + AGENT_COOLDOWN_MS
             val whyLog = if (whyDetail.isNotEmpty()) "$why ($whyDetail)" else reason
             LogRepository.i(
-                "[Agent] re-search: $whyLog (live rtt=${if (liveRtt >= 0) "${liveRtt}ms" else "—"}, user ${if (busy) "downloading" else "idle"}, " +
+                "[Agent] re-search: $whyLog (live rtt=${if (liveRtt >= 0) "$liveRttms" else "—"}, user ${if (busy) "downloading" else "idle"}, " +
                     "last check ${ticks * AGENT_TICK_MS / 1000}s ago, level $level)",
             )
 
@@ -643,7 +642,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (pick == null) {
                 LogRepository.i(
                     "[Agent] re-search: nothing stronger than the link in use (${activeNow.label} ${activeNow.endpoint}, " +
-                        "score=${(activeNow.score * 100).toInt()}%, ${probes.size} edges measured) -> keeping it; next look in ${intervalSec}s",
+                        "score=${(activeNow.score * 100).toInt()}%, ${probes.size} edges measured) -> keeping it; next look in $intervalSecs",
                 )
                 // A silent direct link that no direct edge replaced: the chain (the user's own setting, released earlier
                 // because direct was faster) goes back in front of the core — the agent's one move across layers, and
@@ -818,7 +817,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
             if (r != null && r.ok) {
                 result = cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures), samples = r.samples)
-                LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: listening after ${readyAfterMs} ms, measured in ${System.currentTimeMillis() - startedAt - readyAfterMs} ms")
+                LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: listening after $readyAfterMs ms, measured in ${System.currentTimeMillis() - startedAt - readyAfterMs} ms")
             } else {
                 LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer (${if (r == null) "measurement did not finish in ${MEASURE_TIMEOUT_MS / 1000}s" else "measurement failed"})")
             }

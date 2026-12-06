@@ -3,7 +3,6 @@ package io.github.immaghzbad.aetherst.shared.core
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 
 object NetworkHealer {
-
     private const val TAG = "Heal"
     private val virtualGatewayPrefixes = listOf("198.18.", "10.98.")
 

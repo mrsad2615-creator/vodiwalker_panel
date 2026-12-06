@@ -905,4 +905,3 @@ object StringsEn : AppStrings {
     override val LAYER_ECH = "ECH"
     override val LAYER_CLOAK = "Cloak (anti-DPI)"
 }
-

@@ -7,7 +7,6 @@ import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 object TunHelper {
-
     const val TUN_NAME = "AetherST"
     const val TUN_IPV4 = "198.18.0.1"
     const val TUN_MTU = 1280

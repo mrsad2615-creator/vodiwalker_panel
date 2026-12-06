@@ -5,7 +5,6 @@ import java.nio.file.Files
 import kotlin.system.exitProcess
 
 object Elevation {
-
     fun isElevated(): Boolean {
         return runCatching {
             val proc = ProcessBuilder("net", "session")
@@ -17,7 +16,7 @@ object Elevation {
 
     fun relaunchElevatedAndExit(): Boolean {
         SingleInstanceLock.release()
-        runCatching { java.net.ServerSocket(18195).use { } } 
+        runCatching { java.net.ServerSocket(18195).use { } }
         val launcher = System.getProperty("jpackage.app-path")
         if (!launcher.isNullOrBlank() && File(launcher).exists()) {
             return runCatching {

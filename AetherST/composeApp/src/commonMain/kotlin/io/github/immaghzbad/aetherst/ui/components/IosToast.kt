@@ -82,7 +82,7 @@ fun IosToast(
                         tint = if (isError) AppPalette.statusError else AppPalette.statusConnected,
                         modifier = Modifier.size((22 * scaleFactor).dp)
                     )
-                    
+
                     AnimatedVisibility(
                         visible = showText,
                         enter = expandHorizontally(

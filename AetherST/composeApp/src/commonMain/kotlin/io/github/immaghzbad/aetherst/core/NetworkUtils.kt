@@ -5,7 +5,6 @@ import java.net.NetworkInterface
 import java.util.Collections
 
 object NetworkUtils {
-
     fun getLocalIpAddress(): String? = getHotspotIpAddress()
 
     fun getHotspotIpAddress(): String? {

@@ -19,7 +19,7 @@ class ConnectionOwnerResolver(
                 connectivityManager.getConnectionOwnerUid(protocol, local, remote)
             }.getOrDefault(Process.INVALID_UID)
         }
-        val key = "${protocol}|${local.address.hostAddress}:${local.port}->${remote.address.hostAddress}:${remote.port}"
+        val key = "$protocol|${local.address.hostAddress}:${local.port}->${remote.address.hostAddress}:${remote.port}"
         val now = android.os.SystemClock.elapsedRealtime()
         cache[key]?.let { if (now - it.at < cacheTtlMs) return it.uid }
         val uid = resolveLegacy(protocol, local, remote)

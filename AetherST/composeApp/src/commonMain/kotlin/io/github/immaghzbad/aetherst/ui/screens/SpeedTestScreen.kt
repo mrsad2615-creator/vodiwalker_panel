@@ -353,7 +353,6 @@ fun SpeedTestScreen(
     }
 }
 
-
 @Composable
 private fun ServerUnavailableDialog(
     serverName: String,
@@ -443,7 +442,6 @@ private fun ServerUnavailableDialog(
         }
     }
 }
-
 
 @Composable
 private fun SettingsPanel(config: SpeedTestConfig, onUpdate: (SpeedTestConfig) -> Unit) {
@@ -612,7 +610,7 @@ private fun SettingsPanel(config: SpeedTestConfig, onUpdate: (SpeedTestConfig) -
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "${size}MB",
+                                    "$sizeMB",
                                     color = if (selected) Color.White else IosSecondaryLabel,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 12.sp
@@ -643,7 +641,7 @@ private fun SettingsPanel(config: SpeedTestConfig, onUpdate: (SpeedTestConfig) -
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "${size}MB",
+                                    "$sizeMB",
                                     color = if (selected) Color.White else IosSecondaryLabel,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 12.sp
@@ -783,7 +781,6 @@ private fun SettingsPanel(config: SpeedTestConfig, onUpdate: (SpeedTestConfig) -
         }
     }
 }
-
 
 @Composable
 private fun ProgressCard(state: SpeedTestState) {
@@ -1012,9 +1009,6 @@ private fun MiniStat(label: String, value: String, color: Color, modifier: Modif
     }
 }
 
-
-
-
 @Composable
 private fun ResultsCard(result: SpeedTestResult, config: SpeedTestConfig) {
     val strings = LocalAppStrings.current
@@ -1211,7 +1205,6 @@ private fun speedDisplay(bps: Double, config: SpeedTestConfig): Pair<String, Str
     }
 }
 
-
 @Composable
 private fun ResultDetailsCard(result: SpeedTestResult, config: SpeedTestConfig, onCopy: (String) -> Unit) {
     val strings = LocalAppStrings.current
@@ -1311,7 +1304,6 @@ private fun DetailRow(label: String, value: String) {
         Text(value, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
-
 
 @Composable
 private fun ErrorCard(error: String?) {

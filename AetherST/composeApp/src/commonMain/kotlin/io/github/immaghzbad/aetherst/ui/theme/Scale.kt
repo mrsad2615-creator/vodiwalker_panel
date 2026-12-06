@@ -13,21 +13,26 @@ val LocalScaleFactor = compositionLocalOf { 1f }
 fun scaleFactor(): Float = LocalScaleFactor.current
 
 @Suppress("unused")
+
 val Int.sdp: Dp
     @Composable get() = (this * LocalScaleFactor.current).dp
 
 @Suppress("unused")
+
 val Float.sdp: Dp
     @Composable get() = (this * LocalScaleFactor.current).dp
 
 @Suppress("unused")
+
 val Double.sdp: Dp
     @Composable get() = (this * LocalScaleFactor.current).dp
 
 @Suppress("unused")
+
 val Int.ssp: TextUnit
     @Composable get() = (this * LocalScaleFactor.current).sp
 
 @Suppress("unused")
+
 val Float.ssp: TextUnit
     @Composable get() = (this * LocalScaleFactor.current).sp

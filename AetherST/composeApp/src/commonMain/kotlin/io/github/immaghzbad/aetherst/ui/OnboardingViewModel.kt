@@ -21,7 +21,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.update
 
 class OnboardingViewModel(platformContext: PlatformContext) : ViewModel() {
-
     private val repository = AetherConfigRepository.getInstance(getSettings(platformContext))
     private var testJob: Job? = null
     private var verifyJob: Job? = null

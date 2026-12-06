@@ -26,7 +26,6 @@ import java.util.concurrent.atomic.AtomicInteger
  * so they bypass the mux exactly as they would without it.
  */
 class SocksMux(private val listenHost: String, val listenPort: Int) {
-
     private val upstreamPort = AtomicInteger(0)
     private val clients: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
     private val upstreams: MutableSet<Socket> = ConcurrentHashMap.newKeySet()

@@ -3,7 +3,6 @@ package io.github.immaghzbad.aetherst.platform
 import java.io.File
 
 object UninstallCleanup {
-
     private val appDataDir: File by lazy {
         val isWindows = System.getProperty("os.name")?.lowercase()?.contains("win") == true
         val baseDir = if (isWindows) {

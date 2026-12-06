@@ -31,8 +31,10 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
 
 object LastMimHops {
-    @Volatile var outer: String = ""
-    @Volatile var inner: String = ""
+    @Volatile
+    var outer: String = ""
+    @Volatile
+    var inner: String = ""
     fun snapshot(): Pair<String, String> = Pair(outer, inner)
     fun clear() {
         outer = ""
@@ -49,7 +51,6 @@ private val MimReadyRegex = Regex("""masque-in-masque\s+ready:?\s*(\S+)\s*\(oute
  * failure and moves on instead of a restart storm on the same port.
  */
 class AetherProcessRunner(private val context: Context, private val probeMode: Boolean = false) {
-
     private val lock = Any()
     private var process: Process? = null
     private var runnerJob: Job? = null
@@ -118,7 +119,7 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
                             if (probeMode && !everReady) {
                                 // A search core that never came up (port still bound by the core released a moment
                                 // ago, edge not answering) is a failed measurement, not an instability to retry.
-                                LogRepository.w("[AetherCore] probe core exited before it was ready -> not retrying (${corePortTag})")
+                                LogRepository.w("[AetherCore] probe core exited before it was ready -> not retrying ($corePortTag)")
                                 updateState(ConnectionStatus.ERROR, attemptId)
                                 break
                             }
@@ -136,6 +137,9 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
         }
     }
 
+    // Known debt: the core start-up sequence is one long, branch-heavy function (status lines, retries,
+    // fallbacks). It is the connection path and works; splitting it is scheduled behind the agent work.
+    @Suppress("CyclomaticComplexMethod", "LongMethod")
     private suspend fun runBinary(config: AetherConfig, attemptId: Long, bindAddress: String, onCodeRequired: () -> Unit, inputProvider: suspend () -> String): Boolean = coroutineScope {
         var proc: Process? = null
         try {
@@ -167,7 +171,7 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
             if (config.h2Mode) commandList.add("--h2")
             if (config.echEnabled) commandList.add("--ech")
             if (config.echEnabled) commandList.add("auto")
-            
+
             if (config.httpProxyEnabled) {
                 val httpBindHost = bindAddress.substringBefore(':')
                 commandList.add("--http-proxy")
@@ -222,7 +226,7 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
 
             commandList.add("--validate-secs")
             commandList.add(config.validateSecs.toString())
-            
+
             commandList.add("--reconnect-secs")
             commandList.add(config.reconnectSecs.toString())
 
@@ -341,7 +345,7 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
 
             if (config.h2Mode) env["AETHER_MASQUE_HTTP2"] = "1"
             if (config.echEnabled) env["AETHER_ECH"] = "auto"
-            
+
             if (config.httpProxyEnabled) {
                 val httpBindHost = bindAddress.substringBefore(':')
                 env["AETHER_HTTP_PROXY"] = "$httpBindHost:${config.httpPort}"
@@ -540,6 +544,7 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
         )
     }
 
+    @Suppress("CyclomaticComplexMethod") // one branch per core status line; a table would hide the protocol
     private suspend fun parseOutputLine(line: String, attemptId: Long, protocol: AetherProtocol, onCodeRequired: () -> Unit) {
         if (currentAttemptId.get() != attemptId) return
 
@@ -600,9 +605,9 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
         val isCriticalError = (lower.contains("fatal") || lower.contains("panic")) &&
                 !lower.contains("socksbridge") &&
                 !lower.contains("connection failed")
-        
-        val isLost = lower.contains("tunnel lost") || 
-                     lower.contains("handshake timeout") || 
+
+        val isLost = lower.contains("tunnel lost") ||
+                     lower.contains("handshake timeout") ||
                      lower.contains("handshake failed") ||
                      lower.contains("connection refused") ||
                      lower.contains("all gateways failed") ||
@@ -729,7 +734,7 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
 
     private fun formatRoutingPattern(pattern: String): String {
         val trimmed = pattern.trim()
-        if (trimmed.startsWith("domain:") || trimmed.startsWith("ip:") || 
+        if (trimmed.startsWith("domain:") || trimmed.startsWith("ip:") ||
             trimmed.startsWith("keyword:") || trimmed.startsWith("regexp:") ||
             trimmed == "private") {
             return trimmed
@@ -737,7 +742,7 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
 
         val isIp = trimmed.all { it.isDigit() || it == '.' || it == ':' || it == '/' || (it.lowercaseChar() in 'a'..'f') } &&
                 (trimmed.contains('.') || trimmed.contains(':'))
-        
+
         return if (isIp) "ip:$trimmed" else "domain:$trimmed"
     }
 

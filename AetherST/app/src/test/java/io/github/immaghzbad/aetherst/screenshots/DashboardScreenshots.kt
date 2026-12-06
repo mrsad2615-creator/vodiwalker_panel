@@ -45,7 +45,6 @@ import org.robolectric.annotation.GraphicsMode
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w411dp-h891dp-xxhdpi")
 class DashboardScreenshots {
-
     @get:Rule
     val composeTestRule = createComposeRule()
 
@@ -111,18 +110,21 @@ class DashboardScreenshots {
     }
 
     @Test
+
     fun dashboard_idle() {
         render(ConnectionStatus.STOPPED)
         capture("dashboard_idle")
     }
 
     @Test
+
     fun dashboard_connecting() {
         render(ConnectionStatus.STARTING)
         capture("dashboard_connecting")
     }
 
     @Test
+
     fun dashboard_connected() {
         io.github.immaghzbad.aetherst.shared.platform.Bridge.connectDurationMs.value = 820L
         io.github.immaghzbad.aetherst.shared.platform.Bridge.connectInstant.value = true
@@ -142,6 +144,7 @@ class DashboardScreenshots {
     }
 
     @Test
+
     fun dashboard_error() {
         render(ConnectionStatus.ERROR)
         capture("dashboard_error")

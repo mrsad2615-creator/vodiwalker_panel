@@ -40,7 +40,7 @@ object DirectRouteVerifier {
     fun verify(domain: String, network: Network, networkType: String) {
         val normalizedDomain = domain.trim().trimEnd('.').lowercase(Locale.ROOT)
         if (normalizedDomain.isEmpty()) return
-        val key = "$normalizedDomain:${network}"
+        val key = "$normalizedDomain:$network"
         val now = nowMillis()
         if (now - (lastVerifiedAt[key] ?: 0L) < DOMAIN_COOLDOWN_MS) return
         if (!inFlight.add(key)) return

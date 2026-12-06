@@ -121,12 +121,12 @@ class LocalSocksProxyServer(
                 clientOut.write(byteArrayOf(0x05, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0))
                 clientOut.flush()
                 fakeSuccessSent = true
-                
+
                 clientSocket.soTimeout = 1500
                 val buffer = ByteArray(2048)
                 val n = runCatching { clientIn.read(buffer) }.getOrDefault(-1)
                 clientSocket.soTimeout = 0
-                
+
                 if (n > 0) {
                     val sniffed = TrafficSniffer.sniffDomain(buffer.copyOfRange(0, n), port)
                     if (sniffed != null) {
@@ -233,7 +233,7 @@ class LocalSocksProxyServer(
 
             val targetReplyHeader = ByteArray(4)
             if (readExact(targetIn, targetReplyHeader) < 4) return
-            
+
             val bndAddr: ByteArray = when (targetReplyHeader[3]) {
                 0x01.toByte() -> {
                     val b = ByteArray(6)

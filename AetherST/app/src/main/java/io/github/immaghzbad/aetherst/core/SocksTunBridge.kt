@@ -1355,7 +1355,7 @@ class SocksTunBridge(
             try {
                 val targetIpStr: String = InetAddress.getByAddress(serverIp).hostAddress ?: ""
                 val targetDomain = DnsMap.get(targetIpStr)
-                
+
                 val decision = routingEngine.resolve(targetIpStr, serverPort, targetDomain, null, null)
                 val requestedDirect = decision.mode == RoutingMode.DIRECT
                 val directNetwork = if (requestedDirect) underlyingNetwork() else null
@@ -1376,7 +1376,7 @@ class SocksTunBridge(
                     LogRepository.i("[Routing] DIRECT_FALLBACK domain=${decision.resolvedDomain ?: "unknown"} ip=$targetIpStr protocol=UDP reason=no_underlying_route")
                     isDirect = false
                 }
-                
+
                 if (decision.mode == RoutingMode.BLOCK) {
                     cacheBlock(targetIpStr, serverPort, decision.resolvedDomain ?: targetDomain)
                     blockRstCount.incrementAndGet()
@@ -1696,12 +1696,12 @@ class SocksTunBridge(
         if (data.size < 12) return
         try {
             val flags = getShort(data, 2)
-            if (flags and 0x8000 == 0) return 
-            
+            if (flags and 0x8000 == 0) return
+
             val qCount = getShort(data, 4)
             val aCount = getShort(data, 6)
             if (qCount == 0 || aCount == 0) return
-            
+
             var pos = 12
             repeat(qCount) {
                 while (pos < data.size) {
@@ -1712,12 +1712,12 @@ class SocksTunBridge(
                 }
                 pos += 4
             }
-            
+
             val domain = extractDomainName(data, data.size) ?: return
-            
+
             repeat(aCount) {
                 if (pos + 12 > data.size) return@repeat
-                
+
                 if ((data[pos].toInt() and 0xFF) >= 0xC0) {
                     pos += 2
                 } else {
@@ -1727,11 +1727,11 @@ class SocksTunBridge(
                         pos += l + 1
                     }
                 }
-                
+
                 val type = getShort(data, pos)
                 val rdLen = getShort(data, pos + 8)
                 pos += 10
-                
+
                 if (type == 1 && rdLen == 4 && pos + 4 <= data.size) {
                     val ip = "${data[pos].toInt() and 0xFF}.${data[pos+1].toInt() and 0xFF}.${data[pos+2].toInt() and 0xFF}.${data[pos+3].toInt() and 0xFF}"
                     DnsMap.put(ip, domain)
@@ -1762,7 +1762,6 @@ class SocksTunBridge(
             null
         }
     }
-
 
     private fun buildDnsNXResponse(requestData: ByteArray): ByteArray? {
         if (requestData.size < 12) return null

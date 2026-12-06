@@ -13,7 +13,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -115,7 +114,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.graphicsLayer
@@ -951,9 +949,9 @@ fun AdminRequiredDialog(
                             modifier = Modifier.size((32 * scaleFactor).dp)
                         )
                     }
-                    
+
                     Spacer(modifier = Modifier.height((20 * scaleFactor).dp))
-                    
+
                     Text(
                         text = strings.ADMIN_REQUIRED,
                         style = MaterialTheme.typography.headlineSmall,
@@ -962,9 +960,9 @@ fun AdminRequiredDialog(
                         fontSize = (20 * scaleFactor).sp,
                         textAlign = TextAlign.Center
                     )
-                    
+
                     Spacer(modifier = Modifier.height((12 * scaleFactor).dp))
-                    
+
                     Text(
                         text = strings.ADMIN_REQUIRED_DESC,
                         style = MaterialTheme.typography.bodyMedium,
@@ -973,9 +971,9 @@ fun AdminRequiredDialog(
                         textAlign = TextAlign.Center,
                         lineHeight = 20.sp
                     )
-                    
+
                     Spacer(modifier = Modifier.height((32 * scaleFactor).dp))
-                    
+
                     Column(
                         verticalArrangement = Arrangement.spacedBy((12 * scaleFactor).dp)
                     ) {
@@ -1000,7 +998,7 @@ fun AdminRequiredDialog(
                                 )
                             }
                         }
-                        
+
                         TextButton(
                             onClick = onDismiss,
                             modifier = Modifier
@@ -1063,7 +1061,7 @@ fun ProxyOverlayPill(
             ) {
                 Icon(Icons.Default.Dns, null, tint = IosActiveBlue, modifier = Modifier.size(20.dp))
             }
-            
+
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 ProxyCopyRow(
                     label = "SOCKS5",
@@ -2457,7 +2455,7 @@ private fun formatTime(seconds: Long): String {
     val h = seconds / 3600
     val m = (seconds % 3600) / 60
     val s = seconds % 60
-    
+
     fun pad(n: Long) = if (n < 10) "0$n" else n.toString()
     return "${pad(h)}:${pad(m)}:${pad(s)}"
 }
@@ -2549,7 +2547,7 @@ private fun PsiphonOptionsSheet(
                          else -> AetherProtocol.MASQUE }
                         onUpdateConfig(config.copy(psiphonChainOuter = outer, protocol = proto)) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_OUTER_DESC_WG 
+                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_OUTER_DESC_WG
                          "gool" -> strings.PSIPHON_SHEET_OUTER_DESC_GOOL ;
                         else -> strings.PSIPHON_SHEET_OUTER_DESC_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
@@ -2565,7 +2563,7 @@ private fun PsiphonOptionsSheet(
                          options = orderOptions,
                         onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonMasqueOrder = orderValues[idx])) })
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        Text(when (config.psiphonMasqueOrder) { "masque_first" -> strings.PSIPHON_SHEET_ORDER_DESC_MASQUE_FIRST 
+                        Text(when (config.psiphonMasqueOrder) { "masque_first" -> strings.PSIPHON_SHEET_ORDER_DESC_MASQUE_FIRST
                              "auto" -> strings.PSIPHON_SHEET_ORDER_DESC_AUTO ;
                             else -> strings.PSIPHON_SHEET_ORDER_DESC_PSIPHON_FIRST }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                     }
@@ -2623,7 +2621,7 @@ private fun PsiphonOptionsSheet(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Text(strings.HOW_IT_WORKS, fontWeight = FontWeight.Bold, color = Color.White, fontSize = (14 * scaleFactor).sp)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_HOW_WG 
+                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_HOW_WG
                          "gool" -> strings.PSIPHON_SHEET_HOW_GOOL ;
                         else -> strings.PSIPHON_SHEET_HOW_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (17 * scaleFactor).sp)
                 }
@@ -2672,7 +2670,7 @@ private fun TorOptionsSheet(
                      options = torModes.map { torLabels[it]!! },
                     onOptionSelected = { idx -> onUpdateConfig(config.copy(torMode = torModes[idx])) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(when (config.torMode) { TorMode.TOR_REVERSE -> strings.TOR_MODE_DESC_REVERSE 
+                    Text(when (config.torMode) { TorMode.TOR_REVERSE -> strings.TOR_MODE_DESC_REVERSE
                          TorMode.TOR_ONLY -> strings.TOR_MODE_DESC_ONLY ;
                         else -> strings.TOR_MODE_DESC_CHAIN }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
@@ -2763,7 +2761,6 @@ private fun ExtraLayerChips(
         }
     }
 }
-
 
 /** The tunnel stack carrying traffic right now — protocol, carrier, obfuscation, extras. */
 @Composable

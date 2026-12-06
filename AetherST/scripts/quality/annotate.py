@@ -33,7 +33,15 @@ def detekt(root: Path, limit: int = 30) -> int:
     for rule, _ in found:
         by_rule[rule] = by_rule.get(rule, 0) + 1
     summary = ", ".join(f"{k} x{v}" for k, v in sorted(by_rule.items(), key=lambda kv: -kv[1]))
-    emit("error", f"detekt: {len(found)} issues ({summary})", [t for _, t in found], limit)
+    # Show the biggest rules first but keep a few examples of every rule, so a 2-issue rule is not hidden
+    # behind a 200-issue one when the list is capped.
+    per_rule: dict = {}
+    for rule, text in found:
+        per_rule.setdefault(rule, []).append(text)
+    picked = []
+    for rule in sorted(per_rule, key=lambda r: -len(per_rule[r])):
+        picked += per_rule[rule][:6 if len(per_rule[rule]) > 6 else len(per_rule[rule])]
+    emit("error", f"detekt: {len(found)} issues ({summary})", picked, max(limit, len(picked)))
     return len(found)
 
 

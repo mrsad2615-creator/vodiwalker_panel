@@ -24,7 +24,6 @@ import kotlinx.coroutines.withContext
 import androidx.core.net.toUri
 
 class AetherWidgetProvider : AppWidgetProvider() {
-
     companion object {
         const val ACTION_TOGGLE = "io.github.immaghzbad.aetherst.WIDGET_TOGGLE"
         const val ACTION_CHANGE_PROTOCOL = "io.github.immaghzbad.aetherst.WIDGET_CHANGE_PROTOCOL"
@@ -127,7 +126,7 @@ class AetherWidgetProvider : AppWidgetProvider() {
             val isActive = protocol == currentProtocol
             val bgRes = if (isActive) R.drawable.widget_protocol_active_bg else R.drawable.widget_protocol_inactive_bg
             val textColor = if (isActive) "#007AFF".toColorInt() else "#8E8E93".toColorInt()
-            
+
             views.setInt(viewId, "setBackgroundResource", bgRes)
             views.setTextColor(viewId, textColor)
 
@@ -179,6 +178,7 @@ class AetherWidgetProvider : AppWidgetProvider() {
         updateAllWidgets(context)
     }
 
+    @Suppress("CyclomaticComplexMethod") // one branch per widget action
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
         if (action != ACTION_TOGGLE && action != ACTION_CHANGE_PROTOCOL && action != AppWidgetManager.ACTION_APPWIDGET_UPDATE) {

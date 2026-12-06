@@ -31,7 +31,6 @@ import java.util.Locale
  * connection of the latency probes, so the throughput figure is the link's, not the handshakes'.
  */
 object LinkProbe {
-
     /** [samples]: how many of the latency requests answered (1..3) — the agent's confidence in the figure. */
     data class Result(val latencyMs: Int, val kbps: Int, val ok: Boolean, val failures: Int = 0, val samples: Int = 1)
 
@@ -148,7 +147,7 @@ object LinkProbe {
             // Two-phase measuring: the agent may cut an edge here, before it pays for a download — a link whose
             // round trip is already far behind the live one is not going to win on throughput.
             if (gate != null && !gate(best)) {
-                LogRepository.i("[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms (median of ${samples.size}, failed=$failures) gated: no download")
+                LogRepository.i("[Scout] $tag via 127.0.0.1:$port -> latency=$bestms (median of ${samples.size}, failed=$failures) gated: no download")
                 return@withContext Result(best, -1, true, failures, samples.size)
             }
             var kbps = -1
@@ -173,7 +172,7 @@ object LinkProbe {
                 LogRepository.w("[Scout] $tag: download test failed through 127.0.0.1:$port")
             } else {
                 LogRepository.i(
-                    "[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms (median of ${samples.size}, failed=$failures) " +
+                    "[Scout] $tag via 127.0.0.1:$port -> latency=$bestms (median of ${samples.size}, failed=$failures) " +
                         "kbps=$kbps (steady ${STEADY_FMT.format(steadySecs)}s, ${if (samplesTaken > 1) "best of $samplesTaken" else "1 sample"})",
                 )
             }

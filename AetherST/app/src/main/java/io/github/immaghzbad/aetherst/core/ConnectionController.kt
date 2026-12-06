@@ -157,20 +157,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
         private val _status = MutableStateFlow(ConnectionStatus.STOPPED)
         val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
-        
+
         @Volatile
+
         var lastKnownStatus: ConnectionStatus = ConnectionStatus.STOPPED
             private set
 
         @Volatile
+
         var psiphonChaining: Boolean = false
             private set
 
         @Volatile
+
         var torChaining: Boolean = false
             private set
 
         @Volatile
+
         var mimGuardActive: Boolean = false
             private set
 
@@ -271,7 +275,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }.onFailure { LogRepository.w("[Controller] Network callback not registered: ${it.localizedMessage}") }
     }
 
-
     override fun submitLoginCode(code: String) {
         updateIsWaitingForCode(false)
         loginCodeChannel.trySend(code)
@@ -337,8 +340,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val sessionCoreCfg = if (useMux) sessionBase.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else sessionBase
             // Instant connect: a core pre-warmed with exactly this configuration is adopted as-is
             // (its MASQUE session is already up); one warmed for another configuration is torn down.
-            preWarmScheduleJob?.cancel(); preWarmScheduleJob = null
-            preWarmWatchJob?.cancel(); preWarmWatchJob = null
+            preWarmScheduleJob?.cancel()
+            preWarmScheduleJob = null
+            preWarmWatchJob?.cancel()
+            preWarmWatchJob = null
             val warm = preWarmConfig
             preWarmConfig = null
             if (warm != null) {
@@ -1656,7 +1661,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // The built-in bridge engine admits new flows only once the proxy has carried real traffic (the core
         // confirmed the data plane before this point; the heartbeat keeps the gate current on WireGuard).
         SocksGate.setReady(SocksReadiness.PROBED_OK)
-        LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took ${took} ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
+        LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took $took ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
     }
 
     /**
@@ -1686,13 +1691,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     misses++
                     LogRepository.w("[Heartbeat] no answer through 127.0.0.1:$port ($misses in a row)")
                     if (misses >= HEARTBEAT_SILENT_MISSES) {
-                        LogRepository.e("[Heartbeat] the link has been silent for ${misses} probes -> asking for a new search now")
+                        LogRepository.e("[Heartbeat] the link has been silent for $misses probes -> asking for a new search now")
                         SocksGate.setReady(SocksReadiness.NOT_READY)
                         misses = 0
                         scout?.requestRecheck()
                     }
                 } else {
-                    if (misses > 0) LogRepository.i("[Heartbeat] link back (rtt ${rtt}ms)")
+                    if (misses > 0) LogRepository.i("[Heartbeat] link back (rtt $rttms)")
                     misses = 0
                     // The built-in bridge engine lets new flows through only once the proxy has answered real traffic.
                     SocksGate.setReady(SocksReadiness.PROBED_OK)
@@ -1866,7 +1871,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
             }
             if (rtt < 0) throw IllegalStateException("data plane silent through 127.0.0.1:$proxyPort after the handshake ($tries HTTP probes unanswered)")
-            LogRepository.i("[Controller] Data plane confirmed through 127.0.0.1:$proxyPort (HTTP round-trip ${rtt}ms)")
+            LogRepository.i("[Controller] Data plane confirmed through 127.0.0.1:$proxyPort (HTTP round-trip $rttms)")
         }
         notifyStatusChanged(appContext, ConnectionStatus.SOCKS_READY)
         if (!verifyPortListening("127.0.0.1", proxyPort)) throw IllegalStateException("Proxy port $proxyPort is not listening")
@@ -1984,7 +1989,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     fun cancelPreWarm() {
-        preWarmWatchJob?.cancel(); preWarmWatchJob = null
+        preWarmWatchJob?.cancel()
+        preWarmWatchJob = null
         if (preWarmConfig == null) return
         preWarmConfig = null
         if (_status.value == ConnectionStatus.STOPPED) {
@@ -2215,7 +2221,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         }
                     }
                     if (rtt >= 0) {
-                        LogRepository.i("[Scout] adopting the measured core on ${candidate.label} ${candidate.endpoint} (port ${l.port}, answered in ${rtt}ms)")
+                        LogRepository.i("[Scout] adopting the measured core on ${candidate.label} ${candidate.endpoint} (port ${l.port}, answered in $rttms)")
                         l
                     } else {
                         runCatching { l.runner.release() }
@@ -2611,7 +2617,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         mux?.setUpstream(live.port)
         httpMux?.setUpstream(live.httpPort)
         attachRunner(runner)
-        LogRepository.i("[Controller] Adopting the measured core: ${live.candidate.endpoint} answered in ${rtt}ms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
+        LogRepository.i("[Controller] Adopting the measured core: ${live.candidate.endpoint} answered in $rttms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
         notifyStatusChanged(appContext, ConnectionStatus.DATAPLANE_VALIDATED)
         notifyStatusChanged(appContext, ConnectionStatus.SOCKS_READY)
         return true
@@ -2673,8 +2679,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 )
                 Bridge.fastestResult.value = result
                 if (source == "psiphon") evaluateChainEgress(attemptId, result)
-                LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exit=${result.ip} ${result.countryCode} latency=${latency}ms kbps=$kbps" +
-                    (if (directLatency >= 0) " | direct core: latency=${directLatency}ms kbps=${directKbps}" else ""))
+                LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exit=${result.ip} ${result.countryCode} latency=$latencyms kbps=$kbps" +
+                    (if (directLatency >= 0) " | direct core: latency=$directLatencyms kbps=$directKbps" else ""))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2700,7 +2706,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             thread.name = "native-$label"
             thread.start()
             withTimeoutOrNull(timeoutMs.milliseconds) { done.await() }
-                ?: run { LogRepository.w("[Controller] $label did not finish within ${timeoutMs}ms; continuing"); null }
+                ?: run { LogRepository.w("[Controller] $label did not finish within $timeoutMsms; continuing"); null }
         }
     }
 
@@ -2830,7 +2836,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 else -> current
             }
-            
+
             if (next != current) {
                 notifyStatusChanged(appContext, next)
             }

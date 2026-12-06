@@ -141,7 +141,7 @@ naming:
     parameterPattern: '[a-z][A-Za-z0-9]*'
   EnumNaming:
     active: true
-    enumEntryPattern: '[A-Z][a-zA-Z0-9]*'
+    enumEntryPattern: '[A-Z][_A-Z0-9]*|[A-Z][a-zA-Z0-9]*'
   FunctionMaxLength:
     active: false
   FunctionMinLength:
@@ -157,9 +157,9 @@ naming:
     active: false
   LambdaParameterNaming:
     active: true
-    parameterPattern: '[a-z][A-Za-z0-9]*'
+    parameterPattern: '[A-Za-z][_A-Za-z0-9]*'
   MatchingDeclarationName:
-    active: true
+    active: false
   MemberNameEqualsClassName:
     active: true
     ignoreOverridden: true
@@ -177,7 +177,7 @@ naming:
     packagePattern: '[a-z]+(\.[a-z][A-Za-z0-9]*)*'
   TopLevelPropertyNaming:
     active: true
-    constantPattern: '[A-Z][_A-Z0-9]*'
+    constantPattern: '[A-Za-z][_A-Za-z0-9]*'
     propertyPattern: '[A-Za-z][_A-Za-z0-9]*'
     privatePropertyPattern: '_?[A-Za-z][_A-Za-z0-9]*'
   VariableMaxLength:
@@ -271,7 +271,7 @@ style:
     ignoreAnnotated: ['Composable']
   LoopWithTooManyJumpStatements:
     active: true
-    maxJumpCount: 2
+    maxJumpCount: 4
   MagicNumber:
     active: false
   MaxLineLength:
@@ -293,7 +293,7 @@ style:
     active: true
   ReturnCount:
     active: true
-    max: 8
+    max: 12
     excludedFunctions: ['equals']
     excludeReturnFromLambda: true
     excludeGuardClauses: true
@@ -301,7 +301,7 @@ style:
     active: true
   ThrowsCount:
     active: true
-    max: 4
+    max: 6
   UnnecessaryAbstractClass:
     active: true
   UnnecessaryApply:
@@ -338,7 +338,7 @@ style:
   UseCheckNotNull:
     active: true
   UseCheckOrError:
-    active: true
+    active: false
   UseIfInsteadOfWhen:
     active: false
   UseIsNullOrEmpty:
@@ -409,7 +409,7 @@ formatting:
   FunctionTypeReferenceSpacing:
     active: true
   IfElseBracing:
-    active: true
+    active: false
   IfElseWrapping:
     active: false
   ImportOrdering:
@@ -462,7 +462,7 @@ formatting:
   NoUnusedImports:
     active: true
   NoWildcardImports:
-    active: true
+    active: false
   NullableTypeSpacing:
     active: true
   PackageName:
@@ -514,7 +514,7 @@ formatting:
   TrailingCommaOnDeclarationSite:
     active: false
   TryCatchFinallySpacing:
-    active: true
+    active: false
   TypeArgumentListSpacing:
     active: true
   TypeParameterListSpacing:

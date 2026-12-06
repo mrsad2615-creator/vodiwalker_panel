@@ -251,11 +251,11 @@ potential-bugs:
   WrongEqualsTypeParameter:
     active: true
 
+style:
   # Catching Exception and testing `is CancellationException` is the idiom that keeps the core cancellable.
   InstanceOfCheckForException:
     active: false
 
-style:
   active: true
   CanBeNonNullable:
     active: false

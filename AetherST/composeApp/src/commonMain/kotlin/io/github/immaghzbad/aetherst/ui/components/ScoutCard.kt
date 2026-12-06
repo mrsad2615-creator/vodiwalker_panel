@@ -56,8 +56,12 @@ private val ScoutGreen = Color(0xFF3CCF7A)
 private val ScoutAmber = Color(0xFFF2B544)
 private val ScoutInactive = Color(0xFF2A2E37)
 
-/** Re-check intervals offered for the best-connection mode, in minutes. */
-val ScoutIntervalOptions: List<Int> = listOf(3, 5, 10)
+/** Scheduled re-search intervals offered for the best-connection mode, in minutes (the agent itself reacts at once). */
+val ScoutIntervalOptions: List<Int> = listOf(30, 60)
+
+/** "30 min" / "1 h" for an interval option. */
+fun scoutIntervalLabel(minutes: Int, strings: AppStrings): String =
+    if (minutes >= 60 && minutes % 60 == 0) strings.HOURS_SHORT.replace("{n}", (minutes / 60).toString()) else strings.MINUTES_SHORT.replace("{n}", minutes.toString())
 
 /**
  * Dashboard card for the "best & strongest connection" scout. Shows the 60 s deep search as it
@@ -99,7 +103,7 @@ fun BestConnectionCard(
                     lit = searching || switching,
                     tracking = phase == ScoutPhase.KEEPING || phase == ScoutPhase.LOCKED,
                     weak = weak,
-                    intervalSec = config.bestConnectionIntervalMin.coerceIn(2, 30) * 60,
+                    intervalSec = config.bestConnectionIntervalMin.coerceIn(30, 60) * 60,
                     fallbackSeconds = state?.nextCheckInSeconds ?: 0,
                     s = s,
                 )
@@ -174,9 +178,9 @@ fun BestConnectionCard(
                                     fontSize = (11 * s).sp,
                                     maxLines = 1,
                                 )
-                                val idx = ScoutIntervalOptions.indexOf(config.bestConnectionIntervalMin).let { if (it < 0) 1 else it }
+                                val idx = ScoutIntervalOptions.indexOf(config.bestConnectionIntervalMin).let { if (it < 0) 0 else it }
                                 CompactSegmented(
-                                    options = ScoutIntervalOptions.map { strings.MINUTES_SHORT.replace("{n}", it.toString()) },
+                                    options = ScoutIntervalOptions.map { scoutIntervalLabel(it, strings) },
                                     selectedIndex = idx,
                                     onSelect = { i -> onIntervalChange(ScoutIntervalOptions[i]) },
                                 )
@@ -283,6 +287,32 @@ fun BestConnectionCard(
                                     if ((st?.switches ?: 0) > 0) {
                                         Spacer(modifier = Modifier.width((8 * s).dp))
                                         MiniTag(icon = Icons.Default.SwapHoriz, text = strings.BEST_CONN_SWITCHED, color = ScoutAmber, s = s, popKey = st?.switches ?: 0)
+                                    }
+                                }
+                                // The agent's own line: its live round trip (green dot) and, in words, why it last
+                                // searched — the card says what happened, not only that something did.
+                                val liveRtt = st?.liveRttMs ?: -1
+                                Spacer(modifier = Modifier.height((5 * s).dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size((6 * s).dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(if (weak) ScoutAmber else if (liveRtt >= 0) ScoutGreen else ScoutSecondary),
+                                    )
+                                    Spacer(modifier = Modifier.width((6 * s).dp))
+                                    Text(
+                                        text = "${strings.AGENT_LIVE_RTT} ${if (liveRtt >= 0) "$liveRtt ms" else "\u2014"}",
+                                        color = if (weak) ScoutAmber else ScoutSecondary,
+                                        fontSize = (10 * s).sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1,
+                                    )
+                                    st?.agentReason?.let { code ->
+                                        agentReasonText(code, strings)?.let { text ->
+                                            Spacer(modifier = Modifier.width((6 * s).dp))
+                                            Text(text = "\u00b7 $text", color = ScoutSecondary.copy(alpha = 0.85f), fontSize = (10 * s).sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
                                     }
                                 }
                                 val others = (st?.candidates ?: emptyList())
@@ -572,6 +602,18 @@ fun CompactSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) 
             }
         }
     }
+}
+
+/** The agent's reason code (ScoutState.agentReason) in words; null when there is nothing to say. */
+fun agentReasonText(code: String, strings: AppStrings): String? = when (code) {
+    "silent" -> strings.AGENT_WHY_SILENT
+    "slow" -> strings.AGENT_WHY_SLOW
+    "throughput" -> strings.AGENT_WHY_THROUGHPUT
+    "heartbeat" -> strings.AGENT_WHY_HEARTBEAT
+    "scheduled" -> strings.AGENT_WHY_SCHEDULED
+    "chain" -> strings.AGENT_WHY_CHAIN
+    "switch_failed" -> strings.AGENT_WHY_SWITCH_FAILED
+    else -> null
 }
 
 /** kbit/s → "3.1 Mb/s" or "640 kb/s" without platform-specific number formatting. */

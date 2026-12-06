@@ -36,12 +36,12 @@ object LinkProbe {
     private const val TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
     private const val DOWN_URL = "https://speed.cloudflare.com/__down?bytes=%d"
     /** The download is cut off after this long whatever the size asked for; kbps comes from what arrived. */
-    private const val DOWNLOAD_WINDOW_NS = 6_000_000_000L
+    const val DOWNLOAD_WINDOW_NS = 6_000_000_000L
     /** The steady-state clock needs at least this long after slow start to mean anything. */
     private const val STEADY_MIN_NS = 1_200_000_000L
     /** A steady state faster than this is not waiting for the whole window (it costs data for nothing). */
     private const val STEADY_FAST_KBPS = 12_000
-    private const val MAX_CACHED_CLIENTS = 24
+    private const val MAX_CACHED_CLIENTS = 48
 
     private val clients = ConcurrentHashMap<String, OkHttpClient>()
     private val STEADY_FMT = java.text.DecimalFormat("0.0", java.text.DecimalFormatSymbols(java.util.Locale.ROOT))
@@ -85,8 +85,8 @@ object LinkProbe {
     }
 
     /** One small HTTPS request through 127.0.0.1:[port]: the round-trip in ms, -1 when nothing answered. */
-    suspend fun ping(port: Int, tag: String): Int = withContext(Dispatchers.IO) {
-        val c = client(port, 4)
+    suspend fun ping(port: Int, tag: String, timeoutSec: Int = 4): Int = withContext(Dispatchers.IO) {
+        val c = client(port, timeoutSec)
         val t0 = System.nanoTime()
         val ok = runCatching {
             c.newCall(Request.Builder().url(TRACE_URL).build()).execute().use { resp ->
@@ -101,7 +101,7 @@ object LinkProbe {
         }
     }
 
-    suspend fun measure(port: Int, downloadBytes: Int, tag: String, confirmAboveScore: Float? = null, callTimeoutSec: Long = 8): Result = withContext(Dispatchers.IO) {
+    suspend fun measure(port: Int, downloadBytes: Int, tag: String, confirmAboveScore: Float? = null, callTimeoutSec: Long = 8, windowNs: Long = DOWNLOAD_WINDOW_NS): Result = withContext(Dispatchers.IO) {
         val c = client(port, callTimeoutSec)
         val ctx = currentCoroutineContext()
         try {
@@ -146,7 +146,7 @@ object LinkProbe {
             for (round in 0 until 2) {
                 // A cancelled search (the connect was dropped, the probe budget ran out) must not keep downloading.
                 if (!ctx.isActive) break
-                val r = download(c, downloadBytes, best.toLong()) { ctx.isActive }
+                val r = download(c, downloadBytes, best.toLong(), { ctx.isActive }, windowNs)
                 if (r == null) break
                 samplesTaken += 1
                 if (r.kbps > kbps) kbps = r.kbps
@@ -179,7 +179,7 @@ object LinkProbe {
      * The connection setup (SOCKS, TCP, TLS through the tunnel) is latency, already measured, and is never
      * charged to the throughput; when the steady part is too short to trust the whole download is used.
      */
-    private fun download(c: OkHttpClient, bytes: Int, latencyMs: Long, alive: () -> Boolean = { true }): Download? {
+    private fun download(c: OkHttpClient, bytes: Int, latencyMs: Long, alive: () -> Boolean = { true }, windowNs: Long = DOWNLOAD_WINDOW_NS): Download? {
         var total = 0L
         var steadyBytes = 0L
         var firstByteAt = 0L
@@ -207,7 +207,7 @@ object LinkProbe {
                         total += n
                         endAt = System.nanoTime()
                         if (endAt >= steadyAt) steadyBytes += n
-                        if (endAt - firstByteAt > DOWNLOAD_WINDOW_NS) break
+                        if (endAt - firstByteAt > windowNs) break
                     }
                 }
             }
@@ -235,14 +235,18 @@ object LinkProbe {
      */
     fun score(latencyMs: Int, kbps: Int, failures: Int = 0): Float {
         if (latencyMs < 0) return 0f
-        // Throughput saturates at 4 Mbit/s: on the carriers this app is for the edges deliver 0.5-4 Mbit/s,
-        // and the old 5 Mbit/s scale read every one of them as "weak", so the ranking came down to latency.
-        val tp = if (kbps < 0) 0.15f else (kbps.toFloat() / TP_SATURATE_KBPS).coerceIn(0f, 1f)
+        // Throughput rises on a log curve (400 kb/s -> 0, 4 Mb/s -> 0.55, 30 Mb/s -> 1): an edge that delivers
+        // 19-30 Mb/s clearly beats one at 4 Mb/s, where the old linear scale (full at 4 Mb/s) read both as "full"
+        // and let latency alone decide (a 582 ms / 30 Mb/s edge lost to a 398 ms / 4 Mb/s one).
+        val tp = if (kbps < 0) 0.15f else (Math.log(1.0 + kbps / TP_FLOOR_KBPS) / Math.log(1.0 + TP_FULL_KBPS / TP_FLOOR_KBPS)).toFloat().coerceIn(0f, 1f)
         val lat = (1f - (latencyMs.toFloat() / 900f).coerceIn(0f, 1f))
         val loss = 1f - 0.15f * failures.coerceIn(0, 3)
         return ((0.65f * tp + 0.35f * lat) * loss).coerceIn(0f, 1f)
     }
 
-    /** Throughput at or above this is "full" for the score (Mbit/s the WARP edges reach on a good link). */
-    const val TP_SATURATE_KBPS = 4_000f
+    /** Throughput at or above this is "full" for the score (the WARP edges reach 20-30 Mbit/s on a good link). */
+    const val TP_FULL_KBPS = 30_000f
+
+    /** Throughput at or below this scores nothing on the throughput axis. */
+    const val TP_FLOOR_KBPS = 400f
 }

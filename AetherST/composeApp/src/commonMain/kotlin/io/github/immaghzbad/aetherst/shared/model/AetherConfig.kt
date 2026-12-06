@@ -276,7 +276,7 @@ data class AetherConfig(
     /** "Best & strongest connection" (Android): one or two quick waves of edge search BEFORE each connect, then a re-search every few minutes. */
     val bestConnectionEnabled: Boolean = false,
     /** Minutes between background re-searches while best-connection mode is on (the default is every 3 minutes). */
-    val bestConnectionIntervalMin: Int = 3,
+    val bestConnectionIntervalMin: Int = 30,
     /** Last-resort fallback: when the direct WireGuard/MASQUE link cannot come up, Psiphon brings the tunnel up automatically. */
     val lastResortFallback: Boolean = true,
     /**

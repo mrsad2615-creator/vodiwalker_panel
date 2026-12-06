@@ -79,4 +79,10 @@ data class ScoutState(
     /** The last background check found the live link faded (not answering, weak, or well below what it delivered when it was
      *  locked on): the scout searches wider and with a lower bar until a stronger link takes over. */
     val linkWeak: Boolean = false,
+    /** The agent's last round trip through the user's own port, -1 before the first tick. */
+    val liveRttMs: Int = -1,
+    /** Why the agent last searched — a code the card translates: silent, slow, throughput, heartbeat, scheduled, chain, switch_failed. */
+    val agentReason: String? = null,
+    /** Searches the agent ran this session. */
+    val agentChecks: Int = 0,
 )

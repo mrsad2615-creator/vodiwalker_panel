@@ -123,6 +123,7 @@ import io.github.immaghzbad.aetherst.shared.model.TunnelEngine
 import io.github.immaghzbad.aetherst.shared.ui.components.AppDivider
 import io.github.immaghzbad.aetherst.shared.ui.components.CompactSegmented
 import io.github.immaghzbad.aetherst.shared.ui.components.ScoutIntervalOptions
+import io.github.immaghzbad.aetherst.shared.ui.components.scoutIntervalLabel
 import io.github.immaghzbad.aetherst.shared.ui.components.IosActionRow
 import io.github.immaghzbad.aetherst.shared.ui.components.IosConfirmationDialog
 import io.github.immaghzbad.aetherst.shared.ui.components.IosGroupCard
@@ -365,13 +366,14 @@ private fun SettingsSubPage(page: SettingsPage, config: AetherConfig, isBatteryO
                 AppDivider()
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(strings.BEST_CONNECTION_INTERVAL, color = IosSecondaryLabel, fontSize = 12.sp)
-                    val intervalIdx = ScoutIntervalOptions.indexOf(config.bestConnectionIntervalMin).let { if (it < 0) 1 else it }
+                    val intervalIdx = ScoutIntervalOptions.indexOf(config.bestConnectionIntervalMin).let { if (it < 0) 0 else it }
                     CompactSegmented(
-                        options = ScoutIntervalOptions.map { strings.MINUTES_SHORT.replace("{n}", it.toString()) },
+                        options = ScoutIntervalOptions.map { scoutIntervalLabel(it, strings) },
                         selectedIndex = intervalIdx,
                         onSelect = { i -> onUpdateConfig(config.copy(bestConnectionIntervalMin = ScoutIntervalOptions[i])) },
                     )
                 }
+                Text(strings.AGENT_WATCHING, color = AppPalette.statusConnected.copy(alpha = 0.9f), fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp))
                 Text(strings.BEST_CONN_DATA_NOTE, color = IosSecondaryLabel.copy(alpha = 0.85f), fontSize = 10.5.sp, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 10.dp))
             }
             AppDivider()

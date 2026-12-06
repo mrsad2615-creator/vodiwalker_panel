@@ -144,6 +144,17 @@ interface AppStrings {
     val BEST_CONN_SWITCHED: String
     /** Amber tag while the live link has faded and the scout is looking for a stronger one. */
     val BEST_CONN_WEAK: String
+    /** The agent's live round trip through the user's own port (label). */
+    val AGENT_LIVE_RTT: String
+    /** What the agent does while the link is healthy. */
+    val AGENT_WATCHING: String
+    val AGENT_WHY_SILENT: String
+    val AGENT_WHY_SLOW: String
+    val AGENT_WHY_THROUGHPUT: String
+    val AGENT_WHY_HEARTBEAT: String
+    val AGENT_WHY_SCHEDULED: String
+    val AGENT_WHY_CHAIN: String
+    val AGENT_WHY_SWITCH_FAILED: String
     val BEST_CONN_LATENCY: String
     val BEST_CONN_SPEED: String
     val BEST_CONN_DATA_NOTE: String
@@ -170,6 +181,7 @@ interface AppStrings {
     val CONNECTED_IN: String
     val CONNECT_INSTANT: String
     val MINUTES_SHORT: String
+    val HOURS_SHORT: String
     val CONNECT_BUTTON_STYLE: String
     val CONNECT_BUTTON_SWIPE: String
     val CONNECT_BUTTON_CAPSULE: String

@@ -697,7 +697,10 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
         if (block.isEmpty() && direct.isEmpty()) return null
 
         return try {
-            val file = java.io.File(context.filesDir, "routing.ast")
+            // One file per core (by its port), written atomically: the session core and up to three probe cores start
+            // at once, and a shared path had one core reading the half-written list of another — a truncated [direct]
+            // list is exactly how Iranian sites end up in the tunnel.
+            val file = java.io.File(context.filesDir, "routing${if (corePortTag.isEmpty()) "" else "-$corePortTag"}.ast")
             val content = StringBuilder()
 
             if (block.isNotEmpty()) {
@@ -712,7 +715,12 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
                 LogRepository.i("[Route] direct rules for the core: ${direct.size} (${if (IranBypass.isEnabled(config)) "Iran system list on" else "Iran system list off"})")
             }
 
-            file.writeText(content.toString())
+            val tmp = java.io.File(context.filesDir, file.name + ".tmp")
+            tmp.writeText(content.toString())
+            if (!tmp.renameTo(file)) {
+                file.writeText(content.toString())
+                tmp.delete()
+            }
             file
         } catch (e: Exception) {
             LogRepository.e("Failed to write routing file: ${e.localizedMessage}")

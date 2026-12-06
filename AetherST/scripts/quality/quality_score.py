@@ -246,6 +246,14 @@ def main() -> int:
     if "GITHUB_OUTPUT" in os.environ:
         with open(os.environ["GITHUB_OUTPUT"], "a") as fh:
             fh.write(f"score={score}\npassed={'true' if passed else 'false'}\n")
+    # The job log is not readable from outside; the score travels as an annotation instead.
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        top = [o["name"] + " (" + ", ".join(o["unstable"]) + ")" for o in comp["offenders"][:6]]
+        rules = [f"{k}×{v}" for k, v in sorted(det["by_rule"].items(), key=lambda kv: -kv[1])[:8]]
+        detail = " | ".join(notes) + (" || unskippable: " + "; ".join(top) if top else "") + (" || detekt: " + ", ".join(rules) if rules else "")
+        detail = detail.replace("%", "%25").replace("\n", " ")
+        level = "notice" if passed else "error"
+        print(f"::{level} title=Quality score {score}/100 ({'pass' if passed else 'below ' + str(a.threshold)})::{detail[:1500]}")
     return 0 if passed else 1
 
 

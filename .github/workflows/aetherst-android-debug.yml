@@ -261,6 +261,23 @@ jobs:
           grep -E '^e: ' ../ci/logs/compile.log | sed -E 's#^e: file:///home/runner/work/[^/]+/[^/]+/##' | cut -c1-400 | head -n 30 | while IFS= read -r line; do echo "::error title=kotlinc::$line"; done
           tail -n 200 ../ci/logs/detekt.log > ../ci/logs/detekt.tail.log
           tail -n 200 ../ci/logs/lint.log > ../ci/logs/lint.tail.log
+          # A tool that produced no report is itself a failure to measure: say why, in an annotation.
+          if [ ! -s app/build/reports/detekt/detekt.xml ]; then
+            why=$(grep -E 'What went wrong|Could not|Exception|FAILED|not part of the config|Unknown' ../ci/logs/detekt.log | head -n 4 | cut -c1-200 | tr '\n' '|')
+            echo "::error title=detekt produced no report::${why:0:800}"
+          fi
+          if [ ! -s app/build/reports/lint-results-debug.xml ]; then
+            why=$(grep -E 'What went wrong|Could not|Exception|FAILED' ../ci/logs/lint.log | head -n 4 | cut -c1-200 | tr '\n' '|')
+            echo "::error title=lint produced no report::${why:0:800}"
+          fi
+          # The compose compiler report names carry a ':' (module:variant), which the artifact uploader rejects.
+          mkdir -p ../ci/quality/compose
+          for f in app/build/compose_compiler/*.txt app/build/compose_compiler/*.json; do
+            [ -e "$f" ] || continue
+            cp "$f" "../ci/quality/compose/$(basename "$f" | tr ':' '_')"
+          done
+          cp app/build/reports/detekt/detekt.html ../ci/quality/detekt.html 2>/dev/null || true
+          cp app/build/reports/lint-results-debug.html ../ci/quality/lint.html 2>/dev/null || true
           ls -la app/build/reports/detekt/ app/build/compose_compiler/ app/build/reports/ 2>/dev/null | head -n 40 || true
           cat ../ci/logs/quality.log
 
@@ -293,9 +310,8 @@ jobs:
             ci/quality/
             ci/logs/detekt.tail.log
             ci/logs/lint.tail.log
-            AetherST/app/build/reports/detekt/
-            AetherST/app/build/reports/lint-results-debug.*
-            AetherST/app/build/compose_compiler/
+            AetherST/app/build/reports/detekt/detekt.xml
+            AetherST/app/build/reports/lint-results-debug.xml
           if-no-files-found: warn
           retention-days: 14
 

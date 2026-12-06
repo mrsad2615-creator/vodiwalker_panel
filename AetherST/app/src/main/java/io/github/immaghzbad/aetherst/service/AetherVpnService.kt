@@ -603,6 +603,7 @@ class AetherVpnService : VpnService() {
                 }
 
                 /** Returns the number of networks excluded; 0 when this device's VpnService.Builder has no `excludeRoute(IpPrefix)`. Never throws. */
+                @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
                 fun excludeIranRoutesReflectively(builder: android.net.VpnService.Builder, networks: List<String>): Int {
                     var excluded = 0
                     runCatching {

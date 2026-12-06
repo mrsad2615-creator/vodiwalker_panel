@@ -29,7 +29,6 @@ class DesktopSettings private constructor() : Settings {
             try {
                 FileInputStream(file).use { props.load(it) }
             } catch (_: Exception) {
-
             }
         }
     }
@@ -39,7 +38,6 @@ class DesktopSettings private constructor() : Settings {
             try {
                 FileOutputStream(file).use { props.store(it, null) }
             } catch (_: Exception) {
-
             }
         }
     }

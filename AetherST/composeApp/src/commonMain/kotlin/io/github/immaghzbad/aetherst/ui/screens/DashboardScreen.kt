@@ -1243,7 +1243,7 @@ fun IosStatusHeroCard(
         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> when {
             config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
             else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"
-                 dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}";
+                 dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"
                 else -> "" }
         }
         ConnectionStatus.STARTING -> when {
@@ -2439,8 +2439,7 @@ fun IosProtocolSegmentedControl(
         }
 }
 
-/** 820 ms -> "0.8" (no platform number formatting). */
-/** "3.4" for 3.42 — pure Kotlin (commonMain has no String.format). */
+/** "3.4" for 3.42 and "0.8" for 820 ms - pure Kotlin (commonMain has no String.format). */
 private fun formatTenths(value: Float): String {
     val tenths = (value * 10f).toInt().coerceAtLeast(1)
     return "${tenths / 10}.${tenths % 10}"
@@ -2543,12 +2542,12 @@ private fun PsiphonOptionsSheet(
                      options = outerOptions,
                     onOptionSelected = { idx -> val outer = outerValues[idx]
                          val proto = when (outer) { "wg" -> AetherProtocol.WG
-                         "gool" -> AetherProtocol.GOOL;
+                         "gool" -> AetherProtocol.GOOL
                          else -> AetherProtocol.MASQUE }
                         onUpdateConfig(config.copy(psiphonChainOuter = outer, protocol = proto)) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_OUTER_DESC_WG
-                         "gool" -> strings.PSIPHON_SHEET_OUTER_DESC_GOOL ;
+                         "gool" -> strings.PSIPHON_SHEET_OUTER_DESC_GOOL 
                         else -> strings.PSIPHON_SHEET_OUTER_DESC_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
                 if (config.protocol == AetherProtocol.MASQUE && config.psiphonEnabled) {
@@ -2564,7 +2563,7 @@ private fun PsiphonOptionsSheet(
                         onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonMasqueOrder = orderValues[idx])) })
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Text(when (config.psiphonMasqueOrder) { "masque_first" -> strings.PSIPHON_SHEET_ORDER_DESC_MASQUE_FIRST
-                             "auto" -> strings.PSIPHON_SHEET_ORDER_DESC_AUTO ;
+                             "auto" -> strings.PSIPHON_SHEET_ORDER_DESC_AUTO 
                             else -> strings.PSIPHON_SHEET_ORDER_DESC_PSIPHON_FIRST }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                     }
                 }
@@ -2622,7 +2621,7 @@ private fun PsiphonOptionsSheet(
                     Text(strings.HOW_IT_WORKS, fontWeight = FontWeight.Bold, color = Color.White, fontSize = (14 * scaleFactor).sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_HOW_WG
-                         "gool" -> strings.PSIPHON_SHEET_HOW_GOOL ;
+                         "gool" -> strings.PSIPHON_SHEET_HOW_GOOL 
                         else -> strings.PSIPHON_SHEET_HOW_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (17 * scaleFactor).sp)
                 }
             }
@@ -2671,7 +2670,7 @@ private fun TorOptionsSheet(
                     onOptionSelected = { idx -> onUpdateConfig(config.copy(torMode = torModes[idx])) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(when (config.torMode) { TorMode.TOR_REVERSE -> strings.TOR_MODE_DESC_REVERSE
-                         TorMode.TOR_ONLY -> strings.TOR_MODE_DESC_ONLY ;
+                         TorMode.TOR_ONLY -> strings.TOR_MODE_DESC_ONLY 
                         else -> strings.TOR_MODE_DESC_CHAIN }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
                 AppDivider()

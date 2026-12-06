@@ -645,7 +645,7 @@ private fun CurvedNavBar(
     modifier: Modifier = Modifier
 ) {
     val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val isAndroid = try { Class.forName("android.os.Build"); true } catch(_: Throwable) { false }
+    val isAndroid = try { Class.forName("android.os.Build"); true } catch (_: Throwable) { false }
     val navBarPadding = if (isAndroid) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
 
     Box(modifier = modifier.fillMaxWidth().background(Color.Transparent)) {

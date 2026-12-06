@@ -59,7 +59,6 @@ class AetherProxyService : Service() {
             LogRepository.e("[ProxyService] Restart failed: ${it.localizedMessage}")
             false
         }
-
     }
 
     private fun getController() = ConnectionController.getInstance(this)

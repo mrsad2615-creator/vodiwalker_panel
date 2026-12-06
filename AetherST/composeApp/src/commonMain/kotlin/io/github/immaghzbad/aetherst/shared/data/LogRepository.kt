@@ -15,7 +15,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Job
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -24,12 +23,10 @@ object LogRepository {
     val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()
 
     @Volatile
-
     var currentAppLogLevel: AetherLogLevel = AetherLogLevel.INFO
     @Volatile
     var currentCoreLogLevel: AetherLogLevel = AetherLogLevel.INFO
 
-    private val scope = CoroutineScope(Dispatchers.Default)
     private var settings: Settings? = null
     private var logIdCounter = 1L
     var fileLogWriter: ((LogLevel, String, String) -> Unit)? = null
@@ -111,15 +108,17 @@ object LogRepository {
     private val saveScope = CoroutineScope(SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e ->
         // Nothing else to do: the next save writes the whole list again.
     })
-    private val saveJob: Job = saveScope.launch {
-        for (signal in saveSignal) {
-            var waited = 0L
-            while (waited < MAX_SAVE_DELAY_MS) {
-                delay(SAVE_QUIET_MS)
-                waited += SAVE_QUIET_MS
-                if (!saveSignal.tryReceive().isSuccess) break
+    init {
+        saveScope.launch {
+            for (signal in saveSignal) {
+                var waited = 0L
+                while (waited < MAX_SAVE_DELAY_MS) {
+                    delay(SAVE_QUIET_MS)
+                    waited += SAVE_QUIET_MS
+                    if (!saveSignal.tryReceive().isSuccess) break
+                }
+                writeLogsNow()
             }
-            writeLogsNow()
         }
     }
 

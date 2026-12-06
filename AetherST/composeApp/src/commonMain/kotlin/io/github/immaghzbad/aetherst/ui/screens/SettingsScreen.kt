@@ -218,7 +218,7 @@ fun SettingsScreen(
         return
     }
 
-    val isAndroid = remember { try { Class.forName("android.os.Build"); true } catch(_: Throwable) { false } }
+    val isAndroid = remember { try { Class.forName("android.os.Build"); true } catch (_: Throwable) { false } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().background(Color.Transparent),
@@ -293,7 +293,7 @@ private fun SettingsSubPage(page: SettingsPage,
     onToggleIranBypass: (Boolean) -> Unit = {}) {
     var showResetDialog by remember { mutableStateOf(false) }
     var showAdvancedZt by remember { mutableStateOf(false) }
-    val isAndroid = remember { try { Class.forName("android.os.Build"); true } catch(_: Throwable) { false } }
+    val isAndroid = remember { try { Class.forName("android.os.Build"); true } catch (_: Throwable) { false } }
     val focusManager = LocalFocusManager.current
 
     io.github.immaghzbad.aetherst.shared.ui.components.PlatformBackHandler(enabled = true, onBack = onBack)
@@ -463,13 +463,13 @@ private fun SettingsSubPage(page: SettingsPage,
              iconBg = AppPalette.statusConnected,
                          title = strings.CONNECTION_MODE,
              value = when (config.connectionMode) { ConnectionMode.TUNNEL -> if (isAndroid) strings.TUN_MODE else strings.TUN_MODE_GLOBAL
-                  ConnectionMode.SYSTEM_PROXY -> strings.SYSTEM_PROXY;
+                  ConnectionMode.SYSTEM_PROXY -> strings.SYSTEM_PROXY
                  else -> strings.PROXY_ONLY },
              options = opts,
             onOptionSelected = { val m = if (isAndroid) { if (it == 0) ConnectionMode.TUNNEL else ConnectionMode.PROXY_ONLY } else if (isDesktop) { when (it) { 0 -> ConnectionMode.TUNNEL
-                 1 -> ConnectionMode.SYSTEM_PROXY;
+                 1 -> ConnectionMode.SYSTEM_PROXY
                  else -> ConnectionMode.PROXY_ONLY } } else { when (it) { 0 -> ConnectionMode.TUNNEL
-                 1 -> ConnectionMode.SYSTEM_PROXY;
+                 1 -> ConnectionMode.SYSTEM_PROXY
                  else -> ConnectionMode.PROXY_ONLY } }
                 onUpdateConfig(config.copy(connectionMode = m)) })
         if (config.connectionMode == ConnectionMode.TUNNEL) {
@@ -1273,7 +1273,6 @@ private fun encodeUpstreamCredential(s: String): String = s.replace("@", "%40").
              options = IpInfoProvider.entries.map { it.displayName },
             onOptionSelected = { onUpdateConfig(config.copy(ipInfoProvider = IpInfoProvider.entries[it])) })
             AppDivider()
-        val logLevelOptions = AetherLogLevel.entries.map { it.displayName }
         val logLevelLocalized = mapOf("off" to strings.LOG_LEVEL_OFF, "error" to strings.LOG_LEVEL_ERROR, "warn" to strings.LOG_LEVEL_WARN, "info" to strings.LOG_LEVEL_INFO, "debug" to strings.LOG_LEVEL_DEBUG)
         IosPickerRow(icon = Icons.Default.BugReport,
              iconBg = AppPalette.debugCyan,

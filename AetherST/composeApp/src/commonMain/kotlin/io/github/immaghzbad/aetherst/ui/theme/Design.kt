@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
  */
 object Design {
     // ---- Brand / state colours (muted) ----------------------------------------
+
     /** Primary accent — steel blue. Used for selected pills, chips, nav button. */
     val accent: Color = Color(0xFF4A8CF7)
     /** Darker accent for filled/selected surfaces where text sits on top. */
@@ -35,6 +36,7 @@ object Design {
     val mint: Color = Color(0xFF2FB77A)
 
     // ---- Surfaces (opaque, matte) ---------------------------------------------
+
     /** Top of the app background gradient (graphite). */
     val baseTop: Color = Color(0xFF101216)
     /** Bottom of the app background gradient (near-black). */
@@ -53,6 +55,7 @@ object Design {
     val trackIdle: Color = Color(0xFF1B1E25)
 
     // ---- Glass & volumetric depth (v5) ----------------------------------------
+
     /** Translucent card fill: the volumetric backdrop shows through, so panels read as glass. */
     val glassTint: Color = Color(0xC2171A20)
     /** Denser translucent fill for panels that sit on other panels. */

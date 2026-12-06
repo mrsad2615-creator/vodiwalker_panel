@@ -498,34 +498,6 @@ private fun FingerprintRow(label: String, value: String, color: Color, scaleFact
     }
 }
 
-@Suppress("UNUSED")
-@Composable
-private fun InfoPill(label: String, value: String, color: Color, modifier: Modifier = Modifier, scaleFactor: Float) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = IosGroupBg
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = (10 * scaleFactor).dp, vertical = (8 * scaleFactor).dp)
-        ) {
-            Text(
-                text = label,
-                color = IosSecondaryLabel,
-                fontSize = (8 * scaleFactor).sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.5.sp
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = value,
-                color = color,
-                fontSize = (12 * scaleFactor).sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
 
 @Composable
 private fun ProtocolProbeRow(result: ProtocolProbeResult, scaleFactor: Float) {

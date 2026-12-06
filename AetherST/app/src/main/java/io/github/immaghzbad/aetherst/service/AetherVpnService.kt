@@ -63,7 +63,6 @@ import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("VpnServicePolicy")
-
 class AetherVpnService : VpnService() {
     private var vpnInterface: ParcelFileDescriptor? = null
     private var hevEngine: HevTun2SocksEngine? = null
@@ -1387,7 +1386,7 @@ class AetherVpnService : VpnService() {
                     LogRepository.i("[VpnService] a newer service instance ($liveInstance) owns the session -> leaving the core alone")
                     return@launch
                 }
-                ConnectionController.markStoppedForUi()   // drops "connecting" right away
+                ConnectionController.markStoppedForUi() // drops "connecting" right away
                 runCatching { withTimeoutOrNull(12_000) { getController().stop() } }
             }
         }

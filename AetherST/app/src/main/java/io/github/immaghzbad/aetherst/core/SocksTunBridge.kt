@@ -958,12 +958,10 @@ class SocksTunBridge(
         private val connected = AtomicBoolean(false)
         private val clientClosed = AtomicBoolean(false)
         private val outputShutdown = AtomicBoolean(false)
-        private val createdAt = SystemClock.elapsedRealtime()
         private val lastActivity = AtomicLong(SystemClock.elapsedRealtime())
         private val bytesUp = AtomicLong(0)
         private val bytesDown = AtomicLong(0)
         private val peerAck = AtomicLong(0)
-        private val targetLabel: String by lazy { InetAddress.getByAddress(serverIp).hostAddress ?: "?" }
         private val state = java.util.concurrent.atomic.AtomicReference(TcpState.SYN_RCVD)
         private val terminalSent = AtomicBoolean(false)
 
@@ -1733,7 +1731,7 @@ class SocksTunBridge(
                 pos += 10
 
                 if (type == 1 && rdLen == 4 && pos + 4 <= data.size) {
-                    val ip = "${data[pos].toInt() and 0xFF}.${data[pos+1].toInt() and 0xFF}.${data[pos+2].toInt() and 0xFF}.${data[pos+3].toInt() and 0xFF}"
+                    val ip = "${data[pos].toInt() and 0xFF}.${data[pos + 1].toInt() and 0xFF}.${data[pos + 2].toInt() and 0xFF}.${data[pos + 3].toInt() and 0xFF}"
                     DnsMap.put(ip, domain)
                 } else if (type == 28 && rdLen == 16 && pos + 16 <= data.size) {
                     val ip = InetAddress.getByAddress(data.copyOfRange(pos, pos + 16)).hostAddress ?: ""

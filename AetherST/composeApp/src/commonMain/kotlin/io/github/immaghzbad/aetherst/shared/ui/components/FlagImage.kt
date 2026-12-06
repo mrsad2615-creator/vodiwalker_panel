@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-expect @Composable fun CountryFlag(
+@Composable expect fun CountryFlag(
     countryCode: String,
     size: Dp = 20.dp,
     modifier: Modifier = Modifier

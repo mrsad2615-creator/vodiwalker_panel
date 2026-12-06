@@ -1070,8 +1070,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val GOOD_LINK_SCORE: Float = 0.46f
         const val MIN_TESTED_FOR_GOOD = 6
         const val RECHECK_TOP = 3
-        /** The switch margins themselves live in LinkIntelligence.decide (margin ×1.2 healthy / ×1.05 faded, throughput
-         *  ×1.25 / ×1.0, switch cost 0.03 + 0.03 while the user downloads). */
+        // The switch margins themselves live in LinkIntelligence.decide (margin x1.2 healthy / x1
+        //  x1.25 / x1.0, switch cost 0.03 + 0.03 while the user downloads).
+
         /** A link at or below this score is weak in absolute terms (about 1.3 Mbit/s at 300 ms, 2 Mbit/s at 600 ms):
          *  the watch searches wider for a replacement and looks again sooner. */
         const val WEAK_LINK_SCORE: Float = 0.36f
@@ -1082,6 +1083,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // ---- the agent (the live watch). One tick is one tiny request through the user's own port; a search runs
         // on schedule, when the heartbeat asks for one, or the moment the link fades — never next to the user's
         // own download.
+
         /** Sensing tick of the agent. */
         const val AGENT_TICK_MS: Long = 10_000L
         /** Smoothed RTT at or above this — and at least `tuning.slowFactor`× (2.0, learned: 1.5..3.5) the link's own

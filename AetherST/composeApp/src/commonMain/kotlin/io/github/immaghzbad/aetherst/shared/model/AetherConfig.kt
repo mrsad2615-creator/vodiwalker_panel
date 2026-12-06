@@ -354,7 +354,6 @@ data class AetherConfig(
     }
 
     @OptIn(ExperimentalEncodingApi::class)
-
     fun parseJwtExpiry(token: String): Long {
         val parts = token.split(".")
         if (parts.size < 2) return 0

@@ -398,7 +398,7 @@ private fun AetherScanModeSelector(
                     .padding(vertical = (8 * scaleFactor).dp),
                 contentAlignment = Alignment.Center
             ) {
-                val label = when(mode) {
+                val label = when (mode) {
                     AetherScanMode.TURBO -> "Turbo"
                     AetherScanMode.BALANCED -> "Balanced"
                     AetherScanMode.STEALTH -> "Stealth"

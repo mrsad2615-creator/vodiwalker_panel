@@ -21,33 +21,6 @@ class AetherProcessRunner(private val context: PlatformContext) {
     private var goolOuterValidated = false
     private var lastBindAddress: String = "127.0.0.1:1819"
 
-    private suspend fun runCommand(vararg command: String): Int = withContext(Dispatchers.IO) {
-        LogRepository.d("Executing command: ${command.joinToString(" ")}")
-        try {
-            val pb = ProcessBuilder(*command)
-            pb.redirectErrorStream(true)
-            val proc = pb.start()
-            val output = StringBuilder()
-            proc.inputStream.bufferedReader().use { reader ->
-                var line: String?
-                while (reader.readLine().also { line = it } != null) {
-                    output.append(line).append("\n")
-                }
-            }
-            val exitCode = proc.waitFor()
-            val finalOutput = output.toString().trim()
-            if (finalOutput.isNotEmpty()) {
-                LogRepository.i("Command '${command[0]}' output:\n$finalOutput")
-            }
-            if (exitCode != 0) {
-                LogRepository.w("Command '${command[0]}' failed with exit code $exitCode")
-            }
-            exitCode
-        } catch (e: Exception) {
-            LogRepository.e("Critical error executing ${command[0]}: ${e.message}")
-            -1
-        }
-    }
 
     private val _connectionStatus = MutableStateFlow(ConnectionStatus.STOPPED)
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()

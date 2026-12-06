@@ -82,6 +82,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     private var timerJob: Job? = null
     // ---- Flagship/strong mode: one connect at a time, and a self-healing Psiphon chain ---------
+
     /** Set for the life of a start(): a second start() arriving meanwhile (network-restored auto-reconnect,
      *  always-on VPN, a double tap) is ignored instead of racing the first one. */
     @Volatile private var startInFlight = false
@@ -159,22 +160,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val status: StateFlow<ConnectionStatus> = _status.asStateFlow()
 
         @Volatile
-
         var lastKnownStatus: ConnectionStatus = ConnectionStatus.STOPPED
             private set
 
         @Volatile
-
         var psiphonChaining: Boolean = false
             private set
 
         @Volatile
-
         var torChaining: Boolean = false
             private set
 
         @Volatile
-
         var mimGuardActive: Boolean = false
             private set
 
@@ -2007,15 +2004,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-    private fun isNetworkValidated(): Boolean {
-        return try {
-            val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-            val net = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(net) ?: return false
-            caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-        } catch (_: Exception) { false }
-    }
 
     /**
      * Internet-capable network, validated or not. Validation depends on Android's own probe
@@ -2116,7 +2104,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         runCatching { s.stop() }
     }
 
-    /** Pins the session configuration onto a measured link (protocol, carrier, edge address). */
+    // Pins the session configuration onto a measured link (protocol, carrier, edge address).
     /** The last proven edge of the user's own protocol (the scout's remembered top links, best first, 24 h) — never another protocol's. */
     private fun turboRememberedLink(cfg: AetherConfig): ConnectionScout.SavedBest? {
         if (cfg.protocol == AetherProtocol.ZERO_TRUST) return null

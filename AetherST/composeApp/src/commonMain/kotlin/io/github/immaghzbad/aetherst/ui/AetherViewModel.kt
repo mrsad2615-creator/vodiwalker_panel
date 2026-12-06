@@ -972,7 +972,7 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                 val parsed = mutableListOf<RoutingRule>()
                 var i = 0
                 while (i + 1 < lines.size) {
-                    val modeStr = lines[i+1].trim().removePrefix("-").uppercase()
+                    val modeStr = lines[i + 1].trim().removePrefix("-").uppercase()
                     val mode = when (modeStr) {
                         "TUNNEL" -> RoutingMode.TUNNEL
                         "DIRECT" -> RoutingMode.DIRECT

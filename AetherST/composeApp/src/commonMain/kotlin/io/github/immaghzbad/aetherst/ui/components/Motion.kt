@@ -66,7 +66,7 @@ import kotlin.math.sin
 object Motion {
     /** Press / release, toggles, chips: crisp with a little overshoot. */
     val PressSpring = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 900f)
-    val PressStiffness: Float = 900f
+    const val PressStiffness: Float = 900f
     /** Layout that grows or shrinks with content (cards, expanding sections). */
     val ContentSpring: FiniteAnimationSpec<IntSize> = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 600f)
     val ContentSpringDp: AnimationSpec<Dp> = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 600f)

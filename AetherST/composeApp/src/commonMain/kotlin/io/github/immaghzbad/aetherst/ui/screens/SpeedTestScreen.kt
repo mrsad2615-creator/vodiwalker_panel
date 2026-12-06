@@ -131,7 +131,7 @@ fun SpeedTestScreen(
     var showServerUnavailable by remember { mutableStateOf(false) }
     var checkingServer by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val isAndroid = remember { try { Class.forName("android.os.Build"); true } catch(_: Throwable) { false } }
+    val isAndroid = remember { try { Class.forName("android.os.Build"); true } catch (_: Throwable) { false } }
     val navBarPadding = if (isAndroid) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp
     val effectiveBottomPadding = if (bottomContentPadding > 0.dp) bottomContentPadding else navBarPadding
 

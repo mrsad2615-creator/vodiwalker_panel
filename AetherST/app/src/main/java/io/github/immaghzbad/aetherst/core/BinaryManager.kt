@@ -31,7 +31,6 @@ object BinaryManager {
     }
 
     @Synchronized
-
     fun prepareBinary(context: Context): File {
         val archInfo = detectArchitecture()
         val nativeLibDir = context.applicationInfo.nativeLibraryDir

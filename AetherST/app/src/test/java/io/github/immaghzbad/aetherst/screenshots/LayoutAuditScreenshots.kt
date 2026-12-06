@@ -329,7 +329,6 @@ class LayoutAuditScreenshots {
     // ------------------------------------------------------------------ tests
 
     @Test
-
     fun audit_segmented_fa() = frame("audit_segmented_fa", rtl = true, fa = true, fontScale = 1f) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             IosSegmentedOptions(options = listOf("بکش", "لمسی"), selectedIndex = 1, onSelect = {})
@@ -343,7 +342,6 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_dashboard_fa_idle() = frame("audit_dashboard_fa_idle", rtl = true, fa = true, fontScale = 1f) {
         Dashboard(fa = true, status = ConnectionStatus.STOPPED)
     }
@@ -362,7 +360,6 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_dashboard_fa_connected() = frame("audit_dashboard_fa_connected", rtl = true, fa = true, fontScale = 1f) {
         Dashboard(
             fa = true,
@@ -404,7 +401,6 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_dashboard_fa_fastest() {
         Bridge.fastestResult.value = FastestResult(source = "psiphon", countryCode = "NL", ip = "203.0.113.42", pingMs = 180, kbps = 4100, directPingMs = 140, directKbps = 2600)
         try {
@@ -424,7 +420,6 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_dashboard_fa_chain_active() {
         Bridge.dualLayerActive.value = true
         Bridge.lastResortActive.value = false
@@ -457,7 +452,6 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_dashboard_fa_chain_connecting() {
         // WireGuard is up, the Psiphon chain the user switched on is being raised over it.
         frame("audit_dashboard_fa_chain_connecting", rtl = true, fa = true, fontScale = 1f) {
@@ -466,19 +460,16 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_dashboard_fa_idle_bigfont() = frame("audit_dashboard_fa_idle_bigfont", rtl = true, fa = true, fontScale = 1.3f) {
         Dashboard(fa = true, status = ConnectionStatus.STOPPED)
     }
 
     @Test
-
     fun audit_dashboard_en_idle() = frame("audit_dashboard_en_idle", rtl = false, fa = false, fontScale = 1f) {
         Dashboard(fa = false, status = ConnectionStatus.STOPPED)
     }
 
     @Test
-
     fun audit_dashboard_fa_scout_searching() {
         Bridge.scoutState.value = ScoutState(
             phase = ScoutPhase.SEARCHING,
@@ -541,7 +532,6 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_dashboard_fa_scout_locked() = withLockedScout {
         frame("audit_dashboard_fa_scout_locked", rtl = true, fa = true, fontScale = 1f) {
             Dashboard(fa = true, status = ConnectionStatus.RUNNING, cfg = config(fa = true).copy(bestConnectionEnabled = true, protocol = AetherProtocol.WG))
@@ -558,25 +548,21 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_settings_fa_main() = frame("audit_settings_fa_main", rtl = true, fa = true, fontScale = 1f) {
         Settings(page = null)
     }
 
     @Test
-
     fun audit_settings_fa_interface() = frame("audit_settings_fa_interface", rtl = true, fa = true, fontScale = 1f) {
         Settings(page = SettingsPage.INTERFACE)
     }
 
     @Test
-
     fun audit_settings_fa_connection() = frame("audit_settings_fa_connection", rtl = true, fa = true, fontScale = 1f) {
         Settings(page = SettingsPage.CONNECTION)
     }
 
     @Test
-
     fun audit_routing_fa_iran_bypass() = frame("audit_routing_fa_iran_bypass", rtl = true, fa = true, fontScale = 1f) {
         Routing(
             iranBypass = true,
@@ -588,19 +574,16 @@ class LayoutAuditScreenshots {
     }
 
     @Test
-
     fun audit_routing_fa_iran_bypass_off() = frame("audit_routing_fa_iran_bypass_off", rtl = true, fa = true, fontScale = 1f) {
         Routing(iranBypass = false, rules = emptyList())
     }
 
     @Test
-
     fun audit_onboarding_fa_welcome() = frame("audit_onboarding_fa_welcome", rtl = true, fa = true, fontScale = 1f) {
         Onboarding(OnboardingState(currentStep = OnboardingStep.WELCOME, selectedScanMode = AetherScanMode.TURBO))
     }
 
     @Test
-
     fun audit_onboarding_fa_protocol_test() = frame("audit_onboarding_fa_protocol_test", rtl = true, fa = true, fontScale = 1f) {
         Onboarding(
             OnboardingState(
@@ -617,7 +600,6 @@ class LayoutAuditScreenshots {
     }
 
     @After
-
     fun appendSection() {
         auditFile.appendText(section.toString())
     }

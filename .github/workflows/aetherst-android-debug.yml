@@ -84,8 +84,12 @@ jobs:
           if [ "$status" -ne 0 ]; then
             # Every compiler error as an annotation of its own: the job log itself is not readable from outside.
             grep -E '^e: ' ../ci/logs/build.log | sed -E 's#^e: file:///home/runner/work/[^/]+/[^/]+/##' | cut -c1-400 | head -n 30 | while IFS= read -r line; do echo "::error title=kotlinc::$line"; done
-            summary=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/build.log | grep -vE '^e: ' | head -n 6 | cut -c1-180 | tr '\n' '|')
-            echo "::error title=Gradle assembleDebug failed (exit $status)::${summary:0:900}"
+            # The reason block verbatim (What went wrong + the lines after it), then the first exception lines.
+            why=$(grep -A12 'What went wrong' ../ci/logs/build.log | head -n 14 | cut -c1-200 | tr '\n' '|' | sed 's/^[ |]*//')
+            if [ -z "$why" ]; then
+              why=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/build.log | grep -vE '^e: ' | head -n 8 | cut -c1-180 | tr '\n' '|')
+            fi
+            echo "::error title=Gradle assembleDebug failed (exit $status)::${why:0:1400}"
             exit "$status"
           fi
 

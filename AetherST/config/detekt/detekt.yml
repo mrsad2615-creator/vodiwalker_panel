@@ -266,7 +266,7 @@ style:
     active: true
     ignoreOverridableFunction: true
     ignoreActualFunction: true
-    excludeAnnotatedFunction: ['Composable']
+    ignoreAnnotated: ['Composable']
   LoopWithTooManyJumpStatements:
     active: true
     maxJumpCount: 2

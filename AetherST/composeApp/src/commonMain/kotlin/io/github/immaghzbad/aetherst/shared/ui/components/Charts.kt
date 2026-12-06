@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.Stable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +63,13 @@ data class SpeedSample(val downBytesPerSec: Double, val upBytesPerSec: Double)
  * Rolling window of the last [capacity] seconds. Updated once a second from the session
  * traffic flow; reads are O(1). Kept out of Compose state on purpose: the chart reads it
  * inside its draw phase, so a new sample redraws the chart and nothing else.
+ *
+ * [Stable], not [Immutable]: the buffer mutates, but every mutation is reported to Compose through the
+ * chart's `tick` (a `State<Int>` keyed one recomposition per sample), which is exactly the contract of
+ * [Stable] — "mutations will be notified to Compose". Marking it stable lets the compiler skip
+ * [SpeedHistoryChart] when the caller recomposes with the same instance (it is a singleton).
  */
+@Stable
 class SpeedHistory(val capacity: Int = 60) {
     private val down = DoubleArray(capacity)
     private val up = DoubleArray(capacity)

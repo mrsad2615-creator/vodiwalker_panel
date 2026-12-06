@@ -10,6 +10,14 @@ plugins {
 
 android {
   namespace = "io.github.immaghzbad.aetherst"
+  // Lint policy: a dependency/SDK/Gradle upgrade is a deliberate, tested step (toolchain bumps mid-round
+  // break the build), so "newer version available" findings are tracked, not gating. Everything else gates.
+  lint {
+    lintConfig = rootProject.layout.projectDirectory.file("config/lint/lint.xml")
+    abortOnError = true
+    warningsAsErrors = false
+    checkDependencies = false
+  }
   compileSdk = 36
 
   defaultConfig {

@@ -35,7 +35,7 @@ class ConnectionOwnerResolver(
         val files = when (protocol) {
             6 -> listOf("/proc/net/tcp", "/proc/net/tcp6")
             17 -> listOf("/proc/net/udp", "/proc/net/udp6")
-            else -> return Process.INVALID_UID
+            else -> return -1 // Process.INVALID_UID (API 29+); the value is the constant -1 on every level
         }
         val localAddress = encodeAddress(local.address)
         val remoteAddress = encodeAddress(remote.address)
@@ -59,7 +59,7 @@ class ConnectionOwnerResolver(
             }.getOrNull()
             if (uid != null) return uid
         }
-        return Process.INVALID_UID
+        return -1 // Process.INVALID_UID (API 29+); the value is the constant -1 on every level
     }
 
     private fun encodeAddress(address: InetAddress): String {

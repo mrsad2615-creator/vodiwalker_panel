@@ -11,6 +11,7 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import java.util.Locale
 
 /**
  * Measures a link through its local SOCKS5 port: latency as the median of three small
@@ -120,7 +121,7 @@ object LinkProbe {
                 if (!ctx.isActive) return@withContext Result(-1, -1, false, failures)
                 val t0 = System.nanoTime()
                 val ok = runCatching {
-                    c.newCall(Request.Builder().url(String.format(DOWN_URL, 1000)).build()).execute().use { resp ->
+                    c.newCall(Request.Builder().url(String.format(Locale.ROOT, DOWN_URL, 1000)).build()).execute().use { resp ->
                         resp.isSuccessful || resp.code in 300..399
                     }
                 }.getOrDefault(false)
@@ -200,7 +201,7 @@ object LinkProbe {
         var endAt = 0L
         var ok = false
         runCatching {
-            c.newCall(Request.Builder().url(String.format(DOWN_URL, bytes)).build()).execute().use { resp ->
+            c.newCall(Request.Builder().url(String.format(Locale.ROOT, DOWN_URL, bytes)).build()).execute().use { resp ->
                 val body = resp.body
                 if (resp.isSuccessful && body != null) {
                     ok = true

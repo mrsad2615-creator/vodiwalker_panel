@@ -342,8 +342,7 @@ describe('assistant workspace', () => {
     await screen.findByTestId('assistant-page');
     const trigger = document.querySelector('.assistant-hero__secret-trigger')!;
     fireEvent.pointerDown(trigger);
-    await new Promise((resolve) => window.setTimeout(resolve, 2100));
-    const studio = await screen.findByRole('region', { name: 'گالری شخصیت کای' });
+    const studio = await screen.findByRole('region', { name: 'گالری شخصیت کای' }, { timeout: 4000 });
     const record = { id: 'private-test-photo', createdAt: new Date().toISOString(), mimeType: 'image/png' as const, byteLength: 4, iv: new ArrayBuffer(12), ciphertext: new ArrayBuffer(20), isHidden: false, isFeatured: true };
     galleryTestMocks.encrypt.mockResolvedValue(record);
     galleryTestMocks.decrypt.mockResolvedValue(new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }));
@@ -368,7 +367,10 @@ describe('assistant workspace', () => {
     await screen.findByTestId('assistant-page');
     expect(screen.queryByRole('region', { name: 'گالری شخصیت کای' })).not.toBeInTheDocument();
     const holdButton = document.querySelector('.assistant-hero__secret-trigger')!;
+    expect(holdButton).toHaveAttribute('aria-describedby', 'assistant-secret-help');
+    expect(holdButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.pointerDown(holdButton);
+    await waitFor(() => expect(within(screen.getByTestId('assistant-page')).getByText('برای نمایش خصوصی نگه دارید؛ با رها کردن لغو می‌شود.')).toBeInTheDocument());
     expect(screen.queryByRole('region', { name: 'گالری شخصیت کای' })).not.toBeInTheDocument();
     fireEvent.pointerUp(holdButton);
     await new Promise((resolve) => window.setTimeout(resolve, 50));

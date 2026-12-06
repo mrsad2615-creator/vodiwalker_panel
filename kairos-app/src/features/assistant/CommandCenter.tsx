@@ -43,6 +43,7 @@ export function CommandCenter() {
   const [companionExpanded, setCompanionExpanded] = useState(false);
   const [cinematicPlay, setCinematicPlay] = useState(false);
   const [modelRevealed, setModelRevealed] = useState(false);
+  const [activationHolding, setActivationHolding] = useState(false);
   const [userGallery, setUserGallery] = useState<CompanionMediaRecord[]>([]);
   const [galleryReady, setGalleryReady] = useState(false);
   const [selectedGalleryId, setSelectedGalleryId] = useState<string | null>(null);
@@ -52,7 +53,7 @@ export function CommandCenter() {
   const visibleUserGallery = userGallery.filter((row) => !row.isHidden);
   const hasCustomGallery = userGallery.length > 0;
   const featuredUserPhoto = visibleUserGallery.find((row) => row.id === selectedGalleryId) ?? visibleUserGallery.find((row) => row.isFeatured) ?? visibleUserGallery[0];
-  const activationHoldTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activationHoldTimer = useRef<number | null>(null);
   const companionViews = {
     full: { label: 'تمام‌قد', src: '/companions/kai/full.webp' },
     portrait: { label: 'چهره', src: '/companions/kai/portrait.webp' },
@@ -129,14 +130,16 @@ export function CommandCenter() {
 
   const beginActivationHold = () => {
     if (cinematicPlay || activationHoldTimer.current) return;
+    setActivationHolding(true);
     // Only prepare bundled frames when the companion's default gallery is active.
     if (!hasCustomGallery) for (const pose of CINEMATIC_VIEWS) {
       const image = new Image();
       image.decoding = 'async';
       image.src = companionViews[pose].src;
     }
-    activationHoldTimer.current = setTimeout(() => {
+    activationHoldTimer.current = window.setTimeout(() => {
       activationHoldTimer.current = null;
+      setActivationHolding(false);
       setModelRevealed(true);
       setCinematicPlay(!hasCustomGallery);
       void triggerHaptic('light');
@@ -188,11 +191,13 @@ export function CommandCenter() {
     if (willHide && selectedGalleryId === row.id) setSelectedGalleryId(promote?.id ?? null);
   };
   const cancelActivationHold = () => {
-    if (!activationHoldTimer.current) return;
-    clearTimeout(activationHoldTimer.current);
-    activationHoldTimer.current = null;
+    if (activationHoldTimer.current) {
+      window.clearTimeout(activationHoldTimer.current);
+      activationHoldTimer.current = null;
+    }
+    setActivationHolding(false);
   };
-  useEffect(() => () => cancelActivationHold(), []);
+  useEffect(() => () => { if (activationHoldTimer.current) window.clearTimeout(activationHoldTimer.current); }, []);
   const stopCinematic = () => { setCinematicPlay(false); setModelRevealed(false); };
   const [batchReview, setBatchReview] = useState<UndoEntry | null>(null);
   const batchReviewRef = useRef<HTMLDivElement>(null);
@@ -426,8 +431,9 @@ export function CommandCenter() {
           <h1 className="assistant-hero__title">دستیار کایروس</h1>
           <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
         </div>
-        <button type="button" className="assistant-hero__secret-trigger" aria-label="برای فعال‌سازی نمایش خصوصی، دو ثانیه نگه دارید" disabled={cinematicPlay} onPointerDown={beginActivationHold} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>
-        <span className="sr-only" aria-live="polite">{modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
+        <button type="button" className="assistant-hero__secret-trigger" aria-label="نمایش خصوصی؛ دکمه را دو ثانیه نگه دارید. با صفحه‌کلید، فاصله یا ورود را نگه دارید." aria-describedby="assistant-secret-help" aria-pressed={modelRevealed} disabled={cinematicPlay} onPointerDown={(event) => { if (event.button === 0 || event.button === undefined) beginActivationHold(); }} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>
+        <span id="assistant-secret-help" className="sr-only">برای لغو، دکمه را رها کنید یا فوکوس را جابه‌جا کنید. در حالت نمایش خصوصی عکس‌ها فقط تا یک دقیقه نمایش داده می‌شوند.</span>
+        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{activationHolding ? 'برای نمایش خصوصی نگه دارید؛ با رها کردن لغو می‌شود.' : modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
       </header>
       {modelRevealed && <section className="companion-studio companion-studio--kai" aria-label="گالری شخصیت کای" data-expanded={companionExpanded} data-cinematic={cinematicPlay}>
         <div className="companion-studio__art companion-studio__art--kai">

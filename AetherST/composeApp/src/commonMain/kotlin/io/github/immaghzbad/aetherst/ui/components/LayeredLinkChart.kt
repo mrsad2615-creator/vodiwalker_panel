@@ -70,7 +70,7 @@ fun LayeredLinkChart(
     // Two independent scales in one picture: RTT on the left axis, throughput on the right.
     val rttMax = remember(samples, baselineRttMs) {
         val live = samples.maxOfOrNull { it.rttMs }?.coerceAtLeast(0) ?: 0
-        cleanMax(max(live.toFloat(), max(baselineRttMs, 0) * 1.25f, 600f))
+        cleanMax(maxOf(live.toFloat(), max(baselineRttMs, 0) * 1.25f, 600f))
     }
     val kbpsMax = remember(samples) {
         cleanMax((samples.maxOfOrNull { if (it.kbps > 0) it.kbps else 0 } ?: 0).toFloat().coerceAtLeast(1000f))

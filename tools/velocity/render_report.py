@@ -170,6 +170,12 @@ def main() -> int:
                 md.append(f"| `{r['name']}` | {r['p50_us']} | {r['p95_us']} | {r['p99_us']} | {r['ops_per_sec']:,} |")
         if cdp:
             md.append(f"\n- Browser boot: **{cdp['bootMs']} ms** · console errors: **{len(cdp['errors'])}**")
+            bw = (base.get("web") or {})
+            for sc_label, bk_key in [("MUSIC_EXPANDED_COMPANION", "musicExpandedScriptMs"), ("MUSIC_EXPANDED_COMPANION_OFF", "musicExpandedOffScriptMs"), ("MUSIC_COMPACT", "musicCompactScriptMs")]:
+                cur_s = next((s["scriptMsPerFrame"] for s in cdp.get("scenarios", []) if s["label"] == sc_label), None)
+                if cur_s is not None and bw.get(bk_key):
+                    speedup = bw[bk_key] / max(0.001, cur_s)
+                    md.append(f"- `{sc_label}` JS/frame: **{bw[bk_key]} ms → {cur_s} ms** ({speedup:.1f}× faster)")
             md.append("\n| CDP steady-state scenario | JS ms/frame | Style ms | Layout ms | Task ms/frame |")
             md.append("|---|---:|---:|---:|---:|")
             for s in cdp["scenarios"]:

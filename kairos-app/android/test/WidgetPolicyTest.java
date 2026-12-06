@@ -6,11 +6,9 @@ public final class WidgetPolicyTest {
     }
     public static void main(String[] args) {
         check(WidgetPolicy.dailyRows(0) == 0);
-        check(WidgetPolicy.dailyRows(154) == 0);
-        check(WidgetPolicy.dailyRows(155) == 1);
-        check(WidgetPolicy.dailyRows(214) == 1);
-        check(WidgetPolicy.dailyRows(215) == 2);
-        check(WidgetPolicy.dailyRows(279) == 2);
+        check(WidgetPolicy.dailyRows(199) == 0);
+        check(WidgetPolicy.dailyRows(200) == 1);
+        check(WidgetPolicy.dailyRows(279) == 1);
         check(WidgetPolicy.dailyRows(280) == 3);
         check(!WidgetPolicy.annualShowChart(154));
         check(WidgetPolicy.annualShowChart(155));

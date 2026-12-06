@@ -43,7 +43,15 @@ final class SectionWidget {
     }
 
     private static RemoteViews build(Context context, boolean daily, int widgetId, int height) {
-        RemoteViews views = new RemoteViews(context.getPackageName(), daily ? R.layout.daily_widget : R.layout.annual_widget);
+        int layout;
+        if (daily) {
+            layout = height >= 280 ? R.layout.daily_widget_large
+                    : height >= 200 ? R.layout.daily_widget_medium : R.layout.daily_widget_compact;
+        } else {
+            layout = height >= 220 ? R.layout.annual_widget_large
+                    : height >= 155 ? R.layout.annual_widget_medium : R.layout.annual_widget_compact;
+        }
+        RemoteViews views = new RemoteViews(context.getPackageName(), layout);
         String stored = context.getSharedPreferences("kairos_widgets", Context.MODE_PRIVATE).getString("snapshot", "");
         JSONObject data = null;
         try { data = new JSONObject(stored); } catch (Exception ignored) { }
@@ -66,7 +74,8 @@ final class SectionWidget {
             if (daily) {
                 views.setViewVisibility(R.id.daily_progress, View.GONE);
                 views.setTextViewText(R.id.daily_message, "اطلاعات امروز هنوز همگام نشده است.");
-                for (int row : ROWS) views.setViewVisibility(row, View.GONE);
+                int availableRows = WidgetPolicy.dailyRows(height);
+                for (int i = 0; i < availableRows; i++) views.setViewVisibility(ROWS[i], View.GONE);
             } else {
                 views.setViewVisibility(R.id.annual_graph, View.GONE);
                 views.setViewVisibility(R.id.annual_labels, View.GONE);
@@ -91,10 +100,11 @@ final class SectionWidget {
         views.setViewVisibility(R.id.daily_progress, total > 0 ? View.VISIBLE : View.GONE);
         if (total > 0) views.setProgressBar(R.id.daily_progress, 100, (int) (100L * done / total), false);
         JSONArray tasks = data.optJSONArray("tasks");
-        int count = tasks == null ? 0 : Math.min(ROWS.length, tasks.length());
-        int visible = Math.min(count, WidgetPolicy.dailyRows(height));
+        int availableRows = WidgetPolicy.dailyRows(height);
+        int count = tasks == null ? 0 : Math.min(availableRows, tasks.length());
+        int visible = count;
         boolean showTitles = data.optBoolean("showTitles", false);
-        for (int i = 0; i < ROWS.length; i++) {
+        for (int i = 0; i < availableRows; i++) {
             JSONObject task = i < count ? tasks.optJSONObject(i) : null;
             if (!showTitles || i >= visible || task == null) {
                 views.setViewVisibility(ROWS[i], View.GONE);
@@ -125,6 +135,7 @@ final class SectionWidget {
             max = Math.max(max, values[i]); sum += values[i];
         }
         views.setTextViewText(R.id.annual_summary, "سال " + fa(data.optInt("year")) + " · " + fa(sum) + " تکمیل به تاریخ ثبت");
+        views.setViewVisibility(R.id.annual_updated, max == 0 || height >= 220 ? View.VISIBLE : View.GONE);
         if (max == 0 || !WidgetPolicy.annualShowChart(height)) {
             views.setViewVisibility(R.id.annual_graph, View.GONE);
             views.setViewVisibility(R.id.annual_labels, View.GONE);

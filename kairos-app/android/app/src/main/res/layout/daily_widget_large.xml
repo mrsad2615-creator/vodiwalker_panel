@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/daily_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:layoutDirection="rtl" android:orientation="vertical" android:background="@drawable/widget_glass_daily"
+    android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="9dp" android:paddingBottom="10dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="30dp" android:layout_height="30dp" android:padding="5dp" android:background="@drawable/widget_badge_daily" android:src="@drawable/kw_ic_tasks" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/daily_title" style="@style/KairosWidgetTitle" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:layout_marginStart="9dp" android:gravity="start" android:textDirection="rtl" android:maxLines="1" android:ellipsize="end"
+            android:text="کارهای امروز" android:textColor="#FFF6F3FF" android:textSize="15sp" />
+        <ImageButton android:id="@+id/daily_add" android:layout_width="48dp" android:layout_height="48dp" android:padding="13dp"
+            android:background="@drawable/kw_action_bg" android:src="@drawable/kw_ic_add" android:contentDescription="افزودن وظیفهٔ امروز" />
+    </LinearLayout>
+    <TextView android:id="@+id/daily_summary" style="@style/KairosWidgetText" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="5dp" android:background="@drawable/widget_summary_glass" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingTop="7dp" android:paddingBottom="7dp"
+        android:gravity="start|center_vertical" android:textDirection="rtl" android:maxLines="1"
+        android:text="برای دیدن وظایف برنامه را باز کن" android:textColor="#FFE6DBFF" android:textSize="13sp" />
+    <ProgressBar android:id="@+id/daily_progress" style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="7dp"
+        android:max="100" android:progress="0" android:progressTint="#FFBEA5FF" android:progressBackgroundTint="#554E4862" />
+    <TextView android:id="@+id/daily_message" style="@style/KairosWidgetText" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" android:gravity="start" android:textDirection="rtl" android:text="برای تازه‌سازی برنامه را باز کن" android:textColor="#FFD5D1E0" android:textSize="12sp" android:maxLines="2" />
+    <LinearLayout android:id="@+id/daily_row_1" android:layout_width="match_parent" android:layout_height="46dp"
+        android:gravity="center_vertical" android:orientation="horizontal" android:background="@drawable/widget_row_glass" android:paddingStart="8dp" android:paddingEnd="8dp" android:layout_marginTop="4dp" android:visibility="gone">
+        <ImageView android:id="@+id/daily_status_1" android:layout_width="20dp" android:layout_height="20dp"
+            android:src="@drawable/kw_ic_pending" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/daily_text_1" style="@style/KairosWidgetText" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:layout_marginStart="9dp" android:gravity="start" android:textDirection="firstStrong" android:ellipsize="end" android:maxLines="1"
+            android:textColor="#FFF8F6FF" android:textSize="13sp" android:importantForAccessibility="no" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/daily_row_2" android:layout_width="match_parent" android:layout_height="46dp"
+        android:gravity="center_vertical" android:orientation="horizontal" android:background="@drawable/widget_row_glass" android:paddingStart="8dp" android:paddingEnd="8dp" android:layout_marginTop="4dp" android:visibility="gone">
+        <ImageView android:id="@+id/daily_status_2" android:layout_width="20dp" android:layout_height="20dp"
+            android:src="@drawable/kw_ic_pending" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/daily_text_2" style="@style/KairosWidgetText" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:layout_marginStart="9dp" android:gravity="start" android:textDirection="firstStrong" android:ellipsize="end" android:maxLines="1"
+            android:textColor="#FFF8F6FF" android:textSize="13sp" android:importantForAccessibility="no" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/daily_row_3" android:layout_width="match_parent" android:layout_height="46dp"
+        android:gravity="center_vertical" android:orientation="horizontal" android:background="@drawable/widget_row_glass" android:paddingStart="8dp" android:paddingEnd="8dp" android:layout_marginTop="4dp" android:visibility="gone">
+        <ImageView android:id="@+id/daily_status_3" android:layout_width="20dp" android:layout_height="20dp"
+            android:src="@drawable/kw_ic_pending" android:importantForAccessibility="no" />
+        <TextView android:id="@+id/daily_text_3" style="@style/KairosWidgetText" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+            android:layout_marginStart="9dp" android:gravity="start" android:textDirection="firstStrong" android:ellipsize="end" android:maxLines="1"
+            android:textColor="#FFF8F6FF" android:textSize="13sp" android:importantForAccessibility="no" />
+    </LinearLayout>
+    <TextView android:layout_width="1dp" android:layout_height="0dp" android:layout_weight="1" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/daily_updated" style="@style/KairosWidgetText" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="start" android:textDirection="rtl" android:text="برای تازه‌سازی لمس کن" android:textColor="#FFBEB8CB" android:textSize="10sp" android:maxLines="1" />
+</LinearLayout>

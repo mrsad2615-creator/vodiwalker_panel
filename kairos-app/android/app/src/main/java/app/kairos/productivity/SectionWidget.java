@@ -125,7 +125,7 @@ final class SectionWidget {
             max = Math.max(max, values[i]); sum += values[i];
         }
         views.setTextViewText(R.id.annual_summary, "سال " + fa(data.optInt("year")) + " · " + fa(sum) + " تکمیل به تاریخ ثبت");
-        if (max == 0 || height < 140) {
+        if (max == 0 || !WidgetPolicy.annualShowChart(height)) {
             views.setViewVisibility(R.id.annual_graph, View.GONE);
             views.setViewVisibility(R.id.annual_labels, View.GONE);
             views.setTextViewText(R.id.annual_axis, max == 0 ? "هنوز وظیفهٔ تکمیل‌شده‌ای ثبت نشده است" : "برای جزئیات گزارش را باز کن");
@@ -137,8 +137,11 @@ final class SectionWidget {
             if (i > 0) accessible.append("، ");
             accessible.append(names[i]).append(" ").append(fa(values[i]));
         }
-        // Short launchers need the graph and month labels more than the explanatory caption.
-        if (height < 160) views.setViewVisibility(R.id.annual_axis, View.GONE);
+        // Medium shows graph + month anchors; large adds exact month values/caption.
+        if (!WidgetPolicy.annualShowDetails(height)) {
+            views.setViewVisibility(R.id.annual_axis, View.GONE);
+            views.setViewVisibility(R.id.annual_labels, View.GONE);
+        }
         views.setImageViewBitmap(R.id.annual_graph, annualChart(values, max, safeAccent(data)));
         views.setContentDescription(R.id.annual_graph, accessible.toString());
     }

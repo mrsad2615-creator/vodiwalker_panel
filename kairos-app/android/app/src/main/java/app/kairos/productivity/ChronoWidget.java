@@ -71,9 +71,9 @@ public final class ChronoWidget {
             views.setChronometer(R.id.widget_time, elapsedRealtime, "%s", false);
             views.setTextViewText(R.id.widget_time, present ? ChronoMirrorMath.clock(total > 0 ? left : elapsed) : "--:--");
         }
-        views.setViewVisibility(R.id.widget_progress, height >= 120 && present && progress >= 0 ? View.VISIBLE : View.GONE);
-        views.setViewVisibility(R.id.widget_progress_ring, height >= 120 && present && progress >= 0 ? View.VISIBLE : View.GONE);
-        views.setViewVisibility(R.id.widget_meta, height >= 105 ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_progress, height >= 170 && present && progress >= 0 ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_progress_ring, height >= 112 && present ? View.VISIBLE : View.GONE);
+        views.setViewVisibility(R.id.widget_meta, height >= 94 ? View.VISIBLE : View.GONE);
         views.setViewVisibility(R.id.widget_live, present && running ? View.VISIBLE : View.GONE);
         if (progress >= 0) {
             views.setProgressBar(R.id.widget_progress, 100, progress, false);

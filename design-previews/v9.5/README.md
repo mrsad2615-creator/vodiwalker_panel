@@ -53,7 +53,24 @@ adaptation strip with `UP / DOWN / HOLD` tag and icon buttons. All numerals are
 `direction: ltr`; Persian text stays `rtl`; `L3 → L4` and `RESULT` are isolated
 so they never reorder.
 
-### 1.3 Training hub (تمرین) — the requested "professional, beautiful" pass
+### 1.3 Training hub (تمرین) — one tap, no rabbit holes
+
+Navigation used to be *hub → field → protocol deck → briefing → arena*: four
+taps before a single rep. The training tab is now a **single screen**:
+
+* **Continue banner** — the weakest/oldest drill, launched with one tap.
+* **Field switch** — the four big field buttons *filter the list in place*
+  instead of pushing a new screen. Default scope = your weakest field, so the
+  list is 7–9 rows instead of 31 ("همه" expands it).
+* **Protocol rows** — flat, text-led: play key starts the drill **immediately**,
+  the score dial / info icon opens the briefing sheet (now optional, never on
+  the critical path). Last-session score is drawn right on the row.
+* **Today's picks** — five curated drills, each one tap.
+
+Result: **1 tap** from the training tab to a running drill (was 4).
+Every legacy entry point (home studio cards, result-card action, command
+palette) now funnels into the same tab, so the old nested screens can no
+longer be reached by accident.
 
 * **Field band** — four proportional segments lit by each studio's score.
 * **Studio cards** — engraved **micro-dial** (24 ticks + 270° arc, animated),
@@ -81,6 +98,15 @@ they sit beside it without a change in voice:
 `ch-scatter`, `ch-rings`, `ch-stack`, `ch-step`, `ch-wave`, `ch-trend`.
 
 ---
+
+### 1.6 Interaction ladder (measured with Playwright clicks)
+
+| Path | Before | Now |
+|---|---:|---:|
+| Training tab → drill running | 4 taps | **1 tap** |
+| Home studio card → drill | 4 taps | **2 taps** |
+| Result card → next drill | 3 taps | **1 tap** |
+| Switch field → see its drills | 3 taps | **1 tap** |
 
 ## 2. Lighthouse — mobile 390×844, simulated throttling
 

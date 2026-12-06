@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.immaghzbad.aetherst.platform.isDesktop
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
+import io.github.immaghzbad.aetherst.shared.ui.components.Motion
 import io.github.immaghzbad.aetherst.shared.model.*
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -512,8 +513,10 @@ private fun GrantedIndicator(scaleFactor: Float) {
 @Composable
 private fun VerifyingIndicator(scaleFactor: Float) {
     val infiniteTransition = rememberInfiniteTransition(label = "verifying")
-    val alpha by infiniteTransition.animateFloat(initialValue = 0.4f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Reverse), label = "pulse_alpha")
-    val scale by infiniteTransition.animateFloat(initialValue = 0.85f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse_scale")
+    // One calm breath (the shared period) instead of a fast blink: a verifier that is working should look
+    // steady, not nervous.
+    val alpha by infiniteTransition.animateFloat(initialValue = 0.4f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse_alpha")
+    val scale by infiniteTransition.animateFloat(initialValue = 0.9f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse_scale")
 
     val strings = LocalAppStrings.current
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -593,7 +596,7 @@ private fun OnboardingFooter(currentStep: OnboardingStep, scaleFactor: Float) {
             val isSelected = step == currentStep
             val width by animateDpAsState(
                 targetValue = if (isSelected) 24.dp else 8.dp,
-                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+                animationSpec = Motion.ContentSpring,
                 label = "indicator_width"
             )
             val color by animateColorAsState(

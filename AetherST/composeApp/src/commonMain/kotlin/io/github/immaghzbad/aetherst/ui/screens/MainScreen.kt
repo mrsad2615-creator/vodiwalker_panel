@@ -106,6 +106,7 @@ import io.github.immaghzbad.aetherst.shared.ui.AetherViewModel
 import io.github.immaghzbad.aetherst.shared.ui.OnboardingViewModel
 import io.github.immaghzbad.aetherst.shared.ui.components.AmbientBackground
 import io.github.immaghzbad.aetherst.shared.ui.components.IosToast
+import io.github.immaghzbad.aetherst.shared.ui.components.Motion
 import io.github.immaghzbad.aetherst.shared.ui.components.PlatformBackHandler
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
@@ -670,7 +671,7 @@ private fun CurvedNavBar(
 
         val indicatorOffset by animateFloatAsState(
             targetValue = selectedTab.toFloat(),
-            animationSpec = spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow),
+            animationSpec = Motion.MoveSpring,
             label = "indicatorOffset"
         )
         val visualOffset = if (isRtl) (tabCount - 1 - indicatorOffset) else indicatorOffset
@@ -770,7 +771,7 @@ private fun CurvedNavBar(
                 val iconPop = remember { Animatable(1f) }
                 LaunchedEffect(selectedTab) {
                     iconPop.snapTo(0.84f)
-                    iconPop.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+                    iconPop.animateTo(1f, Motion.PressSpring)
                 }
 
                 Box(

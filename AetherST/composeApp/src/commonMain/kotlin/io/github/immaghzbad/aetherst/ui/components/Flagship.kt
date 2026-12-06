@@ -343,7 +343,7 @@ fun PulsingDot(
             initialValue = 0.45f,
             targetValue = 1f,
             animationSpec = infiniteRepeatable(
-                animation = tween(1200, easing = FastOutSlowInEasing),
+                animation = tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing),
                 repeatMode = RepeatMode.Reverse,
             ),
             label = "pulsingDotAlpha",

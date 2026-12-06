@@ -315,6 +315,31 @@ fun BestConnectionCard(
                                         }
                                     }
                                 }
+                                // What the agent remembers (across sessions) and how hard it is looking now.
+                                val memEdges = st?.memoryEdges ?: 0
+                                if (memEdges > 0) {
+                                    Spacer(modifier = Modifier.height((5 * s).dp))
+                                    Text(
+                                        text = strings.AGENT_MEMORY.replace("%1$d", memEdges.toString()).replace("%2$d", (st?.memoryProven ?: 0).toString()) +
+                                            if ((st?.agentLevel ?: 0) >= 2) " \u00b7 ${strings.AGENT_LEVEL_WIDE}" else "",
+                                        color = ScoutSecondary.copy(alpha = 0.85f),
+                                        fontSize = (10 * s).sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                                // The agent's layered chart: the live round trip over the throughput, against the
+                                // RTT the link was locked on at. Only once there is something to show.
+                                val hist = st?.history ?: emptyList()
+                                if (hist.size >= 2) {
+                                    Spacer(modifier = Modifier.height((6 * s).dp))
+                                    LayeredLinkChart(
+                                        samples = hist,
+                                        baselineRttMs = active.latencyMs,
+                                        accent = ScoutGreen,
+                                        modifier = Modifier.fillMaxWidth(),
+                                        height = (72 * s).dp,
+                                    )
+                                }
                                 val others = (st?.candidates ?: emptyList())
                                     .filter { it.ok && it != active }
                                     .sortedByDescending { it.score }
@@ -612,6 +637,7 @@ fun agentReasonText(code: String, strings: AppStrings): String? = when (code) {
     "heartbeat" -> strings.AGENT_WHY_HEARTBEAT
     "scheduled" -> strings.AGENT_WHY_SCHEDULED
     "chain" -> strings.AGENT_WHY_CHAIN
+    "trend" -> strings.AGENT_WHY_TREND
     "switch_failed" -> strings.AGENT_WHY_SWITCH_FAILED
     else -> null
 }

@@ -95,6 +95,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.immaghzbad.aetherst.platform.isDesktop
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
+import io.github.immaghzbad.aetherst.shared.ui.components.Motion
 import io.github.immaghzbad.aetherst.shared.data.SpeedTestRepository
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
@@ -1020,7 +1021,7 @@ private fun ResultsCard(result: SpeedTestResult, config: SpeedTestConfig) {
     val infiniteTransition = rememberInfiniteTransition(label = "resultGlow")
     val glowAlpha by infiniteTransition.animateFloat(
         initialValue = 0.2f, targetValue = 0.5f,
-        animationSpec = infiniteRepeatable(tween(2500, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glowAlpha"
     )
 

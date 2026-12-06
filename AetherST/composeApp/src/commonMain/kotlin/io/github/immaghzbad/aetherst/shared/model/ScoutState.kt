@@ -31,7 +31,12 @@ data class ScoutCandidate(
     val ok: Boolean = false,
     /** Marks the link the tunnel is currently running on. */
     val isCurrent: Boolean = false,
+    /** How many latency samples the measurement rests on (1..3): one is a hint, three a fact. */
+    val samples: Int = 1,
 )
+
+/** One point of the agent's live history: the round trip of a tick, and the throughput when one was taken. */
+data class ScoutSample(val t: Long, val rttMs: Int, val kbps: Int = -1)
 
 /**
  * What the flagship/strong-mode measurement found for the live session, shown on the dashboard as
@@ -85,4 +90,11 @@ data class ScoutState(
     val agentReason: String? = null,
     /** Searches the agent ran this session. */
     val agentChecks: Int = 0,
+    /** The agent's escalation level for the next search: 0 light, 1 normal, 2 wide (a faded link nothing replaced). */
+    val agentLevel: Int = 0,
+    /** The agent's live history of the link (newest last), for the layered chart. */
+    val history: List<ScoutSample> = emptyList(),
+    /** Edges the agent remembers from earlier sessions, and how many of them proved themselves (≥ 2 hits, no streak). */
+    val memoryEdges: Int = 0,
+    val memoryProven: Int = 0,
 )

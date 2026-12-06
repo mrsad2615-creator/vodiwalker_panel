@@ -5,6 +5,7 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.roborazzi)
   id("org.jetbrains.kotlin.plugin.serialization") version "2.1.0"
+  alias(libs.plugins.detekt)
 }
 
 android {
@@ -18,8 +19,8 @@ android {
     applicationIdSuffix = ".preview"
     minSdk = 26
     targetSdk = 36
-    versionCode = 30
-    versionName = "1.16.0"
+    versionCode = 31
+    versionName = "1.17.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -86,6 +87,7 @@ android {
     compose = true
     buildConfig = true
   }
+
   testOptions { unitTests { isIncludeAndroidResources = true } }
 
   packaging {
@@ -95,7 +97,16 @@ android {
   }
 }
 
+// Compose compiler reports: which composables/params are stable, restartable, skippable — written to
+// build/compose_compiler/ on every compile; the CI quality job parses them (scripts/quality/compose_score.py).
+composeCompiler {
+  reportsDestination = layout.buildDirectory.dir("compose_compiler")
+  metricsDestination = layout.buildDirectory.dir("compose_compiler")
+  stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("config/compose/stability.conf"))
+}
+
 dependencies {
+  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.23.8")
   implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
   implementation(project(":composeApp"))
   implementation(platform(libs.androidx.compose.bom))
@@ -137,4 +148,40 @@ dependencies {
   debugImplementation(libs.androidx.compose.ui.tooling)
   "ksp"(libs.androidx.room.compiler)
   "ksp"(libs.moshi.kotlin.codegen)
+}
+
+// ---- quality gates (the CI "quality" job runs these and fails under the thresholds in scripts/quality/)
+
+detekt {
+  buildUponDefaultConfig = true
+  allRules = false
+  config.setFrom(rootProject.layout.projectDirectory.file("config/detekt/detekt.yml"))
+  source.setFrom(
+    files(
+      "src/main/java",
+      "../composeApp/src/commonMain/kotlin",
+      "../composeApp/src/androidMain/kotlin",
+    ),
+  )
+  parallel = true
+}
+
+tasks.withType<io.gitlab.arturbosch.detekt.Detekt>().configureEach {
+  jvmTarget = "11"
+  reports {
+    xml.required.set(true)
+    xml.outputLocation.set(file("${layout.buildDirectory.get()}/reports/detekt/detekt.xml"))
+    html.required.set(true)
+    html.outputLocation.set(file("${layout.buildDirectory.get()}/reports/detekt/detekt.html"))
+    txt.required.set(true)
+    txt.outputLocation.set(file("${layout.buildDirectory.get()}/reports/detekt/detekt.txt"))
+    sarif.required.set(true)
+    sarif.outputLocation.set(file("${layout.buildDirectory.get()}/reports/detekt/detekt.sarif"))
+  }
+}
+
+tasks.register("qualityDetekt") {
+  group = "verification"
+  description = "Static analysis of the Kotlin sources (strict: maxIssues 0, warnings as errors)."
+  dependsOn("detekt")
 }

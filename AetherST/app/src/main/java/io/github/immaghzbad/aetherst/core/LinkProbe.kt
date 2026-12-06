@@ -31,7 +31,8 @@ import java.util.concurrent.TimeUnit
  */
 object LinkProbe {
 
-    data class Result(val latencyMs: Int, val kbps: Int, val ok: Boolean, val failures: Int = 0)
+    /** [samples]: how many of the latency requests answered (1..3) — the agent's confidence in the figure. */
+    data class Result(val latencyMs: Int, val kbps: Int, val ok: Boolean, val failures: Int = 0, val samples: Int = 1)
 
     private const val TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
     private const val DOWN_URL = "https://speed.cloudflare.com/__down?bytes=%d"
@@ -101,7 +102,7 @@ object LinkProbe {
         }
     }
 
-    suspend fun measure(port: Int, downloadBytes: Int, tag: String, confirmAboveScore: Float? = null, callTimeoutSec: Long = 8, windowNs: Long = DOWNLOAD_WINDOW_NS): Result = withContext(Dispatchers.IO) {
+    suspend fun measure(port: Int, downloadBytes: Int, tag: String, confirmAboveScore: Float? = null, callTimeoutSec: Long = 8, windowNs: Long = DOWNLOAD_WINDOW_NS, gate: (suspend (latencyMs: Int) -> Boolean)? = null): Result = withContext(Dispatchers.IO) {
         val c = client(port, callTimeoutSec)
         val ctx = currentCoroutineContext()
         try {
@@ -137,6 +138,12 @@ object LinkProbe {
             }
             val sorted = samples.sorted()
             val best = sorted[sorted.size / 2]
+            // Two-phase measuring: the agent may cut an edge here, before it pays for a download — a link whose
+            // round trip is already far behind the live one is not going to win on throughput.
+            if (gate != null && !gate(best)) {
+                LogRepository.i("[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms (median of ${samples.size}, failed=$failures) gated: no download")
+                return@withContext Result(best, -1, true, failures, samples.size)
+            }
             var kbps = -1
             var steadySecs = 0.0
             var samplesTaken = 0
@@ -163,7 +170,7 @@ object LinkProbe {
                         "kbps=$kbps (steady ${STEADY_FMT.format(steadySecs)}s, ${if (samplesTaken > 1) "best of $samplesTaken" else "1 sample"})",
                 )
             }
-            Result(best, kbps, true, failures)
+            Result(best, kbps, true, failures, samples.size)
         } finally {
             // Keep the client (pooled) but drop its idle connections: a probe port is gone in a moment.
             runCatching { c.connectionPool.evictAll() }

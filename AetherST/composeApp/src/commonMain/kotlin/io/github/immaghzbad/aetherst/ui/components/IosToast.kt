@@ -69,12 +69,7 @@ fun IosToast(
                 shadowElevation = 12.dp,
                 modifier = Modifier
                     .clip(RoundedCornerShape(100.dp))
-                    .animateContentSize(
-                        animationSpec = spring(
-                            dampingRatio = Spring.DampingRatioLowBouncy,
-                            stiffness = Spring.StiffnessLow
-                        )
-                    )
+                    .animateContentSize(animationSpec = Motion.ContentSpring)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),

@@ -155,7 +155,7 @@ fun SpeedHistoryChart(
         rememberInfiniteTransition(label = "chartHead").animateFloat(
             initialValue = 0.55f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "chartHeadAlpha",
         )
     } else {
@@ -369,7 +369,7 @@ fun RingGauge(
         rememberInfiniteTransition(label = "gaugePulse").animateFloat(
             initialValue = 0.6f,
             targetValue = 1f,
-            animationSpec = infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse),
             label = "gaugePulseA",
         )
     } else {

@@ -77,6 +77,7 @@ import io.github.immaghzbad.aetherst.shared.data.DnsBenchmarkPhase
 import io.github.immaghzbad.aetherst.shared.data.DnsBenchmarkRepository
 import io.github.immaghzbad.aetherst.shared.data.DnsProbeResult
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
+import io.github.immaghzbad.aetherst.shared.ui.components.Motion
 import io.github.immaghzbad.aetherst.shared.model.AetherNoise
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
 import io.github.immaghzbad.aetherst.shared.model.AetherScanMode
@@ -745,7 +746,7 @@ private fun AutoDetectFinalResult(
     val infiniteTransition = rememberInfiniteTransition(label = "glow")
     val glowAlpha by infiniteTransition.animateFloat(
         initialValue = 0.3f, targetValue = 0.8f,
-        animationSpec = infiniteRepeatable(tween(2000, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glowAlpha"
     )
 

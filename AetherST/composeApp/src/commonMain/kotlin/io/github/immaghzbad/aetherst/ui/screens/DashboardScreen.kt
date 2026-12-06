@@ -520,7 +520,7 @@ fun DashboardScreen(
                             containerColor = Design.glassFillStrong,
                         ) {
                         // The capsule grows into a rounded card and back as the options row unfolds.
-                        Column(modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))) {
+                        Column(modifier = Modifier.animateContentSize(animationSpec = Motion.ContentSpring)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -577,7 +577,7 @@ fun DashboardScreen(
                             cornerRadius = psiphonCorner,
                             containerColor = Design.glassFillStrong,
                         ) {
-                        Column(modifier = Modifier.animateContentSize(animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessMediumLow))) {
+                        Column(modifier = Modifier.animateContentSize(animationSpec = Motion.ContentSpring)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -1739,19 +1739,19 @@ private fun rememberPowerGlow(active: Boolean, isWorking: Boolean, isConnected: 
     val breathing by transition.animateFloat(
         initialValue = 1f,
         targetValue = if (isWorking) 1.12f else 1f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "breathingScale"
     )
     val scale by transition.animateFloat(
         initialValue = 1.2f,
         targetValue = if (isConnected) 1.8f else 1.5f,
-        animationSpec = infiniteRepeatable(tween(2500, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH * 2, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glowScale"
     )
     val alpha by transition.animateFloat(
         initialValue = 0.4f,
         targetValue = 0.02f,
-        animationSpec = infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Reverse),
+        animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH * 2, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "glowAlpha"
     )
     return PowerGlow(breathing, scale, alpha)
@@ -1781,15 +1781,18 @@ fun IosPowerButton(
     val glow = rememberPowerGlow(active = isWorking || isConnected, isWorking = isWorking, isConnected = isConnected)
     val breathingScale = glow.breathingScale
 
+    // The press is a crisp spring to a fixed target. The breathing is a separate multiplier applied on top of it
+    // (never a spring's target: a value that changes every frame restarts the spring every frame — the
+    // «sticks half-way» feel of the old button).
     val buttonScale by animateFloatAsState(
-        targetValue = if (isPressed) 0.88f else if (isWorking) breathingScale else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        targetValue = if (isPressed) 0.88f else 1f,
+        animationSpec = Motion.PressSpring,
         label = "buttonScale"
     )
 
     val cornerRadiusPercent by animateFloatAsState(
         targetValue = if (isConnected || isWorking) 0.28f else 0.5f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = Motion.SettleSpring,
         label = "cornerRadius"
     )
 
@@ -1845,8 +1848,8 @@ fun IosPowerButton(
             modifier = Modifier
                 .size(size)
                 .graphicsLayer {
-                    scaleX = buttonScale
-                    scaleY = buttonScale
+                    scaleX = buttonScale * breathingScale
+                    scaleY = buttonScale * breathingScale
                 }
                 .shadow(
                     elevation = if (isPressed) 6.dp else 24.dp,
@@ -2060,7 +2063,7 @@ fun WindowsSwipeSwitch(
                 latestOnRecover()
                 true
             } else latestOnToggle()
-            val settle = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+            val settle = Motion.SettleSpring
             when {
                 success && latestIsWorking -> offsetX.animateTo(0f, settle)
                 success -> offsetX.animateTo(if (!latestIsConnected) maxDrag else 0f, settle)
@@ -2076,13 +2079,13 @@ fun WindowsSwipeSwitch(
             } else {
                 offsetX.animateTo(
                     targetValue = if (isConnected) maxDrag else 0f,
-                    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium)
+                    animationSpec = Motion.SettleSpring
                 )
             }
         }
         LaunchedEffect(onAdminCancelResetKey) {
             if (!isConnected && !isWorking && offsetX.value != 0f && !isDragging) {
-                offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                offsetX.animateTo(0f, Motion.SettleSpring)
             }
         }
 
@@ -2154,23 +2157,23 @@ fun WindowsSwipeSwitch(
                                         } else latestOnToggle()
                                         if (success) {
                                             if (latestIsWorking) {
-                                                offsetX.animateTo(0f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
+                                                offsetX.animateTo(0f, Motion.SettleSpring)
                                             } else {
                                                 offsetX.animateTo(
                                                     if (!latestIsConnected) maxDrag else 0f,
-                                                    spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+                                                    Motion.SettleSpring
                                                 )
                                             }
                                         } else {
                                             offsetX.animateTo(
                                                 if (latestIsConnected) maxDrag else 0f,
-                                                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+                                                Motion.SettleSpring
                                             )
                                         }
                                     } else {
                                         offsetX.animateTo(
                                             if (latestIsConnected) maxDrag else 0f,
-                                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+                                            animationSpec = Motion.SettleSpring
                                         )
                                     }
                                 }
@@ -2181,7 +2184,7 @@ fun WindowsSwipeSwitch(
                                 scope.launch {
                                     offsetX.animateTo(
                                         if (latestIsConnected) maxDrag else 0f,
-                                        spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
+                                        Motion.SettleSpring
                                     )
                                 }
                             },

@@ -57,6 +57,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private var scoutAlternates: MutableList<ScoutCandidate>? = null
     /** Core that was replaced by a switch and is still serving the flows opened before it. */
     private var retiredRunner: AetherProcessRunner? = null
+    /** The link before the last switch, kept warm as a hot standby for [STANDBY_MS]: if the new link dies in that
+     *  window the mux flips back to it at once — no handshake, no search. Null once it is retired. */
+    private var standbyPort: Int = 0
+    private var standbyUntil: Long = 0L
+    private var standbyConfig: AetherConfig? = null
     private var mux: SocksMux? = null
     /**
      * Second mux for the Psiphon chain: Psiphon dials the core's HTTP proxy through it, so a link switch only
@@ -141,6 +146,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val HEARTBEAT_SILENT_MISSES = 6
         /** A replaced core serves the flows opened before the switch for at most this long. */
         const val RETIRE_MAX_MS: Long = 3 * 60_000L
+        /** How long the replaced link stays a hot standby (the agent's first fallback on a failed switch). */
+        const val STANDBY_MS: Long = 45_000L
         /** Size of the download that measures the live link for the dashboard: ~300 KB on mobile data, ~1 MB on Wi-Fi. */
         const val FASTEST_DOWNLOAD_BYTES_METERED: Int = 300_000
         const val FASTEST_DOWNLOAD_BYTES: Int = 1_000_000
@@ -2082,6 +2089,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             override fun bindHost(): String = activeBindHost
             override fun userDownloadBps(): Long = Bridge.trafficOverride.value?.downloadSpeedBps?.toLong()?.coerceAtLeast(0L) ?: 0L
             override suspend fun chainFallback(): Boolean = chainFallbackForAgent()
+            override suspend fun fallbackToStandby(): Boolean = scoutFallbackToStandby()
+            override fun releaseStandby() = this@ConnectionController.releaseStandby()
         })
     }
 
@@ -2228,13 +2237,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 scoutSessionConfig = targetCfg
                 runner = newRunner
                 attachRunner(newRunner)
+                // The replaced link stays a hot standby for a while (see [standbyPort]); it is released when the
+                // agent has proven the new link or the window is over.
+                if (oldPort > 0) {
+                    standbyPort = oldPort
+                    standbyConfig = sessionCfg
+                    standbyUntil = System.currentTimeMillis() + STANDBY_MS
+                }
                 val retired = oldRunner
                 retiredRunner = retired
                 scope.launch {
                     // The replaced core lives on until the flows opened before the switch are done (a download, a
                     // video stream), so they finish instead of being cut — but never longer than RETIRE_MAX_MS.
                     val deadline = System.currentTimeMillis() + RETIRE_MAX_MS
-                    while (System.currentTimeMillis() < deadline && (m.flowsOn(oldPort) > 0 || (httpMux?.flowsOn(oldPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET) ?: 0) > 0)) delay(2_000)
+                    val standbyDeadline = standbyUntil
+                    while (System.currentTimeMillis() < deadline &&
+                        (System.currentTimeMillis() < standbyDeadline || m.flowsOn(oldPort) > 0 || (httpMux?.flowsOn(oldPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET) ?: 0) > 0)
+                    ) delay(2_000)
+                    if (standbyPort == oldPort) standbyPort = 0
                     runCatching { retired.stop() }
                     LogRepository.i("[Scout] previous core on port $oldPort retired (the flows opened before the switch have drained)")
                 }
@@ -2264,6 +2284,47 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } finally {
             coreSwitching = false
         }
+    }
+
+    /** The port of the hot standby link right now, 0 when there is none (never the live core's). */
+    fun standbyLinkPort(): Int {
+        val p = standbyPort
+        if (p <= 0 || System.currentTimeMillis() > standbyUntil) return 0
+        return p
+    }
+
+    /**
+     * Fallback of the agent's escalation ladder after a failed switch: flip the mux back to the replaced link
+     * while it is still warm. True when the tunnel runs on it again.
+     */
+    suspend fun scoutFallbackToStandby(): Boolean {
+        val p = standbyPort
+        val m = mux
+        if (p <= 0 || m == null || System.currentTimeMillis() > standbyUntil || p == activeCorePort) return false
+        if (LinkProbe.ping(p, "standby", 5) < 0) {
+            LogRepository.w("[Scout] standby link on port $p no longer answers -> not used")
+            return false
+        }
+        val retired = retiredRunner ?: return false
+        val failed = runner
+        m.setUpstream(p)
+        httpMux?.setUpstream(p + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+        activeCorePort = p
+        runner = retired
+        retiredRunner = null
+        scoutSessionConfig = standbyConfig
+        attachRunner(retired)
+        runCatching { failed.release() }
+        standbyPort = 0
+        standbyConfig = null
+        LogRepository.i("[Scout] tunnel flipped back to the previous link on port $p (hot standby, no handshake)")
+        return true
+    }
+
+    /** Drops the hot standby (the agent is satisfied with the new link). */
+    fun releaseStandby() {
+        standbyPort = 0
+        standbyConfig = null
     }
 
     private suspend fun awaitPsiphonStable(timeoutSec: Int = 30, stableMs: Long = PSIPHON_STABLE_MS): Boolean {

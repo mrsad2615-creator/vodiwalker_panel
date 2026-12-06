@@ -154,6 +154,9 @@ interface AppStrings {
     val AGENT_WHY_HEARTBEAT: String
     val AGENT_WHY_SCHEDULED: String
     val AGENT_WHY_CHAIN: String
+    val AGENT_WHY_TREND: String
+    val AGENT_LEVEL_WIDE: String
+    val AGENT_MEMORY: String
     val AGENT_WHY_SWITCH_FAILED: String
     val BEST_CONN_LATENCY: String
     val BEST_CONN_SPEED: String

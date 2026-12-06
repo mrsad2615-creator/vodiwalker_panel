@@ -43,7 +43,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import kotlin.math.PI
@@ -56,12 +59,41 @@ import kotlin.math.sin
 // no specular highlights — and nothing loops unless the state it describes is live.
 // ---------------------------------------------------------------------------
 
+// --------------------------------------------------------------------------- tokens
+// One vocabulary, so every surface moves the same way: the same spring for the same job, the same
+// durations for the same kind of change. Nothing here is slow: a spring settles in well under half a second
+// (a stiffness of 200 took a full second to settle and read as «stuck»), and an infinite value is never a spring's target.
+// ---------------------------------------------------------------------------
+object Motion {
+    /** Press / release, toggles, chips: crisp with a little overshoot. */
+    val PressSpring = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 900f)
+    val PressStiffness: Float = 900f
+    /** Layout that grows or shrinks with content (cards, expanding sections). */
+    val ContentSpring: FiniteAnimationSpec<IntSize> = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 600f)
+    val ContentSpringDp: AnimationSpec<Dp> = spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = 600f)
+    /** Position: the nav indicator, swipe rows snapping back. */
+    val MoveSpring = spring<Float>(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = 700f)
+    /** Snap back with no overshoot (swipe settled). */
+    val SettleSpring = spring<Float>(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 800f)
+    /** Colors, alpha, things that fade in place. */
+    val FadeTween = tween<Float>(180, easing = FastOutSlowInEasing)
+    const val DUR_INSTANT = 120
+    const val DUR_QUICK = 180
+    const val DUR_BASE = 260
+    const val DUR_SLOW = 420
+    /** Loops: one calm period for everything that breathes, one for everything that flows. */
+    const val PERIOD_BREATH = 2400
+    const val PERIOD_FLOW = 3200
+    const val PERIOD_SWEEP = 4000
+    const val PERIOD_SHIMMER = 1600
+}
+
 /** Scales the composable down slightly while pressed and springs back on release. */
 fun Modifier.pressScale(interactionSource: InteractionSource, pressedScale: Float = 0.97f): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow),
+        animationSpec = Motion.PressSpring,
         label = "pressScale",
     )
     graphicsLayer {
@@ -129,7 +161,7 @@ fun RadarSweep(color: Color, modifier: Modifier = Modifier, progress: Float = 0f
     val angle by transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
-        animationSpec = infiniteRepeatable(animation = tween(2600, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(animation = tween(Motion.PERIOD_SWEEP, easing = LinearEasing), repeatMode = RepeatMode.Restart),
         label = "radarA",
     )
     // The beam's brush depends on neither the size nor the frame: built once, only the rotation is per frame.
@@ -252,7 +284,7 @@ fun Modifier.shimmerLoading(active: Boolean): Modifier = composed {
     val p by t.animateFloat(
         initialValue = -0.4f,
         targetValue = 1.4f,
-        animationSpec = infiniteRepeatable(tween(1600, easing = LinearEasing), repeatMode = RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(Motion.PERIOD_SHIMMER, easing = LinearEasing), repeatMode = RepeatMode.Restart),
         label = "shimmerP",
     )
     drawWithCache {
@@ -284,7 +316,7 @@ fun TurboBurst(color: Color, trigger: Boolean, modifier: Modifier = Modifier) {
     LaunchedEffect(trigger) {
         if (trigger) {
             progress.snapTo(0f)
-            progress.animateTo(1f, tween(1100, easing = FastOutSlowInEasing))
+            progress.animateTo(1f, tween(Motion.DUR_SLOW * 2, easing = FastOutSlowInEasing))
         }
     }
     Canvas(modifier = modifier) {
@@ -332,7 +364,7 @@ fun Modifier.auroraSweep(active: Boolean, color: Color): Modifier = composed {
     val p by t.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(7000, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(Motion.PERIOD_FLOW, easing = LinearEasing), RepeatMode.Restart),
         label = "auroraP",
     )
     drawWithCache {
@@ -392,7 +424,7 @@ fun Modifier.popOnChange(key: Any?): Modifier = composed {
         if (key != lastKey) {
             lastKey = key
             scale.snapTo(0.9f)
-            scale.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow))
+            scale.animateTo(1f, Motion.PressSpring)
         }
     }
     graphicsLayer {
@@ -413,7 +445,7 @@ fun Modifier.flashOnChange(key: Any?, color: Color, strength: Float = 0.35f): Mo
         if (key != lastKey) {
             lastKey = key
             alpha.snapTo(strength)
-            alpha.animateTo(0f, tween(650, easing = FastOutSlowInEasing))
+            alpha.animateTo(0f, tween(Motion.DUR_BASE, easing = FastOutSlowInEasing))
         }
     }
     Modifier
@@ -454,7 +486,7 @@ fun Modifier.breathingGlow(
  * the band takes no input. Place it last inside a clipped Box with `Modifier.matchParentSize()`.
  */
 @Composable
-fun AuroraBand(active: Boolean, color: Color, modifier: Modifier = Modifier, periodMillis: Int = 7000) {
+fun AuroraBand(active: Boolean, color: Color, modifier: Modifier = Modifier, periodMillis: Int = Motion.PERIOD_FLOW) {
     val p = if (active) {
         rememberInfiniteTransition(label = "auroraBand").animateFloat(
             initialValue = 0f,
@@ -536,7 +568,7 @@ fun FlowLine(active: Boolean, color: Color, modifier: Modifier = Modifier, perio
 fun CountdownRing(fraction: Float, color: Color, modifier: Modifier = Modifier, stroke: Dp = 2.dp) {
     val f by animateFloatAsState(
         targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(600, easing = FastOutSlowInEasing),
+        animationSpec = tween(Motion.DUR_QUICK, easing = FastOutSlowInEasing),
         label = "countdownRing",
     )
     Box(

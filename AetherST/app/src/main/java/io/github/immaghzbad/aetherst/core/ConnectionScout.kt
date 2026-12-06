@@ -726,8 +726,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     private suspend fun pickVerified(ranked: List<Probe>, accept: (ScoutCandidate) -> Boolean, release: (Probe) -> Unit): Pair<ScoutCandidate, Probe>? {
         var remaining = ranked
         while (remaining.isNotEmpty()) {
-            val w = remaining.firstOrNull { accept(it.candidate) } ?: return null
-            val p = remaining.first { it.candidate.endpoint == w.endpoint }
+            val p = remaining.firstOrNull { accept(it.candidate) } ?: return null
+            val w = p.candidate
             val rtt = runCatching { LinkProbe.ping(p.port, "verify", 8) }.getOrDefault(-1)
             if (rtt >= 0 || LinkProbe.portOpen(p.port)) return w to p
             LogRepository.w("[Agent] ${w.label} ${w.endpoint} measured ${(w.score * 100).toInt()}% but its core no longer answers (rtt=$rtt) -> next candidate")

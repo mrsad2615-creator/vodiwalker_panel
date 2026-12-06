@@ -73,7 +73,7 @@ object LinkIntelligence {
             } else {
                 fails += 1
                 streak = if (streak > 0) streak + 1 else 1
-                score *= 0.5f
+                this.score *= 0.5f
             }
         }
 

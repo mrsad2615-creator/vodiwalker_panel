@@ -769,7 +769,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      * such an edge dead while its handshake was still being retransmitted, which is how a search of twelve edges
      * came home with one or none. Only a core that reports an error, or whose process gives up, ends the wait early.
      */
-    private suspend fun probeCandidate(base: AetherConfig, cand: ScoutCandidate, port: Int, bindHost: String, bytes: Int, timeoutMs: Long = PROBE_TIMEOUT_MS, windowNs: Long = LinkProbe.DOWNLOAD_WINDOW_NS, gate: (suspend (Int) -> Boolean)? = null): Probe {
+    private suspend fun probeCandidate(base: AetherConfig,
+         cand: ScoutCandidate,
+         port: Int,
+         bindHost: String,
+         bytes: Int,
+         timeoutMs: Long = PROBE_TIMEOUT_MS,
+         windowNs: Long = LinkProbe.DOWNLOAD_WINDOW_NS,
+        gate: (suspend (Int) -> Boolean)? = null): Probe {
         val runner = AetherProcessRunner(context, probeMode = true)
         val httpPort = port + PROBE_HTTP_PORT_OFFSET
         val cfg = probeConfig(base, cand, httpPort)

@@ -272,14 +272,18 @@ jobs:
             echo "::error title=lint produced no report::${why:0:1500}"
           fi
           # The compose compiler report names carry a ':' (module:variant), which the artifact uploader rejects.
+          # The composables live in :composeApp; :app's report is empty (0/0) — keep both, labelled by module.
           mkdir -p ../ci/quality/compose
-          for f in app/build/compose_compiler/*.txt app/build/compose_compiler/*.json; do
-            [ -e "$f" ] || continue
-            cp "$f" "../ci/quality/compose/$(basename "$f" | tr ':' '_')"
+          for mod in composeApp app; do
+            for f in "$mod"/build/compose_compiler/*.txt "$mod"/build/compose_compiler/*.json; do
+              [ -e "$f" ] || continue
+              cp "$f" "../ci/quality/compose/${mod}_$(basename "$f" | tr ':' '_')"
+            done
           done
           cp app/build/reports/detekt/detekt.html ../ci/quality/detekt.html 2>/dev/null || true
+          cp app/build/reports/detekt/detekt.xml ../ci/quality/detekt.xml 2>/dev/null || true
           cp app/build/reports/lint-results-debug.html ../ci/quality/lint.html 2>/dev/null || true
-          ls -la app/build/reports/detekt/ app/build/compose_compiler/ app/build/reports/ 2>/dev/null | head -n 40 || true
+          ls -la app/build/reports/detekt/ composeApp/build/compose_compiler/ app/build/compose_compiler/ 2>/dev/null | head -n 40 || true
           cat ../ci/logs/quality.log
 
       # One number out of 100 for code + design: Compose stability (30), detekt (25), Lint (15), the Roborazzi

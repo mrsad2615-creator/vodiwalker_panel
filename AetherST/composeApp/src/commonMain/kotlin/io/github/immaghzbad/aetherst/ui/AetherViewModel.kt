@@ -199,7 +199,16 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
         if (effectiveNewConfig.protocol != AetherProtocol.MASQUE && (effectiveNewConfig.mimEnabled || effectiveNewConfig.mimOuter.isNotEmpty() || effectiveNewConfig.mimInner.isNotEmpty())) {
             effectiveNewConfig = effectiveNewConfig.copy(mimEnabled = false, mimOuter = "", mimInner = "")
         }
-        val isUiOnly = oldConfig.copy(connectButtonStyle = effectiveNewConfig.connectButtonStyle, appLanguage = effectiveNewConfig.appLanguage, ipInfoProvider = effectiveNewConfig.ipInfoProvider, ambientBackground = effectiveNewConfig.ambientBackground, instantConnect = effectiveNewConfig.instantConnect, bestConnectionEnabled = effectiveNewConfig.bestConnectionEnabled, turboConnect = effectiveNewConfig.turboConnect, smartChainEgress = effectiveNewConfig.smartChainEgress, bestConnectionIntervalMin = effectiveNewConfig.bestConnectionIntervalMin, lastResortFallback = effectiveNewConfig.lastResortFallback) == effectiveNewConfig
+        val isUiOnly = oldConfig.copy(connectButtonStyle = effectiveNewConfig.connectButtonStyle,
+             appLanguage = effectiveNewConfig.appLanguage,
+             ipInfoProvider = effectiveNewConfig.ipInfoProvider,
+             ambientBackground = effectiveNewConfig.ambientBackground,
+             instantConnect = effectiveNewConfig.instantConnect,
+             bestConnectionEnabled = effectiveNewConfig.bestConnectionEnabled,
+             turboConnect = effectiveNewConfig.turboConnect,
+             smartChainEgress = effectiveNewConfig.smartChainEgress,
+             bestConnectionIntervalMin = effectiveNewConfig.bestConnectionIntervalMin,
+            lastResortFallback = effectiveNewConfig.lastResortFallback) == effectiveNewConfig
         if (!isUiOnly && !requireDisconnected()) return
         if (oldConfig.protocol == AetherProtocol.ZERO_TRUST && effectiveNewConfig.protocol != AetherProtocol.ZERO_TRUST) {
             _scrollToZeroTrust.value = false

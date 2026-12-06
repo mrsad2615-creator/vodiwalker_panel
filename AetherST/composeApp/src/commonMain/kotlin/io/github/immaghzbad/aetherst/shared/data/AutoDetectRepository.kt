@@ -462,7 +462,12 @@ object AutoDetectRepository {
                 updateState(_state.value.copy(currentStep = "MASQUE: HTTPS probe..."))
                 val httpsSamples = measureHttpsLatency(1)
                 val httpsMedian = medianLatency(httpsSamples)
-                return@withContext if (httpsMedian > 0) ProtocolProbeResult(AetherProtocol.MASQUE, ProbeStatus.SUCCESS, httpsMedian) else ProtocolProbeResult(AetherProtocol.MASQUE, ProbeStatus.FAILED, -1, "Network unreachable")
+                return@withContext if (httpsMedian > 0) ProtocolProbeResult(AetherProtocol.MASQUE,
+                     ProbeStatus.SUCCESS,
+                     httpsMedian) else ProtocolProbeResult(AetherProtocol.MASQUE,
+                     ProbeStatus.FAILED,
+                     -1,
+                    "Network unreachable")
             }
             updateState(_state.value.copy(currentStep = "MASQUE: HTTPS latency..."))
             val httpsSamples = measureHttpsLatency(1)

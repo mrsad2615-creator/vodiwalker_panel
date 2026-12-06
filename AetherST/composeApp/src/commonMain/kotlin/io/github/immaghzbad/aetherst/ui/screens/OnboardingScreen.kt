@@ -210,7 +210,9 @@ private fun LanguageSelectionStep(appLanguage: String, onSelectLanguage: (String
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
-                            modifier = Modifier.size((20 * scaleFactor).dp).clip(CircleShape).background(if (selected) AppPalette.accent else Color.Transparent).border(1.5.dp, if (selected) AppPalette.accent else AppPalette.textSecondary, CircleShape),
+                            modifier = Modifier.size((20 * scaleFactor).dp).clip(CircleShape).background(if (selected) AppPalette.accent else Color.Transparent).border(1.5.dp,
+                                 if (selected) AppPalette.accent else AppPalette.textSecondary,
+                                CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             if (selected) Box(modifier = Modifier.size((10 * scaleFactor).dp).clip(CircleShape).background(Color.White))
@@ -482,7 +484,10 @@ private fun PermissionStepWrapper(
             justGranted -> GrantedIndicator(scaleFactor)
             isVerifying -> VerifyingIndicator(scaleFactor)
             else -> {
-                Button(onClick = onRequest, modifier = Modifier.fillMaxWidth().height((56 * scaleFactor).dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = AppPalette.accent, contentColor = Color.White)) {
+                Button(onClick = onRequest,
+                     modifier = Modifier.fillMaxWidth().height((56 * scaleFactor).dp),
+                     shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppPalette.accent, contentColor = Color.White)) {
                     Text(if (state.error != null) strings.ONBOARDING_TRY_AGAIN else buttonLabel, fontWeight = FontWeight.Bold, color = Color.White, fontSize = (16 * scaleFactor).sp)
                 }
             }
@@ -515,12 +520,19 @@ private fun VerifyingIndicator(scaleFactor: Float) {
     val infiniteTransition = rememberInfiniteTransition(label = "verifying")
     // One calm breath (the shared period) instead of a fast blink: a verifier that is working should look
     // steady, not nervous.
-    val alpha by infiniteTransition.animateFloat(initialValue = 0.4f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse_alpha")
-    val scale by infiniteTransition.animateFloat(initialValue = 0.9f, targetValue = 1f, animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse_scale")
+    val alpha by infiniteTransition.animateFloat(initialValue = 0.4f,
+         targetValue = 1f,
+         animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse_alpha")
+    val scale by infiniteTransition.animateFloat(initialValue = 0.9f,
+         targetValue = 1f,
+         animationSpec = infiniteRepeatable(tween(Motion.PERIOD_BREATH, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "pulse_scale")
 
     val strings = LocalAppStrings.current
     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.size((56 * scaleFactor).dp).graphicsLayer(alpha = alpha, scaleX = scale, scaleY = scale).clip(CircleShape).background(AppPalette.accent.copy(alpha = 0.2f)), contentAlignment = Alignment.Center) {
+        Box(modifier = Modifier.size((56 * scaleFactor).dp).graphicsLayer(alpha = alpha, scaleX = scale, scaleY = scale).clip(CircleShape).background(AppPalette.accent.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.Center) {
             CircularProgressIndicator(modifier = Modifier.size((28 * scaleFactor).dp), strokeWidth = 3.dp, color = AppPalette.accent)
         }
         Spacer(modifier = Modifier.height((20 * scaleFactor).dp))
@@ -533,19 +545,40 @@ private fun VerifyingIndicator(scaleFactor: Float) {
 @Composable
 private fun VpnPermissionStep(state: OnboardingState, onRequest: () -> Unit, scaleFactor: Float) {
     val strings = LocalAppStrings.current
-    PermissionStepWrapper(icon = { Icon(Icons.Default.Lock, contentDescription = null, tint = AppPalette.accent, modifier = Modifier.size((32 * scaleFactor).dp)) }, title = strings.ONBOARDING_ALLOW_VPN_TITLE, description = strings.ONBOARDING_ALLOW_VPN_DESC, buttonLabel = strings.ONBOARDING_ALLOW_ACCESS, state = state, onRequest = onRequest, onSkip = null, scaleFactor = scaleFactor)
+    PermissionStepWrapper(icon = { Icon(Icons.Default.Lock, contentDescription = null, tint = AppPalette.accent, modifier = Modifier.size((32 * scaleFactor).dp)) },
+         title = strings.ONBOARDING_ALLOW_VPN_TITLE,
+         description = strings.ONBOARDING_ALLOW_VPN_DESC,
+         buttonLabel = strings.ONBOARDING_ALLOW_ACCESS,
+         state = state,
+         onRequest = onRequest,
+         onSkip = null,
+        scaleFactor = scaleFactor)
 }
 
 @Composable
 private fun NotificationPermissionStep(state: OnboardingState, onRequest: () -> Unit, scaleFactor: Float) {
     val strings = LocalAppStrings.current
-    PermissionStepWrapper(icon = { Icon(Icons.Default.Notifications, contentDescription = null, tint = AppPalette.accent, modifier = Modifier.size((32 * scaleFactor).dp)) }, title = strings.ONBOARDING_STAY_INFORMED_TITLE, description = strings.ONBOARDING_STAY_INFORMED_DESC, buttonLabel = strings.ONBOARDING_ENABLE_NOTIFICATIONS, state = state, onRequest = onRequest, onSkip = null, scaleFactor = scaleFactor)
+    PermissionStepWrapper(icon = { Icon(Icons.Default.Notifications, contentDescription = null, tint = AppPalette.accent, modifier = Modifier.size((32 * scaleFactor).dp)) },
+         title = strings.ONBOARDING_STAY_INFORMED_TITLE,
+         description = strings.ONBOARDING_STAY_INFORMED_DESC,
+         buttonLabel = strings.ONBOARDING_ENABLE_NOTIFICATIONS,
+         state = state,
+         onRequest = onRequest,
+         onSkip = null,
+        scaleFactor = scaleFactor)
 }
 
 @Composable
 private fun BatteryOptimizationStep(state: OnboardingState, onRequest: () -> Unit, onSkip: () -> Unit, scaleFactor: Float) {
     val strings = LocalAppStrings.current
-    PermissionStepWrapper(icon = { Icon(Icons.Default.BatteryAlert, contentDescription = null, tint = AppPalette.accent, modifier = Modifier.size((32 * scaleFactor).dp)) }, title = strings.ONBOARDING_UNRESTRICTED_TITLE, description = strings.ONBOARDING_UNRESTRICTED_DESC, buttonLabel = strings.ONBOARDING_DISABLE_RESTRICTIONS, state = state, onRequest = onRequest, onSkip = onSkip, scaleFactor = scaleFactor)
+    PermissionStepWrapper(icon = { Icon(Icons.Default.BatteryAlert, contentDescription = null, tint = AppPalette.accent, modifier = Modifier.size((32 * scaleFactor).dp)) },
+         title = strings.ONBOARDING_UNRESTRICTED_TITLE,
+         description = strings.ONBOARDING_UNRESTRICTED_DESC,
+         buttonLabel = strings.ONBOARDING_DISABLE_RESTRICTIONS,
+         state = state,
+         onRequest = onRequest,
+         onSkip = onSkip,
+        scaleFactor = scaleFactor)
 }
 
 @Composable

@@ -540,7 +540,18 @@ fun DashboardScreen(
                                     checked = config.torEnabled && torAllowed,
                                     onCheckedChange = { onToggleTor(it) },
                                     enabled = torAllowed && (connectionStatus == ConnectionStatus.STOPPED || connectionStatus == ConnectionStatus.ERROR),
-                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = IosActiveGreen, checkedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White, uncheckedTrackColor = AppPalette.inactiveTrack, uncheckedBorderColor = Color.Transparent, disabledCheckedTrackColor = IosActiveGreen.copy(alpha = 0.4f), disabledCheckedThumbColor = Color.White.copy(alpha = 0.9f), disabledCheckedBorderColor = Color.Transparent,                                     disabledUncheckedTrackColor = AppPalette.inactiveTrack.copy(alpha = 0.6f), disabledUncheckedThumbColor = Color.White.copy(alpha = 0.7f), disabledUncheckedBorderColor = Color.Transparent)
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White,
+                                         checkedTrackColor = IosActiveGreen,
+                                         checkedBorderColor = Color.Transparent,
+                                         uncheckedThumbColor = Color.White,
+                                         uncheckedTrackColor = AppPalette.inactiveTrack,
+                                         uncheckedBorderColor = Color.Transparent,
+                                         disabledCheckedTrackColor = IosActiveGreen.copy(alpha = 0.4f),
+                                         disabledCheckedThumbColor = Color.White.copy(alpha = 0.9f),
+                                         disabledCheckedBorderColor = Color.Transparent,
+                                                                             disabledUncheckedTrackColor = AppPalette.inactiveTrack.copy(alpha = 0.6f),
+                                         disabledUncheckedThumbColor = Color.White.copy(alpha = 0.7f),
+                                        disabledUncheckedBorderColor = Color.Transparent)
                                 )
                             }
                                 AnimatedVisibility(
@@ -590,14 +601,34 @@ fun DashboardScreen(
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(strings.PSIPHON_CHAIN, fontWeight = FontWeight.Bold, color = Color.White, fontSize = (13 * scaleFactor).sp)
-                                        Text(if (!psiphonAllowed) strings.PSIPHON_NOT_AVAILABLE_ZT else if (config.psiphonEnabled) when (config.protocol) { AetherProtocol.MASQUE -> strings.PSIPHON_OVER_MASQUE ; AetherProtocol.WG -> strings.PSIPHON_OVER_WG ; AetherProtocol.GOOL -> strings.PSIPHON_OVER_GOOL ; AetherProtocol.ZERO_TRUST -> strings.PSIPHON_ROUTE_VIA } else strings.PSIPHON_ROUTE_VIA, color = IosSecondaryLabel, fontSize = (10 * scaleFactor).sp)
+                                        Text(
+                                            if (!psiphonAllowed) strings.PSIPHON_NOT_AVAILABLE_ZT
+                                            else if (config.psiphonEnabled) when (config.protocol) {
+                                                AetherProtocol.MASQUE -> strings.PSIPHON_OVER_MASQUE
+                                                AetherProtocol.WG -> strings.PSIPHON_OVER_WG
+                                                AetherProtocol.GOOL -> strings.PSIPHON_OVER_GOOL
+                                                AetherProtocol.ZERO_TRUST -> strings.PSIPHON_ROUTE_VIA
+                                            } else strings.PSIPHON_ROUTE_VIA,
+                                             color = IosSecondaryLabel,
+                                            fontSize = (10 * scaleFactor).sp)
                                     }
                                 }
                                 Switch(
                                     checked = config.psiphonEnabled && psiphonAllowed,
                                     onCheckedChange = { onTogglePsiphon(it) },
                                     enabled = psiphonAllowed && (connectionStatus == ConnectionStatus.STOPPED || connectionStatus == ConnectionStatus.ERROR),
-                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = IosActiveGreen, checkedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White, uncheckedTrackColor = AppPalette.inactiveTrack, uncheckedBorderColor = Color.Transparent, disabledCheckedTrackColor = IosActiveGreen.copy(alpha = 0.4f), disabledCheckedThumbColor = Color.White.copy(alpha = 0.9f), disabledCheckedBorderColor = Color.Transparent,                                     disabledUncheckedTrackColor = AppPalette.inactiveTrack.copy(alpha = 0.6f), disabledUncheckedThumbColor = Color.White.copy(alpha = 0.7f), disabledUncheckedBorderColor = Color.Transparent)
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White,
+                                         checkedTrackColor = IosActiveGreen,
+                                         checkedBorderColor = Color.Transparent,
+                                         uncheckedThumbColor = Color.White,
+                                         uncheckedTrackColor = AppPalette.inactiveTrack,
+                                         uncheckedBorderColor = Color.Transparent,
+                                         disabledCheckedTrackColor = IosActiveGreen.copy(alpha = 0.4f),
+                                         disabledCheckedThumbColor = Color.White.copy(alpha = 0.9f),
+                                         disabledCheckedBorderColor = Color.Transparent,
+                                                                             disabledUncheckedTrackColor = AppPalette.inactiveTrack.copy(alpha = 0.6f),
+                                         disabledUncheckedThumbColor = Color.White.copy(alpha = 0.7f),
+                                        disabledUncheckedBorderColor = Color.Transparent)
                                 )
                             }
                                 AnimatedVisibility(
@@ -1213,7 +1244,9 @@ fun IosStatusHeroCard(
         // TUNNEL mode: the core alone is not a VPN — "connected" needs the interface up (Bridge.tunActive).
         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> when {
             config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
-            else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"; dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"; else -> "" }
+            else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}";
+                 dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}";
+                else -> "" }
         }
         ConnectionStatus.STARTING -> when {
             dualPhase == 1 -> strings.DUAL_LAYER_PHASE_ROAD
@@ -2492,25 +2525,49 @@ private fun PsiphonOptionsSheet(
                 )
             }
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.Black)) { Column {
-                IosSwitchRow(icon = Icons.Default.Shield, iconBg = IosActiveGreen, title = strings.PSIPHON_ONLY, subtitle = strings.PSIPHON_ONLY_SUB, checked = config.psiphonOnly, onCheckedChange = { onUpdateConfig(config.copy(psiphonOnly = it)) }, testTag = "switch_psiphon_only")
+                IosSwitchRow(icon = Icons.Default.Shield,
+                     iconBg = IosActiveGreen,
+                     title = strings.PSIPHON_ONLY,
+                     subtitle = strings.PSIPHON_ONLY_SUB,
+                     checked = config.psiphonOnly,
+                     onCheckedChange = { onUpdateConfig(config.copy(psiphonOnly = it)) },
+                    testTag = "switch_psiphon_only")
                 val availableRegions by PsiphonEgressRegistry.availableRegions.collectAsStateWithLifecycle()
                 if (!config.psiphonOnly) {
                 AppDivider()
                 val outerOptions = listOf("MASQUE", "WireGuard", "Gool")
                 val outerValues = listOf("masque", "wg", "gool")
                 val currentOuter = when (config.psiphonChainOuter) { "wg" -> "WireGuard"; "gool" -> "Gool"; else -> "MASQUE" }
-                IosPickerRow(icon = Icons.Default.VpnLock, iconBg = AppPalette.statusConnected, title = strings.OUTER_PROTOCOL, value = currentOuter, options = outerOptions, onOptionSelected = { idx -> val outer = outerValues[idx]; val proto = when (outer) { "wg" -> AetherProtocol.WG; "gool" -> AetherProtocol.GOOL; else -> AetherProtocol.MASQUE }; onUpdateConfig(config.copy(psiphonChainOuter = outer, protocol = proto)) })
+                IosPickerRow(icon = Icons.Default.VpnLock,
+                     iconBg = AppPalette.statusConnected,
+                     title = strings.OUTER_PROTOCOL,
+                     value = currentOuter,
+                     options = outerOptions,
+                    onOptionSelected = { idx -> val outer = outerValues[idx];
+                         val proto = when (outer) { "wg" -> AetherProtocol.WG;
+                         "gool" -> AetherProtocol.GOOL;
+                         else -> AetherProtocol.MASQUE };
+                        onUpdateConfig(config.copy(psiphonChainOuter = outer, protocol = proto)) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_OUTER_DESC_WG ; "gool" -> strings.PSIPHON_SHEET_OUTER_DESC_GOOL ; else -> strings.PSIPHON_SHEET_OUTER_DESC_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
+                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_OUTER_DESC_WG ;
+                         "gool" -> strings.PSIPHON_SHEET_OUTER_DESC_GOOL ;
+                        else -> strings.PSIPHON_SHEET_OUTER_DESC_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
                 if (config.protocol == AetherProtocol.MASQUE && config.psiphonEnabled) {
                     AppDivider()
                     val orderOptions = listOf("Psiphon first", "MASQUE first", "Auto")
                     val orderValues = listOf("psiphon_first", "masque_first", "auto")
                     val currentOrder = when (config.psiphonMasqueOrder) { "masque_first" -> "MASQUE first"; "auto" -> "Auto"; else -> "Psiphon first" }
-                    IosPickerRow(icon = Icons.Default.SwapHoriz, iconBg = Color(0xFF30B0C7), title = strings.MASQUE_ORDER, value = currentOrder, options = orderOptions, onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonMasqueOrder = orderValues[idx])) })
+                    IosPickerRow(icon = Icons.Default.SwapHoriz,
+                         iconBg = Color(0xFF30B0C7),
+                         title = strings.MASQUE_ORDER,
+                         value = currentOrder,
+                         options = orderOptions,
+                        onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonMasqueOrder = orderValues[idx])) })
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        Text(when (config.psiphonMasqueOrder) { "masque_first" -> strings.PSIPHON_SHEET_ORDER_DESC_MASQUE_FIRST ; "auto" -> strings.PSIPHON_SHEET_ORDER_DESC_AUTO ; else -> strings.PSIPHON_SHEET_ORDER_DESC_PSIPHON_FIRST }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
+                        Text(when (config.psiphonMasqueOrder) { "masque_first" -> strings.PSIPHON_SHEET_ORDER_DESC_MASQUE_FIRST ;
+                             "auto" -> strings.PSIPHON_SHEET_ORDER_DESC_AUTO ;
+                            else -> strings.PSIPHON_SHEET_ORDER_DESC_PSIPHON_FIRST }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                     }
                 }
                 val isWgFamily = config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL
@@ -2518,7 +2575,12 @@ private fun PsiphonOptionsSheet(
                     AppDivider()
                     val chainModes = listOf(PsiphonChainMode.AUTO, PsiphonChainMode.FALLBACK, PsiphonChainMode.ALWAYS)
                     val chainLabels = mapOf(PsiphonChainMode.AUTO to "Auto", PsiphonChainMode.FALLBACK to "Fallback", PsiphonChainMode.ALWAYS to "Always")
-                    IosPickerRow(icon = Icons.Default.Sync, iconBg = AppPalette.accent, title = strings.PSIPHON_CHAIN_MODE, value = chainLabels[config.psiphonChainMode] ?: strings.CHAIN_MODE_AUTO, options = chainModes.map { chainLabels[it]!! }, onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonChainMode = chainModes[idx])) })
+                    IosPickerRow(icon = Icons.Default.Sync,
+                         iconBg = AppPalette.accent,
+                         title = strings.PSIPHON_CHAIN_MODE,
+                         value = chainLabels[config.psiphonChainMode] ?: strings.CHAIN_MODE_AUTO,
+                         options = chainModes.map { chainLabels[it]!! },
+                        onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonChainMode = chainModes[idx])) })
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         val modeDesc = when (config.psiphonChainMode) {
                             PsiphonChainMode.AUTO -> strings.PSIPHON_SHEET_CHAIN_DESC_AUTO
@@ -2540,7 +2602,12 @@ private fun PsiphonOptionsSheet(
                     if (selectedRegion.isNotEmpty() && selectedRegion !in availableRegions) add(selectedRegion)
                 }
                 val regionOptions = regionCodes.map { CountryNames.label(it) }
-                IosPickerRow(icon = Icons.Default.Public, iconBg = Color(0xFF30B0C7), title = strings.EXIT_COUNTRY, value = CountryNames.label(selectedRegion), options = regionOptions, onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonEgressRegion = regionCodes[idx])) })
+                IosPickerRow(icon = Icons.Default.Public,
+                     iconBg = Color(0xFF30B0C7),
+                     title = strings.EXIT_COUNTRY,
+                     value = CountryNames.label(selectedRegion),
+                     options = regionOptions,
+                    onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonEgressRegion = regionCodes[idx])) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(strings.PSIPHON_SHEET_EXIT_AUTO, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
@@ -2556,7 +2623,9 @@ private fun PsiphonOptionsSheet(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Text(strings.HOW_IT_WORKS, fontWeight = FontWeight.Bold, color = Color.White, fontSize = (14 * scaleFactor).sp)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_HOW_WG ; "gool" -> strings.PSIPHON_SHEET_HOW_GOOL ; else -> strings.PSIPHON_SHEET_HOW_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (17 * scaleFactor).sp)
+                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_HOW_WG ;
+                         "gool" -> strings.PSIPHON_SHEET_HOW_GOOL ;
+                        else -> strings.PSIPHON_SHEET_HOW_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (17 * scaleFactor).sp)
                 }
             }
             }
@@ -2596,26 +2665,63 @@ private fun TorOptionsSheet(
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.Black)) { Column {
                 val torModes = listOf(TorMode.TOR, TorMode.TOR_REVERSE, TorMode.TOR_ONLY)
                 val torLabels = mapOf(TorMode.TOR to strings.TOR_MODE_CHAIN, TorMode.TOR_REVERSE to strings.TOR_MODE_REVERSE, TorMode.TOR_ONLY to strings.TOR_MODE_ONLY)
-                IosPickerRow(icon = Icons.Default.VpnLock, iconBg = AppPalette.statusConnected, title = strings.TOR_MODE, value = torLabels[config.torMode] ?: strings.TOR_MODE_CHAIN, options = torModes.map { torLabels[it]!! }, onOptionSelected = { idx -> onUpdateConfig(config.copy(torMode = torModes[idx])) })
+                IosPickerRow(icon = Icons.Default.VpnLock,
+                     iconBg = AppPalette.statusConnected,
+                     title = strings.TOR_MODE,
+                     value = torLabels[config.torMode] ?: strings.TOR_MODE_CHAIN,
+                     options = torModes.map { torLabels[it]!! },
+                    onOptionSelected = { idx -> onUpdateConfig(config.copy(torMode = torModes[idx])) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(when (config.torMode) { TorMode.TOR_REVERSE -> strings.TOR_MODE_DESC_REVERSE ; TorMode.TOR_ONLY -> strings.TOR_MODE_DESC_ONLY ; else -> strings.TOR_MODE_DESC_CHAIN }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
+                    Text(when (config.torMode) { TorMode.TOR_REVERSE -> strings.TOR_MODE_DESC_REVERSE ;
+                         TorMode.TOR_ONLY -> strings.TOR_MODE_DESC_ONLY ;
+                        else -> strings.TOR_MODE_DESC_CHAIN }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
                 AppDivider()
-                IosInputFieldRow(icon = Icons.Default.Dns, iconBg = IosSecondaryLabel, label = strings.TOR_BIND_PORT, value = config.torBindPort, onValueChange = { onUpdateConfig(config.copy(torBindPort = it.filter { c -> c.isDigit() }.take(5))) }, placeholder = "3081", keyboardType = KeyboardType.Number, testTag = "tor_bind_port_input")
+                IosInputFieldRow(icon = Icons.Default.Dns,
+                     iconBg = IosSecondaryLabel,
+                     label = strings.TOR_BIND_PORT,
+                     value = config.torBindPort,
+                     onValueChange = { onUpdateConfig(config.copy(torBindPort = it.filter { c -> c.isDigit() }.take(5))) },
+                     placeholder = "3081",
+                     keyboardType = KeyboardType.Number,
+                    testTag = "tor_bind_port_input")
                 AppDivider()
                 val bridgeModes = listOf("auto", "force", "off")
                 val bridgeLabels = mapOf("auto" to strings.TOR_BRIDGES_AUTO, "force" to strings.TOR_BRIDGES_FORCE, "off" to strings.TOR_BRIDGES_OFF)
                 val currentBridges = when (config.torBridgesMode) { "force" -> "force"; "off" -> "off"; else -> "auto" }
-                IosPickerRow(icon = Icons.Default.Sync, iconBg = AppPalette.accent, title = strings.TOR_BRIDGES, value = bridgeLabels[currentBridges] ?: strings.TOR_BRIDGES_AUTO, options = bridgeModes.map { bridgeLabels[it]!! }, onOptionSelected = { idx -> onUpdateConfig(config.copy(torBridgesMode = bridgeModes[idx])) })
+                IosPickerRow(icon = Icons.Default.Sync,
+                     iconBg = AppPalette.accent,
+                     title = strings.TOR_BRIDGES,
+                     value = bridgeLabels[currentBridges] ?: strings.TOR_BRIDGES_AUTO,
+                     options = bridgeModes.map { bridgeLabels[it]!! },
+                    onOptionSelected = { idx -> onUpdateConfig(config.copy(torBridgesMode = bridgeModes[idx])) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(strings.TOR_BRIDGES_DESC, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
                 AppDivider()
-                IosInputFieldRow(icon = Icons.Default.ContentCopy, iconBg = IosSecondaryLabel, label = strings.TOR_MANUAL_BRIDGES, value = config.torBridgeLines, onValueChange = { onUpdateConfig(config.copy(torBridgeLines = it)) }, placeholder = "obfs4 1.2.3.4:443 ...", testTag = "tor_bridges_input")
+                IosInputFieldRow(icon = Icons.Default.ContentCopy,
+                     iconBg = IosSecondaryLabel,
+                     label = strings.TOR_MANUAL_BRIDGES,
+                     value = config.torBridgeLines,
+                     onValueChange = { onUpdateConfig(config.copy(torBridgeLines = it)) },
+                     placeholder = "obfs4 1.2.3.4:443 ...",
+                    testTag = "tor_bridges_input")
                 AppDivider()
-                IosInputFieldRow(icon = Icons.Default.Public, iconBg = Color(0xFF30B0C7), label = strings.TOR_COUNTRY, value = config.torCountry, onValueChange = { onUpdateConfig(config.copy(torCountry = it.filter { c -> c.isLetter() }.take(2).lowercase())) }, placeholder = "ir", testTag = "tor_country_input")
+                IosInputFieldRow(icon = Icons.Default.Public,
+                     iconBg = Color(0xFF30B0C7),
+                     label = strings.TOR_COUNTRY,
+                     value = config.torCountry,
+                     onValueChange = { onUpdateConfig(config.copy(torCountry = it.filter { c -> c.isLetter() }.take(2).lowercase())) },
+                     placeholder = "ir",
+                    testTag = "tor_country_input")
                 AppDivider()
-                IosInputFieldRow(icon = Icons.Default.Settings, iconBg = IosSecondaryLabel, label = strings.TOR_PT_DIR, value = config.torPtDir, onValueChange = { onUpdateConfig(config.copy(torPtDir = it.trim())) }, placeholder = "/path/to/pt", testTag = "tor_pt_dir_input")
+                IosInputFieldRow(icon = Icons.Default.Settings,
+                     iconBg = IosSecondaryLabel,
+                     label = strings.TOR_PT_DIR,
+                     value = config.torPtDir,
+                     onValueChange = { onUpdateConfig(config.copy(torPtDir = it.trim())) },
+                     placeholder = "/path/to/pt",
+                    testTag = "tor_pt_dir_input")
             } }
             Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = Color.Black)) {
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {

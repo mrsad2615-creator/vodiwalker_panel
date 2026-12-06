@@ -518,7 +518,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             }
                             val psiphonLeg = async {
                                 try {
-                                    val started = runNativeBounded<Unit>(30000L, "Psiphon.race") { PsiphonController.start(appContext, effectiveConfig, upstream = config.upstreamProxy.takeIf { config.upstreamProxyEnabled && it.isNotBlank() }) } != null && PsiphonController.isRunning()
+                                    val started = runNativeBounded<Unit>(30000L,
+                                        "Psiphon.race") { PsiphonController.start(appContext, effectiveConfig, upstream = config.upstreamProxy.takeIf { config.upstreamProxyEnabled && it.isNotBlank() }) } != null && PsiphonController.isRunning()
                                     if (!started) return@async false
                                     awaitPsiphonStable()
                                 } catch (e: CancellationException) {
@@ -706,7 +707,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             }
                         } else {
                             LogRepository.i("[Controller] Psiphon ALWAYS mode -> psiphon-first chain")
-                            runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, effectiveConfig, upstream = config.upstreamProxy.takeIf { config.upstreamProxyEnabled && it.isNotBlank() }) }
+                            runNativeBounded<Unit>(30000L,
+                                "Psiphon.start") { PsiphonController.start(appContext, effectiveConfig, upstream = config.upstreamProxy.takeIf { config.upstreamProxyEnabled && it.isNotBlank() }) }
                             if (PsiphonController.isRunning()) {
                                 var waitPsiphon = 0
                                 while (waitPsiphon < 30 && !PsiphonController.isConnected()) { delay(1000.milliseconds); waitPsiphon++ }
@@ -904,7 +906,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         val masqueOrder = effectiveConfig.psiphonMasqueOrder.lowercase().trim()
                         if (masqueOrder != "aether_first") {
                             LogRepository.i("[Controller] Psiphon AUTO MASQUE -> psiphon-first chain (order=$masqueOrder)")
-                            runNativeBounded<Unit>(30000L, "Psiphon.start") { PsiphonController.start(appContext, effectiveConfig, upstream = config.upstreamProxy.takeIf { config.upstreamProxyEnabled && it.isNotBlank() }) }
+                            runNativeBounded<Unit>(30000L,
+                                "Psiphon.start") { PsiphonController.start(appContext, effectiveConfig, upstream = config.upstreamProxy.takeIf { config.upstreamProxyEnabled && it.isNotBlank() }) }
                             if (PsiphonController.isRunning()) {
                                 var waitPsiphon = 0
                                 while (waitPsiphon < 30 && !PsiphonController.isConnected()) { delay(1000.milliseconds); waitPsiphon++ }
@@ -1105,7 +1108,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     if (!ok && scoutStartOverride != null && activeAttemptId.get() == attemptId) {
                         scoutStartOverride = null
                         ConnectionScout.forgetSavedBest(appContext)
-                        effectiveConfig = effectiveConfig.copy(h2Mode = config.h2Mode, peer = if (effectiveConfig.cloakEnabled) effectiveConfig.peer else config.peer, wgPeer = config.wgPeer, wiwOuter = config.wiwOuter, wiwInner = config.wiwInner, wiwScan = config.wiwScan, noise = config.noise, mimEnabled = config.mimEnabled)
+                        effectiveConfig = effectiveConfig.copy(h2Mode = config.h2Mode,
+                             peer = if (effectiveConfig.cloakEnabled) effectiveConfig.peer else config.peer,
+                             wgPeer = config.wgPeer,
+                             wiwOuter = config.wiwOuter,
+                             wiwInner = config.wiwInner,
+                             wiwScan = config.wiwScan,
+                             noise = config.noise,
+                            mimEnabled = config.mimEnabled)
                         scoutSessionConfig = effectiveConfig
                         runCatching { runner.stop() }
                         waitForPortFree(bindHost, corePort, 1500)

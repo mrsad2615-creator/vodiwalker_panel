@@ -26,62 +26,81 @@ def read(p: Path) -> str:
 
 # --------------------------------------------------------------------------- compose compiler report
 def compose_score(root: Path, out: Path) -> dict:
-    """Restartable-and-skippable share of the composables (the metric that governs wasted recomposition)."""
+    """Stability of the composables, from the Compose compiler report (`*-composables.txt`).
+
+    With strong skipping (default since Kotlin 2.0.20) every restartable composable is skippable, value-returning
+    ones excepted — so "not skippable" is not the signal. The signal is an `unstable` parameter: it is compared
+    by instance, so the composable recomposes whenever the caller passes a new instance (a fresh list, a new
+    data object); stable parameters are compared by value. Scored: share of restartable composables that carry
+    no unstable parameter (target >= 80 %), with the offending types listed so the fix is visible."""
     files = []
     for rep in (root / "composeApp/build/compose_compiler", root / "app/build/compose_compiler"):
         if rep.exists():
             files += list(rep.glob("*-composables.txt"))
-    r = {"found": bool(files), "total": 0, "skippable": 0, "unstable_params": 0, "offenders": []}
+    r = {"found": bool(files), "total": 0, "with_unstable": 0, "value_returning": 0, "unstable_params": 0, "unstable_types": {}, "offenders": []}
     for f in files:
         txt = read(f)
-        blocks = re.split(r"\n(?=(?:restartable|fun) )", txt)
-        for b in blocks:
-            if "fun " not in b:
+        for b in re.split(r"\n(?=restartable)", txt):
+            m = re.match(r"restartable( skippable)? scheme\(\"[^\"]*\"\) fun ([\w.]+)", b)
+            if not m:
                 continue
             r["total"] += 1
-            if "skippable" in b.split("fun ", 1)[0]:
-                r["skippable"] += 1
-            elif len(r["offenders"]) < 12:
-                name = re.search(r"fun ([\w.]+)", b)
-                unstable = re.findall(r"unstable (\w+):", b)
-                r["offenders"].append({"name": name.group(1) if name else "?", "unstable": unstable[:4]})
+            unstable = re.findall(r"\bunstable (\w+): ([^\n=]+)", b)
+            if not m.group(1) and not unstable:
+                r["value_returning"] += 1
+            if unstable:
+                r["with_unstable"] += 1
                 r["unstable_params"] += len(unstable)
-    r["share"] = (r["skippable"] / r["total"]) if r["total"] else 1.0
+                if len(r["offenders"]) < 12:
+                    r["offenders"].append({"name": m.group(2), "unstable": [f"{n}: {t.strip()[:40]}" for n, t in unstable[:4]]})
+                for _, t in unstable:
+                    key = re.split(r"[<=]", t.strip())[0].strip()
+                    r["unstable_types"][key] = r["unstable_types"].get(key, 0) + 1
+    r["clean_share"] = ((r["total"] - r["with_unstable"]) / r["total"]) if r["total"] else 1.0
     (out / "compose.json").write_text(json.dumps(r, indent=2))
     return r
 
 
 # --------------------------------------------------------------------------- detekt
 def detekt_score(root: Path, out: Path) -> dict:
+    """detekt findings from its XML (Checkstyle-like) report, parsed as XML so attribute order cannot matter."""
+    import xml.etree.ElementTree as ET
     xml = root / "app/build/reports/detekt/detekt.xml"
     r = {"found": xml.exists(), "issues": 0, "by_rule": {}, "files": {}}
     if xml.exists():
-        txt = read(xml)
-        for m in re.finditer(r'<error line="(\d+)" column="(\d+)" severity="(\w+)" message="([^"]*)" source="(detekt\.[^"]+)"', txt):
-            rule = m.group(5).split(".")[-1]
-            r["issues"] += 1
-            r["by_rule"][rule] = r["by_rule"].get(rule, 0) + 1
-        for m in re.finditer(r'<file name="([^"]+)"', txt):
-            name = m.group(1).split("/AetherST/")[-1]
-            r["files"][name] = r["files"].get(name, 0)
+        try:
+            for fel in ET.parse(xml).getroot().iter("file"):
+                name = (fel.get("name") or "?").split("/AetherST/")[-1]
+                for e in fel.iter("error"):
+                    rule = (e.get("source") or "detekt.?").split(".")[-1]
+                    r["issues"] += 1
+                    r["by_rule"][rule] = r["by_rule"].get(rule, 0) + 1
+                    r["files"][name] = r["files"].get(name, 0) + 1
+        except ET.ParseError as ex:
+            r["error"] = str(ex)
     (out / "detekt.json").write_text(json.dumps(r, indent=2))
     return r
 
 
 # --------------------------------------------------------------------------- android lint
 def lint_score(root: Path, out: Path) -> dict:
-    cands = [root / "app/build/reports/lint-results-debug.xml", root / "app/build/reports/lint-results-debug.html"]
+    """Android Lint: counts errors and warnings by issue id, parsed from the XML tree (attribute order varies
+    between lint versions; a regex on `<issue id=... severity=...` silently matched nothing in CI)."""
+    import xml.etree.ElementTree as ET
     xml = root / "app/build/reports/lint-results-debug.xml"
     r = {"found": xml.exists(), "errors": 0, "warnings": 0, "by_id": {}}
     if xml.exists():
-        txt = read(xml)
-        for m in re.finditer(r'<issue\s+id="([^"]+)"[^>]*severity="([^"]+)"', txt):
-            sev = m.group(2)
-            r["by_id"][m.group(1)] = r["by_id"].get(m.group(1), 0) + 1
-            if sev == "Error":
-                r["errors"] += 1
-            elif sev == "Warning":
-                r["warnings"] += 1
+        try:
+            for issue in ET.parse(xml).getroot().iter("issue"):
+                iid = issue.get("id") or "?"
+                sev = issue.get("severity") or "Warning"
+                r["by_id"][iid] = r["by_id"].get(iid, 0) + 1
+                if sev in ("Error", "Fatal"):
+                    r["errors"] += 1
+                else:
+                    r["warnings"] += 1
+        except ET.ParseError as e:
+            r["error"] = str(e)
     (out / "lint.json").write_text(json.dumps(r, indent=2))
     return r
 
@@ -191,10 +210,12 @@ def main() -> int:
 
     # A report that was not produced (compile failed, task skipped) scores nothing for its section: a missing
     # measurement is never a pass.
-    # 1) Compose: 30 points. Target ≥ 90 % skippable; each point under costs 1.5.
-    comp_pts = max(0.0, 30 - max(0.0, (0.90 - comp["share"]) * 100) * 1.5) if comp["found"] else 0.0
+    # 1) Compose: 30 points. Target >= 80 % of restartable composables without an unstable parameter; each point
+    #    under costs 1.5.
+    comp_pts = max(0.0, 30 - max(0.0, (0.80 - comp["clean_share"]) * 100) * 1.5) if comp["found"] else 0.0
     score -= 30 - comp_pts
-    notes.append(f"compose: {comp['skippable']}/{comp['total']} composables skippable ({comp['share']*100:.1f} %) → −{30-comp_pts:.1f}")
+    top_types = ", ".join(f"{k} x{v}" for k, v in sorted(comp["unstable_types"].items(), key=lambda kv: -kv[1])[:6])
+    notes.append(f"compose: {comp['with_unstable']}/{comp['total']} composables carry an unstable parameter ({comp['clean_share']*100:.0f} % clean, target 80; types: {top_types or 'none'}) -> -{30-comp_pts:.1f}")
 
     # 2) detekt: 25 points, 0 issues = full. Each issue costs 1 (cap 25).
     det_pts = max(0.0, 25 - det["issues"]) if det["found"] else 0.0
@@ -227,7 +248,7 @@ def main() -> int:
 
     md = [f"# Quality score: {score}/100 — {'PASS' if passed else 'FAIL'} (threshold {a.threshold})", ""]
     md += [f"- {n}" for n in notes]
-    md += ["", "## Compose: composables that recompose on every parent pass (restartable, not skippable)"]
+    md += ["", "## Compose: composables with unstable parameters (restartable, recompose on every parent pass)"]
     if comp["offenders"]:
         md += [f"- `{o['name']}` — unstable: {', '.join(o['unstable']) or '?'}" for o in comp["offenders"]]
     else:

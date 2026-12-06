@@ -337,7 +337,8 @@ class SocksTunBridge(
         val now = SystemClock.elapsedRealtime()
         if (now - lastSummaryAt.get() < 30000) return
         lastSummaryAt.set(now)
-        LogRepository.i("[TunBridge] sum gate=${SocksGate.readiness.value} tcp=${tcpSessions.size} udp=${udpSessions.size} pend=${pendingSessions.get()} rst=${blockRstCount.get()} gateRst=${fastGateRst.get()} gateDrop=${fastGateDrop.get()} nx=${blockNxCount.get()} tunDrop=${tunDropCount.get()} sessDrop=${sessDropCount.get()} rej=${rejectedCount.get()} tun=${tunnelFlowCount.get()} dir=${directFlowCount.get()} assocRe=${associatePool.reuseCount.get()} assocNew=${associatePool.establishCount.get()}")
+        LogRepository.i("[TunBridge] sum gate=${SocksGate.readiness.value} tcp=${tcpSessions.size} udp=${udpSessions.size} pend=${pendingSessions.get()} rst=${blockRstCount.get()} gateRst=${fastGateRst.get()} gateDrop=${fastGateDrop.get()} nx=${blockNxCount.get()} tunDrop=${tunDropCount.get()} sessDrop=${sessDropCount.get()} rej=${rejectedCount.get()}" +
+            " tun=${tunnelFlowCount.get()} dir=${directFlowCount.get()} assocRe=${associatePool.reuseCount.get()} assocNew=${associatePool.establishCount.get()}")
     }
 
     private val associatePool = SharedAssociatePool()

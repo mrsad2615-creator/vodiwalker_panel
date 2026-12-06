@@ -187,7 +187,8 @@ fun AutoDetectScreen(
         Row(modifier = Modifier.fillMaxWidth().padding(horizontal = (16 * scaleFactor).dp).background(IosCardBg, RoundedCornerShape(10.dp)).padding(2.dp)) {
             listOf(strings.AUTODETECT_TAB_CONNECTION, strings.AUTODETECT_TAB_DNS).forEachIndexed { index, title ->
                 val isSelected = selectedTab == index
-                Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (isSelected) IosActiveBlue else Color.Transparent).clickable { selectedTab = index }.padding(vertical = (8 * scaleFactor).dp), contentAlignment = Alignment.Center) {
+                Box(modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(if (isSelected) IosActiveBlue else Color.Transparent).clickable { selectedTab = index }.padding(vertical = (8 * scaleFactor).dp),
+                    contentAlignment = Alignment.Center) {
                     Text(title, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium, color = if (isSelected) Color.White else IosSecondaryLabel, fontSize = (13 * scaleFactor).sp)
                 }
             }
@@ -1001,7 +1002,10 @@ private fun DnsSection(tunnelDns: String, onApplyDns: (String) -> Unit, onCopy: 
                                 Switch(
                                     checked = dnsState.includeIpv6,
                                     onCheckedChange = { DnsBenchmarkRepository.setIncludeIpv6(it) },
-                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = IosActiveGreen, uncheckedThumbColor = Color.White, uncheckedTrackColor = IosSecondaryLabel.copy(alpha = 0.4f))
+                                    colors = SwitchDefaults.colors(checkedThumbColor = Color.White,
+                                         checkedTrackColor = IosActiveGreen,
+                                         uncheckedThumbColor = Color.White,
+                                        uncheckedTrackColor = IosSecondaryLabel.copy(alpha = 0.4f))
                                 )
                             }
                         }

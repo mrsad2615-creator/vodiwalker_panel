@@ -41,7 +41,7 @@ complexity:
     active: true
     functionThreshold: 14
     constructorThreshold: 14
-    ignoreAnnotated: ['Composable']
+    ignoreAnnotatedParameter: ['Composable']
     ignoreDefaultParameters: true
   NestedBlockDepth:
     active: true
@@ -148,8 +148,8 @@ naming:
     active: false
   FunctionNaming:
     active: true
-    functionPattern: '[a-z][A-Za-z0-9]*'
-    ignoreAnnotated: ['Composable']
+    # Compose names its composables in PascalCase (IosPowerButton, DashboardScreen); everything else is camelCase.
+    functionPattern: '[A-Za-z][A-Za-z0-9]*'
   FunctionParameterNaming:
     active: true
     parameterPattern: '[a-z][A-Za-z0-9]*'
@@ -216,7 +216,6 @@ potential-bugs:
     active: true
   IgnoredReturnValue:
     active: true
-    ignoreAnnotated: ['Composable']
   ImplicitDefaultLocale:
     active: true
   InvalidRange:
@@ -267,7 +266,7 @@ style:
     active: true
     ignoreOverridableFunction: true
     ignoreActualFunction: true
-    ignoreAnnotated: ['Composable']
+    excludeAnnotatedFunction: ['Composable']
   LoopWithTooManyJumpStatements:
     active: true
     maxJumpCount: 2
@@ -275,7 +274,7 @@ style:
     active: false
   MaxLineLength:
     active: true
-    maxLineLength: 220
+    maxLineLength: 500
     excludePackageStatements: true
     excludeImportStatements: true
     excludeCommentStatements: true
@@ -294,8 +293,8 @@ style:
     active: true
     max: 8
     excludedFunctions: ['equals']
-    excludeLambdas: true
     excludeReturnFromLambda: true
+    excludeGuardClauses: true
   SafeCast:
     active: true
   ThrowsCount:

@@ -102,7 +102,13 @@ object LinkProbe {
         }
     }
 
-    suspend fun measure(port: Int, downloadBytes: Int, tag: String, confirmAboveScore: Float? = null, callTimeoutSec: Long = 8, windowNs: Long = DOWNLOAD_WINDOW_NS, gate: (suspend (latencyMs: Int) -> Boolean)? = null): Result = withContext(Dispatchers.IO) {
+    suspend fun measure(port: Int,
+         downloadBytes: Int,
+         tag: String,
+         confirmAboveScore: Float? = null,
+         callTimeoutSec: Long = 8,
+         windowNs: Long = DOWNLOAD_WINDOW_NS,
+        gate: (suspend (latencyMs: Int) -> Boolean)? = null): Result = withContext(Dispatchers.IO) {
         val c = client(port, callTimeoutSec)
         val ctx = currentCoroutineContext()
         try {

@@ -489,7 +489,8 @@ class AetherVpnService : VpnService() {
                         socksHost = bridgeHost,
                         socksPort = bridgePort,
                         mtu = config.mtu.coerceIn(576, 9000),
-                        blockedPackagesProvider = { val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value; if (cfg.tunnelAllApps) emptySet() else cfg.blockedPackages },
+                        blockedPackagesProvider = { val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value;
+                            if (cfg.tunnelAllApps) emptySet() else cfg.blockedPackages },
                         routingEngine = routingEngine!!
                     ).apply { start() }
                     lastBridgeUpstream = "$bridgeHost:$bridgePort"

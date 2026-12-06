@@ -159,12 +159,17 @@ export function CommandCenter() {
         if (normalizedExisting.length) await db.companionMedia.bulkPut(normalizedExisting);
         await db.companionMedia.bulkAdd(featuredRecords);
       });
-      const previews = await Promise.all(featuredRecords.map(async (record) => [record.id, URL.createObjectURL(await decryptCompanionImage(record))] as const));
+      // Commit the encrypted originals first, then render the gallery immediately.
+      // Preview decoding is best-effort: a preview failure must not make a successful
+      // IndexedDB write look like the upload itself failed or hide the saved photo.
       setUserGallery([...normalizedExisting, ...featuredRecords]);
       setSelectedGalleryId(featuredId ?? null);
       setCinematicPlay(false);
       setGalleryReady(true);
-      setGalleryUrls((current) => ({ ...current, ...Object.fromEntries(previews) }));
+      const previews = await Promise.allSettled(featuredRecords.map(async (record) => [record.id, URL.createObjectURL(await decryptCompanionImage(record))] as const));
+      const readyPreviews = previews.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+      setGalleryUrls((current) => ({ ...current, ...Object.fromEntries(readyPreviews) }));
+      if (readyPreviews.length !== featuredRecords.length) setGalleryError('عکس ذخیره شد، اما پیش‌نمایش آن آماده نشد. دوباره بخش خصوصی را باز کن.');
     } catch (error) {
       setGalleryError(error instanceof Error && error.message === 'unsupported-image' ? 'فقط فایل‌های JPEG، PNG یا WebP پذیرفته می‌شوند.' : 'افزودن عکس ناموفق بود؛ فرمت پشتیبانی‌شده و سقف ۱۲ مگابایت برای هر عکس را بررسی کن.');
     }

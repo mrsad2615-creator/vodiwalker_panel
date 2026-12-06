@@ -361,6 +361,22 @@ describe('assistant workspace', () => {
     else delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
   });
 
+  it('keeps an encrypted upload visible as saved if thumbnail decryption fails', async () => {
+    await boot();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));
+    await screen.findByTestId('assistant-page');
+    fireEvent.pointerDown(document.querySelector('.assistant-hero__secret-trigger')!);
+    const studio = await screen.findByRole('region', { name: 'گالری شخصیت کای' }, { timeout: 4000 });
+    const record = { id: 'saved-photo-preview-failure', createdAt: new Date().toISOString(), mimeType: 'image/png' as const, byteLength: 4, iv: new ArrayBuffer(12), ciphertext: new ArrayBuffer(20), isHidden: false, isFeatured: true };
+    galleryTestMocks.encrypt.mockResolvedValue(record);
+    galleryTestMocks.decrypt.mockRejectedValue(new Error('decrypt-failed'));
+    const input = studio.querySelector('input[type="file"]') as HTMLInputElement;
+    fireEvent.change(input, { target: { files: [new File([new Uint8Array([1, 2, 3, 4])], 'my-photo.png', { type: 'image/png' })] } });
+    await waitFor(async () => expect(await db.companionMedia.get(record.id)).toMatchObject({ isFeatured: true }));
+    expect(within(studio).getByText('عکس ذخیره شد، اما پیش‌نمایش آن آماده نشد. دوباره بخش خصوصی را باز کن.')).toBeInTheDocument();
+    expect(input.value).toBe('');
+  });
+
   it('keeps KAI hidden until X is held for two seconds, then reveals one short cinematic pass', async () => {
     await boot();
     fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));

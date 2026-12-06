@@ -54,7 +54,7 @@ object DirectRouteVerifier {
                 }
                 val direct = fetchIpWhoIs(network) ?: fetchIpApi(network)
                 if (direct == null) {
-                    LogRepository.w("[DirectVerify] FAILED domain=$normalizedDomain network=$networkType reason=api_unavailable", "DirectVerify")
+                    LogRepository.w("[DirectVerify] FAILED domain=$normalizedDomain network=${networkType} reason=api_unavailable", "DirectVerify")
                     return@launch
                 }
 
@@ -73,11 +73,11 @@ object DirectRouteVerifier {
                 val location = listOf(direct.city, direct.country).filter { it.isNotEmpty() }.joinToString(", ").ifEmpty { "Unknown" }
                 val isp = direct.isp.ifEmpty { "Unknown" }
                 LogRepository.i(
-                    "[DirectVerify] $result domain=$normalizedDomain network=$networkType directIp=${direct.ip} location=$location countryCode=${direct.countryCode.ifEmpty { "--" }} isp=$isp tunnelIp=$tunnelIp tunnelCountry=${tunnel.country.ifEmpty { "Unknown" }}",
+                    "[DirectVerify] $result domain=$normalizedDomain network=${networkType} directIp=${direct.ip} location=$location countryCode=${direct.countryCode.ifEmpty { "--" }} isp=$isp tunnelIp=$tunnelIp tunnelCountry=${tunnel.country.ifEmpty { "Unknown" }}",
                     "DirectVerify"
                 )
             } catch (exception: Exception) {
-                LogRepository.w("[DirectVerify] FAILED domain=$normalizedDomain network=$networkType reason=${exception.localizedMessage}", "DirectVerify")
+                LogRepository.w("[DirectVerify] FAILED domain=$normalizedDomain network=${networkType} reason=${exception.localizedMessage}", "DirectVerify")
             } finally {
                 lastVerifiedAt[key] = nowMillis()
                 inFlight.remove(key)

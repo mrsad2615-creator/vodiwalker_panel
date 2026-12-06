@@ -41,29 +41,29 @@ object SpeedTestRepository {
 
     private fun loadConfig(s: io.github.immaghzbad.aetherst.platform.Settings): SpeedTestConfig {
         return SpeedTestConfig(
-            selectedServer = runCatching { SpeedTestServer.valueOf(s.getString("$PREFIXserver", SpeedTestServer.CLOUDFLARE.name)) }.getOrDefault(SpeedTestServer.CLOUDFLARE),
-            showBits = s.getBoolean("$PREFIXshow_bits", false),
-            downloadSizeMb = s.getInt("$PREFIXdownload_size", 10),
-            uploadSizeMb = s.getInt("$PREFIXupload_size", 10),
-            pingSamples = s.getInt("$PREFIXping_samples", 20),
-            customServerUrl = s.getString("$PREFIXcustom_url", ""),
-            downloadStreams = s.getInt("$PREFIXdownload_streams", 3).coerceIn(1, 6),
-            pingWarmup = s.getInt("$PREFIXping_warmup", 1).coerceIn(0, 5),
-            autoUnit = s.getBoolean("$PREFIXauto_unit", true)
+            selectedServer = runCatching { SpeedTestServer.valueOf(s.getString("${PREFIX}server", SpeedTestServer.CLOUDFLARE.name)) }.getOrDefault(SpeedTestServer.CLOUDFLARE),
+            showBits = s.getBoolean("${PREFIX}show_bits", false),
+            downloadSizeMb = s.getInt("${PREFIX}download_size", 10),
+            uploadSizeMb = s.getInt("${PREFIX}upload_size", 10),
+            pingSamples = s.getInt("${PREFIX}ping_samples", 20),
+            customServerUrl = s.getString("${PREFIX}custom_url", ""),
+            downloadStreams = s.getInt("${PREFIX}download_streams", 3).coerceIn(1, 6),
+            pingWarmup = s.getInt("${PREFIX}ping_warmup", 1).coerceIn(0, 5),
+            autoUnit = s.getBoolean("${PREFIX}auto_unit", true)
         )
     }
 
     private fun saveConfig(config: SpeedTestConfig) {
         val s = settings ?: return
-        s.putString("$PREFIXserver", config.selectedServer.name)
-        s.putBoolean("$PREFIXshow_bits", config.showBits)
-        s.putInt("$PREFIXdownload_size", config.downloadSizeMb)
-        s.putInt("$PREFIXupload_size", config.uploadSizeMb)
-        s.putInt("$PREFIXping_samples", config.pingSamples)
-        s.putString("$PREFIXcustom_url", config.customServerUrl)
-        s.putInt("$PREFIXdownload_streams", config.downloadStreams)
-        s.putInt("$PREFIXping_warmup", config.pingWarmup)
-        s.putBoolean("$PREFIXauto_unit", config.autoUnit)
+        s.putString("${PREFIX}server", config.selectedServer.name)
+        s.putBoolean("${PREFIX}show_bits", config.showBits)
+        s.putInt("${PREFIX}download_size", config.downloadSizeMb)
+        s.putInt("${PREFIX}upload_size", config.uploadSizeMb)
+        s.putInt("${PREFIX}ping_samples", config.pingSamples)
+        s.putString("${PREFIX}custom_url", config.customServerUrl)
+        s.putInt("${PREFIX}download_streams", config.downloadStreams)
+        s.putInt("${PREFIX}ping_warmup", config.pingWarmup)
+        s.putBoolean("${PREFIX}auto_unit", config.autoUnit)
     }
 
     fun startTest(proxyHost: String = "127.0.0.1", proxyPort: Int = 1819, throughProxy: Boolean = false) {

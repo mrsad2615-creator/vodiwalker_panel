@@ -1697,7 +1697,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         scout?.requestRecheck()
                     }
                 } else {
-                    if (misses > 0) LogRepository.i("[Heartbeat] link back (rtt $rttms)")
+                    if (misses > 0) LogRepository.i("[Heartbeat] link back (rtt ${rtt}ms)")
                     misses = 0
                     // The built-in bridge engine lets new flows through only once the proxy has answered real traffic.
                     SocksGate.setReady(SocksReadiness.PROBED_OK)
@@ -1871,7 +1871,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
             }
             if (rtt < 0) throw IllegalStateException("data plane silent through 127.0.0.1:$proxyPort after the handshake ($tries HTTP probes unanswered)")
-            LogRepository.i("[Controller] Data plane confirmed through 127.0.0.1:$proxyPort (HTTP round-trip $rttms)")
+            LogRepository.i("[Controller] Data plane confirmed through 127.0.0.1:$proxyPort (HTTP round-trip ${rtt}ms)")
         }
         notifyStatusChanged(appContext, ConnectionStatus.SOCKS_READY)
         if (!verifyPortListening("127.0.0.1", proxyPort)) throw IllegalStateException("Proxy port $proxyPort is not listening")
@@ -2221,7 +2221,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         }
                     }
                     if (rtt >= 0) {
-                        LogRepository.i("[Scout] adopting the measured core on ${candidate.label} ${candidate.endpoint} (port ${l.port}, answered in $rttms)")
+                        LogRepository.i("[Scout] adopting the measured core on ${candidate.label} ${candidate.endpoint} (port ${l.port}, answered in ${rtt}ms)")
                         l
                     } else {
                         runCatching { l.runner.release() }
@@ -2617,7 +2617,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         mux?.setUpstream(live.port)
         httpMux?.setUpstream(live.httpPort)
         attachRunner(runner)
-        LogRepository.i("[Controller] Adopting the measured core: ${live.candidate.endpoint} answered in $rttms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
+        LogRepository.i("[Controller] Adopting the measured core: ${live.candidate.endpoint} answered in ${rtt}ms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
         notifyStatusChanged(appContext, ConnectionStatus.DATAPLANE_VALIDATED)
         notifyStatusChanged(appContext, ConnectionStatus.SOCKS_READY)
         return true
@@ -2679,8 +2679,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 )
                 Bridge.fastestResult.value = result
                 if (source == "psiphon") evaluateChainEgress(attemptId, result)
-                LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exit=${result.ip} ${result.countryCode} latency=$latencyms kbps=$kbps" +
-                    (if (directLatency >= 0) " | direct core: latency=$directLatencyms kbps=$directKbps" else ""))
+                LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exit=${result.ip} ${result.countryCode} latency=${latency}ms kbps=$kbps" +
+                    (if (directLatency >= 0) " | direct core: latency=${directLatency}ms kbps=$directKbps" else ""))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -2706,7 +2706,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             thread.name = "native-$label"
             thread.start()
             withTimeoutOrNull(timeoutMs.milliseconds) { done.await() }
-                ?: run { LogRepository.w("[Controller] $label did not finish within $timeoutMsms; continuing"); null }
+                ?: run { LogRepository.w("[Controller] $label did not finish within ${timeoutMs}ms; continuing"); null }
         }
     }
 

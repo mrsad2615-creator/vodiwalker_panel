@@ -610,7 +610,7 @@ private fun SettingsPanel(config: SpeedTestConfig, onUpdate: (SpeedTestConfig) -
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "$sizeMB",
+                                    "${size}MB",
                                     color = if (selected) Color.White else IosSecondaryLabel,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 12.sp
@@ -641,7 +641,7 @@ private fun SettingsPanel(config: SpeedTestConfig, onUpdate: (SpeedTestConfig) -
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    "$sizeMB",
+                                    "${size}MB",
                                     color = if (selected) Color.White else IosSecondaryLabel,
                                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                                     fontSize = 12.sp

@@ -562,7 +562,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             cooldownUntil = System.currentTimeMillis() + AGENT_COOLDOWN_MS
             val whyLog = if (whyDetail.isNotEmpty()) "$why ($whyDetail)" else reason
             LogRepository.i(
-                "[Agent] re-search: $whyLog (live rtt=${if (liveRtt >= 0) "$liveRttms" else "—"}, user ${if (busy) "downloading" else "idle"}, " +
+                "[Agent] re-search: $whyLog (live rtt=${if (liveRtt >= 0) "${liveRtt}ms" else "—"}, user ${if (busy) "downloading" else "idle"}, " +
                     "last check ${ticks * AGENT_TICK_MS / 1000}s ago, level $level)",
             )
 
@@ -642,7 +642,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (pick == null) {
                 LogRepository.i(
                     "[Agent] re-search: nothing stronger than the link in use (${activeNow.label} ${activeNow.endpoint}, " +
-                        "score=${(activeNow.score * 100).toInt()}%, ${probes.size} edges measured) -> keeping it; next look in $intervalSecs",
+                        "score=${(activeNow.score * 100).toInt()}%, ${probes.size} edges measured) -> keeping it; next look in ${intervalSec}s",
                 )
                 // A silent direct link that no direct edge replaced: the chain (the user's own setting, released earlier
                 // because direct was faster) goes back in front of the core — the agent's one move across layers, and

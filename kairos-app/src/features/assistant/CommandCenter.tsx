@@ -67,21 +67,16 @@ export function CommandCenter() {
   } as const;
   useEffect(() => {
     if (!cinematicPlay) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setCinematicPlay(false); setModelRevealed(false); return; }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setCinematicPlay(false); return; }
     const timer = window.setInterval(() => {
       setCompanionPose((current) => {
         const index = CINEMATIC_VIEWS.indexOf(current as (typeof CINEMATIC_VIEWS)[number]);
         return CINEMATIC_VIEWS[(index + 1) % CINEMATIC_VIEWS.length];
       });
     }, 2800);
-    const shutdownTimer = window.setTimeout(() => { setCinematicPlay(false); setModelRevealed(false); }, CINEMATIC_VIEWS.length * 2800);
-    return () => { window.clearInterval(timer); window.clearTimeout(shutdownTimer); };
+    const finishPassTimer = window.setTimeout(() => setCinematicPlay(false), CINEMATIC_VIEWS.length * 2800);
+    return () => { window.clearInterval(timer); window.clearTimeout(finishPassTimer); };
   }, [cinematicPlay]);
-  useEffect(() => {
-    if (!modelRevealed || !hasCustomGallery) return;
-    const timer = window.setTimeout(() => setModelRevealed(false), 60_000);
-    return () => window.clearTimeout(timer);
-  }, [modelRevealed, hasCustomGallery]);
   const commandInputRef = useRef<HTMLInputElement>(null);
   const [readError, setReadError] = useState('');
   const lastReadTopic = useRef<ReadTopic | null>(null);
@@ -203,7 +198,8 @@ export function CommandCenter() {
     setActivationHolding(false);
   };
   useEffect(() => () => { if (activationHoldTimer.current) window.clearTimeout(activationHoldTimer.current); }, []);
-  const stopCinematic = () => { setCinematicPlay(false); setModelRevealed(false); };
+  const stopCinematic = () => setCinematicPlay(false);
+  const closePrivateStudio = () => { setCinematicPlay(false); setModelRevealed(false); };
   const [batchReview, setBatchReview] = useState<UndoEntry | null>(null);
   const batchReviewRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (batchReview) batchReviewRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' }); }, [batchReview]);
@@ -458,6 +454,7 @@ export function CommandCenter() {
             <button type="button" className="companion-studio__expand" aria-expanded={companionExpanded} onClick={() => setCompanionExpanded((expanded) => !expanded)}>
               {companionExpanded ? 'نمای عادی' : 'نمای بزرگ'}
             </button>
+            <button type="button" className="companion-studio__expand" onClick={closePrivateStudio}>بستن نمایش خصوصی</button>
           </div>
           <p className="companion-studio__message">{hasCustomGallery ? 'گالری شخصی فعال است؛ تصاویر پیش‌فرض کنار گذاشته شده‌اند و تصویر انتخابی تو به‌عنوان عکس پیش‌فرض نمایش داده می‌شود.' : 'نه قاب از تصویر مرجع، با برش‌های دقیق چهره و اکسسوری‌ها؛ نماها را عوض کن یا حرکت سینمایی را پخش کن.'}</p>
           {galleryReady && !hasCustomGallery && <>

@@ -1,6 +1,6 @@
 import { completeFirstRun } from '@/test/helpers/firstRun';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { db } from '@/lib/db';
 import { addDays, getTodayKey } from '@/lib/date';
@@ -375,6 +375,13 @@ describe('assistant workspace', () => {
     await waitFor(async () => expect(await db.companionMedia.get(record.id)).toMatchObject({ isFeatured: true }));
     expect(within(studio).getByText('عکس ذخیره شد، اما پیش‌نمایش آن آماده نشد. دوباره بخش خصوصی را باز کن.')).toBeInTheDocument();
     expect(input.value).toBe('');
+    vi.useFakeTimers();
+    try {
+      await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
+      expect(screen.getByRole('region', { name: 'گالری شخصیت کای' })).toBeInTheDocument();
+      fireEvent.click(within(studio).getByRole('button', { name: 'بستن نمایش خصوصی' }));
+      expect(screen.queryByRole('region', { name: 'گالری شخصیت کای' })).not.toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it('keeps KAI hidden until X is held for two seconds, then reveals one short cinematic pass', async () => {

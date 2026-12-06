@@ -1244,7 +1244,7 @@ fun IosStatusHeroCard(
         // TUNNEL mode: the core alone is not a VPN — "connected" needs the interface up (Bridge.tunActive).
         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> when {
             config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
-            else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}";
+            else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"
                  dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}";
                 else -> "" }
         }
@@ -2543,13 +2543,13 @@ private fun PsiphonOptionsSheet(
                      title = strings.OUTER_PROTOCOL,
                      value = currentOuter,
                      options = outerOptions,
-                    onOptionSelected = { idx -> val outer = outerValues[idx];
-                         val proto = when (outer) { "wg" -> AetherProtocol.WG;
+                    onOptionSelected = { idx -> val outer = outerValues[idx]
+                         val proto = when (outer) { "wg" -> AetherProtocol.WG
                          "gool" -> AetherProtocol.GOOL;
-                         else -> AetherProtocol.MASQUE };
+                         else -> AetherProtocol.MASQUE }
                         onUpdateConfig(config.copy(psiphonChainOuter = outer, protocol = proto)) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_OUTER_DESC_WG ;
+                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_OUTER_DESC_WG 
                          "gool" -> strings.PSIPHON_SHEET_OUTER_DESC_GOOL ;
                         else -> strings.PSIPHON_SHEET_OUTER_DESC_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
@@ -2565,7 +2565,7 @@ private fun PsiphonOptionsSheet(
                          options = orderOptions,
                         onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonMasqueOrder = orderValues[idx])) })
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                        Text(when (config.psiphonMasqueOrder) { "masque_first" -> strings.PSIPHON_SHEET_ORDER_DESC_MASQUE_FIRST ;
+                        Text(when (config.psiphonMasqueOrder) { "masque_first" -> strings.PSIPHON_SHEET_ORDER_DESC_MASQUE_FIRST 
                              "auto" -> strings.PSIPHON_SHEET_ORDER_DESC_AUTO ;
                             else -> strings.PSIPHON_SHEET_ORDER_DESC_PSIPHON_FIRST }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                     }
@@ -2623,7 +2623,7 @@ private fun PsiphonOptionsSheet(
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     Text(strings.HOW_IT_WORKS, fontWeight = FontWeight.Bold, color = Color.White, fontSize = (14 * scaleFactor).sp)
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_HOW_WG ;
+                    Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_HOW_WG 
                          "gool" -> strings.PSIPHON_SHEET_HOW_GOOL ;
                         else -> strings.PSIPHON_SHEET_HOW_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (17 * scaleFactor).sp)
                 }
@@ -2672,7 +2672,7 @@ private fun TorOptionsSheet(
                      options = torModes.map { torLabels[it]!! },
                     onOptionSelected = { idx -> onUpdateConfig(config.copy(torMode = torModes[idx])) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                    Text(when (config.torMode) { TorMode.TOR_REVERSE -> strings.TOR_MODE_DESC_REVERSE ;
+                    Text(when (config.torMode) { TorMode.TOR_REVERSE -> strings.TOR_MODE_DESC_REVERSE 
                          TorMode.TOR_ONLY -> strings.TOR_MODE_DESC_ONLY ;
                         else -> strings.TOR_MODE_DESC_CHAIN }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }

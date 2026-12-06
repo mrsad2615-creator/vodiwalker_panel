@@ -42,7 +42,7 @@ import kotlin.random.Random
  * core that finishes frees its slot for the next edge at once, so the search never waits for the
  * slowest edge of a wave, and a lossy edge keeps its handshake window ([PROBE_TIMEOUT_MS]) instead
  * of being declared dead while the handshake is still being retransmitted. The strongest core is
- * kept alive and handed to the controller, which adopts it as the session (no second handshake);
+ * kept alive and handed to the controller, which adopts it as the session (no second handshake)
  * the rest are stopped. When nothing answers the controller does a normal (scanning) connect.
  * The whole search is bounded by [PRE_BUDGET_MS] and ends early once a link is clearly strong.
  *

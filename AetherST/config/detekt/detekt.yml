@@ -76,7 +76,7 @@ empty-blocks:
   active: true
   EmptyCatchBlock:
     active: true
-    allowedExceptionNameRegex: '_.*(ex|e|ignored|expected).*'
+    allowedExceptionNameRegex: '_|(ignore|expected).*'
   EmptyClassBlock:
     active: true
   EmptyDefaultConstructor:
@@ -186,8 +186,10 @@ naming:
     active: false
   VariableNaming:
     active: true
-    variablePattern: '[a-z][A-Za-z0-9]*'
-    privateVariablePattern: '(_)?[a-z][A-Za-z0-9]*'
+    # camelCase, optionally `_`-prefixed in private scope, or SCREAMING_SNAKE constants (`private val WG_PORTS`):
+    # the idiom the core uses for fixed tables and tuning constants.
+    variablePattern: '[a-z][A-Za-z0-9]*|[A-Z][_A-Z0-9]*'
+    privateVariablePattern: '(_)?[a-z][A-Za-z0-9]*|[A-Z][_A-Z0-9]*'
 
 performance:
   active: true
@@ -355,3 +357,172 @@ style:
     active: true
   WildcardImport:
     active: false
+
+# ---------------------------------------------------------------------------------------------
+# formatting (detekt-formatting / ktlint): the project's layout is hand-written and consistent — Compose call
+# sites put one argument per line with 4-space continuation, long literals stay on one line. The *wrapping*
+# rules below would reflow ~10k lines mechanically for no gain in correctness, so they are off; every spacing
+# and hygiene rule stays on. MaximumLineLength here is the formatting-provider twin of style.MaxLineLength.
+# ---------------------------------------------------------------------------------------------
+formatting:
+  active: true
+  android: false
+  autoCorrect: false
+  excludePackageStatements: false
+  AnnotationOnSeparateLine:
+    active: true
+  AnnotationSpacing:
+    active: true
+  ArgumentListWrapping:
+    active: false
+  BlockCommentInitialStarAlignment:
+    active: false
+  ChainWrapping:
+    active: false
+  ClassName:
+    active: true
+    classPattern: '[A-Z][A-Za-z0-9]*'
+  CommentSpacing:
+    active: true
+  CommentWrapping:
+    active: false
+  DiscouragedCommentLocation:
+    active: true
+  EnumEntryNameCase:
+    active: true
+  EnumWrapping:
+    active: false
+  Filename:
+    active: true
+  FinalNewline:
+    active: true
+  FunKeywordSpacing:
+    active: true
+  FunctionName:
+    active: false
+  FunctionReturnTypeSpacing:
+    active: true
+  FunctionSignature:
+    active: false
+  FunctionStartOfBodySpacing:
+    active: true
+  FunctionTypeReferenceSpacing:
+    active: true
+  IfElseBracing:
+    active: true
+  IfElseWrapping:
+    active: false
+  ImportOrdering:
+    active: false
+  Indentation:
+    active: false
+  KdocWrapping:
+    active: false
+  MaximumLineLength:
+    active: true
+    maxLineLength: 500
+  ModifierListSpacing:
+    active: true
+  ModifierOrdering:
+    active: true
+  MultiLineIfElse:
+    active: false
+  MultilineExpressionWrapping:
+    active: false
+  NoBlankLineBeforeRbrace:
+    active: true
+  NoBlankLineInList:
+    active: true
+  NoBlankLinesInChainedMethodCalls:
+    active: true
+  NoConsecutiveBlankLines:
+    active: true
+  NoConsecutiveComments:
+    active: true
+  NoEmptyClassBody:
+    active: true
+  NoEmptyFirstLineInClassBody:
+    active: true
+  NoEmptyFirstLineInMethodBlock:
+    active: true
+  NoLineBreakAfterElse:
+    active: true
+  NoLineBreakBeforeAssignment:
+    active: false
+  NoMultipleSpaces:
+    active: true
+  NoSemicolons:
+    active: true
+  NoSingleLineBlockComment:
+    active: false
+  NoTrailingSpaces:
+    active: true
+  NoUnitReturn:
+    active: true
+  NoUnusedImports:
+    active: true
+  NoWildcardImports:
+    active: true
+  NullableTypeSpacing:
+    active: true
+  PackageName:
+    active: false
+  ParameterListSpacing:
+    active: false
+  ParameterListWrapping:
+    active: false
+  ParameterWrapping:
+    active: false
+  PropertyName:
+    active: false
+  PropertyWrapping:
+    active: false
+  SpacingAroundAngleBrackets:
+    active: true
+  SpacingAroundColon:
+    active: true
+  SpacingAroundComma:
+    active: true
+  SpacingAroundCurly:
+    active: true
+  SpacingAroundDot:
+    active: true
+  SpacingAroundDoubleColon:
+    active: true
+  SpacingAroundKeyword:
+    active: true
+  SpacingAroundOperators:
+    active: true
+  SpacingAroundParens:
+    active: true
+  SpacingAroundRangeOperator:
+    active: true
+  SpacingAroundUnaryOperator:
+    active: true
+  SpacingBetweenDeclarationsWithAnnotations:
+    active: false
+  SpacingBetweenDeclarationsWithComments:
+    active: false
+  SpacingBetweenFunctionNameAndOpeningParenthesis:
+    active: true
+  StringTemplate:
+    active: true
+  StringTemplateIndent:
+    active: false
+  TrailingCommaOnCallSite:
+    active: false
+  TrailingCommaOnDeclarationSite:
+    active: false
+  TryCatchFinallySpacing:
+    active: true
+  TypeArgumentListSpacing:
+    active: true
+  TypeParameterListSpacing:
+    active: true
+  ContextReceiverMapping:
+    active: true
+  UnnecessaryParenthesesBeforeTrailingLambda:
+    active: true
+  Wrapping:
+    active: false
+

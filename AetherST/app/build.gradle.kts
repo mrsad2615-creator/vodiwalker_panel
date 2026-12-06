@@ -114,7 +114,7 @@ composeCompiler {
 }
 
 dependencies {
-  detektPlugins("io.gitlab.arturbosch.detekt:detekt-formatting:1.23.8")
+  detektPlugins(libs.detekt.formatting)
   implementation(fileTree(mapOf("dir" to "libs", "include" to listOf("*.aar", "*.jar"))))
   implementation(project(":composeApp"))
   implementation(platform(libs.androidx.compose.bom))

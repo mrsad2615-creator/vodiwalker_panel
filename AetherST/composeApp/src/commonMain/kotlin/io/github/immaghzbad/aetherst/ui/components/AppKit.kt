@@ -119,10 +119,10 @@ fun IosConfirmationDialog(title: String, message: String, confirmText: String, c
 fun IosPresetItem(icon: ImageVector, iconBg: Color, title: String, subtitle: String, isActive: Boolean, onClick: () -> Unit, scaleFactor: Float = 1f) {
     Row(modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 14.dp),
          horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor);
-         Spacer(modifier = Modifier.width(12.dp));
-         Column { Text(title, fontWeight = FontWeight.Medium, color = Color.White, fontSize = 15.sp);
-         Text(subtitle, color = IosSecondaryLabel, fontSize = 11.sp) } };
+        verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor)
+         Spacer(modifier = Modifier.width(12.dp))
+         Column { Text(title, fontWeight = FontWeight.Medium, color = Color.White, fontSize = 15.sp)
+         Text(subtitle, color = IosSecondaryLabel, fontSize = 11.sp) } }
         if (isActive) Text("Active",
              fontWeight = FontWeight.Bold,
              color = IosActiveGreen,
@@ -144,12 +144,12 @@ fun IosIconBadge(icon: ImageVector,
 fun IosSwitchRow(icon: ImageVector, iconBg: Color, title: String, subtitle: String? = null, checked: Boolean, enabled: Boolean = true, onCheckedChange: (Boolean) -> Unit, testTag: String, scaleFactor: Float = 1f) {
     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
          horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor);
-         Spacer(modifier = Modifier.width(12.dp));
-         Column { Text(title, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = if (enabled) 1f else 0.5f), fontSize = 15.sp);
-         if (!subtitle.isNullOrEmpty()) Text(subtitle, color = IosSecondaryLabel.copy(alpha = if (enabled) 1f else 0.5f), fontSize = 11.sp) } };
-         Spacer(modifier = Modifier.width(8.dp));
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, modifier = Modifier.testTag(testTag).graphicsLayer { scaleX = scaleFactor * 0.9f;
+        verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor)
+         Spacer(modifier = Modifier.width(12.dp))
+         Column { Text(title, fontWeight = FontWeight.Medium, color = Color.White.copy(alpha = if (enabled) 1f else 0.5f), fontSize = 15.sp)
+         if (!subtitle.isNullOrEmpty()) Text(subtitle, color = IosSecondaryLabel.copy(alpha = if (enabled) 1f else 0.5f), fontSize = 11.sp) } }
+         Spacer(modifier = Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled, modifier = Modifier.testTag(testTag).graphicsLayer { scaleX = scaleFactor * 0.9f
             scaleY = scaleFactor * 0.9f }, colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = IosActiveGreen, checkedBorderColor = Color.Transparent, uncheckedThumbColor = Color.White, uncheckedTrackColor = IosInactiveTrack, uncheckedBorderColor = Color.Transparent, disabledCheckedTrackColor = IosActiveGreen.copy(alpha = 0.5f), disabledCheckedThumbColor = Color.White.copy(alpha = 0.8f))) }
 }
 
@@ -164,13 +164,13 @@ fun IosPickerRow(icon: ImageVector,
      onClickOverride: (() -> Unit)? = null,
     enabled: Boolean = true) {
     var expanded by remember { mutableStateOf(false) }
-    Box { Row(modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { if (onClickOverride != null) onClickOverride() else expanded = true }.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor);
-         Spacer(modifier = Modifier.width(12.dp));
-         Text(title, fontWeight = FontWeight.Medium, color = if (enabled) Color.White else Color.White.copy(alpha = 0.35f), fontSize = 15.sp) };
-         Row(verticalAlignment = Alignment.CenterVertically) { Text(value, color = if (enabled) IosSecondaryLabel else IosSecondaryLabel.copy(alpha = 0.35f), maxLines = 1, fontSize = 13.sp);
-         Spacer(modifier = Modifier.width(4.dp));
-         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = if (enabled) IosSecondaryLabel else IosSecondaryLabel.copy(alpha = 0.35f), modifier = Modifier.size(18.dp)) } };
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(IosGroupBg)) { options.forEachIndexed { index, option -> DropdownMenuItem(text = { Text(option, color = Color.White, fontSize = 14.sp) }, onClick = { onOptionSelected(index);
+    Box { Row(modifier = Modifier.fillMaxWidth().clickable(enabled = enabled) { if (onClickOverride != null) onClickOverride() else expanded = true }.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor)
+         Spacer(modifier = Modifier.width(12.dp))
+         Text(title, fontWeight = FontWeight.Medium, color = if (enabled) Color.White else Color.White.copy(alpha = 0.35f), fontSize = 15.sp) }
+         Row(verticalAlignment = Alignment.CenterVertically) { Text(value, color = if (enabled) IosSecondaryLabel else IosSecondaryLabel.copy(alpha = 0.35f), maxLines = 1, fontSize = 13.sp)
+         Spacer(modifier = Modifier.width(4.dp))
+         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = if (enabled) IosSecondaryLabel else IosSecondaryLabel.copy(alpha = 0.35f), modifier = Modifier.size(18.dp)) } }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, modifier = Modifier.background(IosGroupBg)) { options.forEachIndexed { index, option -> DropdownMenuItem(text = { Text(option, color = Color.White, fontSize = 14.sp) }, onClick = { onOptionSelected(index)
             expanded = false }) } } }
 }
 
@@ -178,17 +178,17 @@ fun IosPickerRow(icon: ImageVector,
 fun IosActionRow(icon: ImageVector? = null, iconBg: Color = Color.Transparent, title: String, subtitle: String? = null, onClick: () -> Unit, scaleFactor: Float = 1f, titleColor: Color = Color.White) {
     Row(modifier = Modifier.fillMaxWidth().clickable { onClick() }.padding(horizontal = 16.dp, vertical = 14.dp),
          horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { if (icon != null) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor);
-         Spacer(modifier = Modifier.width(12.dp)) };
-         Column { Text(title, fontWeight = FontWeight.Medium, color = titleColor, fontSize = 15.sp);
-         if (subtitle != null) Text(subtitle, color = IosSecondaryLabel, fontSize = 11.sp) } };
+        verticalAlignment = Alignment.CenterVertically) { Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) { if (icon != null) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor)
+         Spacer(modifier = Modifier.width(12.dp)) }
+         Column { Text(title, fontWeight = FontWeight.Medium, color = titleColor, fontSize = 15.sp)
+         if (subtitle != null) Text(subtitle, color = IosSecondaryLabel, fontSize = 11.sp) } }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = IosSecondaryLabel, modifier = Modifier.size(18.dp)) }
 }
 
 @Composable
 fun IosInputField(label: String, value: String, onValueChange: (String) -> Unit, testTag: String, modifier: Modifier = Modifier, placeholder: String = "", keyboardType: KeyboardType = KeyboardType.Text) {
     val focusManager = LocalFocusManager.current; var isFocused by remember { mutableStateOf(false) }
-    Column(modifier = modifier) { Text(label, color = IosSecondaryLabel, fontSize = 10.sp, modifier = Modifier.padding(bottom = 2.dp));
+    Column(modifier = modifier) { Text(label, color = IosSecondaryLabel, fontSize = 10.sp, modifier = Modifier.padding(bottom = 2.dp))
         BasicTextField(value = value,
              onValueChange = onValueChange,
              modifier = Modifier.fillMaxWidth().height(46.dp).background(IosGroupBg,
@@ -200,7 +200,7 @@ fun IosInputField(label: String, value: String, onValueChange: (String) -> Unit,
              keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
              singleLine = true,
              cursorBrush = SolidColor(IosActiveBlue),
-            decorationBox = { innerTextField -> Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) { if (value.isEmpty()) Text(placeholder, color = IosSecondaryLabel, fontSize = 13.sp);
+            decorationBox = { innerTextField -> Box(modifier = Modifier.padding(horizontal = 12.dp), contentAlignment = Alignment.CenterStart) { if (value.isEmpty()) Text(placeholder, color = IosSecondaryLabel, fontSize = 13.sp)
             innerTextField() } }) }
 }
 
@@ -214,7 +214,7 @@ fun IosInputFieldRow(icon: ImageVector,
      keyboardType: KeyboardType = KeyboardType.Text,
      testTag: String,
     scaleFactor: Float = 1f) {
-    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor);
-         Spacer(modifier = Modifier.width(12.dp));
+    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) { IosIconBadge(icon = icon, backgroundColor = iconBg, scaleFactor = scaleFactor)
+         Spacer(modifier = Modifier.width(12.dp))
         IosInputField(label = label, value = value, onValueChange = onValueChange, modifier = Modifier.weight(1f), placeholder = placeholder, keyboardType = keyboardType, testTag = testTag) }
 }

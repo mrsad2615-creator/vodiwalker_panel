@@ -8,7 +8,7 @@ data class SessionSnapshot(val elapsedSeconds: Long, val traffic: SessionTraffic
 
 /**
  * When non-null the status card shows these values instead of the live session flows.
- * Production never provides it (the leaves read [io.github.immaghzbad.aetherst.shared.core.ConnectionController]);
+ * Production never provides it (the leaves read [io.github.immaghzbad.aetherst.shared.core.ConnectionController])
  * the screenshot harness does, so frames are deterministic without a running VPN service.
  */
 val LocalSessionSnapshot = staticCompositionLocalOf<SessionSnapshot?> { null }

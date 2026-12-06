@@ -15,8 +15,6 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -45,10 +43,8 @@ import io.github.immaghzbad.aetherst.shared.model.RoutingMode
 import io.github.immaghzbad.aetherst.shared.model.TunnelEngine
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
@@ -489,7 +485,7 @@ class AetherVpnService : VpnService() {
                         socksHost = bridgeHost,
                         socksPort = bridgePort,
                         mtu = config.mtu.coerceIn(576, 9000),
-                        blockedPackagesProvider = { val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value;
+                        blockedPackagesProvider = { val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
                             if (cfg.tunnelAllApps) emptySet() else cfg.blockedPackages },
                         routingEngine = routingEngine!!
                     ).apply { start() }
@@ -567,6 +563,127 @@ class AetherVpnService : VpnService() {
     @Volatile
     private var tunHasIpv6 = false
 
+    /** Kernel-level Iran bypass (API 33+): excludes every Iranian network from the TUN through the reflective
+     * `excludeRoute(IpPrefix)`; returns how many were excluded, 0 when this device has no such method. */
+    private fun excludeIranRoutesReflectively(builder: android.net.VpnService.Builder, networks: List<String>): Int {
+        var excluded = 0
+        runCatching {
+            val excludeRoute = builder.javaClass.getMethod("excludeRoute", IpPrefix::class.java)
+            for (cidr in networks) {
+                val parts = cidr.split('/')
+                if (parts.size != 2) continue
+                val prefix = parts[1].toIntOrNull() ?: continue
+                excludeRoute.invoke(builder, IpPrefix(InetAddress.getByName(parts[0]), prefix))
+                excluded++
+            }
+        }.onFailure {
+            excluded = 0
+            LogRepository.w("[Tun] Iran bypass: excludeRoute unavailable on this device (${it.javaClass.simpleName}); relying on the core's IP rules")
+        }
+        return excluded
+    }
+
+
+    /** Per-app routing for the TUN: whole-device, bypass-default with a tunneled list, or all-bypass. Iranian
+     * apps always stay on the real interface (curated list + custom list + auto-detected `ir.*`). */
+    private fun applyAppRouting(builder: android.net.VpnService.Builder, config: AetherConfig) {
+        val iranPackages = IranBypass.packages(config) { asset ->
+            runCatching { assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
+        }
+        // Automatic layer: every installed app whose package starts with `ir.` (the Iranian reverse-domain
+        // prefix) leaves the tunnel as well, so an Iranian app the curated list has never heard of is not
+        // routed through the VPN until someone adds it by hand.
+        val autoPackages: Set<String> = if (IranBypass.isAppsEnabled(config) && config.iranBypassAutoApps) runCatching {
+            val pm = packageManager
+            val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
+            } else {
+                @Suppress("DEPRECATION") pm.getInstalledApplications(0)
+            }
+            installed.map { it.packageName }.filter { IranBypass.isAutoIranPackage(it, packageName) }.toSet()
+        }.getOrDefault(emptySet()) else emptySet()
+        val iranPackagesAll = iranPackages + autoPackages
+        fun disallowIranApps() {
+            var disallowed = 0
+            for (pkg in iranPackagesAll) {
+                if (pkg == packageName) continue
+                try {
+                    builder.addDisallowedApplication(pkg)
+                    disallowed++
+                } catch (_: PackageManager.NameNotFoundException) {
+                } catch (e: Exception) {
+                    LogRepository.w("[Tun] Skipping Iran app $pkg: ${e.message}")
+                }
+            }
+            if (disallowed > 0) LogRepository.i("[Tun] Iran bypass: $disallowed Iranian apps use the real interface (curated list + custom ${iranPackages.size}, ir.* auto ${autoPackages.size}; ${iranPackagesAll.size - disallowed} of them not installed)")
+        }
+
+        /** Split "bypass-default" mode: the user picked apps to tunnel - Iranian apps are dropped from that list so they stay on the real interface. */
+        fun tunneledWithoutIran(pkgs: Set<String>): Set<String> {
+            val dropped = pkgs.filter { it != packageName && (it in iranPackagesAll || (config.iranBypassAutoApps && IranBypass.isAutoIranPackage(it, packageName))) }.toSet()
+            if (dropped.isNotEmpty()) LogRepository.i("[Tun] Iran bypass: ${dropped.size} Iranian app(s) removed from the tunneled list -> they use the real interface")
+            return pkgs - dropped
+        }
+
+        if (config.tunnelAllApps) {
+            try {
+                builder.addDisallowedApplication(packageName)
+            } catch (e: Exception) {
+                LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
+            }
+            runCatching { disallowIranApps() }.onFailure { LogRepository.w("[Tun] Iran bypass: app exclusion skipped: ${it.message}") }
+            LogRepository.i("[Tun] Whole-device: tunneling all apps except Iranian ones, split lists ignored")
+        } else {
+            if (config.tunneledPackages.isNotEmpty()) {
+                var added = 0
+                (if (IranBypass.isAppsEnabled(config)) tunneledWithoutIran(config.tunneledPackages) + config.blockedPackages else config.tunneledPackages + config.blockedPackages)
+                    .asSequence()
+                    .filterNot { it == packageName }
+                    .forEach { pkg ->
+                        try {
+                            builder.addAllowedApplication(pkg)
+                            added++
+                        } catch (_: PackageManager.NameNotFoundException) {
+                            LogRepository.w("[Tun] Ignoring uninstalled package: $pkg")
+                        } catch (e: Exception) {
+                            LogRepository.w("[Tun] Skipping package $pkg: ${e.message}")
+                        }
+                    }
+                LogRepository.i("[Tun] Bypass-default: $added apps tunneled, rest bypass (allowed mode)")
+            } else {
+                try {
+                    builder.addDisallowedApplication(packageName)
+                } catch (e: Exception) {
+                    LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
+                }
+                try {
+                    val pm = packageManager
+                    val allPkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+                    } else {
+                        @Suppress("DEPRECATION") pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                    }
+                    var disallowed = 0
+                    for (app in allPkgs) {
+                        val pkg = app.packageName
+                        if (pkg == packageName) continue
+                        if (config.blockedPackages.contains(pkg)) continue
+                        try {
+                            builder.addDisallowedApplication(pkg)
+                            disallowed++
+                        } catch (_: PackageManager.NameNotFoundException) {
+                        } catch (e: Exception) {
+                            LogRepository.w("[Tun] Skipping disallow $pkg: ${e.message}")
+                        }
+                    }
+                    LogRepository.i("[Tun] Bypass-default: 0 tunneled, $disallowed apps bypassed (all bypass)")
+                } catch (e: Exception) {
+                    LogRepository.w("[Tun] Failed to enumerate apps for all-bypass: ${e.message}")
+                }
+            }
+        }
+    }
+
     private fun establishVpnTun(attemptId: Long, engine: TunnelEngine): Boolean = runCatching {
         val cfgForMtu = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
         val effectiveMtu = cfgForMtu.mtu.coerceIn(576, 9000)
@@ -603,26 +720,6 @@ class AetherVpnService : VpnService() {
                     runCatching { builder.addRoute("::", 0) }
                 }
 
-                /** Returns the number of networks excluded; 0 when this device's VpnService.Builder has no `excludeRoute(IpPrefix)`. Never throws. */
-                @androidx.annotation.RequiresApi(Build.VERSION_CODES.TIRAMISU)
-                fun excludeIranRoutesReflectively(builder: android.net.VpnService.Builder, networks: List<String>): Int {
-                    var excluded = 0
-                    runCatching {
-                        val excludeRoute = builder.javaClass.getMethod("excludeRoute", IpPrefix::class.java)
-                        for (cidr in networks) {
-                            val parts = cidr.split('/')
-                            if (parts.size != 2) continue
-                            val prefix = parts[1].toIntOrNull() ?: continue
-                            excludeRoute.invoke(builder, IpPrefix(InetAddress.getByName(parts[0]), prefix))
-                            excluded++
-                        }
-                    }.onFailure {
-                        excluded = 0
-                        LogRepository.w("[Tun] Iran bypass: excludeRoute unavailable on this device (${it.javaClass.simpleName}); relying on the core's IP rules")
-                    }
-                    return excluded
-                }
-
                 // Iran bypass layer 2 is an optional accelerator: where the device's VpnService.Builder exposes
                 // excludeRoute(IpPrefix) the Iranian networks stay out of the TUN at the kernel level. That
                 // method only became public in Android 13 - 1.15.0 called it directly, on older phones it threw
@@ -638,101 +735,7 @@ class AetherVpnService : VpnService() {
                     if (excluded > 0) LogRepository.i("[Tun] Iran bypass: $excluded Iranian networks excluded from the TUN")
                     else LogRepository.i("[Tun] Iran bypass: kernel-level route exclusion unavailable; Iranian networks go direct through the core's IP rules")
                 }
-                val iranPackages = IranBypass.packages(config) { asset ->
-                    runCatching { assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull()
-                }
-                // Automatic layer: every installed app whose package starts with `ir.` (the Iranian reverse-domain
-                // prefix) leaves the tunnel as well, so an Iranian app the curated list has never heard of is not
-                // routed through the VPN until someone adds it by hand.
-                val autoPackages: Set<String> = if (IranBypass.isAppsEnabled(config) && config.iranBypassAutoApps) runCatching {
-                    val pm = packageManager
-                    val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
-                    } else {
-                        @Suppress("DEPRECATION") pm.getInstalledApplications(0)
-                    }
-                    installed.map { it.packageName }.filter { IranBypass.isAutoIranPackage(it, packageName) }.toSet()
-                }.getOrDefault(emptySet()) else emptySet()
-                val iranPackagesAll = iranPackages + autoPackages
-                fun disallowIranApps() {
-                    var disallowed = 0
-                    for (pkg in iranPackagesAll) {
-                        if (pkg == packageName) continue
-                        try {
-                            builder.addDisallowedApplication(pkg)
-                            disallowed++
-                        } catch (_: PackageManager.NameNotFoundException) {
-                        } catch (e: Exception) {
-                            LogRepository.w("[Tun] Skipping Iran app $pkg: ${e.message}")
-                        }
-                    }
-                    if (disallowed > 0) LogRepository.i("[Tun] Iran bypass: $disallowed Iranian apps use the real interface (curated list + custom ${iranPackages.size}, ir.* auto ${autoPackages.size}; ${iranPackagesAll.size - disallowed} of them not installed)")
-                }
-
-                /** Split "bypass-default" mode: the user picked apps to tunnel - Iranian apps are dropped from that list so they stay on the real interface. */
-                fun tunneledWithoutIran(pkgs: Set<String>): Set<String> {
-                    val dropped = pkgs.filter { it != packageName && (it in iranPackagesAll || (config.iranBypassAutoApps && IranBypass.isAutoIranPackage(it, packageName))) }.toSet()
-                    if (dropped.isNotEmpty()) LogRepository.i("[Tun] Iran bypass: ${dropped.size} Iranian app(s) removed from the tunneled list -> they use the real interface")
-                    return pkgs - dropped
-                }
-
-                if (config.tunnelAllApps) {
-                    try {
-                        builder.addDisallowedApplication(packageName)
-                    } catch (e: Exception) {
-                        LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
-                    }
-                    runCatching { disallowIranApps() }.onFailure { LogRepository.w("[Tun] Iran bypass: app exclusion skipped: ${it.message}") }
-                    LogRepository.i("[Tun] Whole-device: tunneling all apps except Iranian ones, split lists ignored")
-                } else {
-                    if (config.tunneledPackages.isNotEmpty()) {
-                        var added = 0
-                        (if (IranBypass.isAppsEnabled(config)) tunneledWithoutIran(config.tunneledPackages) + config.blockedPackages else config.tunneledPackages + config.blockedPackages)
-                            .asSequence()
-                            .filterNot { it == packageName }
-                            .forEach { pkg ->
-                                try {
-                                    builder.addAllowedApplication(pkg)
-                                    added++
-                                } catch (_: PackageManager.NameNotFoundException) {
-                                    LogRepository.w("[Tun] Ignoring uninstalled package: $pkg")
-                                } catch (e: Exception) {
-                                    LogRepository.w("[Tun] Skipping package $pkg: ${e.message}")
-                                }
-                            }
-                        LogRepository.i("[Tun] Bypass-default: $added apps tunneled, rest bypass (allowed mode)")
-                    } else {
-                        try {
-                            builder.addDisallowedApplication(packageName)
-                        } catch (e: Exception) {
-                            LogRepository.w("[Tun] Failed to disallow self: ${e.message}")
-                        }
-                        try {
-                            val pm = packageManager
-                            val allPkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
-                            } else {
-                                @Suppress("DEPRECATION") pm.getInstalledApplications(PackageManager.GET_META_DATA)
-                            }
-                            var disallowed = 0
-                            for (app in allPkgs) {
-                                val pkg = app.packageName
-                                if (pkg == packageName) continue
-                                if (config.blockedPackages.contains(pkg)) continue
-                                try {
-                                    builder.addDisallowedApplication(pkg)
-                                    disallowed++
-                                } catch (_: PackageManager.NameNotFoundException) {
-                                } catch (e: Exception) {
-                                    LogRepository.w("[Tun] Skipping disallow $pkg: ${e.message}")
-                                }
-                            }
-                            LogRepository.i("[Tun] Bypass-default: 0 tunneled, $disallowed apps bypassed (all bypass)")
-                        } catch (e: Exception) {
-                            LogRepository.w("[Tun] Failed to enumerate apps for all-bypass: ${e.message}")
-                        }
-                    }
-                }
+                applyAppRouting(builder, config)
 
                 val pfd = builder.establish()
                 if (pfd == null) {

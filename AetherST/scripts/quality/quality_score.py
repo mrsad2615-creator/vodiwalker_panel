@@ -277,6 +277,19 @@ def main() -> int:
         detail = detail.replace("%", "%25").replace("\n", " ")
         level = "notice" if passed else "error"
         print(f"::{level} title=Quality score {score}/100 ({'pass' if passed else 'below ' + str(a.threshold)})::{detail[:1500]}")
+        # The complete detekt table (rule x count), chunked: the first run only showed the top 8.
+        table = [f"{k} x{v}" for k, v in sorted(det["by_rule"].items(), key=lambda kv: -kv[1])]
+        if len(table) > 8:
+            chunks, cur = [], ""
+            for t in table:
+                if cur and len(cur) + len(t) + 3 > 3000:
+                    chunks.append(cur)
+                    cur = ""
+                cur = (cur + " | " + t) if cur else t
+            if cur:
+                chunks.append(cur)
+            for n, c in enumerate(chunks, 1):
+                print(f"::notice title=detekt rules [{n}/{len(chunks)}]::{c.replace('%', '%25')}")
     return 0 if passed else 1
 
 

@@ -31,8 +31,10 @@ def load_json(p: Path | None):
 
 
 def delta_str(cur, prev, unit="", invert=False):
-    if prev in (None, 0) or cur is None:
+    if cur is None or prev is None:
         return "—"
+    if prev == 0:
+        return f"0{unit}" if cur == 0 else f"⚪ +{cur}{unit}"
     d = cur - prev
     if abs(d) < 1e-6:
         return f"0{unit}"

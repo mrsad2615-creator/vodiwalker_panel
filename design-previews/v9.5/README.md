@@ -183,6 +183,12 @@ Fixed this round: `2-گام` → `2 گام`, `Back-2 شروع` → `شروع 2-B
 (now `سطح 3` + `QUEST+` chip), dial percentage mirroring (`direction: ltr`),
 `512&nbsp;ms` non-breaking pairs, metric units split from their values.
 
+## 7b. Superseded by v9.7
+
+The single global difficulty bump described above is replaced by **per-protocol
+adaptive ladders** (2-down/1-up staircase, each engine escalating along its own
+axis). See `design-previews/v9.7/README.md`.
+
 ## 8. Files
 
 * `.preview/engines.js` — ARENA KIT + 14 rebuilt engines

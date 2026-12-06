@@ -10,6 +10,14 @@ plugins {
 
 val isAndroidDisabled = providers.gradleProperty("skipAndroid").getOrElse("false") == "true"
 
+// Compose compiler report (which composables/params are stable, restartable, skippable) for the CI quality gate
+// (scripts/quality/compose_score.py), and the stability of the shared immutable models the UI reads.
+composeCompiler {
+    reportsDestination = layout.buildDirectory.dir("compose_compiler")
+    metricsDestination = layout.buildDirectory.dir("compose_compiler")
+    stabilityConfigurationFiles.add(rootProject.layout.projectDirectory.file("config/compose/stability.conf"))
+}
+
 if (!isAndroidDisabled) {
     apply(plugin = "com.android.library")
 }

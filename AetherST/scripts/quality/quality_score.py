@@ -27,8 +27,10 @@ def read(p: Path) -> str:
 # --------------------------------------------------------------------------- compose compiler report
 def compose_score(root: Path, out: Path) -> dict:
     """Restartable-and-skippable share of the composables (the metric that governs wasted recomposition)."""
-    rep = root / "app/build/compose_compiler"
-    files = list(rep.glob("*-composables.txt")) if rep.exists() else []
+    files = []
+    for rep in (root / "composeApp/build/compose_compiler", root / "app/build/compose_compiler"):
+        if rep.exists():
+            files += list(rep.glob("*-composables.txt"))
     r = {"found": bool(files), "total": 0, "skippable": 0, "unstable_params": 0, "offenders": []}
     for f in files:
         txt = read(f)

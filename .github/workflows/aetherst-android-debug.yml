@@ -251,7 +251,8 @@ jobs:
           chmod +x gradlew
           mkdir -p ../ci/logs ../ci/quality
           set +e
-          ./gradlew :app:detekt --no-daemon > ../ci/logs/detekt.log 2>&1
+          # detekt 1.23.x does not support Gradle's configuration cache (project enables it in gradle.properties).
+          ./gradlew :app:detekt --no-daemon --no-configuration-cache > ../ci/logs/detekt.log 2>&1
           echo "detekt exit=$?" >> ../ci/logs/quality.log
           ./gradlew :app:lintDebug --no-daemon > ../ci/logs/lint.log 2>&1
           echo "lint exit=$?" >> ../ci/logs/quality.log
@@ -263,12 +264,12 @@ jobs:
           tail -n 200 ../ci/logs/lint.log > ../ci/logs/lint.tail.log
           # A tool that produced no report is itself a failure to measure: say why, in an annotation.
           if [ ! -s app/build/reports/detekt/detekt.xml ]; then
-            why=$(grep -E 'What went wrong|Could not|Exception|FAILED|not part of the config|Unknown' ../ci/logs/detekt.log | head -n 4 | cut -c1-200 | tr '\n' '|')
-            echo "::error title=detekt produced no report::${why:0:800}"
+            why=$(grep -A6 'What went wrong' ../ci/logs/detekt.log | head -n 8 | cut -c1-200 | tr '\n' '|' | sed 's/^[ |]*//')
+            echo "::error title=detekt produced no report::${why:0:1500}"
           fi
           if [ ! -s app/build/reports/lint-results-debug.xml ]; then
-            why=$(grep -E 'What went wrong|Could not|Exception|FAILED' ../ci/logs/lint.log | head -n 4 | cut -c1-200 | tr '\n' '|')
-            echo "::error title=lint produced no report::${why:0:800}"
+            why=$(grep -A6 'What went wrong' ../ci/logs/lint.log | head -n 8 | cut -c1-200 | tr '\n' '|' | sed 's/^[ |]*//')
+            echo "::error title=lint produced no report::${why:0:1500}"
           fi
           # The compose compiler report names carry a ':' (module:variant), which the artifact uploader rejects.
           mkdir -p ../ci/quality/compose
@@ -289,8 +290,11 @@ jobs:
         run: |
           set +e
           python3 scripts/quality/quality_score.py --root . --threshold "${{ vars.QUALITY_THRESHOLD || '90' }}" --out ../ci/quality
-          echo "score exit=$?"
+          code=$?
           set -e
+          echo "score exit=$code"
+          # The summary is uploaded and annotated below even when the gate fails; the exit code is the gate.
+          exit "$code"
 
       - name: Annotate findings
         if: always()

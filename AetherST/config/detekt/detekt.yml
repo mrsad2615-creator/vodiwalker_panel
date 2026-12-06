@@ -387,7 +387,6 @@ formatting:
     active: false
   ClassName:
     active: true
-    classPattern: '[A-Z][A-Za-z0-9]*'
   CommentSpacing:
     active: true
   CommentWrapping:

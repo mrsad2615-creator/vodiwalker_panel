@@ -328,9 +328,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 winner = null
             }
         }
-        if (kept != null && winner != null && winner.endpoint != kept.candidate.endpoint) {
+        val alive = kept
+        if (alive != null && winner != null && winner.endpoint != alive.candidate.endpoint) {
             // The runner-up took over: the search's result follows the core that is actually alive.
-            winner = kept.candidate
+            winner = alive.candidate
         }
         val duration = System.currentTimeMillis() - started
         val tested = measured.size

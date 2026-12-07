@@ -183,7 +183,7 @@ object LinkIntelligence {
      * better link (margin 1.2), and while the user is downloading the switch itself costs a short dip, so the bar
      * is higher still. The throughput guard stays: the number on the dashboard has to go up, not just the score.
      */
-    /** A switch while the Psiphon chain is up costs the chain its tunnels (it reconnects through the new core). */
+    // A switch while the Psiphon chain is up costs the chain its tunnels (it reconnects through the new core).
     private const val CHAIN_SWITCH_COST = 0.10f
 
     fun decide(current: ScoutCandidate?, currentSamples: Int, best: ScoutCandidate, bestSamples: Int, bestReliability: Float, faded: Boolean, busy: Boolean, chainUp: Boolean = false): Decision {

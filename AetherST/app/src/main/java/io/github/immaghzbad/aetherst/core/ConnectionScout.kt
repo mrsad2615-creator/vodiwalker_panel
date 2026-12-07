@@ -524,7 +524,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val firstBaseline = baseline
             if (rtt >= 0 && firstBaseline != null && firstBaseline.ok && !baselineLive) {
                 baseline = firstBaseline.copy(latencyMs = rtt, samples = firstBaseline.samples)
-                LogRepository.i("[Agent] baseline for ${firstBaseline.label} ${firstBaseline.endpoint} re-measured on the live path: ${rtt} ms (probe core said ${firstBaseline.latencyMs} ms)")
+                LogRepository.i("[Agent] baseline for ${firstBaseline.label} ${firstBaseline.endpoint} re-measured on the live path: $rtt ms (probe core said ${firstBaseline.latencyMs} ms)")
             }
             baselineLive = baselineLive || rtt >= 0
             if (rtt >= 0 && (firstBaseline == null || !firstBaseline.ok)) {

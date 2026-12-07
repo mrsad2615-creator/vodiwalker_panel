@@ -110,6 +110,10 @@ empty-blocks:
     active: true
 
 exceptions:
+  # Catching Exception and testing `is CancellationException` is the idiom that keeps the core cancellable.
+  InstanceOfCheckForException:
+    active: false
+
   active: true
   ExceptionRaisedInUnexpectedLocation:
     active: true
@@ -252,10 +256,6 @@ potential-bugs:
     active: true
 
 style:
-  # Catching Exception and testing `is CancellationException` is the idiom that keeps the core cancellable.
-  InstanceOfCheckForException:
-    active: false
-
   active: true
   CanBeNonNullable:
     active: false

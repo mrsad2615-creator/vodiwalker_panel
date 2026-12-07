@@ -177,15 +177,16 @@ object LinkIntelligence {
                 "(need ≥ ${"%.2f".format(currentUtility * margin + cost)}: margin ×$margin, cost $cost) -> $reason"
     }
 
+    // A switch while the Psiphon chain is up costs the chain its tunnels (it reconnects through the new core).
+    private const val CHAIN_SWITCH_COST = 0.10f
+
     /**
      * Switch only when the candidate's utility clears the live link's by [margin] plus [cost]:
      * a faded link is replaced by anything stronger (margin 1.05, no cost); a healthy one only by a clearly
      * better link (margin 1.2), and while the user is downloading the switch itself costs a short dip, so the bar
-     * is higher still. The throughput guard stays: the number on the dashboard has to go up, not just the score.
+     * is higher still — and with the chain up, by [CHAIN_SWITCH_COST] more. The throughput guard stays: the number
+     * on the dashboard has to go up, not just the score.
      */
-    // A switch while the Psiphon chain is up costs the chain its tunnels (it reconnects through the new core).
-    private const val CHAIN_SWITCH_COST = 0.10f
-
     fun decide(current: ScoutCandidate?, currentSamples: Int, best: ScoutCandidate, bestSamples: Int, bestReliability: Float, faded: Boolean, busy: Boolean, chainUp: Boolean = false): Decision {
         val margin = if (faded) 1.05f else 1.2f
         val cost = if (faded) 0f else 0.03f + (if (busy) 0.03f else 0f) + (if (chainUp) CHAIN_SWITCH_COST else 0f)

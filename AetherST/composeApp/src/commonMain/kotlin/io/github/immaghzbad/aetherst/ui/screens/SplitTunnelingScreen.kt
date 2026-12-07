@@ -250,14 +250,16 @@ private fun AppLineItem(app: AppInfo, mode: Int, onUpdateMode: (Int) -> Unit, en
                 textAlign = TextAlign.Left)
         }
         Spacer(modifier = Modifier.width((8 * scaleFactor).dp))
-        IconButton(onClick = { if (!enabled) return@IconButton; onUpdateMode(if (mode == 2) 0 else 2) }, modifier = Modifier.size((32 * scaleFactor).dp), enabled = enabled) {
+        IconButton(onClick = { if (!enabled) return@IconButton
+            onUpdateMode(if (mode == 2) 0 else 2) }, modifier = Modifier.size((32 * scaleFactor).dp), enabled = enabled) {
             Box(modifier = Modifier.size((26 * scaleFactor).dp).background(if (mode == 2) AppPalette.statusError else Color.White.copy(alpha = 0.08f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
                 Icon(Icons.Default.Block, null, tint = if (mode == 2) Color.White else IosSecondaryLabel, modifier = Modifier.size((16 * scaleFactor).dp))
             }
         }
         Spacer(modifier = Modifier.width((4 * scaleFactor).dp))
         Switch(checked = mode == 1,
-             onCheckedChange = { checked -> if (!enabled || mode == 2) return@Switch; onUpdateMode(if (checked) 1 else 0) },
+             onCheckedChange = { checked -> if (!enabled || mode == 2) return@Switch
+                 onUpdateMode(if (checked) 1 else 0) },
              enabled = enabled && mode != 2,
              modifier = Modifier.graphicsLayer { scaleX = 0.75f; scaleY = 0.75f },
             colors = SwitchDefaults.colors(checkedThumbColor = Color.White,

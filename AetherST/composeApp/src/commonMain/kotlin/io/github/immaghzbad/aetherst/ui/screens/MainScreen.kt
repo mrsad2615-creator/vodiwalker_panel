@@ -3,7 +3,6 @@ package io.github.immaghzbad.aetherst.shared.ui.screens
 import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut

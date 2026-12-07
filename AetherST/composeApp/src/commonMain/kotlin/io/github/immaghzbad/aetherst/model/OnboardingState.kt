@@ -1,7 +1,5 @@
 package io.github.immaghzbad.aetherst.shared.model
 
-import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
-import io.github.immaghzbad.aetherst.shared.model.AetherScanMode
 import kotlinx.serialization.Serializable
 
 @Serializable

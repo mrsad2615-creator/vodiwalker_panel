@@ -70,7 +70,6 @@ fun SectionCard(
     }
 }
 
-private val IosCardBg = AppPalette.surfaceRaised
 private val IosGroupBg = AppPalette.divider
 private val IosSecondaryLabel = AppPalette.textSecondary
 private val IosActiveBlue = AppPalette.accent

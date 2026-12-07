@@ -1,6 +1,5 @@
 package io.github.immaghzbad.aetherst.shared.data
 
-import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow

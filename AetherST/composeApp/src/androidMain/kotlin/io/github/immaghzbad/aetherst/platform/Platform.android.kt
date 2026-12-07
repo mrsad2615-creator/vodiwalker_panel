@@ -147,7 +147,8 @@ class AndroidAppInfoProvider(private val context: Context) : AppInfoProvider {
         return (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
         } else {
-            @Suppress("DEPRECATION") pm.getInstalledApplications(PackageManager.GET_META_DATA)
+            @Suppress("DEPRECATION")
+                pm.getInstalledApplications(PackageManager.GET_META_DATA)
         })
             .filter { it.packageName != context.packageName }
             .map { app ->
@@ -174,7 +175,8 @@ class AndroidSystemUtils(private val context: Context) : SystemUtils {
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
         } else {
-            @Suppress("DEPRECATION") pm.getPackageInfo(context.packageName, 0)
+            @Suppress("DEPRECATION")
+                pm.getPackageInfo(context.packageName, 0)
         }
         info.versionName ?: "1.7.1"
     } catch (_: Exception) { "1.7.1" }
@@ -183,7 +185,8 @@ class AndroidSystemUtils(private val context: Context) : SystemUtils {
         val info = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
         } else {
-            @Suppress("DEPRECATION") pm.getPackageInfo(context.packageName, 0)
+            @Suppress("DEPRECATION")
+                pm.getPackageInfo(context.packageName, 0)
         }
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
             info.longVersionCode.toInt()

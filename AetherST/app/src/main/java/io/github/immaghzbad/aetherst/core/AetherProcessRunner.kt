@@ -1,8 +1,6 @@
 package io.github.immaghzbad.aetherst.core
 
 import android.content.Context
-import io.github.immaghzbad.aetherst.core.PsiphonController
-import io.github.immaghzbad.aetherst.core.TorController
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.shared.model.*

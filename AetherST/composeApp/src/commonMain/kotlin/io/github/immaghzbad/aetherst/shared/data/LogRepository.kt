@@ -110,7 +110,8 @@ object LogRepository {
     })
     init {
         saveScope.launch {
-            for (signal in saveSignal) {
+            while (true) {
+                saveSignal.receive()
                 var waited = 0L
                 while (waited < MAX_SAVE_DELAY_MS) {
                     delay(SAVE_QUIET_MS)

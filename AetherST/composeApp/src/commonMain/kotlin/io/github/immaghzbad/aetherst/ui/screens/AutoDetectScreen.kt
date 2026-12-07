@@ -498,7 +498,6 @@ private fun FingerprintRow(label: String, value: String, color: Color, scaleFact
     }
 }
 
-
 @Composable
 private fun ProtocolProbeRow(result: ProtocolProbeResult, scaleFactor: Float) {
     val strings = LocalAppStrings.current

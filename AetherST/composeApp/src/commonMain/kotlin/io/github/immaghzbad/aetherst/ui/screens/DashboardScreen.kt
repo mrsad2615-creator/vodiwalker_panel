@@ -2547,7 +2547,7 @@ private fun PsiphonOptionsSheet(
                         onUpdateConfig(config.copy(psiphonChainOuter = outer, protocol = proto)) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_OUTER_DESC_WG
-                         "gool" -> strings.PSIPHON_SHEET_OUTER_DESC_GOOL 
+                         "gool" -> strings.PSIPHON_SHEET_OUTER_DESC_GOOL
                         else -> strings.PSIPHON_SHEET_OUTER_DESC_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
                 if (config.protocol == AetherProtocol.MASQUE && config.psiphonEnabled) {
@@ -2563,7 +2563,7 @@ private fun PsiphonOptionsSheet(
                         onOptionSelected = { idx -> onUpdateConfig(config.copy(psiphonMasqueOrder = orderValues[idx])) })
                     Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                         Text(when (config.psiphonMasqueOrder) { "masque_first" -> strings.PSIPHON_SHEET_ORDER_DESC_MASQUE_FIRST
-                             "auto" -> strings.PSIPHON_SHEET_ORDER_DESC_AUTO 
+                             "auto" -> strings.PSIPHON_SHEET_ORDER_DESC_AUTO
                             else -> strings.PSIPHON_SHEET_ORDER_DESC_PSIPHON_FIRST }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                     }
                 }
@@ -2621,7 +2621,7 @@ private fun PsiphonOptionsSheet(
                     Text(strings.HOW_IT_WORKS, fontWeight = FontWeight.Bold, color = Color.White, fontSize = (14 * scaleFactor).sp)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(when (config.psiphonChainOuter) { "wg" -> strings.PSIPHON_SHEET_HOW_WG
-                         "gool" -> strings.PSIPHON_SHEET_HOW_GOOL 
+                         "gool" -> strings.PSIPHON_SHEET_HOW_GOOL
                         else -> strings.PSIPHON_SHEET_HOW_MASQUE }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (17 * scaleFactor).sp)
                 }
             }
@@ -2670,7 +2670,7 @@ private fun TorOptionsSheet(
                     onOptionSelected = { idx -> onUpdateConfig(config.copy(torMode = torModes[idx])) })
                 Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
                     Text(when (config.torMode) { TorMode.TOR_REVERSE -> strings.TOR_MODE_DESC_REVERSE
-                         TorMode.TOR_ONLY -> strings.TOR_MODE_DESC_ONLY 
+                         TorMode.TOR_ONLY -> strings.TOR_MODE_DESC_ONLY
                         else -> strings.TOR_MODE_DESC_CHAIN }, color = IosSecondaryLabel, fontSize = (12 * scaleFactor).sp, lineHeight = (16 * scaleFactor).sp)
                 }
                 AppDivider()

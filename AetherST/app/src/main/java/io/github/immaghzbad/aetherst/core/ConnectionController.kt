@@ -2004,7 +2004,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-
     /**
      * Internet-capable network, validated or not. Validation depends on Android's own probe
      * (a Google endpoint) which filtered networks often fail even though the tunnel works, so

@@ -21,7 +21,6 @@ class AetherProcessRunner(private val context: PlatformContext) {
     private var goolOuterValidated = false
     private var lastBindAddress: String = "127.0.0.1:1819"
 
-
     private val _connectionStatus = MutableStateFlow(ConnectionStatus.STOPPED)
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
 

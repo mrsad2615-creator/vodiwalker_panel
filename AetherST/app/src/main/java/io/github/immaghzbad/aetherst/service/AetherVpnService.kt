@@ -598,7 +598,8 @@ class AetherVpnService : VpnService() {
             val installed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0L))
             } else {
-                @Suppress("DEPRECATION") pm.getInstalledApplications(0)
+                @Suppress("DEPRECATION")
+                    pm.getInstalledApplications(0)
             }
             installed.map { it.packageName }.filter { IranBypass.isAutoIranPackage(it, packageName) }.toSet()
         }.getOrDefault(emptySet()) else emptySet()
@@ -661,7 +662,8 @@ class AetherVpnService : VpnService() {
                     val allPkgs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         pm.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
                     } else {
-                        @Suppress("DEPRECATION") pm.getInstalledApplications(PackageManager.GET_META_DATA)
+                        @Suppress("DEPRECATION")
+                            pm.getInstalledApplications(PackageManager.GET_META_DATA)
                     }
                     var disallowed = 0
                     for (app in allPkgs) {

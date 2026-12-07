@@ -1,4 +1,5 @@
 @file:Suppress("UNUSED_PARAMETER", "SameParameterValue")
+
 package io.github.immaghzbad.aetherst.shared.data
 
 import io.github.immaghzbad.aetherst.platform.PlatformContext

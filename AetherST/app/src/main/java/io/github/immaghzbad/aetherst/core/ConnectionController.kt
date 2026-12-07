@@ -211,6 +211,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             _isWaitingForCode.value = waiting
             Bridge.isWaitingForCode.value = waiting
         }
+
+        /** True while the mux routes the engine's flows (the engine then stays on the user port for the whole session). */
+        fun chainViaMux(): Boolean = INSTANCE?.chainViaMux() == true
     }
 
     init {

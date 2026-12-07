@@ -567,7 +567,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (!((fadedNow && cooledDown) || scheduled || asked)) {
                 // A new link that has answered for two ticks since the switch has proven itself: the standby goes.
                 if (ticks >= 2 && !fadedNow) host.releaseStandby()
-                val nextLookSec = if (weak) ((cooldownUntil - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0) else intervalSec - ticks * AGENT_TICK_MS / 1000
+                val nextLookSec = if (weak) ((cooldownUntil - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0) else intervalSec - (ticks * AGENT_TICK_MS / 1000L).toInt()
                 Bridge.scoutCountdown.value = nextLookSec
                 publish(state(ScoutPhase.KEEPING, nextLookSec))
                 continue

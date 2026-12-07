@@ -3,7 +3,6 @@ package io.github.immaghzbad.aetherst.core
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import java.io.DataInputStream
 import java.io.IOException
-import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -166,8 +165,8 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         }
         val remaining = AtomicInteger(2)
         val done: () -> Unit = { if (remaining.decrementAndGet() == 0) forget(client, upstream) }
-        p.execute { pump(client.getInputStream(), upstream.getOutputStream(), done) }
-        p.execute { pump(upstream.getInputStream(), client.getOutputStream(), done) }
+        p.execute { pump(client, upstream, done) }
+        p.execute { pump(upstream, client, done) }
     }
 
     /**
@@ -237,8 +236,8 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             val theUp = upstream
             val remaining = AtomicInteger(2)
             val done: () -> Unit = { if (remaining.decrementAndGet() == 0) forget(client, theUp) }
-            p.execute { pump(clientIn, verdict.output, done) }
-            p.execute { pump(verdict.input, clientOut, done) }
+            p.execute { pump(client, verdict.socket, done) }
+            p.execute { pump(verdict.socket, client, done) }
         } catch (e: IOException) {
             runCatching { replyFailure(clientOut, REP_FAILURE) }
         } catch (e: Exception) {
@@ -251,8 +250,6 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     /** An upstream's answer to the engine's request: the socket to pump, the verdict and the relay address. */
     private class Verdict(
         val socket: Socket,
-        val input: InputStream,
-        val output: OutputStream,
         val head: ByteArray,
         val address: WireAddress,
         val port: ByteArray,
@@ -282,7 +279,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             val replyAddress = readAddress(upIn, replyHead[3].toInt() and 0xFF) ?: throw IOException("bad reply address type")
             val replyPort = ByteArray(2)
             upIn.readFully(replyPort)
-            return Verdict(up, upIn, upOut, replyHead, replyAddress, replyPort)
+            return Verdict(up, replyHead, replyAddress, replyPort)
         } catch (_: IOException) {
             dropUpstream(up)
             return null
@@ -309,15 +306,18 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         return upstream
     }
 
-    private fun pump(from: InputStream, to: OutputStream, done: () -> Unit) {
+    /** Copies one way until EOF; then only that direction is shut, so the other side may finish its own answer. */
+    private fun pump(from: Socket, to: Socket, done: () -> Unit) {
         try {
+            val input = from.getInputStream()
+            val output = to.getOutputStream()
             val buffer = ByteArray(BUFFER_SIZE)
             while (true) {
-                val n = from.read(buffer)
+                val n = input.read(buffer)
                 if (n < 0) break
                 if (n == 0) continue
-                to.write(buffer, 0, n)
-                to.flush()
+                output.write(buffer, 0, n)
+                output.flush()
             }
         } catch (_: Throwable) {
             // Socket closed by either end — the finally block tears the pair down.

@@ -339,6 +339,9 @@ export interface CompanionMediaRecord {
   byteLength: number;
   iv: ArrayBuffer;
   ciphertext: ArrayBuffer;
+  previewMimeType?: 'image/jpeg' | 'image/png' | 'image/webp';
+  previewIv?: ArrayBuffer;
+  previewCiphertext?: ArrayBuffer;
   isHidden: boolean;
   isFeatured: boolean;
 }

@@ -13,6 +13,7 @@ const galleryTestMocks = vi.hoisted(() => ({
 vi.mock('@/lib/companionVault', () => ({
   encryptCompanionImage: galleryTestMocks.encrypt,
   decryptCompanionImage: galleryTestMocks.decrypt,
+  decryptCompanionPreview: galleryTestMocks.decrypt,
   requestPersistentLocalStorage: galleryTestMocks.persist,
 }));
 
@@ -373,7 +374,7 @@ describe('assistant workspace', () => {
     const input = studio.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([new Uint8Array([1, 2, 3, 4])], 'my-photo.png', { type: 'image/png' })] } });
     await waitFor(async () => expect(await db.companionMedia.get(record.id)).toMatchObject({ isFeatured: true }));
-    expect(within(studio).getByText('عکس ذخیره شد، اما پیش‌نمایش آن آماده نشد. دوباره بخش خصوصی را باز کن.')).toBeInTheDocument();
+    expect(within(studio).getByText(/پیش‌نمایش آن آماده نشد|رمزگشایی عکس انجام نشد/)).toBeInTheDocument();
     expect(input.value).toBe('');
     vi.useFakeTimers();
     try {

@@ -16,7 +16,7 @@ import { applyConfirmedChange, interpretAssistantRequest, previewChange, revertA
 import { buildDailyBrief } from '@/lib/coach';
 import { triggerHaptic } from '@/lib/native';
 import { db } from '@/lib/db';
-import { decryptCompanionImage, encryptCompanionImage, requestPersistentLocalStorage } from '@/lib/companionVault';
+import { decryptCompanionPreview, encryptCompanionImage, requestPersistentLocalStorage } from '@/lib/companionVault';
 import type { CompanionMediaRecord } from '@/types/domain';
 import { createId } from '@/lib/format';
 import { deleteAssistantHistorySnapshot } from '@/lib/assistantHistory';
@@ -48,6 +48,8 @@ export function CommandCenter() {
   const [galleryReady, setGalleryReady] = useState(false);
   const [selectedGalleryId, setSelectedGalleryId] = useState<string | null>(null);
   const [galleryUrls, setGalleryUrls] = useState<Record<string, string>>({});
+  const galleryUrlsRef = useRef<Record<string, string>>({});
+  const pendingGalleryDecodeRef = useRef<Record<string, Promise<string>>>({});
   const [galleryError, setGalleryError] = useState('');
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const visibleUserGallery = userGallery.filter((row) => !row.isHidden);
@@ -109,19 +111,47 @@ export function CommandCenter() {
   const { activeTab, setActiveTab, pushToast, focus } = useApp();
   useEffect(() => {
     let active = true;
-    const urls: Record<string, string> = {};
     void db.companionMedia.toArray().then(async (rows) => {
       if (!active) return;
       setUserGallery(rows);
       setGalleryReady(true);
       if (!modelRevealed) return;
-      const decoded = await Promise.all(rows.map(async (row) => [row.id, URL.createObjectURL(await decryptCompanionImage(row))] as const));
-      if (!active) { decoded.forEach(([, url]) => URL.revokeObjectURL(url)); return; }
-      decoded.forEach(([id, url]) => { urls[id] = url; });
-      setGalleryUrls(urls);
+      const visibleRows = rows.filter((row) => !row.isHidden);
+      const alreadyDecoded = visibleRows.flatMap((row) => galleryUrlsRef.current[row.id] ? [[row.id, galleryUrlsRef.current[row.id]] as const] : []);
+      if (alreadyDecoded.length) setGalleryUrls((current) => ({ ...current, ...Object.fromEntries(alreadyDecoded) }));
+      const primary = visibleRows.find((row) => row.id === selectedGalleryId) ?? visibleRows.find((row) => row.isFeatured) ?? visibleRows[0];
+      const decode = async (row: CompanionMediaRecord) => {
+        if (galleryUrlsRef.current[row.id]) return [row.id, galleryUrlsRef.current[row.id]] as const;
+        const pending = pendingGalleryDecodeRef.current[row.id] ?? (pendingGalleryDecodeRef.current[row.id] = decryptCompanionPreview(row).then((blob) => URL.createObjectURL(blob)));
+        try {
+          const url = await pending;
+          galleryUrlsRef.current[row.id] = url;
+          return [row.id, url] as const;
+        } finally { delete pendingGalleryDecodeRef.current[row.id]; }
+      };
+      if (primary && !galleryUrlsRef.current[primary.id]) {
+        try {
+          const [id, url] = await decode(primary);
+          if (active) setGalleryUrls({ ...galleryUrlsRef.current, [id]: url });
+        } catch {
+          if (active) setGalleryError('رمزگشایی عکس انجام نشد؛ عکس اصلی در حافظهٔ امن باقی مانده است.');
+        }
+      }
+      // The selected image gets priority; decode the remaining visible thumbnails
+      // in the background. Hidden images are never decrypted for display.
+      const remaining = visibleRows.filter((row) => !galleryUrlsRef.current[row.id]);
+      void Promise.allSettled(remaining.map(decode)).then((results) => {
+        if (!active) return;
+        const ready = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+        if (ready.length) setGalleryUrls({ ...galleryUrlsRef.current, ...Object.fromEntries(ready) });
+      });
     }).catch(() => { setGalleryReady(true); setGalleryError('گالری رمزگشایی نشد؛ داده‌ها دست‌نخورده باقی مانده‌اند.'); });
-    return () => { active = false; Object.values(urls).forEach(URL.revokeObjectURL); setGalleryUrls({}); };
-  }, [modelRevealed]);
+    return () => { active = false; };
+  }, [modelRevealed, selectedGalleryId]);
+  useEffect(() => () => {
+    Object.values(galleryUrlsRef.current).forEach((url) => URL.revokeObjectURL(url));
+    galleryUrlsRef.current = {};
+  }, []);
 
   const beginActivationHold = () => {
     if (cinematicPlay || activationHoldTimer.current) return;
@@ -161,8 +191,9 @@ export function CommandCenter() {
       setSelectedGalleryId(featuredId ?? null);
       setCinematicPlay(false);
       setGalleryReady(true);
-      const previews = await Promise.allSettled(featuredRecords.map(async (record) => [record.id, URL.createObjectURL(await decryptCompanionImage(record))] as const));
+      const previews = await Promise.allSettled(featuredRecords.map(async (record) => [record.id, URL.createObjectURL(await decryptCompanionPreview(record))] as const));
       const readyPreviews = previews.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+      Object.assign(galleryUrlsRef.current, Object.fromEntries(readyPreviews));
       setGalleryUrls((current) => ({ ...current, ...Object.fromEntries(readyPreviews) }));
       if (readyPreviews.length !== featuredRecords.length) setGalleryError('عکس ذخیره شد، اما پیش‌نمایش آن آماده نشد. دوباره بخش خصوصی را باز کن.');
     } catch (error) {
@@ -188,7 +219,13 @@ export function CommandCenter() {
     setUserGallery((rows) => rows.map((item) => item.id === row.id
       ? { ...item, isHidden: willHide, isFeatured: willHide && !!promote ? false : item.isFeatured }
       : item.id === promote?.id ? { ...item, isFeatured: true } : item));
-    if (willHide && selectedGalleryId === row.id) setSelectedGalleryId(promote?.id ?? null);
+    if (willHide) {
+      const url = galleryUrlsRef.current[row.id];
+      if (url) URL.revokeObjectURL(url);
+      delete galleryUrlsRef.current[row.id];
+      setGalleryUrls((urls) => { const next = { ...urls }; delete next[row.id]; return next; });
+      if (selectedGalleryId === row.id) setSelectedGalleryId(promote?.id ?? null);
+    }
   };
   const cancelActivationHold = () => {
     if (activationHoldTimer.current) {

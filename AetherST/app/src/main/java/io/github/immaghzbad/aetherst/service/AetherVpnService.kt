@@ -404,6 +404,10 @@ class AetherVpnService : VpnService() {
      * the interface was gone: a revoke, a destroyed service) and only the TUN is put back in front of it.
      */
     private fun startAttempt(commandId: Long, reattach: Boolean = false) {
+        // One bring-up at a time: a start that arrives while another is still raising its TUN or engine supersedes
+        // it (the attempt ids and the command counter below already decide which one wins; two of them racing for
+        // the interface used to leave the loser's engine running on a descriptor nobody read).
+        startupJob?.cancel()
         startupJob = scope.launch {
             if (commandCounter.get() != commandId) return@launch
             // The status collector may have dropped the foreground state (STOPPED) between the start command and
@@ -450,6 +454,8 @@ class AetherVpnService : VpnService() {
                 if (effectiveEngine == TunnelEngine.HEV_TUN2SOCKS) {
                     if (!HevTun2SocksNative.isAvailable) throw IllegalStateException("HEV Native library not available")
 
+                    // The previous attempt's engine, if a cancelled start left one behind on the old interface.
+                    hevEngine?.let { runCatching { it.requestStop() } }
                     hevEngine = HevTun2SocksEngine()
 
                     val hevSettings = HevEngineSettings(
@@ -479,6 +485,7 @@ class AetherVpnService : VpnService() {
                 } else {
                     val psiphonUrl = ActiveProxyProvider.psiphonProxyUrl
                     val (bridgeHost, bridgePort) = resolveEffectiveSocks(config, psiphonUrl)
+                    socksBridge?.let { runCatching { it.stop() } }
                     socksBridge = SocksTunBridge(
                         vpnService = this@AetherVpnService,
                         tunDescriptor = descriptor,
@@ -761,52 +768,6 @@ class AetherVpnService : VpnService() {
         }
         vpnInterface = descriptor
 
-        scope.launch(Dispatchers.IO) {
-            withTimeoutOrNull(2000) {
-                runCatching {
-                    val bypassIps = mutableSetOf<String>()
-                    val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
-                    val ipv4Regex = Regex("""\d+\.\d+\.\d+\.\d+""")
-                    val ipv6Regex = Regex("""(?:[0-9a-fA-F]{1,4}:){2,}[0-9a-fA-F:]*""")
-                    fun extractIps(text: String, out: MutableSet<String>) {
-                        ipv4Regex.findAll(text).forEach { out.add(it.value) }
-                        ipv6Regex.findAll(text).forEach {
-                            val ip = it.value.trim().trim('[', ']')
-                            if (ip.contains(":") && ip.length >= 3) {
-                                try { InetAddress.getByName(ip); out.add(ip) } catch (_: Exception) {}
-                            }
-                        }
-                    }
-                    if (cfg.peer.isNotEmpty()) {
-                        extractIps(cfg.peer, bypassIps)
-                    }
-                    filesDir.listFiles()?.filter { it.name.contains("lastconn") }?.take(8)?.forEach { f ->
-                        try {
-                            extractIps(f.readText().take(8192), bypassIps)
-                        } catch (e: Exception) {
-                            LogRepository.w("[VpnService] read lastconn failed ${f.name}: ${e.message}")
-                        }
-                    }
-                    bypassIps.add("162.159.198.39")
-                    bypassIps.add("162.159.198.2")
-                    bypassIps.add("162.159.192.1")
-                    bypassIps.add("188.114.96.1")
-                    for (ip in bypassIps) {
-                        try {
-                            val s = Socket()
-                            if (!protect(s)) {
-                                LogRepository.d("[VpnService] protect failed for bypass $ip")
-                            }
-                            val port = if (ip.contains(":")) 443 else 443
-                            s.connect(InetSocketAddress(ip, port), 200)
-                            s.close()
-                        } catch (e: Exception) {
-                            LogRepository.d("[VpnService] bypass probe failed $ip: ${e.message}")
-                        }
-                    }
-                }
-            }
-        }
         true
     }.getOrElse {
         LogRepository.e("[Tun] [attempt=$attemptId] Failed: ${it.javaClass.simpleName}: ${it.localizedMessage}")
@@ -1025,6 +986,10 @@ class AetherVpnService : VpnService() {
 
     private suspend fun switchHevInternal(host: String, port: Int) {
         val target = "$host:$port"
+        if (ConnectionController.chainViaMux() && !Bridge.lastResortActive.value) {
+            LogRepository.i("[VpnService] chain change to $target goes through the mux (per-flow routing); the engine keeps its upstream")
+            return
+        }
         if (activeTunnelEngine == TunnelEngine.SOCKS_TUN_BRIDGE) {
             if (lastBridgeUpstream == target) return
             if (socksBridge == null || vpnInterface == null) return
@@ -1089,6 +1054,12 @@ class AetherVpnService : VpnService() {
     }
 
     private fun resolveEffectiveSocks(config: io.github.immaghzbad.aetherst.shared.model.AetherConfig, psiphonUrl: String?): Pair<String, Int> {
+        // The last resort (Psiphon without a core): the engine is on Psiphon's own port; the mux has no core to split for.
+        if (Bridge.lastResortActive.value) return "127.0.0.1" to (ActiveProxyProvider.psiphonProxyUrl?.substringAfterLast(":")?.toIntOrNull() ?: 3080)
+        // With the mux armed the engine never leaves the user port: the mux routes each flow to the chain or the core
+        // by destination (Psiphon or Tor as the chain), and a chain change is not an engine restart (which dropped
+        // every open flow).
+        if (ConnectionController.chainViaMux()) return config.socksHost to (config.socksPort.toIntOrNull() ?: 1819)
         val torPort = ActiveProxyProvider.torProxyUrl?.substringAfterLast(":")?.toIntOrNull()
         if (torPort != null) return "127.0.0.1" to torPort
         val isPsiphon = psiphonUrl?.contains("3080") == true || config.upstreamProxy.contains("3080")

@@ -156,7 +156,6 @@ import io.github.immaghzbad.aetherst.shared.model.TorMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
 import io.github.immaghzbad.aetherst.shared.model.PsiphonChainMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
-import io.github.immaghzbad.aetherst.shared.model.LogLevel
 import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
 import io.github.immaghzbad.aetherst.shared.core.ConnectionController
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
@@ -402,8 +401,7 @@ fun DashboardScreen(
                             )
                             // Show *why* it failed: the most recent core/controller warning or error.
                             if (!isReconnecting) {
-                                val logs by LogRepository.logs.collectAsStateWithLifecycle()
-                                val reason = logs.lastOrNull { it.level == LogLevel.WARN || it.level == LogLevel.ERROR }?.message
+                                val reason = LogRepository.lastProblem.collectAsStateWithLifecycle().value?.message
                                 if (!reason.isNullOrBlank()) {
                                     Text(
                                         text = reason.take(160),

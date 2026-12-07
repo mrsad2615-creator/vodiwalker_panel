@@ -22,6 +22,13 @@ object LogRepository {
     private val _logs = MutableStateFlow<List<LogEntry>>(emptyList())
     val logs: StateFlow<List<LogEntry>> = _logs.asStateFlow()
 
+    /**
+     * The newest warning or error line — what the dashboard shows as the reason. Its own flow, so the dashboard
+     * recomposes when there is a new reason and not on every one of the dozens of lines a connect writes.
+     */
+    private val _lastProblem = MutableStateFlow<LogEntry?>(null)
+    val lastProblem: StateFlow<LogEntry?> = _lastProblem.asStateFlow()
+
     @Volatile
     var currentAppLogLevel: AetherLogLevel = AetherLogLevel.INFO
     @Volatile
@@ -36,6 +43,8 @@ object LogRepository {
         "wg_private_key", "wg_peer_public_key", "client_id",
         "Authorization", "Bearer"
     )
+    /** One compiled pattern per secret name: the list is fixed, and a regex was built on every redaction. */
+    private val sensitiveRegexes: List<Pair<String, Regex>> = sensitivePatterns.map { it to Regex("$it[:\\s=]+[^\\s,;]+", RegexOption.IGNORE_CASE) }
 
     fun initialize(settings: Settings) {
         if (this.settings != null) return
@@ -47,6 +56,7 @@ object LogRepository {
                 val loadedLogs = Json.decodeFromString<List<LogEntry>>(savedLogsJson)
                 _logs.value = loadedLogs
                 logIdCounter = (loadedLogs.maxOfOrNull { it.id } ?: 0) + 1
+                _lastProblem.value = loadedLogs.lastOrNull { it.level == LogLevel.WARN || it.level == LogLevel.ERROR }
             } catch (_: Exception) {}
         }
     }
@@ -80,20 +90,23 @@ object LogRepository {
 
         synchronized(this) {
             val current = _logs.value.toMutableList()
-            if (current.size >= 1000) {
+            if (current.size >= MAX_ENTRIES) {
                 current.removeAt(0)
             }
             current.add(entry)
             _logs.value = current
             saveLogs(current)
         }
+        if (level == LogLevel.WARN || level == LogLevel.ERROR) _lastProblem.value = entry
     }
+
+    private const val MAX_ENTRIES = 1000
 
     private fun sanitize(input: String): String {
         var output = input
-        for (pattern in sensitivePatterns) {
+        for ((pattern, regex) in sensitiveRegexes) {
             if (output.contains(pattern, ignoreCase = true)) {
-                output = output.replace(Regex("$pattern[:\\s=]+[^\\s,;]+", RegexOption.IGNORE_CASE), "$pattern: [REDACTED]")
+                output = regex.replace(output, "$pattern: [REDACTED]")
             }
         }
         return output
@@ -151,6 +164,7 @@ object LogRepository {
     fun clear() {
         synchronized(this) {
             _logs.value = emptyList()
+            _lastProblem.value = null
             writeLogsNow()
         }
     }

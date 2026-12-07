@@ -134,6 +134,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val MAX_LINK_SWITCHES = 3
         /** Turbo connect skipped the pre-connect search: the first background re-search comes this soon after the connect. */
         const val TURBO_FIRST_RECHECK_MS: Long = 90_000L
+        /** Wall-clock bound of a direct bring-up that has the Psiphon last resort behind it (see startAetherBounded). */
+        const val CORE_BRING_UP_BOUND_MS: Long = 75_000L
         /** Smart chain egress: the chain is released when it is at least this many times slower than the direct link … */
         const val CHAIN_EGRESS_SLOW_FACTOR: Float = 1.15f
         /** … and the direct link is at least this fast (a slow direct link does not count as "better"). */
@@ -329,7 +331,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val sessionBase = if (turboPin != null) applySavedBest(config, turboPin) else config
             val chainSearchWanted = strongMode && config.psiphonEnabled && !config.psiphonOnly && scoutSearchAllowed(config) &&
                 (config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL)
-            val useMux = (strongMode || turboMode) && scoutSearchAllowed(config)
+            val useMux = usesScoutLayout(config)
             val userPort = config.socksPort.toIntOrNull() ?: 1819
             val corePort = if (useMux) userPort + 1 else userPort
             // In the mux layout the session core's HTTP proxy follows the core (+100 above its SOCKS port; the HTTP mux
@@ -386,6 +388,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 val m = SocksMux(bindHost, userPort)
                 try {
                     m.start(corePort)
+                    // The chain split (Iranian destinations stay on the core while Psiphon is up) routes by this test.
+                    // The list is ~60k names: parsed once, off the caller's thread.
+                    m.setIranClassifier(withContext(Dispatchers.Default) { IranSplit.classifier(config) { asset -> runCatching { appContext.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull() } })
                     mux = m
                     LogRepository.i("[Controller] Link switching armed: core on $bindHost:$corePort, engine dials $bindHost:$userPort via mux")
                 } catch (e: Exception) {
@@ -654,7 +659,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         if (shouldCoreFirst) {
                             val modeDesc = if (isWireGuardFamily) "Psiphon over ${effectiveConfig.protocol} via http" else "MASQUE first -> Psiphon via http ($masqueOrder)"
                             LogRepository.i("[Controller] Psiphon ALWAYS $modeDesc")
-                            if (!startAetherInternal(effectiveConfig, bindAddress, attemptId)) {
+                            if (!startAetherBounded(effectiveConfig, bindAddress, attemptId)) {
                                 if (effectiveConfig.protocol == AetherProtocol.MASQUE && masqueOrder == "auto") {
                                     LogRepository.w("[Controller] MASQUE direct failed, falling back to Psiphon first")
                                 } else {
@@ -747,7 +752,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         var directSuccess = false
                         try {
                             LogRepository.i("[Controller] Psiphon FALLBACK mode -> trying direct first")
-                            directSuccess = if (chainAdopted) finishCoreStart(effectiveConfig, attemptId) else startAetherInternal(effectiveConfig, bindAddress, attemptId)
+                            directSuccess = if (chainAdopted) finishCoreStart(effectiveConfig, attemptId) else startAetherBounded(effectiveConfig, bindAddress, attemptId)
                         } catch (e: Exception) {
                             if (e is CancellationException) throw e
                             LogRepository.w("[Controller] Direct aether failed: ${e.localizedMessage}")
@@ -1064,7 +1069,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 turboAdopted = pre.adopted
                             }
                             ok = try {
-                                if (turboAdopted) finishCoreStart(effectiveConfig, attemptId) else startAetherInternal(pinned ?: effectiveConfig, bindAddress, attemptId)
+                                if (turboAdopted) finishCoreStart(effectiveConfig, attemptId) else startAetherBounded(pinned ?: effectiveConfig, bindAddress, attemptId)
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -1097,9 +1102,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             scoutSessionConfig = effectiveConfig
                             search = pre.result
                             if (activeAttemptId.get() != attemptId) return
-                            ok = if (pre.adopted) finishCoreStart(effectiveConfig, attemptId) else startAetherInternal(effectiveConfig, bindAddress, attemptId)
+                            ok = if (pre.adopted) finishCoreStart(effectiveConfig, attemptId) else startAetherBounded(effectiveConfig, bindAddress, attemptId)
                         } else {
-                            ok = startAetherInternal(effectiveConfig, bindAddress, attemptId)
+                            ok = startAetherBounded(effectiveConfig, bindAddress, attemptId)
                         }
                     } catch (e: Exception) {
                         if (e is CancellationException) throw e
@@ -1122,27 +1127,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         runCatching { runner.stop() }
                         waitForPortFree(bindHost, corePort, 1500)
                         notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-                        ok = startAetherInternal(effectiveConfig, bindAddress, attemptId)
+                        ok = startAetherBounded(effectiveConfig, bindAddress, attemptId)
                     }
                 }
                 if (!ok) {
                     // Last resort: the direct WireGuard/MASQUE link is unavailable on this network right now.
-                    // Psiphon comes up on its own so the user is not left offline; the dashboard says so.
-                    val psiphonLibraryPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
-                    if (config.lastResortFallback && psiphonLibraryPresent && activeAttemptId.get() == attemptId) {
-                        LogRepository.w("[Controller] Direct ${config.protocol} link failed -> last-resort fallback: Psiphon")
-                        stopScout()
-                        psiphonChaining = true
-                        Bridge.dualLayerActive.value = false
-                        runCatching { runner.stop() }
-                        waitForPortFree(bindHost, corePort, 1500)
-                        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-                        // The session config stays pure; only this attempt rides on Psiphon.
-                        startPsiphonOnly(config.copy(psiphonEnabled = true, psiphonOnly = true, chainProvider = ChainProvider.PSIPHON), attemptId)
-                        Bridge.lastResortActive.value = true
-                        LogRepository.i("[Controller] Last-resort fallback active: Psiphon-only tunnel (direct ${config.protocol} unavailable right now)")
-                        return
-                    }
+                    if (startLastResort(config, attemptId, bindHost, corePort)) return
                     throw IllegalStateException("Core failed direct")
                 }
                 if (ok && activeAttemptId.get() == attemptId && (effectiveConfig.dualLayer || config.bestConnectionEnabled)) {
@@ -1174,6 +1164,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val st = _status.value
             if (st == ConnectionStatus.STOPPED || st == ConnectionStatus.STOPPING) {
                 runCatching { cleanup(attemptId) }
+                return
+            }
+            if (activeAttemptId.get() != attemptId) {
+                // Superseded by a newer connect: its outcome is not the session's, and it must not mark it failed.
+                LogRepository.i("[Controller] connect $attemptId was superseded by attempt ${activeAttemptId.get()} -> its failure is dropped")
                 return
             }
             if (runner.connectionStatus.value != ConnectionStatus.RUNNING) {
@@ -1309,6 +1304,29 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
+    /**
+     * Last resort: the direct link did not come up on this network, Psiphon comes up on its own so the user is not
+     * left offline (the dashboard says so). True when the fallback was started; the caller then leaves the direct
+     * path. The session config stays pure: only this attempt rides on Psiphon.
+     */
+    private suspend fun startLastResort(config: AetherConfig, attemptId: Long, bindHost: String, corePort: Int): Boolean {
+        val psiphonLibraryPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
+        if (!config.lastResortFallback || !psiphonLibraryPresent || activeAttemptId.get() != attemptId) return false
+        LogRepository.w("[Controller] Direct ${config.protocol} link failed -> last-resort fallback: Psiphon")
+        stopScout()
+        psiphonChaining = true
+        Bridge.dualLayerActive.value = false
+        runCatching { runner.stop() }
+        waitForPortFree(bindHost, corePort, 1500)
+        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+        // Flagged before Psiphon is raised: the engine's switch to Psiphon arrives while it is being raised, and
+        // the mux (whose core is now stopped) must not swallow it.
+        Bridge.lastResortActive.value = true
+        startPsiphonOnly(config.copy(psiphonEnabled = true, psiphonOnly = true, chainProvider = ChainProvider.PSIPHON), attemptId)
+        LogRepository.i("[Controller] Last-resort fallback active: Psiphon-only tunnel (direct ${config.protocol} unavailable right now)")
+        return true
+    }
+
     private suspend fun startPsiphonOnly(config: AetherConfig, attemptId: Long) {
         // A Psiphon left trying by the two-layer link is reused here rather than started a second time.
         if (!PsiphonController.isRunning()) {
@@ -1400,14 +1418,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         LogRepository.i("[Controller] Tor proxy ready on 127.0.0.1:$torPort")
         if (config.torMode == TorMode.TOR) {
             LogRepository.i("[Controller] Tor settled (stable), switching engine to ${ActiveProxyProvider.torProxyUrl}")
-            try {
-                val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
-                    action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
-                    putExtra("host", "127.0.0.1")
-                    putExtra("port", torPort)
-                }
-                appContext.startService(intent)
-            } catch (_: Exception) {}
+            // Through the mux when it is armed (Iranian destinations stay on the core), else the engine itself moves.
+            pointEngineAt("127.0.0.1", torPort, chain = true)
             delay(800.milliseconds)
             if (activeAttemptId.get() != attemptId) {
                 abortTorChain("Stale attempt during Tor chain")
@@ -1786,6 +1798,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         var lastStatus = runner.connectionStatus.value
         var lastProgressAt = System.currentTimeMillis()
         var stallWarned = false
+        var codeWaitedMs = 0L
         while (currentCoroutineContext().isActive) {
             if (activeAttemptId.get() != attemptId) return false
             val coreStatus = runner.connectionStatus.value
@@ -1809,9 +1822,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (isWaitingForCode.value) {
                 lastProgressAt = System.currentTimeMillis()
                 delay(1000.milliseconds)
+                codeWaitedMs += 1_000L
                 continue
             }
-            if (maxWaitMs != null && System.currentTimeMillis() - waitStarted > maxWaitMs) {
+            // The bound is wall-clock from the start (a core that keeps rescanning never reports a failure on its
+            // own), minus the time the user was typing a login code.
+            if (maxWaitMs != null && System.currentTimeMillis() - waitStarted - codeWaitedMs > maxWaitMs) {
                 throw IllegalStateException("core did not validate within ${maxWaitMs / 1000}s")
             }
             val stalledMs = System.currentTimeMillis() - lastProgressAt
@@ -1933,7 +1949,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val psiphonFirst = config.psiphonEnabled && config.protocol == AetherProtocol.MASQUE && config.psiphonMasqueOrder.lowercase().trim() == "psiphon_first"
             val skip = when {
                 !config.instantConnect -> "disabled in settings"
-                config.strongConnection && scoutSupported(config) -> "strong connection measures before the connect"
+                config.strongConnection && scoutSearchAllowed(config) -> "strong connection measures before the connect"
                 // Already warm with exactly this signature: keep it. (Restarting here turned every network
                 // capability callback into a kill-and-respawn of the healthy core - the 1-4 s restart loop
                 // that made instant connect slow.) A core that died clears preWarmConfig, so this only
@@ -2043,8 +2059,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return scoutSupported(cfg)
     }
 
-    /** Strong or turbo on a scout-capable configuration: the cores live behind the mux on +1/+2. */
-    private fun usesScoutLayout(cfg: AetherConfig): Boolean = (cfg.strongConnection || cfg.turboConnect) && scoutSearchAllowed(cfg)
+    /**
+     * The mux layout: the cores live behind the mux on +1/+2. Strong or turbo on a scout-capable configuration, and
+     * every configuration a Psiphon chain can be raised on, strong or not — the chain's flows are split by
+     * destination there (Iranian destinations stay on the core) and the engine is never restarted onto Psiphon.
+     * Psiphon-only has no core to split for.
+     */
+    private fun usesScoutLayout(cfg: AetherConfig): Boolean =
+        ((cfg.strongConnection || cfg.turboConnect) && scoutSearchAllowed(cfg)) || (cfg.psiphonEnabled && !cfg.psiphonOnly)
 
     /** Port the core itself listens on: the configured one, or +1 when the mux owns the configured one. */
     private fun corePortFor(cfg: AetherConfig): Int {
@@ -2086,6 +2108,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return ConnectionScout(appContext, object : ConnectionScout.Host {
             override fun userPort(): Int = scoutSessionConfig?.socksPort?.toIntOrNull() ?: fallbackCfg.socksPort.toIntOrNull() ?: 1819
             override fun activeCorePort(): Int = this@ConnectionController.activeCorePort
+            override fun activeEdge(): ScoutCandidate? = this@ConnectionController.activeSessionEdge()
             override fun sessionConfig(): AetherConfig = scoutSessionConfig ?: fallbackCfg
             override suspend fun switchTo(candidate: ScoutCandidate, live: ConnectionScout.LiveCore?): Boolean = scoutSwitchTo(candidate, live)
             override fun sessionLive(): Boolean = _status.value != ConnectionStatus.STOPPED && _status.value != ConnectionStatus.STOPPING && _status.value != ConnectionStatus.ERROR
@@ -2240,6 +2263,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 activeCorePort = newPort
                 scoutSessionConfig = targetCfg
                 runner = newRunner
+                newRunner.promoteToSession()
                 attachRunner(newRunner)
                 // The replaced link stays a hot standby for a while (see [standbyPort]); it is released when the
                 // agent has proven the new link or the window is over.
@@ -2273,6 +2297,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (bringUp(newRunner, target, "$bindHost:$oldPort")) {
                 scoutSessionConfig = target
                 runner = newRunner
+                newRunner.promoteToSession()
                 attachRunner(newRunner)
                 LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} (in-place restart on port $oldPort)")
                 return true
@@ -2350,19 +2375,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val port = url.substringAfterLast(":").toIntOrNull() ?: 3080
         ActiveProxyProvider.psiphonProxyUrl = url
         Bridge.dualLayerActive.value = true
-        try {
-            val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
-                action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
-                putExtra("host", "127.0.0.1")
-                putExtra("port", port)
-            }
-            appContext.startService(intent)
-        } catch (_: Exception) {}
+        pointEngineAt("127.0.0.1", port, chain = true)
         if (cfg.dualLayer) {
             chainUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
             startChainWatch(attemptId)
         }
-        LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: engine -> Psiphon 127.0.0.1:$port -> core http://127.0.0.1:${httpEntryPoint(cfg)}")
+        val enginePath = if (chainViaMux()) "engine stays on the mux, new flows split by destination -> Psiphon 127.0.0.1:$port (Iranian destinations stay on the core)" else "engine -> Psiphon 127.0.0.1:$port"
+        LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: $enginePath -> core http://127.0.0.1:${httpEntryPoint(cfg)}")
         measureFastest(attemptId, port, "psiphon", null, null)
         // The chain rides on the user's own protocol, so its edge is searched again like any other session's:
         // every few minutes the strongest edge is re-measured against new ones and the muxes are flipped onto
@@ -2520,6 +2539,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val cfg = runCatching { AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig() }.getOrNull()
         val host = cfg?.socksHost?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
         val port = cfg?.socksPort?.toIntOrNull() ?: 1819
+        pointEngineAt(host, port, chain = false)
+        LogRepository.i("[Controller] Psiphon chain released: engine back on the direct link $host:$port")
+    }
+
+    /**
+     * Where the engine's new flows go from now on. With the mux armed (strong/turbo layouts) the engine itself never
+     * moves: it keeps dialing the mux, which routes each new flow to the chain or the core by destination (Iranian
+     * destinations stay on the core). The engine used to be restarted onto Psiphon and back at every chain change,
+     * which dropped every open flow and the mapped-DNS cache each time. Without a mux the engine is restarted onto
+     * the port, as before.
+     */
+    private fun pointEngineAt(host: String, port: Int, chain: Boolean) {
+        val m = mux
+        if (m?.isActive == true) {
+            m.setChainUpstream(if (chain) port else 0)
+            return
+        }
         try {
             val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
                 action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
@@ -2528,7 +2564,43 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             appContext.startService(intent)
         } catch (_: Exception) {}
-        LogRepository.i("[Controller] Psiphon chain released: engine back on the direct link $host:$port")
+    }
+
+    /** True while the mux routes the engine's flows: the engine then stays on the user port for the whole session. */
+    fun chainViaMux(): Boolean = mux?.isActive == true
+
+    /**
+     * The edge the session core runs on right now, as the core reports it: the agent's card and its baseline need
+     * the name of the link in use (1.17.0 showed "—" for every adopted or turbo session, so the per-edge memory was
+     * never credited for the link actually in use).
+     */
+    private fun activeSessionEdge(): ScoutCandidate? {
+        val cfg = scoutSessionConfig ?: return null
+        val proto = cfg.protocol.name.lowercase()
+        return when (cfg.protocol) {
+            AetherProtocol.WG, AetherProtocol.GOOL -> runner.currentEdge?.let { ScoutCandidate(label = "WireGuard", endpoint = it, protocol = proto, transport = "udp") }
+            AetherProtocol.MASQUE -> cfg.peer.takeIf { it.isNotBlank() }?.let { ScoutCandidate(label = if (cfg.h2Mode) "MASQUE H2" else "MASQUE", endpoint = it, protocol = proto, transport = if (cfg.h2Mode) "h2" else "h3") }
+            else -> null
+        }
+    }
+
+    /**
+     * The bring-up with a wall-clock bound whenever a last resort stands behind it. A core whose hunt keeps
+     * "scanning fresh" never reports a failure (every rescan is a status change, and each one reset the stall clock),
+     * so on a network where WireGuard is blocked the connect waited for minutes and the Psiphon fallback never had
+     * its turn. False when the bound is hit, exactly like a core that gave up.
+     */
+    private suspend fun startAetherBounded(config: AetherConfig, bindAddress: String, attemptId: Long): Boolean {
+        val bound = if (config.lastResortFallback) CORE_BRING_UP_BOUND_MS else null
+        if (bound == null) return startAetherInternal(config, bindAddress, attemptId)
+        return try {
+            startAetherInternal(config, bindAddress, attemptId, maxWaitMs = bound)
+        } catch (e: IllegalStateException) {
+            // A cancelled attempt (CancellationException is an IllegalStateException) is not a verdict on the link.
+            if (e is CancellationException || activeAttemptId.get() != attemptId) throw e
+            LogRepository.w("[Controller] no data plane ${bound / 1000}s after the core was started -> the direct ${config.protocol} link counts as down (${e.localizedMessage})")
+            false
+        }
     }
 
     private fun stopChainWatch() {
@@ -2601,6 +2673,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // From here on the measured core is the session's runner (never released by the caller).
         runCatching { runner.release() }
         runner = live.runner
+        live.runner.promoteToSession()
         activeCorePort = live.port
         mux?.setUpstream(live.port)
         httpMux?.setUpstream(live.httpPort)
@@ -2700,7 +2773,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     @Suppress("UNUSED_EXPRESSION")
     private suspend fun cleanup(attemptId: Long) {
-        if (activeAttemptId.get() == attemptId) {
+        val live = activeAttemptId.get()
+        if (live != 0L && live != attemptId) {
+            // A connect that a newer connect superseded must not tear the newer session down with it (1.17.0: the
+            // stale attempt's failure path stopped the new session's mux, scout and core).
+            LogRepository.i("[Controller] teardown of attempt $attemptId skipped: attempt $live owns the session")
+            return
+        }
+        if (live == attemptId) {
             activeAttemptId.set(0)
         }
         heartbeatJob?.cancel()

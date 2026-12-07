@@ -48,7 +48,15 @@ private val MimReadyRegex = Regex("""masque-in-masque\s+ready:?\s*(\S+)\s*\(oute
  * ready (its port was still taken, the edge refused the handshake) is not restarted — the search measures it as a
  * failure and moves on instead of a restart storm on the same port.
  */
-class AetherProcessRunner(private val context: Context, private val probeMode: Boolean = false) {
+class AetherProcessRunner(private val context: Context, private var probeMode: Boolean = false) {
+    /**
+     * A search core whose process became the session's (the agent adopted it in place): from here it is the
+     * session's own core — its rescans and reconnects move the gate and the chain like any session core's would.
+     */
+    fun promoteToSession() {
+        probeMode = false
+    }
+
     private val lock = Any()
     private var process: Process? = null
     private var runnerJob: Job? = null
@@ -64,6 +72,11 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
     private val _connectionStatus = MutableStateFlow(ConnectionStatus.STOPPED)
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
 
+    /** The edge the core says it runs on ("ip:port"), from its own log; null before its first selection. */
+    @Volatile
+    var currentEdge: String? = null
+        private set
+
     private val quickRetryPending = AtomicBoolean(false)
 
     /** Silence on a WireGuard tunnel before the core counts it as dead (the default 10 s fires on a lossy DNS path). */
@@ -76,6 +89,7 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
         corePortTag = bindAddress.substringAfterLast(':').toIntOrNull()?.toString() ?: ""
         synchronized(lock) {
             if (runnerJob?.isActive == true) return
+            currentEdge = null
 
             val attemptId = currentAttemptId.incrementAndGet()
             updateState(ConnectionStatus.STARTING, attemptId)
@@ -600,6 +614,11 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
             }
         }
 
+        val edgeAt = line.indexOf(EDGE_MARK)
+        if (edgeAt >= 0) {
+            line.substring(edgeAt + EDGE_MARK.length).trim().split(' ').firstOrNull()?.takeIf { it.isNotEmpty() && it.length <= 64 }?.let { currentEdge = it }
+        }
+
         val isCriticalError = (lower.contains("fatal") || lower.contains("panic")) &&
                 !lower.contains("socksbridge") &&
                 !lower.contains("connection failed")
@@ -619,7 +638,9 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
                 goolOuterValidated = false
                 dataPlaneOk = false
                 quickRetryPending.set(false)
-                SocksGate.setReady(SocksReadiness.NOT_READY)
+                // The gate belongs to the session: a search core rescanning must not close it under the live link
+                // (the bridge then reset every new flow until something re-probed the core).
+                if (!probeMode) SocksGate.setReady(SocksReadiness.NOT_READY)
                 updateState(ConnectionStatus.STARTING, attemptId)
             }
             lower.contains("validating") -> {
@@ -663,8 +684,9 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
                 if (isReconnecting.compareAndSet(false, true)) {
                     goolOuterValidated = false
                     dataPlaneOk = false
-                    SocksGate.setReady(SocksReadiness.NOT_READY)
-                    if ((PsiphonController.isConnected() || TorController.isConnected()) && quickRetryPending.compareAndSet(false, true)) {
+                    if (!probeMode) SocksGate.setReady(SocksReadiness.NOT_READY)
+                    if (!probeMode && (PsiphonController.isConnected() || TorController.isConnected()) && quickRetryPending.compareAndSet(false, true)) {
+                        // A search core's "connection refused" on its forced peer is not the session's gateway going away.
                         LogRepository.i("[AetherCore] Cached gateway lost; scheduling single 3s quick retry (chain up)", "AetherCore")
                     }
                     updateState(ConnectionStatus.RECONNECTING, attemptId)
@@ -782,6 +804,8 @@ class AetherProcessRunner(private val context: Context, private val probeMode: B
     }
 
     private companion object {
+        /** The core's own announcement of the endpoint it settled on, e.g. "[+] using cloudflare edge 188.114.98.1:1701". */
+        const val EDGE_MARK = "using cloudflare edge "
         const val PORT_RELEASE_WAIT_MS = 400L
     }
 }

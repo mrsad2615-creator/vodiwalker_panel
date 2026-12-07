@@ -1,7 +1,7 @@
 {
-  "version": "1.17.0",
-  "version_code": 31,
+  "version": "1.17.1",
+  "version_code": 32,
   "is_beta": false,
-  "changelog": "Agent 2.0: per-edge memory across sessions (reliability, cooldowns), confidence-weighted decisions with expected gain vs switch cost, escalation ladder (trend detection -> light/normal/wide waves -> hot-standby fallback -> chain), self-tuning thresholds; latency gate before any probe download; layered link chart (RTT + throughput + reference); one motion vocabulary (no slow springs, breathing never drives a spring); CI quality gate (detekt, lint, Compose stability, layout audit, motion budget).",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.0-android"
+  "changelog": "Chain split by destination (Iranian sites and apps keep working while the Psiphon chain is up: they stay on the core, which sends them out directly), chain up/down without restarting the engine (no dropped flows, DNS cache kept), the search cores no longer touch the live link's gate, agent baseline from the link's first answer (no false slow), faded-link retry ladder (1-5 min), bring-up bound with the Psiphon last resort (75 s), the card names the edge in use, lighter mux buffers, one bring-up at a time, largeHeap.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.1-android"
 }

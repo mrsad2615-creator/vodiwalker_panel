@@ -16,6 +16,7 @@
     <application
         android:name="io.github.immaghzbad.aetherst.AetherSTApp"
         android:allowBackup="true"
+        android:largeHeap="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         tools:replace="android:fullBackupContent"

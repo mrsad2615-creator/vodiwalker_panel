@@ -37,8 +37,9 @@ Two hard rules that came out of the research and are now enforced everywhere:
 ### Home
 * Hero card re-cut: 104 px orbital gauge with a 60-tick bezel, band pill
   («متعادل و پایدار» + `±0` delta), a 7-bar week ribbon (today last, RTL-safe
-  `direction`), an LTR stat strip (focus / sessions / streak / logged minutes)
-  and a 3-up progress trio with bullet bars.
+  `direction`), an LTR 3-up stat strip (sessions / streak / logged minutes) and
+  a 3-up progress trio with bullet bars. Focus minutes live in the trio and in
+  the start bar, so the fourth stat was cut instead of repeating a number.
 * Studio grid: `.studio-mini-card.v98` — domain glyph, 44×16 sparkline with a
   zero-baseline and faint dashed midline, protocol count, and an 18-point
   delta chip. Averages caption sits in the section head («میانگین ۸۲%»).
@@ -47,12 +48,16 @@ Two hard rules that came out of the research and are now enforced everywhere:
   floats.
 * Coach line, focus CTA bar, habits rail and journal were re-styled and the
   mood picker was replaced by a **5-stop scale** (`.ms-track`, one filled cell
-  + `—/100` readout) instead of five grey buttons.
+  + `—/100` readout) instead of five grey buttons. Each stop is 44 px tall with
+  its own label and, in LTR only, an `A–E` key cap; «انرژی پایین / ذهن شفاف»
+  anchors the two ends so the direction of the scale is never in doubt.
 
 ### Labs (training hub)
 * Head card: mean %, plus a **per-domain spread panel** — four labelled bars
   with numbers and a «بیشترین فاصله ۱۱» footer. This replaced a 76 px radar
-  whose four points were unreadable at phone scale.
+  whose four points were unreadable at phone scale. The duplicate 4-pill filter
+  rail above the list was deleted: the four field tiles directly above it are
+  already the filter, so one control now does one job.
 * Resume banner, then a **field rail inside the list card** (`t-field-rail`) so
   the filter lives with the thing it filters; the `همه` chip only appears when
   a filter is active.
@@ -60,10 +65,12 @@ Two hard rules that came out of the research and are now enforced everywhere:
   and a numeric score chip (`77%`) that opens the protocol briefing.
 
 ### Check-in / assessment
-* Streak hero: 14-day numeral, then a **GitHub-style calendar rebuilt as four
-  labelled week rows** — each row is `caption · 7 day cells · n/7`. Reading a
-  single week no longer requires counting columns, and the current day is
-  outlined. Weekly-load footnote with legend («کم … زیاد»).
+* Streak hero: the numeral stacks **over** its unit («روز پیوسته») at 2.75 rem,
+  so the eye reads one number, not a line of mixed-direction text. The calendar
+  is a **GitHub-style grid rebuilt as four labelled week rows** — each row is
+  `caption · 7 day cells · n/7`; captions are relative («این هفته / هفته پیش /
+  ۲ هفته پیش / ۳ هفته پیش»), the current day is outlined, and the weekly-load
+  footnote carries the «کم … زیاد» legend.
 * `k-cta-bar` start button, 4-step calibration ladder, and today's session
   timeline.
 * **The assessment itself was rebuilt** (stages 1–4 + result): one task per
@@ -81,7 +88,8 @@ Two hard rules that came out of the research and are now enforced everywhere:
   label.
 * Divergence card: each field's bar grows from a shared zero line, signed value
   on the right, plus a **legend** (`| میانگین ۸۲ · — بالاتر · — پایینتر`) and a
-  `σ` in the section head.
+  `σ 4` in the section head, isolated LTR so the symbol never jumps to the far
+  side of the header in Persian.
 
 ### Plan / Quests / Library / Settings
 * Four-tab rail with icons (`more-rail`).
@@ -102,11 +110,18 @@ Two hard rules that came out of the research and are now enforced everywhere:
   10-pip rung row with `L{n}/10`, and info/start actions on a hairline footer
   (was: a 38 px dial per card, i.e. nine gauges on one screen).
 * Briefing: kicker line `QUEST+ · بینایی · L4`, name, citation in small caps,
-  the paradigm as a quoted strip, 3-stat row, the adaptive ladder (10 rungs,
-  axis label, manual slider) and the scope note.
+  then a **two-line paradigm block** — the acronym sits as an eyebrow chip
+  (`UFO` / `UFOV`) with the label «پارادایم مرجع», and the paradigm's plain name
+  gets its own full-width LTR line. It replaces a single strip where the
+  acronym and the name were fighting for the same baseline. Then the 3-stat
+  row, the adaptive ladder (10 rungs, axis label, manual slider) and the scope
+  note.
 * Arena: the peer-protocol pill row was replaced by a **dot switcher**
   (`.ab-switch`, active dot stretches to 16 px) so the instrument owns the
-  screen; the instrument card carries its own gradient plate.
+  screen; the instrument card carries its own gradient plate and takes the
+  optical centre of the free height via `margin-block: auto` (auto margins,
+  not `justify-content`, so a tall instrument still scrolls from its top
+  instead of clipping). The same applies to the result card.
 * Result: verdict dial (270° sweep, animated with `dialIn`), tier chip
   (Excellent ≥ 90 / Clean ≥ 78 / Consolidating ≥ 60 / Weak), signed delta vs
   the previous session, a 3-up KPI row (accuracy, mean latency, personal peak),
@@ -123,7 +138,7 @@ Two hard rules that came out of the research and are now enforced everywhere:
 |---|---|
 | Smoke suite | **150 / 150 pass, 0 fail** |
 | axe-core (24 surfaces: 5 tabs × states, 5 assessment stages, 4 more-tabs, deck/briefing/arena/result, pearl, EN) | **0 violations** |
-| Lighthouse 13 — performance / a11y / best-practices / SEO | **100 / 100 / 100 / 100**, three consecutive runs (two runs of 99 came from a cold FCP of 1.7 s on the shared sandbox; warm runs are 100) |
+| Lighthouse 13 — performance / a11y / best-practices / SEO | **100 / 100 / 100 / 100** on warm runs (repeated passes); a cold run on the shared sandbox scores 99 from a 1.7 s FCP. a11y, best-practices and SEO never drop below 100 |
 | eslint 8 (app, engines, catalog-core) | **0 problems** |
 | stylelint (single stylesheet) | **0 problems** |
 | Console errors while driving all screens | **none** |
@@ -132,20 +147,20 @@ Two hard rules that came out of the research and are now enforced everywhere:
 
 | Asset | Raw | gzip |
 |---|---|---|
-| `styles.min.css` | 161,546 B | 27,817 B |
-| `app.min.js` | 150,881 B | 42,583 B |
+| `styles.min.css` | 163,519 B | 28,146 B |
+| `app.min.js` | 150,939 B | 42,755 B |
 | `catalog-core.min.js` | 17,415 B | 4,347 B |
 | `catalog.min.js` | 44 KB | — |
 | `engines.min.js` (lazy) | 52 KB | — |
 
 Lighthouse no longer flags any rendering-blocking or layout-shift problem;
-the remaining “unused CSS 27 KiB” line is the app's 783 classes split across
+the remaining “unused CSS 28 KiB” line is the app's 792 classes split across
 one stylesheet — the whole UI is client-rendered, so the first paint exercises
 a small subset by definition. It costs 0 score points.
 
 ### Design-system counters
 
-* 200 pearl-theme overrides (`html[data-theme="frosted-pearl"] …`) — every new
+* 207 pearl-theme overrides (`html[data-theme="frosted-pearl"] …`) — every new
   v9.8 class has a light-theme twin; no screen was left “dark-on-light”.
 * 40 keyframes, all CSS-only; every new animation runs on `transform`/`opacity`
   (compositor-friendly, INP-safe).
@@ -169,6 +184,12 @@ a small subset by definition. It costs 0 score points.
 | 22–29 | `22_pearl_home` … `29_pearl_result` | the same surfaces in **Frosted Pearl** |
 | 30–34 | `30_en_home` … `34_en_quests` | the same surfaces in **English / LTR** |
 
+Parity pass (this cycle): the English canvas no longer inherits Persian-only
+content — journal stamps («Yesterday · 09:40», «2 days ago · 18:10») and tag
+chips («Clear mind», «Eye fatigue») are localised from the stored entry, the
+`A–E` key caps appear only in LTR, and Pearl gained real `.journal-dot` stops
+(previously white dots on a white card) and correct journal dividers.
+
 Note on the parity shots: the numbers differ slightly from the Persian set
 because the probe drives real interactions (a completed assessment shifts the
 blended scores by design — `score = round(prev × 0.5 + new × 0.5)`). That is
@@ -178,8 +199,10 @@ the staircase doing its job, not a layout difference.
 
 ## 5. Known trade-offs
 
-* `#app-viewport.run-mode / .arena-result` centre their content vertically.
-  On very short viewports (< 620 px) the card scrolls instead of shrinking —
+* The timed stage and the result card are centred with auto block margins, not
+  `justify-content: center`: a centred flex container with overflowing content
+  puts its first line above the scroll origin and clips it. On very short
+  viewports (< 620 px) the card therefore starts at the top and scrolls —
   deliberate, because the stimulus must never be clipped.
 * The 4-week calendar gets its weekday header from `new Date()`, so the header
   rotates with the real day (س for today). The Farsi single-letter labels are a

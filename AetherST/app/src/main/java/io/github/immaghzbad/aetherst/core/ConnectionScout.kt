@@ -769,10 +769,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     // ------------------------------------------------------------------ measuring
 
-    /** The link the tunnel is on right now, measured through the user-facing port. */
     /** Delay before the next look at a faded link: 1 min, 2, 4, then every 5 min. */
     private fun fadedRetrySec(retries: Int): Int = (FADED_RETRY_BASE_SEC shl (retries - 1).coerceIn(0, 4)).coerceAtMost(FADED_RETRY_CAP_SEC)
 
+    /** The link the tunnel is on right now, measured through the user-facing port. */
     private suspend fun measureCurrent(base: AetherConfig, port: Int, bytes: Int, known: ScoutCandidate?, windowNs: Long = LinkProbe.DOWNLOAD_WINDOW_NS): ScoutCandidate {
         val label = known?.label ?: protocolLabel(base)
         val proto = known?.protocol ?: base.protocol.name.lowercase()

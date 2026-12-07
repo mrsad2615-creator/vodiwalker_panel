@@ -165,7 +165,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val pool = probePorts(host.userPort()).filter { it !in host.busyPorts() }
         // Edges that failed repeatedly on this device sit out the first part of the pre-connect search (cooldown,
         // see LinkIntelligence.EdgeMemory); the budget goes to the ones that answered before.
-        val candidates = memory.rank(buildCandidates(base, seeds), System.currentTimeMillis(), MAX_CANDIDATES)
+        val candidates = LinkIntelligence.Memory.load(context).rank(buildCandidates(base, seeds), System.currentTimeMillis(), MAX_CANDIDATES)
         val total = candidates.size
         val measured = ArrayList<ScoutCandidate>(total)
         releaseCore()

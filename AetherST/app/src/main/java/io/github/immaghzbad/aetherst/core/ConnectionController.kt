@@ -1317,11 +1317,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-    /** The side road goes: the mux forgets it (nothing was pointed at it), Psiphon stops — unless it became the chain. */
-    private fun releaseRescueChain() {
+    /**
+     * The side road goes: the mux forgets it (nothing was pointed at it), Psiphon stops — unless it became the chain.
+     * Called from the watch's own coroutine, which then ends: it must not cancel itself before Psiphon is stopped.
+     */
+    private suspend fun releaseRescueChain() {
         if (!Bridge.rescueChainActive.value) return
-        rescueWatchJob?.cancel()
-        rescueWatchJob = null
         Bridge.rescueChainActive.value = false
         if (Bridge.dualLayerActive.value) {
             LogRepository.i("[Rescue] the side road had become the chain -> Psiphon stays up for it")

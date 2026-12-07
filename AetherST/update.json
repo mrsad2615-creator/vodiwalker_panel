@@ -1,7 +1,7 @@
 {
-  "version": "1.17.2",
-  "version_code": 33,
+  "version": "1.17.3",
+  "version_code": 34,
   "is_beta": false,
-  "changelog": "No more self-inflicted switching: the agent measures the live link on the session core itself (the probe core's figure was taken as the baseline, so every healthy link read 'slow' a minute after connect), the throughput baseline is the first live download, a switch or a chain change settles 90 s before any verdict, a switch while the Psiphon chain is up carries its cost; the old core of a switch stays while the chain's tunnels still ride it (up to 30 min instead of 3, which cut Psiphon off after every switch); chain worth decided on two measurements 60 s after it came up; the chain is released when the core behind it dies twice; probe ports never land on a core the session still holds; edges that fail repeatedly sit out (cooldown from 2 failures when never answered, left out of the wave); heartbeat follows a moved link; the exit lookup waits for Psiphon's tunnel and queued callers take the fresh answer; per-destination road memory in the mux (a destination refused by the core is tried on the other road at once and remembered; the faster-answering road goes first) and the side road: Psiphon raised only for the destinations the core keeps refusing, released when nobody needs it.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.1-android"
+  "changelog": "Raw link power first: the core now runs on its High performance profile by default (its TCP receive buffers, HTTP/2 windows and flow channel were on the Medium tier, a hard ceiling under what the edge could carry); the pre-connect search keeps the two strongest measured cores alive, so a link that dies right after its measurement is replaced by its measured runner-up at once instead of an unmeasured edge and a second 30 s connect; the search ends at its 14 s budget; an edge that lost its core is remembered as unreliable; the Psiphon chain starts as the side road and becomes the primary road only when it proves faster than the direct link (it was slower in every session and cost ~3 minutes each time); the first launch provisions one WARP identity instead of one per core.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.3-android"
 }

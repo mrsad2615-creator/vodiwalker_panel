@@ -44,10 +44,10 @@ enum class AetherIpMode(val rawValue: String, val displayName: String) {
 
 @Serializable
 enum class AetherPerfProfile(val rawValue: String, val displayName: String) {
-    AUTO("auto", "Auto (Recommended)"),
+    AUTO("auto", "Maximum Speed (Recommended)"),
     LOW("low", "Power Saver (Low CPU)"),
     MEDIUM("medium", "Balanced Performance"),
-    HIGH("high", "Maximum Speed (High CPU)")
+    HIGH("high", "Maximum Speed (forced)")
 }
 
 @Serializable

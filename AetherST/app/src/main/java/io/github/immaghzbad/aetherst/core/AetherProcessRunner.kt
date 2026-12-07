@@ -20,6 +20,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
+import java.io.File
 import java.io.BufferedWriter
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
@@ -87,6 +88,33 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
 
     /** The port this core listens on (0 before its first start): the probe pool must never land on it. */
     fun port(): Int = corePortTag.toIntOrNull() ?: 0
+
+    /**
+     * Waits (probe cores only) while another core is provisioning the WARP identity, so one identity is created
+     * once instead of one per core (see the class KDoc). The first core through the gate starts at once and does
+     * the provisioning itself; the others wait for the file to appear, or at most [IDENTITY_WAIT_MS].
+     */
+    private suspend fun awaitWarpIdentity() {
+        val f = File(context.filesDir, IDENTITY_FILE)
+        if (f.exists()) return
+        // The gate is the moment the current provisioning started: a core that took it and never produced the file
+        // (its edge did not answer) does not block the next one for longer than the wait.
+        val now = System.currentTimeMillis()
+        val taken = provisioningSince.get()
+        if (taken == 0L || now - taken > IDENTITY_WAIT_MS) {
+            if (provisioningSince.compareAndSet(taken, now)) {
+                LogRepository.i("[Core] no WARP identity yet -> this core provisions it; the other cores wait for it")
+                return
+            }
+        }
+        val until = now + IDENTITY_WAIT_MS
+        LogRepository.i("[Core] no WARP identity yet -> waiting for the first core to provision it (up to ${IDENTITY_WAIT_MS / 1000}s)")
+        while (!f.exists() && System.currentTimeMillis() < until) {
+            if (!currentCoroutineContext().isActive) return
+            delay(250)
+        }
+        LogRepository.i(if (f.exists()) "[Core] the WARP identity is in place -> starting" else "[Core] no WARP identity after ${IDENTITY_WAIT_MS / 1000}s -> starting anyway")
+    }
 
     fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: suspend () -> String = { "" }) {
         corePortTag = bindAddress.substringAfterLast(':').toIntOrNull()?.toString() ?: ""
@@ -476,15 +504,23 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             env["AETHER_ROUTE_SNIFF_MS"] = config.sniffingTimeoutMs.toString()
             env["AETHER_REPROVISION"] = if (config.reprovision) "1" else "0"
 
-            // "auto" resolves to the desktop-sized High tier on any 8-core phone: 2.5 MB of
-            // netstack buffers per TCP connection and a 7 MB UDP socket buffer, which is
-            // memory pressure the whole system feels. Balanced keeps ~80 Mbps of window at a
-            // 100 ms RTT at half the memory; an explicit choice is passed through untouched.
+            // "auto" is High (1.17.3): the buffers are ceilings that grow on demand, not reservations — Medium's
+            // 1 MB TCP receive buffer capped a download at ~7 MB/s on a 140 ms link, and the device log of 1.17.2
+            // showed every core on Medium with the link far below what the edge could carry. An explicit choice
+            // (Balanced / Power Saver) is passed through untouched for anyone who prefers it.
             env["AETHER_PERF_PROFILE"] =
-                if (config.perfProfile == AetherPerfProfile.AUTO) AetherPerfProfile.MEDIUM.rawValue else config.perfProfile.rawValue
+                if (config.perfProfile == AetherPerfProfile.AUTO) AetherPerfProfile.HIGH.rawValue else config.perfProfile.rawValue
             env["AETHER_LOG_LEVEL"] = config.coreLogLevel.rawValue
 
             pb.redirectErrorStream(true)
+
+            // First launch: the core provisions a WARP identity into <filesDir>/aether.toml when the file is missing.
+            // Three cores starting at once (1.17.2: the session core and two probes) each provisioned one and
+            // overwrote each other's — three handshakes on a fresh radio, the first one at 865 ms. So while the
+            // file is missing only the first core starts; the others wait for it to appear (the core writes it
+            // within seconds of a successful provisioning) or, at most, this long, then start anyway.
+            val warpIdentity = config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL || config.protocol == AetherProtocol.ZERO_TRUST
+            if (probeMode && warpIdentity) awaitWarpIdentity()
 
             proc = withContext(Dispatchers.IO) { pb.start() }
 
@@ -807,6 +843,12 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     }
 
     private companion object {
+        /** The identity the core provisions on first use (its working directory is the app's files dir). */
+        const val IDENTITY_FILE = "aether.toml"
+        /** How long a core waits for another one's provisioning before starting anyway. */
+        const val IDENTITY_WAIT_MS = 15_000L
+        /** When the current provisioning started (0 = none): the first core through takes it, the others wait for the file. */
+        val provisioningSince = AtomicLong(0L)
         /** The core's own announcement of the endpoint it settled on, e.g. "[+] using cloudflare edge 188.114.98.1:1701". */
         const val EDGE_MARK = "using cloudflare edge "
         const val PORT_RELEASE_WAIT_MS = 400L

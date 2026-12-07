@@ -133,6 +133,12 @@ object LinkIntelligence {
             m.record(c.ok, c.latencyMs, c.kbps, c.score, now)
         }
 
+        /** An edge that measured well and lost its core a moment later: a failure on top of the hit (see the pre-search). */
+        fun recordLost(c: ScoutCandidate, now: Long = System.currentTimeMillis()) {
+            val m = edges.getOrPut(c.endpoint) { EdgeMemory(c.endpoint) }
+            m.record(false, c.latencyMs, c.kbps, c.score, now)
+        }
+
         fun serialize(now: Long): String = edges.values
             .filter { now - it.lastTryAt <= MEMORY_TTL_MS }
             .sortedByDescending { it.lastTryAt }

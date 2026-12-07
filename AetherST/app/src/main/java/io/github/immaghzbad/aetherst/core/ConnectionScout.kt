@@ -138,6 +138,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     @Volatile
     private var kept: Probe? = null
 
+    /**
+     * The second-strongest core of the current search, also kept alive: when the best one stops answering
+     * (the :1701 edges of 1.17.2 died within seconds of their throughput burst) the runner-up takes its place at
+     * once, instead of every measured core being gone and the connect falling back to an unmeasured one.
+     */
+    @Volatile
+    private var spare: Probe? = null
+
     @Volatile
     private var running = false
 
@@ -187,20 +195,28 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 (pool.firstOrNull { it !in taken } ?: pool[ordinal % pool.size]).also { busyPorts += it }
             }
             try {
-                val p = probeCandidate(base, c, port, bindHost, bytes, timeout)
+                val p = probeCandidate(base, c, port, bindHost, bytes, timeout, deadlineAtStart = deadline)
                 // The cores to stop once the bookkeeping is done: stopping one waits for its process, never under the lock.
                 var retired: Probe? = null
                 val snapshot = synchronized(lock) {
                     measured += p.candidate
                     val prev = kept
+                    val prevSpare = spare
                     if (p.candidate.ok && (prev == null || p.candidate.score > prev.candidate.score)) {
-                        // Only the strongest core so far stays alive (it becomes the session); every other probe is released now.
-                        retired = prev
+                        // The two strongest cores stay alive (the best becomes the session, the runner-up is its
+                        // stand-in); every other probe is released now.
+                        retired = prevSpare
+                        spare = prev
                         kept = p
                         LogRepository.i(
                             "[Scout] ${p.candidate.label} ${p.candidate.endpoint} is the strongest so far (latency=${p.candidate.latencyMs}ms " +
-                                "kbps=${p.candidate.kbps} score=${(p.candidate.score * 100).toInt()}%) -> its core is kept as the session candidate",
+                                "kbps=${p.candidate.kbps} score=${(p.candidate.score * 100).toInt()}%) -> its core is kept as the session candidate" +
+                                (prev?.let { ", ${it.candidate.endpoint} stays as the runner-up" } ?: ""),
                         )
+                    } else if (p.candidate.ok && (prevSpare == null || p.candidate.score > prevSpare.candidate.score)) {
+                        retired = prevSpare
+                        spare = p
+                        LogRepository.i("[Scout] ${p.candidate.label} ${p.candidate.endpoint} (score=${(p.candidate.score * 100).toInt()}%) is the runner-up -> its core stays alive as the stand-in")
                     } else {
                         retired = p
                     }
@@ -222,7 +238,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     stop.set(true)
                     LogRepository.i(
                         "[Scout] strong link after ${snapshot.size} of $total probes (${bestSoFar.label} ${bestSoFar.endpoint}, " +
-                            "latency=${bestSoFar.latencyMs}ms kbps=${bestSoFar.kbps} score=${(bestSoFar.score * 100).toInt()}%) -> connecting on it now",
+                            "latency=${bestSoFar.latencyMs}ms kbps=${bestSoFar.kbps} score=${(bestSoFar.score * 100).toInt()}%) -> no more edges start, the probes in flight finish and the connect follows",
                     )
                 }
             } finally {
@@ -261,6 +277,25 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
         }
         // A kept core that stopped answering while the rest was measured is no session candidate.
+        // The runner-up is checked first: when it answers, it takes the best one's place at once (no second
+        // search, no unmeasured edge) — the best core is still given its one chance after that.
+        // The search's verdicts go into the edge memory like a live wave's (the pre-search never used to record,
+        // so an edge that measured well and died a moment later was ranked first again every connect: 1.17.2's
+        // :1701 edges). A kept core that stopped answering is recorded as a failure on top of its hit.
+        val memory = LinkIntelligence.Memory.load(context)
+        measured.forEach { memory.record(it) }
+        fun died(p: Probe) = memory.recordLost(p.candidate)
+        val spareProbe = spare
+        if (spareProbe != null) {
+            val rtt = runCatching { LinkProbe.ping(spareProbe.port, "stand-in ${spareProbe.candidate.endpoint}") }.getOrDefault(-1)
+            if (rtt < 0) {
+                LogRepository.w("[Scout] the runner-up core on ${spareProbe.candidate.endpoint} stopped answering -> releasing it")
+                spare = null
+                runCatching { spareProbe.runner.release() }
+                LinkProbe.forgetPort(spareProbe.port)
+                died(spareProbe)
+            }
+        }
         val survivor = kept
         if (survivor != null) {
             // Alive check only (one round trip): the kept core was measured with a steady-state download a moment ago.
@@ -270,9 +305,20 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 kept = null
                 runCatching { survivor.runner.release() }
                 LinkProbe.forgetPort(survivor.port)
+                died(survivor)
+                val standIn = spare
+                if (standIn != null) {
+                    kept = standIn
+                    spare = null
+                    LogRepository.w("[Scout] the runner-up ${standIn.candidate.label} ${standIn.candidate.endpoint} (latency=${standIn.candidate.latencyMs}ms kbps=${standIn.candidate.kbps}) takes over as the session candidate -> no new search")
+                }
             }
         }
+        LinkIntelligence.save(context, memory, LinkIntelligence.Tuning.load(context))
         val ranked = measured.filter { it.ok }.sortedByDescending { it.score }
+        // The winner must be a link whose core is alive: the best measured one when its core answered, else the
+        // runner-up that just took over. A measured link with no core is only dialled fresh when the measurement
+        // is recent enough (see below) and nothing alive outranks it.
         var winner = ranked.firstOrNull()
         if (winner != null && kept == null) {
             // Its core is gone (stale after 30 s of silence, or the edge dropped it): the edge is still the best
@@ -281,6 +327,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 LogRepository.w("[Scout] the best measured link lost its core and the measurement is old -> not pinning it")
                 winner = null
             }
+        }
+        if (kept != null && winner != null && winner.endpoint != kept.candidate.endpoint) {
+            // The runner-up took over: the search's result follows the core that is actually alive.
+            winner = kept.candidate
         }
         val duration = System.currentTimeMillis() - started
         val tested = measured.size
@@ -305,17 +355,34 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         return SearchResult(winner, measured.toList(), tested, duration)
     }
 
-    /** Hands the kept core over exactly once; null when no core is alive. */
+    /** Hands the kept core over exactly once; null when no core is alive. The runner-up core is released here. */
     fun takeCore(): LiveCore? {
-        val k = kept ?: return null
+        val k = kept ?: run { releaseSpare(); return null }
         kept = null
+        releaseSpare()
         return LiveCore(k.runner, k.candidate, k.cfg, k.port, k.httpPort)
     }
 
-    /** Releases the kept core (connect cancelled, stale attempt, or the controller did not adopt it). */
+    /**
+     * The runner-up core of the last search, handed over once, when the controller could not adopt the best one
+     * (it stopped answering between the search's last check and the adoption). Null when there is none.
+     */
+    fun takeStandIn(): LiveCore? {
+        val s = spare ?: return null
+        spare = null
+        return LiveCore(s.runner, s.candidate, s.cfg, s.port, s.httpPort)
+    }
+
+    /** Releases the kept core and its stand-in (connect cancelled, stale attempt, or the controller did not adopt it). */
     fun releaseCore() {
         kept?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
         kept = null
+        releaseSpare()
+    }
+
+    private fun releaseSpare() {
+        spare?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
+        spare = null
     }
 
     // ------------------------------------------------------------------ phase 2: watch after the connect
@@ -865,7 +932,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
          bytes: Int,
          timeoutMs: Long = PROBE_TIMEOUT_MS,
          windowNs: Long = LinkProbe.DOWNLOAD_WINDOW_NS,
-        gate: (suspend (Int) -> Boolean)? = null): Probe {
+        gate: (suspend (Int) -> Boolean)? = null,
+        deadlineAtStart: Long = Long.MAX_VALUE): Probe {
         val runner = AetherProcessRunner(context, probeMode = true)
         val httpPort = port + PROBE_HTTP_PORT_OFFSET
         val cfg = probeConfig(base, cand, httpPort)
@@ -900,8 +968,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // Phase 2, the measurement, with a budget of its own: three round trips and one or two downloads
             // (a second one on the warm connection for a contender), the steady-state figure the search ranks on.
             // Each request is cut off after [PROBE_CALL_TIMEOUT_SEC] on its own, so a stalled edge cannot hold
-            // its slot for longer than the measurement budget.
-            val r = withTimeoutOrNull(MEASURE_TIMEOUT_MS) {
+            // its slot for longer than the measurement budget. The budget is the search's time left, so a probe
+            // started late never runs past the search's deadline (1.17.2: 31 s on a 14 s budget).
+            val measureBudget = min(MEASURE_TIMEOUT_MS, (deadlineAtStart - System.currentTimeMillis()).coerceAtLeast(MIN_MEASURE_MS))
+            val r = withTimeoutOrNull(measureBudget) {
                 delay(250)
                 LinkProbe.measure(port, bytes, "${cand.label} ${cand.endpoint}", confirmAboveScore = GOOD_LINK_SCORE, callTimeoutSec = PROBE_CALL_TIMEOUT_SEC, windowNs = windowNs, gate = gate)
             }
@@ -1122,14 +1192,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
          *  14 s: a link that needs longer than this to answer is not a fast link — the core's own hunt (0.2 s per edge
          *  on average) takes over and the background watch optimises later. */
         const val PRE_BUDGET_MS: Long = 14_000L
-        /** Past the budget, the probes still in flight get this long to finish; then they are cut and the result stands. */
-        const val PRE_TAIL_MS: Long = 12_000L
+        /** Past the budget, the probes still in flight get this long to finish; then they are cut and the result stands.
+         *  Every measurement is bounded by the search's time left (see probeCandidate), so the tail only covers a
+         *  download that is already in flight — the search ends at budget + tail, never at 31 s (1.17.2). */
+        const val PRE_TAIL_MS: Long = 6_000L
         /** When no probe has answered after this share of the budget, the search is given up: nothing is listening. */
         const val PRE_GIVEUP_SHARE: Float = 0.75f
         /** Budget of one probe core's handshake (the listener wait) — the core's own window for a pinned edge, which
          *  retransmits the handshake at 0.75 s, 2 s, 5 s and 10 s; the measurement has [MEASURE_TIMEOUT_MS] of its own. */
         const val PROBE_TIMEOUT_MS: Long = 10_000L
         const val MIN_PROBE_TIMEOUT_MS: Long = 8_000L
+        /** A measurement never gets less than this, whatever is left of the search (one handshake and a download). */
+        const val MIN_MEASURE_MS: Long = 5_000L
         /** Budget of the measurement itself once the core listens: three round trips and up to two downloads. */
         const val MEASURE_TIMEOUT_MS: Long = 14_000L
         /** Per-request cut-off of a probe measurement (seconds). */

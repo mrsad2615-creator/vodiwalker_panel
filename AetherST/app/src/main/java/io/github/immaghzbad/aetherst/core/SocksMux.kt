@@ -142,6 +142,9 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         chainPrimary.set(primary)
     }
 
+    /** Whether new flows go to the chain (true) or only the destinations the core refuses (false: the side road). */
+    fun isChainPrimary(): Boolean = chainPrimary.get()
+
     /**
      * Destinations the side road has carried in the last [windowMs]; empty when the side road is idle. The host
      * stops a side road nobody needs any more.

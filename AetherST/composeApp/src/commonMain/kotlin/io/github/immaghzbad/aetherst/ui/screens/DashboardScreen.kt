@@ -2775,7 +2775,7 @@ private fun ActiveLayersStrip(config: AetherConfig, scaleFactor: Float) {
         if (config.cloakEnabled && config.protocol == AetherProtocol.MASQUE && config.h2Mode) add("Cloak")
         if (config.mimEnabled && config.protocol == AetherProtocol.MASQUE) add("MIM")
         if (config.h2Fragment) add("TLS fragment")
-        if (config.perfProfile == AetherPerfProfile.HIGH) add("Perf HIGH")
+        if (config.perfProfile == AetherPerfProfile.HIGH || config.perfProfile == AetherPerfProfile.AUTO) add("Perf HIGH")
         add("MTU ${config.mtu}")
     }
     Column(modifier = Modifier.fillMaxWidth()) {

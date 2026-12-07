@@ -1387,10 +1387,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * Smart chain egress: when the Psiphon chain is at least [CHAIN_EGRESS_SLOW_FACTOR] slower than the direct link of the
-     * user's own protocol on two measurements at least [CHAIN_EGRESS_MIN_GAP_MS] apart (and the direct link is at least
-     * [CHAIN_EGRESS_MIN_DIRECT_KBPS]), the chain is released for this session: the engine dials the core directly again,
-     * the TUN stays up, nothing is re-established. The chain settings are untouched — the next connect tries the chain again.
+     * Smart chain egress. With the mux (strong/turbo) the chain starts as the side road (see [chainUp]) and is
+     * promoted to the primary road only when it is at least as fast as the direct link of the user's own protocol
+     * on two measurements at least [CHAIN_EGRESS_MIN_GAP_MS] apart — otherwise it stays the side road (the fallback
+     * for a refused or silent direct link). Without a mux there is no side road: the chain that is at least
+     * [CHAIN_EGRESS_SLOW_FACTOR] slower on two such measurements is released for this session, the engine dials the
+     * core directly again, the TUN stays up. The chain settings are untouched either way.
      */
     private fun evaluateChainEgress(attemptId: Long, r: FastestResult) {
         // The session's configuration (the psiphon-first chain never sets scoutSessionConfig: the live config then).
@@ -1409,7 +1411,30 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainEgressSamples += Triple(r.kbps, r.directKbps, now)
         chainEgressSamples.removeAll { now - it.third > 15 * 60_000L }
         val last = chainEgressSamples.takeLast(2)
-        val confirmed = last.size >= 2 && last.all(::slow) && now - last.first().third >= CHAIN_EGRESS_MIN_GAP_MS
+        val twoApart = last.size >= 2 && now - last.first().third >= CHAIN_EGRESS_MIN_GAP_MS
+        val viaMux = chainViaMux()
+        // Side-road layout: the chain must prove itself (two measurements, neither slower than the direct link).
+        fun faster(x: Triple<Int, Int, Long>) = x.first > 0 && x.second > 0 && x.first.toFloat() >= x.second.toFloat()
+        if (viaMux) {
+            val promote = twoApart && last.all(::faster)
+            LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), ${chainEgressSamples.size} deciding measurement(s)" + (if (promote) " -> the chain is faster: it becomes the primary road" else " -> the chain stays the side road"))
+            if (promote) {
+                Bridge.dualLayerActive.value = true
+                mux?.setChainPrimary(true)
+                LogRepository.w("[ChainEgress] the chain proved faster than the direct ${cfg.protocol} link on two measurements -> primary road now")
+            }
+            if (last.size >= 2 && !faster(last.last())) return
+            if (chainEgressCheckJob?.isActive == true) return
+            LogRepository.i("[ChainEgress] one measurement so far -> another in ${CHAIN_EGRESS_RECHECK_MS / 1000}s decides whether the chain is the primary road")
+            chainEgressCheckJob = scope.launch {
+                delay(CHAIN_EGRESS_RECHECK_MS)
+                val url = ActiveProxyProvider.psiphonProxyUrl ?: return@launch
+                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
+                measureFastest(attemptId, url.substringAfterLast(":").toIntOrNull() ?: 3080, "psiphon", null, null)
+            }
+            return
+        }
+        val confirmed = twoApart && last.all(::slow)
         LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), ${chainEgressSamples.size} deciding measurement(s)")
         if (confirmed) {
             releaseChainForSpeed(attemptId, cfg, ratio)
@@ -2570,7 +2595,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.i("[Rescue] the side road became the chain (Psiphon was already up)")
         }
         mux?.setChainDirectAlive(directAlive)
-        mux?.setChainPrimary(true)
+        // With the mux the chain starts as the side road, not the primary one: three device logs in a row had it
+        // x1.2 - x1.7 slower than the direct link of the user's protocol, and while it was primary every new flow
+        // paid for it until the egress watch released it (~3 min). The direct link carries the session; the chain
+        // stays up as the fallback and becomes the primary road only when the egress watch proves it faster
+        // (see evaluateChainEgress). Without a mux there is no side road: the engine is pointed at the chain as before.
+        val chainStartsPrimary = !chainViaMux()
+        mux?.setChainPrimary(chainStartsPrimary)
         pointEngineAt("127.0.0.1", port, chain = true)
         chainUpAt = System.currentTimeMillis()
         chainEgressSamples.clear()
@@ -2863,11 +2894,37 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // Without the mux the engine dials the configured port itself, so the session core must be started there:
         // no adoption, the pinned edge is dialed fresh.
         val live = liveScout.takeCore()
-        if (live != null && mux != null && live.candidate.endpoint == winner.endpoint && adoptCore(live, attemptId)) {
+        if (live != null && live.candidate.endpoint != winner.endpoint) {
+            liveScout.releaseCore()
+            runCatching { live.runner.release() }
+            LinkProbe.forgetPort(live.port)
+            LogRepository.w("[Controller] the search's winner ${winner.endpoint} has no live core -> connecting fresh on the edge")
+            return PreSearch(pinned, false, result)
+        }
+        if (live != null && mux != null && adoptCore(live, attemptId)) {
             LogRepository.i("[Controller] session runs on the measured core itself: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps}) on 127.0.0.1:${live.port}, http ${live.httpPort}")
             return PreSearch(pinned.copy(httpPort = live.httpPort.toString()), true, result)
         }
-        live?.let { runCatching { it.runner.release() } }
+        // The best core is gone or could not be adopted: its measured stand-in is the session instead of a fresh
+        // handshake on an edge that was last seen alive 20 seconds ago.
+        live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
+        val standIn = if (mux != null) liveScout.takeStandIn() else null
+        if (standIn != null) {
+            val alt = ConnectionScout.SavedBest(standIn.candidate.protocol, standIn.candidate.endpoint, standIn.candidate.transport, standIn.candidate.label)
+            val altCfg = applySavedBest(cfg, alt)
+            scoutStartOverride = alt
+            if (adoptCore(standIn, attemptId)) {
+                LogRepository.w("[Controller] the best core did not hold -> session on the runner-up ${standIn.candidate.label} ${standIn.candidate.endpoint} (latency=${standIn.candidate.latencyMs}ms kbps=${standIn.candidate.kbps}) on 127.0.0.1:${standIn.port}, no second handshake")
+                // The edge that just lost its core is not a stand-in for the stand-in.
+                scoutAlternates = result.results.filter { it.ok && it.endpoint != winner.endpoint && it.endpoint != standIn.candidate.endpoint }
+                    .sortedByDescending { it.score }.toMutableList()
+                return PreSearch(altCfg.copy(httpPort = standIn.httpPort.toString()), true, result)
+            }
+            runCatching { standIn.runner.release() }
+            LinkProbe.forgetPort(standIn.port)
+            scoutStartOverride = chosen
+        }
+        liveScout.releaseCore()
         LogRepository.i("[Controller] connecting on the strongest measured link: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps})")
         return PreSearch(pinned, false, result)
     }
@@ -2961,8 +3018,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     directPingMs = directLatency,
                     directKbps = directKbps,
                 )
-                Bridge.fastestResult.value = result
                 if (source == "psiphon") evaluateChainEgress(attemptId, result)
+                // The "fastest" row is the road the user's flows ride: the chain's only while it is the primary road,
+                // the direct link's while the chain is the side road (the chain's figure would overstate the session).
+                val chainIsPrimary = !(mux?.isActive == true) || mux?.isChainPrimary() == true
+                Bridge.fastestResult.value = if (source == "psiphon" && !chainIsPrimary && directKbps > 0) {
+                    val directExit = IpInfoRepository.fetchExitCountry("127.0.0.1", activeCorePort, useProxy = true)
+                    result.copy(source = "edge", countryCode = directExit?.countryCode?.uppercase() ?: result.countryCode, ip = directExit?.ip ?: result.ip,
+                        pingMs = directLatency, kbps = directKbps, directPingMs = -1, directKbps = -1)
+                } else result
                 LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exit=${result.ip} ${result.countryCode} latency=${latency}ms kbps=$kbps" +
                     (if (directLatency >= 0) " | direct core: latency=${directLatency}ms kbps=$directKbps" else ""))
             } catch (e: CancellationException) {

@@ -2104,6 +2104,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     // Pins the session configuration onto a measured link (protocol, carrier, edge address).
+
     /** The last proven edge of the user's own protocol (the scout's remembered top links, best first, 24 h) — never another protocol's. */
     private fun turboRememberedLink(cfg: AetherConfig): ConnectionScout.SavedBest? {
         if (cfg.protocol == AetherProtocol.ZERO_TRUST) return null

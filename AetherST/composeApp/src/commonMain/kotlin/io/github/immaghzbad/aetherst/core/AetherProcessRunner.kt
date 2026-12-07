@@ -1,7 +1,6 @@
 package io.github.immaghzbad.aetherst.shared.core
 
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
-import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.shared.model.*
 import io.github.immaghzbad.aetherst.platform.PlatformContext
 import io.github.immaghzbad.aetherst.platform.getSystemUtils

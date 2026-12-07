@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ClipEntry
 
+// No scrollbar on Android: the lazy column scrolls by touch, the desktop implementation draws one.
+@Suppress("EmptyFunctionBlock")
 @Composable
 actual fun LogsVerticalScrollbar(
     state: LazyListState,

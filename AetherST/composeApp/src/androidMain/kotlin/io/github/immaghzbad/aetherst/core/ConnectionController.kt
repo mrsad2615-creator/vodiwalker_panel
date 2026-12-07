@@ -62,6 +62,7 @@ actual object ConnectionController {
         }
     }
 
+    @Suppress("EmptyFunctionBlock") // Android initialises the context through the VPN service, nothing to do here
     actual fun getInstance(context: PlatformContext) {}
 
     actual fun markStatus(status: ConnectionStatus) {

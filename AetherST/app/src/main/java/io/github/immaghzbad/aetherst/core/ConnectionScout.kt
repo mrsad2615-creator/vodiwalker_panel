@@ -1078,7 +1078,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val WEAK_LINK_SCORE: Float = 0.36f
         /** The live link has faded when its score fell below this share of what it measured when it was locked on. */
         const val FADE_SHARE: Float = 0.6f
-        /** Margins a candidate has to beat a *faded* link by: any stronger link takes over. */
+        // Margins a candidate has to beat a *faded* link by: any stronger link takes over.
 
         // ---- the agent (the live watch). One tick is one tiny request through the user's own port; a search runs
         // on schedule, when the heartbeat asks for one, or the moment the link fades — never next to the user's

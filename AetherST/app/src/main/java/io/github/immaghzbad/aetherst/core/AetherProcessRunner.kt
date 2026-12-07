@@ -85,6 +85,9 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     @Volatile
     private var corePortTag = ""
 
+    /** The port this core listens on (0 before its first start): the probe pool must never land on it. */
+    fun port(): Int = corePortTag.toIntOrNull() ?: 0
+
     fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: suspend () -> String = { "" }) {
         corePortTag = bindAddress.substringAfterLast(':').toIntOrNull()?.toString() ?: ""
         synchronized(lock) {

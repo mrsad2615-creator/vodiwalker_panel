@@ -8,6 +8,7 @@ import io.github.immaghzbad.aetherst.shared.data.AetherConfigRepository
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.data.PsiphonEgressRegistry
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
+import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import java.io.File
 import java.io.InputStream
 import java.lang.ref.WeakReference
@@ -23,6 +24,12 @@ object PsiphonController {
     @Volatile private var psiphonPort: Int = 3080
     @Volatile private var running = false
     @Volatile private var connected = false
+
+    /** Psiphon's tunnel state, mirrored for the UI (the exit lookup waits for it instead of knocking on a closed SOCKS). */
+    private fun setConnected(value: Boolean) {
+        connected = value
+        Bridge.psiphonConnected.value = value
+    }
     /** Wall-clock of the last SOCKS probe that passed through the tunnel (see startProbeLoop). */
     @Volatile private var probeOkAt = 0L
     /** When the tunnel first became ready (notice or probe) in the current run; "stable" is measured from here. */
@@ -60,7 +67,7 @@ object PsiphonController {
             val port = if (requested.toString() == config.socksPort) findFreePort() else requested
             psiphonPort = port
             // A fresh run: no notice, no probe and no "ready since" from an earlier tunnel may leak in.
-            connected = false
+            setConnected(false)
             probeOkAt = 0L
             readySince = 0L
             probeReported = false
@@ -83,7 +90,7 @@ object PsiphonController {
                             null
                         }
                         "onConnected" -> {
-                            connected = true
+                            setConnected(true)
                             lastEventTime.set(System.currentTimeMillis())
                             markReady()
                             LogRepository.i("Psiphon connected", "Psiphon")
@@ -96,7 +103,7 @@ object PsiphonController {
                         }
                         "onUnexpectedDisconnect" -> {
                             // The tunnel is gone: isConnected() must say so until Psiphon reports a new tunnel.
-                            connected = false
+                            setConnected(false)
                             probeOkAt = 0L
                             readySince = 0L
                             probeReported = false
@@ -143,7 +150,7 @@ object PsiphonController {
                 val reason = e.message ?: "unknown error"
                 LogRepository.w("Psiphon library not found or start failed ($reason), psiphon disabled", "Psiphon")
                 running = false
-                connected = false
+                setConnected(false)
                 probeOkAt = 0L
                 readySince = 0L
                 stopProbeLoop()
@@ -201,7 +208,7 @@ object PsiphonController {
         } catch (_: Exception) {}
         tunnelObj = null
         running = false
-        connected = false
+        setConnected(false)
         probeOkAt = 0L
         readySince = 0L
         probeReported = false

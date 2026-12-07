@@ -29,7 +29,10 @@ object LinkIntelligence {
     private const val MEMORY_TTL_MS = 7 * 24 * 60 * 60 * 1000L
     private const val MEMORY_MAX = 64
     private const val COOLDOWN_BASE_MS = 15 * 60 * 1000L
+    private const val COOLDOWN_AFTER = 3
     private const val COOLDOWN_CAP_MS = 6 * 60 * 60 * 1000L
+    /** Below this many live candidates the cooling ones are probed again (a network where everything cools is one the memory knows nothing about). */
+    private const val MIN_LIVE = 4
 
     /** One edge's track record. Times are wall-clock milliseconds. */
     class EdgeMemory(val endpoint: String) {
@@ -49,10 +52,16 @@ object LinkIntelligence {
         /** 0..1 — how likely the edge answers right now (Laplace: one unseen edge starts at ½). */
         val reliability: Float get() = (hits + 1f) / (hits + fails + 2f)
 
-        /** After three failures in a row the edge is left alone for a while, doubling each time: 15 min, 30, 60 … 6 h. */
+        /**
+         * After [COOLDOWN_AFTER] failures in a row the edge is left alone for a while, doubling each time: 15 min,
+         * 30, 60 … 6 h. An edge that has never answered on this device cools one failure sooner: a fresh edge that
+         * times out twice in a row here is a dead one (1.17.1: three 162.159.x edges, each burning three 10 s
+         * verify timeouts per search, every search, for the whole session).
+         */
         fun cooldownLeft(now: Long): Long {
-            if (streak < 3) return 0L
-            val back = min(COOLDOWN_CAP_MS, COOLDOWN_BASE_MS shl (streak - 3).coerceAtMost(8))
+            val after = if (hits == 0) COOLDOWN_AFTER - 1 else COOLDOWN_AFTER
+            if (streak < after) return 0L
+            val back = min(COOLDOWN_CAP_MS, COOLDOWN_BASE_MS shl (streak - after).coerceAtMost(8))
             return (lastTryAt + back - now).coerceAtLeast(0L)
         }
 
@@ -107,10 +116,16 @@ object LinkIntelligence {
 
         operator fun get(endpoint: String): EdgeMemory? = edges[endpoint]
 
-        /** Orders candidates: edges that delivered recently and reliably first, then the rest in the order given. */
-        fun rank(candidates: List<ScoutCandidate>, now: Long): List<ScoutCandidate> {
+        /**
+         * Orders candidates: edges that delivered recently and reliably first, then the rest in the order given.
+         * Edges in cooldown come last — and are left out while at least [MIN_LIVE] others are available (one is
+         * always kept, to notice when it returns), so a dead edge costs nothing until its cooldown is over.
+         */
+        fun rank(candidates: List<ScoutCandidate>, now: Long, width: Int): List<ScoutCandidate> {
             val (cooling, live) = candidates.partition { (edges[it.endpoint]?.cooldownLeft(now) ?: 0L) > 0L }
-            return live.sortedByDescending { edges[it.endpoint]?.prior ?: 0f } + cooling
+            val liveRanked = live.sortedByDescending { edges[it.endpoint]?.prior ?: 0f }
+            if (liveRanked.size >= width || liveRanked.size >= MIN_LIVE) return liveRanked + cooling.take(1)
+            return liveRanked + cooling
         }
 
         fun record(c: ScoutCandidate, now: Long = System.currentTimeMillis()) {
@@ -168,9 +183,12 @@ object LinkIntelligence {
      * better link (margin 1.2), and while the user is downloading the switch itself costs a short dip, so the bar
      * is higher still. The throughput guard stays: the number on the dashboard has to go up, not just the score.
      */
-    fun decide(current: ScoutCandidate?, currentSamples: Int, best: ScoutCandidate, bestSamples: Int, bestReliability: Float, faded: Boolean, busy: Boolean): Decision {
+    /** A switch while the Psiphon chain is up costs the chain its tunnels (it reconnects through the new core). */
+    private const val CHAIN_SWITCH_COST = 0.10f
+
+    fun decide(current: ScoutCandidate?, currentSamples: Int, best: ScoutCandidate, bestSamples: Int, bestReliability: Float, faded: Boolean, busy: Boolean, chainUp: Boolean = false): Decision {
         val margin = if (faded) 1.05f else 1.2f
-        val cost = if (faded) 0f else 0.03f + (if (busy) 0.03f else 0f)
+        val cost = if (faded) 0f else 0.03f + (if (busy) 0.03f else 0f) + (if (chainUp) CHAIN_SWITCH_COST else 0f)
         val cur = current
         if (cur == null || !cur.ok) {
             return Decision(true, 0f, utility(best.score, bestSamples, bestReliability), margin, cost, "no live link to keep")

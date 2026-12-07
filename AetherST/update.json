@@ -1,7 +1,7 @@
 {
-  "version": "1.17.1",
-  "version_code": 32,
+  "version": "1.17.2",
+  "version_code": 33,
   "is_beta": false,
-  "changelog": "Chain split by destination (Iranian sites and apps keep working while the Psiphon chain is up: they stay on the core, which sends them out directly), chain up/down without restarting the engine (no dropped flows, DNS cache kept), the search cores no longer touch the live link's gate, agent baseline from the link's first answer (no false slow), faded-link retry ladder (1-5 min), bring-up bound with the Psiphon last resort (75 s), the card names the edge in use, lighter mux buffers, one bring-up at a time, largeHeap.",
+  "changelog": "No more self-inflicted switching: the agent measures the live link on the session core itself (the probe core's figure was taken as the baseline, so every healthy link read 'slow' a minute after connect), the throughput baseline is the first live download, a switch or a chain change settles 90 s before any verdict, a switch while the Psiphon chain is up carries its cost; the old core of a switch stays while the chain's tunnels still ride it (up to 30 min instead of 3, which cut Psiphon off after every switch); chain worth decided on two measurements 60 s after it came up; the chain is released when the core behind it dies twice; probe ports never land on a core the session still holds; edges that fail repeatedly sit out (cooldown from 2 failures when never answered, left out of the wave); heartbeat follows a moved link; the exit lookup waits for Psiphon's tunnel and queued callers take the fresh answer; per-destination road memory in the mux (a destination refused by the core is tried on the other road at once and remembered; the faster-answering road goes first) and the side road: Psiphon raised only for the destinations the core keeps refusing, released when nobody needs it.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.1-android"
 }

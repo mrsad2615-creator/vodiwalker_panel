@@ -12,7 +12,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.ThreadFactory
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Local TCP forwarder that owns the port the tunnel engine dials (the configured SOCKS port).
@@ -44,6 +46,28 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     /** Destination test for the chain split (host name or IP literal, the other null); null = no split. */
     @Volatile
     private var iranClassifier: ((String?, String?) -> Boolean)? = null
+    /** Whether the direct link was alive when the chain was raised: then UDP (QUIC, VoIP, games) prefers the core,
+     *  which has a relay of its own and the Iran split; a chain raised because direct is silent gets UDP first. */
+    private val chainDirectAlive = AtomicBoolean(true)
+    /** Chain mode: primary (true) = every non-Iranian flow goes over the chain; side road (false) = everything goes
+     *  over the core except the destinations the core keeps refusing, which the [roadMemory] sends over the chain. */
+    private val chainPrimary = AtomicBoolean(true)
+    /** What each destination got on each road (see [RoadMemory]); the second road is tried first where it worked. */
+    private val roadMemory = RoadMemory()
+    /** Called when a destination has been refused [RESCUE_AFTER_FAILS] times in a row by the only road there is
+     *  (rate-limited to once per [RESCUE_MIN_GAP_MS]): the host may raise a side road for it. */
+    @Volatile
+    var onDestinationStuck: ((String) -> Unit)? = null
+    @Volatile
+    private var lastRescueAskAt = 0L
+    /** Destinations carried by the side road right now (the rescue watchdog's business). */
+    private val sideRoadDestinations = ConcurrentHashMap<String, Long>()
+    /** Flows and bytes per road since the mux came up, for the log: what actually went where. */
+    private val directFlows = AtomicLong(0)
+    private val chainFlows = AtomicLong(0)
+    private val udpFlows = AtomicLong(0)
+    private val directBytes = AtomicLong(0)
+    private val chainBytes = AtomicLong(0)
     private val clients: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
     private val upstreams: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
     /** Core port of every open flow, so a retired core is stopped only once its last flow is gone. */
@@ -108,6 +132,40 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         iranClassifier = classifier
     }
 
+    /** See [chainDirectAlive]: set by the controller when it raises the chain. */
+    fun setChainDirectAlive(alive: Boolean) {
+        chainDirectAlive.set(alive)
+    }
+
+    /** Chain mode for the upstream set by [setChainUpstream]: primary for everything, or a side road (see [chainPrimary]). */
+    fun setChainPrimary(primary: Boolean) {
+        chainPrimary.set(primary)
+    }
+
+    /**
+     * Destinations the side road has carried in the last [windowMs]; empty when the side road is idle. The host
+     * stops a side road nobody needs any more.
+     */
+    fun sideRoadDestinations(windowMs: Long): List<String> {
+        val now = System.currentTimeMillis()
+        return sideRoadDestinations.filterValues { now - it < windowMs }.keys.toList()
+    }
+
+    private fun roadsNow(): List<Int> = listOfNotNull(upstreamPort.get().takeIf { it > 0 }, chainPort.get().takeIf { it > 0 })
+
+    /** "direct 12 flows / 2.1 MB, chain 31 / 18.4 MB, udp 4" (empty before the first flow). */
+    fun summary(): String {
+        val d = directFlows.get()
+        val c = chainFlows.get()
+        val u = udpFlows.get()
+        if (d + c + u == 0L) return ""
+        fun mb(b: Long): String = if (b >= 1_000_000) "${b / 100_000 / 10f} MB" else "${b / 1000} kB"
+        val base = "direct $d flows / ${mb(directBytes.get())}, chain $c / ${mb(chainBytes.get())}, udp $u"
+        val roads = roadsNow()
+        val mem = roadMemory.summary(roads, System.currentTimeMillis())
+        return if (mem.isEmpty()) base else "$base; per destination: $mem"
+    }
+
     /**
      * The chain's SOCKS port (Psiphon). While it is set, new flows are routed by destination:
      * Iranian ones to the core, the rest to the chain; open flows are left where they are.
@@ -116,8 +174,11 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     fun setChainUpstream(port: Int) {
         val before = chainPort.getAndSet(port)
         if (before == port) return
+        // A chain that goes takes its mode with it: the next one starts as the primary road (the rule), not as a
+        // side road left over from a rescue.
+        if (port == 0) chainPrimary.set(true)
         if (port > 0) {
-            LogRepository.i("[Mux] chain up: new flows split by destination -> 127.0.0.1:$port, Iranian destinations stay on the core 127.0.0.1:${upstreamPort.get()} (open flows untouched)")
+            LogRepository.i("[Mux] chain up: new flows split by destination -> 127.0.0.1:$port, Iranian destinations stay on the core 127.0.0.1:${upstreamPort.get()} (open flows untouched)" + if (chainPrimary.get()) "" else " — side road: only destinations the core refuses")
         } else {
             LogRepository.i("[Mux] chain down: new flows back on the core 127.0.0.1:${upstreamPort.get()} (open flows untouched)")
         }
@@ -146,9 +207,14 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         runCatching { client.close() }
     }
 
+    /** Set by the host when a side road could be raised (Psiphon available): then every flow is routed by
+     *  destination even with no chain up, so a destination the core keeps refusing is noticed (see askForRescue). */
+    @Volatile
+    var rescueCapable: Boolean = false
+
     private fun handle(client: Socket) {
         val chain = chainPort.get()
-        if (chain == 0) pipe(client, upstreamPort.get()) else route(client, chain)
+        if (chain == 0 && !rescueCapable) pipe(client, upstreamPort.get()) else route(client, chain)
     }
 
     /** No chain: every byte is copied to the current core untouched. */
@@ -206,17 +272,55 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             val name = if (literal == null) address.host else null
             val local = literal != null && isLocalLiteral(literal)
             val iranian = command == CMD_CONNECT && (local || (classifier != null && classifier(name, literal)))
-            val target = if (iranian) corePort else chain
+            // UDP: the core has a relay of its own with the Iran split, so it goes first while the direct link is
+            // alive (QUIC, VoIP, games keep the faster road); a chain raised because direct was silent goes first
+            // instead. Whichever is tried first and refuses, the other gets the associate — a chain without a UDP
+            // relay must not leave every datagram with nothing.
+            val udpFirst = if (chainDirectAlive.get() || chain == 0) corePort else chain
+            // The rule: by destination while the chain is the primary road, the core for everything while the chain
+            // is a side road (or there is none). Then the memory has its say: a destination the rule's road refused
+            // lately goes to the other one first (per-destination routing and DNS — the name is handed to the road
+            // unresolved, so each road resolves it at its own exit). A refused CONNECT is tried once more on the
+            // other road at once.
+            val byRule = when {
+                command == CMD_UDP_ASSOCIATE -> udpFirst
+                iranian || chain == 0 -> corePort
+                chainPrimary.get() -> chain
+                else -> corePort
+            }
+            val roads = listOfNotNull(corePort, chain.takeIf { it > 0 })
+            val dest = if (command == CMD_CONNECT) roadMemory.key(name, literal) else null
+            val target = if (command == CMD_CONNECT) roadMemory.preferred(dest, byRule, roads, System.currentTimeMillis()) else byRule
             var reply = negotiate(target, head, address, portBytes)
-            // A chain with no UDP relay would otherwise leave every datagram with nothing: the core takes the
-            // associate over, exactly as without a chain (its relay address is what the engine is handed).
-            if (command == CMD_UDP_ASSOCIATE && target != corePort && reply?.ok != true) {
+            var triedOther = false
+            var lastRoad = target
+            if (reply?.ok != true) {
                 reply?.let { dropUpstream(it.socket) }
-                reply = negotiate(corePort, head, address, portBytes)
+                if (command == CMD_CONNECT && dest != null) roadMemory.record(dest, target, ok = false)
+                val other = roads.firstOrNull { it != target }
+                if (other != null) {
+                    triedOther = true
+                    lastRoad = other
+                    reply = negotiate(other, head, address, portBytes)
+                    if (reply?.ok != true) {
+                        reply?.let { dropUpstream(it.socket) }
+                        if (command == CMD_CONNECT && dest != null) roadMemory.record(dest, other, ok = false)
+                    }
+                }
             }
             val verdict = reply ?: run {
                 replyFailure(clientOut, REP_UNREACHABLE)
                 return
+            }
+            // Only a road's explicit "no" can ask for a side road (askForRescue): a road that did not answer at all
+            // is a dead core — the heartbeat's and the agent's business, not a destination the core cannot reach.
+            if (!verdict.ok && command == CMD_CONNECT && dest != null) askForRescue(dest, roadMemory.consecutiveFails(dest, lastRoad))
+            if (verdict.ok && command == CMD_CONNECT && dest != null) {
+                roadMemory.record(dest, lastRoad, ok = true)
+                if (triedOther && lastRoad == chain) {
+                    sideRoadDestinations[dest] = System.currentTimeMillis()
+                    LogRepository.i("[Mux] $dest refused on the first road -> opened over the side road (remembered for ${RoadMemory.FAIL_MEMORY_MS / 60_000} min)")
+                }
             }
             upstream = verdict.socket
             val relayAddress = if (command == CMD_UDP_ASSOCIATE && verdict.address.isAny) loopbackFor(verdict.addressType) else verdict.address
@@ -236,8 +340,31 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             val theUp = upstream
             val remaining = AtomicInteger(2)
             val done: () -> Unit = { if (remaining.decrementAndGet() == 0) forget(client, theUp) }
-            p.execute { pump(client, verdict.socket, done) }
-            p.execute { pump(verdict.socket, client, done) }
+            // The road this flow took, for the summary; the engine's datagrams themselves bypass the mux.
+            val road = lastRoad
+            val bytes = if (command == CMD_UDP_ASSOCIATE) null else if (road == corePort) directBytes else chainBytes
+            when {
+                command == CMD_UDP_ASSOCIATE -> udpFlows.incrementAndGet()
+                road == corePort -> directFlows.incrementAndGet()
+                else -> {
+                    chainFlows.incrementAndGet()
+                    if (dest != null) sideRoadDestinations[dest] = System.currentTimeMillis()
+                }
+            }
+            // Time to first byte on this road for this destination, measured on the user's own flow: the memory
+            // favours the road that answers a destination faster (see RoadMemory).
+            val ttfbDest = dest
+            val ttfbRoad = road
+            val connectedAt = System.currentTimeMillis()
+            val firstByte = AtomicBoolean(true)
+            val ttfb: () -> Unit = {
+                val d = ttfbDest
+                if (d != null && command == CMD_CONNECT && firstByte.compareAndSet(true, false)) {
+                    roadMemory.recordTtfb(d, ttfbRoad, (System.currentTimeMillis() - connectedAt).toInt())
+                }
+            }
+            p.execute { pump(client, verdict.socket, done, bytes) }
+            p.execute { pump(verdict.socket, client, done, bytes, ttfb) }
         } catch (e: IOException) {
             runCatching { replyFailure(clientOut, REP_FAILURE) }
         } catch (e: Exception) {
@@ -245,6 +372,25 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         } finally {
             if (!handedOver) forget(client, upstream)
         }
+    }
+
+    /**
+     * A destination refused [fails] times in a row with no other road alive: the host is told (at most once per
+     * [RESCUE_MIN_GAP_MS]), so it can raise a side road for the destinations the core cannot reach.
+     */
+    private fun askForRescue(dest: String, fails: Int) {
+        if (fails < RESCUE_AFTER_FAILS || chainPort.get() > 0) return
+        val now = System.currentTimeMillis()
+        if (now - lastRescueAskAt < RESCUE_MIN_GAP_MS) return
+        // Refused by every road that tried it lately: the destination is down, not one road's reach.
+        if (roadMemory.refusedEverywhere(dest, now, RESCUE_REFUSED_MEMORY_MS)) {
+            LogRepository.d("[Mux] $dest refused on every road that tried it -> not asking for a side road")
+            return
+        }
+        val cb = onDestinationStuck ?: return
+        lastRescueAskAt = now
+        LogRepository.w("[Mux] $dest refused $fails times in a row on the only road -> asking for a side road")
+        runCatching { cb(dest) }.onFailure { LogRepository.d("[Mux] the side-road request failed: ${it.localizedMessage}") }
     }
 
     /** An upstream's answer to the engine's request: the socket to pump, the verdict and the relay address. */
@@ -307,17 +453,23 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     }
 
     /** Copies one way until EOF; then only that direction is shut, so the other side may finish its own answer. */
-    private fun pump(from: Socket, to: Socket, done: () -> Unit) {
+    private fun pump(from: Socket, to: Socket, done: () -> Unit, bytes: AtomicLong? = null, afterFirstRead: (() -> Unit)? = null) {
         try {
             val input = from.getInputStream()
             val output = to.getOutputStream()
             val buffer = ByteArray(BUFFER_SIZE)
+            var first = true
             while (true) {
                 val n = input.read(buffer)
                 if (n < 0) break
                 if (n == 0) continue
                 output.write(buffer, 0, n)
                 output.flush()
+                bytes?.addAndGet(n.toLong())
+                if (first) {
+                    first = false
+                    afterFirstRead?.invoke()
+                }
             }
         } catch (_: Throwable) {
             // Socket closed by either end — the finally block tears the pair down.
@@ -427,6 +579,12 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         const val ATYP_IPV4 = 1
         const val ATYP_DOMAIN = 3
         const val ATYP_IPV6 = 4
+        /** Refusals in a row on the only road before the host is asked for a side road. */
+        const val RESCUE_AFTER_FAILS = 2
+        /** At least this long between two side-road requests. */
+        const val RESCUE_MIN_GAP_MS: Long = 5 * 60_000L
+        /** How long a destination's refusals on every road keep it from asking for a side road again. */
+        const val RESCUE_REFUSED_MEMORY_MS: Long = 30 * 60_000L
         const val REPLY_SUCCEEDED = 0x00
         const val REP_FAILURE = 0x01
         const val REP_UNREACHABLE = 0x03

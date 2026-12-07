@@ -154,6 +154,7 @@ object StringsFa : AppStrings {
     override val DUAL_LAYER = "اتصال پرچمدار (حالت قوی روی پروتکل انتخابی شما)"
     override val DUAL_LAYER_SUB = "روی همان پروتکلی که خودتان انتخاب کرده‌اید کار می‌کند و آن را عوض نمی‌کند. با زنجیرهٔ سایفونِ روشن: اگر سایفون بالا نیاید، اتصال روی همان پروتکل شما می‌ماند؛ اگر لینک مستقیم هم نشود، خودکار با سایفون وصل می‌شوید؛ اگر سایفون وسط کار قطع شود، خودش دوباره ساخته می‌شود. خاموش = حالت سخت‌گیرانه: خطاها فقط نشان داده می‌شوند"
     override val DUAL_LAYER_ACTIVE = "زنجیرهٔ سایفون فعال"
+    override val RESCUE_ACTIVE = "راهِ جانبی فعال"
     override val DUAL_LAYER_PHASE_ROAD = "لایهٔ ۱ از ۲: برقراری سایفون…"
     override val DUAL_LAYER_PHASE_CORE = "لایهٔ ۲ از ۲: تونل کلادفلر از داخل سایفون…"
     override val FASTEST_RESULT = "کشور خروجی: {country} — پینگ {ping} ms — سرعت {speed} · {source}"

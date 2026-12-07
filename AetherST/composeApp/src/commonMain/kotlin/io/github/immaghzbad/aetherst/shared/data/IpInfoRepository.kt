@@ -42,6 +42,8 @@ object IpInfoRepository {
     private const val EXIT_TIMEOUT_MS: Long = 10_000L
     /** The exit of a tunnel does not change within a session: one lookup per proxy port per [EXIT_CACHE_TTL_MS]. */
     private const val EXIT_CACHE_TTL_MS: Long = 2 * 60_000L
+    /** A tunnel lookup younger than this answers every queued caller (see fetchIpInfo). */
+    private const val TUNNEL_LOOKUP_FRESH_MS = 10_000L
     private var exitCache: Triple<Int, Long, ExitCountry?>? = null
 
     private val geoProviders = setOf(
@@ -107,9 +109,19 @@ object IpInfoRepository {
         return answer
     }
 
+    /** The last tunnel lookup that answered, and when: callers queued behind it take its answer instead of asking again. */
+    @Volatile private var lastTunnelOkAt = 0L
+    @Volatile private var lastTunnelOkPort = -1
+
     suspend fun fetchIpInfo(socksHost: String = "127.0.0.1", socksPort: Int = 1819, useProxy: Boolean = true, provider: IpInfoProvider = IpInfoProvider.AUTO) {
         mutex.lock()
         try {
+            // Every caller used to run its own fan-out of providers over the link (1.17.1: five to eight rounds
+            // per connect, next to the throughput measurement). One that queued up behind a fresh answer takes it.
+            if (useProxy && lastTunnelOkPort == socksPort && System.currentTimeMillis() - lastTunnelOkAt < TUNNEL_LOOKUP_FRESH_MS && _ipInfo.value.ip.isNotEmpty()) {
+                LogRepository.i("Tunnel IP: ${_ipInfo.value.ip} (${_ipInfo.value.country}) — looked up ${(System.currentTimeMillis() - lastTunnelOkAt) / 1000}s ago, not asking again", "IpWhois")
+                return
+            }
             _ipInfo.value = _ipInfo.value.copy(isLoading = true, error = null)
             withContext(Dispatchers.Default) {
                 if (!useProxy) {
@@ -127,6 +139,8 @@ object IpInfoRepository {
                         val result = fetchParallelViaProxy(socksHost, socksPort, provider)
                         if (result != null) {
                             _ipInfo.value = result
+                            lastTunnelOkAt = System.currentTimeMillis()
+                            lastTunnelOkPort = socksPort
                             LogRepository.i("Tunnel IP: ${result.ip} (${result.country})", "IpWhois")
                             return@withContext
                         }

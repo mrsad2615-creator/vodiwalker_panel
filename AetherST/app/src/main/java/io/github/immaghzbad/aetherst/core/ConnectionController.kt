@@ -90,6 +90,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     @Volatile private var startInFlightAttempt: Long = 0L
     /** Keeps the Psiphon chain (Psiphon over the chosen protocol) alive while it is up. */
     @Volatile private var chainWatchJob: Job? = null
+    @Volatile private var rescueWatchJob: Job? = null
+    @Volatile private var rescueRaiseJob: Job? = null
+    @Volatile private var rescueRaisedAt: Long = 0L
     /** The core HTTP proxy the chain's Psiphon dials through; also what the watch restarts it with. */
     @Volatile private var chainUpstream: String? = null
     // ---- Instant connect: the core is kept warm before the user swipes -----------------
@@ -124,6 +127,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_WATCH_TICK_MS: Long = 5_000L
         const val CHAIN_WATCH_GRACE_MS: Long = 15_000L
         const val CHAIN_WATCH_MAX_RESTARTS: Int = 2
+        /** Side road: how often it is checked, how long Psiphon may be down, how long nobody may need it. */
+        const val RESCUE_WATCH_TICK_MS: Long = 15_000L
+        const val RESCUE_GRACE_MS: Long = 20_000L
+        const val RESCUE_IDLE_MS: Long = 6 * 60_000L
+        const val RESCUE_MAX_RESTARTS: Int = 2
         /** Flagship/strong mode with the Psiphon chain on: the edge search gets the same budget as everywhere else. */
         const val CHAIN_SCOUT_BUDGET_MS: Long = ConnectionScout.PRE_BUDGET_MS
         /** Psiphon counts as settled once its SOCKS probe answered for this long (it used to wait 10 s every connect). */
@@ -144,11 +152,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_EGRESS_MIN_GAP_MS: Long = 30_000L
         /** The second measurement after a first slow one. */
         const val CHAIN_EGRESS_RECHECK_MS: Long = 45_000L
+        /** Nothing measured before this: Psiphon's own handshake saturates the radio and reads the direct link low (1.17.1:
+         * direct 3465 kb/s three seconds after the chain came up, the same edge 17070 a minute earlier). */
+        const val CHAIN_EGRESS_SETTLE_MS: Long = 60_000L
         const val HEARTBEAT_MS: Long = 10_000L
         /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
         const val HEARTBEAT_SILENT_MISSES = 6
         /** A replaced core serves the flows opened before the switch for at most this long. */
         const val RETIRE_MAX_MS: Long = 3 * 60_000L
+        /** The chain's tunnels ride through the old core's HTTP proxy: they are given far longer than a download to
+         * close on their own, because cutting them is what made Psiphon reconnect after every switch (1.17.1). */
+        const val CHAIN_RETIRE_MAX_MS: Long = 30 * 60_000L
         /** How long the replaced link stays a hot standby (the agent's first fallback on a failed switch). */
         const val STANDBY_MS: Long = 45_000L
         /** Size of the download that measures the live link for the dashboard: ~300 KB on mobile data, ~1 MB on Wi-Fi. */
@@ -214,6 +228,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
         /** True while the mux routes the engine's flows (the engine then stays on the user port for the whole session). */
         fun chainViaMux(): Boolean = INSTANCE?.chainViaMux() == true
+
+        /** Where the engine's flows went since the mux came up (direct core / chain / UDP), for the log. */
+        fun flowsSummary(): String = INSTANCE?.mux?.summary() ?: ""
     }
 
     init {
@@ -394,6 +411,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     // The chain split (Iranian destinations stay on the core while Psiphon is up) routes by this test.
                     // The list is ~60k names: parsed once, off the caller's thread.
                     m.setIranClassifier(withContext(Dispatchers.Default) { IranSplit.classifier(config) { asset -> runCatching { appContext.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull() } })
+                    // A destination the core refuses twice with no other road: Psiphon comes up as a side road for it
+                    // (only when Psiphon is there to raise — otherwise the mux keeps its plain byte copying).
+                    if (config.psiphonEnabled && !config.psiphonOnly) {
+                        m.rescueCapable = true
+                        m.onDestinationStuck = { dest -> raiseRescueChain(dest) }
+                    }
                     mux = m
                     LogRepository.i("[Controller] Link switching armed: core on $bindHost:$corePort, engine dials $bindHost:$userPort via mux")
                 } catch (e: Exception) {
@@ -1205,6 +1228,131 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** (chain kbps, direct kbps, at ms) of this session's live-link measurements, newest last. */
     private val chainEgressSamples = ArrayList<Triple<Int, Int, Long>>()
     private var chainEgressCheckJob: Job? = null
+    /** When the chain came up: samples before CHAIN_EGRESS_SETTLE_MS are shown but never decide. */
+    @Volatile
+    private var chainUpAt: Long = 0L
+    private var directAliveMisses = 0
+
+    /** True while Psiphon's tunnels ride through the core (the chain as the primary road, or as a side road). */
+    private fun chainTunnelsUp(): Boolean = Bridge.dualLayerActive.value || Bridge.rescueChainActive.value
+
+    /**
+     * Side road: the mux reported a destination the core refused twice in a row while it was the only road (see
+     * SocksMux.askForRescue). Psiphon is raised over the core exactly as the chain is, but the engine is not
+     * pointed at it: the mux keeps sending everything over the core and hands the chain only the destinations the
+     * core keeps refusing — which then resolve at Psiphon's exit and open. The session's speed is untouched; a
+     * site that would not open opens. The side road goes away by itself once nobody has needed it for
+     * [RESCUE_IDLE_MS] (see startRescueWatch).
+     */
+    private fun raiseRescueChain(dest: String) {
+        val attemptId = activeAttemptId.get()
+        val cfg = scoutSessionConfig ?: liveConfig()
+        if (!cfg.psiphonEnabled || cfg.psiphonOnly || !PsiphonController.isSupported(cfg)) return
+        if (_status.value != ConnectionStatus.RUNNING || mux?.isActive != true) return
+        if (chainTunnelsUp() || Bridge.lastResortActive.value) return
+        if (rescueRaiseJob?.isActive == true) return
+        rescueRaiseJob = scope.launch {
+            LogRepository.w("[Rescue] $dest refused twice on the only road -> raising Psiphon as a side road for the destinations the core cannot reach; everything else stays on the core")
+            val port = httpEntryPoint(cfg)
+            psiphonStartMutex.withLock {
+                if (!PsiphonController.isRunning()) {
+                    runNativeBounded<Unit>(30_000L, "Rescue.Psiphon.start") { PsiphonController.start(appContext, cfg, upstream = "http://127.0.0.1:$port") }
+                }
+            }
+            if (!awaitPsiphonStable(timeoutSec = 45)) {
+                LogRepository.w("[Rescue] Psiphon did not come up -> nothing changes for the session")
+                if (!PsiphonController.isConnected() && !chainTunnelsUp()) runCatching { runNativeBounded<Unit>(3000L, "Rescue.Psiphon.stop") { PsiphonController.stop() } }
+                return@launch
+            }
+            if (activeAttemptId.get() != attemptId || mux?.isActive != true || chainTunnelsUp()) return@launch
+            val url = PsiphonController.getUpstreamProxy()
+            val p = url.substringAfterLast(":").toIntOrNull() ?: 3080
+            mux?.setChainDirectAlive(true)
+            mux?.setChainPrimary(false)
+            mux?.setChainUpstream(p)
+            Bridge.rescueChainActive.value = true
+            rescueRaisedAt = System.currentTimeMillis()
+            LogRepository.i("[Rescue] side road up: Psiphon on 127.0.0.1:$p over ${cfg.protocol} (http://127.0.0.1:$port); only the destinations the core refuses go there")
+            startRescueWatch(attemptId, cfg)
+        }
+    }
+
+    /** Keeps the side road honest: restarts Psiphon if it drops (at most twice), lets it go once nobody needs it. */
+    private fun startRescueWatch(attemptId: Long, cfg: AetherConfig) {
+        rescueWatchJob?.cancel()
+        rescueWatchJob = scope.launch {
+            var downSince = 0L
+            var restarted = 0
+            while (isActive) {
+                delay(RESCUE_WATCH_TICK_MS)
+                if (activeAttemptId.get() != attemptId || !Bridge.rescueChainActive.value || _status.value != ConnectionStatus.RUNNING) break
+                val now = System.currentTimeMillis()
+                if (mux?.sideRoadDestinations(RESCUE_IDLE_MS)?.isEmpty() == true && now - rescueRaisedAt > RESCUE_IDLE_MS) {
+                    LogRepository.i("[Rescue] no destination needed the side road for ${RESCUE_IDLE_MS / 60_000} min -> letting it go")
+                    releaseRescueChain()
+                    break
+                }
+                if (PsiphonController.isConnected()) {
+                    if (downSince != 0L) LogRepository.i("[Rescue] Psiphon is back")
+                    downSince = 0L
+                } else if (downSince == 0L) {
+                    downSince = now
+                    LogRepository.w("[Rescue] Psiphon dropped, waiting ${RESCUE_GRACE_MS / 1000}s for it to recover")
+                } else if (now - downSince >= RESCUE_GRACE_MS) {
+                    if (restarted >= RESCUE_MAX_RESTARTS) {
+                        LogRepository.w("[Rescue] Psiphon dropped ${restarted + 1} times -> side road released")
+                        releaseRescueChain()
+                        break
+                    }
+                    restarted++
+                    LogRepository.w("[Rescue] restarting Psiphon over the core (attempt $restarted)")
+                    psiphonStartMutex.withLock {
+                        if (!PsiphonController.isRunning()) {
+                            runNativeBounded<Unit>(30_000L, "Rescue.Psiphon.restart") { PsiphonController.start(appContext, cfg, upstream = "http://127.0.0.1:${httpEntryPoint(cfg)}") }
+                        }
+                    }
+                    downSince = 0L
+                }
+            }
+        }
+    }
+
+    /** The side road goes: the mux forgets it (nothing was pointed at it), Psiphon stops — unless it became the chain. */
+    private fun releaseRescueChain() {
+        if (!Bridge.rescueChainActive.value) return
+        rescueWatchJob?.cancel()
+        rescueWatchJob = null
+        Bridge.rescueChainActive.value = false
+        if (Bridge.dualLayerActive.value) {
+            LogRepository.i("[Rescue] the side road had become the chain -> Psiphon stays up for it")
+            return
+        }
+        mux?.setChainUpstream(0)
+        runCatching { runNativeBounded<Unit>(3000L, "Rescue.Psiphon.stop") { PsiphonController.stop() } }
+        LogRepository.i("[Rescue] side road released; every destination is back on the core")
+    }
+
+    /**
+     * The direct link behind a chain, from the row's own measurement: alive -> the count starts over; dead twice in a
+     * row (the rows are at least CHAIN_EGRESS_RECHECK_MS apart, so one lost download does not count) -> the chain is
+     * released while the session is still up, instead of Psiphon dying with the core a minute later and the agent
+     * seeing a link that answers nothing. The chain settings are untouched: the agent may raise it again as a fallback.
+     */
+    private fun noteDirectAlive(alive: Boolean) {
+        if (alive) {
+            if (directAliveMisses > 0) LogRepository.i("[ChainEgress] the direct link behind the chain answers again (port $activeCorePort)")
+            directAliveMisses = 0
+            return
+        }
+        directAliveMisses += 1
+        if (directAliveMisses < 2) {
+            LogRepository.w("[ChainEgress] the direct link behind the chain did not answer once (port $activeCorePort) -> watching it")
+            return
+        }
+        directAliveMisses = 0
+        LogRepository.e("[ChainEgress] the direct link behind the chain did not answer twice -> releasing the chain so the edge can be re-searched")
+        releaseChain()
+    }
 
     /** Starts Psiphon once per session (a second start() would build a second tunnel); blocking, bounded. */
     private suspend fun startPsiphonOnce(cfg: AetherConfig, upstream: String?, label: String): Boolean {
@@ -1249,30 +1397,36 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (!cfg.smartChainEgress || !cfg.psiphonEnabled || cfg.psiphonOnly) return
         if (r.kbps <= 0 || r.directKbps <= 0) return
         val now = System.currentTimeMillis()
-        chainEgressSamples += Triple(r.kbps, r.directKbps, now)
-        chainEgressSamples.removeAll { now - it.third > 15 * 60_000L }
         val ratio = r.directKbps.toFloat() / r.kbps.toFloat()
         fun slow(x: Triple<Int, Int, Long>) = x.first > 0 && x.second >= CHAIN_EGRESS_MIN_DIRECT_KBPS && x.second.toFloat() / x.first.toFloat() >= CHAIN_EGRESS_SLOW_FACTOR
-        LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f})")
-        if (!slow(chainEgressSamples.last())) {
-            if (chainEgressSamples.size > 1) LogRepository.i("[ChainEgress] the chain is not consistently slower -> keeping it")
+        // A measurement taken before the settle time says nothing (Psiphon's handshake is still on the radio): it is
+        // logged for the dashboard, not counted.
+        if (now - chainUpAt < CHAIN_EGRESS_SETTLE_MS) {
+            LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}) within ${CHAIN_EGRESS_SETTLE_MS / 1000}s of the chain coming up -> not counted")
             return
         }
+        chainEgressSamples += Triple(r.kbps, r.directKbps, now)
+        chainEgressSamples.removeAll { now - it.third > 15 * 60_000L }
         val last = chainEgressSamples.takeLast(2)
         val confirmed = last.size >= 2 && last.all(::slow) && now - last.first().third >= CHAIN_EGRESS_MIN_GAP_MS
-        if (!confirmed) {
-            if (chainEgressCheckJob?.isActive != true) {
-                LogRepository.i("[ChainEgress] the chain looks much slower -> a second measurement in ${CHAIN_EGRESS_RECHECK_MS / 1000}s decides")
-                chainEgressCheckJob = scope.launch {
-                    delay(CHAIN_EGRESS_RECHECK_MS)
-                    val url = ActiveProxyProvider.psiphonProxyUrl ?: return@launch
-                    if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
-                    measureFastest(attemptId, url.substringAfterLast(":").toIntOrNull() ?: 3080, "psiphon", null, null)
-                }
-            }
+        LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), ${chainEgressSamples.size} deciding measurement(s)")
+        if (confirmed) {
+            releaseChainForSpeed(attemptId, cfg, ratio)
             return
         }
-        releaseChainForSpeed(attemptId, cfg, ratio)
+        // Not confirmed: one more deciding measurement, unless two have already said the chain is worth keeping.
+        if (last.size >= 2 && !slow(last.last())) {
+            LogRepository.i("[ChainEgress] the chain is not consistently slower -> keeping it")
+            return
+        }
+        if (chainEgressCheckJob?.isActive == true) return
+        LogRepository.i("[ChainEgress] ${if (slow(last.last())) "the chain looks much slower" else "one measurement so far"} -> another in ${CHAIN_EGRESS_RECHECK_MS / 1000}s decides")
+        chainEgressCheckJob = scope.launch {
+            delay(CHAIN_EGRESS_RECHECK_MS)
+            val url = ActiveProxyProvider.psiphonProxyUrl ?: return@launch
+            if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
+            measureFastest(attemptId, url.substringAfterLast(":").toIntOrNull() ?: 3080, "psiphon", null, null)
+        }
     }
 
     /** Releases the Psiphon chain for this session and points the engine back at the direct core (the TUN is untouched). */
@@ -1692,11 +1846,20 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             while (isActive) {
                 delay(HEARTBEAT_MS)
                 if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || coreSwitching) continue
-                val port = activeCorePort
+                var port = activeCorePort
                 var rtt = runCatching { LinkProbe.ping(port, "heartbeat") }.getOrDefault(-1)
                 if (rtt < 0) {
                     delay(1_000)
                     if (activeAttemptId.get() != attemptId) continue
+                    // The link may have moved under the probe (the mux flipped onto a new core): the retry asks the
+                    // core in use now, not the one that was in use when the first probe left (1.17.1: "no answer
+                    // through 1829" right after the tunnel had moved to 1832).
+                    if (coreSwitching || port != activeCorePort) {
+                        if (port != activeCorePort) LogRepository.i("[Heartbeat] the link moved from $port to $activeCorePort under the probe -> the next tick asks the new core")
+                        misses = 0
+                        continue
+                    }
+                    port = activeCorePort
                     rtt = runCatching { LinkProbe.ping(port, "heartbeat-retry") }.getOrDefault(-1)
                 }
                 if (rtt < 0) {
@@ -2111,7 +2274,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return ConnectionScout(appContext, object : ConnectionScout.Host {
             override fun userPort(): Int = scoutSessionConfig?.socksPort?.toIntOrNull() ?: fallbackCfg.socksPort.toIntOrNull() ?: 1819
             override fun activeCorePort(): Int = this@ConnectionController.activeCorePort
+            override fun busyPorts(): Set<Int> = this@ConnectionController.busyCorePorts()
             override fun activeEdge(): ScoutCandidate? = this@ConnectionController.activeSessionEdge()
+            override fun chainUp(): Boolean = this@ConnectionController.chainTunnelsUp()
+            override fun flowsSummary(): String = mux?.summary() ?: ""
             override fun sessionConfig(): AetherConfig = scoutSessionConfig ?: fallbackCfg
             override suspend fun switchTo(candidate: ScoutCandidate, live: ConnectionScout.LiveCore?): Boolean = scoutSwitchTo(candidate, live)
             override fun sessionLive(): Boolean = _status.value != ConnectionStatus.STOPPED && _status.value != ConnectionStatus.STOPPING && _status.value != ConnectionStatus.ERROR
@@ -2279,15 +2445,30 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 retiredRunner = retired
                 scope.launch {
                     // The replaced core lives on until the flows opened before the switch are done (a download, a
-                    // video stream), so they finish instead of being cut — but never longer than RETIRE_MAX_MS.
-                    val deadline = System.currentTimeMillis() + RETIRE_MAX_MS
+                    // video stream), so they finish instead of being cut — but never longer than RETIRE_MAX_MS. The
+                    // chain's tunnels through the old core's HTTP proxy get their own, far longer bound: Psiphon keeps
+                    // them for minutes, and cutting them was what made it reconnect (and the agent see "silent") after
+                    // every switch.
+                    val startedAt = System.currentTimeMillis()
                     val standbyDeadline = standbyUntil
-                    while (System.currentTimeMillis() < deadline &&
-                        (System.currentTimeMillis() < standbyDeadline || m.flowsOn(oldPort) > 0 || (httpMux?.flowsOn(oldPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET) ?: 0) > 0)
-                    ) delay(2_000)
+                    while (true) {
+                        val now = System.currentTimeMillis()
+                        val flowsBusy = now < standbyDeadline || m.flowsOn(oldPort) > 0
+                        val chainBusy = chainTunnelsUp() && (httpMux?.flowsOn(oldPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET) ?: 0) > 0
+                        if (flowsBusy && now - startedAt < RETIRE_MAX_MS) {
+                            delay(2_000)
+                            continue
+                        }
+                        if (!flowsBusy && chainBusy && now - startedAt < CHAIN_RETIRE_MAX_MS) {
+                            delay(2_000)
+                            continue
+                        }
+                        break
+                    }
                     if (standbyPort == oldPort) standbyPort = 0
                     runCatching { retired.stop() }
-                    LogRepository.i("[Scout] previous core on port $oldPort retired (the flows opened before the switch have drained)")
+                    val waited = (System.currentTimeMillis() - startedAt) / 1000
+                    LogRepository.i("[Scout] previous core on port $oldPort retired after ${waited}s (the flows opened before the switch have drained)")
                 }
                 LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort without a gap")
                 return true
@@ -2373,19 +2554,39 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * The chain is up: the engine now dials Psiphon (exit through Psiphon), which dials the core's HTTP proxy, so
      * the user's own protocol still carries the tunnel. In flagship/strong mode a watch keeps the chain alive.
      */
-    private fun chainUp(cfg: AetherConfig, attemptId: Long, restartWatch: Boolean = true) {
+    private fun chainUp(cfg: AetherConfig, attemptId: Long, restartWatch: Boolean = true, directAlive: Boolean = true) {
         val url = PsiphonController.getUpstreamProxy()
         val port = url.substringAfterLast(":").toIntOrNull() ?: 3080
         ActiveProxyProvider.psiphonProxyUrl = url
         Bridge.dualLayerActive.value = true
+        // The chain takes over from a side road that was up: Psiphon is already running, its watch is the chain's now.
+        if (Bridge.rescueChainActive.value) {
+            rescueWatchJob?.cancel()
+            rescueWatchJob = null
+            rescueRaiseJob?.cancel()
+            rescueRaiseJob = null
+            Bridge.rescueChainActive.value = false
+            LogRepository.i("[Rescue] the side road became the chain (Psiphon was already up)")
+        }
+        mux?.setChainDirectAlive(directAlive)
+        mux?.setChainPrimary(true)
         pointEngineAt("127.0.0.1", port, chain = true)
+        chainUpAt = System.currentTimeMillis()
+        chainEgressSamples.clear()
         if (cfg.dualLayer) {
             chainUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
             startChainWatch(attemptId)
         }
         val enginePath = if (chainViaMux()) "engine stays on the mux, new flows split by destination -> Psiphon 127.0.0.1:$port (Iranian destinations stay on the core)" else "engine -> Psiphon 127.0.0.1:$port"
         LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: $enginePath -> core http://127.0.0.1:${httpEntryPoint(cfg)}")
-        measureFastest(attemptId, port, "psiphon", null, null)
+        // Nothing is measured while Psiphon's handshake is on the radio: the first deciding measurement comes after
+        // the settle time, the second CHAIN_EGRESS_RECHECK_MS later (see evaluateChainEgress).
+        chainEgressCheckJob?.cancel()
+        chainEgressCheckJob = scope.launch {
+            delay(CHAIN_EGRESS_SETTLE_MS)
+            if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) return@launch
+            measureFastest(attemptId, port, "psiphon", null, null)
+        }
         // The chain rides on the user's own protocol, so its edge is searched again like any other session's:
         // every few minutes the strongest edge is re-measured against new ones and the muxes are flipped onto
         // a winner — Psiphon keeps dialing the same entry point, its tunnels stay up. (Not when the agent itself
@@ -2421,7 +2622,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             chainEgressSamples.clear()
             Bridge.chainAutoReleasedRatio.value = 0f
-            chainUp(cfg, attemptId, restartWatch = false)
+            chainUp(cfg, attemptId, restartWatch = false, directAlive = false)
             true
         } catch (e: CancellationException) {
             throw e
@@ -2571,6 +2772,20 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /** True while the mux routes the engine's flows: the engine then stays on the user port for the whole session. */
     fun chainViaMux(): Boolean = mux?.isActive == true
+
+    /**
+     * Every port a core of this session holds right now: the session's, the hot standby's, the retired one's (its
+     * flows are still draining) — the probe pool is filtered by this, so a probe never lands on a port a core
+     * still owns ("Address already in use", 1.17.1: 1831 and 1830 while both were standby/retired cores).
+     */
+    private fun busyCorePorts(): Set<Int> {
+        val ports = HashSet<Int>()
+        if (activeCorePort > 0) ports += activeCorePort
+        if (standbyPort > 0) ports += standbyPort
+        retiredRunner?.port()?.takeIf { it > 0 }?.let { ports += it }
+        runner.port().takeIf { it > 0 }?.let { ports += it }
+        return ports
+    }
 
     /**
      * The edge the session core runs on right now, as the core reports it: the agent's card and its baseline need
@@ -2732,6 +2947,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 val exit = IpInfoRepository.fetchExitCountry("127.0.0.1", port, useProxy = true)
                 if (activeAttemptId.get() != attemptId) return@launch
+                // While the chain is up, the direct link behind it is asked the same question every time the chain is
+                // measured: the row's own download through the core that did not answer is a core that is gone. Dead
+                // twice in a row -> the chain is released before it dies with it (see noteDirectAlive).
+                if (source == "psiphon" && Bridge.dualLayerActive.value) noteDirectAlive(directKbps > 0)
                 val result = FastestResult(
                     source = source,
                     countryCode = exit?.countryCode?.uppercase() ?: "",
@@ -2790,6 +3009,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         heartbeatJob = null
         stopScout()
         stopChainWatch()
+        rescueWatchJob?.cancel()
+        rescueWatchJob = null
+        rescueRaiseJob?.cancel()
+        rescueRaiseJob = null
+        Bridge.rescueChainActive.value = false
         Bridge.lastResortActive.value = false
         Bridge.dualLayerActive.value = false
         Bridge.dualLayerPhase.value = 0

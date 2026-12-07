@@ -162,8 +162,8 @@ class HevTun2SocksEngine {
         _state.value = State.PAUSED
         stopStatsPolling()
         runCatching { HevTun2SocksNative.nativePause() }
-            .onFailure { LogRepository.w("[Hev] Pause request failed (nativePause unavailable): ${it.localizedMessage}") }
-        LogRepository.i("[Hev] Engine paused (TUN interface kept open for fast resume)")
+            .onSuccess { LogRepository.i("[Hev] Engine paused (TUN interface kept open for fast resume)") }
+            .onFailure { LogRepository.i("[Hev] pause is not part of this native build -> the engine keeps running (nothing to resume later)") }
     }
 
     fun resume() {
@@ -172,8 +172,8 @@ class HevTun2SocksEngine {
         _state.value = State.RUNNING
         startStatsPolling(currentAttemptId.get())
         runCatching { HevTun2SocksNative.nativeResume() }
-            .onFailure { LogRepository.w("[Hev] Resume request failed (nativeResume unavailable): ${it.localizedMessage}") }
-        LogRepository.i("[Hev] Engine resumed")
+            .onSuccess { LogRepository.i("[Hev] Engine resumed") }
+            .onFailure { LogRepository.d("[Hev] resume is not part of this native build -> the engine never stopped") }
     }
 
     fun updateUpstream(host: String, port: Int) {

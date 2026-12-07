@@ -1229,6 +1229,8 @@ fun IosStatusHeroCard(
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
+    // Per-destination side road: Psiphon carries only the sites the core keeps refusing (everything else stays direct).
+    val rescueRoad = Bridge.rescueChainActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     // Turbo applies to every protocol (the chain too); only Tor and Zero Trust keep the plain path.
     val turboActive = config.turboConnect && !config.torEnabled && config.protocol != AetherProtocol.ZERO_TRUST
     // Smart chain egress: the controller set this when it released the Psiphon chain for the session.
@@ -1242,6 +1244,7 @@ fun IosStatusHeroCard(
             config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
             else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"
                  dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"
+                 rescueRoad -> " · ${strings.RESCUE_ACTIVE}"
                 else -> "" }
         }
         ConnectionStatus.STARTING -> when {

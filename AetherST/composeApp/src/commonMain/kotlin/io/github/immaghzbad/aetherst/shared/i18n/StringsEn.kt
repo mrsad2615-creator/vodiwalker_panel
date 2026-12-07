@@ -154,6 +154,7 @@ object StringsEn : AppStrings {
     override val DUAL_LAYER = "Flagship connection (strong mode for the selected protocol)"
     override val DUAL_LAYER_SUB = "Works on the protocol you selected and never replaces it. With the Psiphon chain on: if Psiphon cannot be raised, the link stays on your protocol; if the direct link fails, Psiphon connects automatically; if Psiphon drops mid-session, it is rebuilt. Off = strict mode: failures are only shown"
     override val DUAL_LAYER_ACTIVE = "Psiphon chain active"
+    override val RESCUE_ACTIVE = "side road active"
     override val DUAL_LAYER_PHASE_ROAD = "Layer 1 of 2: bringing up Psiphon…"
     override val DUAL_LAYER_PHASE_CORE = "Layer 2 of 2: Cloudflare tunnel through Psiphon…"
     override val FASTEST_RESULT = "Exit country: {country} — ping {ping} ms — speed {speed} · {source}"

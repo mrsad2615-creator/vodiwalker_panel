@@ -716,6 +716,18 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
             val parts = body.split(":", limit = 2)
             val host = parts.first()
             val port = parts.getOrNull(1)?.toIntOrNull() ?: 3080
+            // Psiphon's SOCKS refuses everything while it is still connecting (1.17.1: three rounds of "SOCKS server
+            // general failure" on every connect). The exit lookup waits for its tunnel, briefly; then it asks once.
+            var waited = 0
+            while (!Bridge.psiphonConnected.value && waited < 20_000) {
+                delay(2_000)
+                waited += 2_000
+            }
+            if (!Bridge.psiphonConnected.value) {
+                LogRepository.i("Psiphon has no tunnel yet -> the exit lookup goes through the user port", "IpWhois")
+                IpInfoRepository.fetchIpInfo(cfg.socksHost, cfg.socksPort.toIntOrNull() ?: 1819, useProxy = true, provider = cfg.ipInfoProvider)
+                return
+            }
             IpInfoRepository.fetchIpInfo(host, port, useProxy = true, provider = cfg.ipInfoProvider)
             return
         }

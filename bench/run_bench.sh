@@ -22,11 +22,11 @@ set -u
 cd "$(dirname "$0")/.."
 # Trace file: everything the script prints or any command reports (stderr included) lands here synchronously, and
 # the last lines are re-emitted as check-run notices on exit — the one channel a reader without log access has.
-TRACE="${TRACE:-/tmp/aether-bench-trace.log}"
-: > "$TRACE"
+TRACE_FILE="${BENCH_TRACE_FILE:-/tmp/aether-bench-trace.log}"   # (TRACE is the Cloudflare trace URL below)
+: > "$TRACE_FILE"
 exec 3>&1                      # fd 3 = the runner's stdout (workflow commands must go there)
-exec >> "$TRACE" 2>&1          # everything else: stdout and stderr of every command -> trace
-emit_notices() { tail -n "${TRACE_TAIL:-40}" "$TRACE" | cut -c1-220 | while IFS= read -r l; do [ -n "$l" ] && echo "::notice title=AetherST bench trace::$l" >&3; done; }
+exec >> "$TRACE_FILE" 2>&1     # everything else: stdout and stderr of every command -> trace
+emit_notices() { tail -n "${TRACE_TAIL:-40}" "$TRACE_FILE" | cut -c1-220 | while IFS= read -r l; do [ -n "$l" ] && echo "::notice title=AetherST bench trace::$l" >&3; done; }
 trap 'echo "[bench] script ended at line $LINENO (exit $?)"; emit_notices' EXIT
 
 DELAY_MS="${DELAY_MS:-200}"

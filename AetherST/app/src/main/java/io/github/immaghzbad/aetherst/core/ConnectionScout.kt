@@ -304,9 +304,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         fun died(p: Probe) = memory.recordLost(p.candidate)
         // Edges whose core failed the alive check below: measured well a moment ago, but not what a connect is pinned on.
         val lostEdges = HashSet<String>()
+        // One round trip, then one more after a moment: a core whose tunnel is re-establishing ("WireGuard tunnel
+        // ended ... reconnecting", two seconds on 1.17.3) answers the second one; its edge was measured a moment ago.
+        suspend fun alivePing(probe: Probe, tag: String): Int {
+            val first = runCatching { LinkProbe.ping(probe.port, "$tag ${probe.candidate.endpoint}") }.getOrDefault(-1)
+            if (first >= 0) return first
+            delay(1_500L)
+            return runCatching { LinkProbe.ping(probe.port, "$tag-retry ${probe.candidate.endpoint}") }.getOrDefault(-1)
+        }
         val spareProbe = spare
         if (spareProbe != null) {
-            val rtt = runCatching { LinkProbe.ping(spareProbe.port, "stand-in ${spareProbe.candidate.endpoint}") }.getOrDefault(-1)
+            val rtt = alivePing(spareProbe, "stand-in")
             if (rtt < 0) {
                 LogRepository.w("[Scout] the runner-up core on ${spareProbe.candidate.endpoint} stopped answering -> releasing it")
                 lostEdges += spareProbe.candidate.endpoint
@@ -319,9 +327,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val survivor = kept
         if (survivor != null) {
             // Alive check only (one round trip): the kept core was measured with a steady-state download a moment ago.
-            val rtt = runCatching { LinkProbe.ping(survivor.port, "keep ${survivor.candidate.endpoint}") }.getOrDefault(-1)
+            val rtt = alivePing(survivor, "keep")
             if (rtt < 0) {
-                LogRepository.w("[Scout] the kept core on ${survivor.candidate.endpoint} stopped answering -> releasing it")
+                LogRepository.w("[Scout] the kept core on ${survivor.candidate.endpoint} stopped answering (two probes 1.5s apart) -> releasing it")
                 lostEdges += survivor.candidate.endpoint
                 kept = null
                 runCatching { survivor.runner.release() }
@@ -562,6 +570,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         var silentStreak = 0
         var slowStreak = 0
         var ewma = -1f
+        var trendStreak = 0
         var deferredMs = 0L
         // After a search that replaced nothing, a link that is still faded is looked at again after this long (not
         // every three ticks): the edges are the same carrier's, and a wave a minute would be the contention itself.
@@ -613,7 +622,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // first live sample; the probe's score stays as the edge's prior (what it delivered when probed).
             val firstBaseline = baseline
             if (rtt >= 0 && firstBaseline != null && firstBaseline.ok && !baselineLive) {
-                baseline = firstBaseline.copy(latencyMs = rtt, samples = firstBaseline.samples)
+                baseline = firstBaseline.copy(latencyMs = rtt, samples = firstBaseline.samples, score = LinkProbe.score(rtt, firstBaseline.kbps))
                 LogRepository.i("[Agent] baseline for ${firstBaseline.label} ${firstBaseline.endpoint} re-measured on the live path: $rtt ms (probe core said ${firstBaseline.latencyMs} ms)")
             }
             baselineLive = baselineLive || rtt >= 0
@@ -634,8 +643,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val silent = !busy && silentStreak >= AGENT_SILENT_TICKS
             // The trend: a link whose round trip keeps climbing (≥ 60 ms per tick for the last six) while already
             // well above what it was locked on at, is going down — searched before it is gone, make-before-break.
+            // Two ticks in a row (20 s): one tick with a 2-3 s round trip while the next measurement 3 s later says
+            // 142 ms is a burst of loss on the carrier, not a link going down (1.17.3 log, 15:11 and 15:15).
             val slope = LinkIntelligence.trend(rttHistory)
-            val trending = rtt >= 0 && baseRtt > 0 && rtt >= baseRtt * 1.5f && slope >= AGENT_TREND_MS_PER_TICK
+            val trendNow = rtt >= 0 && baseRtt > 0 && rtt >= baseRtt * 1.5f && slope >= AGENT_TREND_MS_PER_TICK
+            trendStreak = if (trendNow) trendStreak + 1 else 0
+            val trending = trendStreak >= AGENT_TREND_TICKS
             // A link judged faded at the last look is looked at again once its retry delay has passed — on the agent's
             // own, sooner each time it is not replaced (1, 2, 4, then every 5 min) — instead of being left alone until
             // the half-hour mark (1.17.0: "nothing stronger -> next look in 1800s" on a 16 % link).
@@ -754,8 +767,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             current = now
             val activeNow = prev?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true, samples = if (silent) prev.samples else now.samples) ?: now
             active = activeNow
+            // The share test needs a baseline measured on the live path (its throughput too): against the probe core's
+            // idle-radio score every live sample read "faded" a minute after each switch (1.17.3: 54 % vs 84 %).
             val faded = fadedNow || !now.ok || now.score < WEAK_LINK_SCORE ||
-                (base != null && base.ok && base.score >= WEAK_LINK_SCORE && now.score < base.score * FADE_SHARE)
+                (baselineKbpsLive && base != null && base.ok && base.score >= WEAK_LINK_SCORE && now.score < base.score * FADE_SHARE)
             weak = faded
             val curSamples = if (silent) liveSamples else max(liveSamples, now.samples)
             LogRepository.i(
@@ -1126,8 +1141,6 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val proto = base.protocol.name.lowercase()
         val remembered = seeds
             .filter { it.protocol.lowercase() == proto && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
-            // A remembered edge on a port the search leaves out (see WG_PORTS) is not seeded back either.
-            .filter { c -> c.protocol.lowercase() != "wg" || c.endpoint == AUTO_ENDPOINT || c.endpoint.substringAfterLast(":").toIntOrNull() in WG_PORTS }
             .distinctBy { it.endpoint }
             .take(REMEMBERED_FIRST)
         if (remembered.isEmpty()) return fresh
@@ -1305,6 +1318,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** A link whose round trip keeps climbing by at least this many ms per tick (over the last six ticks, least
          *  squares) while already 1.5× what it measured when locked on, is going down: searched before it is gone. */
         const val AGENT_TREND_MS_PER_TICK = 60
+        /** Ticks in a row the trend must hold before it counts (see the agent's tick). */
+        const val AGENT_TREND_TICKS = 2
         /** Width of the agent's search wave: light = a healthy link's scheduled look; normal = a faded link; wide =
          *  the second wave, or a faded link the previous search could not replace. */
         const val LIVE_WIDTH_LIGHT = 2
@@ -1326,14 +1341,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Turbo with no proven edge yet: a short search (the proven-edge core is adopted, so still no second handshake). */
         const val TURBO_PRE_BUDGET_MS: Long = 8_000L
 
-        /**
-         * Ports the WARP edges answer WireGuard on (the core's own scan list, most-open first). 1701 is left out
-         * on purpose: in three device logs every :1701 edge that won the pre-connect search was dead 7-14 s later
-         * (keep-probe "no answer", download "unexpected end of stream") while :2408/:4500 edges on the same
-         * carrier stayed up — the search then had no core left and fell back to a 34 s unmeasured connect. The
-         * core's own hunt still has the port; only the pre-connect search skips it.
-         */
-        private val WG_PORTS = listOf(2408, 4500, 880, 908, 854, 500, 955)
+        /** Ports the WARP edges answer WireGuard on (the core's own scan list, most-open first). */
+        private val WG_PORTS = listOf(2408, 1701, 4500, 880, 908, 854, 500, 955)
         private const val WG_EDGES_PER_PORT = 3
 
         /** The best link of the last 12 hours, if any — seeded into the next search first. */

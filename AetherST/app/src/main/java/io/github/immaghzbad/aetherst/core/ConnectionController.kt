@@ -148,6 +148,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_EGRESS_SLOW_FACTOR: Float = 1.15f
         /** … and the direct link is at least this fast (a slow direct link does not count as "better"). */
         const val CHAIN_EGRESS_MIN_DIRECT_KBPS: Int = 500
+        /** A direct link under this (twice, 30 s apart) with a chain at least [CHAIN_EGRESS_PROMOTE_FACTOR] faster gives way to it. */
+        const val CHAIN_EGRESS_WEAK_DIRECT_KBPS: Int = 1_500
+        const val CHAIN_EGRESS_PROMOTE_FACTOR: Float = 1.3f
         /** Two measurements at least this far apart must both say so. */
         const val CHAIN_EGRESS_MIN_GAP_MS: Long = 30_000L
         /** The second measurement after a first slow one. */
@@ -159,7 +162,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
         const val HEARTBEAT_SILENT_MISSES = 6
         /** A replaced core serves the flows opened before the switch for at most this long. */
-        const val RETIRE_MAX_MS: Long = 3 * 60_000L
+        const val RETIRE_MAX_MS: Long = 10 * 60_000L
         /** The chain's tunnels ride through the old core's HTTP proxy: they are given far longer than a download to
          * close on their own, because cutting them is what made Psiphon reconnect after every switch (1.17.1). */
         const val CHAIN_RETIRE_MAX_MS: Long = 30 * 60_000L
@@ -1420,8 +1423,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val last = chainEgressSamples.takeLast(2)
         val twoApart = last.size >= 2 && now - last.first().third >= CHAIN_EGRESS_MIN_GAP_MS
         val viaMux = chainViaMux()
-        // Side-road layout: the chain must prove itself (two measurements, neither slower than the direct link).
-        fun faster(x: Triple<Int, Int, Long>) = x.first > 0 && x.second > 0 && x.first.toFloat() >= x.second.toFloat()
+        // Side-road layout: the chain takes over only when the direct link is effectively down — clearly weaker than
+        // the chain and under CHAIN_EGRESS_WEAK_DIRECT_KBPS — on two measurements 30 s apart. "Not slower than the
+        // direct link" let a 300 KB sample's noise flip the roads (1.17.3 log: x0.9 -> primary, x1.1 -> side road).
+        fun faster(x: Triple<Int, Int, Long>) = x.first > 0 && x.second > 0 &&
+            x.second < CHAIN_EGRESS_WEAK_DIRECT_KBPS && x.first.toFloat() >= x.second * CHAIN_EGRESS_PROMOTE_FACTOR
         if (viaMux) {
             val promote = twoApart && last.all(::faster)
             LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), ${chainEgressSamples.size} deciding measurement(s)" + (if (promote) " -> the chain is faster: it becomes the primary road" else " -> the chain stays the side road"))
@@ -2172,7 +2178,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             preWarmBind = "${if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"}:${corePortFor(config)}"
             preWarmBindPort = corePortFor(config)
             LogRepository.i("[Controller] Pre-warming core on $preWarmBind (instant connect${if (layout) ", scout layout, http ${coreCfg.httpPort}" else ""})")
-            runner.start(coreCfg, preWarmBind, onCodeRequired = {}, inputProvider = { "" })
+            val warmCfg = coreCfg
+            val warmBind = preWarmBind
+            val warmPort = preWarmBindPort
+            scope.launch {
+                // The core released a moment ago may still hold the port (1.17.3 log, 15:19:43: "Address already in
+                // use" seven retries in a row right after a revoked TUN): wait for it, then start.
+                if (isPortListening(bindHost, warmPort)) {
+                    LogRepository.i("[Controller] port $warmPort is still held -> the pre-warm waits for it (up to 5s)")
+                    waitForPortFree(bindHost, warmPort, 5_000L)
+                }
+                if (preWarmConfig === warmCfg) runner.start(warmCfg, warmBind, onCodeRequired = {}, inputProvider = { "" })
+            }
             preWarmWatchJob?.cancel()
             preWarmWatchJob = scope.launch {
                 delay(10 * 60_000L)

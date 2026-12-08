@@ -530,7 +530,9 @@ class AetherVpnService : VpnService() {
                         val ipCode = probeCoreSocks5(config.socksHost, socksPort, domainTarget = null, ipLiteralTarget = "1.1.1.1")
                         LogRepository.i("[VpnService] Core proxy probe: domain-reply=$domainCode ip-literal-reply=$ipCode (0x00=granted)")
                     }.onFailure {
-                        LogRepository.e("[VpnService] Core proxy probe failed: ${it.localizedMessage}")
+                        // Informational (how the engine's SOCKS answers a domain and an IP literal): in Psiphon-only mode
+                        // there is no core on this port at all, so the probe is refused (1.17.2 logged it as an error).
+                        LogRepository.w("[VpnService] Core proxy probe did not answer: ${it.localizedMessage}")
                     }
                     LogRepository.i("[VpnService] VPN tunnel active")
                 }

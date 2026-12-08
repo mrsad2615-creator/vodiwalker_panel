@@ -798,6 +798,9 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
     }
 
     private var ipRetryJob: Job? = null
+    /** Monotonic ms since this view model's start; [lastAutoPingAtMs] is when the status observer last fired a ping. */
+    private val autoPingMark = kotlin.time.TimeSource.Monotonic.markNow()
+    private var lastAutoPingAtMs = -1_000_000L
     private fun observeConnectionStatus() {
         viewModelScope.launch {
             connectionStatus.collect { state ->
@@ -828,9 +831,13 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                             port = cfg.socksPort.toIntOrNull() ?: 1819
                         }
                         val pingUrl = cfg.pingUrl
+                        // Every "connected" status re-fired the ping (RUNNING, TUN_ACTIVE and SOCKS_READY each count;
+                        // 1.17.2 in Psiphon-only mode logged eleven failed pings in six seconds). One per 10 s.
+                        val nowMs = autoPingMark.elapsedNow().inWholeMilliseconds
+                        val due = nowMs - lastAutoPingAtMs >= 10_000L
+                        lastAutoPingAtMs = nowMs
                         viewModelScope.launch {
-                            PingRepository.runPing(host, port, useProxy = true, pingUrl = pingUrl)
-                            delay(600.milliseconds)
+                            if (due) PingRepository.runPing(host, port, useProxy = true, pingUrl = pingUrl)
                             fetchPublicIp()
                         }
                         ipRetryJob?.cancel()
@@ -853,6 +860,8 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                     }
                     ConnectionStatus.STOPPED, ConnectionStatus.FAILED, ConnectionStatus.ERROR -> {
                         ipRetryJob?.cancel()
+                        // The next session's first status is its first ping, however soon it comes.
+                        lastAutoPingAtMs = -1_000_000L
                         viewModelScope.launch { IpInfoRepository.fetchIpInfo(useProxy = false, provider = config.value.ipInfoProvider) }
                         PingRepository.reset()
                     }

@@ -1,7 +1,7 @@
 {
-  "version": "1.17.3",
-  "version_code": 34,
+  "version": "1.17.4",
+  "version_code": 35,
   "is_beta": false,
-  "changelog": "Raw link power first: the core now runs on its High performance profile by default (its TCP receive buffers, HTTP/2 windows and flow channel were on the Medium tier, a hard ceiling under what the edge could carry); the pre-connect search keeps the two strongest measured cores alive, so a link that dies right after its measurement is replaced by its measured runner-up at once instead of an unmeasured edge and a second 30 s connect; the search ends at its 14 s budget; an edge that lost its core is remembered as unreliable; the Psiphon chain starts as the side road and becomes the primary road only when it proves faster than the direct link (it was slower in every session and cost ~3 minutes each time); the first launch provisions one WARP identity instead of one per core.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.3-android"
+  "changelog": "Connects faster and never falls to a cold connect: the pre-connect search no longer measures the :1701 edges (every one that won the search on your device was dead seconds later); once a strong link is measured the search ends instead of waiting for the probes still in flight (10-15 s shorter connect); if the measured core dies anyway the best other measured edge is dialled instead of a 30 s unmeasured connect; a measurement download whose stream breaks is retried once at half size instead of being marked failed; a stopped connect is no longer logged as an error and a failed connect can no longer leave the app on \"connecting\"; the dashboard ping no longer fires on every status change (eleven failed pings in six seconds in Psiphon-only mode).",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

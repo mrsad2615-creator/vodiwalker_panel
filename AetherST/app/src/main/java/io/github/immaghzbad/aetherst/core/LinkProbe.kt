@@ -156,11 +156,26 @@ object LinkProbe {
             // A second download on the same warm connection, only for an edge that scored well enough to be a
             // contender: it starts with the connection already out of slow start, which is the honest figure.
             // The rest pay one download — on mobile data every edge's measurement is the user's megabytes.
+            var bytes = downloadBytes
             for (round in 0 until 2) {
                 // A cancelled search (the connect was dropped, the probe budget ran out) must not keep downloading.
                 if (!ctx.isActive) break
-                val r = download(c, downloadBytes, best.toLong(), { ctx.isActive }, windowNs)
-                if (r == null) break
+                val r = download(c, bytes, best.toLong(), { ctx.isActive }, windowNs)
+                if (r == null) {
+                    // A stream that broke mid-download ("unexpected end of stream", seen on 1.17.2 on mobile data)
+                    // is not a dead link: one smaller retry on the warm connection before giving up on it.
+                    if (round == 0 && bytes > 150_000 && ctx.isActive) {
+                        bytes = bytes / 2
+                        LogRepository.i("[Scout] $tag: download stream broke -> retrying with ${bytes / 1000} KB")
+                        val again = download(c, bytes, best.toLong(), { ctx.isActive }, windowNs)
+                        if (again != null) {
+                            samplesTaken += 1
+                            if (again.kbps > kbps) kbps = again.kbps
+                            steadySecs = maxOf(steadySecs, again.steadySecs)
+                        }
+                    }
+                    continue
+                }
                 samplesTaken += 1
                 if (r.kbps > kbps) kbps = r.kbps
                 steadySecs = maxOf(steadySecs, r.steadySecs)
@@ -169,7 +184,8 @@ object LinkProbe {
                 if (score(best, kbps) < confirmAboveScore || kbps >= STEADY_FAST_KBPS) break
             }
             if (samplesTaken == 0) {
-                LogRepository.w("[Scout] $tag: download test failed through 127.0.0.1:$port")
+                if (ctx.isActive) LogRepository.w("[Scout] $tag: download test failed through 127.0.0.1:$port")
+                else LogRepository.i("[Scout] $tag: download cut short (the search ended)")
             } else {
                 LogRepository.i(
                     "[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms (median of ${samples.size}, failed=$failures) " +

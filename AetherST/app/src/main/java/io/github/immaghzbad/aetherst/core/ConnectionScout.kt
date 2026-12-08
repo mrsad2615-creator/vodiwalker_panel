@@ -187,6 +187,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val lock = Any()
         // Set once a measured link is strong enough: the edges not started yet are skipped.
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        // When the last measurement finished: a link is dialled fresh only while its measurement is this recent.
+        var lastMeasuredAt = started
 
         suspend fun runOne(c: ScoutCandidate, ordinal: Int) {
             val timeout = if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, budgetLeft(deadline)) else min(PROBE_TIMEOUT_MS, budgetLeft(deadline))
@@ -200,6 +202,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 var retired: Probe? = null
                 val snapshot = synchronized(lock) {
                     measured += p.candidate
+                    lastMeasuredAt = System.currentTimeMillis()
                     val prev = kept
                     val prevSpare = spare
                     if (p.candidate.ok && (prev == null || p.candidate.score > prev.candidate.score)) {
@@ -274,6 +277,20 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                         probes.forEach { it.cancel() }
                     }
                 }
+                // A strong link is found: the probes still in flight get [STRONG_GRACE_MS] to finish a measurement
+                // that is already running (it may hold a better edge), then the ones still handshaking are cut.
+                // Waiting them out added 10-15 s to every connect on a good carrier (1.17.2: keeper measured at
+                // 02:42:45, the search still running at 02:43:03).
+                launch {
+                    while (isActive && !stop.get()) delay(200)
+                    if (!isActive) return@launch
+                    delay(STRONG_GRACE_MS)
+                    if (stop.get() && probes.any { it.isActive }) {
+                        val running = probes.count { it.isActive }
+                        LogRepository.i("[Scout] strong link found -> cutting the $running probe(s) still in flight after ${STRONG_GRACE_MS / 1000.0}s")
+                        probes.forEach { it.cancel() }
+                    }
+                }
             }
         }
         // A kept core that stopped answering while the rest was measured is no session candidate.
@@ -285,11 +302,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val memory = LinkIntelligence.Memory.load(context)
         measured.forEach { memory.record(it) }
         fun died(p: Probe) = memory.recordLost(p.candidate)
+        // Edges whose core failed the alive check below: measured well a moment ago, but not what a connect is pinned on.
+        val lostEdges = HashSet<String>()
         val spareProbe = spare
         if (spareProbe != null) {
             val rtt = runCatching { LinkProbe.ping(spareProbe.port, "stand-in ${spareProbe.candidate.endpoint}") }.getOrDefault(-1)
             if (rtt < 0) {
                 LogRepository.w("[Scout] the runner-up core on ${spareProbe.candidate.endpoint} stopped answering -> releasing it")
+                lostEdges += spareProbe.candidate.endpoint
                 spare = null
                 runCatching { spareProbe.runner.release() }
                 LinkProbe.forgetPort(spareProbe.port)
@@ -302,6 +322,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val rtt = runCatching { LinkProbe.ping(survivor.port, "keep ${survivor.candidate.endpoint}") }.getOrDefault(-1)
             if (rtt < 0) {
                 LogRepository.w("[Scout] the kept core on ${survivor.candidate.endpoint} stopped answering -> releasing it")
+                lostEdges += survivor.candidate.endpoint
                 kept = null
                 runCatching { survivor.runner.release() }
                 LinkProbe.forgetPort(survivor.port)
@@ -319,11 +340,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // The winner must be a link whose core is alive: the best measured one when its core answered, else the
         // runner-up that just took over. A measured link with no core is only dialled fresh when the measurement
         // is recent enough (see below) and nothing alive outranks it.
-        var winner = ranked.firstOrNull()
+        // No core alive: the best measured edge that did not just fail its alive check is dialled fresh (1.17.2:
+        // the dead :1701 keeper was either pinned again or, past 12 s from the search's start, dropped for a
+        // 34 s unmeasured connect). The age counts from the last measurement, not from the search's start.
+        var winner = ranked.firstOrNull { it.endpoint !in lostEdges }
         if (winner != null && kept == null) {
-            // Its core is gone (stale after 30 s of silence, or the edge dropped it): the edge is still the best
-            // measured one and the controller dials it fresh — but only when the measurement is recent enough.
-            if (System.currentTimeMillis() - started > KEPT_CORE_MAX_AGE_MS) {
+            if (System.currentTimeMillis() - lastMeasuredAt > KEPT_CORE_MAX_AGE_MS) {
                 LogRepository.w("[Scout] the best measured link lost its core and the measurement is old -> not pinning it")
                 winner = null
             }
@@ -1104,6 +1126,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val proto = base.protocol.name.lowercase()
         val remembered = seeds
             .filter { it.protocol.lowercase() == proto && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
+            // A remembered edge on a port the search leaves out (see WG_PORTS) is not seeded back either.
+            .filter { c -> c.protocol.lowercase() != "wg" || c.endpoint == AUTO_ENDPOINT || c.endpoint.substringAfterLast(":").toIntOrNull() in WG_PORTS }
             .distinctBy { it.endpoint }
             .take(REMEMBERED_FIRST)
         if (remembered.isEmpty()) return fresh
@@ -1197,6 +1221,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
          *  Every measurement is bounded by the search's time left (see probeCandidate), so the tail only covers a
          *  download that is already in flight — the search ends at budget + tail, never at 31 s (1.17.2). */
         const val PRE_TAIL_MS: Long = 6_000L
+        /** How long probes still in flight may finish after a strong link ended the search (see searchBeforeConnect). */
+        const val STRONG_GRACE_MS: Long = 2_500L
         /** When no probe has answered after this share of the budget, the search is given up: nothing is listening. */
         const val PRE_GIVEUP_SHARE: Float = 0.75f
         /** Budget of one probe core's handshake (the listener wait) — the core's own window for a pinned edge, which
@@ -1226,7 +1252,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Edges raced in each background re-search (the session's best so far plus new ones). */
         const val RESEARCH_WIDTH = 6
         /** The kept core must still answer at the end of the search; past this age a dead one is not trusted. */
-        const val KEPT_CORE_MAX_AGE_MS: Long = 12_000L
+        const val KEPT_CORE_MAX_AGE_MS: Long = 30_000L
         /** A measured link at or above this score ends the pre-connect search at once (see LinkProbe.score):
          *  about 3.5 Mbit/s at 300 ms, or 4 Mbit/s at 450 ms — on these carriers that is as good as an edge gets. */
         const val STRONG_LINK_SCORE: Float = 0.62f
@@ -1300,8 +1326,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Turbo with no proven edge yet: a short search (the proven-edge core is adopted, so still no second handshake). */
         const val TURBO_PRE_BUDGET_MS: Long = 8_000L
 
-        /** Ports the WARP edges answer WireGuard on (the core's own scan list, most-open first). */
-        private val WG_PORTS = listOf(2408, 1701, 4500, 880, 908, 854, 500, 955)
+        /**
+         * Ports the WARP edges answer WireGuard on (the core's own scan list, most-open first). 1701 is left out
+         * on purpose: in three device logs every :1701 edge that won the pre-connect search was dead 7-14 s later
+         * (keep-probe "no answer", download "unexpected end of stream") while :2408/:4500 edges on the same
+         * carrier stayed up — the search then had no core left and fell back to a 34 s unmeasured connect. The
+         * core's own hunt still has the port; only the pre-connect search skips it.
+         */
+        private val WG_PORTS = listOf(2408, 4500, 880, 908, 854, 500, 955)
         private const val WG_EDGES_PER_PORT = 3
 
         /** The best link of the last 12 hours, if any — seeded into the next search first. */

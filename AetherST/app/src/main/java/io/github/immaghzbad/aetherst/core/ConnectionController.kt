@@ -1186,6 +1186,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                 }
             }
+        } catch (e: CancellationException) {
+            // A connect the user stopped (or that a newer one superseded) ends as a cancellation, not a failure
+            // (1.17.2 logged "Startup failed: StandaloneCoroutine was cancelled" as an error on every stop).
+            LogRepository.i("[Controller] connect $attemptId cancelled: ${e.localizedMessage}")
+            throw e
         } catch (e: Exception) {
             val st = _status.value
             if (st == ConnectionStatus.STOPPED || st == ConnectionStatus.STOPPING) {
@@ -1209,7 +1214,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     Bridge.dualLayerActive.value = false
                     runCatching { PsiphonController.stop() }
                 }
-                cleanup(attemptId)
+                // The failed state must reach the UI whatever the teardown does: an exception escaping cleanup
+                // left the app on "connecting" for good (1.17.2, Psiphon-only: taps that never ended).
+                runCatching { cleanup(attemptId) }.onFailure { LogRepository.w("[Controller] teardown after a failed connect threw: ${it.localizedMessage}") }
                 notifyStatusChanged(appContext, ConnectionStatus.ERROR)
             } else {
                 LogRepository.w("[Controller] Startup check failed but core is running: ${e.localizedMessage}")

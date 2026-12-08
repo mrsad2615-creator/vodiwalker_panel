@@ -1,7 +1,7 @@
 {
-  "version": "1.18.1",
-  "version_code": 38,
+  "version": "1.18.2",
+  "version_code": 39,
   "is_beta": false,
-  "changelog": "Hotfix for 1.18.0: with the Psiphon chain on, the direct WireGuard link is the session from the moment it is up (connected at once); Psiphon is raised over it in the background and a chain that does not come up leaves the direct link exactly as it is, instead of holding the session on \"validating\" for about 45 seconds and ending it when the chain gave up. The idle warm core is kept alive (it used to be declared dead after 33 seconds and re-handshake), it is no longer released when a network is merely replaced, a probe core never lands on a port a kept core still holds, and a link probe retries once on a fresh connection before calling a core silent.",
+  "changelog": "Power and speed pass. Connects faster: the search before a connect no longer lets two silent edges hold a third of its budget (handshake wait 10 s -> 8 s, measurement 14 s -> 8 s, four probes at a time instead of three), and the edges it measured are kept for the next connect instead of being forgotten whenever one search measures nothing. Steadier: a core whose port is taken by another process gives up at once instead of retrying four times and wrongly excluding healthy edges for five minutes; the connect waits for the user port to be free before the link switching binds it, so a session no longer loses make-before-break switching for good. The warm core is not raised onto a port that is still held, and its skip reason is logged once instead of forty times. Auto-detect measures the three protocols together (up to 24 s less). Ships a GitHub Actions benchmark that runs the app's own core on an Android emulator over a shaped link and publishes measured handshake times, round trips and throughput per edge.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

@@ -1245,13 +1245,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** When no probe has answered after this share of the budget, the search is given up: nothing is listening. */
         const val PRE_GIVEUP_SHARE: Float = 0.75f
         /** Budget of one probe core's handshake (the listener wait) — the core's own window for a pinned edge, which
-         *  retransmits the handshake at 0.75 s, 2 s, 5 s and 10 s; the measurement has [MEASURE_TIMEOUT_MS] of its own. */
-        const val PROBE_TIMEOUT_MS: Long = 10_000L
+         *  retransmits the handshake at 0.75 s, 2 s and 5 s; the measurement has [MEASURE_TIMEOUT_MS] of its own.
+         *  8 s, not 10: with three probes at a time, two edges that never answer used to hold two slots for 10 s
+         *  each and eat a third of the 14 s budget for nothing (1.18.1 log: "no listener within 10s" twice, one
+         *  of four edges measured, 25 s spent). An edge that needs the 10 s retransmit is not a fast edge. */
+        const val PROBE_TIMEOUT_MS: Long = 8_000L
         const val MIN_PROBE_TIMEOUT_MS: Long = 8_000L
         /** A measurement never gets less than this, whatever is left of the search (one handshake and a download). */
         const val MIN_MEASURE_MS: Long = 5_000L
-        /** Budget of the measurement itself once the core listens: three round trips and up to two downloads. */
-        const val MEASURE_TIMEOUT_MS: Long = 14_000L
+        /** Budget of the measurement itself once the core listens: three round trips and one or two downloads.
+         *  8 s: a 300 KB download that has not finished by then is measuring a slow link; the figure would only
+         *  confirm what the round trips already said (1.18.1 log: "measurement did not finish in 14s" on a 14 s budget). */
+        const val MEASURE_TIMEOUT_MS: Long = 8_000L
         /** Per-request cut-off of a probe measurement (seconds). */
         const val PROBE_CALL_TIMEOUT_SEC: Long = 6L
         /** The probe cores also expose an HTTP proxy (the chain's upstream) this many ports above their SOCKS port. */
@@ -1264,8 +1269,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val MAX_CANDIDATES = 12
         /** Probe cores measuring at the same time. Six at once on an 8-core phone starved each other and the
          *  measurements themselves (the same edge read 2-3x apart between runs); three leave the cores room and
-         *  the phone's radios, while a wave of 12 edges still fits the budget. */
-        const val PARALLEL = 3
+         *  the phone's radios. Four with the 8 s handshake window: twelve edges fit three rounds inside the budget
+         *  where three with 10 s did not (1.18.1 log: four of twelve edges tested in 25 s). */
+        const val PARALLEL = 4
         /** Probe cores bind userPort+10..+10+PROBE_PORT_COUNT-1 (their HTTP proxies 100 above). */
         const val PROBE_PORT_COUNT = 8
         /** Edges raced in each background re-search (the session's best so far plus new ones). */
@@ -1352,17 +1358,36 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             return raw.split("\n").mapNotNull { line -> parseSaved(line) }.take(REMEMBERED_FIRST)
         }
 
-        /** Remembers the strongest measured links (best first) for the next search. */
+        /**
+         * Merges a search's verdicts into the remembered links (best first, at most [REMEMBERED_FIRST]).
+         * An edge measured now replaces its own older record — a hit with the new figures, a miss with nothing
+         * (it drops out). Edges not measured this time keep their record until it ages out ([TOP_TTL_MS]).
+         * Overwriting the whole list used to erase every remembered edge whenever one search measured nothing
+         * (1.18.1 log: "0 remembered edge(s)" after a search whose probes died on a port collision), so the
+         * next connect started from scratch and paid the full search again.
+         */
         fun rememberTop(context: Context, ranked: List<ScoutCandidate>) {
             runCatching {
-                val top = ranked.filter { it.ok && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
-                    .sortedByDescending { it.score }
-                    .take(REMEMBERED_FIRST)
-                // An empty ranked list means "forget them all": the stale link must not survive a failed turbo pin.
                 val now = System.currentTimeMillis()
-                getSettings(PlatformContext(context)).putString(KEY_TOP, top.joinToString("\n") { c ->
-                    "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|$now"
-                })
+                val fresh = ranked.filter { it.ok && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
+                    .sortedByDescending { it.score }
+                val measuredNow = ranked.map { it.endpoint }.toSet()
+                val kept = loadTop(context).filter { it.endpoint !in measuredNow }
+                val lines = fresh.map { "${it.protocol}|${it.endpoint}|${it.transport}|${it.label}|$now" } +
+                    kept.map { "${it.protocol}|${it.endpoint}|${it.transport}|${it.label}|$now" }
+                getSettings(PlatformContext(context)).putString(KEY_TOP, lines.take(REMEMBERED_FIRST).joinToString("\n"))
+            }
+        }
+
+        /** Drops one remembered edge (it did not answer): the next connect does not try it first again. */
+        fun forgetTopEndpoint(context: Context, endpoint: String) {
+            runCatching {
+                val now = System.currentTimeMillis()
+                val rest = loadTop(context).filterNot { it.endpoint == endpoint }
+                getSettings(PlatformContext(context)).putString(
+                    KEY_TOP,
+                    rest.joinToString("\n") { "${it.protocol}|${it.endpoint}|${it.transport}|${it.label}|$now" },
+                )
             }
         }
 

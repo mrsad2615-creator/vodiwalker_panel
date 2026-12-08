@@ -4,3 +4,6 @@
 preview/
 google_drive/
 __pycache__/
+
+# benchmark output (produced by the Android-emulator benchmark workflow)
+bench/results/

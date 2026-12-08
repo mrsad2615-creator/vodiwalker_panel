@@ -417,21 +417,25 @@ object AutoDetectRepository {
 
     private suspend fun probeAllProtocols(context: PlatformContext): List<ProtocolProbeResult> {
         val protocols = listOf(AetherProtocol.MASQUE, AetherProtocol.WG, AetherProtocol.GOOL)
-        val results = mutableListOf<ProtocolProbeResult>()
-        for ((index, protocol) in protocols.withIndex()) {
-            updateState(
-                _state.value.copy(
-                    protocolResults = results + ProtocolProbeResult(protocol, ProbeStatus.RUNNING),
-                    currentStep = "Measuring ${protocol.displayName} latency...",
-                    progressPercent = 20 + (index * 10)
-                )
+        // The three probes are independent one-sample measurements (a TCP, a UDP and an HTTPS round trip each), so
+        // they run together: the phase takes as long as the slowest of them, not the sum of all three (up to 36 s on
+        // a throttled link — the bulk of the 41 s the 1.18.1 log shows the auto-detect taking, protocol after protocol).
+        updateState(
+            _state.value.copy(
+                protocolResults = protocols.map { ProtocolProbeResult(it, ProbeStatus.RUNNING) },
+                currentStep = "Measuring MASQUE, WireGuard and GOOL latency...",
+                progressPercent = 20
             )
-            val result = withTimeoutOrNull(12000.milliseconds) { probeProtocol(protocol, context) }
-                ?: ProtocolProbeResult(protocol, ProbeStatus.FAILED, -1, "Timeout on weak network")
-            results.add(result)
-            updateState(_state.value.copy(protocolResults = results.toList(), progressPercent = 20 + (index + 1) * 10))
-            delay(120.milliseconds)
+        )
+        val results = coroutineScope {
+            protocols.map { protocol ->
+                async {
+                    withTimeoutOrNull(12000.milliseconds) { probeProtocol(protocol, context) }
+                        ?: ProtocolProbeResult(protocol, ProbeStatus.FAILED, -1, "Timeout on weak network")
+                }
+            }.awaitAll()
         }
+        updateState(_state.value.copy(protocolResults = results, progressPercent = 50))
         return results
     }
 

@@ -1,0 +1,86 @@
+name: AetherST Link Benchmark (Android emulator)
+
+# Measures the AetherST core for real, on a GitHub-hosted runner:
+#   * boots an Android emulator (x86_64, API 34, KVM), pushes the APK's own x86_64 core binary and starts it the
+#     way the app does (same arguments and environment);
+#   * shapes the emulator's network with netem (delay / jitter / loss) so the WireGuard tunnel crosses a link of
+#     the requested round trip and loss — the measurement channel (adb forward) is not shaped;
+#   * measures, through the core's SOCKS5 listener: time from process start to the first successful HTTPS request
+#     (handshake + data-plane validation), the HTTPS round trip per edge, single-flow and 4-flow download speed;
+#   * runs: A) the core's own hunt (no pin), B) one run per pinned WARP edge, C) perf profiles medium vs high on
+#     the best edge, D) the best edge with no shaping (the runner's clean-path reference).
+#
+# The table lands in the job summary and in the `bench-results` artifact (results.jsonl + every core.log).
+# This is a GitHub runner, not Iran: no DPI, no throttling. Rows are comparable with each other under the same
+# shaping; absolute numbers are the runner's.
+#
+# Manual only (workflow_dispatch) — it is an experiment, not a gate.
+
+on:
+  workflow_dispatch:
+    inputs:
+      delay_ms:
+        description: "netem one-way delay in ms applied inside the emulator (0 = no shaping)"
+        type: string
+        default: "200"
+      jitter_ms:
+        description: "netem jitter in ms"
+        type: string
+        default: "20"
+      loss_pct:
+        description: "netem packet loss in %"
+        type: string
+        default: "1"
+      edges:
+        description: "Comma-separated WARP edges (ip:port) to pin in experiment B"
+        type: string
+        default: "162.159.192.1:2408,188.114.96.1:2408,162.159.192.1:1701,188.114.96.1:4500,162.159.193.1:908,188.114.97.1:854"
+
+permissions:
+  contents: read
+
+jobs:
+  bench:
+    name: Measure the core on an Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      DELAY_MS: ${{ github.event.inputs.delay_ms }}
+      JITTER_MS: ${{ github.event.inputs.jitter_ms }}
+      LOSS_PCT: ${{ github.event.inputs.loss_pct }}
+      EDGES: ${{ github.event.inputs.edges }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -l /dev/kvm || true
+
+      - name: Core smoke check
+        run: |
+          ls -l AetherST/app/src/main/jniLibs/x86_64/libaether.so
+          readelf -h AetherST/app/src/main/jniLibs/x86_64/libaether.so | grep -E 'Type|Entry' || true
+
+      - name: Run the benchmark on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 2048M
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: bash bench/run_bench.sh
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bench-results
+          path: bench/results/
+          if-no-files-found: warn
+          retention-days: 30

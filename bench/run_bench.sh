@@ -1,0 +1,244 @@
+#!/usr/bin/env bash
+# Link benchmark of the AetherST core on an Android emulator (run by .github/workflows/aetherst-bench.yml
+# through reactivecircus/android-emulator-runner, which provides a booted emulator and adb).
+#
+# What is measured, and how:
+#   * The core binary is the APK's own x86_64 build (AetherST/app/src/main/jniLibs/x86_64/libaether.so), pushed to
+#     the emulator and started exactly the way the app starts it (same arguments and environment).
+#   * netem (delay + jitter + loss) is applied inside the emulator on its network interface, so every packet of the
+#     WireGuard tunnel crosses the shaped link. The measurements themselves go through `adb forward`, which does
+#     not cross that interface: only the tunnel is shaped, never the measurement channel.
+#   * curl (on the runner) talks to the core's SOCKS5 listener through the forward with remote DNS, like the app's
+#     LinkProbe: full HTTPS requests to www.cloudflare.com (round trip) and downloads from speed.cloudflare.com.
+#   * "ready" is the first HTTPS request that succeeds through the tunnel (data plane validated), timed from the
+#     process start with 250 ms resolution.
+#
+# What this is NOT: the Iranian network. There is no DPI, no throttling and no carrier loss pattern here — only the
+# delay/jitter/loss given to netem. Absolute figures belong to the runner; comparisons between edges, profiles and
+# settings under the same shaping are what transfer.
+#
+# Output: bench/results/<run>/results.json (one object per measurement), core.log per run, summary.md.
+set -u
+cd "$(dirname "$0")/.."
+
+DELAY_MS="${DELAY_MS:-200}"
+JITTER_MS="${JITTER_MS:-20}"
+LOSS_PCT="${LOSS_PCT:-1}"
+EDGES="${EDGES:-162.159.192.1:2408,188.114.96.1:2408,162.159.192.1:1701,188.114.96.1:4500,162.159.193.1:908,188.114.97.1:854}"
+PROFILE="${PROFILE:-high}"
+OUT="bench/results/$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$OUT"
+
+BIN="AetherST/app/src/main/jniLibs/x86_64/libaether.so"
+DEV_DIR=/data/local/tmp/aether
+PORT=1820
+SOCKS="127.0.0.1:$PORT"
+TRACE="https://www.cloudflare.com/cdn-cgi/trace"
+DOWN="https://speed.cloudflare.com/__down?bytes="
+
+log() { echo "[bench] $*"; }
+json_escape() { sed 's/\\/\\\\/g; s/"/\\"/g'; }
+
+adb wait-for-device
+adb root >/dev/null 2>&1 || log "adb root not available (netem needs it)"
+adb wait-for-device
+adb shell "mkdir -p $DEV_DIR" 
+adb push "$BIN" "$DEV_DIR/aether" >/dev/null || { log "push failed"; exit 1; }
+adb shell "chmod 755 $DEV_DIR/aether"
+adb forward tcp:$PORT tcp:$PORT >/dev/null
+
+# The emulator's network interface (eth0 on the default AVD; radio0 on some images).
+IFACE="$(adb shell 'ip -o route get 1.1.1.1 2>/dev/null | sed -n "s/.* dev \([^ ]*\).*/\1/p" | head -1' | tr -d '\r')"
+[ -n "$IFACE" ] || IFACE=eth0
+log "interface: $IFACE"
+
+NETEM_OK=0
+set_netem() { # delay jitter loss
+  adb shell "tc qdisc del dev $IFACE root 2>/dev/null; tc qdisc add dev $IFACE root netem delay ${1}ms ${2}ms loss ${3}%" >/dev/null 2>&1
+  # The emulator kernel may lack sch_netem; the summary says so instead of claiming a shaping that is not there.
+  if adb shell "tc qdisc show dev $IFACE" | tr -d '\r' | grep -q netem; then NETEM_OK=1; else NETEM_OK=0; fi
+  adb shell "tc qdisc show dev $IFACE" | tr -d '\r' | head -2 | tee "$OUT/tc.txt"
+}
+clear_netem() { adb shell "tc qdisc del dev $IFACE root 2>/dev/null" >/dev/null 2>&1; }
+
+adb shell "cd $DEV_DIR && ./aether --help" > "$OUT/help.txt" 2>&1 || true
+
+# Starts the core with the app's own arguments/env. $1 = pinned edge or "" (scan). Extra env via EXTRA_ENV.
+start_core() {
+  local pin="${1:-}"
+  local args="--bind $SOCKS -4 --no-quick-reconnect --keepalive 5 --validate-secs 10 --reconnect-secs 2"
+  local env="AETHER_PROTOCOL=wg AETHER_NOIZE=balanced AETHER_SCAN=turbo AETHER_IP=auto AETHER_SOCKS=$SOCKS AETHER_PERF_PROFILE=$PROFILE AETHER_LOG_LEVEL=info AETHER_QUICK_RECONNECT=0 ${EXTRA_ENV:-}"
+  if [ -n "$pin" ]; then
+    args="$args --peer $pin --wg-peer $pin"
+    env="$env AETHER_WG_PEER=$pin AETHER_PEER=$pin"
+  fi
+  adb shell "rm -f $DEV_DIR/core.log"
+  # nohup + redirected descriptors: the core survives the end of the adb shell session.
+  CORE_PID="$(adb shell "cd $DEV_DIR && env $env nohup ./aether $args > core.log 2>&1 & echo \$!" | tr -d '\r' | tail -1)"
+  CORE_T0=$(date +%s.%N)
+}
+
+stop_core() {
+  [ -n "${CORE_PID:-}" ] && adb shell "kill ${CORE_PID} 2>/dev/null" >/dev/null 2>&1
+  # Wait for the listener to go, so the next run never lands on a held port.
+  for _ in $(seq 1 40); do
+    curl -s -m 1 --socks5-hostname "$SOCKS" -o /dev/null "$TRACE" 2>/dev/null && sleep 0.25 || break
+  done
+  adb shell "pkill -f $DEV_DIR/aether 2>/dev/null" >/dev/null 2>&1
+  CORE_PID=""
+}
+
+# First successful request through the tunnel = ready. Prints the milliseconds since start, or "" on timeout.
+wait_ready() { # max seconds
+  local deadline=$(( $(date +%s) + ${1:-60} ))
+  while [ "$(date +%s)" -lt "$deadline" ]; do
+    if [ "$(curl -s -m 3 --socks5-hostname "$SOCKS" -o /dev/null -w '%{http_code}' "$TRACE" 2>/dev/null)" = "200" ]; then
+      awk -v a="$CORE_T0" -v b="$(date +%s.%N)" 'BEGIN { printf "%.0f", (b - a) * 1000 }'
+      return 0
+    fi
+    sleep 0.25
+  done
+  return 1
+}
+
+# Full HTTPS request: median of N values of a curl timing (ms).
+rtt_median() { # n field
+  local n="${1:-5}" field="${2:-time_starttransfer}" vals v
+  vals=""
+  for _ in $(seq 1 "$n"); do
+    v="$(curl -s -m 20 --socks5-hostname "$SOCKS" -o /dev/null -w "%{$field}" "$TRACE" 2>/dev/null)"
+    # curl reports seconds (0.712345); the median is taken in whole milliseconds.
+    [ -n "$v" ] && vals="$vals $(echo "$v" | awk '{printf "%.0f", $1 * 1000}')"
+  done
+  echo "$vals" | tr ' ' '\n' | sed '/^$/d' | sort -n | awk '{a[NR]=$1} END {if (NR==0) print ""; else print a[int((NR+1)/2)]}'
+}
+
+# One download: prints "bytes_per_second seconds" (empty on failure).
+download() { # bytes maxseconds
+  curl -s -m "${2:-60}" --socks5-hostname "$SOCKS" -o /dev/null -w '%{speed_download} %{time_total} %{size_download}' "${DOWN}${1}" 2>/dev/null
+}
+
+# Four parallel downloads of 4 MB: prints the summed throughput in bytes/s and the wall time.
+parallel4() {
+  local f0 f1 f2 f3 t0 t1
+  t0=$(date +%s.%N)
+  f0="$(download 4000000 60 & download 4000000 60 & download 4000000 60 & download 4000000 60; wait)" 
+  t1=$(date +%s.%N)
+  echo "$f0" | awk -v wall="$(echo "$t1 - $t0" | bc)" '{s+=$1} END {printf "%.0f %.2f", s, wall}'
+}
+
+emit() { # json fields...
+  echo "$*" >> "$OUT/results.jsonl"
+}
+
+log "netem: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}% on $IFACE"
+if [ "$DELAY_MS" -gt 0 ]; then
+  set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT"
+  [ "$NETEM_OK" = 1 ] && log "netem applied" || log "WARNING: netem is not available on this kernel -> every shaped row below is in fact unshaped"
+else
+  clear_netem
+fi
+
+# ---- Experiment A: the core's own hunt (no pinned edge) under the shaped link.
+log "A: scan (no pin)"
+start_core ""
+READY="$(wait_ready 90 || true)"
+if [ -n "$READY" ]; then
+  RTT="$(rtt_median 5)"; TLS="$(rtt_median 5 time_appconnect)"
+  DOWN1="$(download 10000000 60)"
+  emit "{\"exp\":\"scan\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"profile\":\"$PROFILE\",\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"tls_ms\":${TLS:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}')}"
+  log "A: ready in ${READY} ms, rtt ${RTT} ms, single $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+else
+  emit "{\"exp\":\"scan\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"profile\":\"$PROFILE\",\"ready_ms\":null}"
+  log "A: never became ready"
+fi
+adb pull "$DEV_DIR/core.log" "$OUT/core-scan.log" >/dev/null 2>&1 || true
+stop_core
+
+# ---- Experiment B: each pinned edge — handshake time, round trip, single-flow throughput.
+BEST=""; BEST_RTT=""
+for e in ${EDGES//,/ }; do
+  log "B: pinned $e"
+  start_core "$e"
+  READY="$(wait_ready 60 || true)"
+  if [ -n "$READY" ]; then
+    RTT="$(rtt_median 5)"; TLS="$(rtt_median 5 time_appconnect)"
+    DOWN1="$(download 5000000 60)"
+    BPS="$(echo "$DOWN1" | awk '{printf "%.0f", $1}')"
+    emit "{\"exp\":\"pinned\",\"edge\":\"$e\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"profile\":\"$PROFILE\",\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"tls_ms\":${TLS:-null},\"single_bps\":$BPS}"
+    log "B: $e ready ${READY} ms, rtt ${RTT} ms, $(echo "$BPS" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+    if [ -z "$BEST_RTT" ] || [ "${RTT:-99999}" -lt "$BEST_RTT" ]; then BEST="$e"; BEST_RTT="${RTT:-99999}"; fi
+  else
+    emit "{\"exp\":\"pinned\",\"edge\":\"$e\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"profile\":\"$PROFILE\",\"ready_ms\":null}"
+    log "B: $e never became ready"
+  fi
+  adb pull "$DEV_DIR/core.log" "$OUT/core-pinned-$(echo "$e" | tr ':.' '__').log" >/dev/null 2>&1 || true
+  stop_core
+done
+
+# ---- Experiment C: perf profile on the best measured edge (the app's "auto" = High).
+[ -n "$BEST" ] || BEST="$(echo "${EDGES}" | cut -d, -f1)"
+for p in medium high; do
+  log "C: profile $p on $BEST"
+  PROFILE="$p" EXTRA_ENV="" start_core "$BEST"
+  READY="$(wait_ready 60 || true)"
+  if [ -n "$READY" ]; then
+    RTT="$(rtt_median 5)"
+    DOWN1="$(download 10000000 60)"
+    P4="$(parallel4)"
+    emit "{\"exp\":\"profile\",\"profile\":\"$p\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}'),\"parallel4_bps\":$(echo "$P4" | awk '{printf "%.0f", $1}')}"
+    log "C: $p single $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}'), 4 flows $(echo "$P4" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+  else
+    log "C: $p never became ready"
+  fi
+  adb pull "$DEV_DIR/core.log" "$OUT/core-profile-$p.log" >/dev/null 2>&1 || true
+  stop_core
+done
+PROFILE="high"
+
+# ---- Experiment D: the same best edge with no shaping, for the runner's own clean-path reference.
+if [ "$DELAY_MS" -gt 0 ]; then
+  log "D: clean path (no netem) on $BEST"
+  clear_netem
+  start_core "$BEST"
+  READY="$(wait_ready 60 || true)"
+  if [ -n "$READY" ]; then
+    RTT="$(rtt_median 5)"
+    DOWN1="$(download 10000000 60)"
+    emit "{\"exp\":\"pinned\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":0,\"jitter_ms\":0,\"loss_pct\":0},\"profile\":\"$PROFILE\",\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}')}"
+    log "D: ready ${READY} ms, rtt ${RTT} ms, $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+  fi
+  adb pull "$DEV_DIR/core.log" "$OUT/core-clean.log" >/dev/null 2>&1 || true
+  stop_core
+fi
+
+clear_netem
+
+# ---- Summary.
+{
+  echo "## AetherST link benchmark (Android emulator, x86_64 core)"
+  echo
+  if [ "$DELAY_MS" -gt 0 ] && [ "$NETEM_OK" = 1 ]; then
+    echo "Core: the APK's own x86_64 binary. Path: GitHub runner → Cloudflare WARP edge, netem delay **${DELAY_MS} ms ± ${JITTER_MS} ms, loss ${LOSS_PCT}%** inside the emulator (the tunnel only; the measurement channel is not shaped)."
+  elif [ "$DELAY_MS" -gt 0 ]; then
+    echo "Core: the APK's own x86_64 binary. **netem was requested (${DELAY_MS} ms, ${LOSS_PCT}% loss) but is not available on the emulator kernel — every row below is UNSHAPED (the runner's clean path).**"
+  else
+    echo "Core: the APK's own x86_64 binary. No shaping requested: the runner's clean path to the Cloudflare edge."
+  fi
+  echo "This is **not** the Iranian network: no DPI, no throttling. Compare rows with each other, not with a phone in Iran."
+  echo
+  echo "| Experiment | Edge | Profile | netem | ready (ms) | HTTPS RTT (ms) | single flow (Mbit/s) | 4 flows (Mbit/s) |"
+  echo "|---|---|---|---|---|---|---|---|"
+  while IFS= read -r line; do
+    echo "$line" | python3 -c '
+import json,sys
+r=json.loads(sys.stdin.read()); n=r["netem"]
+def m(v,s=1e6):
+    return "-" if v is None else ("%.2f" % (v*8/s))
+print("| %s | %s | %s | %s/%s/%s | %s | %s | %s | %s |" % (r["exp"], r.get("edge","-"), r.get("profile","-"), n["delay_ms"], n["jitter_ms"], n["loss_pct"],
+      r.get("ready_ms","-"), r.get("rtt_ms","-"), m(r.get("single_bps")), m(r.get("parallel4_bps"))))'
+  done < "$OUT/results.jsonl"
+} > "$OUT/summary.md"
+cat "$OUT/summary.md"
+cat "$OUT/summary.md" >> "${GITHUB_STEP_SUMMARY:-/tmp/bench-summary.md}"
+log "results in $OUT"

@@ -66,6 +66,8 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     private var goolOuterValidated = false
     private var dataPlaneOk = false
     private val isReconnecting = AtomicBoolean(false)
+    /** The core could not bind its listener (the port is taken by another process): no retry can fix that. */
+    private val bindFailed = AtomicBoolean(false)
     /** The current core process reached a listening/validated state at least once (resets with every process). */
     @Volatile
     private var everReady = false
@@ -169,9 +171,18 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
 
                     if (currentAttemptId.get() != attemptId) break
 
+                    bindFailed.set(false)
                     try {
                         val result = runBinary(config, attemptId, bindAddress, onCodeRequired, inputProvider)
                         if (currentAttemptId.get() != attemptId) break
+                        if (!result && bindFailed.get()) {
+                            // 1.18.1 log: another VPN instance held 1819, the warm core failed to bind four times
+                            // ("Stability check failed. Retrying...") and the core's own retry loop excluded every
+                            // working edge it validated, one after another, for 300 s. A taken port is not a flaky edge.
+                            LogRepository.e("[AetherCore] port ${bindAddress.substringAfterLast(':')} is held by another process -> this core gives up (no retry on a taken port)", "AetherCore")
+                            updateState(ConnectionStatus.ERROR, attemptId)
+                            break
+                        }
                         if (!result) {
                             if (probeMode && !everReady) {
                                 // A search core that never came up (port still bound by the core released a moment
@@ -576,6 +587,12 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                     } ?: break
 
                     parseOutputLine(line, attemptId, config.protocol, onCodeRequired)
+                    if (bindFailed.get()) {
+                        // The core keeps retrying its tunnel on a port it can never bind; nothing good can come of it.
+                        LogRepository.w("[AetherCore] stopping this core: its listener port is taken", "AetherCore")
+                        runCatching { proc?.destroyForcibly() }
+                        break
+                    }
                 }
             }
 
@@ -614,6 +631,15 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         if (currentAttemptId.get() != attemptId) return
 
         val lower = line.lowercase()
+
+        // The SOCKS listener only: the core's HTTP proxy port is a different one, and a clash there is not a reason
+        // to give up a core whose data plane is fine.
+        if (lower.contains("listener cannot use") || (lower.contains("address already in use") && corePortTag.isNotEmpty() && lower.contains(corePortTag))) {
+            bindFailed.set(true)
+            LogRepository.e("[AetherCore] the SOCKS listener port ${corePortTag.ifEmpty { "?" }} is taken by another process (another VPN app or a leftover core); the core cannot listen there", "AetherCore")
+            updateState(ConnectionStatus.ERROR, attemptId)
+            return
+        }
 
         val isBroken = lower.contains("broken pipe") || lower.contains("stream closed")
         if (isBroken) {

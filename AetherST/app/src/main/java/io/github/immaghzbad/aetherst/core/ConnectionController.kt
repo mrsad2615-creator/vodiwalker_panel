@@ -105,6 +105,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** Keeps the idle warm core's edge talking (see preWarm): a WireGuard core that hears nothing for ~30 s calls its tunnel dead. */
     private var warmKeepAliveJob: Job? = null
     private var preWarmScheduleJob: Job? = null
+    /** The last pre-warm skip reason that was logged (repeated callbacks log it once). */
+    private var lastPreWarmSkip: String? = null
     private var warmRefreshJob: Job? = null
 
     /** The last edge a session of this protocol really carried traffic on: the warm core's pin when the remembered list is empty. */
@@ -417,8 +419,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 } else {
                     LogRepository.i("[Controller] Pre-warmed core is stale (${if (warm.coreSignature() == sessionCoreCfg.coreSignature()) "port" else "config"} changed) -> restarting")
                     runCatching { runner.stop() }
-                    var waited = 0
-                    while (waited < 2000 && isPortListening("127.0.0.1", preWarmBindPort)) { delay(100); waited += 100 }
+                    // The mux below binds the user port; a warm core raised on it (plain layout) must be gone first,
+                    // or the mux gives up and the whole session loses make-before-break switching (1.18.1 log:
+                    // "Mux could not bind 127.0.0.1:1819 ... -> in-place switching only" after "port 1819 is still held").
+                    val warmHost = if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"
+                    waitForPortFree(warmHost, preWarmBindPort, 4_000L)
+                    if (isPortListening(warmHost, preWarmBindPort)) {
+                        LogRepository.w("[Controller] port $preWarmBindPort is still held after the stale warm core was stopped -> something else owns it")
+                    }
                 }
             }
             var effectiveConfig = sessionBase
@@ -452,6 +460,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 mux = null
                 val m = SocksMux(bindHost, userPort)
                 try {
+                    // A core released a moment ago may still hold the user port for a few hundred ms (its process is
+                    // torn down asynchronously); wait for it instead of downgrading the session for good.
+                    if (isPortListening(bindHost, userPort)) waitForPortFree(bindHost, userPort, 3_000L)
                     m.start(corePort)
                     // The chain split (Iranian destinations stay on the core while Psiphon is up) routes by this test.
                     // The list is ~60k names: parsed once, off the caller's thread.
@@ -474,6 +485,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     httpMux = null
                     val hm = SocksMux(bindHost, muxHttpPort)
                     try {
+                        if (isPortListening(bindHost, muxHttpPort)) waitForPortFree(bindHost, muxHttpPort, 3_000L)
                         hm.start(corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
                         httpMux = hm
                         LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:$muxHttpPort -> core http ${corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET}")
@@ -2224,11 +2236,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 else -> null
             }
             if (skip != null) {
-                if (skip != "disabled in settings" && skip != "already warm") LogRepository.i("[Controller] Pre-warm skipped: $skip")
+                // The network callback fires this every few seconds while the state that causes the skip holds
+                // (1.18.1 log: "Pre-warm skipped: psiphon only" forty times in half an hour). A reason is logged
+                // once, when it starts; the next line appears when a different reason applies.
+                if (skip != "disabled in settings" && skip != "already warm") {
+                    val key = "prewarm-skip:$skip"
+                    if (lastPreWarmSkip != key) {
+                        lastPreWarmSkip = key
+                        LogRepository.i("[Controller] Pre-warm skipped: $skip")
+                    }
+                }
                 return
             }
             if (preWarmConfig != null) cancelPreWarm()
             preWarmConfig = coreCfg
+            lastPreWarmSkip = null
             preWarmBind = "${if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"}:${corePortFor(config)}"
             preWarmBindPort = corePortFor(config)
             LogRepository.i("[Controller] Pre-warming core on $preWarmBind (instant connect${if (layout) ", scout layout, http ${coreCfg.httpPort}" else ""})")
@@ -2242,6 +2264,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (isPortListening(warmHost, warmPort)) {
                     LogRepository.i("[Controller] port $warmPort is still held -> the pre-warm waits for it (up to 5s)")
                     waitForPortFree(warmHost, warmPort, 5_000L)
+                    // Still held: a core started now can only fail to bind (1.18.1 log: "socks5 listener cannot use
+                    // 127.0.0.1:1819: Address already in use" eight times). No warm core this time; the next network
+                    // callback raises one when the port is free.
+                    if (isPortListening(warmHost, warmPort) && preWarmConfig === warmCfg) {
+                        LogRepository.w("[Controller] port $warmPort is still held -> no warm core raised this time")
+                        cancelPreWarm()
+                        return@launch
+                    }
                 }
                 if (preWarmConfig === warmCfg) runner.start(warmCfg, warmBind, onCodeRequired = {}, inputProvider = { "" })
             }
@@ -2329,10 +2359,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     private fun forgetRememberedEndpoint(endpoint: String) {
-        runCatching {
-            val rest = ConnectionScout.loadTop(appContext).filterNot { it.endpoint == endpoint }
-            ConnectionScout.rememberTop(appContext, rest.mapNotNull { ConnectionScout.savedAsCandidate(it)?.copy(ok = true) })
-        }
+        ConnectionScout.forgetTopEndpoint(appContext, endpoint)
     }
 
     private fun schedulePreWarm(delayMs: Long) {
@@ -2467,10 +2494,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /** Drops an edge that did not answer from the remembered links, so the next turbo connect does not try it first again. */
     private fun forgetRememberedLink(link: ConnectionScout.SavedBest) {
-        runCatching {
-            val rest = ConnectionScout.loadTop(appContext).filterNot { it.endpoint == link.endpoint }
-            ConnectionScout.rememberTop(appContext, rest.mapNotNull { ConnectionScout.savedAsCandidate(it)?.copy(ok = true) })
-        }
+        ConnectionScout.forgetTopEndpoint(appContext, link.endpoint)
     }
 
     private fun applySavedBest(cfg: AetherConfig, saved: ConnectionScout.SavedBest): AetherConfig {

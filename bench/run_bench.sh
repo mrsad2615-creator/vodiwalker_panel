@@ -90,8 +90,8 @@ set_netem() { # delay jitter loss
 }
 clear_netem() { local i; for i in $IFACES; do adb shell "tc qdisc del dev $i root 2>/dev/null" >/dev/null 2>&1; done; }
 # Control measurement: the device's own ping to 1.1.1.1 must show the delay, or the shaping is not on the path.
-control_ping() { # prints avg rtt ms
-  adb shell "ping -c 4 -W 2 1.1.1.1 2>/dev/null" | tr -d '\r' | sed -n 's#.*= \([0-9.]\+\)/\([0-9.]\+\)/\([0-9.]\+\)/\([0-9.]*\) ms.*#\2#p' | tail -1
+control_ping() { # prints the average rtt in ms of four pings from the device to 1.1.1.1
+  adb shell "ping -c 4 -W 3 1.1.1.1 2>&1" | tr -d '\r' | awk -F'/' '/min\/avg\/max/ { print $2 }' | tail -1
 }
 
 adb shell "cd $DEV_DIR && ./aether --help" > "$OUT/help.txt" 2>&1 || true
@@ -159,8 +159,9 @@ parallel4() {
   t0=$(date +%s.%N)
   f0="$(download 4000000 60 & download 4000000 60 & download 4000000 60 & download 4000000 60; wait)"
   t1=$(date +%s.%N)
-  P4_FLOWS="$(echo "$f0" | awk '{printf "%.0f kbit/s over %.1fs (%d MB); ", $1*8/1000, $2, $3/1000000}')"
+  # Two lines: the summed throughput, then the per-flow figures (a subshell cannot set the caller's variables).
   echo "$f0" | awk -v wall="$(echo "$t1 - $t0" | bc)" '{s+=$1} END {printf "%.0f %.2f", s, wall}'
+  echo "$f0" | awk '{printf "%.0f kbit/s over %.1fs (%d MB); ", $1*8/1000, $2, $3/1000000}'
 }
 
 emit() { # json fields...
@@ -194,6 +195,10 @@ else
   notice "A scan: never became ready in 90 s"
 fi
 adb pull "$DEV_DIR/core.log" "$OUT/core-scan.log" >/dev/null 2>&1 || true
+echo "--- core scan log (lines about edges/scan/selection):"
+grep -iE 'scan|select|chosen|edge|gateway|rtt|latency|best' "$OUT/core-scan.log" 2>/dev/null | cut -c1-200 | head -40
+echo "--- help:"
+head -40 "$OUT/help.txt" 2>/dev/null | cut -c1-160
 stop_core
 
 # ---- Experiment B: each pinned edge — handshake time, round trip, single-flow throughput.
@@ -228,7 +233,9 @@ for p in medium high; do
     DOWN1="$(download 10000000 60)"
     DOWN2="$(download 10000000 60)"
     S2="$(echo "$DOWN2" | awk '{printf "%.0f", $1}')"
-    P4="$(parallel4)"
+    P4_OUT="$(parallel4)"
+    P4="$(echo "$P4_OUT" | head -1)"
+    P4_FLOWS="$(echo "$P4_OUT" | tail -1)"
     emit "{\"exp\":\"profile\",\"profile\":\"$p\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}'),\"parallel4_bps\":$(echo "$P4" | awk '{printf "%.0f", $1}'),\"parallel4_flows\":\"$(echo "$P4_FLOWS" | tr '\n' ';' | tr -d ' ')\",\"single_sample2_bps\":${S2:-null}}"
     notice "C profile $p on $BEST: single $(echo "$DOWN1" | awk '{printf "%.1f", $1*8/1e6}') / $(echo "$DOWN2" | awk '{printf "%.1f", $1*8/1e6}') Mbit/s (two samples), 4 flows $(echo "$P4" | awk '{printf "%.1f", $1*8/1e6}') Mbit/s [$P4_FLOWS]"
   else

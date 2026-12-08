@@ -1,7 +1,7 @@
 {
-  "version": "1.17.5",
-  "version_code": 36,
+  "version": "1.18.0",
+  "version_code": 37,
   "is_beta": false,
-  "changelog": "No more self-inflicted cuts: the warm core is no longer killed and raised once per settings write (three cores inside one second, two of them left scanning 400 candidates); the edge the last session really carried traffic on stays the warm core's pin, so a reconnect never starts from a cold 30 s scan; a pinned edge that answers no profile three times in a row is dropped so the core can scan again instead of retrying the same dead edge forever; the scout does not raise probe cores while the phone has no network; a silent link with no scout watching it now gets one, and the recovery search starts after four unanswered probes instead of six.",
+  "changelog": "The link is replaced only when it stops answering: round-trip and throughput are still measured and logged, but a slower or weaker link is never switched away from (the scheduled searches run in shadow and keep a warm standby instead); the runner-up of every search stays up as a warm standby, so a silent link is replaced by moving the tunnel to it with no search and no gap; the hot standby after a switch lives ten minutes instead of 45 seconds; probe cores run one at a time while the phone is hot. Nothing else in the path changed.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

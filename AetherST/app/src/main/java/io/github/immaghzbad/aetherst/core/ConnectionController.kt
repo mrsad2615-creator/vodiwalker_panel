@@ -171,7 +171,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
          * close on their own, because cutting them is what made Psiphon reconnect after every switch (1.17.1). */
         const val CHAIN_RETIRE_MAX_MS: Long = 30 * 60_000L
         /** How long the replaced link stays a hot standby (the agent's first fallback on a failed switch). */
-        const val STANDBY_MS: Long = 45_000L
+        const val STANDBY_MS: Long = 10 * 60_000L
         /** Size of the download that measures the live link for the dashboard: ~300 KB on mobile data, ~1 MB on Wi-Fi. */
         const val FASTEST_DOWNLOAD_BYTES_METERED: Int = 300_000
         const val FASTEST_DOWNLOAD_BYTES: Int = 1_000_000
@@ -1945,6 +1945,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             val s = newScout()
                             scout = s
                             s.startWatching(scoutSessionConfig ?: config, ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
+                        }
+                        // The runner-up of the last search is still up: the tunnel moves to it at once, with no
+                        // search and no gap; the re-check below refills the standby in the background.
+                        if (!coreSwitching) {
+                            scout?.takeWarmStandby()?.let { live ->
+                                LogRepository.w("[Heartbeat] the link is silent -> moving to the warm standby ${live.candidate.label} ${live.candidate.endpoint} (port ${live.port})")
+                                scope.launch { runCatching { scoutSwitchTo(live.candidate, live) } }
+                            }
                         }
                         scout?.requestRecheck()
                     }

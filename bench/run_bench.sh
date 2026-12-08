@@ -19,8 +19,15 @@
 #
 # Output: bench/results/<run>/results.json (one object per measurement), core.log per run, summary.md.
 set -u
-trap 'echo "[bench] script ended at line $LINENO (exit $?)"' EXIT
 cd "$(dirname "$0")/.."
+# Trace file: everything the script prints or any command reports (stderr included) lands here synchronously, and
+# the last lines are re-emitted as check-run notices on exit — the one channel a reader without log access has.
+TRACE="${TRACE:-/tmp/aether-bench-trace.log}"
+: > "$TRACE"
+exec 3>&1                      # fd 3 = the runner's stdout (workflow commands must go there)
+exec >> "$TRACE" 2>&1          # everything else: stdout and stderr of every command -> trace
+emit_notices() { tail -n "${TRACE_TAIL:-40}" "$TRACE" | cut -c1-220 | while IFS= read -r l; do [ -n "$l" ] && echo "::notice title=AetherST bench trace::$l" >&3; done; }
+trap 'echo "[bench] script ended at line $LINENO (exit $?)"; emit_notices' EXIT
 
 DELAY_MS="${DELAY_MS:-200}"
 JITTER_MS="${JITTER_MS:-20}"
@@ -42,7 +49,7 @@ DOWN="https://speed.cloudflare.com/__down?bytes="
 ADB_BIN="$(command -v adb)"
 [ -n "$ADB_BIN" ] || { echo "::error title=AetherST bench::adb is not on PATH"; exit 2; }
 adb() { timeout 90 "$ADB_BIN" "$@"; }
-notice() { echo "::notice title=AetherST bench::$*"; echo "[bench] $*"; }
+notice() { echo "::notice title=AetherST bench::$*" >&3; echo "[bench] $*"; }
 log() { echo "[bench] $*"; }
 
 adb wait-for-device
@@ -101,7 +108,9 @@ stop_core() {
   for _ in $(seq 1 40); do
     curl -s -m 1 --socks5-hostname "$SOCKS" -o /dev/null "$TRACE" 2>/dev/null && sleep 0.25 || break
   done
-  adb shell "pkill -f $DEV_DIR/aether 2>/dev/null" >/dev/null 2>&1
+  # Belt and braces: the core's command line is "./aether --bind ..." (it is started from its directory), so the
+  # pattern matches that, not the directory path.
+  adb shell "pkill -f 'aether --bind' 2>/dev/null" >/dev/null 2>&1
   CORE_PID=""
 }
 

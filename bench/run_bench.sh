@@ -26,8 +26,18 @@ TRACE_FILE="${BENCH_TRACE_FILE:-/tmp/aether-bench-trace.log}"   # (TRACE is the 
 : > "$TRACE_FILE"
 exec 3>&1                      # fd 3 = the runner's stdout (workflow commands must go there)
 exec >> "$TRACE_FILE" 2>&1     # everything else: stdout and stderr of every command -> trace
-emit_notices() { tail -n "${TRACE_TAIL:-40}" "$TRACE_FILE" | cut -c1-220 | while IFS= read -r l; do [ -n "$l" ] && echo "::notice title=AetherST bench trace::$l" >&3; done; }
-trap 'echo "[bench] script ended at line $LINENO (exit $?)"; emit_notices' EXIT
+# GitHub shows at most 10 notices per step (run 48169470848: every notice after the tenth was dropped), so the
+# results and the trace tail are each sent as ONE notice, with newlines encoded as %0A.
+NOTES=""
+notice() { NOTES="$NOTES
+$*"; echo "[bench] $*"; }
+enc() { sed 's/%/%25/g; s/\r/%0D/g' | awk '{ printf "%s%%0A", $0 }'; }
+emit_notices() {
+  echo "[bench] script ended at line $LINENO (exit $?)"
+  [ -n "$NOTES" ] && echo "::notice title=AetherST bench results::$(printf '%s' "$NOTES" | enc)" >&3
+  echo "::notice title=AetherST bench trace (last lines)::$(tail -n "${TRACE_TAIL:-45}" "$TRACE_FILE" | cut -c1-200 | enc)" >&3
+}
+trap emit_notices EXIT
 
 DELAY_MS="${DELAY_MS:-200}"
 JITTER_MS="${JITTER_MS:-20}"
@@ -49,7 +59,6 @@ DOWN="https://speed.cloudflare.com/__down?bytes="
 ADB_BIN="$(command -v adb)"
 [ -n "$ADB_BIN" ] || { echo "::error title=AetherST bench::adb is not on PATH"; exit 2; }
 adb() { timeout 90 "$ADB_BIN" "$@"; }
-notice() { echo "::notice title=AetherST bench::$*" >&3; echo "[bench] $*"; }
 log() { echo "[bench] $*"; }
 
 adb wait-for-device
@@ -146,10 +155,11 @@ download() { # bytes maxseconds
 
 # Four parallel downloads of 4 MB: prints the summed throughput in bytes/s and the wall time.
 parallel4() {
-  local f0 f1 f2 f3 t0 t1
+  local f0 t0 t1
   t0=$(date +%s.%N)
-  f0="$(download 4000000 60 & download 4000000 60 & download 4000000 60 & download 4000000 60; wait)" 
+  f0="$(download 4000000 60 & download 4000000 60 & download 4000000 60 & download 4000000 60; wait)"
   t1=$(date +%s.%N)
+  P4_FLOWS="$(echo "$f0" | awk '{printf "%.0f kbit/s over %.1fs (%d MB); ", $1*8/1000, $2, $3/1000000}')"
   echo "$f0" | awk -v wall="$(echo "$t1 - $t0" | bc)" '{s+=$1} END {printf "%.0f %.2f", s, wall}'
 }
 
@@ -216,9 +226,11 @@ for p in medium high; do
   if [ -n "$READY" ]; then
     RTT="$(rtt_median 5)"
     DOWN1="$(download 10000000 60)"
+    DOWN2="$(download 10000000 60)"
+    S2="$(echo "$DOWN2" | awk '{printf "%.0f", $1}')"
     P4="$(parallel4)"
-    emit "{\"exp\":\"profile\",\"profile\":\"$p\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}'),\"parallel4_bps\":$(echo "$P4" | awk '{printf "%.0f", $1}')}"
-    notice "C profile $p on $BEST: single $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}'), 4 flows $(echo "$P4" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+    emit "{\"exp\":\"profile\",\"profile\":\"$p\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}'),\"parallel4_bps\":$(echo "$P4" | awk '{printf "%.0f", $1}'),\"parallel4_flows\":\"$(echo "$P4_FLOWS" | tr '\n' ';' | tr -d ' ')\",\"single_sample2_bps\":${S2:-null}}"
+    notice "C profile $p on $BEST: single $(echo "$DOWN1" | awk '{printf "%.1f", $1*8/1e6}') / $(echo "$DOWN2" | awk '{printf "%.1f", $1*8/1e6}') Mbit/s (two samples), 4 flows $(echo "$P4" | awk '{printf "%.1f", $1*8/1e6}') Mbit/s [$P4_FLOWS]"
   else
     log "C: $p never became ready"
   fi
@@ -295,4 +307,6 @@ print("| %s | %s | %s | %s/%s/%s | %s | %s | %s | %s |" % (r["exp"], r.get("edge
 } > "$OUT/summary.md"
 cat "$OUT/summary.md"
 cat "$OUT/summary.md" >> "${GITHUB_STEP_SUMMARY:-/tmp/bench-summary.md}"
+notice "Table (ready = process start to first successful HTTPS request; RTT = full HTTPS request; netem delay/jitter/loss):
+$(grep '^|' "$OUT/summary.md" | grep -v '^|---')"
 log "results in $OUT"

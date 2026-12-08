@@ -2273,6 +2273,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * again without it, a live session is handed to the scout for a measured replacement.
      */
     private fun onPinnedEdgeDead() {
+        // The proven edge is the fallback pin of the next warm core: once it is declared dead it must go, or the
+        // next warm core would pin it again and the three-failure cycle would repeat forever.
+        if (lastProvenEdge != null && (runnerPinnedEndpoint() == lastProvenEdge?.endpoint)) lastProvenEdge = null
         if (_status.value == ConnectionStatus.STOPPED) {
             val warm = preWarmConfig ?: return
             val pinned = warm.wgPeer.ifBlank { warm.peer }
@@ -2284,6 +2287,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.w("[Controller] the session's pinned edge is dead -> asking the scout for a measured replacement")
             scout?.requestRecheck()
         }
+    }
+
+    /** The edge the core in use is pinned to (the warm core's, or the session's while it runs). */
+    private fun runnerPinnedEndpoint(): String {
+        val cfg = preWarmConfig ?: scoutSessionConfig
+        return cfg?.let { it.wgPeer.ifBlank { it.peer } } ?: ""
     }
 
     private fun forgetRememberedEndpoint(endpoint: String) {

@@ -19,6 +19,7 @@
 #
 # Output: bench/results/<run>/results.json (one object per measurement), core.log per run, summary.md.
 set -u
+trap 'echo "[bench] script ended at line $LINENO (exit $?)"' EXIT
 cd "$(dirname "$0")/.."
 
 DELAY_MS="${DELAY_MS:-200}"
@@ -53,19 +54,29 @@ adb push "$BIN" "$DEV_DIR/aether" >/dev/null || { log "push failed"; exit 1; }
 adb shell "chmod 755 $DEV_DIR/aether"
 adb forward tcp:$PORT tcp:$PORT >/dev/null
 
-# The emulator's network interface (eth0 on the default AVD; radio0 on some images).
-IFACE="$(adb shell 'ip -o route get 1.1.1.1 2>/dev/null | sed -n "s/.* dev \([^ ]*\).*/\1/p" | head -1' | tr -d '\r')"
-[ -n "$IFACE" ] || IFACE=eth0
-log "interface: $IFACE"
+# Every non-loopback interface of the emulator gets the shaping. Android routes by policy (per-uid tables), so
+# the interface `ip route get` names for the shell is not necessarily the one the core's packets leave by
+# (run 48167606707: netem on eth0 only, and the tunnel's HTTPS round trip still read 31-73 ms).
+IFACES="$(adb shell 'ls /sys/class/net' | tr -d '\r' | grep -v -E '^(lo|dummy0|ifb[0-9]+|tun[0-9]+)$' || echo eth0)"
+[ -n "$IFACES" ] || IFACES=eth0
+log "interfaces: $(echo $IFACES)"
 
 NETEM_OK=0
 set_netem() { # delay jitter loss
-  adb shell "tc qdisc del dev $IFACE root 2>/dev/null; tc qdisc add dev $IFACE root netem delay ${1}ms ${2}ms loss ${3}%" >/dev/null 2>&1
-  # The emulator kernel may lack sch_netem; the summary says so instead of claiming a shaping that is not there.
-  if adb shell "tc qdisc show dev $IFACE" | tr -d '\r' | grep -q netem; then NETEM_OK=1; else NETEM_OK=0; fi
-  adb shell "tc qdisc show dev $IFACE" | tr -d '\r' | head -2 | tee "$OUT/tc.txt"
+  local shaped="" i
+  for i in $IFACES; do
+    adb shell "tc qdisc del dev $i root 2>/dev/null; tc qdisc add dev $i root netem delay ${1}ms ${2}ms loss ${3}%" >/dev/null 2>&1
+    adb shell "tc qdisc show dev $i" | tr -d '\r' | grep -q netem && shaped="$shaped $i"
+  done
+  { for i in $IFACES; do echo "== $i"; adb shell "tc qdisc show dev $i" | tr -d '\r'; done; } > "$OUT/tc.txt"
+  NETEM_OK=0; [ -n "$shaped" ] && NETEM_OK=1
+  SHAPED_IFACES="$shaped"
 }
-clear_netem() { adb shell "tc qdisc del dev $IFACE root 2>/dev/null" >/dev/null 2>&1; }
+clear_netem() { local i; for i in $IFACES; do adb shell "tc qdisc del dev $i root 2>/dev/null" >/dev/null 2>&1; done; }
+# Control measurement: the device's own ping to 1.1.1.1 must show the delay, or the shaping is not on the path.
+control_ping() { # prints avg rtt ms
+  adb shell "ping -c 4 -W 2 1.1.1.1 2>/dev/null" | tr -d '\r' | sed -n 's#.*= \([0-9.]\+\)/\([0-9.]\+\)/\([0-9.]\+\)/\([0-9.]*\) ms.*#\2#p' | tail -1
+}
 
 adb shell "cd $DEV_DIR && ./aether --help" > "$OUT/help.txt" 2>&1 || true
 
@@ -137,10 +148,15 @@ emit() { # json fields...
   echo "$*" >> "$OUT/results.jsonl"
 }
 
-log "netem: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}% on $IFACE"
+log "netem: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}% on [$(echo $IFACES)]"
 if [ "$DELAY_MS" -gt 0 ]; then
   set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT"
-  if [ "$NETEM_OK" = 1 ]; then notice "netem applied on $IFACE: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}%"; else notice "WARNING: netem is not available on this kernel -> every row below is unshaped"; fi
+  if [ "$NETEM_OK" = 1 ]; then
+    CP="$(control_ping)"
+    notice "netem applied on [${SHAPED_IFACES# }]: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}%; control ping from the device to 1.1.1.1 averages ${CP:-?} ms (the one-way delay must be visible here, or the shaping is not on the path)"
+  else
+    notice "WARNING: netem is not available on this kernel -> every row below is unshaped"
+  fi
 else
   clear_netem
 fi
@@ -224,23 +240,23 @@ fi
 # emulator's interface is capped at 1410 and a 10 MB download is attempted; a download that stops far short of
 # its size while the round trip keeps answering is that stall.
 if [ "$DELAY_MS" -gt 0 ]; then set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT"; fi
-ORIG_MTU="$(adb shell "cat /sys/class/net/$IFACE/mtu" | tr -d '\r')"
-log "E: path MTU 1410 (interface was $ORIG_MTU)"
-adb shell "ip link set dev $IFACE mtu 1410" >/dev/null 2>&1
+ORIG_MTU="$(adb shell "cat /sys/class/net/$(echo $IFACES | awk '{print $1}')/mtu" | tr -d '\r')"
+log "E: path MTU 1410 (interfaces were $ORIG_MTU)"
+for i in $IFACES; do adb shell "ip link set dev $i mtu 1410" >/dev/null 2>&1; done
 start_core "$BEST"
 READY="$(wait_ready 60 || true)"
 if [ -n "$READY" ]; then
   RTT="$(rtt_median 3)"
   DOWNE="$(download 10000000 45)"
   SIZE_E="$(echo "$DOWNE" | awk '{print $3}')"
-  emit "\"exp\":\"mtu1410\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"bytes_of_10M\":${SIZE_E:-0},\"single_bps\":$(echo "$DOWNE" | awk '{printf "%.0f", $1}')}"
+  emit "{\"exp\":\"mtu1410\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"bytes_of_10M\":${SIZE_E:-0},\"single_bps\":$(echo "$DOWNE" | awk '{printf "%.0f", $1}')}"
   notice "E path MTU 1410 on $BEST: HTTPS RTT ${RTT} ms, 10 MB download delivered $((${SIZE_E:-0} / 1000000)) MB in 45 s ($(echo "$DOWNE" | awk '{printf "%.1f Mbit/s", $1*8/1e6}'))"
 else
   notice "E path MTU 1410 on $BEST: never became ready"
 fi
 adb pull "$DEV_DIR/core.log" "$OUT/core-mtu1410.log" >/dev/null 2>&1 || true
 stop_core
-adb shell "ip link set dev $IFACE mtu ${ORIG_MTU:-1500}" >/dev/null 2>&1
+for i in $IFACES; do adb shell "ip link set dev $i mtu ${ORIG_MTU:-1500}" >/dev/null 2>&1; done
 clear_netem
 
 # ---- Summary.
@@ -248,7 +264,7 @@ clear_netem
   echo "## AetherST link benchmark (Android emulator, x86_64 core)"
   echo
   if [ "$DELAY_MS" -gt 0 ] && [ "$NETEM_OK" = 1 ]; then
-    echo "Core: the APK's own x86_64 binary. Path: GitHub runner → Cloudflare WARP edge, netem delay **${DELAY_MS} ms ± ${JITTER_MS} ms, loss ${LOSS_PCT}%** inside the emulator (the tunnel only; the measurement channel is not shaped)."
+    echo "Core: the APK's own x86_64 binary. Path: GitHub runner → Cloudflare WARP edge, netem delay **${DELAY_MS} ms ± ${JITTER_MS} ms, loss ${LOSS_PCT}%** on [${SHAPED_IFACES# }] inside the emulator (the tunnel only; the measurement channel is not shaped). Control: the device's ping to 1.1.1.1 averaged **${CP:-?} ms**."
   elif [ "$DELAY_MS" -gt 0 ]; then
     echo "Core: the APK's own x86_64 binary. **netem was requested (${DELAY_MS} ms, ${LOSS_PCT}% loss) but is not available on the emulator kernel — every row below is UNSHAPED (the runner's clean path).**"
   else

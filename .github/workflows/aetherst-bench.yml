@@ -43,6 +43,7 @@ on:
 
 permissions:
   contents: read
+  issues: write   # the run publishes its summary and transcript as a comment on the benchmark-results issue
 
 jobs:
   bench:
@@ -92,3 +93,42 @@ jobs:
             bench-transcript.log
           if-no-files-found: warn
           retention-days: 30
+
+      # The job log lives in blob storage that some readers cannot reach; the summary table and the transcript
+      # are therefore also posted as a comment on one dedicated issue, newest run last.
+      - name: Publish the results to the benchmark issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          SUMMARY="$(ls -d bench/results/*/summary.md 2>/dev/null | sort | tail -1 || true)"
+          RESULTS="$(ls -d bench/results/*/results.jsonl 2>/dev/null | sort | tail -1 || true)"
+          {
+            echo "### Run [$GITHUB_RUN_NUMBER]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) — $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo
+            echo "Inputs: delay=${DELAY_MS:-} ms, jitter=${JITTER_MS:-} ms, loss=${LOSS_PCT:-} %, edges=${EDGES:-}"
+            echo
+            if [ -n "$SUMMARY" ]; then cat "$SUMMARY"; else echo "_No summary was produced (the script ended early — see the transcript)._"; fi
+            echo
+            echo "<details><summary>Transcript (last 400 lines)</summary>"
+            echo
+            echo '```'
+            tail -n 400 bench-transcript.log 2>/dev/null || echo "(no transcript)"
+            echo '```'
+            echo "</details>"
+            echo
+            echo "<details><summary>results.jsonl</summary>"
+            echo
+            echo '```json'
+            cat "$RESULTS" 2>/dev/null || echo "(no results)"
+            echo '```'
+            echo "</details>"
+          } > bench-comment.md
+          TITLE="AetherST link benchmark — measured results"
+          ISSUE="$(gh issue list --repo "$GITHUB_REPOSITORY" --search "$TITLE in:title" --state open --json number --jq '.[0].number' 2>/dev/null || true)"
+          if [ -z "$ISSUE" ]; then
+            ISSUE="$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE"               --body "One comment per run of the AetherST Link Benchmark workflow (Android emulator, the APK's own x86_64 core, netem-shaped path). Newest run last. These are GitHub-runner measurements, not the Iranian network: compare rows with each other."               --json number --jq .number)"
+          fi
+          gh issue comment "$ISSUE" --repo "$GITHUB_REPOSITORY" --body-file bench-comment.md
+          echo "posted to issue #$ISSUE"

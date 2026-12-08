@@ -38,7 +38,9 @@ DOWN="https://speed.cloudflare.com/__down?bytes="
 
 # Every device call is time-bounded: an emulator that goes offline mid-run must not hang the job (the first
 # run of this benchmark was cancelled at the 60-min job timeout with no log to show where it stood).
-adb() { timeout 90 command adb "$@"; }
+ADB_BIN="$(command -v adb)"
+[ -n "$ADB_BIN" ] || { echo "::error title=AetherST bench::adb is not on PATH"; exit 2; }
+adb() { timeout 90 "$ADB_BIN" "$@"; }
 notice() { echo "::notice title=AetherST bench::$*"; echo "[bench] $*"; }
 log() { echo "[bench] $*"; }
 

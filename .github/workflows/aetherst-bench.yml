@@ -79,7 +79,8 @@ jobs:
           ram-size: 2048M
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash bench/run_bench.sh 2>&1 | tee -a bench-transcript.log
+          # pipefail: the step fails when the script fails (the tee must not mask its exit code).
+          script: set -o pipefail; bash bench/run_bench.sh 2>&1 | tee -a bench-transcript.log
 
       - name: Upload results
         if: always()

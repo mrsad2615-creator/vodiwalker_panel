@@ -27,6 +27,7 @@ HADAF (`v5.0.0`, `versionCode = 50000`) is a native Kotlin + Jetpack Compose 16-
 
 - [دکترین محصول — چه باید داشته باشد و چه نه](docs/PRODUCT_DOCTRINE_FA.md)
 - [استاندارد پرچمدار — ده محور با عدد](docs/FLAGSHIP_STANDARD_FA.md)
+- [نردبان ۲۵ مرحله‌ای — طراحی و پشتوانهٔ علمی](docs/STAGE_LADDER_25_FA.md)
 - [System Architecture](docs/PRODUCT_ARCHITECTURE.md)
 - [NEXUS CORE v5.0 Design System](docs/DESIGN_SYSTEM.md)
 - [Motion & AGSL Shader Specification](docs/MOTION_AND_SHADER_SPECIFICATION.md)

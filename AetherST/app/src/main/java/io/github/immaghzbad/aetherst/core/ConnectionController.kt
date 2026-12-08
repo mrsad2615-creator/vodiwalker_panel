@@ -2181,12 +2181,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val warmCfg = coreCfg
             val warmBind = preWarmBind
             val warmPort = preWarmBindPort
+            val warmHost = if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"
             scope.launch {
                 // The core released a moment ago may still hold the port (1.17.3 log, 15:19:43: "Address already in
                 // use" seven retries in a row right after a revoked TUN): wait for it, then start.
-                if (isPortListening(bindHost, warmPort)) {
+                if (isPortListening(warmHost, warmPort)) {
                     LogRepository.i("[Controller] port $warmPort is still held -> the pre-warm waits for it (up to 5s)")
-                    waitForPortFree(bindHost, warmPort, 5_000L)
+                    waitForPortFree(warmHost, warmPort, 5_000L)
                 }
                 if (preWarmConfig === warmCfg) runner.start(warmCfg, warmBind, onCodeRequired = {}, inputProvider = { "" })
             }

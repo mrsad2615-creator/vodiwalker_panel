@@ -2516,6 +2516,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val userPort = sessionCfg.socksPort.toIntOrNull() ?: 1819
         val oldRunner = runner
         val m = mux
+        // One switch at a time: the heartbeat's move to the warm standby and the agent's own switch may both want
+        // the tunnel in the same second (both saw the same silence); two interleaved moves could leave the mux on
+        // one core and the session bookkeeping on another. The second one simply does not happen.
+        if (coreSwitching) {
+            LogRepository.i("[Scout] another switch is already in progress -> ${candidate.endpoint} not switched to now")
+            return false
+        }
         coreSwitching = true
         try {
             if (m != null) {

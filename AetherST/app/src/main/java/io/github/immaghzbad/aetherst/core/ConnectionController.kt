@@ -1951,7 +1951,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         if (!coreSwitching) {
                             scout?.takeWarmStandby()?.let { live ->
                                 LogRepository.w("[Heartbeat] the link is silent -> moving to the warm standby ${live.candidate.label} ${live.candidate.endpoint} (port ${live.port})")
-                                scope.launch { runCatching { scoutSwitchTo(live.candidate, live) } }
+                                scope.launch { if (coreSwitching) runCatching { live.runner.release() } else runCatching { scoutSwitchTo(live.candidate, live) } }
                             }
                         }
                         scout?.requestRecheck()

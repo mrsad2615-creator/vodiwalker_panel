@@ -90,6 +90,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     @Volatile private var startInFlightAttempt: Long = 0L
     /** Keeps the Psiphon chain (Psiphon over the chosen protocol) alive while it is up. */
     @Volatile private var chainWatchJob: Job? = null
+    /** The background bring-up of the chain over a direct link that is already the session (see raiseChainInBackground). */
+    @Volatile private var chainRaiseJob: Job? = null
     @Volatile private var rescueWatchJob: Job? = null
     @Volatile private var rescueRaiseJob: Job? = null
     @Volatile private var rescueRaisedAt: Long = 0L
@@ -100,6 +102,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     @Volatile private var preWarmBind: String = ""
     @Volatile private var preWarmBindPort: Int = 1819
     private var preWarmWatchJob: Job? = null
+    /** Keeps the idle warm core's edge talking (see preWarm): a WireGuard core that hears nothing for ~30 s calls its tunnel dead. */
+    private var warmKeepAliveJob: Job? = null
     private var preWarmScheduleJob: Job? = null
     private var warmRefreshJob: Job? = null
 
@@ -140,6 +144,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_SCOUT_BUDGET_MS: Long = ConnectionScout.PRE_BUDGET_MS
         /** Psiphon counts as settled once its SOCKS probe answered for this long (it used to wait 10 s every connect). */
         const val PSIPHON_STABLE_MS: Long = 3_000L
+        /** Background chain bring-up over a live direct link: how long Psiphon gets to connect, then to settle. */
+        const val CHAIN_CONNECT_WAIT_SEC: Int = 30
+        const val CHAIN_STABLE_WAIT_SEC: Int = 10
         /** HTTP probes that may go unanswered before a fresh WireGuard core counts as data-plane silent. */
         const val DATA_PLANE_TRIES = 3
         /** How many other measured links a connect may try after the chosen one goes silent. */
@@ -163,6 +170,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
          * direct 3465 kb/s three seconds after the chain came up, the same edge 17070 a minute earlier). */
         const val CHAIN_EGRESS_SETTLE_MS: Long = 60_000L
         const val HEARTBEAT_MS: Long = 10_000L
+        /** The warm core (WireGuard/GOOL) gets one tiny request this often while it waits, under the core's ~30 s stale limit. */
+        const val WARM_KEEPALIVE_MS: Long = 20_000L
         /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
         const val HEARTBEAT_SILENT_MISSES = 4
         /** A replaced core serves the flows opened before the switch for at most this long. */
@@ -303,9 +312,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         // A warm core reaches nothing without a network; left alive it retried its pinned edge every
                         // 2 s (1.17.4 log, 17:59-18:01) and burned the radio for nothing. The next onAvailable or
                         // capabilities callback raises it again.
+                        delay(1_500)
                         if (preWarmConfig != null && _status.value == ConnectionStatus.STOPPED) {
-                            LogRepository.i("[Controller] network lost -> releasing the warm core until the network is back")
-                            cancelPreWarm()
+                            // onLost also fires for a network that was merely replaced (Wi-Fi <-> cellular, a
+                            // re-validated default): the warm core survives those. It is released only when no network
+                            // is left (1.18.0 log: "network lost -> releasing the warm core" every ~30 s while
+                            // disconnected, each time a fresh core raised on the next callback).
+                            if (isNetworkAvailable()) {
+                                LogRepository.i("[Controller] a network was lost but another one is up -> the warm core stays")
+                            } else {
+                                LogRepository.i("[Controller] network lost -> releasing the warm core until the network is back")
+                                cancelPreWarm()
+                            }
                         }
                     }
                 }
@@ -721,6 +739,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                     return
                                 }
                             }
+                            if (isWireGuardFamily) {
+                                // The direct WireGuard/GOOL link is the session from this second on; the chain is raised
+                                // over it in the background and a chain that does not come up leaves the link as it is
+                                // (1.18.0: a second VALIDATING phase for the chain's whole budget ended the session).
+                                raiseChainInBackground(effectiveConfig, attemptId)
+                                return
+                            }
                             if (status.value == ConnectionStatus.RUNNING) {
                                 notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
                             }
@@ -932,31 +957,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 notifyStatusChanged(appContext, ConnectionStatus.STARTING)
                             }
                             if (directSuccess) {
-                                LogRepository.i("[Controller] Direct ${effectiveConfig.protocol} ready, chaining Psiphon over it via http://127.0.0.1:${httpEntryPoint(effectiveConfig)}")
-                                notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
-                                var psiphonReady = false
-                                try {
-                                    val httpUpstream = "http://127.0.0.1:${httpEntryPoint(effectiveConfig)}"
-                                    val started = startPsiphonOnce(effectiveConfig, httpUpstream, "Psiphon.bg") && PsiphonController.isRunning()
-                                    if (started) {
-                                        var waitPsiphon = 0
-                                        while (waitPsiphon < 30 && !PsiphonController.isConnected()) { delay(1000.milliseconds); waitPsiphon++ }
-                                        var stableWait = 0
-                                        while (stableWait < 25 && !PsiphonController.stableFor(PSIPHON_STABLE_MS)) { delay(1000.milliseconds); stableWait++ }
-                                        psiphonReady = PsiphonController.isConnected() && PsiphonController.stableFor(PSIPHON_STABLE_MS)
-                                    }
-                                } catch (_: Exception) {}
-                                if (psiphonReady) {
-                                    ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-                                    LogRepository.i("[Controller] Psiphon over ${effectiveConfig.protocol} ready via ${ActiveProxyProvider.psiphonProxyUrl}")
-                                    chainUp(effectiveConfig, attemptId)
-                                    psiphonChaining = false
-                                    notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
-                                    return
-                                } else {
-                                    chainNotReady(effectiveConfig, attemptId, "Psiphon not ready over ${effectiveConfig.protocol} after direct")
-                                    return
-                                }
+                                // The direct link is the session from this second on; Psiphon is raised over it in the
+                                // background (see raiseChainInBackground). 1.18.0 kept the session on VALIDATING for the
+                                // chain's whole budget (~45 s on the user's device) and the session ended the moment the
+                                // chain gave up; a chain that is late or missing must cost the direct link nothing.
+                                raiseChainInBackground(effectiveConfig, attemptId)
+                                return
                             }
                             // WireGuard's UDP cannot ride Psiphon's SOCKS, so the chain cannot be inverted; the emergency
                             // path is Psiphon alone.
@@ -2043,6 +2049,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             config
         }
         LogRepository.i("[Controller] Starting core at $bindAddress (event-driven, awaiting core verdict)")
+        // Whatever is pooled for this port belongs to a core that is gone or about to be replaced on it.
+        LinkProbe.forgetPort(activeCorePort)
         runner.start(coreCfg, bindAddress, onCodeRequired = { updateIsWaitingForCode(true) }, inputProvider = { loginCodeChannel.receive() })
         val proxyPort = activeCorePort
         var dpValidated = false
@@ -2245,6 +2253,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     cancelPreWarm()
                 }
             }
+            // An idle WireGuard core hears nothing from its edge and declares the tunnel dead after ~30 s (1.18.0 log:
+            // "no valid data from peer in 32.8s; tunnel considered dead" on every warm core, then a re-handshake, then
+            // the same again). One tiny request through the warm core keeps the edge talking, so the core adopted at
+            // the connect is the one that was raised, not one in the middle of a retry.
+            warmKeepAliveJob?.cancel()
+            if (config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL) {
+                warmKeepAliveJob = scope.launch {
+                    while (isActive) {
+                        delay(WARM_KEEPALIVE_MS)
+                        if (preWarmConfig == null) break
+                        if (_status.value != ConnectionStatus.STOPPED || !warmCoreAlive() || !isNetworkAvailable()) continue
+                        runCatching { LinkProbe.ping(preWarmBindPort, "warm-keepalive", 5) }
+                    }
+                }
+            }
         } finally {
             preWarmMutex.unlock()
         }
@@ -2267,6 +2290,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     fun cancelPreWarm() {
         preWarmWatchJob?.cancel()
         preWarmWatchJob = null
+        warmKeepAliveJob?.cancel()
+        warmKeepAliveJob = null
         if (preWarmConfig == null) return
         preWarmConfig = null
         if (_status.value == ConnectionStatus.STOPPED) {
@@ -2809,6 +2834,62 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
+     * Raises the Psiphon chain over the direct link of the user's protocol in the background. The direct link is
+     * the session from the moment it validated (RUNNING, the engine on the mux): the user's traffic flows at
+     * once, the dashboard never sits on "validating" for the chain's handshake, and a chain that is late or
+     * never comes up leaves the direct link exactly as it is (1.18.0 on the user's device: ~45 s of VALIDATING
+     * per connect, and the session ended the moment the chain gave up). Once the chain is ready it goes up as
+     * the side road ([chainUp]); with the mux the engine stays where it is, so nothing restarts under the user.
+     * Never throws; a newer connect or a stop supersedes it silently.
+     */
+    private fun raiseChainInBackground(cfg: AetherConfig, attemptId: Long) {
+        val httpUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
+        LogRepository.i("[Controller] Direct ${cfg.protocol} ready -> the session runs on it now; Psiphon is raised over it in the background via $httpUpstream")
+        psiphonChaining = true
+        chainRaiseJob?.cancel()
+        chainRaiseJob = scope.launch {
+            var ready = false
+            try {
+                val started = startPsiphonOnce(cfg, httpUpstream, "Psiphon.bg") && PsiphonController.isRunning()
+                if (activeAttemptId.get() != attemptId) {
+                    // Stopped while Psiphon was starting: nothing owns this tunnel any more.
+                    if (activeAttemptId.get() == 0L || _status.value == ConnectionStatus.STOPPED) runCatching { runNativeBounded<Unit>(3000L, "Psiphon.stop.orphan") { PsiphonController.stop() } }
+                    return@launch
+                }
+                if (started) {
+                    var waitPsiphon = 0
+                    while (waitPsiphon < CHAIN_CONNECT_WAIT_SEC && !PsiphonController.isConnected()) {
+                        delay(1_000.milliseconds)
+                        waitPsiphon++
+                        if (activeAttemptId.get() != attemptId) return@launch
+                    }
+                    var stableWait = 0
+                    while (stableWait < CHAIN_STABLE_WAIT_SEC && !PsiphonController.stableFor(PSIPHON_STABLE_MS)) { delay(1_000.milliseconds); stableWait++ }
+                    ready = PsiphonController.isConnected() && PsiphonController.stableFor(PSIPHON_STABLE_MS)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LogRepository.w("[Controller] the chain's bring-up failed: ${e.localizedMessage}")
+            }
+            // A newer connect (or a stop) owns Psiphon by now: this outcome is nobody's.
+            if (activeAttemptId.get() != attemptId) return@launch
+            psiphonChaining = false
+            try {
+                if (ready) {
+                    ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
+                    LogRepository.i("[Controller] Psiphon over ${cfg.protocol} ready via ${ActiveProxyProvider.psiphonProxyUrl} (raised in the background)")
+                    chainUp(cfg, attemptId)
+                } else {
+                    chainNotReady(cfg, attemptId, "Psiphon not ready over ${cfg.protocol} after direct")
+                }
+            } catch (e: Exception) {
+                LogRepository.w("[Controller] the chain's bring-up ended with an error: ${e.localizedMessage}")
+            }
+        }
+    }
+
+    /**
      * Flagship/strong mode never leaves the user offline: when the direct link of the chosen protocol cannot come
      * up, Psiphon is raised on its own, exactly like the direct branch's last resort. Strict mode (flagship off)
      * or the emergency toggle off keeps the failure.
@@ -3218,6 +3299,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         scoutStartOverride = null
         scoutAlternates = null
         scoutSessionConfig = null
+        LinkProbe.forgetPort(activeCorePort)
         runner.stop()
         updateIsWaitingForCode(false)
         runCatching {

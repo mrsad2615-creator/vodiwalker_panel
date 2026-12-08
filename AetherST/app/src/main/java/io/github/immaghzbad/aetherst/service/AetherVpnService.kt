@@ -503,8 +503,13 @@ class AetherVpnService : VpnService() {
                 Bridge.tunActive.value = true
                 if (!reattach) {
                     getController().start()
-                    if (ConnectionController.status.value != ConnectionStatus.RUNNING) {
-                        throw IllegalStateException("Core failed to start")
+                    // The session is up (or already recovering from a network blip that landed on the last
+                    // millisecond of the connect); anything else is a failed start. RECONNECTING counts as up:
+                    // its TUN is what the recovery resumes, and tearing it down here killed a core that was
+                    // already answering (1.18.0 log: rollback right after "keeping the direct WG link").
+                    val afterStart = ConnectionController.status.value
+                    if (afterStart != ConnectionStatus.RUNNING && afterStart != ConnectionStatus.RECONNECTING) {
+                        throw IllegalStateException("Core failed to start (status $afterStart)")
                     }
                 }
                 ensureCurrentAttempt(attemptId)

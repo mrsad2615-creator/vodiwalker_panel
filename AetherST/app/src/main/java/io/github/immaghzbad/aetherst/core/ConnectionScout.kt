@@ -195,7 +195,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         suspend fun runOne(c: ScoutCandidate, ordinal: Int) {
             val timeout = if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, budgetLeft(deadline)) else min(PROBE_TIMEOUT_MS, budgetLeft(deadline))
             val port = synchronized(lock) {
-                val taken = busyPorts + setOfNotNull(kept?.port, host.activeCorePort())
+                val taken = busyPorts + heldPorts() + setOfNotNull(host.activeCorePort())
                 (pool.firstOrNull { it !in taken } ?: pool[ordinal % pool.size]).also { busyPorts += it }
             }
             try {
@@ -430,6 +430,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         spare = null
     }
 
+    /**
+     * Ports of the cores this scout keeps alive between searches (the kept one, its stand-in, the warm standby).
+     * A probe never lands on one of them: the core there is alive, so the new core dies on "Address already in
+     * use" — or worse, the new probe's port check sees the old core's listener and measures the old core's edge
+     * under the new candidate's name (1.18.0 log: 1831 "Address already in use"; 1818 ms and 181 ms for one edge).
+     */
+    private fun heldPorts(): Set<Int> = setOfNotNull(kept?.port, spare?.port, warmStandby?.port)
+
     // ------------------------------------------------------------------ phase 2: watch after the connect
 
     /** Starts the background re-searches for a tunnel that is up (on [SearchResult.winner] or on the normal link). */
@@ -568,7 +576,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             )
             val fresh = emptyList<ScoutCandidate>()
             val sessionPort = host.activeCorePort()
-            val pool = probePorts(userPort).filter { it != sessionPort && it !in livePorts && it !in host.busyPorts() }
+            val pool = probePorts(userPort).filter { it != sessionPort && it !in livePorts && it !in heldPorts() && it !in host.busyPorts() }
             // The cooling ones at the end are left out unless the wave is short of candidates: a dead edge must not
             // cost a 10 s verify timeout on every search until its cooldown is over.
             val room = min(width, pool.size)

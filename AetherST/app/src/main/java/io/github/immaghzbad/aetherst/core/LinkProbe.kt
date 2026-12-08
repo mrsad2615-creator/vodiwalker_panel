@@ -88,18 +88,26 @@ object LinkProbe {
     /** One small HTTPS request through 127.0.0.1:[port]: the round-trip in ms, -1 when nothing answered. */
     suspend fun ping(port: Int, tag: String, timeoutSec: Int = 4): Int = withContext(Dispatchers.IO) {
         val c = client(port, timeoutSec.toLong())
-        val t0 = System.nanoTime()
-        val ok = runCatching {
-            c.newCall(Request.Builder().url(TRACE_URL).build()).execute().use { resp ->
-                resp.isSuccessful || resp.code in 300..399
-            }
-        }.getOrDefault(false)
-        if (ok) {
-            ((System.nanoTime() - t0) / 1_000_000L).toInt()
-        } else {
-            LogRepository.i("[LinkProbe] $tag: no answer through 127.0.0.1:$port")
-            -1
+        fun once(): Int {
+            val t0 = System.nanoTime()
+            val ok = runCatching {
+                c.newCall(Request.Builder().url(TRACE_URL).build()).execute().use { resp ->
+                    resp.isSuccessful || resp.code in 300..399
+                }
+            }.getOrDefault(false)
+            return if (ok) ((System.nanoTime() - t0) / 1_000_000L).toInt() else -1
         }
+        var rtt = once()
+        if (rtt < 0) {
+            // A connection pooled for this port may belong to a core that was replaced on it (the pool outlives the
+            // core: 1.18.0 log, "validate: no answer through 127.0.0.1:1820" three times on a core whose HTTP proxy
+            // carried Psiphon's handshake). The failed connection is dropped and one fresh one is tried before the
+            // port is called silent.
+            runCatching { c.connectionPool.evictAll() }
+            rtt = once()
+        }
+        if (rtt < 0) LogRepository.i("[LinkProbe] $tag: no answer through 127.0.0.1:$port")
+        rtt
     }
 
     suspend fun measure(port: Int,

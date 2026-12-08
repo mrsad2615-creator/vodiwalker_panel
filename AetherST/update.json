@@ -1,7 +1,7 @@
 {
-  "version": "1.18.0",
-  "version_code": 37,
+  "version": "1.18.1",
+  "version_code": 38,
   "is_beta": false,
-  "changelog": "The link is replaced only when it stops answering: round-trip and throughput are still measured and logged, but a slower or weaker link is never switched away from (the scheduled searches run in shadow and keep a warm standby instead); the runner-up of every search stays up as a warm standby, so a silent link is replaced by moving the tunnel to it with no search and no gap; the hot standby after a switch lives ten minutes instead of 45 seconds; probe cores run one at a time while the phone is hot. Nothing else in the path changed.",
+  "changelog": "Hotfix for 1.18.0: with the Psiphon chain on, the direct WireGuard link is the session from the moment it is up (connected at once); Psiphon is raised over it in the background and a chain that does not come up leaves the direct link exactly as it is, instead of holding the session on \"validating\" for about 45 seconds and ending it when the chain gave up. The idle warm core is kept alive (it used to be declared dead after 33 seconds and re-handshake), it is no longer released when a network is merely replaced, a probe core never lands on a port a kept core still holds, and a link probe retries once on a fresh connection before calling a core silent.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

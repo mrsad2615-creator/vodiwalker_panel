@@ -79,13 +79,15 @@ jobs:
           ram-size: 2048M
           disable-animations: true
           emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash bench/run_bench.sh
+          script: bash bench/run_bench.sh 2>&1 | tee -a bench-transcript.log
 
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: bench-results
-          path: bench/results/
+          path: |
+            bench/results/
+            bench-transcript.log
           if-no-files-found: warn
           retention-days: 30

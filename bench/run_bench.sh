@@ -36,11 +36,15 @@ SOCKS="127.0.0.1:$PORT"
 TRACE="https://www.cloudflare.com/cdn-cgi/trace"
 DOWN="https://speed.cloudflare.com/__down?bytes="
 
+# Every device call is time-bounded: an emulator that goes offline mid-run must not hang the job (the first
+# run of this benchmark was cancelled at the 60-min job timeout with no log to show where it stood).
+adb() { timeout 90 command adb "$@"; }
+notice() { echo "::notice title=AetherST bench::$*"; echo "[bench] $*"; }
 log() { echo "[bench] $*"; }
-json_escape() { sed 's/\\/\\\\/g; s/"/\\"/g'; }
 
 adb wait-for-device
-adb root >/dev/null 2>&1 || log "adb root not available (netem needs it)"
+notice "emulator up: Android $(adb shell getprop ro.build.version.release | tr -d '\r') (SDK $(adb shell getprop ro.build.version.sdk | tr -d '\r')), $(adb shell getprop ro.product.cpu.abi | tr -d '\r')"
+adb root >/dev/null 2>&1 || notice "adb root not available (netem needs it)"
 adb wait-for-device
 adb shell "mkdir -p $DEV_DIR" 
 adb push "$BIN" "$DEV_DIR/aether" >/dev/null || { log "push failed"; exit 1; }
@@ -134,7 +138,7 @@ emit() { # json fields...
 log "netem: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}% on $IFACE"
 if [ "$DELAY_MS" -gt 0 ]; then
   set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT"
-  [ "$NETEM_OK" = 1 ] && log "netem applied" || log "WARNING: netem is not available on this kernel -> every shaped row below is in fact unshaped"
+  if [ "$NETEM_OK" = 1 ]; then notice "netem applied on $IFACE: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}%"; else notice "WARNING: netem is not available on this kernel -> every row below is unshaped"; fi
 else
   clear_netem
 fi
@@ -147,10 +151,10 @@ if [ -n "$READY" ]; then
   RTT="$(rtt_median 5)"; TLS="$(rtt_median 5 time_appconnect)"
   DOWN1="$(download 10000000 60)"
   emit "{\"exp\":\"scan\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"profile\":\"$PROFILE\",\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"tls_ms\":${TLS:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}')}"
-  log "A: ready in ${READY} ms, rtt ${RTT} ms, single $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+  notice "A scan: ready ${READY} ms, HTTPS RTT ${RTT} ms, single flow $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
 else
   emit "{\"exp\":\"scan\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"profile\":\"$PROFILE\",\"ready_ms\":null}"
-  log "A: never became ready"
+  notice "A scan: never became ready in 90 s"
 fi
 adb pull "$DEV_DIR/core.log" "$OUT/core-scan.log" >/dev/null 2>&1 || true
 stop_core
@@ -166,11 +170,11 @@ for e in ${EDGES//,/ }; do
     DOWN1="$(download 5000000 60)"
     BPS="$(echo "$DOWN1" | awk '{printf "%.0f", $1}')"
     emit "{\"exp\":\"pinned\",\"edge\":\"$e\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"profile\":\"$PROFILE\",\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"tls_ms\":${TLS:-null},\"single_bps\":$BPS}"
-    log "B: $e ready ${READY} ms, rtt ${RTT} ms, $(echo "$BPS" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+    notice "B pinned $e: ready ${READY} ms, HTTPS RTT ${RTT} ms, single flow $(echo "$BPS" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
     if [ -z "$BEST_RTT" ] || [ "${RTT:-99999}" -lt "$BEST_RTT" ]; then BEST="$e"; BEST_RTT="${RTT:-99999}"; fi
   else
     emit "{\"exp\":\"pinned\",\"edge\":\"$e\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"profile\":\"$PROFILE\",\"ready_ms\":null}"
-    log "B: $e never became ready"
+    notice "B pinned $e: never became ready in 60 s"
   fi
   adb pull "$DEV_DIR/core.log" "$OUT/core-pinned-$(echo "$e" | tr ':.' '__').log" >/dev/null 2>&1 || true
   stop_core
@@ -187,7 +191,7 @@ for p in medium high; do
     DOWN1="$(download 10000000 60)"
     P4="$(parallel4)"
     emit "{\"exp\":\"profile\",\"profile\":\"$p\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}'),\"parallel4_bps\":$(echo "$P4" | awk '{printf "%.0f", $1}')}"
-    log "C: $p single $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}'), 4 flows $(echo "$P4" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+    notice "C profile $p on $BEST: single $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}'), 4 flows $(echo "$P4" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
   else
     log "C: $p never became ready"
   fi
@@ -206,12 +210,35 @@ if [ "$DELAY_MS" -gt 0 ]; then
     RTT="$(rtt_median 5)"
     DOWN1="$(download 10000000 60)"
     emit "{\"exp\":\"pinned\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":0,\"jitter_ms\":0,\"loss_pct\":0},\"profile\":\"$PROFILE\",\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"single_bps\":$(echo "$DOWN1" | awk '{printf "%.0f", $1}')}"
-    log "D: ready ${READY} ms, rtt ${RTT} ms, $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+    notice "D clean path $BEST: ready ${READY} ms, HTTPS RTT ${RTT} ms, single flow $(echo "$DOWN1" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
   fi
   adb pull "$DEV_DIR/core.log" "$OUT/core-clean.log" >/dev/null 2>&1 || true
   stop_core
 fi
 
+# ---- Experiment E: a 1410-byte path MTU (what the auto-detect measured on the user's line). NordVPN sizes a
+# WireGuard tunnel at path MTU - 80 and documents the failure of an oversized tunnel MTU as "small requests work,
+# large transfers stall" (nordvpn-mtu-repro). The core's own WG MTU is not exposed, so this is measured: the
+# emulator's interface is capped at 1410 and a 10 MB download is attempted; a download that stops far short of
+# its size while the round trip keeps answering is that stall.
+if [ "$DELAY_MS" -gt 0 ]; then set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT"; fi
+ORIG_MTU="$(adb shell "cat /sys/class/net/$IFACE/mtu" | tr -d '\r')"
+log "E: path MTU 1410 (interface was $ORIG_MTU)"
+adb shell "ip link set dev $IFACE mtu 1410" >/dev/null 2>&1
+start_core "$BEST"
+READY="$(wait_ready 60 || true)"
+if [ -n "$READY" ]; then
+  RTT="$(rtt_median 3)"
+  DOWNE="$(download 10000000 45)"
+  SIZE_E="$(echo "$DOWNE" | awk '{print $3}')"
+  emit "\"exp\":\"mtu1410\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"bytes_of_10M\":${SIZE_E:-0},\"single_bps\":$(echo "$DOWNE" | awk '{printf "%.0f", $1}')}"
+  notice "E path MTU 1410 on $BEST: HTTPS RTT ${RTT} ms, 10 MB download delivered $((${SIZE_E:-0} / 1000000)) MB in 45 s ($(echo "$DOWNE" | awk '{printf "%.1f Mbit/s", $1*8/1e6}'))"
+else
+  notice "E path MTU 1410 on $BEST: never became ready"
+fi
+adb pull "$DEV_DIR/core.log" "$OUT/core-mtu1410.log" >/dev/null 2>&1 || true
+stop_core
+adb shell "ip link set dev $IFACE mtu ${ORIG_MTU:-1500}" >/dev/null 2>&1
 clear_netem
 
 # ---- Summary.

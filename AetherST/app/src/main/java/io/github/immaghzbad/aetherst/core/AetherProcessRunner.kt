@@ -80,6 +80,18 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
 
     private val quickRetryPending = AtomicBoolean(false)
 
+    /** The pinned edge may fail with every profile this many times in a row before the shell drops the pin. */
+    private val PINNED_EDGE_DEAD_AFTER = 3
+    private val pinnedPeerFailures = java.util.concurrent.atomic.AtomicInteger()
+    private var pinnedPeer: String = ""
+
+    /**
+     * Fires once per start when the pinned edge stayed dead for [PINNED_EDGE_DEAD_AFTER] full retries. The core's
+     * own loop retries a *forced* peer forever ("using forced peer ... (probe skipped)" — with a peer pinned it
+     * never rescans), so a dead pin can only be dropped from here for the scan to run again.
+     */
+    var onPinnedEdgeDead: (() -> Unit)? = null
+
     /** Silence on a WireGuard tunnel before the core counts it as dead (the default 10 s fires on a lossy DNS path). */
     private val WG_STALE_SECS = "30"
     /** Port of the core this runner drives, put in front of its log lines (several cores run at once during a search). */
@@ -121,6 +133,8 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         synchronized(lock) {
             if (runnerJob?.isActive == true) return
             currentEdge = null
+            pinnedPeerFailures.set(0)
+            pinnedPeer = config.wgPeer.ifBlank { config.peer }
 
             val attemptId = currentAttemptId.incrementAndGet()
             updateState(ConnectionStatus.STARTING, attemptId)
@@ -620,6 +634,14 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 lower.contains(" error ") || lower.contains("[error]") -> LogRepository.e(tagged, source)
                 lower.contains(" warn ") || lower.contains("[warn]") -> LogRepository.w(tagged, source)
                 else -> LogRepository.i(tagged, source)
+            }
+        }
+
+        if (lower.contains("failed with every aethernoize profile") && pinnedPeer.isNotBlank()) {
+            val dead = pinnedPeerFailures.incrementAndGet()
+            if (dead == PINNED_EDGE_DEAD_AFTER) {
+                LogRepository.e("[AetherCore] the pinned edge answered no profile $dead times in a row -> dropping the pin so the core can scan", "AetherCore")
+                onPinnedEdgeDead?.invoke()
             }
         }
 

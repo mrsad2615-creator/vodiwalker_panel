@@ -101,6 +101,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     @Volatile private var preWarmBindPort: Int = 1819
     private var preWarmWatchJob: Job? = null
     private var preWarmScheduleJob: Job? = null
+    private var warmRefreshJob: Job? = null
+
+    /** The last edge a session of this protocol really carried traffic on: the warm core's pin when the remembered list is empty. */
+    @Volatile private var lastProvenEdge: ConnectionScout.SavedBest? = null
     private val preWarmMutex = Mutex()
     private var durationSeconds = 0L
     private var baseTx = 0L
@@ -160,7 +164,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_EGRESS_SETTLE_MS: Long = 60_000L
         const val HEARTBEAT_MS: Long = 10_000L
         /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
-        const val HEARTBEAT_SILENT_MISSES = 6
+        const val HEARTBEAT_SILENT_MISSES = 4
         /** A replaced core serves the flows opened before the switch for at most this long. */
         const val RETIRE_MAX_MS: Long = 10 * 60_000L
         /** The chain's tunnels ride through the old core's HTTP proxy: they are given far longer than a download to
@@ -242,16 +246,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // Keep a warm core in step with configuration changes made while disconnected.
         scope.launch {
             runCatching {
-                AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config
-                    .drop(1)
-                    .collect { newCfg ->
-                        val warm = preWarmConfig ?: return@collect
-                        if (warm.coreSignature() != preWarmCoreCfg(newCfg.effectiveZeroTrustConfig()).coreSignature()) {
-                            LogRepository.i("[Controller] Config changed while core was pre-warmed -> refreshing warm core")
-                            cancelPreWarm()
-                            preWarm()
-                        }
+                val repo = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext)))
+                repo.config.drop(1).collect { newCfg ->
+                    val warm = preWarmConfig ?: return@collect
+                    if (warm.coreSignature() == preWarmCoreCfg(newCfg.effectiveZeroTrustConfig()).coreSignature()) return@collect
+                    // A burst of config writes used to kill and raise the warm core once per write (1.17.4 log,
+                    // 18:09:43: three "refreshing warm core" inside one second, two of them left hunting 400
+                    // candidates). The last write of a burst decides; the ones before it never touch the core.
+                    warmRefreshJob?.cancel()
+                    warmRefreshJob = scope.launch {
+                        delay(1_200)
+                        val alive = preWarmConfig ?: return@launch
+                        val target = preWarmCoreCfg(repo.config.value.effectiveZeroTrustConfig())
+                        if (alive.coreSignature() == target.coreSignature()) return@launch
+                        LogRepository.i("[Controller] Config changed while core was pre-warmed -> refreshing warm core")
+                        cancelPreWarm()
+                        preWarm()
                     }
+                }
             }
         }
         // Best-connection mode toggled while connected: start or stop the scout right away.
@@ -266,6 +278,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /** Follows the active core's status; re-attached whenever a switch replaces the core. */
     private fun attachRunner(r: AetherProcessRunner) {
+        r.onPinnedEdgeDead = { scope.launch { onPinnedEdgeDead() } }
         runnerStatusJob?.cancel()
         runnerStatusJob = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CrashGuard.handler).launch {
             r.connectionStatus.drop(1).collect { coreStatus ->
@@ -283,6 +296,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     scope.launch {
                         delay(1500)
                         runCatching { preWarm() }
+                    }
+                }
+                override fun onLost(network: android.net.Network) {
+                    scope.launch {
+                        // A warm core reaches nothing without a network; left alive it retried its pinned edge every
+                        // 2 s (1.17.4 log, 17:59-18:01) and burned the radio for nothing. The next onAvailable or
+                        // capabilities callback raises it again.
+                        if (preWarmConfig != null && _status.value == ConnectionStatus.STOPPED) {
+                            LogRepository.i("[Controller] network lost -> releasing the warm core until the network is back")
+                            cancelPreWarm()
+                        }
                     }
                 }
                 override fun onCapabilitiesChanged(network: android.net.Network, caps: android.net.NetworkCapabilities) {
@@ -1845,6 +1869,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private suspend fun finishCoreStart(config: AetherConfig, attemptId: Long): Boolean {
         if (torChaining) return true
         publishCoreActive(activeCorePort, attemptId)
+        // The edge this session really carries traffic on: the warm core's pin next time, even after the scout has
+        // rewritten its remembered list (a disconnect must not end in a cold 30 s hunt of 400 candidates).
+        val proven = config.wgPeer.ifBlank { config.peer }
+        if (proven.isNotBlank()) {
+            lastProvenEdge = ConnectionScout.SavedBest(config.protocol.name.lowercase(), proven, "", config.protocol.name)
+        }
         startHeartbeat(attemptId, config)
         return true
     }
@@ -1908,6 +1938,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         LogRepository.e("[Heartbeat] the link has been silent for $misses probes -> asking for a new search now")
                         SocksGate.setReady(SocksReadiness.NOT_READY)
                         misses = 0
+                        // A silent link with no scout watching it stayed dead until the edge came back on its own
+                        // (1.17.4 log: 18:01:41 -> 18:04:14, "asking for a new search" with nobody to ask).
+                        if (scout == null && (config.strongConnection || config.turboConnect) && scoutSupported(config)) {
+                            LogRepository.w("[Heartbeat] no scout is watching this session -> starting one for the recovery search")
+                            val s = newScout()
+                            scout = s
+                            s.startWatching(scoutSessionConfig ?: config, ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
+                        }
                         scout?.requestRecheck()
                     }
                 } else {
@@ -2229,6 +2267,32 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
+    /**
+     * The core's pinned edge is dead: the core itself retries the same forced peer forever and never rescans
+     * (1.17.4 log, 17:59-18:01: seventy retries on one edge). The shell drops the pin — a warm core is raised
+     * again without it, a live session is handed to the scout for a measured replacement.
+     */
+    private fun onPinnedEdgeDead() {
+        if (_status.value == ConnectionStatus.STOPPED) {
+            val warm = preWarmConfig ?: return
+            val pinned = warm.wgPeer.ifBlank { warm.peer }
+            if (pinned.isNotBlank()) forgetRememberedEndpoint(pinned)
+            LogRepository.i("[Controller] the warm core's pinned edge is dead -> raising a fresh one that scans")
+            cancelPreWarm()
+            preWarm()
+        } else {
+            LogRepository.w("[Controller] the session's pinned edge is dead -> asking the scout for a measured replacement")
+            scout?.requestRecheck()
+        }
+    }
+
+    private fun forgetRememberedEndpoint(endpoint: String) {
+        runCatching {
+            val rest = ConnectionScout.loadTop(appContext).filterNot { it.endpoint == endpoint }
+            ConnectionScout.rememberTop(appContext, rest.mapNotNull { ConnectionScout.savedAsCandidate(it)?.copy(ok = true) })
+        }
+    }
+
     private fun schedulePreWarm(delayMs: Long) {
         preWarmScheduleJob?.cancel()
         preWarmScheduleJob = scope.launch {
@@ -2353,6 +2417,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (cfg.protocol == AetherProtocol.ZERO_TRUST) return null
         val wanted = cfg.protocol.name.lowercase()
         return ConnectionScout.loadTop(appContext).firstOrNull { it.protocol.lowercase() == wanted && it.endpoint.isNotBlank() }
+            // The scout rewrites the remembered list (a failed edge drops out of it); the edge the last session
+            // really carried traffic on stays the warm core's pin, so a disconnect never ends in a cold 30 s hunt
+            // of 400 candidates (1.17.4 log, 18:09:43).
+            ?: lastProvenEdge?.takeIf { it.protocol.lowercase() == wanted && it.endpoint.isNotBlank() }
     }
 
     /** Drops an edge that did not answer from the remembered links, so the next turbo connect does not try it first again. */
@@ -2521,6 +2589,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     val waited = (System.currentTimeMillis() - startedAt) / 1000
                     LogRepository.i("[Scout] previous core on port $oldPort retired after ${waited}s (the flows opened before the switch have drained)")
                 }
+                lastProvenEdge = ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label)
                 LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort without a gap")
                 return true
             }
@@ -2534,6 +2603,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 runner = newRunner
                 newRunner.promoteToSession()
                 attachRunner(newRunner)
+                lastProvenEdge = ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label)
                 LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} (in-place restart on port $oldPort)")
                 return true
             }

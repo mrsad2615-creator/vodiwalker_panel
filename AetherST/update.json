@@ -1,7 +1,7 @@
 {
-  "version": "1.17.4",
-  "version_code": 35,
+  "version": "1.17.5",
+  "version_code": 36,
   "is_beta": false,
-  "changelog": "Steady speed and ping instead of constant switching: the Psiphon chain no longer becomes the primary road on a 10% measurement difference (it takes over only when the direct link is effectively down, twice, 30 s apart); the agent re-searches on a round-trip trend only after two checks in a row (one burst of loss no longer moves the tunnel); a link is no longer judged faded against a score measured on an idle probe core; the core replaced by a switch lives on for ten minutes so downloads started before it finish; the pre-connect search ends 2.5 s after a strong link is found instead of waiting for the probes in flight; a measured core that fails its alive check gets a second probe and the best other measured edge is dialled instead of a cold connect; a stopped connect is no longer logged as an error; the dashboard ping fires once per 10 s; the pre-warm waits for a port the previous core still holds.",
+  "changelog": "No more self-inflicted cuts: the warm core is no longer killed and raised once per settings write (three cores inside one second, two of them left scanning 400 candidates); the edge the last session really carried traffic on stays the warm core's pin, so a reconnect never starts from a cold 30 s scan; a pinned edge that answers no profile three times in a row is dropped so the core can scan again instead of retrying the same dead edge forever; the scout does not raise probe cores while the phone has no network; a silent link with no scout watching it now gets one, and the recovery search starts after four unanswered probes instead of six.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

@@ -440,6 +440,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         recheckNow = true
     }
 
+    /** Internet-capable network, validated or not (the tunnel often works while Android's own probe fails). */
+    private fun networkUp(): Boolean = try {
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+        val net = cm.activeNetwork ?: return false
+        cm.getNetworkCapabilities(net)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+    } catch (_: Exception) {
+        true
+    }
+
     fun stop() {
         running = false
         job?.cancel()
@@ -575,6 +584,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // After a search that replaced nothing, a link that is still faded is looked at again after this long (not
         // every three ticks): the edges are the same carrier's, and a wave a minute would be the contention itself.
         var cooldownUntil = 0L
+        var netWaitLogged = false
         // Right after a switch (or the connect) the radio is busy with the chain's tunnels re-establishing: a
         // throughput sample from there reads low and must not pass for a faded link.
         var settledAt = System.currentTimeMillis()
@@ -715,6 +725,19 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             //    did not see coming, which it learns from), or when faded (after the cooldown of the previous search).
             val scheduled = ticks * AGENT_TICK_MS / 1000 >= intervalSec
             val asked = recheckNow
+            // No underlying network: a search now would only raise probe cores that fail on "Network is
+            // unreachable" (1.17.4 log: a probe core retried its pinned edge every 2 s from 17:59 to 18:01).
+            // The request stays queued; the first tick with a network runs it.
+            if (!networkUp()) {
+                if (!netWaitLogged) {
+                    LogRepository.i("[Scout] no network right now -> the re-search waits for the network")
+                    netWaitLogged = true
+                }
+                Bridge.scoutCountdown.value = 0
+                publish(state(ScoutPhase.KEEPING, 0))
+                continue
+            }
+            netWaitLogged = false
             val cooledDown = System.currentTimeMillis() >= cooldownUntil
             if (!((fadedNow && cooledDown) || scheduled || asked)) {
                 // A new link that has answered for two ticks since the switch has proven itself: the standby goes.

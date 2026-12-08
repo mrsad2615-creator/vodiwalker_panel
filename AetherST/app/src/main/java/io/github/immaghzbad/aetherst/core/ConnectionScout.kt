@@ -606,8 +606,6 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         var settledAt = System.currentTimeMillis()
         // True once the baseline's round trip came from a live sample (see the re-measurement in the tick).
         var baselineLive = false
-        // True once the baseline's throughput came from a live download.
-        var baselineKbpsLive = false
         val rttHistory = ArrayList<Int>(8)
         var liveSamples = 1
         val downloadEvery = if (metered) AGENT_DOWNLOAD_EVERY_TICKS_METERED else AGENT_DOWNLOAD_EVERY_TICKS
@@ -694,7 +692,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             netWaitLogged = false
             val cooledDown = System.currentTimeMillis() >= cooldownUntil
             if (!((fadedNow && cooledDown) || scheduled || asked)) {
-                val nextLookSec = if (weak) ((cooldownUntil - System.currentTimeMillis()) / 1000L).toInt().coerceAtLeast(0) else intervalSec - (ticks * AGENT_TICK_MS / 1000L).toInt()
+                val nextLookSec = intervalSec - (ticks * AGENT_TICK_MS / 1000L).toInt()
                 Bridge.scoutCountdown.value = nextLookSec
                 publish(state(ScoutPhase.KEEPING, nextLookSec))
                 continue
@@ -753,13 +751,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             active = activeNow
             // The share test needs a baseline measured on the live path (its throughput too): against the probe core's
             // idle-radio score every live sample read "faded" a minute after each switch (1.17.3: 54 % vs 84 %).
-            val faded = fadedNow || !now.ok || now.score < WEAK_LINK_SCORE ||
-                (baselineKbpsLive && base != null && base.ok && base.score >= WEAK_LINK_SCORE && now.score < base.score * FADE_SHARE)
+            val faded = fadedNow || !now.ok
             weak = faded
             val curSamples = if (silent) liveSamples else max(liveSamples, now.samples)
             LogRepository.i(
                 "[Agent] check: ${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms (smoothed ${ewma.toInt()} ms, trend ${LinkIntelligence.trend(rttHistory).toInt()} ms/tick) ${activeNow.kbps} kb/s " +
-                    "score=${(activeNow.score * 100).toInt()}%" + (base?.let { " (locked on ${(it.score * 100).toInt()}%)" } ?: "") +
+                    "score=${(activeNow.score * 100).toInt()}%" +
                     (if (faded) " -> faded" else " -> healthy") +
                     (host.flowsSummary().takeIf { it.isNotEmpty() }?.let { " | flows since mux up: $it" } ?: "") +
                     (if (host.chainUp()) " | chain up" else ""),
@@ -868,7 +865,6 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 // The new link's probe measurement is the prior; its first live sample (next tick) is the baseline.
                 baseline = active
                 baselineLive = false
-                baselineKbpsLive = false
                 settledAt = System.currentTimeMillis()
                 weak = false
                 level = 0

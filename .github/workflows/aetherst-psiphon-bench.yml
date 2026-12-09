@@ -71,6 +71,8 @@ jobs:
           set -o pipefail
           sudo -E env PATH="$PATH" PSIPHON_BIN="$RUNNER_TEMP/psiphon" BENCH_TRACE_FILE="$PWD/psiphon-bench-trace.log" \
             bash bench/psiphon/run_psiphon_bench.sh 2>&1 | tee -a psiphon-bench-transcript.log
+          # The benchmark runs as root: hand its files back to the runner user for the artifact upload.
+          sudo chown -R "$(id -u):$(id -g)" bench/results "$PWD/psiphon-bench-trace.log" "$PWD/psiphon-bench-transcript.log" || true
 
       - name: Upload results
         if: always()

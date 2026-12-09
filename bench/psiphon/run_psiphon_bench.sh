@@ -87,6 +87,9 @@ ns_create() {
   ip netns exec "$NS" ip route add default via 10.99.0.1 2>>"$TRACE_FILE" || return 1
   echo 1 > /proc/sys/net/ipv4/ip_forward 2>>"$TRACE_FILE" || return 1
   iptables -t nat -A POSTROUTING -s 10.99.0.0/24 -o "$IFACE" -j MASQUERADE 2>>"$TRACE_FILE" || return 1
+  # The runner image runs Docker, whose FORWARD policy is DROP: let the namespace's packets through.
+  iptables -I FORWARD 1 -s 10.99.0.0/24 -j ACCEPT 2>>"$TRACE_FILE"
+  iptables -I FORWARD 1 -d 10.99.0.0/24 -j ACCEPT 2>>"$TRACE_FILE"
   mkdir -p "/etc/netns/$NS" && printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "/etc/netns/$NS/resolv.conf" || return 1
   local rate=""
   [ "$RATE_MBPS" -gt 0 ] 2>/dev/null && rate=" rate ${RATE_MBPS}mbit"
@@ -111,6 +114,7 @@ setup_link() {
 teardown_link() {
   if [ "$NETNS_USED" = 1 ]; then
     iptables -t nat -D POSTROUTING -s 10.99.0.0/24 -o "$IFACE" -j MASQUERADE 2>/dev/null
+    iptables -D FORWARD -s 10.99.0.0/24 -j ACCEPT 2>/dev/null; iptables -D FORWARD -d 10.99.0.0/24 -j ACCEPT 2>/dev/null
     ip netns del "$NS" 2>/dev/null; ip link del veth0 2>/dev/null
   else
     tc qdisc del dev "$IFACE" root 2>/dev/null
@@ -159,7 +163,8 @@ run_variant() { # name [make_config args...]
   local waited=0
   while [ "$waited" -lt "$CONNECT_BUDGET" ]; do
     if ! kill -0 "$pid" 2>/dev/null; then
-      log "$name: the core exited early (exit status $(wait "$pid" 2>/dev/null; echo $?)): $(tail -n 5 "$dir/console.log" 2>/dev/null | tr '\n' ' ')"
+      core_died_s="$(elapsed "$t0")"
+      log "$name: the core exited early after ${core_died_s}s (exit status $(wait "$pid" 2>/dev/null; echo $?)): $(tail -n 5 "$dir/console.log" 2>/dev/null | tr '\n' ' ')"
       break
     fi
     if [ -z "$tunnel_s" ] && grep '"noticeType":"Tunnels"' "$dir/notices.jsonl" 2>/dev/null | grep -q '"count":[1-9]'; then tunnel_s="$(elapsed "$t0")"; fi
@@ -168,6 +173,7 @@ run_variant() { # name [make_config args...]
     sleep 1; waited=$((waited + 1))
   done
   if [ -z "$ready_s" ]; then
+    [ -n "${core_died_s:-}" ] && notice "$name: the core exited after ${core_died_s}s (no tunnel): $(tail -n 3 "$dir/notices.jsonl" 2>/dev/null | cut -c1-200 | tr '\n' ' ') | proxy: $(tail -n 3 "$dir/proxy.log" 2>/dev/null | cut -c1-120 | tr '\n' ' ')"
     notice "$name: NO TUNNEL within ${CONNECT_BUDGET}s — $(summarise_notices "$dir/notices.jsonl" | tr '\n' ' ') core: $(tail -n 3 "$dir/console.log" 2>/dev/null | cut -c1-160 | tr '\n' ' ')"
     kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; kill "$ppid" 2>/dev/null; wait "$ppid" 2>/dev/null
     printf '{"variant":"%s","ready_s":null,"tunnel_s":%s}\n' "$name" "${tunnel_s:-null}" >> "$OUT/results.jsonl"
@@ -239,6 +245,7 @@ log "psiphon core: $("$PSIPHON_BIN" -v 2>&1 | head -n 2 | tr '\n' ' ')"
 log "server entries: $(wc -l < "$SERVER_LIST") lines of $(basename "$SERVER_LIST")"
 setup_link
 CTRL_RTT="$(control_rtt)"
+notice "link check: $(ns curl -s -m 10 -o /dev/null -w 'http %{http_code} connect %{time_connect}s' http://1.1.1.1/ 2>&1 | tail -c 160) | default route: $(ip route show default | head -n 1) | FORWARD: $(iptables -S FORWARD 2>/dev/null | head -n 2 | tr '\n' ' ')"
 notice "profile $BENCH_PROFILE: netem rtt ${RTT_MS}ms ± ${JITTER_MS}ms, ${LOSS_PCT}% loss, ${RATE_MBPS:-0} Mbit/s cap, netns=$NETNS_USED; control ping over the link: ${CTRL_RTT:-?} ms"
 log "control ping: ${CTRL_RTT:-?} ms"
 for v in $VARIANTS; do

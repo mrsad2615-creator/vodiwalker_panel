@@ -1239,7 +1239,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Past the budget, the probes still in flight get this long to finish; then they are cut and the result stands.
          *  Every measurement is bounded by the search's time left (see probeCandidate), so the tail only covers a
          *  download that is already in flight — the search ends at budget + tail, never at 31 s (1.17.2). */
-        const val PRE_TAIL_MS: Long = 6_000L
+        const val PRE_TAIL_MS: Long = 3_000L
         /** How long probes still in flight may finish after a strong link ended the search (see searchBeforeConnect). */
         const val STRONG_GRACE_MS: Long = 2_500L
         /** When no probe has answered after this share of the budget, the search is given up: nothing is listening. */
@@ -1249,14 +1249,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
          *  8 s, not 10: with three probes at a time, two edges that never answer used to hold two slots for 10 s
          *  each and eat a third of the 14 s budget for nothing (1.18.1 log: "no listener within 10s" twice, one
          *  of four edges measured, 25 s spent). An edge that needs the 10 s retransmit is not a fast edge. */
-        const val PROBE_TIMEOUT_MS: Long = 8_000L
-        const val MIN_PROBE_TIMEOUT_MS: Long = 8_000L
+        const val PROBE_TIMEOUT_MS: Long = 5_000L
+        const val MIN_PROBE_TIMEOUT_MS: Long = 4_000L
         /** A measurement never gets less than this, whatever is left of the search (one handshake and a download). */
         const val MIN_MEASURE_MS: Long = 5_000L
         /** Budget of the measurement itself once the core listens: three round trips and one or two downloads.
          *  8 s: a 300 KB download that has not finished by then is measuring a slow link; the figure would only
          *  confirm what the round trips already said (1.18.1 log: "measurement did not finish in 14s" on a 14 s budget). */
-        const val MEASURE_TIMEOUT_MS: Long = 8_000L
+        const val MEASURE_TIMEOUT_MS: Long = 6_000L
         /** Per-request cut-off of a probe measurement (seconds). */
         const val PROBE_CALL_TIMEOUT_SEC: Long = 6L
         /** The probe cores also expose an HTTP proxy (the chain's upstream) this many ports above their SOCKS port. */
@@ -1271,7 +1271,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
          *  measurements themselves (the same edge read 2-3x apart between runs); three leave the cores room and
          *  the phone's radios. Four with the 8 s handshake window: twelve edges fit three rounds inside the budget
          *  where three with 10 s did not (1.18.1 log: four of twelve edges tested in 25 s). */
-        const val PARALLEL = 4
+        const val PARALLEL = 6
         /** Probe cores bind userPort+10..+10+PROBE_PORT_COUNT-1 (their HTTP proxies 100 above). */
         const val PROBE_PORT_COUNT = 8
         /** Edges raced in each background re-search (the session's best so far plus new ones). */

@@ -40,6 +40,9 @@ import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
+import io.github.immaghzbad.aetherst.shared.model.LinkNotice
+import io.github.immaghzbad.aetherst.shared.model.LinkNoticeKind
+import io.github.immaghzbad.aetherst.shared.i18n.getEffectiveStrings
 import io.github.immaghzbad.aetherst.shared.model.RoutingMode
 import io.github.immaghzbad.aetherst.shared.model.TunnelEngine
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
@@ -145,6 +148,14 @@ class AetherVpnService : VpnService() {
         val pm = getSystemService(POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AetherST:VpnWakeLock")
 
+        scope.launch {
+            // What the app is doing about the link (searching after a fade, bridged over Psiphon directly) is told in
+            // the VPN notification: the user is not in the app when the link dies (1.18.6 log: 88 s of dead link
+            // before the user gave up, with nothing on screen saying a replacement was being searched).
+            Bridge.linkNotice.collect {
+                CrashGuard.guardSuspend("notification update (link notice)") { updateNotification() }
+            }
+        }
         scope.launch {
             ConnectionController.status.collect { status ->
                 CrashGuard.guardSuspend("notification update") { updateNotification() }
@@ -1264,13 +1275,27 @@ class AetherVpnService : VpnService() {
             return
         }
         val text = when (status) {
-            ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> "VPN connected"
+            ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> linkNoticeText(Bridge.linkNotice.value) ?: "VPN connected"
             ConnectionStatus.STARTING, ConnectionStatus.VALIDATING, ConnectionStatus.DATAPLANE_VALIDATED, ConnectionStatus.SOCKS_READY -> "Connecting..."
             ConnectionStatus.RECONNECTING -> "Reconnecting..."
             ConnectionStatus.STOPPING -> "Disconnecting..."
             ConnectionStatus.ERROR, ConnectionStatus.FAILED -> "Connection error"
         }
         manager.notify(NOTIFICATION_ID, buildNotification(text))
+    }
+
+    /** The link event in the user's language while it is current (see LinkNotice.isCurrent); null when there is nothing to say. */
+    private fun linkNoticeText(n: LinkNotice): String? {
+        if (!n.isCurrent()) return null
+        val cfg = runCatching { AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value }.getOrNull() ?: return null
+        val strings = getEffectiveStrings(cfg.appLanguage)
+        return when (n.kind) {
+            LinkNoticeKind.SEARCHING -> strings.LINK_NOTICE_SEARCHING
+            LinkNoticeKind.REPLACED -> strings.LINK_NOTICE_REPLACED + (n.detail.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
+            LinkNoticeKind.BRIDGED -> strings.LINK_NOTICE_BRIDGED
+            LinkNoticeKind.NONE_FOUND -> strings.LINK_NOTICE_NONE_FOUND
+            LinkNoticeKind.NONE -> null
+        }
     }
 
     private fun buildNotification(statusText: String): Notification {

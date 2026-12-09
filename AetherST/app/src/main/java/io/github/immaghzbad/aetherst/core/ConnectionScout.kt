@@ -15,6 +15,8 @@ import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
 import io.github.immaghzbad.aetherst.shared.model.ScoutState
 import io.github.immaghzbad.aetherst.shared.model.ScoutSample
+import io.github.immaghzbad.aetherst.shared.model.LinkNotice
+import io.github.immaghzbad.aetherst.shared.model.LinkNoticeKind
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -25,6 +27,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -110,6 +113,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
         /** The new link proved itself: the standby is let go. */
         fun releaseStandby() {}
+
+        /** An edge the host set aside (its link faded): never handed a probe core while it sits out. */
+        fun edgeQuarantined(endpoint: String): Boolean = false
+
+        /** The agent found the live link silent: the host sets the edge aside, tells the user and starts the recovery. */
+        fun linkFaded(reason: String) {}
+
+        /** The live link answered again (after a fade or a switch): the user is told, and a chain riding Psiphon directly goes back over the core. */
+        fun linkAnswering() {}
     }
 
     /** Outcome of the pre-connect search: the strongest measured link plus every measurement. */
@@ -154,6 +166,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     /** Set by the controller when the live link goes silent: the countdown ends and a search runs now. */
     @Volatile
     private var recheckNow = false
+    /** Wakes the agent's tick at once (a re-check asked from outside: the heartbeat, the mux's refusals). */
+    private val recheckSignal = Channel<Unit>(Channel.CONFLATED)
 
     val isRunning: Boolean get() = running
 
@@ -176,6 +190,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // Edges that failed repeatedly on this device sit out the first part of the pre-connect search (cooldown,
         // see LinkIntelligence.EdgeMemory); the budget goes to the ones that answered before.
         val candidates = LinkIntelligence.Memory.load(context).rank(buildCandidates(base, seeds), System.currentTimeMillis(), MAX_CANDIDATES)
+            .filter { !host.edgeQuarantined(it.endpoint) }
         val total = candidates.size
         val measured = ArrayList<ScoutCandidate>(total)
         releaseCore()
@@ -460,6 +475,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     fun requestRecheck() {
         if (!running) return
         recheckNow = true
+        recheckSignal.trySend(Unit)
     }
 
     /** Internet-capable network, validated or not (the tunnel often works while Android's own probe fails). */
@@ -567,13 +583,13 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // the ones in cooldown after repeated failures last.
             val known = memory.rank(
                 results
-                    .filter { it.ok && it.endpoint !in excluded }
+                    .filter { it.ok && it.endpoint !in excluded && !host.edgeQuarantined(it.endpoint) }
                     .distinctBy { it.endpoint }
                     .sortedByDescending { it.score }
                     .take(RECHECK_TOP) + buildCandidates(cfg, emptyList()).filter { c -> c.endpoint !in excluded && results.none { r -> r.ok && r.endpoint == c.endpoint } },
                 nowMs,
                 width,
-            )
+            ).filter { !host.edgeQuarantined(it.endpoint) }
             val fresh = emptyList<ScoutCandidate>()
             val sessionPort = host.activeCorePort()
             val pool = probePorts(userPort).filter { it != sessionPort && it !in livePorts && it !in heldPorts() && it !in host.busyPorts() }
@@ -584,17 +600,26 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val cooling = candidates.count { (memory[it.endpoint]?.cooldownLeft(nowMs) ?: 0L) > 0L }
             if (cooling > 0) LogRepository.i("[Scout] $cooling edge(s) in cooldown at the end of this wave (left out unless nothing else answers)")
             if (candidates.isEmpty()) return emptyList()
-            return coroutineScope {
-                val window = Semaphore(parallel)
-                candidates.mapIndexed { i, c ->
-                    async {
-                        window.withPermit {
-                            val port = pool[i % pool.size]
-                            livePorts += port
-                            probeCandidate(cfg, c, port, host.bindHost(), bytes, PROBE_TIMEOUT_MS, windowNs = LIVE_WINDOW_NS, gate = gate)
+            // 1.18.7: a wave cancelled mid-flight (the session ended, the scout stopped) used to orphan every probe
+            // that had already finished — its core process kept running and hammering its edge for minutes (1.18.6
+            // device log: four probe cores outliving the session by three minutes, next to the reconnect).
+            val finished = java.util.concurrent.CopyOnWriteArrayList<Probe>()
+            try {
+                return coroutineScope {
+                    val window = Semaphore(parallel)
+                    candidates.mapIndexed { i, c ->
+                        async {
+                            window.withPermit {
+                                val port = pool[i % pool.size]
+                                livePorts += port
+                                probeCandidate(cfg, c, port, host.bindHost(), bytes, PROBE_TIMEOUT_MS, windowNs = LIVE_WINDOW_NS, gate = gate).also { finished += it }
+                            }
                         }
-                    }
-                }.awaitAll()
+                    }.awaitAll()
+                }
+            } catch (e: CancellationException) {
+                finished.forEach { release(it) }
+                throw e
             }
         }
 
@@ -620,7 +645,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         }
 
         while (running && host.sessionLive()) {
-            delay(AGENT_TICK_MS)
+            // A re-check asked from outside wakes the tick at once instead of at the next 10 s boundary (1.18.6
+            // device log: the link died at 00:28:52, the agent learned of it from its own third silent tick at 00:30:05).
+            val woke = withTimeoutOrNull(AGENT_TICK_MS) { recheckSignal.receive() } != null
             if (!running || !host.sessionLive()) break
             val cfg = host.sessionConfig()
             // The link may have moved under the agent (the heartbeat's move to the warm standby, an in-app reconnect):
@@ -643,7 +670,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // to another download reads the other one's share (1.17.1: the chain's throughput measured while the
             // exit lookup and two speed tests ran).
             val busy = host.userDownloadBps() > USER_ACTIVE_BPS || Bridge.fastestMeasuring.value
-            ticks += 1
+            if (!woke) ticks += 1
 
             // 1. Sense: one tiny request through the user's own port. While the user's own download fills the link the
             //    sample says nothing about the link (and nothing is "silent" — the download proves it is alive).
@@ -651,6 +678,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (rtt >= 0) {
                 liveRtt = rtt
                 silentStreak = 0
+                host.linkAnswering()
                 ewma = if (ewma < 0) rtt.toFloat() else ewma * 0.7f + rtt * 0.3f
                 rttHistory += rtt
                 while (rttHistory.size > 8) rttHistory.removeAt(0)
@@ -691,10 +719,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 why = "silent"
             }
             val whyDetail = if (why == "silent") "silent for ${silentStreak * AGENT_TICK_MS / 1000}s" else ""
+            if (silent) host.linkFaded("agent: $whyDetail")
 
             // 3. Decide: on schedule (30 min / 1 h), when asked (the heartbeat saw the link stall — a death the agent
             //    did not see coming, which it learns from), or when faded (after the cooldown of the previous search).
-            val scheduled = ticks * AGENT_TICK_MS / 1000 >= intervalSec
+            // On schedule only with the 30 min / 1 h option on (a recovery scout of a session without it searches when asked only).
+            val scheduled = cfg.bestConnectionEnabled && ticks * AGENT_TICK_MS / 1000 >= intervalSec
             val asked = recheckNow
             // No underlying network: a search now would only raise probe cores that fail on "Network is
             // unreachable" (1.17.4 log: a probe core retried its pinned edge every 2 s from 17:59 to 18:01).
@@ -848,6 +878,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 if (silent && ranked.isEmpty() && host.chainFallback()) {
                     reason = "chain"
                     LogRepository.i("[Agent] direct link silent, no direct edge answered -> Psiphon chain raised again for this session")
+                } else if (silent) {
+                    Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE_FOUND, activeNow.endpoint, System.currentTimeMillis())
                 }
                 if (signal >= 0) tuning.outcome(signal, switched = false)
                 // Still faded after a search that replaced nothing: the next one is wider (or the chain, if direct is dead).
@@ -878,6 +910,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
             if (ok) {
                 switches += 1
+                Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.REPLACED, "${winner.label} ${winner.endpoint}", System.currentTimeMillis())
                 active = winner.copy(isCurrent = true)
                 current = active
                 best = winner
@@ -1296,7 +1329,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Sensing tick of the agent. */
         const val AGENT_TICK_MS: Long = 10_000L
         /** This many ticks without an answer while the user is idle: the link is silent, replaced at once. */
-        const val AGENT_SILENT_TICKS = 3
+        const val AGENT_SILENT_TICKS = 2
         /** The user is downloading above this: nothing is judged from the link, no probe starts next to it. */
         const val USER_ACTIVE_BPS = 100_000L
         /** A scheduled look of a healthy link waits for the user's download, at most this long. */

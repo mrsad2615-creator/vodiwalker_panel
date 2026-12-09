@@ -76,6 +76,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     @Volatile private var connectAdopted = false
     /** The agent raised the Psiphon chain back for this session (once at most). */
     @Volatile private var chainFallbackDone = false
+    /** Edges set aside after their link faded or died (endpoint -> until): the pin, the pre-warm and the probes skip them. */
+    private val edgeQuarantine = HashMap<String, Long>()
+    private var lastFadedAt = 0L
+    /** The mux's "the core refused this destination" events of the last [MUX_REFUSAL_WINDOW_MS]: time to destination. */
+    private val muxRefusals = ArrayList<Pair<Long, String>>()
+    /** True while Psiphon runs WITHOUT the upstream because the direct link is dead (it carries the foreign destinations). */
+    @Volatile private var chainOnDirectBridge = false
+    private var chainRestoreJob: Job? = null
+    /** The direct core's exit country as the last measurement saw it (the geo rule's fallback when its own lookup fails). */
+    @Volatile private var lastDirectExitCountry = ""
     private val mutex = Mutex()
     private val activeAttemptId = AtomicLong(0)
     private val loginCodeChannel = Channel<String>(Channel.CONFLATED)
@@ -153,7 +163,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_CONNECT_WAIT_SEC: Int = LAST_RESORT_PSIPHON_WAIT_SEC
         const val CHAIN_STABLE_WAIT_SEC: Int = 10
         /** HTTP probes that may go unanswered before a fresh WireGuard core counts as data-plane silent. */
-        const val DATA_PLANE_TRIES = 3
+        const val DATA_PLANE_TRIES = 2
         /** How many other measured links a connect may try after the chosen one goes silent. */
         const val MAX_LINK_SWITCHES = 3
         /** Wall-clock bound of a direct bring-up that has the Psiphon last resort behind it (see startAetherBounded). */
@@ -176,7 +186,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         /** The warm core (WireGuard/GOOL) gets one tiny request this often while it waits, under the core's ~30 s stale limit. */
         const val WARM_KEEPALIVE_MS: Long = 20_000L
         /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
-        const val HEARTBEAT_SILENT_MISSES = 4
+        const val HEARTBEAT_SILENT_MISSES = 2
+        /** An edge whose link faded or died sits out this long: no turbo pin, no pre-warm, no probe core. */
+        const val EDGE_QUARANTINE_MS: Long = 10 * 60_000L
+        /** Two "link faded" reports closer than this are one event. */
+        const val FADED_DEBOUNCE_MS: Long = 15_000L
+        /** The core refusing two connections within ten seconds (the side road took them) is a faded link; the list keeps this long. */
+        const val MUX_REFUSAL_WINDOW_MS: Long = 20_000L
+        /** After a link died and Psiphon went up directly: the new link must answer this long before Psiphon rides on it again. */
+        const val CHAIN_RESTORE_DELAY_MS: Long = 20_000L
         /** A replaced core serves the flows opened before the switch for at most this long. */
         const val RETIRE_MAX_MS: Long = 10 * 60_000L
         /** The chain's tunnels ride through the old core's HTTP proxy: they are given far longer than a download to
@@ -465,6 +483,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     // torn down asynchronously); wait for it instead of downgrading the session for good.
                     if (isPortListening(bindHost, userPort)) waitForPortFree(bindHost, userPort, 3_000L)
                     m.start(corePort)
+                    m.onFirstRoadRefused = { dest -> onMuxFirstRoadRefused(dest) }
                     // The chain split (Iranian destinations stay on the core while Psiphon is up) routes by this test.
                     // The list is ~60k names: parsed once, off the caller's thread.
                     m.setIranClassifier(withContext(Dispatchers.Default) { IranSplit.classifier(config) { asset -> runCatching { appContext.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull() } })
@@ -1475,7 +1494,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.i("[ChainEgress] the chain leaves through ${exit?.ip ?: "?"} $chainCountry (speed not measured: the scheduled re-search is off)")
             if (chainCountry.isBlank() || chainCountry == "IR") return@launch
             if (mux?.isChainPrimary() == true) return@launch
-            if (coreExitCountry() != "IR") return@launch
+            val direct = coreExitCountry().ifBlank { lastDirectExitCountry }
+            LogRepository.i("[ChainEgress] exit geography: the direct link leaves through ${direct.ifBlank { "an unknown country (the lookup failed)" }}")
+            if (direct.isBlank() || direct != "IR") return@launch
             if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || mux?.isChainPrimary() == true) return@launch
             Bridge.dualLayerActive.value = true
             mux?.setChainPrimary(true)
@@ -1496,9 +1517,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // The lookup is a network call: it runs beside the measurement, and the road changes only if the
             // session is still the same and the chain has not become primary for another reason meanwhile.
             scope.launch {
-                if (coreExitCountry() != "IR") return@launch
+                // The direct exit as the measurement just saw it, else a fresh lookup. The lookup alone decided before,
+                // silently, and when it failed the chain stayed the side road although three geo services put the
+                // direct exit in Iran (1.18.6 log 00:12:48 / 00:13:36: "x1.2 -> the chain stays the side road").
+                val direct = coreExitCountry().ifBlank { lastDirectExitCountry }
+                LogRepository.i("[ChainEgress] exit geography: the chain leaves through $chainCountry, the direct link through ${direct.ifBlank { "an unknown country (the lookup failed)" }}")
+                if (direct.isBlank()) return@launch
                 if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
                 if (mux?.isChainPrimary() == true) return@launch
+                if (direct != "IR") return@launch
                 Bridge.dualLayerActive.value = true
                 mux?.setChainPrimary(true)
                 LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
@@ -1873,7 +1900,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 } catch (e: IllegalStateException) {
                     val msg = e.message.orEmpty()
                     if (!(msg.startsWith("data plane silent") || msg.startsWith("Saved best link failed")) || linkSwitches >= MAX_LINK_SWITCHES) throw e
-                    // The chosen edge did not carry traffic: the next strongest measured link, else a fresh scan.
+                    // The chosen edge did not carry traffic: it is set aside, the next strongest measured link is
+                    // used, else a fresh scan.
+                    val silentEdge = effective.wgPeer.ifBlank { effective.peer }
+                    quarantineEdge(silentEdge, "handshake without a data plane")
+                    if (scoutAlternates.isNullOrEmpty() && linkSwitches == 0) {
+                        // 1.18.7: the core's own hunt ranks edges by handshake round trip only, and under this carrier
+                        // an edge that shakes hands often carries nothing (1.18.6 log: two "fresh scans" in a row
+                        // landed on edges whose data plane was silent, 27 s each). The first silence is answered
+                        // with a measured search: only an edge that carried a download is tried next.
+                        measuredReplacementForConnect(effective, attemptId)
+                    }
                     val alt = scoutAlternates?.firstOrNull()
                     if (alt != null) {
                         scoutAlternates!!.removeAt(0)
@@ -2010,14 +2047,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         LogRepository.e("[Heartbeat] the link has been silent for $misses probes -> asking for a new search now")
                         SocksGate.setReady(SocksReadiness.NOT_READY)
                         misses = 0
+                        declareLinkFaded("heartbeat: $HEARTBEAT_SILENT_MISSES probes unanswered in a row")
                         // A silent link with no scout watching it stayed dead until the edge came back on its own
                         // (1.17.4 log: 18:01:41 -> 18:04:14, "asking for a new search" with nobody to ask).
-                        if (scout == null && (config.strongConnection || config.turboConnect) && scoutSupported(config)) {
-                            LogRepository.w("[Heartbeat] no scout is watching this session -> starting one for the recovery search")
-                            val s = newScout()
-                            scout = s
-                            s.startWatching(scoutSessionConfig ?: config, ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
-                        }
+                        ensureRecoveryScout()
                         // The runner-up of the last search is still up: the tunnel moves to it at once, with no
                         // search and no gap; the re-check below refills the standby in the background.
                         if (!coreSwitching) {
@@ -2031,6 +2064,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 } else {
                     if (misses > 0) LogRepository.i("[Heartbeat] link back (rtt ${rtt}ms)")
                     misses = 0
+                    linkAnswering()
                     // The built-in bridge engine lets new flows through only once the proxy has answered real traffic.
                     SocksGate.setReady(SocksReadiness.PROBED_OK)
                 }
@@ -2384,6 +2418,200 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
+    // ------------------------------------------------------------------ the link faded / died (1.18.7)
+
+    /**
+     * Sets an edge aside for [EDGE_QUARANTINE_MS]: the turbo pin, the pre-warm and every probe core skip it. The
+     * edge the session ran on when its link faded is the one thing the next connect must not dial (1.18.6 log: the
+     * turbo reconnect 60 s after the link died was raised on the dead edge, then spent 27 s proving it dead again).
+     */
+    private fun quarantineEdge(endpoint: String, why: String) {
+        if (endpoint.isBlank()) return
+        edgeQuarantine[endpoint] = System.currentTimeMillis() + EDGE_QUARANTINE_MS
+        if (lastProvenEdge?.endpoint == endpoint) lastProvenEdge = null
+        ConnectionScout.forgetTopEndpoint(appContext, endpoint)
+        val warmPin = preWarmConfig?.let { it.wgPeer.ifBlank { it.peer } }
+        if (warmPin == endpoint) cancelPreWarm()
+        LogRepository.i("[Controller] edge $endpoint set aside ($why): no pin, no pre-warm, no probe for ${EDGE_QUARANTINE_MS / 60_000} min")
+    }
+
+    private fun isEdgeQuarantined(endpoint: String): Boolean = (edgeQuarantine[endpoint] ?: 0L) > System.currentTimeMillis()
+
+    /** One entry point for "the link in use faded or died" — whoever saw it first: sets the edge aside, tells the user, starts the measured replacement. */
+    private fun declareLinkFaded(reason: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastFadedAt < FADED_DEBOUNCE_MS) return
+        val st = _status.value
+        if (st != ConnectionStatus.RUNNING && st != ConnectionStatus.TUN_ACTIVE) return
+        lastFadedAt = now
+        val edge = activeSessionEdge()
+        if (edge != null) quarantineEdge(edge.endpoint, reason)
+        LogRepository.w("[Controller] link faded ($reason) -> ${edge?.let { "${it.label} ${it.endpoint}" } ?: "the link in use"} is set aside; a measured replacement is searched for now")
+        Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.SEARCHING, edge?.endpoint.orEmpty(), now)
+        ensureRecoveryScout()
+        scout?.requestRecheck()
+    }
+
+    /** The link in use answers again: the "searching" notice ends, and a Psiphon chain riding directly goes back over the core. */
+    private fun linkAnswering() {
+        val n = Bridge.linkNotice.value
+        if (n.kind == LinkNoticeKind.SEARCHING || n.kind == LinkNoticeKind.NONE_FOUND) {
+            Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
+            LogRepository.i("[Controller] the link in use answers again -> the notice ends")
+        }
+        if (chainOnDirectBridge) scheduleChainUpstreamRestore(activeAttemptId.get())
+    }
+
+    /** No scout is watching this session and one is possible: a recovery scout is started for the replacement search (it searches only when asked, and on schedule only with the 30 min / 1 h option). */
+    private fun ensureRecoveryScout() {
+        val config = scoutSessionConfig ?: liveConfig()
+        if (scout != null || !scoutSearchAllowed(config)) return
+        LogRepository.w("[Controller] no scout is watching this session -> starting one for the recovery search")
+        val s = newScout()
+        scout = s
+        s.startWatching(config, ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
+    }
+
+    /**
+     * The mux's report that the core refused a destination and the side road took it. Two refusals within ten
+     * seconds are a faded link (1.18.6 log: the first refusals came at 00:28:52, 73 s before anything searched).
+     */
+    private fun onMuxFirstRoadRefused(dest: String) {
+        val now = System.currentTimeMillis()
+        var count = 0
+        synchronized(muxRefusals) {
+            muxRefusals += now to dest
+            muxRefusals.removeAll { now - it.first > MUX_REFUSAL_WINDOW_MS }
+            val recent = muxRefusals.count { now - it.first <= 10_000L }
+            if (recent >= 2) {
+                count = recent
+                muxRefusals.clear()
+            }
+        }
+        if (count >= 2) declareLinkFaded("the core refused $count connections within 10s (the side road took them)")
+    }
+
+    /**
+     * The direct link is dead and no measured edge answered: Psiphon is restarted WITHOUT the upstream — its own
+     * tunnels to its servers, not through the dead core — and carries every foreign destination until a measured
+     * link takes over. The TUN, the engine and the mux stay as they are; Iranian destinations keep the core road
+     * (the mux tries the chain for them after one refusal). Never throws.
+     */
+    private suspend fun bridgeOverPsiphonDirect(cfg: AetherConfig, attemptId: Long): Boolean {
+        if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return false
+        if (Bridge.lastResortActive.value || chainOnDirectBridge) return false
+        LogRepository.w("[Controller] the direct link is dead and no measured edge answered -> Psiphon is restarted without the upstream and carries the foreign destinations until a measured link takes over")
+        return try {
+            psiphonStartMutex.withLock {
+                runCatching { PsiphonController.stop() }
+                delay(600.milliseconds)
+                if (activeAttemptId.get() == attemptId) {
+                    runNativeBounded<Unit>(30_000L, "Bridge.PsiphonDirect.start") {
+                        PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = null)
+                    }
+                }
+            }
+            if (activeAttemptId.get() != attemptId) return false
+            if (!awaitPsiphonStable(timeoutSec = 30)) {
+                LogRepository.w("[Controller] Psiphon did not come up without the upstream either -> nothing carries the foreign traffic for now; the search goes on")
+                return false
+            }
+            ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
+            chainWatchJob?.cancel()
+            chainWatchJob = null
+            chainUpstream = null
+            chainOnDirectBridge = true
+            Bridge.dualLayerActive.value = true
+            mux?.setChainDirectAlive(false)
+            mux?.setChainPrimary(true)
+            chainUpAt = System.currentTimeMillis()
+            chainEgressSamples.clear()
+            Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.BRIDGED, "", System.currentTimeMillis())
+            LogRepository.i("[Controller] Psiphon is up directly: every foreign destination goes over it until a measured link takes over (Iranian destinations stay on the core road)")
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogRepository.w("[Controller] Psiphon-direct bridge failed: ${e.localizedMessage}")
+            false
+        }
+    }
+
+    /**
+     * The direct link answered again after the bridge: after [CHAIN_RESTORE_DELAY_MS] (and a probe of the new link)
+     * Psiphon is restarted over the core again — the two-layer chain the user chose. The exit-geography rule then
+     * decides which road is primary, as after any connect.
+     */
+    private fun scheduleChainUpstreamRestore(attemptId: Long) {
+        if (chainRestoreJob?.isActive == true) return
+        chainRestoreJob = scope.launch {
+            delay(CHAIN_RESTORE_DELAY_MS)
+            val cfg = scoutSessionConfig ?: liveConfig()
+            if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || !chainOnDirectBridge) return@launch
+            if (LinkProbe.ping(activeCorePort, "chain-restore") < 0) {
+                LogRepository.i("[Controller] the new link does not answer yet -> Psiphon stays direct for now")
+                chainRestoreJob = null
+                scheduleChainUpstreamRestore(attemptId)
+                return@launch
+            }
+            LogRepository.i("[Controller] the direct link answered for ${CHAIN_RESTORE_DELAY_MS / 1000}s -> Psiphon goes back over it (two-layer chain)")
+            psiphonStartMutex.withLock {
+                runCatching { PsiphonController.stop() }
+                delay(600.milliseconds)
+                if (activeAttemptId.get() == attemptId) {
+                    runNativeBounded<Unit>(30_000L, "Bridge.PsiphonUpstream.restore") {
+                        PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = "http://127.0.0.1:${httpEntryPoint(cfg)}")
+                    }
+                }
+            }
+            if (activeAttemptId.get() != attemptId || !awaitPsiphonStable(timeoutSec = 30)) {
+                LogRepository.w("[Controller] Psiphon did not come back over the core -> the chain is released; the direct link carries everything and the next fade bridges again")
+                chainOnDirectBridge = false
+                Bridge.dualLayerActive.value = false
+                ActiveProxyProvider.psiphonProxyUrl = null
+                mux?.setChainPrimary(false)
+                return@launch
+            }
+            chainOnDirectBridge = false
+            chainUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
+            startChainWatch(attemptId)
+            mux?.setChainDirectAlive(true)
+            mux?.setChainPrimary(false)
+            chainUpAt = System.currentTimeMillis()
+            chainEgressSamples.clear()
+            applyChainExitGeoRule(attemptId, 3080)
+            LogRepository.i("[Controller] the chain is two-layer again: Psiphon over the core (the exit-geography rule picks the road)")
+        }
+    }
+
+    /**
+     * A measured search for the connect loop, without adoption (the loop starts the pinned core itself): the edges
+     * are measured with real downloads and the best one that carried traffic becomes the next link to try, the
+     * rest its alternates. False when nothing carried traffic (the loop then scans fresh as before).
+     */
+    private suspend fun measuredReplacementForConnect(cfg: AetherConfig, attemptId: Long): Boolean {
+        val sessionCfg = scoutSessionConfig ?: cfg
+        if (!scoutSearchAllowed(sessionCfg)) return false
+        val liveScout = scout ?: newScout().also { scout = it }
+        notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+        val remembered = ConnectionScout.loadTop(appContext).mapNotNull { ConnectionScout.savedAsCandidate(it) }.filter { !isEdgeQuarantined(it.endpoint) }
+        LogRepository.w("[Controller] an edge that shook hands but carried nothing is not trusted twice -> measuring the edges for a link that does")
+        val result = liveScout.searchBeforeConnect(sessionCfg, remembered, ConnectionScout.PRE_BUDGET_MS)
+        liveScout.releaseCore()
+        if (activeAttemptId.get() != attemptId) return false
+        val ok = result.results.filter { it.ok && !isEdgeQuarantined(it.endpoint) }.sortedByDescending { it.score }
+        if (ok.isEmpty()) {
+            LogRepository.w("[Controller] the measured search found no link that carries traffic (${result.tested} edges)")
+            return false
+        }
+        val best = ok.first()
+        scoutStartOverride = ConnectionScout.SavedBest(best.protocol, best.endpoint, best.transport, best.label)
+        scoutAlternates = ok.drop(1).toMutableList()
+        ConnectionScout.rememberTop(appContext, result.results)
+        LogRepository.w("[Controller] measured search: ${best.label} ${best.endpoint} (latency=${best.latencyMs}ms kbps=${best.kbps}) is the next link, ${ok.size - 1} measured alternate(s) behind it")
+        return true
+    }
+
     /**
      * The core's pinned edge is dead: the core itself retries the same forced peer forever and never rescans
      * (1.17.4 log, 17:59-18:01: seventy retries on one edge). The shell drops the pin — a warm core is raised
@@ -2402,12 +2630,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             preWarm()
         } else {
             LogRepository.w("[Controller] the session's pinned edge is dead -> asking the scout for a measured replacement")
-            if (scout == null && scoutSupported(scoutSessionConfig ?: return)) {
-                LogRepository.w("[Controller] no scout is watching this session -> starting one for the recovery search")
-                val s = newScout()
-                scout = s
-                s.startWatching(scoutSessionConfig!!, ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
-            }
+            ensureRecoveryScout()
             scout?.requestRecheck()
         }
     }
@@ -2530,6 +2753,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             override suspend fun chainFallback(): Boolean = chainFallbackForAgent()
             override suspend fun fallbackToStandby(): Boolean = scoutFallbackToStandby()
             override fun releaseStandby() = this@ConnectionController.releaseStandby()
+            override fun edgeQuarantined(endpoint: String): Boolean = isEdgeQuarantined(endpoint)
+            override fun linkFaded(reason: String) = declareLinkFaded(reason)
+            override fun linkAnswering() = this@ConnectionController.linkAnswering()
         })
     }
 
@@ -2545,11 +2771,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private fun turboRememberedLink(cfg: AetherConfig): ConnectionScout.SavedBest? {
         if (cfg.protocol == AetherProtocol.ZERO_TRUST) return null
         val wanted = cfg.protocol.name.lowercase()
-        return ConnectionScout.loadTop(appContext).firstOrNull { it.protocol.lowercase() == wanted && it.endpoint.isNotBlank() }
+        return ConnectionScout.loadTop(appContext).firstOrNull { it.protocol.lowercase() == wanted && it.endpoint.isNotBlank() && !isEdgeQuarantined(it.endpoint) }
             // The scout rewrites the remembered list (a failed edge drops out of it); the edge the last session
             // really carried traffic on stays the warm core's pin, so a disconnect never ends in a cold 30 s hunt
-            // of 400 candidates (1.17.4 log, 18:09:43).
-            ?: lastProvenEdge?.takeIf { it.protocol.lowercase() == wanted && it.endpoint.isNotBlank() }
+            // of 400 candidates (1.17.4 log, 18:09:43). An edge whose link just died is never the pin (1.18.6 log:
+            // the turbo reconnect 60 s after the death was raised on the dead edge and lost 30 s to it).
+            ?: lastProvenEdge?.takeIf { it.protocol.lowercase() == wanted && it.endpoint.isNotBlank() && !isEdgeQuarantined(it.endpoint) }
     }
 
     /** Drops an edge that did not answer from the remembered links, so the next turbo connect does not try it first again. */
@@ -2871,32 +3098,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val attemptId = activeAttemptId.get()
         val cfg = scoutSessionConfig ?: liveConfig()
         if (chainFallbackDone || !cfg.psiphonEnabled || cfg.psiphonOnly || !cfg.smartChainEgress || !cfg.dualLayer) return false
-        if (Bridge.chainAutoReleasedRatio.value <= 0f || Bridge.dualLayerActive.value) return false
         if (_status.value != ConnectionStatus.RUNNING || activeAttemptId.get() != attemptId) return false
-        if (ActiveProxyProvider.psiphonProxyUrl != null) return false
+        if (Bridge.lastResortActive.value) return false
+        // 1.18.7: the direct link is silent — a chain raised OVER it is as dead as it is. Psiphon goes up without
+        // the upstream instead and carries the foreign destinations until a measured link takes over.
+        if (!bridgeOverPsiphonDirect(cfg, attemptId)) return false
         chainFallbackDone = true
-        LogRepository.w("[Agent] the direct link is silent and no direct edge answered -> raising the Psiphon chain again for this session (over ${cfg.protocol})")
-        return try {
-            val port = httpEntryPoint(cfg)
-            psiphonStartMutex.withLock {
-                if (!PsiphonController.isRunning()) {
-                    runNativeBounded<Unit>(30_000L, "Agent.Psiphon.start") { PsiphonController.start(appContext, cfg, upstream = "http://127.0.0.1:$port") }
-                }
-            }
-            if (!awaitPsiphonStable(timeoutSec = 30)) {
-                LogRepository.w("[Agent] Psiphon did not come up -> the direct link stays as it is")
-                return false
-            }
-            chainEgressSamples.clear()
-            Bridge.chainAutoReleasedRatio.value = 0f
-            chainUp(cfg, attemptId, restartWatch = false, directAlive = false)
-            true
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            LogRepository.w("[Agent] chain fallback failed: ${e.localizedMessage}")
-            false
-        }
+        Bridge.chainAutoReleasedRatio.value = 0f
+        return true
     }
 
     /** Starts the background re-search for a session that is up (nothing to do when the mode is off or unsupported). */
@@ -3058,6 +3267,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private fun releaseChain() {
         chainWatchJob?.cancel()
         chainWatchJob = null
+        chainRestoreJob?.cancel()
+        chainRestoreJob = null
+        chainOnDirectBridge = false
         chainUpstream = null
         Bridge.dualLayerActive.value = false
         Bridge.fastestResult.value = null
@@ -3296,6 +3508,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 val exit = IpInfoRepository.fetchExitCountry("127.0.0.1", port, useProxy = true)
                 if (activeAttemptId.get() != attemptId) return@launch
+                // The direct core's exit, asked before the chain's road is decided (the egress rule's fallback).
+                var directExit: IpInfoRepository.ExitCountry? = null
+                if (source == "psiphon" && activeCorePort > 0 && activeCorePort != port) {
+                    directExit = IpInfoRepository.fetchExitCountry("127.0.0.1", activeCorePort, useProxy = true)
+                    directExit?.countryCode?.uppercase()?.takeIf { it.isNotBlank() }?.let { lastDirectExitCountry = it }
+                    if (activeAttemptId.get() != attemptId) return@launch
+                }
                 // While the chain is up, the direct link behind it is asked the same question every time the chain is
                 // measured: the row's own download through the core that did not answer is a core that is gone. Dead
                 // twice in a row -> the chain is released before it dies with it (see noteDirectAlive).
@@ -3314,8 +3533,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 // the direct link's while the chain is the side road (the chain's figure would overstate the session).
                 val chainIsPrimary = !(mux?.isActive == true) || mux?.isChainPrimary() == true
                 Bridge.fastestResult.value = if (source == "psiphon" && !chainIsPrimary && directKbps > 0) {
-                    val directExit = IpInfoRepository.fetchExitCountry("127.0.0.1", activeCorePort, useProxy = true)
-                    result.copy(source = "edge", countryCode = directExit?.countryCode?.uppercase() ?: result.countryCode, ip = directExit?.ip ?: result.ip,
+                    val directExit2 = directExit ?: IpInfoRepository.fetchExitCountry("127.0.0.1", activeCorePort, useProxy = true)
+                    result.copy(source = "edge", countryCode = directExit2?.countryCode?.uppercase() ?: result.countryCode, ip = directExit2?.ip ?: result.ip,
                         pingMs = directLatency, kbps = directKbps, directPingMs = -1, directKbps = -1)
                 } else result
                 LogRepository.i("[Fastest] $source link measured through 127.0.0.1:$port: exit=${result.ip} ${result.countryCode} latency=${latency}ms kbps=$kbps" +
@@ -3389,6 +3608,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         httpMux = null
         scoutStartOverride = null
         scoutAlternates = null
+        chainRestoreJob?.cancel()
+        chainRestoreJob = null
+        chainOnDirectBridge = false
+        lastFadedAt = 0L
+        synchronized(muxRefusals) { muxRefusals.clear() }
+        Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
         scoutSessionConfig = null
         LinkProbe.forgetPort(activeCorePort)
         runner.stop()

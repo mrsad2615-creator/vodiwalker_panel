@@ -2,6 +2,8 @@ package io.github.immaghzbad.aetherst.shared.platform
 
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.FastestResult
+import io.github.immaghzbad.aetherst.shared.model.LinkNotice
+import io.github.immaghzbad.aetherst.shared.model.LinkNoticeKind
 import io.github.immaghzbad.aetherst.shared.model.ScoutState
 import io.github.immaghzbad.aetherst.shared.model.SessionTraffic
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +27,8 @@ object Bridge : BridgeContract {
     override val isWaitingForCode = MutableStateFlow<Boolean?>(null)
     /** Live state of the "best & strongest connection" scout (Android engine writes, the UI reads). */
     val scoutState = MutableStateFlow<ScoutState?>(null)
+    /** What the app is doing about the link right now (searching after a fade, bridged over Psiphon directly, a new link) — the VPN notification and the status line read it. */
+    val linkNotice = MutableStateFlow(LinkNotice(LinkNoticeKind.NONE))
     /** Seconds until the scout's next background check — updated once a second on its own, so the countdown tick
      *  re-composes one small leaf of the scout card and not the card (or anything above it). */
     val scoutCountdown = MutableStateFlow(0)

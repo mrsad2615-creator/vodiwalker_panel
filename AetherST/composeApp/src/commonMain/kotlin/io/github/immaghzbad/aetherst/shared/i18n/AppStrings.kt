@@ -182,6 +182,11 @@ interface AppStrings {
     /** Appended to the measurement row while the Psiphon chain is on: the same link without it. */
     val FASTEST_VS_DIRECT: String
     val FALLBACK_ACTIVE: String
+    /** Link events, shown in the VPN notification and as the dashboard's status line. */
+    val LINK_NOTICE_SEARCHING: String
+    val LINK_NOTICE_REPLACED: String
+    val LINK_NOTICE_BRIDGED: String
+    val LINK_NOTICE_NONE_FOUND: String
     val STATUS_SCOUT_SEARCHING: String
     val CONNECTED_IN: String
     val CONNECT_INSTANT: String

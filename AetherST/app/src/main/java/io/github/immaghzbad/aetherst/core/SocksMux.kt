@@ -133,6 +133,9 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     }
 
     /** See [chainDirectAlive]: set by the controller when it raises the chain. */
+    /** Called on the mux's own thread whenever the first road (the core) refused a connection and the side road took it. */
+    @Volatile var onFirstRoadRefused: ((String) -> Unit)? = null
+
     fun setChainDirectAlive(alive: Boolean) {
         chainDirectAlive.set(alive)
     }
@@ -321,6 +324,9 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             if (verdict.ok && command == CMD_CONNECT && dest != null) {
                 roadMemory.record(dest, lastRoad, ok = true)
                 if (triedOther && lastRoad == chain) {
+                    // The core refused this destination (1.18.6 device log: the first sign of the link dying at
+                    // 00:28:52, 73 s before anything searched for a replacement): the controller is told at once.
+                    dest.takeIf { it.isNotBlank() }?.let { d -> onFirstRoadRefused?.invoke(d) }
                     sideRoadDestinations[dest] = System.currentTimeMillis()
                     val streak = roadMemory.consecutiveFails(dest, target)
                     if (streak >= RoadMemory.FAIL_STREAK_FOR_MEMORY) {

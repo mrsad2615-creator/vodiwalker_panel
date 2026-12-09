@@ -1238,9 +1238,12 @@ fun IosStatusHeroCard(
     // The VPN service's word on the TUN: in TUNNEL mode this is what "connected" is conditioned on.
     val tunActive = Bridge.tunActive.collectAsState().value
     val chainReleased = chainReleasedRatio > 0f && connectionStatus == ConnectionStatus.RUNNING
+    // The link event of the moment (searching after a fade, bridged over Psiphon directly, a new link) is the status line while it is current.
+    val linkNotice = Bridge.linkNotice.collectAsState().value.let { linkNoticeText(it, strings) }
     val statusText = when (connectionStatus) {
         // TUNNEL mode: the core alone is not a VPN — "connected" needs the interface up (Bridge.tunActive).
         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> when {
+            linkNotice != null -> linkNotice
             config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
             else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"
                  dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"

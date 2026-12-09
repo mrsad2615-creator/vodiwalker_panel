@@ -288,6 +288,11 @@ for v in $VARIANTS; do
     app_empty)       run_variant app_empty ;;
     app_pool1_empty) run_variant app_pool1_empty --set TunnelPoolSize=null ;;
     app_no_list_empty) run_variant app_no_list_empty --no-list ;;   # the 1.18.4 config: expected to FAIL
+    # Controlled comparison on one region: a pool spreads over whatever servers it finds, so unpinned pool and
+    # single tunnel can land in different countries (ceiling run 48342075272: one US tunnel 16.8-23.9 Mbit/s,
+    # three tunnels to DE/SG 8.5). Both pinned to the same region, the pool effect is seen alone.
+    app_us)          run_variant app_us --set 'EgressRegion="US"' ;;
+    app_pool1_us)    run_variant app_pool1_us --set TunnelPoolSize=null --set 'EgressRegion="US"' ;;
     # Older names, kept so earlier commands still run.
     app_list)        run_variant app_list --set TunnelPoolSize=null ;;
     app_list_pool3 | app_pool3) run_variant "$v" ;;

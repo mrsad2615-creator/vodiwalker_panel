@@ -21,6 +21,15 @@ object PsiphonController {
     /** How long a passed SOCKS probe counts as "tunnel up" when Psiphon's own connect notice has not arrived. */
     private const val PROBE_TTL_MS = 6_000L
 
+    /**
+     * Where Psiphon's own clients fetch the current server list (signed; [REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY]
+     * verifies it). tunnel-core (common/parameters/transferURLs.go, DecodeAndValidate) expects the URL
+     * base64-obfuscated inside a TransferURL object: this is base64 of
+     * https://s3.amazonaws.com//psiphon/web/mjr4-p23r-puwl/server_list_compressed
+     */
+    private const val REMOTE_SERVER_LIST_URL_B64 =
+        "aHR0cHM6Ly9zMy5hbWF6b25hd3MuY29tLy9wc2lwaG9uL3dlYi9tanI0LXAyM3ItcHV3bC9zZXJ2ZXJfbGlzdF9jb21wcmVzc2Vk"
+
     @Volatile private var psiphonPort: Int = 3080
     @Volatile private var running = false
     @Volatile private var connected = false
@@ -82,7 +91,11 @@ object PsiphonController {
                 ) { _, method, args ->
                     when (method.name) {
                         "getContext" -> context
-                        "getPsiphonConfig" -> buildPsiphonConfig(context, port, config.psiphonEgressRegion, upstream)
+                        "getPsiphonConfig" -> {
+                            val cfg = buildPsiphonConfig(context, port, config.psiphonEgressRegion, upstream)
+                            LogRepository.i("Psiphon config: ${describePsiphonConfig(cfg)}", "Psiphon")
+                            cfg
+                        }
                         "onListeningSocksProxyPort" -> {
                             val p = args?.get(0) as? Int ?: port
                             psiphonPort = p
@@ -174,7 +187,12 @@ object PsiphonController {
             json.put("DataRootDirectory", dir.absolutePath)
             json.put("ClientVersion", "1")
             json.put("TunnelProtocol", "")
-            json.put("RemoteServerListURL", "")
+            // Fresh servers. tunnel-core 2.0.41 starts its remote server list fetcher only when the config names
+            // the list (controller.go: "if controller.config.RemoteServerListURLs != nil"). The empty legacy
+            // RemoteServerListURL key that was sent here until 1.18.4 did nothing: the app ran on the server
+            // entries embedded in the APK alone, and those age from the day it was built. The list is signed and
+            // verified with the key below; it is fetched through the first tunnel (or the upstream proxy).
+            json.put("RemoteServerListURLs", org.json.JSONArray().put(org.json.JSONObject().put("URL", REMOTE_SERVER_LIST_URL_B64)))
             json.put("LocalSocksProxyPort", port)
             if (!upstream.isNullOrEmpty()) json.put("UpstreamProxyURL", upstream)
             json.put("RemoteServerListSignaturePublicKey",
@@ -194,6 +212,14 @@ object PsiphonController {
             "{\"LocalSocksProxyPort\":$port,\"DataRootDirectory\":\"$safeDir\"}"
         }
     }
+
+    /** The knobs of a built config for the log, without the keys. */
+    private fun describePsiphonConfig(cfg: String): String = try {
+        val j = org.json.JSONObject(cfg)
+        "egress=${j.optString("EgressRegion").ifEmpty { """" }} region=${j.optString("DeviceRegion")} workers=${j.optInt("ConnectionWorkerPoolSize")} " +
+            "pool=${j.optInt("TunnelPoolSize", 1)} remote-list=${if (j.has("RemoteServerListURLs")) "on" else "off"} " +
+            "upstream=${j.optString("UpstreamProxyURL").ifEmpty { "none" }}"
+    } catch (_: Exception) { "unparsed" }
 
     fun stop() {
         stopProbeLoop()

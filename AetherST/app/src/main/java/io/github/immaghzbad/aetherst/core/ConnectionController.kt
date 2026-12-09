@@ -146,8 +146,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_SCOUT_BUDGET_MS: Long = ConnectionScout.PRE_BUDGET_MS
         /** Psiphon counts as settled once its SOCKS probe answered for this long (it used to wait 10 s every connect). */
         const val PSIPHON_STABLE_MS: Long = 3_000L
-        /** Background chain bring-up over a live direct link: how long Psiphon gets to connect, then to settle. */
-        const val CHAIN_CONNECT_WAIT_SEC: Int = 30
+        /** Background chain bring-up over a live direct link: how long Psiphon gets to connect, then to settle.
+         *  30 s until 1.18.4; the same patience the last-resort path gives Psiphon (LAST_RESORT_PSIPHON_WAIT_SEC),
+         *  since a 1.18.3 device log shows a session in which the chain did not come up in the shorter window while
+         *  the direct link carried the user anyway — waiting costs nothing but radio, giving up costs the chain. */
+        const val CHAIN_CONNECT_WAIT_SEC: Int = LAST_RESORT_PSIPHON_WAIT_SEC
         const val CHAIN_STABLE_WAIT_SEC: Int = 10
         /** HTTP probes that may go unanswered before a fresh WireGuard core counts as data-plane silent. */
         const val DATA_PLANE_TRIES = 3

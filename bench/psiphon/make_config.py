@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Builds the Psiphon config JSON for one benchmark variant.
 
-The base is a copy of AetherST's PsiphonController.buildPsiphonConfig() (the keys and values the app sends to
-psiphontunnel-2.0.41); --mirror checks the copy against the Kotlin source so the two cannot drift unnoticed.
-Variants add or replace keys (--set key=json). DataRootDirectory, LocalSocksProxyPort and UpstreamProxyURL are
-the bench's own (the app sets them at runtime too).
+The base is a copy of AetherST's PsiphonController.buildPsiphonConfig() — the keys and values the app sends to
+psiphontunnel-2.0.41 — as of 1.18.5 (remote server list on); --no-list gives the 1.18.4 config. --mirror checks the
+copy against the Kotlin source so the two cannot drift unnoticed. Variants add or replace keys (--set key=json).
+DataRootDirectory, LocalSocksProxyPort and UpstreamProxyURL are the bench's own (the app sets them at runtime too).
 
 Usage: make_config.py --out config.json --data-root DIR --socks-port 1080 --upstream http://127.0.0.1:3128
-                       [--set RemoteServerListURLs='[{"URL":"..."}]'] [--mirror PsiphonController.kt]
+                       [--no-list] [--set TunnelPoolSize=3] [--mirror PsiphonController.kt]
 """
 import argparse
 import base64
@@ -24,22 +24,6 @@ REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY = (
     "iCID+rsCAQM="
 )
 
-BASE = {
-    "PropagationChannelId": "FFFFFFFFFFFFFFFF",
-    "SponsorId": "1111111111111111",
-    "EgressRegion": "",
-    "EstablishTunnelTimeoutSeconds": 120,
-    "ClientVersion": "1",
-    "TunnelProtocol": "",
-    "RemoteServerListURL": "",
-    "RemoteServerListSignaturePublicKey": REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY,
-    "ServerEntrySignaturePublicKey": "sHuUVTWaRyh5pZwy4UguSgkwmBe0EHtJJkoF5WrxmvA=",
-    "ExchangeObfuscationKey": "DpXzloJk1Hw6aSzmKKky0xcahsEHubch81Mi6K0XMlU=",
-    "EmitBytesTransferred": True,
-    "DeviceRegion": "IR",
-    "ConnectionWorkerPoolSize": 12,
-}
-
 # The server list Psiphon's own clients fetch (signed; the key above verifies it). tunnel-core wants the URL
 # base64-obfuscated inside a TransferURL object (common/parameters/transferURLs.go, DecodeAndValidate).
 PSIPHON_SERVER_LIST_URL = "https://s3.amazonaws.com//psiphon/web/mjr4-p23r-puwl/server_list_compressed"
@@ -47,6 +31,23 @@ PSIPHON_SERVER_LIST_URL = "https://s3.amazonaws.com//psiphon/web/mjr4-p23r-puwl/
 
 def transfer_url(url):
     return [{"URL": base64.b64encode(url.encode()).decode()}]
+
+
+BASE = {
+    "PropagationChannelId": "FFFFFFFFFFFFFFFF",
+    "SponsorId": "1111111111111111",
+    "EgressRegion": "",
+    "EstablishTunnelTimeoutSeconds": 120,
+    "ClientVersion": "1",
+    "TunnelProtocol": "",
+    "RemoteServerListURLs": transfer_url(PSIPHON_SERVER_LIST_URL),
+    "RemoteServerListSignaturePublicKey": REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY,
+    "ServerEntrySignaturePublicKey": "sHuUVTWaRyh5pZwy4UguSgkwmBe0EHtJJkoF5WrxmvA=",
+    "ExchangeObfuscationKey": "DpXzloJk1Hw6aSzmKKky0xcahsEHubch81Mi6K0XMlU=",
+    "EmitBytesTransferred": True,
+    "DeviceRegion": "IR",
+    "ConnectionWorkerPoolSize": 12,
+}
 
 
 def kotlin_keys(path):
@@ -66,15 +67,15 @@ def main():
     ap.add_argument("--data-root", required=True)
     ap.add_argument("--socks-port", type=int, default=1080)
     ap.add_argument("--upstream", default="")
-    ap.add_argument("--set", action="append", default=[], help='key=json, e.g. TunnelPoolSize=3; key=null removes')
+    ap.add_argument("--set", action="append", default=[], help="key=json, e.g. TunnelPoolSize=3; key=null removes")
     ap.add_argument("--mirror", default="")
-    ap.add_argument("--list", action="store_true", help="add RemoteServerListURLs (the fresh server list)")
+    ap.add_argument("--list", action="store_true", help="remote server list on (the base config has it since 1.18.5)")
+    ap.add_argument("--no-list", action="store_true", help="the 1.18.4 config: no remote server list")
     args = ap.parse_args()
 
     cfg = dict(BASE)
-    if args.list:
-        cfg["RemoteServerListURLs"] = transfer_url(PSIPHON_SERVER_LIST_URL)
-        cfg.pop("RemoteServerListURL", None)  # the stale key the app still sends
+    if args.no_list:
+        cfg.pop("RemoteServerListURLs", None)
     for item in args.set:
         key, _, value = item.partition("=")
         value = json.loads(value)
@@ -90,14 +91,17 @@ def main():
     if args.mirror:
         theirs = kotlin_keys(args.mirror)
         mine = set(BASE) - {"DataRootDirectory", "LocalSocksProxyPort", "UpstreamProxyURL"}
-        drift = (theirs ^ mine) - {"RemoteServerListURL", "RemoteServerListURLs"}
+        drift = (theirs ^ mine) - {"RemoteServerListURL"}  # the stale key the app sent until 1.18.4
         if drift:
             print("MIRROR DRIFT between the bench base config and %s: %s" % (args.mirror, sorted(drift)))
             sys.exit(3)
+        kotlin_src = open(args.mirror, encoding="utf-8").read()
         for k in sorted(theirs & mine):
-            m = re.search(r'json\.put\("%s",\s*([^)]*)\)' % k, open(args.mirror, encoding="utf-8").read())
-            if m and k not in ("RemoteServerListSignaturePublicKey",):
-                lit = m.group(1).strip().rstrip(")").strip()
+            if k in ("RemoteServerListSignaturePublicKey", "RemoteServerListURLs"):
+                continue
+            m = re.search(r'json\.put\("%s",\s*([^)]*)\)' % k, kotlin_src)
+            if m:
+                lit = m.group(1).strip()
                 if lit.startswith('"') and lit.endswith('"') and json.loads(lit) != BASE[k]:
                     print("MIRROR VALUE DRIFT on %s: kotlin=%s bench=%r" % (k, lit, BASE[k]))
                     sys.exit(3)

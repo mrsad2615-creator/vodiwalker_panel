@@ -57,7 +57,7 @@ JITTER_MS="${JITTER_MS:-$DEF_JITTER}"
 LOSS_PCT="${LOSS_PCT:-$DEF_LOSS}"
 RATE_MBPS="${RATE_MBPS:-$DEF_RATE}"
 CONNECT_BUDGET="${CONNECT_BUDGET:-150}"
-VARIANTS="${VARIANTS:-app app_list app_list_pool3 app_list_ssh app app_list_pool3}"
+VARIANTS="${VARIANTS:-app_list_empty app_empty app_list app_list_pool3}"
 NETNS="${NETNS:-1}"
 SOCKS_PORT=1080
 PROXY_PORT=3128
@@ -127,7 +127,7 @@ ns() { if [ "$NETNS_USED" = 1 ]; then ip netns exec "$NS" "$@"; else "$@"; fi; }
 # curl through Psiphon's SOCKS (remote DNS, like the app's LinkProbe); prints "code time speed".
 socks_curl() { # url max_time
   ns curl --socks5-hostname "127.0.0.1:$SOCKS_PORT" -s -m "${2:-60}" -o "${3:-/dev/null}" \
-     -w '%{http_code} %{time_total} %{speed_download} %{size_download}' "$1" 2>>"$TRACE_FILE"
+     -w '%{http_code} %{time_total} %{speed_download} %{size_download}\n' "$1" 2>>"$TRACE_FILE"
 }
 now() { date +%s.%N; }
 elapsed() { python3 -c "import sys; print('%.2f' % (float(sys.argv[1]) - float(sys.argv[2])))" "$(now)" "$1"; }
@@ -148,20 +148,25 @@ control_rtt() {
 }
 
 # ---- one variant --------------------------------------------------------------------------------
+RUN_SEQ=0
 run_variant() { # name [make_config args...]
   local name="$1"; shift
-  local dir="$OUT/$name" t0 pid ppid ready_s="" tunnel_s="" rtt="" exits="" ips="" countries="" one="" four="" line
+  RUN_SEQ=$((RUN_SEQ + 1))
+  local dir="$OUT/$name-$RUN_SEQ"   # unique: a variant may run twice and the notices file must start empty
+  local t0 pid ppid ready_s="" tunnel_s="" rtt="" exits="" ips="" countries="" one="" four="" line
   mkdir -p "$dir/data"
   python3 bench/psiphon/make_config.py --out "$dir/config.json" --data-root "$(cd "$dir/data" && pwd)" \
     --socks-port "$SOCKS_PORT" --upstream "http://127.0.0.1:$PROXY_PORT" --mirror "$MIRROR" "$@" > "$dir/make_config.log" 2>&1 || {
       notice "$name: config not built: $(tail -n 2 "$dir/make_config.log" | tr '\n' ' ')"; return; }
   # The subshell execs into the command, so $! is the process itself (a killed subshell would orphan it).
+  local server_list="$SERVER_LIST"
+  case "$name" in *_empty) server_list=/dev/null ;; esac
   ( exec bench/psiphon/ns_exec.sh python3 bench/psiphon/connect_proxy.py "127.0.0.1:$PROXY_PORT" ) 2> "$dir/proxy.log" &
   ppid=$!
   sleep 0.7
   t0="$(now)"
   ( cd "$dir" && exec "$NS_EXEC" env GOMAXPROCS=2 "$PSIPHON_BIN" -config "$dir/config.json" -dataRootDirectory "$dir/data" \
-      -serverList "$SERVER_LIST" -notices "$dir/notices.jsonl" ) > "$dir/console.log" 2>&1 &
+      -serverList "$server_list" -notices "$dir/notices.jsonl" ) > "$dir/console.log" 2>&1 &
   pid=$!
   log "$name: started (pid $pid), waiting up to ${CONNECT_BUDGET}s for a working tunnel"
   local waited=0
@@ -254,7 +259,7 @@ try:
              '"list_msgs":%d' % sum(1 for m in messages if "remote server list" in m.lower()),
              '"list_ok":%d' % sum(1 for m in messages if "remote server list" in m.lower() and ("stored" in m.lower() or "imported" in m.lower() or "fetched" in m.lower())),
              '"types":"%s"' % "+".join("%s:%d" % kv for kv in types.most_common(9))]
-    print(",\n".join(parts))
+    print(",".join(parts))
 except Exception as e:
     print('"notices_error":"%s"' % str(e)[:60])
 EOF
@@ -275,6 +280,11 @@ for v in $VARIANTS; do
     app_list_pool3)  run_variant app_list_pool3 --list --set TunnelPoolSize=3 ;;
     app_list_ssh)    run_variant app_list_ssh --list --set 'LimitTunnelProtocols=["SSH","OSSH","TLS-OSSH"]' ;;
     app_pool3)       run_variant app_pool3 --set TunnelPoolSize=3 ;;
+    # Proof of the remote server list: with NO embedded server entries the app's 1.18.4 config can never learn
+    # any (tunnel-core starts its list fetcher only when the config names the list); with the list named, the
+    # controller fetches it when it has no candidates and connects from what it fetched.
+    app_empty)       run_variant app_empty ;;
+    app_list_empty)  run_variant app_list_empty --list ;;
     *) notice "unknown variant $v" ;;
   esac
 done

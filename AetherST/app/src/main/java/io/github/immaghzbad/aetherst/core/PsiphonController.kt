@@ -227,7 +227,7 @@ object PsiphonController {
     /** The knobs of a built config for the log, without the keys. */
     private fun describePsiphonConfig(cfg: String): String = try {
         val j = org.json.JSONObject(cfg)
-        "egress=${j.optString("EgressRegion").ifEmpty { """" }} region=${j.optString("DeviceRegion")} workers=${j.optInt("ConnectionWorkerPoolSize")} " +
+        "egress=${j.optString("EgressRegion").ifEmpty { "\"" }} region=${j.optString("DeviceRegion")} workers=${j.optInt("ConnectionWorkerPoolSize")} " +
             "pool=${j.optInt("TunnelPoolSize", 1)} remote-list=${if (j.has("RemoteServerListURLs")) "on" else "off"} " +
             "upstream=${j.optString("UpstreamProxyURL").ifEmpty { "none" }}"
     } catch (_: Exception) { "unparsed" }

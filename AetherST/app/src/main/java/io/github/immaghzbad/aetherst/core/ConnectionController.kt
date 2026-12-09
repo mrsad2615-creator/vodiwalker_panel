@@ -1449,7 +1449,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** The direct link's exit country (ISO code, empty when unknown), cached ten minutes per session. */
     private var coreExitCountryAt = 0L
     private var coreExitCountryValue = ""
-    private fun coreExitCountry(): String {
+    private suspend fun coreExitCountry(): String {
         val now = System.currentTimeMillis()
         if (coreExitCountryValue.isNotEmpty() && now - coreExitCountryAt < 10 * 60_000L) return coreExitCountryValue
         val c = runCatching { IpInfoRepository.fetchExitCountry("127.0.0.1", activeCorePort, useProxy = true)?.countryCode?.uppercase() }
@@ -1469,12 +1469,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // three geo services put the core's exit in Iran while the chain's exit was in Italy). When the chain's
         // exit is elsewhere the chain takes the foreign destinations; Iranian destinations stay on the core.
         if (chainViaMux() && mux?.isChainPrimary() != true && r.countryCode.isNotBlank() && !r.countryCode.equals("IR", ignoreCase = true)) {
-            val coreCountry = coreExitCountry()
-            if (coreCountry == "IR") {
+            val chainCountry = r.countryCode.uppercase()
+            // The lookup is a network call: it runs beside the measurement, and the road changes only if the
+            // session is still the same and the chain has not become primary for another reason meanwhile.
+            scope.launch {
+                if (coreExitCountry() != "IR") return@launch
+                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
+                if (mux?.isChainPrimary() == true) return@launch
                 Bridge.dualLayerActive.value = true
                 mux?.setChainPrimary(true)
-                LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to ${r.countryCode.uppercase()} -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
-                return
+                LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
             }
         }
         if (r.kbps <= 0 || r.directKbps <= 0) return

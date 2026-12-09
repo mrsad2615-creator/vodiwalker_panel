@@ -28,7 +28,7 @@ object DatabaseModule {
             HadafDatabase::class.java,
             HadafDatabase.DATABASE_NAME
         )
-            .addMigrations(HadafMigrations.MIGRATION_1_2)
+            .addMigrations(*HadafMigrations.ALL)
             .addCallback(object : RoomDatabase.Callback() {
                 override fun onCreate(db: SupportSQLiteDatabase) {
                     super.onCreate(db)

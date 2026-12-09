@@ -138,8 +138,33 @@ interface CatalogAndLibraryDao {
     @Query("SELECT * FROM exercise_definitions")
     suspend fun getAllExercises(): List<ExerciseDefinition>
 
+    @Query("SELECT * FROM exercise_definitions WHERE exercise_id = :exerciseId")
+    fun observeExerciseById(exerciseId: String): Flow<ExerciseDefinition?>
+
     @Query("UPDATE exercise_definitions SET current_difficulty_level = :newLevel WHERE exercise_id = :exerciseId")
     suspend fun updateExerciseDifficulty(exerciseId: String, newLevel: Int)
+
+    /**
+     * Writes the 36-stage ladder position of one protocol.
+     *
+     * The load and the stage always move together: the stage decides the load through
+     * `StageLadder.load()`, so the two columns can never disagree.
+     */
+    @Query(
+        """
+        UPDATE exercise_definitions
+        SET current_difficulty_level = :engineLoad,
+            cleared_stages = :clearedStages,
+            current_stage = :currentStage
+        WHERE exercise_id = :exerciseId
+        """
+    )
+    suspend fun updateStageProgress(
+        exerciseId: String,
+        clearedStages: Int,
+        currentStage: Int,
+        engineLoad: Int
+    )
 
     @Upsert
     suspend fun upsertExercises(definitions: List<ExerciseDefinition>)

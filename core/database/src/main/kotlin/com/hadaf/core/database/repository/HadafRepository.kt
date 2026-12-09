@@ -34,6 +34,7 @@ import com.hadaf.domain.psychometrics.math.SignalDetectionMath
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.CircadianWindow
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.OutlierFlag
@@ -47,6 +48,7 @@ import com.hadaf.domain.psychometrics.typing.TypingPsychometricsEngine
 import com.hadaf.domain.psychometrics.typing.TypingTelemetrySummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.UUID
@@ -124,6 +126,106 @@ class HadafRepository @Inject constructor(
 
     suspend fun getExerciseDifficulty(exerciseId: ExerciseId): Int = withContext(Dispatchers.IO) {
         database.catalogDao().getExerciseById(exerciseId.id)?.currentDifficultyLevel ?: 2
+    }
+
+    // ── the 36-stage ladder ──────────────────────────────────────────────────────────────
+
+    /**
+     * Where one protocol stands on the ladder, collapsed into the one value the UI renders.
+     *
+     * `stage` is always the first stage that is not cleared yet, except in maintenance, where it
+     * stays on the last stage so the path map keeps a node to highlight.
+     */
+    data class LadderPosition(
+        val exerciseId: ExerciseId,
+        val clearedStages: Int,
+        val stage: Int,
+        val dials: StageLadder.Dials,
+        val isMaintenance: Boolean
+    ) {
+        /** True when the user may start [stage] right now — always, by construction. */
+        val isOpen: Boolean get() = !isMaintenance
+
+        /** True when this stage is the last of its phase and runs unaided. */
+        val isGate: Boolean get() = dials.isGate
+
+        /** The stage the user will start if they press «شروع» on this protocol. */
+        val entryStage: Int get() = if (isMaintenance) StageLadder.STAGE_COUNT else stage
+    }
+
+    fun observeLadderPosition(exerciseId: ExerciseId): Flow<LadderPosition?> =
+        database.catalogDao().observeExerciseById(exerciseId.id)
+            .map { definition -> definition?.toLadderPosition(exerciseId) }
+
+    suspend fun ladderPosition(exerciseId: ExerciseId): LadderPosition = withContext(Dispatchers.IO) {
+        database.catalogDao().getExerciseById(exerciseId.id)?.toLadderPosition(exerciseId)
+            ?: LadderPosition(
+                exerciseId = exerciseId,
+                clearedStages = 0,
+                stage = 1,
+                dials = StageLadder.dials(1),
+                isMaintenance = false
+            )
+    }
+
+    /**
+     * Records the outcome of one stage run and returns the position afterwards.
+     *
+     * Unlocking is strictly sequential: a clear of the open stage advances the frontier by
+     * exactly one stage; a clear of an older stage changes nothing; a miss changes nothing. The
+     * engine load written alongside is the load of the newly open stage, so the adaptive engine
+     * and the ladder can never disagree about how hard the next run is.
+     */
+    suspend fun recordStageOutcome(
+        exerciseId: ExerciseId,
+        stage: Int,
+        passed: Boolean
+    ): LadderPosition = withContext(Dispatchers.IO) {
+        val definition = database.catalogDao().getExerciseById(exerciseId.id)
+            ?: return@withContext LadderPosition(
+                exerciseId = exerciseId,
+                clearedStages = 0,
+                stage = 1,
+                dials = StageLadder.dials(1),
+                isMaintenance = false
+            )
+        val before = definition.toLadderPosition(exerciseId)
+        val cleared = StageLadder.clearedAfterSession(before.clearedStages, stage, passed)
+        val nextStage = StageLadder.frontier(cleared)
+        database.catalogDao().updateStageProgress(
+            exerciseId = exerciseId.id,
+            clearedStages = cleared,
+            currentStage = nextStage,
+            engineLoad = StageLadder.load(nextStage)
+        )
+        LadderPosition(
+            exerciseId = exerciseId,
+            clearedStages = cleared,
+            stage = nextStage,
+            dials = StageLadder.dials(nextStage),
+            isMaintenance = StageLadder.isMaintenance(cleared)
+        )
+    }
+
+    /**
+     * Lifts a row written before the ladder existed onto stage 1 … 36 without losing the user's
+     * place: a stored 1–10 rung keeps its relative position, and a stored 25-stage clear count is
+     * rescaled by `StageLadder.migrateFromLegacyStages`.
+     */
+    private fun ExerciseDefinition.toLadderPosition(exerciseId: ExerciseId): LadderPosition {
+        val cleared = StageLadder.clearedFromPersisted(
+            clearedStages = clearedStages,
+            currentStage = currentStage,
+            legacyDifficultyLevel = currentDifficultyLevel
+        )
+        val stage = StageLadder.frontier(cleared)
+        return LadderPosition(
+            exerciseId = exerciseId,
+            clearedStages = cleared,
+            stage = stage,
+            dials = StageLadder.dials(stage),
+            isMaintenance = StageLadder.isMaintenance(cleared)
+        )
     }
 
     suspend fun completeOnboarding(

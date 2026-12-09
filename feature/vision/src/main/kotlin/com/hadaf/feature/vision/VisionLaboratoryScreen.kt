@@ -61,6 +61,7 @@ import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
+import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
@@ -79,6 +80,7 @@ import com.hadaf.domain.psychometrics.generators.MotPhysicsEngine
 import com.hadaf.domain.psychometrics.generators.VisionTrialSpec
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.BilingualText
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.RawTrialObservation
@@ -96,6 +98,7 @@ import javax.inject.Inject
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 enum class VisionStageMode {
@@ -118,7 +121,19 @@ data class VisionLabUiState(
     val activeSeed: Long = 0L,
     val activeTrials: List<VisionTrialSpec> = emptyList(),
     val lastOutcome: CommittedSessionOutcome? = null,
-    val lastRawRtsMs: List<Double> = emptyList()
+    val lastRawRtsMs: List<Double> = emptyList(),
+    /** The stage of this protocol's 36-stage path that is open. */
+    val activeStage: Int = 1,
+    /** How many stages of this protocol are cleared — the only thing that unlocks the next one. */
+    val clearedStages: Int = 0,
+    /** `null` until the first run of this visit finishes; then whether the stage was cleared. */
+    val lastStagePassed: Boolean? = null,
+    val lastStageAccuracyPct: Int = 0,
+    val lastStageBarPct: Int = 70,
+    /** The stage that was actually run — kept apart from [activeStage], which may have moved on. */
+    val lastStagePlayed: Int = 0,
+    /** The stage that opened because of the last clear, if any. */
+    val lastAdvancedToStage: Int? = null
 )
 
 @HiltViewModel
@@ -146,31 +161,71 @@ class VisionLaboratoryViewModel @Inject constructor(
 
     fun selectExerciseForBriefing(exerciseId: ExerciseId) {
         viewModelScope.launch {
-            val lvl = repository.getExerciseDifficulty(exerciseId)
+            val position = repository.ladderPosition(exerciseId)
             internalState.update {
                 it.copy(
                     stage = VisionStageMode.BRIEFING,
                     selectedExercise = exerciseId,
-                    activeDifficulty = lvl
+                    activeStage = position.stage,
+                    clearedStages = position.clearedStages,
+                    activeDifficulty = position.dials.load,
+                    lastStagePassed = null,
+                    lastAdvancedToStage = null
                 )
             }
         }
     }
 
+    /**
+     * Kept for the practice run's own controls; it can no longer move the scored run off its
+     * stage, because the stage decides the engine load.
+     */
     fun setManualDifficulty(level: Int) {
         internalState.update { it.copy(activeDifficulty = level.coerceIn(1, 10)) }
     }
 
+    /**
+     * Opens the stage the user tapped on the path, if the path allows it.
+     *
+     * A locked stage is not an error worth a message: the rail already draws it as road that has
+     * not been reached, so a tap on it simply does nothing.
+     */
+    fun selectStage(stage: Int) {
+        val current = internalState.value
+        if (!StageLadder.isUnlocked(current.clearedStages, stage)) return
+        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
+        internalState.update {
+            it.copy(
+                activeStage = target,
+                activeDifficulty = StageLadder.load(target),
+                lastStagePassed = null,
+                lastAdvancedToStage = null
+            )
+        }
+    }
+
     fun quickStartExercise(exerciseId: ExerciseId) {
         viewModelScope.launch {
-            val lvl = repository.getExerciseDifficulty(exerciseId)
-            prepareTrialsAndCountdown(exerciseId, lvl, isPractice = false)
+            val position = repository.ladderPosition(exerciseId)
+            internalState.update {
+                it.copy(
+                    selectedExercise = exerciseId,
+                    activeStage = position.stage,
+                    clearedStages = position.clearedStages
+                )
+            }
+            prepareTrialsAndCountdown(exerciseId, position.dials.load, isPractice = false)
         }
     }
 
     fun startArena(isPractice: Boolean) {
         val current = internalState.value
-        prepareTrialsAndCountdown(current.selectedExercise, current.activeDifficulty, isPractice)
+        val load = if (isPractice) {
+            (StageLadder.load(current.activeStage) - 1).coerceIn(1, 10)
+        } else {
+            StageLadder.load(current.activeStage)
+        }
+        prepareTrialsAndCountdown(current.selectedExercise, load, isPractice)
     }
 
     private fun prepareTrialsAndCountdown(exerciseId: ExerciseId, difficulty: Int, isPractice: Boolean) {
@@ -213,15 +268,36 @@ class VisionLaboratoryViewModel @Inject constructor(
                 seedDomain = if (current.isPracticeMode) StimulusSeedDomain.PRACTICE else StimulusSeedDomain.ADAPTIVE_TRAINING,
                 deterministicSeed = current.activeSeed,
                 isPractice = current.isPracticeMode,
-                startedAtEpochMs = startedEpochMs,
+                startedAtEpochMs = startedAtEpochMs,
                 durationNanos = durationNanos,
                 rawObservations = observations
             )
+            // The ladder is judged on the measured accuracy of the run against the stage's own
+            // bar; practice runs are recorded but never unlock anything.
+            val barPct = StageLadder.passBar(current.activeStage)
+            val accuracyPct = (outcome.metric.accuracy * 100.0).roundToInt().coerceIn(0, 100)
+            val passed = !current.isPracticeMode && accuracyPct >= barPct
+            val position = if (current.isPracticeMode) {
+                null
+            } else {
+                repository.recordStageOutcome(
+                    exerciseId = current.selectedExercise,
+                    stage = current.activeStage,
+                    passed = passed
+                )
+            }
             internalState.update {
                 it.copy(
                     stage = VisionStageMode.POST_SESSION_TELEMETRY,
                     lastOutcome = outcome,
-                    lastRawRtsMs = observations.mapNotNull { o -> o.reactionTimeMs }
+                    lastRawRtsMs = observations.mapNotNull { o -> o.reactionTimeMs },
+                    lastStagePassed = if (current.isPracticeMode) null else passed,
+                    lastStageAccuracyPct = accuracyPct,
+                    lastStageBarPct = barPct,
+                    lastStagePlayed = current.activeStage,
+                    activeStage = position?.stage ?: it.activeStage,
+                    clearedStages = position?.clearedStages ?: it.clearedStages,
+                    lastAdvancedToStage = if (passed) position?.stage else null
                 )
             }
         }
@@ -311,6 +387,9 @@ fun VisionLaboratoryScreen(
         VisionStageMode.BRIEFING -> VisionBriefingContent(
             exerciseId = state.selectedExercise,
             difficulty = state.activeDifficulty,
+            stage = state.activeStage,
+            clearedStages = state.clearedStages,
+            onSelectStage = viewModel::selectStage,
             onDifficultyChange = viewModel::setManualDifficulty,
             onBack = viewModel::returnToOverview,
             onStartPractice = {
@@ -388,6 +467,9 @@ private fun VisionOverviewContent(
 private fun VisionBriefingContent(
     exerciseId: ExerciseId,
     difficulty: Int,
+    stage: Int,
+    clearedStages: Int,
+    onSelectStage: (Int) -> Unit,
     onDifficultyChange: (Int) -> Unit,
     onBack: () -> Unit,
     onStartPractice: () -> Unit,
@@ -396,6 +478,9 @@ private fun VisionBriefingContent(
     LaboratoryBriefingDeck(
         exerciseId = exerciseId,
         difficulty = difficulty,
+        ladderStage = stage,
+        ladderCleared = clearedStages,
+        onSelectStage = onSelectStage,
         quickRule = visionQuickRule(exerciseId),
         onDifficultyChange = onDifficultyChange,
         onBack = onBack,
@@ -1313,6 +1398,18 @@ private fun VisionTelemetryReport(
                         tint = colors.prestigeGold
                     )
                 }
+            }
+            if (state.lastStagePassed != null || state.lastStageAccuracyPct > 0) {
+                Spacer(modifier = Modifier.height(14.dp))
+                StageOutcomeCard(
+                    stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
+                    passed = state.lastStagePassed,
+                    accuracyPct = state.lastStageAccuracyPct,
+                    barPct = state.lastStageBarPct,
+                    advancedToStage = state.lastAdvancedToStage,
+                    clearedStages = state.clearedStages,
+                    accentColor = accent
+                )
             }
             if (state.lastRawRtsMs.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(14.dp))

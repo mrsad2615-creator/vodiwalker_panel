@@ -140,7 +140,19 @@ data class ExerciseDefinition(
     @ColumnInfo(name = "target_accuracy")
     val targetAccuracy: Double,
     @ColumnInfo(name = "current_difficulty_level")
-    val currentDifficultyLevel: Int
+    val currentDifficultyLevel: Int,
+    /**
+     * How many stages of this protocol's 36-stage ladder are cleared.
+     *
+     * The ladder itself lives in `StageLadder` (domain, pure); this column only records how far
+     * the user has walked it. [currentDifficultyLevel] is kept as the engine load of the stage
+     * that is open right now, so nothing downstream has to learn a new unit.
+     */
+    @ColumnInfo(name = "cleared_stages", defaultValue = "0")
+    val clearedStages: Int = 0,
+    /** The stage the user is standing on (1 … 36); always `clearedStages + 1`, capped at 36. */
+    @ColumnInfo(name = "current_stage", defaultValue = "1")
+    val currentStage: Int = 1
 )
 
 // 3. ExerciseVersion

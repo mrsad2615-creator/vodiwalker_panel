@@ -154,3 +154,9 @@ unlocks only when stage *n* is cleared, and the last stage of each protocol is t
 verification exam. State migrates v1→v2→v3 proportionally, so a user's phase is preserved.
 The bars are stated as design hypotheses with four explicit falsification conditions, not as
 psychometric norms.
+
+---
+
+## وضعیتِ پیاده‌سازی (به‌روزرسانی)
+
+این نردبان دیگر فقط طرحِ روی کاغذ یا نمونهٔ HTML نیست: در `domain/psychometrics/.../ladder/StageLadder.kt` پیاده شده، در Room با `SCHEMA_VERSION = 3` و `MIGRATION_2_3` ذخیره می‌شود، و رابطش (`StagePathRail` / `StagePlate` / `StageOutcomeCard`) در خانه، بینایی و مغز وصل است. جزئیات، قاعدهٔ قفل، مهاجرتِ داده و نتیجهٔ ۲۲ تست در `docs/LADDER_PORT_KOTLIN_FA.md` آمده است.

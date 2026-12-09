@@ -49,3 +49,4 @@ __pycache__/
 
 .local/
 .preview/
+.kotlin-check/

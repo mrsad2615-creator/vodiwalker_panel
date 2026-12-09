@@ -52,6 +52,7 @@ import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
+import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
@@ -70,6 +71,7 @@ import com.hadaf.domain.psychometrics.generators.BrainTrialSpec
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.BilingualText
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.RawTrialObservation
@@ -84,6 +86,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 enum class BrainStageMode {
     OVERVIEW,
@@ -105,7 +108,15 @@ data class BrainLabUiState(
     val activeSeed: Long = 0L,
     val trials: List<BrainTrialSpec> = emptyList(),
     val lastOutcome: CommittedSessionOutcome? = null,
-    val lastCleanRtsMs: List<Double> = emptyList()
+    val lastCleanRtsMs: List<Double> = emptyList(),
+    /** The stage of this protocol's 36-stage path that is open. */
+    val activeStage: Int = 1,
+    val clearedStages: Int = 0,
+    val lastStagePassed: Boolean? = null,
+    val lastStageAccuracyPct: Int = 0,
+    val lastStageBarPct: Int = 70,
+    val lastStagePlayed: Int = 0,
+    val lastAdvancedToStage: Int? = null
 )
 
 @HiltViewModel
@@ -133,31 +144,63 @@ class BrainLaboratoryViewModel @Inject constructor(
 
     fun selectExercise(exerciseId: ExerciseId) {
         viewModelScope.launch {
-            val lvl = repository.getExerciseDifficulty(exerciseId)
+            val position = repository.ladderPosition(exerciseId)
             internalState.update {
                 it.copy(
                     stage = BrainStageMode.BRIEFING,
                     selectedExercise = exerciseId,
-                    activeDifficulty = lvl
+                    activeStage = position.stage,
+                    clearedStages = position.clearedStages,
+                    activeDifficulty = position.dials.load,
+                    lastStagePassed = null,
+                    lastAdvancedToStage = null
                 )
             }
         }
     }
 
+    /** Practice-only nudge; the scored run takes its load from the open stage. */
     fun setManualDifficulty(level: Int) {
         internalState.update { it.copy(activeDifficulty = level.coerceIn(1, 10)) }
     }
 
+    /** Opens a stage the path already allows; a locked stage is simply road not yet reached. */
+    fun selectStage(stage: Int) {
+        val current = internalState.value
+        if (!StageLadder.isUnlocked(current.clearedStages, stage)) return
+        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
+        internalState.update {
+            it.copy(
+                activeStage = target,
+                activeDifficulty = StageLadder.load(target),
+                lastStagePassed = null,
+                lastAdvancedToStage = null
+            )
+        }
+    }
+
     fun quickStartExercise(exerciseId: ExerciseId) {
         viewModelScope.launch {
-            val lvl = repository.getExerciseDifficulty(exerciseId)
-            prepareAndCountdown(exerciseId, lvl, isPractice = false)
+            val position = repository.ladderPosition(exerciseId)
+            internalState.update {
+                it.copy(
+                    selectedExercise = exerciseId,
+                    activeStage = position.stage,
+                    clearedStages = position.clearedStages
+                )
+            }
+            prepareAndCountdown(exerciseId, position.dials.load, isPractice = false)
         }
     }
 
     fun startArena(isPractice: Boolean) {
         val current = internalState.value
-        prepareAndCountdown(current.selectedExercise, current.activeDifficulty, isPractice)
+        val load = if (isPractice) {
+            (StageLadder.load(current.activeStage) - 1).coerceIn(1, 10)
+        } else {
+            StageLadder.load(current.activeStage)
+        }
+        prepareAndCountdown(current.selectedExercise, load, isPractice)
     }
 
     private fun prepareAndCountdown(exerciseId: ExerciseId, difficulty: Int, isPractice: Boolean) {
@@ -206,11 +249,30 @@ class BrainLaboratoryViewModel @Inject constructor(
                 rawObservations = observations
             )
             val rts = observations.filter { it.isCorrect }.mapNotNull { it.reactionTimeMs }
+            val barPct = StageLadder.passBar(current.activeStage)
+            val accuracyPct = (outcome.metric.accuracy * 100.0).roundToInt().coerceIn(0, 100)
+            val passed = !current.isPracticeMode && accuracyPct >= barPct
+            val position = if (current.isPracticeMode) {
+                null
+            } else {
+                repository.recordStageOutcome(
+                    exerciseId = current.selectedExercise,
+                    stage = current.activeStage,
+                    passed = passed
+                )
+            }
             internalState.update {
                 it.copy(
                     stage = BrainStageMode.POST_SESSION_TELEMETRY,
                     lastOutcome = outcome,
-                    lastCleanRtsMs = rts
+                    lastCleanRtsMs = rts,
+                    lastStagePassed = if (current.isPracticeMode) null else passed,
+                    lastStageAccuracyPct = accuracyPct,
+                    lastStageBarPct = barPct,
+                    lastStagePlayed = current.activeStage,
+                    activeStage = position?.stage ?: it.activeStage,
+                    clearedStages = position?.clearedStages ?: it.clearedStages,
+                    lastAdvancedToStage = if (passed) position?.stage else null
                 )
             }
         }
@@ -304,6 +366,9 @@ fun BrainLaboratoryScreen(
         BrainStageMode.BRIEFING -> BrainBriefingContent(
             exerciseId = state.selectedExercise,
             difficulty = state.activeDifficulty,
+            stage = state.activeStage,
+            clearedStages = state.clearedStages,
+            onSelectStage = viewModel::selectStage,
             onDifficultyChange = viewModel::setManualDifficulty,
             onBack = viewModel::returnToOverview,
             onStartPractice = { viewModel.startArena(isPractice = true) },
@@ -375,6 +440,9 @@ private fun BrainOverviewContent(
 private fun BrainBriefingContent(
     exerciseId: ExerciseId,
     difficulty: Int,
+    stage: Int,
+    clearedStages: Int,
+    onSelectStage: (Int) -> Unit,
     onDifficultyChange: (Int) -> Unit,
     onBack: () -> Unit,
     onStartPractice: () -> Unit,
@@ -383,6 +451,9 @@ private fun BrainBriefingContent(
     LaboratoryBriefingDeck(
         exerciseId = exerciseId,
         difficulty = difficulty,
+        ladderStage = stage,
+        ladderCleared = clearedStages,
+        onSelectStage = onSelectStage,
         quickRule = brainQuickRule(exerciseId),
         onDifficultyChange = onDifficultyChange,
         onBack = onBack,
@@ -1290,6 +1361,18 @@ private fun BrainTelemetryReport(
                         tint = colors.prestigeGold
                     )
                 }
+            }
+            if (state.lastStagePassed != null || state.lastStageAccuracyPct > 0) {
+                Spacer(modifier = Modifier.height(14.dp))
+                StageOutcomeCard(
+                    stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
+                    passed = state.lastStagePassed,
+                    accuracyPct = state.lastStageAccuracyPct,
+                    barPct = state.lastStageBarPct,
+                    advancedToStage = state.lastAdvancedToStage,
+                    clearedStages = state.clearedStages,
+                    accentColor = accent
+                )
             }
             if (state.lastCleanRtsMs.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(14.dp))

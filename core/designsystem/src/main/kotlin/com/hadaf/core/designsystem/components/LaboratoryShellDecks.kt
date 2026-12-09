@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
@@ -293,7 +294,18 @@ fun LaboratoryBriefingDeck(
     onBack: () -> Unit,
     onStartPractice: () -> Unit,
     onStartFullSession: () -> Unit,
-    extraConfigurationContent: (@Composable ColumnScope.() -> Unit)? = null
+    extraConfigurationContent: (@Composable ColumnScope.() -> Unit)? = null,
+    /**
+     * The stage of this protocol's 36-stage path that is open right now.
+     *
+     * `0` means the caller has not adopted the ladder yet and the deck keeps its legacy
+     * free-sliding difficulty calibration. Any value in `1 … 36` switches the deck to the path:
+     * the stage plate becomes the briefing and the free slider disappears, because a stage is
+     * earned, not dialled.
+     */
+    ladderStage: Int = 0,
+    ladderCleared: Int = 0,
+    onSelectStage: (Int) -> Unit = {}
 ) {
     val spec = HadafScientificCatalog.protocolFor(exerciseId)
     val colors = NexusTheme.colors
@@ -317,7 +329,11 @@ fun LaboratoryBriefingDeck(
                 "Protocol Briefing & QUEST+ Difficulty Calibration"
             ).resolve(lang),
             accentColor = accent,
-            protocolSummaryBadge = NexusFormat.levelBadge(difficulty, lang),
+            protocolSummaryBadge = if (ladderStage > 0) {
+                StageLadder.stageFraction(ladderStage, lang)
+            } else {
+                NexusFormat.levelBadge(difficulty, lang)
+            },
             onBack = onBack
         )
 
@@ -335,22 +351,72 @@ fun LaboratoryBriefingDeck(
             )
         }
 
-        SpatialPanel(elevated = false) {
-            CustomSlider(
-                label = BilingualText("سطح دشواری آغازین", "Target Difficulty Level").resolve(lang),
-                value = difficulty.toFloat(),
-                valueRange = 1f..10f,
-                steps = 8,
-                formattedValue = NexusFormat.levelBadge(difficulty, lang),
+        if (ladderStage > 0) {
+            // The stage the user has earned is the briefing. There is nothing to dial.
+            StagePlate(
+                stage = ladderStage,
+                clearedStages = ladderCleared,
                 accentColor = accent,
-                onValueChange = { onDifficultyChange(it.roundToInt().coerceIn(1, 10)) }
+                exerciseTitle = spec.name.resolve(lang),
+                onStart = onStartFullSession
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            QuickDifficultySelector(
-                level = difficulty,
-                accentColor = accent,
-                onLevelChange = onDifficultyChange
-            )
+            SpatialPanel(elevated = false) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = BilingualText(
+                                "مسیر ۳۶ مرحله‌ای پروتکل",
+                                "The Protocol's 36-Stage Path"
+                            ).resolve(lang),
+                            style = NexusTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
+                        Text(
+                            text = BilingualText(
+                                "مرحله‌ها یکی‌یکی باز می‌شوند؛ دروازه در پایان هر فاز.",
+                                "Stages open one at a time; a gate seals each phase."
+                            ).resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.inkMuted
+                        )
+                    }
+                    Text(
+                        text = StageLadder.stageFraction(ladderStage, lang),
+                        style = NexusTheme.typography.metricTabularSmall,
+                        color = accent
+                    )
+                }
+                StagePathRail(
+                    clearedStages = ladderCleared,
+                    accentColor = accent,
+                    language = lang,
+                    onStageSelected = onSelectStage,
+                    modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 16.dp)
+                )
+            }
+        } else {
+            SpatialPanel(elevated = false) {
+                CustomSlider(
+                    label = BilingualText("سطح دشواری آغازین", "Target Difficulty Level").resolve(lang),
+                    value = difficulty.toFloat(),
+                    valueRange = 1f..10f,
+                    steps = 8,
+                    formattedValue = NexusFormat.levelBadge(difficulty, lang),
+                    accentColor = accent,
+                    onValueChange = { onDifficultyChange(it.roundToInt().coerceIn(1, 10)) }
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                QuickDifficultySelector(
+                    level = difficulty,
+                    accentColor = accent,
+                    onLevelChange = onDifficultyChange
+                )
+            }
         }
 
         if (extraConfigurationContent != null) {
@@ -423,13 +489,15 @@ fun LaboratoryBriefingDeck(
                 modifier = Modifier.weight(1f),
                 onClick = onStartPractice
             )
-            PrecisionButton(
-                text = BilingualText("شروع جلسه کالیبره", "Start Calibrated Run").resolve(lang),
-                leadingGlyph = NexusGlyph.PLAY,
-                accentColor = accent,
-                modifier = Modifier.weight(1.35f),
-                onClick = onStartFullSession
-            )
+            if (ladderStage <= 0) {
+                PrecisionButton(
+                    text = BilingualText("شروع جلسه کالیبره", "Start Calibrated Run").resolve(lang),
+                    leadingGlyph = NexusGlyph.PLAY,
+                    accentColor = accent,
+                    modifier = Modifier.weight(1.35f),
+                    onClick = onStartFullSession
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(28.dp))

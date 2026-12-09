@@ -51,9 +51,11 @@ import com.hadaf.core.designsystem.components.NexusVectorIcon
 import com.hadaf.core.designsystem.components.PrecisionButton
 import com.hadaf.core.designsystem.components.ScientificMetricDisplay
 import com.hadaf.core.designsystem.components.SpatialPanel
+import com.hadaf.core.designsystem.components.StageInlinePath
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.ExerciseId
@@ -71,7 +73,12 @@ data class DailyProtocolSlotUi(
     val itemId: String,
     val exerciseId: ExerciseId,
     val targetMinutes: Int,
-    val completed: Boolean
+    val completed: Boolean,
+    /** How far this protocol's 36-stage path is cleared — the home card never guesses it. */
+    val clearedStages: Int = 0,
+    /** The stage that is open now, already named for both languages. */
+    val stageTitleFa: String = "",
+    val stageTitleEn: String = ""
 )
 
 @Immutable
@@ -115,8 +122,9 @@ class HomeNexusViewModel @Inject constructor(
         repository.observePrimaryProfile(),
         repository.observeAllCompletedSessions(),
         repository.observeActiveTrainingPlan(),
-        repository.observeAchievements()
-    ) { profile, sessions, planRelation, milestones ->
+        repository.observeAchievements(),
+        repository.observeAllExercises()
+    ) { profile, sessions, planRelation, milestones, exerciseRows ->
         val dayBuckets = sessions
             .map { it.session.completedAtEpochMs / 86_400_000L }
             .distinct()
@@ -136,13 +144,19 @@ class HomeNexusViewModel @Inject constructor(
         val measuredLabs = labMeans.values.filter { it > 0.0 }
         val overallScore = if (measuredLabs.isEmpty()) 0.0 else measuredLabs.average()
 
+        val clearedByExercise = exerciseRows.associate { it.exerciseId to it.clearedStages }
         val slots = planRelation?.items.orEmpty().take(4).mapNotNull { item ->
             val ex = ExerciseId.fromId(item.exerciseId) ?: return@mapNotNull null
+            val cleared = (clearedByExercise[item.exerciseId] ?: 0).coerceIn(0, StageLadder.STAGE_COUNT)
+            val openStage = StageLadder.frontier(cleared)
             DailyProtocolSlotUi(
                 itemId = item.itemId,
                 exerciseId = ex,
                 targetMinutes = item.targetMinutes,
-                completed = item.completedThisCycle
+                completed = item.completedThisCycle,
+                clearedStages = cleared,
+                stageTitleFa = StageLadder.stageName(openStage, AppLanguage.FA, cleared),
+                stageTitleEn = StageLadder.stageName(openStage, AppLanguage.EN, cleared)
             )
         }
 
@@ -728,6 +742,12 @@ fun HomeNexusHubScreen(
                                             BilingualText("${NexusFormat.int(slot.targetMinutes, lang)} دقیقه", "${slot.targetMinutes} min").resolve(lang),
                                         style = NexusTheme.typography.captionLabel,
                                         color = colors.inkSecondary
+                                    )
+                                    StageInlinePath(
+                                        clearedStages = slot.clearedStages,
+                                        stageTitle = if (lang == AppLanguage.FA) slot.stageTitleFa else slot.stageTitleEn,
+                                        accentColor = slotAccent,
+                                        modifier = Modifier.padding(top = 8.dp, end = 8.dp)
                                     )
                                 }
                                 PrecisionButton(

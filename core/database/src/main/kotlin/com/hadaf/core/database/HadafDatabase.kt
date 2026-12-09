@@ -73,7 +73,7 @@ abstract class HadafDatabase : RoomDatabase() {
     abstract fun assessmentAndPlannerDao(): AssessmentAndPlannerDao
 
     companion object {
-        const val SCHEMA_VERSION = 2
+        const val SCHEMA_VERSION = 3
         const val DATABASE_NAME = "hadaf_nexus_vault.db"
         const val DEFAULT_PROFILE_ID = "profile_local_primary"
         const val DEFAULT_PREF_ID = "pref_local_primary"
@@ -124,6 +124,28 @@ object HadafMigrations {
             HadafDatabase.installAppendOnlyLedgerTriggers(db)
         }
     }
+
+    /**
+     * v2 → v3: every protocol gains its place on the 36-stage ladder.
+     *
+     * Both columns are additive with defaults, so an existing install keeps its sessions and its
+     * level; `cleared_stages` starts at 0 and the first open stage is 1. Progress that was
+     * recorded on the retired 25-stage scale is lifted by `StageLadder.migrateFromLegacyStages`
+     * when the repository first reads the row, never here — SQL stays declarative.
+     */
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                "ALTER TABLE `exercise_definitions` ADD COLUMN `cleared_stages` INTEGER NOT NULL DEFAULT 0"
+            )
+            db.execSQL(
+                "ALTER TABLE `exercise_definitions` ADD COLUMN `current_stage` INTEGER NOT NULL DEFAULT 1"
+            )
+        }
+    }
+
+    /** Every migration the database knows, in order. */
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3)
 }
 
 /**

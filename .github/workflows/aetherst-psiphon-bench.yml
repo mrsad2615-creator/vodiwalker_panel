@@ -69,7 +69,11 @@ jobs:
       - name: "Run the benchmark (root: network namespace, netem, NAT)"
         run: |
           set -o pipefail
+          echo "::notice title=Psiphon bench request::profile=${BENCH_PROFILE:-unset} variants=${VARIANTS:-unset} (event inputs: ${{ github.event.inputs.profile || 'none' }} / ${{ github.event.inputs.variants || 'none' }})"
+          # The job's environment is passed on the command line as well as with sudo -E: the bench must run with
+          # the requested profile, not silently with its defaults.
           sudo -E env PATH="$PATH" PSIPHON_BIN="$RUNNER_TEMP/psiphon" BENCH_TRACE_FILE="$PWD/psiphon-bench-trace.log" \
+            BENCH_PROFILE="$BENCH_PROFILE" VARIANTS="$VARIANTS" \
             bash bench/psiphon/run_psiphon_bench.sh 2>&1 | tee -a psiphon-bench-transcript.log
           # The benchmark runs as root: hand its files back to the runner user for the artifact upload.
           sudo chown -R "$(id -u):$(id -g)" bench/results "$PWD/psiphon-bench-trace.log" "$PWD/psiphon-bench-transcript.log" || true

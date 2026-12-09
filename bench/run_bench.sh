@@ -346,6 +346,35 @@ if [ "$DELAY_MS" -gt 0 ] && [ "$NETEM_OK" = 1 ]; then
   adb pull "$DEV_DIR/core.log" "$OUT/core-healthcheck.log" >/dev/null 2>&1 || true
   stop_core
 fi
+
+# ---- Experiment H: DPI-style interference. A middlebox that recognises the WireGuard handshake does not have to
+# block the port — dropping every other datagram to it is enough to slow a flow down. Half of the UDP datagrams to
+# the edge's port are dropped here (on top of the profile's loss) and the question is how long the core still needs
+# to bring the tunnel up. Nothing here inspects packet contents: a real DPI reads the handshake, this only imitates
+# its effect on the wire.
+if [ "$DELAY_MS" -gt 0 ] && [ "$NETEM_OK" = 1 ]; then
+  PORT_H="${BEST##*:}"
+  RULE="-p udp --dport $PORT_H -m statistic --mode random --probability 0.5 -j DROP"
+  if adb shell "iptables -I OUTPUT $RULE" >/dev/null 2>&1 && adb shell "iptables -C OUTPUT $RULE" >/dev/null 2>&1; then
+    log "H: 50% of the UDP datagrams to port $PORT_H dropped (DPI-style) on $BEST"
+    start_core "$BEST"
+    READY0="$(wait_ready 90 || true)"
+    if [ -n "$READY0" ]; then
+      RTT_H="$(rtt_median 5)"
+      DOWN_H="$(download 5000000 60)"
+      emit "{\"exp\":\"dpi_drop50\",\"edge\":\"$BEST\",\"profile\":\"$PROFILE\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT,\"rate_mbps\":$RATE_MBPS},\"ready_ms\":$READY0,\"rtt_ms\":${RTT_H:-null},\"single_bps\":$(echo "$DOWN_H" | awk '{printf "%.0f", $1}')}"
+      notice "H DPI-style drop (50% of UDP to port $PORT_H) on $BEST: ready ${READY0} ms, HTTPS RTT ${RTT_H:-?} ms, single flow $(echo "$DOWN_H" | awk '{printf "%.1f Mbit/s", $1*8/1e6}')"
+    else
+      emit "{\"exp\":\"dpi_drop50\",\"edge\":\"$BEST\",\"profile\":\"$PROFILE\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT,\"rate_mbps\":$RATE_MBPS},\"ready_ms\":null}"
+      notice "H DPI-style drop on $BEST: the core never became ready in 90 s"
+    fi
+    adb pull "$DEV_DIR/core.log" "$OUT/core-dpi.log" >/dev/null 2>&1 || true
+    adb shell "iptables -D OUTPUT $RULE" >/dev/null 2>&1 || true
+    stop_core
+  else
+    notice "H DPI-style drop: iptables/statistic is not available on this emulator -> skipped (no figure)"
+  fi
+fi
 clear_netem
 
 # ---- Summary.

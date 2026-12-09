@@ -103,7 +103,10 @@ set_netem() { # delay jitter loss [rate_mbit] — a rate of 0 means no cap
 clear_netem() { local i; for i in $IFACES; do adb shell "tc qdisc del dev $i root 2>/dev/null" >/dev/null 2>&1; done; }
 # Control measurement: the device's own ping to 1.1.1.1 must show the delay, or the shaping is not on the path.
 control_ping() { # prints the average rtt in ms of four pings from the device to 1.1.1.1
-  adb shell "ping -c 4 -W 3 1.1.1.1 2>&1" | tr -d '\r' | awk -F'/' '/min\/avg\/max/ { print $2 }' | tail -1
+  local out
+  out="$(adb shell "ping -c 4 -W 3 1.1.1.1 2>&1" | tr -d '\r')"
+  echo "control ping, raw: $(echo "$out" | tail -3 | tr '\n' ' ' | cut -c1-220)"
+  echo "$out" | awk -F'/' '/min\/avg\/max/ { print $2 }' | tail -1
 }
 
 adb shell "cd $DEV_DIR && ./aether --help" > "$OUT/help.txt" 2>&1 || true
@@ -155,7 +158,7 @@ rtt_median() { # n field
   for _ in $(seq 1 "$n"); do
     v="$(curl -s -m 20 --socks5-hostname "$SOCKS" -o /dev/null -w "%{$field}" "$TRACE" 2>/dev/null)"
     # curl reports seconds (0.712345); the median is taken in whole milliseconds.
-    [ -n "$v" ] && vals="$vals $(echo "$v" | awk '{printf "%.0f", $1 * 1000}')"
+    [ -n "$v" ] && [ "$(echo "$v" | awk '{printf "%d", $1 * 1000}')" -gt 0 ] && vals="$vals $(echo "$v" | awk '{printf "%.0f", $1 * 1000}')"
   done
   echo "$vals" | tr ' ' '\n' | sed '/^$/d' | sort -n | awk '{a[NR]=$1} END {if (NR==0) print ""; else print a[int((NR+1)/2)]}'
 }
@@ -290,7 +293,7 @@ if [ -n "$READY" ]; then
   DOWNE="$(download 10000000 45)"
   SIZE_E="$(echo "$DOWNE" | awk '{print $3}')"
   emit "{\"exp\":\"mtu1410\",\"edge\":\"$BEST\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT},\"ready_ms\":$READY,\"rtt_ms\":${RTT:-null},\"bytes_of_10M\":${SIZE_E:-0},\"single_bps\":$(echo "$DOWNE" | awk '{printf "%.0f", $1}')}"
-  notice "E path MTU 1410 on $BEST: HTTPS RTT ${RTT} ms, 10 MB download delivered $((${SIZE_E:-0} / 1000000)) MB in 45 s ($(echo "$DOWNE" | awk '{printf "%.1f Mbit/s", $1*8/1e6}'))"
+  notice "E path MTU 1410 on $BEST: HTTPS RTT ${RTT} ms, delivered $((${SIZE_E:-0} / 1000000)) of 10 MB in $(echo "$DOWNE" | awk '{printf "%.1f", $2}') s ($(echo "$DOWNE" | awk '{printf "%.1f Mbit/s", $1*8/1e6}'))"
 else
   notice "E path MTU 1410 on $BEST: never became ready"
 fi

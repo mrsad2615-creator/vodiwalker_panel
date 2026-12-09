@@ -156,8 +156,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val DATA_PLANE_TRIES = 3
         /** How many other measured links a connect may try after the chosen one goes silent. */
         const val MAX_LINK_SWITCHES = 3
-        /** Turbo connect skipped the pre-connect search: the first background re-search comes this soon after the connect. */
-        const val TURBO_FIRST_RECHECK_MS: Long = 90_000L
         /** Wall-clock bound of a direct bring-up that has the Psiphon last resort behind it (see startAetherBounded). */
         const val CORE_BRING_UP_BOUND_MS: Long = 75_000L
         /** Smart chain egress: the chain is released when it is at least this many times slower than the direct link … */
@@ -1209,26 +1207,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     if (startLastResort(config, attemptId, bindHost, corePort)) return
                     throw IllegalStateException("Core failed direct")
                 }
-                if (ok && activeAttemptId.get() == attemptId && (effectiveConfig.dualLayer || config.bestConnectionEnabled)) {
+                // After the connect the session is left alone (1.18.6, the user's rule: the whole link budget goes to the
+                // connection; the only activity is when the link goes silent, plus the scheduled re-search the user turns
+                // on with the 30 min / 1 h option). The 1.18.5 device log, on a link the operator throttles after its
+                // first megabytes: a speed download through the core on every connect, a re-search 90 s after a turbo
+                // connect, and a minute and a half of downloads on both roads once the chain came up.
+                val maintain = ok && config.bestConnectionEnabled && activeAttemptId.get() == attemptId
+                if (maintain) {
                     measureFastest(attemptId, activeCorePort, "edge", search?.winner?.latencyMs, search?.winner?.kbps)
                 }
-                if (ok && turboMode && useScout && activeAttemptId.get() == attemptId) {
-                    // The pre-connect search was skipped: the first background re-search comes sooner (never a
-                    // disconnect), then the normal interval.
-                    val scoutRef = scout
-                    scope.launch {
-                        delay(TURBO_FIRST_RECHECK_MS)
-                        if (activeAttemptId.get() == attemptId && _status.value == ConnectionStatus.RUNNING && scoutRef === scout) {
-                            LogRepository.i("[Turbo] first background re-search ${TURBO_FIRST_RECHECK_MS / 1000}s after the connect (the pre-connect search was skipped)")
-                            scoutRef?.requestRecheck()
-                        }
-                    }
+                if (ok && !config.bestConnectionEnabled && activeAttemptId.get() == attemptId) {
+                    LogRepository.i("[Controller] connected: no search and no measurement until the link goes silent (best-connection re-check is off)")
                 }
                 if (useScout) {
+                    val winner = search?.winner
+                    if (winner != null) ConnectionScout.rememberBest(appContext, winner)
                     val liveScout = scout
-                    if (liveScout != null) {
-                        val winner = search?.winner
-                        if (winner != null) ConnectionScout.rememberBest(appContext, winner)
+                    if (maintain && liveScout != null) {
                         LogRepository.i("[Scout] best-connection mode: watching the link (re-check every ${config.bestConnectionIntervalMin} min)")
                         liveScout.startWatching(config, search ?: ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
                     }
@@ -1463,6 +1458,31 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return c
     }
 
+    /**
+     * The exit-geography part of [evaluateChainEgress] without a measurement: the chain's exit country is looked up
+     * (no download), and when the direct exit geolocates to Iran while the chain leaves elsewhere, the chain takes
+     * the foreign destinations — Iranian destinations stay on the core. Used when nothing else may run after the
+     * connect (1.18.6).
+     */
+    private fun applyChainExitGeoRule(attemptId: Long, port: Int) {
+        val cfg = scoutSessionConfig ?: liveConfig()
+        if (!cfg.smartChainEgress || !cfg.psiphonEnabled || cfg.psiphonOnly) return
+        if (!chainViaMux() || mux?.isChainPrimary() == true) return
+        scope.launch {
+            val exit = IpInfoRepository.fetchExitCountry("127.0.0.1", port, useProxy = true)
+            if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
+            val chainCountry = exit?.countryCode?.uppercase() ?: ""
+            LogRepository.i("[ChainEgress] the chain leaves through ${exit?.ip ?: "?"} $chainCountry (speed not measured: the scheduled re-search is off)")
+            if (chainCountry.isBlank() || chainCountry == "IR") return@launch
+            if (mux?.isChainPrimary() == true) return@launch
+            if (coreExitCountry() != "IR") return@launch
+            if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || mux?.isChainPrimary() == true) return@launch
+            Bridge.dualLayerActive.value = true
+            mux?.setChainPrimary(true)
+            LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
+        }
+    }
+
     private fun evaluateChainEgress(attemptId: Long, r: FastestResult) {
         // The session's configuration (the psiphon-first chain never sets scoutSessionConfig: the live config then).
         val cfg = scoutSessionConfig ?: liveConfig()
@@ -1635,7 +1655,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         startTimer()
         LogRepository.i("[Controller] Plain Psiphon active and validated on port $onlyPort")
         psiphonChaining = false
-        measureFastest(attemptId, onlyPort, "psiphon", null, null)
+        if (config.bestConnectionEnabled) measureFastest(attemptId, onlyPort, "psiphon", null, null)
     }
 
     private suspend fun abortPsiphonOnly(reason: String): Nothing {
@@ -2816,10 +2836,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // Nothing is measured while Psiphon's handshake is on the radio: the first deciding measurement comes after
         // the settle time, the second CHAIN_EGRESS_RECHECK_MS later (see evaluateChainEgress).
         chainEgressCheckJob?.cancel()
-        chainEgressCheckJob = scope.launch {
-            delay(CHAIN_EGRESS_SETTLE_MS)
-            if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) return@launch
-            measureFastest(attemptId, port, "psiphon", null, null)
+        if (cfg.bestConnectionEnabled) {
+            chainEgressCheckJob = scope.launch {
+                delay(CHAIN_EGRESS_SETTLE_MS)
+                if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) return@launch
+                measureFastest(attemptId, port, "psiphon", null, null)
+            }
+        } else {
+            // 1.18.6: with the scheduled re-search off, nothing is downloaded after the connect. The chain's speed is
+            // not asked (it stays the side road unless the exit-geography rule below says otherwise); only where it
+            // leaves is looked up — one small request, no stream.
+            applyChainExitGeoRule(attemptId, port)
         }
         // The chain rides on the user's own protocol, so its edge is searched again like any other session's:
         // every few minutes the strongest edge is re-measured against new ones and the muxes are flipped onto

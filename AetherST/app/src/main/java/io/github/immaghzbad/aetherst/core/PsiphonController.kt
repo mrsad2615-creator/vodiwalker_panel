@@ -21,9 +21,6 @@ object PsiphonController {
     /** How long a passed SOCKS probe counts as "tunnel up" when Psiphon's own connect notice has not arrived. */
     private const val PROBE_TTL_MS = 6_000L
 
-    /** Tunnels Psiphon keeps up at once (tunnel-core default 1, maximum 32). See buildPsiphonConfig. */
-    private const val TUNNEL_POOL_SIZE = 3
-
     /**
      * Where Psiphon's own clients fetch the current server list (signed; [REMOTE_SERVER_LIST_SIGNATURE_PUBLIC_KEY]
      * verifies it). tunnel-core (common/parameters/transferURLs.go, DecodeAndValidate) expects the URL
@@ -209,14 +206,12 @@ object PsiphonController {
             json.put("EmitBytesTransferred", true)
             json.put("DeviceRegion", "IR")
             json.put("ConnectionWorkerPoolSize", 12)
-            // Three tunnels instead of the core's default one. Every app connection takes the next tunnel
-            // (tunnel-core: round-robin, no affinity), so a page's connections do not queue behind a single
-            // TCP flow that packet loss keeps slow. Measured with the app's own core on the shaped-link bench
-            // (bench/psiphon: 90 ms ± 40 ms, 3 % loss, 20 Mbit/s, runs 48325767643, 48329955086, 48330008296):
-            // four parallel downloads 1.19–1.76 Mbit/s with three tunnels, against 0.77–0.92 Mbit/s with one or
-            // still unfinished after 120 s; a working tunnel in 3.0–3.8 s against 3.5–7.9 s. Cost: connections
-            // leave from up to three exit IPs (three countries in one run).
-            json.put("TunnelPoolSize", TUNNEL_POOL_SIZE)
+            // One tunnel (the core's default). 1.18.5 tried three (TunnelPoolSize 3): on the shaped-link bench that
+            // multiplied four parallel downloads under 3 % loss, but a device session on a throttled link showed
+            // what it costs — tunnel-core hands every new connection to the next tunnel (round-robin), so one
+            // browsing session left through four exit IPs in three countries in five minutes, which is exactly what
+            // sites read as a bot, while the chain measured 0.1-0.5 Mbit/s either way (the operator's throttle, not
+            // loss, sets the speed there). One tunnel: one exit for the whole session.
             json.toString()
         } catch (_: Exception) {
             val safeDir = dir.absolutePath.replace("\\", "\\\\")
@@ -227,7 +222,7 @@ object PsiphonController {
     /** The knobs of a built config for the log, without the keys. */
     private fun describePsiphonConfig(cfg: String): String = try {
         val j = org.json.JSONObject(cfg)
-        "egress=${j.optString("EgressRegion").ifEmpty { "\"" }} region=${j.optString("DeviceRegion")} workers=${j.optInt("ConnectionWorkerPoolSize")} " +
+        "egress=${j.optString("EgressRegion").ifEmpty { "auto" }} region=${j.optString("DeviceRegion")} workers=${j.optInt("ConnectionWorkerPoolSize")} " +
             "pool=${j.optInt("TunnelPoolSize", 1)} remote-list=${if (j.has("RemoteServerListURLs")) "on" else "off"} " +
             "upstream=${j.optString("UpstreamProxyURL").ifEmpty { "none" }}"
     } catch (_: Exception) { "unparsed" }

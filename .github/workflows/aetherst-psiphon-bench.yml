@@ -31,9 +31,9 @@ on:
         options: ["iran_mobile", "iran_fixed", "clean", "lab"]
         default: "iran_mobile"
       variants:
-        description: "Variants to run, space separated (app app_pool1 app_empty app_pool1_empty app_no_list_empty)"
+        description: "Variants to run, space separated (app app_pool3 app_empty app_no_list_empty)"
         type: string
-        default: "app app_pool1 app_empty app_pool1_empty app_no_list_empty"
+        default: "app app_pool3 app_empty app_no_list_empty"
 
 permissions:
   contents: read
@@ -45,7 +45,7 @@ jobs:
     timeout-minutes: 75
     env:
       BENCH_PROFILE: ${{ github.event.inputs.profile || 'iran_mobile' }}
-      VARIANTS: ${{ github.event.inputs.variants || 'app app_pool1 app_empty app_pool1_empty app_no_list_empty' }}
+      VARIANTS: ${{ github.event.inputs.variants || 'app app_pool3 app_empty app_no_list_empty' }}
       PTC_TAG: v2.0.41
     steps:
       - uses: actions/checkout@v4

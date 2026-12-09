@@ -58,7 +58,7 @@ JITTER_MS="${JITTER_MS:-$DEF_JITTER}"
 LOSS_PCT="${LOSS_PCT:-$DEF_LOSS}"
 RATE_MBPS="${RATE_MBPS:-$DEF_RATE}"
 CONNECT_BUDGET="${CONNECT_BUDGET:-150}"
-VARIANTS="${VARIANTS:-app app_pool1 app_empty app_pool1_empty app_no_list_empty}"
+VARIANTS="${VARIANTS:-app app_pool3 app_empty app_no_list_empty}"
 NETNS="${NETNS:-1}"
 SOCKS_PORT=1080
 PROXY_PORT=3128
@@ -277,27 +277,28 @@ notice "profile $BENCH_PROFILE: netem rtt ${RTT_MS}ms ± ${JITTER_MS}ms, ${LOSS_
 log "control ping: ${CTRL_RTT:-?} ms"
 for v in $VARIANTS; do
   case "$v" in
-    # The 1.18.5 config as the app builds it (bench/psiphon/make_config.py mirrors buildPsiphonConfig).
+    # The 1.18.6 config as the app builds it (bench/psiphon/make_config.py mirrors buildPsiphonConfig): the
+    # remote server list, one tunnel.
     app)             run_variant app ;;
-    # One tunnel: what every version until 1.18.4 ran (plus the list, to isolate the pool).
-    app_pool1)       run_variant app_pool1 --set TunnelPoolSize=null ;;
+    # Three tunnels: what 1.18.5 shipped; faster on four parallel downloads under loss on this bench, but it
+    # rotates the exit IP over a session (a 1.18.5 device session left through four IPs in three countries).
+    app_pool3)       run_variant app_pool3 --set TunnelPoolSize=3 ;;
     # Proof of the remote server list. With NO embedded server entries (an APK whose servers are all dead or
-    # blocked), the 1.18.5 config fetches the list and connects; the 1.18.4 config (no list) never can.
+    # blocked), the 1.18.6 config fetches the list and connects; the 1.18.4 config (no list) never can.
     # tunnel-core starts its list fetcher only when the config names the list, and fetches when it has no
     # candidate left or cannot establish in time.
     app_empty)       run_variant app_empty ;;
-    app_pool1_empty) run_variant app_pool1_empty --set TunnelPoolSize=null ;;
     app_no_list_empty) run_variant app_no_list_empty --no-list ;;   # the 1.18.4 config: expected to FAIL
     # Controlled comparison on one region: a pool spreads over whatever servers it finds, so unpinned pool and
     # single tunnel can land in different countries (ceiling run 48342075272: one US tunnel 16.8-23.9 Mbit/s,
     # three tunnels to DE/SG 8.5). Both pinned to the same region, the pool effect is seen alone.
     app_us)          run_variant app_us --set 'EgressRegion="US"' ;;
-    app_pool1_us)    run_variant app_pool1_us --set TunnelPoolSize=null --set 'EgressRegion="US"' ;;
+    app_pool3_us)    run_variant app_pool3_us --set TunnelPoolSize=3 --set 'EgressRegion="US"' ;;
     # Older names, kept so earlier commands still run.
-    app_list)        run_variant app_list --set TunnelPoolSize=null ;;
-    app_list_pool3 | app_pool3) run_variant "$v" ;;
+    app_pool1 | app_list | app_list_empty | app_pool1_empty) run_variant "$v" ;;
+    app_list_pool3)   run_variant "$v" --set TunnelPoolSize=3 ;;
     app_list_ssh)    run_variant app_list_ssh --set 'LimitTunnelProtocols=["SSH","OSSH","TLS-OSSH"]' ;;
-    app_list_empty)  run_variant app_list_empty --set TunnelPoolSize=null ;;
+    app_pool1_us)    run_variant app_pool1_us --set 'EgressRegion="US"' ;;
     *) notice "unknown variant $v" ;;
   esac
 done

@@ -14,6 +14,9 @@ with seed `v_ufov 16 · r_rsvp 10 · t_zwnj 4 · b_logic 7 · b_nback 16`.
 | 07 | `07_arena_pearl.png` | the same arena in Frosted Pearl |
 | 08 | `08_path_en.png` | the path map in English |
 | 09 | `09_arena_360.png` | the arena at 360 px |
+| 10 | `10_arena_gabor.png` | Gabor orientation: real gratings, Δ badge, accent answer keys |
+| 11 | `11_arena_math.png` | chained math with Persian digits and accent answer pads |
+| 12 | `12_arena_corsi.png` | Corsi blocks on the shared accent surface |
 
 ## Before → after
 
@@ -29,6 +32,8 @@ with seed `v_ufov 16 · r_rsvp 10 · t_zwnj 4 · b_logic 7 · b_nback 16`.
 | Typing prompt | one `<span>` per letter (broke Persian cursive, stray letter) | two text runs + a single caret at the boundary |
 | Typing keybed | default focus ring on a bare textarea | inset field, accent caret, accent focus ring |
 | Telemetry | none under the instrument | stage target · best score · runs |
+| Answer surfaces | eight engines, eight different buttons | one accent language (edge, top rule, press physics) |
+| Math numerals | Latin (4 + 10) | Persian (۴ + ۱۰), `bdi`-isolated |
 
 ## Gates
 

@@ -48,7 +48,6 @@ import com.hadaf.domain.psychometrics.typing.TypingPsychometricsEngine
 import com.hadaf.domain.psychometrics.typing.TypingTelemetrySummary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.Calendar
 import java.util.UUID
@@ -152,10 +151,6 @@ class HadafRepository @Inject constructor(
         /** The stage the user will start if they press «شروع» on this protocol. */
         val entryStage: Int get() = if (isMaintenance) StageLadder.STAGE_COUNT else stage
     }
-
-    fun observeLadderPosition(exerciseId: ExerciseId): Flow<LadderPosition?> =
-        database.catalogDao().observeExerciseById(exerciseId.id)
-            .map { definition -> definition?.toLadderPosition(exerciseId) }
 
     suspend fun ladderPosition(exerciseId: ExerciseId): LadderPosition = withContext(Dispatchers.IO) {
         database.catalogDao().getExerciseById(exerciseId.id)?.toLadderPosition(exerciseId)

@@ -138,8 +138,6 @@ interface CatalogAndLibraryDao {
     @Query("SELECT * FROM exercise_definitions")
     suspend fun getAllExercises(): List<ExerciseDefinition>
 
-    @Query("SELECT * FROM exercise_definitions WHERE exercise_id = :exerciseId")
-    fun observeExerciseById(exerciseId: String): Flow<ExerciseDefinition?>
 
     @Query("UPDATE exercise_definitions SET current_difficulty_level = :newLevel WHERE exercise_id = :exerciseId")
     suspend fun updateExerciseDifficulty(exerciseId: String, newLevel: Int)

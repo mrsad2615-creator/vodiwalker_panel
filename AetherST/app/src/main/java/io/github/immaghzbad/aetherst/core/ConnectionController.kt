@@ -2402,6 +2402,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             preWarm()
         } else {
             LogRepository.w("[Controller] the session's pinned edge is dead -> asking the scout for a measured replacement")
+            if (scout == null && scoutSupported(scoutSessionConfig ?: return)) {
+                LogRepository.w("[Controller] no scout is watching this session -> starting one for the recovery search")
+                val s = newScout()
+                scout = s
+                s.startWatching(scoutSessionConfig!!, ConnectionScout.SearchResult(null, emptyList(), 0, 0L))
+            }
             scout?.requestRecheck()
         }
     }

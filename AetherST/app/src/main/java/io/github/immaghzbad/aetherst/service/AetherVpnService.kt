@@ -1141,8 +1141,8 @@ class AetherVpnService : VpnService() {
      * 1–2 MB delivered") could not be split into those parts from the old log lines.
      */
     private fun logDataAccounting() {
-        val tx = TrafficStats.getUidTxBytes(Process.myUid())
-        val rx = TrafficStats.getUidRxBytes(Process.myUid())
+        val tx = TrafficStats.getUidTxBytes(android.os.Process.myUid())
+        val rx = TrafficStats.getUidRxBytes(android.os.Process.myUid())
         if (tx == TrafficStats.UNSUPPORTED.toLong() || rx == TrafficStats.UNSUPPORTED.toLong()) return
         if (dataBaselineTx < 0) {
             dataBaselineTx = tx

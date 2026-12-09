@@ -26,9 +26,9 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: "Network profile for the proxy link: iran_mobile (90 ms ± 40, 3% loss, 20 Mbit/s), iran_fixed (55 ms ± 10, 1%, 40 Mbit/s), lab (200 ms ± 20, 1%, no cap)"
+        description: "Network profile for the proxy link: iran_mobile (90 ms ± 40, 3% loss, 20 Mbit/s), iran_fixed (55 ms ± 10, 1%, 40 Mbit/s), clean (60 ms ± 10, no loss, 50 Mbit/s: the ceiling, not Iran), lab (200 ms ± 20, 1%, no cap)"
         type: choice
-        options: ["iran_mobile", "iran_fixed", "lab"]
+        options: ["iran_mobile", "iran_fixed", "clean", "lab"]
         default: "iran_mobile"
       variants:
         description: "Variants to run, space separated (app_list_empty app_empty app_list app_list_pool3 app app_list app_list_ssh app_pool3)"

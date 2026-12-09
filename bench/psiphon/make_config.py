@@ -71,11 +71,15 @@ def main():
     ap.add_argument("--mirror", default="")
     ap.add_argument("--list", action="store_true", help="remote server list on (the base config has it since 1.18.5)")
     ap.add_argument("--no-list", action="store_true", help="the 1.18.4 config: no remote server list")
+    ap.add_argument("--diagnostics", action="store_true",
+                    help="bench only: EmitDiagnosticNotices=true, so the core reports the protocols it tried and the server list fetch (diagnostic notices are off by default)")
     args = ap.parse_args()
 
     cfg = dict(BASE)
     if args.no_list:
         cfg.pop("RemoteServerListURLs", None)
+    if args.diagnostics:
+        cfg["EmitDiagnosticNotices"] = True
     for item in args.set:
         key, _, value = item.partition("=")
         value = json.loads(value)

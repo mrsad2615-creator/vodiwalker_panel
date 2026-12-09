@@ -32,12 +32,12 @@ NOTES=""
 notice() { NOTES="$NOTES
 $*"; echo "[psiphon-bench] $*"; }
 enc() { sed 's/%/%25/g; s/\r/%0D/g' | awk '{ printf "%s%%0A", $0 }'; }
-emit_notices() {
-  echo "[psiphon-bench] script ended at line $LINENO (exit $?)"
+emit_notices() { # [status]
+  echo "[psiphon-bench] script ended (exit ${1:-$?})"
   [ -n "$NOTES" ] && echo "::notice title=Psiphon bench results::$(printf '%s' "$NOTES" | enc)" >&3
   echo "::notice title=Psiphon bench trace (last lines)::$(tail -n "${TRACE_TAIL:-40}" "$TRACE_FILE" | cut -c1-220 | enc)" >&3
 }
-trap emit_notices EXIT
+trap 'emit_notices $?' EXIT
 log() { echo "[psiphon-bench] $*"; }
 
 PSIPHON_BIN="${PSIPHON_BIN:?set PSIPHON_BIN to the built psiphon-tunnel-core ConsoleClient}"
@@ -49,6 +49,7 @@ BENCH_PROFILE="${BENCH_PROFILE:-iran_mobile}"
 case "$BENCH_PROFILE" in
   iran_mobile) DEF_DELAY=90;  DEF_JITTER=40; DEF_LOSS=3; DEF_RATE=20 ;;
   iran_fixed)  DEF_DELAY=55;  DEF_JITTER=10; DEF_LOSS=1; DEF_RATE=40 ;;
+  clean)       DEF_DELAY=60;  DEF_JITTER=10; DEF_LOSS=0; DEF_RATE=50 ;;   # nothing lost: the ceiling, not Iran
   lab)         DEF_DELAY=200; DEF_JITTER=20; DEF_LOSS=1; DEF_RATE=0 ;;
   *) echo "::error title=Psiphon bench::unknown BENCH_PROFILE '$BENCH_PROFILE'"; exit 2 ;;
 esac
@@ -122,7 +123,7 @@ teardown_link() {
     tc qdisc del dev "$IFACE" root 2>/dev/null
   fi
 }
-trap 'teardown_link; emit_notices' EXIT
+trap 'st=$?; teardown_link; emit_notices "$st"' EXIT
 ns() { if [ "$NETNS_USED" = 1 ]; then ip netns exec "$NS" "$@"; else "$@"; fi; }
 # curl through Psiphon's SOCKS (remote DNS, like the app's LinkProbe); prints "code time speed".
 socks_curl() { # url max_time
@@ -156,7 +157,7 @@ run_variant() { # name [make_config args...]
   local t0 pid ppid ready_s="" tunnel_s="" rtt="" exits="" ips="" countries="" one="" four="" line
   mkdir -p "$dir/data"
   python3 bench/psiphon/make_config.py --out "$dir/config.json" --data-root "$(cd "$dir/data" && pwd)" \
-    --socks-port "$SOCKS_PORT" --upstream "http://127.0.0.1:$PROXY_PORT" --mirror "$MIRROR" "$@" > "$dir/make_config.log" 2>&1 || {
+    --socks-port "$SOCKS_PORT" --upstream "http://127.0.0.1:$PROXY_PORT" --mirror "$MIRROR" --diagnostics "$@" > "$dir/make_config.log" 2>&1 || {
       notice "$name: config not built: $(tail -n 2 "$dir/make_config.log" | tr '\n' ' ')"; return; }
   # The subshell execs into the command, so $! is the process itself (a killed subshell would orphan it).
   local server_list="$SERVER_LIST"
@@ -210,8 +211,9 @@ run_variant() { # name [make_config args...]
   four="$(cat "$f".speed.* | awk '{ if ($4 < 2700000) cut++; s += $3 } END { if (cut) printf "-"; else printf "%.2f", s * 8 / 1e6 }')"
   kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; kill "$ppid" 2>/dev/null; wait "$ppid" 2>/dev/null
   local summary; summary="$(summarise_notices "$dir/notices.jsonl")"
+  local one_j="${one/-/null}" four_j="${four/-/null}"   # "-" (truncated transfers) is not JSON
   printf '{"variant":"%s","tunnel_s":%s,"ready_s":%s,"rtt_ms":%s,"exit_ips":%s,"exit_countries":"%s","single_mbps":%s,"four_mbps":%s,"dials_ok":%s,"dials_fail":%s,%s}\n' \
-    "$name" "${tunnel_s:-null}" "${ready_s:-null}" "${rtt:-null}" "${ips:-null}" "${countries:-null}" "${one:-null}" "${four:-null}" \
+    "$name" "${tunnel_s:-null}" "${ready_s:-null}" "${rtt:-null}" "${ips:-null}" "${countries:-null}" "${one_j:-null}" "${four_j:-null}" \
     "$(grep -c ' ok ' "$dir/proxy.log")" "$(grep -c ' fail ' "$dir/proxy.log")" "$summary" >> "$OUT/results.jsonl"
   notice "$name: tunnel ${tunnel_s}s, ready ${ready_s}s, RTT ${rtt} ms, 1-flow ${one} Mbit/s, 4-flow ${four} Mbit/s, exits ${ips} IP(s) [${countries}], $(echo "$summary" | tr '\n' ' ')"
   notice "$name: server-list messages: $(python3 -c "
@@ -297,7 +299,10 @@ print("|---|---|---|---|---|---|---|---|---|---|---|")
 def x(v):
     return "-" if v is None else v
 for line in open(out + "/results.jsonl"):
-    r = json.loads(line)
+    try:
+        r = json.loads(line)
+    except Exception as e:
+        print("| BAD LINE: %s | %s |" % (line.strip()[:80], e)); continue
     r = {k: x(v) for k, v in r.items()}
     print("| %(variant)s | %(tunnel)s | %(ready)s | %(rtt)s | %(one)s | %(four)s | %(ips)s / %(countries)s | %(dials)s | %(protos)s | %(tmax)s | %(rl)s |" % {
         "variant": r["variant"], "tunnel": r.get("tunnel_s") or "-", "ready": r.get("ready_s") or "-",

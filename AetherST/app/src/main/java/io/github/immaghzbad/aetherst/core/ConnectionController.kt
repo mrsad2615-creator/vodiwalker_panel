@@ -481,7 +481,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 try {
                     // A core released a moment ago may still hold the user port for a few hundred ms (its process is
                     // torn down asynchronously); wait for it instead of downgrading the session for good.
-                    if (isPortListening(bindHost, userPort)) waitForPortFree(bindHost, userPort, 3_000L)
+                    if (isPortListening(bindHost, userPort)) {
+                        // 1.18.7 log: the mux lost its port after a 3 s wait ("could not bind 1819 -> in-place
+                        // switching only") and the whole session ran without make-before-break switching.
+                        waitForPortFree(bindHost, userPort, 8_000L)
+                        if (isPortListening(bindHost, userPort)) LogRepository.w("[Controller] port $userPort is still held by another process after 8s -> trying the mux anyway")
+                    }
                     m.start(corePort)
                     m.onFirstRoadRefused = { dest -> onMuxFirstRoadRefused(dest) }
                     // The chain split (Iranian destinations stay on the core while Psiphon is up) routes by this test.

@@ -15,6 +15,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
+import android.net.TrafficStats
 import android.os.ParcelFileDescriptor
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
@@ -486,7 +487,7 @@ class AetherVpnService : VpnService() {
                         tunPfd = descriptor,
                         socksAddress = hevHost,
                         socksPort = hevPort,
-                        mtu = config.mtu.coerceIn(576, 9000),
+                        mtu = tunMtuFor(config),
                         attemptId = attemptId,
                         settings = hevSettings,
                         udpMode = config.hevUdpMode
@@ -502,7 +503,7 @@ class AetherVpnService : VpnService() {
                         tunDescriptor = descriptor,
                         socksHost = bridgeHost,
                         socksPort = bridgePort,
-                        mtu = config.mtu.coerceIn(576, 9000),
+                        mtu = tunMtuFor(config),
                         blockedPackagesProvider = { val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
                             if (cfg.tunnelAllApps) emptySet() else cfg.blockedPackages },
                         routingEngine = routingEngine!!
@@ -713,7 +714,7 @@ class AetherVpnService : VpnService() {
 
     private fun establishVpnTun(attemptId: Long, engine: TunnelEngine): Boolean = runCatching {
         val cfgForMtu = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
-        val effectiveMtu = cfgForMtu.mtu.coerceIn(576, 9000)
+        val effectiveMtu = tunMtuFor(cfgForMtu)
         val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
 
@@ -952,7 +953,7 @@ class AetherVpnService : VpnService() {
                                     tunPfd = restartDescriptor,
                                     socksAddress = targetHost,
                                     socksPort = targetPort,
-                                    mtu = cfg.mtu.coerceIn(576, 9000),
+                                    mtu = tunMtuFor(cfg),
                                     attemptId = activeAttemptId.get(),
                                     settings = hevSettings,
                                     udpMode = cfg.hevUdpMode
@@ -1071,6 +1072,18 @@ class AetherVpnService : VpnService() {
         }
     }
 
+    /**
+     * The TUN's MTU for this protocol. The MTU probe's figure is the path MTU minus one tunnel header (60): right
+     * for WireGuard or MASQUE alone. GOOL is WireGuard inside WireGuard: every packet pays two tunnel headers
+     * (60 + 60) and, when the outer edge is reached over IPv6, a 40-byte outer IP header — with the one-layer
+     * figure every full-size packet was bigger than the path and never arrived whole (1.18.7 device log: GOOL,
+     * mtu 1350 on a 1410 path, 800 ms HTTP round-trips beside 134 ms pings, "10 MB consumed, 1 MB arrives").
+     */
+    private fun tunMtuFor(cfg: AetherConfig): Int {
+        val base = cfg.mtu.coerceIn(576, 9000)
+        return if (cfg.protocol == io.github.immaghzbad.aetherst.shared.model.AetherProtocol.GOOL) (base - 80).coerceAtLeast(1100) else base
+    }
+
     private fun resolveEffectiveSocks(config: io.github.immaghzbad.aetherst.shared.model.AetherConfig, psiphonUrl: String?): Pair<String, Int> {
         // The last resort (Psiphon without a core): the engine is on Psiphon's own port; the mux has no core to split for.
         if (Bridge.lastResortActive.value) return "127.0.0.1" to (ActiveProxyProvider.psiphonProxyUrl?.substringAfterLast(":")?.toIntOrNull() ?: 3080)
@@ -1097,6 +1110,10 @@ class AetherVpnService : VpnService() {
 
     private fun startStatsJob() {
         statsJob?.cancel()
+        // Every connection attempt is accounted from zero (see logDataAccounting).
+        dataBaselineTx = -1L
+        dataBaselineRx = -1L
+        dataLogTick = 0L
         statsJob = scope.launch {
             while (isActive) {
                 delay(1000.milliseconds)
@@ -1110,17 +1127,55 @@ class AetherVpnService : VpnService() {
         statsJob = null
     }
 
+    /** Wire bytes of this app's uid (sockets, incl. the core's child process) when the TUN came up; -1 until then. */
+    private var dataBaselineTx = -1L
+    private var dataBaselineRx = -1L
+    private var dataLogTick = 0L
+    private var dataTunTx = 0L
+    private var dataTunRx = 0L
+
+    /**
+     * What the phone's counter sees against what the apps got (every 30 s, tag [Data]). Android bills this uid's
+     * socket bytes — the core's child process included — while the apps only ever see the TUN bytes. The gap is
+     * tunnel headers, padding, handshakes, probes and re-sent packets; the 1.18.7 device report ("10 MB consumed,
+     * 1–2 MB delivered") could not be split into those parts from the old log lines.
+     */
+    private fun logDataAccounting() {
+        val tx = TrafficStats.getUidTxBytes(Process.myUid())
+        val rx = TrafficStats.getUidRxBytes(Process.myUid())
+        if (tx == TrafficStats.UNSUPPORTED.toLong() || rx == TrafficStats.UNSUPPORTED.toLong()) return
+        if (dataBaselineTx < 0) {
+            dataBaselineTx = tx
+            dataBaselineRx = rx
+            return
+        }
+        dataLogTick++
+        if (dataLogTick % 30 != 0L) return
+        val wireTx = tx - dataBaselineTx
+        val wireRx = rx - dataBaselineRx
+        val appTx = dataTunTx
+        val appRx = dataTunRx
+        // The down direction is the one the user compares: wire rx per app rx.
+        val ratio = if (appRx > 0) String.format(java.util.Locale.US, "%.2f", wireRx.toDouble() / appRx.toDouble()) else "n/a"
+        LogRepository.i("[Data] since connect: apps sent ${appTx / 1024} KB, received ${appRx / 1024} KB; phone counted tx ${wireTx / 1024} KB, rx ${wireRx / 1024} KB (wire rx / app rx = $ratio)")
+    }
+
     private fun updateTraffic() {
         if (activeTunnelEngine == TunnelEngine.HEV_TUN2SOCKS) {
             hevEngine?.stats?.value?.let {
+                dataTunTx = it.txBytes
+                dataTunRx = it.rxBytes
                 getController().setTraffic(it.txBytes, it.rxBytes)
             }
         } else {
             socksBridge?.getStats()?.let {
+                dataTunTx = it.txBytes
+                dataTunRx = it.rxBytes
                 getController().setTraffic(it.txBytes, it.rxBytes)
                 logPeriodicTraffic("[VpnService] TUN stats (Bridge): txBytes=${it.txBytes} rxBytes=${it.rxBytes}")
             }
         }
+        logDataAccounting()
     }
 
     private var trafficLogTick = 0L

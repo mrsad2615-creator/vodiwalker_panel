@@ -1,7 +1,7 @@
 {
-  "version": "1.18.7",
-  "version_code": 44,
+  "version": "1.18.8",
+  "version_code": 45,
   "is_beta": false,
-  "changelog": "When the link dies, the app acts at once and says so: the VPN notification and the status line read \"Link lost - searching for the strongest link...\" the moment the core refuses connections or two heartbeat pings go unanswered (it was 73 s of silence in a 1.18.6 log, with nothing on screen). The edge whose link died is set aside for 10 minutes: no turbo pin, no pre-warm and no probe dials it again (the 1.18.6 reconnect was raised on the dead edge). An edge that shakes hands but carries no traffic is not trusted twice: the connect measures the edges with real downloads and continues on one that carried traffic. When no direct link answers, Psiphon is restarted without the upstream and carries the foreign destinations until a measured link takes over, then goes back over it. Probe cores no longer outlive a cancelled search. The chain takes the foreign destinations when the direct exit is seen in Iran even if the exit lookup of one round fails. Scheduled searches run only with the 30 min / 1 h option.",
+  "changelog": "GOOL (WireGuard inside WireGuard) gets the MTU it needs: the TUN's packets paid two tunnel headers but were sized for one, so every full-size packet was larger than the path and was lost or re-sent (a 1.18.7 device log: 800 ms page round-trips beside 134 ms pings, 10 MB consumed for 1 MB delivered). GOOL probe cores get the time their two handshakes need (twelve were declared dead at 5 s). The mux waits longer for its port when a previous core still holds it, instead of running the session without link switching.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

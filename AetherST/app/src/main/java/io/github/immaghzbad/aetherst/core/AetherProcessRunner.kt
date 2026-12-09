@@ -108,9 +108,13 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
      * once instead of one per core (see the class KDoc). The first core through the gate starts at once and does
      * the provisioning itself; the others wait for the file to appear, or at most [IDENTITY_WAIT_MS].
      */
-    private suspend fun awaitWarpIdentity() {
-        val f = File(context.filesDir, IDENTITY_FILE)
-        if (f.exists()) return
+    private suspend fun awaitWarpIdentity(protocol: AetherProtocol) {
+        // GOOL needs a second identity for its inner hop, provisioned into <config>-secondary.toml. 1.18.7 device log:
+        // the main identity existed, so every probe core passed this gate at once and five provisioned the secondary
+        // one together ("registration asked us to wait 30s") — four of them burned their probe time on a rate limit.
+        val files = listOf(File(context.filesDir, IDENTITY_FILE)) +
+            if (protocol == AetherProtocol.GOOL) listOf(File(context.filesDir, SECONDARY_IDENTITY_FILE)) else emptyList()
+        if (files.all { it.exists() }) return
         // The gate is the moment the current provisioning started: a core that took it and never produced the file
         // (its edge did not answer) does not block the next one for longer than the wait.
         val now = System.currentTimeMillis()
@@ -122,12 +126,13 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             }
         }
         val until = now + IDENTITY_WAIT_MS
-        LogRepository.i("[Core] no WARP identity yet -> waiting for the first core to provision it (up to ${IDENTITY_WAIT_MS / 1000}s)")
-        while (!f.exists() && System.currentTimeMillis() < until) {
+        LogRepository.i("[Core] no WARP identity yet (${files.filter { !it.exists() }.joinToString { it.name }}) -> waiting for the first core to provision it (up to ${IDENTITY_WAIT_MS / 1000}s)")
+        while (!files.all { it.exists() } && System.currentTimeMillis() < until) {
             if (!currentCoroutineContext().isActive) return
             delay(250)
         }
-        LogRepository.i(if (f.exists()) "[Core] the WARP identity is in place -> starting" else "[Core] no WARP identity after ${IDENTITY_WAIT_MS / 1000}s -> starting anyway")
+        val ready = files.all { it.exists() }
+        LogRepository.i(if (ready) "[Core] the WARP identity is in place -> starting" else "[Core] no WARP identity after ${IDENTITY_WAIT_MS / 1000}s (${files.filter { !it.exists() }.joinToString { it.name }} missing) -> starting anyway")
     }
 
     fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: suspend () -> String = { "" }) {
@@ -545,7 +550,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             // file is missing only the first core starts; the others wait for it to appear (the core writes it
             // within seconds of a successful provisioning) or, at most, this long, then start anyway.
             val warpIdentity = config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL || config.protocol == AetherProtocol.ZERO_TRUST
-            if (probeMode && warpIdentity) awaitWarpIdentity()
+            if (probeMode && warpIdentity) awaitWarpIdentity(config.protocol)
 
             proc = withContext(Dispatchers.IO) { pb.start() }
 
@@ -893,6 +898,8 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     private companion object {
         /** The identity the core provisions on first use (its working directory is the app's files dir). */
         const val IDENTITY_FILE = "aether.toml"
+        /** The inner-hop identity GOOL provisions (the core names it <config>-secondary.toml). */
+        const val SECONDARY_IDENTITY_FILE = "aether-secondary.toml"
         /** How long a core waits for another one's provisioning before starting anyway. */
         const val IDENTITY_WAIT_MS = 15_000L
         /** When the current provisioning started (0 = none): the first core through takes it, the others wait for the file. */

@@ -208,7 +208,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         var lastMeasuredAt = started
 
         suspend fun runOne(c: ScoutCandidate, ordinal: Int) {
-            val timeout = if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, budgetLeft(deadline)) else min(PROBE_TIMEOUT_MS, budgetLeft(deadline))
+            val timeout = if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, budgetLeft(deadline)) else min(if (base.protocol == AetherProtocol.GOOL) PORT_WAIT_GOOL_MS else PROBE_TIMEOUT_MS, budgetLeft(deadline))
             val port = synchronized(lock) {
                 val taken = busyPorts + heldPorts() + setOfNotNull(host.activeCorePort())
                 (pool.firstOrNull { it !in taken } ?: pool[ordinal % pool.size]).also { busyPorts += it }
@@ -283,7 +283,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 // Nothing answered for most of the budget: nothing is listening. Cut the probes in flight and connect
                 // on the default edge instead of waiting the tail out (the 43 s -> "nothing answered" case).
                 launch {
-                    val giveUpAt = started + (budgetMs * PRE_GIVEUP_SHARE).toLong()
+                    // GOOL's probes need longer before their listener is up (see PORT_WAIT_GOOL_MS), so the give-up waits longer too.
+                    val giveUpAt = started + (budgetMs * (if (base.protocol == AetherProtocol.GOOL) 0.86f else PRE_GIVEUP_SHARE)).toLong()
                     fun anyAnswered(): Boolean = synchronized(lock) { measured.any { it.ok } }
                     while (isActive && System.currentTimeMillis() < giveUpAt) {
                         delay(500)
@@ -1021,7 +1022,11 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val startedAt = System.currentTimeMillis()
             // Phase 1, the handshake: the core gets [timeoutMs] to put its listener up (longer through the
             // Psiphon road, where every handshake round trip costs a few more).
-            val handshakeMs = if (cfg.upstreamProxyEnabled) maxOf(timeoutMs, PORT_WAIT_ROAD_MS) else timeoutMs
+            val handshakeMs = when {
+                cfg.upstreamProxyEnabled -> maxOf(timeoutMs, PORT_WAIT_ROAD_MS)
+                cfg.protocol == AetherProtocol.GOOL -> maxOf(timeoutMs, PORT_WAIT_GOOL_MS)
+                else -> timeoutMs
+            }
             val listening = withTimeoutOrNull(handshakeMs) {
                 runner.start(cfg, "$bindHost:$port", onCodeRequired = {}, inputProvider = { "" })
                 var up = false
@@ -1297,6 +1302,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val PROBE_VALIDATE_SECS = 6
         /** Lower bound of the handshake budget when the probe dials through the Psiphon road (two-layer link). */
         const val PORT_WAIT_ROAD_MS: Long = 12_000L
+        /** GOOL pays an identity provisioning and two WireGuard handshakes before its listener is up (1.18.7 log: twelve probes declared dead at 5 s, the core's own hunt then took 26 s). */
+        const val PORT_WAIT_GOOL_MS: Long = 9_000L
         /** How long a released core may keep its port before the next probe gives up on it. */
         const val PORT_RELEASE_WAIT_MS: Long = 1_500L
         const val MAX_CANDIDATES = 12

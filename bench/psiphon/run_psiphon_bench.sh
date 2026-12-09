@@ -43,6 +43,7 @@ log() { echo "[psiphon-bench] $*"; }
 PSIPHON_BIN="${PSIPHON_BIN:?set PSIPHON_BIN to the built psiphon-tunnel-core ConsoleClient}"
 [ -x "$PSIPHON_BIN" ] || { echo "::error title=Psiphon bench::PSIPHON_BIN is not executable: $PSIPHON_BIN"; exit 2; }
 SERVER_LIST="${SERVER_LIST:-$PWD/AetherST/app/src/main/assets/server_entries.txt}"
+NS_EXEC="$PWD/bench/psiphon/ns_exec.sh"   # absolute: the core is started from its variant directory
 MIRROR="AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/PsiphonController.kt"
 BENCH_PROFILE="${BENCH_PROFILE:-iran_mobile}"
 case "$BENCH_PROFILE" in
@@ -97,6 +98,7 @@ setup_link() {
   NETNS_USED=0
   if [ "$NETNS" = 1 ] && ns_create; then
     NETNS_USED=1
+  export BENCH_NS="$NS"
   else
     [ "$NETNS" = 1 ] && notice "network namespace setup failed -> netem on $IFACE (egress only), no rate cap"
     ip netns del "$NS" 2>/dev/null; ip link del veth0 2>/dev/null
@@ -125,9 +127,16 @@ now() { date +%s.%N; }
 elapsed() { python3 -c "import sys; print('%.2f' % (float(sys.argv[1]) - float(sys.argv[2])))" "$(now)" "$1"; }
 mbps() { awk '{ printf "%.2f", $3 * 8 / 1e6 }' <<<"$1"; }  # "code time speed" -> Mbit/s
 
-# Control: the shaped link must be on the path (ping over it to 1.1.1.1, median of five).
+# Control: the shaped link must be on the path — the median TCP connect time to 1.1.1.1:80 over it (ms), and
+# the ping figure when ping works in the namespace.
 control_rtt() {
-  ns ping -c 5 -i 0.3 -W 5 1.1.1.1 2>/dev/null | awk -F'/' '/^rtt/ { printf "%.0f", $5; exit }'
+  local i vals="" tcp ping
+  for i in 1 2 3 4 5; do
+    vals="$vals $(ns curl -s -m 10 -o /dev/null -w '%{time_connect}' http://1.1.1.1/ 2>>"$TRACE_FILE")"
+  done
+  tcp="$(printf '%s\n' $vals | sort -n | sed -n 3p | awk '{ printf "%.0f", $1 * 1000 }')"
+  ping="$(ns ping -c 5 -i 0.3 -W 5 1.1.1.1 2>>"$TRACE_FILE" | awk -F'/' '/^rtt/ { printf "%.0f", $5; exit }')"
+  echo "tcp-connect ${tcp:-?} ms, ping ${ping:-?} ms"
 }
 
 # ---- one variant --------------------------------------------------------------------------------
@@ -139,24 +148,27 @@ run_variant() { # name [make_config args...]
     --socks-port "$SOCKS_PORT" --upstream "http://127.0.0.1:$PROXY_PORT" --mirror "$MIRROR" "$@" > "$dir/make_config.log" 2>&1 || {
       notice "$name: config not built: $(tail -n 2 "$dir/make_config.log" | tr '\n' ' ')"; return; }
   # The subshell execs into the command, so $! is the process itself (a killed subshell would orphan it).
-  ( exec ns python3 bench/psiphon/connect_proxy.py "127.0.0.1:$PROXY_PORT" ) 2> "$dir/proxy.log" &
+  ( exec bench/psiphon/ns_exec.sh python3 bench/psiphon/connect_proxy.py "127.0.0.1:$PROXY_PORT" ) 2> "$dir/proxy.log" &
   ppid=$!
   sleep 0.7
   t0="$(now)"
-  ( cd "$dir" && exec ns env GOMAXPROCS=2 "$PSIPHON_BIN" -config "$dir/config.json" -dataRootDirectory "$dir/data" \
+  ( cd "$dir" && exec "$NS_EXEC" env GOMAXPROCS=2 "$PSIPHON_BIN" -config "$dir/config.json" -dataRootDirectory "$dir/data" \
       -serverList "$SERVER_LIST" -notices "$dir/notices.jsonl" ) > "$dir/console.log" 2>&1 &
   pid=$!
   log "$name: started (pid $pid), waiting up to ${CONNECT_BUDGET}s for a working tunnel"
   local waited=0
   while [ "$waited" -lt "$CONNECT_BUDGET" ]; do
-    if ! kill -0 "$pid" 2>/dev/null; then break; fi
+    if ! kill -0 "$pid" 2>/dev/null; then
+      log "$name: the core exited early (exit status $(wait "$pid" 2>/dev/null; echo $?)): $(tail -n 5 "$dir/console.log" 2>/dev/null | tr '\n' ' ')"
+      break
+    fi
     if [ -z "$tunnel_s" ] && grep '"noticeType":"Tunnels"' "$dir/notices.jsonl" 2>/dev/null | grep -q '"count":[1-9]'; then tunnel_s="$(elapsed "$t0")"; fi
     line="$(socks_curl "$TRACE_URL" 8 "$dir/trace_probe.txt")"
     if [ "${line%% *}" = "200" ]; then ready_s="$(elapsed "$t0")"; break; fi
     sleep 1; waited=$((waited + 1))
   done
   if [ -z "$ready_s" ]; then
-    notice "$name: NO TUNNEL within ${CONNECT_BUDGET}s — $(summarise_notices "$dir/notices.jsonl" | tr '\n' ' ')"
+    notice "$name: NO TUNNEL within ${CONNECT_BUDGET}s — $(summarise_notices "$dir/notices.jsonl" | tr '\n' ' ') core: $(tail -n 3 "$dir/console.log" 2>/dev/null | cut -c1-160 | tr '\n' ' ')"
     kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; kill "$ppid" 2>/dev/null; wait "$ppid" 2>/dev/null
     printf '{"variant":"%s","ready_s":null,"tunnel_s":%s}\n' "$name" "${tunnel_s:-null}" >> "$OUT/results.jsonl"
     return

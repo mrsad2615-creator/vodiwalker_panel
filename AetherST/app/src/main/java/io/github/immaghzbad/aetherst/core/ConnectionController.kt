@@ -1446,10 +1446,37 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * [CHAIN_EGRESS_SLOW_FACTOR] slower on two such measurements is released for this session, the engine dials the
      * core directly again, the TUN stays up. The chain settings are untouched either way.
      */
+    /** The direct link's exit country (ISO code, empty when unknown), cached ten minutes per session. */
+    private var coreExitCountryAt = 0L
+    private var coreExitCountryValue = ""
+    private fun coreExitCountry(): String {
+        val now = System.currentTimeMillis()
+        if (coreExitCountryValue.isNotEmpty() && now - coreExitCountryAt < 10 * 60_000L) return coreExitCountryValue
+        val c = runCatching { IpInfoRepository.fetchExitCountry("127.0.0.1", activeCorePort, useProxy = true)?.countryCode?.uppercase() }
+            .getOrNull().orEmpty()
+        if (c.isEmpty()) return ""
+        coreExitCountryAt = now
+        coreExitCountryValue = c
+        return c
+    }
+
     private fun evaluateChainEgress(attemptId: Long, r: FastestResult) {
         // The session's configuration (the psiphon-first chain never sets scoutSessionConfig: the live config then).
         val cfg = scoutSessionConfig ?: liveConfig()
         if (!cfg.smartChainEgress || !cfg.psiphonEnabled || cfg.psiphonOnly) return
+        // Exit geography. The exit IP is what foreign sites see: a Cloudflare exit that geolocates to Iran
+        // brings the region blocks and the fraud checks of an Iranian IP although the tunnel is up (1.18.2 log:
+        // three geo services put the core's exit in Iran while the chain's exit was in Italy). When the chain's
+        // exit is elsewhere the chain takes the foreign destinations; Iranian destinations stay on the core.
+        if (chainViaMux() && mux?.isChainPrimary() != true && r.countryCode.isNotBlank() && !r.countryCode.equals("IR", ignoreCase = true)) {
+            val coreCountry = coreExitCountry()
+            if (coreCountry == "IR") {
+                Bridge.dualLayerActive.value = true
+                mux?.setChainPrimary(true)
+                LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to ${r.countryCode.uppercase()} -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
+                return
+            }
+        }
         if (r.kbps <= 0 || r.directKbps <= 0) return
         val now = System.currentTimeMillis()
         val ratio = r.directKbps.toFloat() / r.kbps.toFloat()

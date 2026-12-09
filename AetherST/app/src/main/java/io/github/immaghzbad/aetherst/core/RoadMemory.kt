@@ -62,7 +62,15 @@ class RoadMemory(private val maxDestinations: Int = MAX_DESTINATIONS) {
     fun preferred(dest: String?, default: Int, roads: Collection<Int>, now: Long, failMemoryMs: Long = FAIL_MEMORY_MS): Int {
         if (roads.size < 2 || dest == null) return default
         val d = destinations[dest] ?: return default
-        val recentFail: (Int) -> Boolean = { r -> d.roads[r]?.let { it.lastFailAt > it.lastOkAt && now - it.lastFailAt < failMemoryMs } == true }
+        // One failure is a blip — a single refused CONNECT (a busy core, one lost SYN) must not send a
+        // destination to the other road for minutes and give the site a second exit IP. Only a streak of
+        // [FAIL_STREAK_FOR_MEMORY] failures keeps it away for [failMemoryMs]; the first is remembered [BLIP_MEMORY_MS].
+        val recentFail: (Int) -> Boolean = { r ->
+            d.roads[r]?.let {
+                it.lastFailAt > it.lastOkAt &&
+                    now - it.lastFailAt < (if (it.failStreak >= FAIL_STREAK_FOR_MEMORY) failMemoryMs else BLIP_MEMORY_MS)
+            } == true
+        }
         val defaultFailed = recentFail(default)
         if (defaultFailed) {
             val other = roads.firstOrNull { it != default && !recentFail(it) }
@@ -164,6 +172,10 @@ class RoadMemory(private val maxDestinations: Int = MAX_DESTINATIONS) {
     companion object {
         /** A road that failed a destination is avoided for this long, unless it answers the destination again. */
         const val FAIL_MEMORY_MS: Long = 3 * 60_000L
+        /** How long a destination stays off a road after its first failure there. */
+        const val BLIP_MEMORY_MS: Long = 20_000L
+        /** Failures in a row before the long memory ([FAIL_MEMORY_MS]) applies. */
+        const val FAIL_STREAK_FOR_MEMORY: Int = 2
         /** Time-to-first-byte samples before a road's speed for a destination counts. */
         const val TTFB_SAMPLES = 3
         /** The other road must be this many times faster (first byte) to go first against the rule. */

@@ -8,7 +8,8 @@ name: AetherST Link Benchmark (Android emulator)
 #   * measures, through the core's SOCKS5 listener: time from process start to the first successful HTTPS request
 #     (handshake + data-plane validation), the HTTPS round trip per edge, single-flow and 4-flow download speed;
 #   * runs: A) the core's own hunt (no pin), B) one run per pinned WARP edge, C) perf profiles medium vs high on
-#     the best edge, D) the best edge with no shaping (the runner's clean-path reference).
+#     the best edge, D) the best edge with no shaping (the runner's clean-path reference), E) path MTU 1410,
+#     F) a 3 s blackout and the time until the tunnel answers again, G) the app's own health check (gstatic 204).
 #
 # The table lands in the job summary and in the `bench-results` artifact (results.jsonl + every core.log).
 # This is a GitHub runner, not Iran: no DPI, no throttling. Rows are comparable with each other under the same
@@ -24,18 +25,23 @@ on:
       - ".github/workflows/aetherst-bench.yml"
   workflow_dispatch:
     inputs:
+      profile:
+        description: "Network profile: iran_mobile (Hamrah Aval on a cell tower: 90 ms ± 40, 3% loss, 20 Mbit/s cap), iran_fixed (55 ms ± 10, 1%, 40 Mbit/s), lab (200 ms ± 20, 1%, no cap)"
+        type: choice
+        options: ["iran_mobile", "iran_fixed", "lab"]
+        default: "iran_mobile"
       delay_ms:
-        description: "netem one-way delay in ms applied inside the emulator (0 = no shaping)"
+        description: "Overrides the profile's one-way delay (empty = the profile's value; 0 = no shaping)"
         type: string
-        default: "200"
+        default: ""
       jitter_ms:
-        description: "netem jitter in ms"
+        description: "Overrides the profile's jitter (empty = the profile's value)"
         type: string
-        default: "20"
+        default: ""
       loss_pct:
-        description: "netem packet loss in %"
+        description: "Overrides the profile's packet loss in % (empty = the profile's value)"
         type: string
-        default: "1"
+        default: ""
       edges:
         description: "Comma-separated WARP edges (ip:port) to pin in experiment B"
         type: string
@@ -50,9 +56,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
-      DELAY_MS: ${{ github.event.inputs.delay_ms || '200' }}
-      JITTER_MS: ${{ github.event.inputs.jitter_ms || '20' }}
-      LOSS_PCT: ${{ github.event.inputs.loss_pct || '1' }}
+      BENCH_PROFILE: ${{ github.event.inputs.profile || 'iran_mobile' }}
+      DELAY_MS: ${{ github.event.inputs.delay_ms || '' }}
+      JITTER_MS: ${{ github.event.inputs.jitter_ms || '' }}
+      LOSS_PCT: ${{ github.event.inputs.loss_pct || '' }}
       EDGES: ${{ github.event.inputs.edges || '162.159.192.1:2408,188.114.96.1:2408,162.159.192.1:1701,188.114.96.1:4500,162.159.193.1:908,188.114.97.1:854' }}
     steps:
       - uses: actions/checkout@v4

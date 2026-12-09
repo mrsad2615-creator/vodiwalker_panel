@@ -152,6 +152,12 @@ object LinkProbe {
             }
             val sorted = samples.sorted()
             val best = sorted[sorted.size / 2]
+            // More failures than answers is not a measurement of the link: 1 answer out of 4 (the 1.18.2 log:
+            // "median of 1, failed=3" at 591 ms) must not be adopted as a session or beat the live link.
+            if (failures > samples.size) {
+                LogRepository.i("[Scout] $tag via 127.0.0.1:$port -> $failures of ${failures + samples.size} probes failed -> not a measurement")
+                return@withContext Result(-1, -1, false, failures, samples.size)
+            }
             // Two-phase measuring: the agent may cut an edge here, before it pays for a download — a link whose
             // round trip is already far behind the live one is not going to win on throughput.
             if (gate != null && !gate(best)) {

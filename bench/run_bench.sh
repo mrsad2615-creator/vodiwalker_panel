@@ -39,9 +39,20 @@ emit_notices() {
 }
 trap emit_notices EXIT
 
-DELAY_MS="${DELAY_MS:-200}"
-JITTER_MS="${JITTER_MS:-20}"
-LOSS_PCT="${LOSS_PCT:-1}"
+# Network profile. BENCH_PROFILE=iran_mobile (default) stands for Hamrah Aval mobile data on a cell tower:
+# CGNAT, a longer and jitterier round trip, 2-3% loss and a per-flow cap on international traffic; iran_fixed
+# for a home line; lab for the old 200 ms ± 20 / 1% without a cap. DELAY_MS/JITTER_MS/LOSS_PCT/RATE_MBPS override.
+BENCH_PROFILE="${BENCH_PROFILE:-iran_mobile}"
+case "$BENCH_PROFILE" in
+  iran_mobile) DEF_DELAY=90;  DEF_JITTER=40; DEF_LOSS=3; DEF_RATE=20 ;;
+  iran_fixed)  DEF_DELAY=55;  DEF_JITTER=10; DEF_LOSS=1; DEF_RATE=40 ;;
+  lab)         DEF_DELAY=200; DEF_JITTER=20; DEF_LOSS=1; DEF_RATE=0 ;;
+  *) echo "::error title=AetherST bench::unknown BENCH_PROFILE '$BENCH_PROFILE' (iran_mobile | iran_fixed | lab)"; exit 2 ;;
+esac
+DELAY_MS="${DELAY_MS:-$DEF_DELAY}"
+JITTER_MS="${JITTER_MS:-$DEF_JITTER}"
+LOSS_PCT="${LOSS_PCT:-$DEF_LOSS}"
+RATE_MBPS="${RATE_MBPS:-$DEF_RATE}"
 EDGES="${EDGES:-162.159.192.1:2408,188.114.96.1:2408,162.159.192.1:1701,188.114.96.1:4500,162.159.193.1:908,188.114.97.1:854}"
 PROFILE="${PROFILE:-high}"
 OUT="bench/results/$(date -u +%Y%m%dT%H%M%SZ)"
@@ -78,10 +89,11 @@ IFACES="$(adb shell 'ls /sys/class/net' | tr -d '\r' | grep -v -E '^(lo|dummy0|i
 log "interfaces: $(echo $IFACES)"
 
 NETEM_OK=0
-set_netem() { # delay jitter loss
-  local shaped="" i
+set_netem() { # delay jitter loss [rate_mbit] — a rate of 0 means no cap
+  local shaped="" i rate=""
+  [ "${4:-0}" \> 0 ] 2>/dev/null && rate=" rate ${4}mbit"
   for i in $IFACES; do
-    adb shell "tc qdisc del dev $i root 2>/dev/null; tc qdisc add dev $i root netem delay ${1}ms ${2}ms loss ${3}%" >/dev/null 2>&1
+    adb shell "tc qdisc del dev $i root 2>/dev/null; tc qdisc add dev $i root netem delay ${1}ms ${2}ms loss ${3}%$rate" >/dev/null 2>&1
     adb shell "tc qdisc show dev $i" | tr -d '\r' | grep -q netem && shaped="$shaped $i"
   done
   { for i in $IFACES; do echo "== $i"; adb shell "tc qdisc show dev $i" | tr -d '\r'; done; } > "$OUT/tc.txt"
@@ -168,12 +180,12 @@ emit() { # json fields...
   echo "$*" >> "$OUT/results.jsonl"
 }
 
-log "netem: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}% on [$(echo $IFACES)]"
+log "netem: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}%, rate ${RATE_MBPS:-0} mbit/s on [$(echo $IFACES)]"
 if [ "$DELAY_MS" -gt 0 ]; then
-  set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT"
+  set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT" "$RATE_MBPS"
   if [ "$NETEM_OK" = 1 ]; then
     CP="$(control_ping)"
-    notice "netem applied on [${SHAPED_IFACES# }]: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}%; control ping from the device to 1.1.1.1 averages ${CP:-?} ms (the one-way delay must be visible here, or the shaping is not on the path)"
+    notice "netem applied on [${SHAPED_IFACES# }]: delay ${DELAY_MS}ms ± ${JITTER_MS}ms, loss ${LOSS_PCT}%, rate ${RATE_MBPS:-0} mbit/s; control ping from the device to 1.1.1.1 averages ${CP:-?} ms (the one-way delay must be visible here, or the shaping is not on the path)"
   else
     notice "WARNING: netem is not available on this kernel -> every row below is unshaped"
   fi
@@ -285,6 +297,55 @@ fi
 adb pull "$DEV_DIR/core.log" "$OUT/core-mtu1410.log" >/dev/null 2>&1 || true
 stop_core
 for i in $IFACES; do adb shell "ip link set dev $i mtu ${ORIG_MTU:-1500}" >/dev/null 2>&1; done
+
+# ---- Experiment F: a 3-second blackout on the path (throttling / burst blocking), then the time until the
+# tunnel answers again — the figure a user feels as "the line dropped and came back".
+if [ "$DELAY_MS" -gt 0 ] && [ "$NETEM_OK" = 1 ]; then
+  log "F: blackout 3 s on $BEST, then recovery"
+  set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT" "$RATE_MBPS"
+  start_core "$BEST"
+  READY0="$(wait_ready 60 || true)"
+  if [ -n "$READY0" ]; then
+    set_netem "$DELAY_MS" "$JITTER_MS" 100 0
+    sleep 3
+    set_netem "$DELAY_MS" "$JITTER_MS" "$LOSS_PCT" "$RATE_MBPS"
+    T0=$(date +%s.%N); RECOVER=""
+    for _ in $(seq 1 240); do
+      if [ "$(curl -s -m 2 --socks5-hostname "$SOCKS" -o /dev/null -w '%{http_code}' "$TRACE" 2>/dev/null)" = "200" ]; then
+        RECOVER="$(awk -v a="$T0" -v b="$(date +%s.%N)" 'BEGIN { printf "%.0f", (b - a) * 1000 }')"; break
+      fi
+      sleep 0.25
+    done
+    RTT_AFTER="$(rtt_median 5)"
+    emit "{\"exp\":\"blackout\",\"edge\":\"$BEST\",\"profile\":\"$PROFILE\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT,\"rate_mbps\":$RATE_MBPS},\"ready_ms\":$READY0,\"recover_ms\":${RECOVER:-null},\"rtt_after_ms\":${RTT_AFTER:-null}}"
+    notice "F blackout 3 s on $BEST: the tunnel answered again ${RECOVER:-never} ms after the path came back; HTTPS RTT after that ${RTT_AFTER:-?} ms"
+  else
+    emit "{\"exp\":\"blackout\",\"edge\":\"$BEST\",\"profile\":\"$PROFILE\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT,\"rate_mbps\":$RATE_MBPS},\"ready_ms\":null}"
+    notice "F blackout on $BEST: the core never became ready"
+  fi
+  adb pull "$DEV_DIR/core.log" "$OUT/core-blackout.log" >/dev/null 2>&1 || true
+  stop_core
+fi
+
+# ---- Experiment G: the app's own health check (https://www.gstatic.com/generate_204 — the number shown as
+# "Ping" in the app), median of five full requests through the tunnel.
+if [ "$DELAY_MS" -gt 0 ] && [ "$NETEM_OK" = 1 ]; then
+  log "G: app health check (gstatic generate_204) on $BEST"
+  start_core "$BEST"
+  READY0="$(wait_ready 60 || true)"
+  if [ -n "$READY0" ]; then
+    H=""
+    for _ in 1 2 3 4 5; do
+      v="$(curl -s -m 20 --socks5-hostname "$SOCKS" -o /dev/null -w '%{time_starttransfer}' https://www.gstatic.com/generate_204 2>/dev/null)"
+      [ -n "$v" ] && H="$H $(echo "$v" | awk '{printf "%.0f", $1 * 1000}')"
+    done
+    HM="$(echo "$H" | tr ' ' '\n' | sed '/^$/d' | sort -n | awk '{a[NR]=$1} END {if (NR==0) print ""; else print a[int((NR+1)/2)]}')"
+    emit "{\"exp\":\"healthcheck\",\"edge\":\"$BEST\",\"profile\":\"$PROFILE\",\"netem\":{\"delay_ms\":$DELAY_MS,\"jitter_ms\":$JITTER_MS,\"loss_pct\":$LOSS_PCT,\"rate_mbps\":$RATE_MBPS},\"ready_ms\":$READY0,\"rtt_ms\":${HM:-null},\"url\":\"gstatic generate_204\"}"
+    notice "G app health check on $BEST (gstatic generate_204): median ${HM:-?} ms over 5 requests"
+  fi
+  adb pull "$DEV_DIR/core.log" "$OUT/core-healthcheck.log" >/dev/null 2>&1 || true
+  stop_core
+fi
 clear_netem
 
 # ---- Summary.
@@ -298,7 +359,7 @@ clear_netem
   else
     echo "Core: the APK's own x86_64 binary. No shaping requested: the runner's clean path to the Cloudflare edge."
   fi
-  echo "This is **not** the Iranian network: no DPI, no throttling. Compare rows with each other, not with a phone in Iran."
+  echo "Profile **$BENCH_PROFILE** (delay ${DELAY_MS} ms ± ${JITTER_MS} ms, loss ${LOSS_PCT}%, rate cap ${RATE_MBPS:-0} Mbit/s). This is **not** the Iranian network: there is no DPI and no carrier throttling here, only the shaping above — compare rows with each other, not with a phone in Iran."
   echo
   echo "| Experiment | Edge | Profile | netem | ready (ms) | HTTPS RTT (ms) | single flow (Mbit/s) | 4 flows (Mbit/s) |"
   echo "|---|---|---|---|---|---|---|---|"

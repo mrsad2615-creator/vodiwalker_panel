@@ -2,7 +2,7 @@
 """Builds the Psiphon config JSON for one benchmark variant.
 
 The base is a copy of AetherST's PsiphonController.buildPsiphonConfig() — the keys and values the app sends to
-psiphontunnel-2.0.41 — as of 1.18.5 (remote server list on); --no-list gives the 1.18.4 config. --mirror checks the
+psiphontunnel-2.0.41 — as of 1.18.5 (remote server list on, three tunnels); --no-list and --set TunnelPoolSize=null give the 1.18.4 config. --mirror checks the
 copy against the Kotlin source so the two cannot drift unnoticed. Variants add or replace keys (--set key=json).
 DataRootDirectory, LocalSocksProxyPort and UpstreamProxyURL are the bench's own (the app sets them at runtime too).
 
@@ -47,6 +47,7 @@ BASE = {
     "EmitBytesTransferred": True,
     "DeviceRegion": "IR",
     "ConnectionWorkerPoolSize": 12,
+    "TunnelPoolSize": 3,
 }
 
 

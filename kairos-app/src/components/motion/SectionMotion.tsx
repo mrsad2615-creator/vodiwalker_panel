@@ -4,7 +4,7 @@ import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, use
 
 /** Motion system for KAIROS. All motion is local, deterministic, interruptible and opt-out aware. */
 export type MotionSection =
-  | 'dashboard' | 'assistant' | 'tasks' | 'habits' | 'projects' | 'calendar'
+  | 'dashboard' | 'planner' | 'assistant' | 'tasks' | 'habits' | 'projects' | 'calendar'
   | 'focus' | 'analytics' | 'settings' | 'motivation' | 'knowledge';
 
 type RouteDirection = 1 | -1;
@@ -17,6 +17,7 @@ interface RouteMotionProps {
 const easeOutQuint = [0.22, 1, 0.36, 1] as const;
 const routeStyle: Record<MotionSection, { axis: 'x' | 'y'; distance: number; duration: number }> = {
   dashboard: { axis: 'y', distance: 9, duration: 0.3 },
+  planner: { axis: 'x', distance: 12, duration: 0.32 },
   assistant: { axis: 'y', distance: 7, duration: 0.28 },
   tasks: { axis: 'x', distance: 10, duration: 0.28 },
   habits: { axis: 'y', distance: 11, duration: 0.32 },

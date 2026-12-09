@@ -36,9 +36,14 @@ export async function encryptCompanionImage(file: File): Promise<CompanionMediaR
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, await file.arrayBuffer());
   const preview = await makeCompactPreview(file);
-  const previewIv = crypto.getRandomValues(new Uint8Array(12));
-  const previewCiphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: previewIv }, key, await preview.arrayBuffer());
-  return { id: crypto.randomUUID(), createdAt: new Date().toISOString(), mimeType: file.type as CompanionMediaRecord['mimeType'], byteLength: file.size, iv: iv.buffer, ciphertext, previewMimeType: ACCEPTED.has(preview.type) ? preview.type as CompanionMediaRecord['mimeType'] : file.type as CompanionMediaRecord['mimeType'], previewIv: previewIv.buffer, previewCiphertext, isHidden: false, isFeatured: false };
+  const record: CompanionMediaRecord = { id: crypto.randomUUID(), createdAt: new Date().toISOString(), mimeType: file.type as CompanionMediaRecord['mimeType'], byteLength: file.size, iv: iv.buffer, ciphertext, isHidden: false, isFeatured: false };
+  if (preview !== file) {
+    const previewIv = crypto.getRandomValues(new Uint8Array(12));
+    record.previewCiphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: previewIv }, key, await preview.arrayBuffer());
+    record.previewIv = previewIv.buffer;
+    record.previewMimeType = ACCEPTED.has(preview.type) ? preview.type as CompanionMediaRecord['mimeType'] : file.type as CompanionMediaRecord['mimeType'];
+  }
+  return record;
 }
 
 export async function decryptCompanionImage(row: CompanionMediaRecord): Promise<Blob> {

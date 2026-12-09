@@ -13,6 +13,7 @@ import {
   Sliders,
   Sparkles,
   BookOpen,
+  Target,
 } from '@/components/ui/icons';
 import type { NavTab } from '@/types/domain';
 import { applySectionAppearance } from '@/lib/sections';
@@ -34,6 +35,7 @@ import { updateSettings } from '@/lib/db';
 
 const DESTINATIONS: { id: NavTab; label: string; hint: string; icon: typeof Home }[] = [
   { id: 'dashboard', label: 'خانه', hint: 'نمای کلی روز', icon: Home },
+  { id: 'planner', label: 'برنامه‌ریز', hint: 'نقشهٔ هفتگی و ظرفیت واقعی روز', icon: Target },
   { id: 'assistant', label: 'دستیار', hint: 'پرسش و فرمان‌های کایروس', icon: Sparkles },
   { id: 'tasks', label: 'وظایف', hint: 'کارها و اولویت‌ها', icon: CheckSquare },
   { id: 'habits', label: 'عادت‌ها', hint: 'عادت‌ها و پیگیری', icon: Flame },

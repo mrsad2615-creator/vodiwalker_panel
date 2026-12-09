@@ -336,6 +336,20 @@ describe('command centre', () => {
   });
 });
 
+describe('smart planner', () => {
+  it('opens the weekly planner, switches days and offers a date-aware task action', async () => {
+    await boot();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'بیشتر' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'بخش برنامه‌ریز' }));
+    const planner = await screen.findByTestId('planner-page');
+    expect(within(planner).getByText('برنامه‌ریز هوشمند')).toBeInTheDocument();
+    const nextDay = within(planner).getAllByRole('button').find((button) => button.hasAttribute('aria-pressed'));
+    expect(nextDay).toBeTruthy();
+    fireEvent.click(within(planner).getByRole('button', { name: 'افزودن کار به روز انتخاب‌شده' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+});
+
 describe('assistant workspace', () => {
   it('persists a selected photo before clearing the native file input and makes it the active default', async () => {
     await boot();

@@ -18,6 +18,7 @@ import { ProjectsPage } from '@/features/projects/ProjectsPage';
 import { MotivationPage } from '@/features/motivation/MotivationPage';
 import { SampleSetup } from '@/components/settings/SampleSetup';
 import { KnowledgePage } from '@/features/knowledge/KnowledgePage';
+import { PlannerPage } from '@/features/planner/PlannerPage';
 
 type SplashPhase = 'playing' | 'exiting' | 'done';
 
@@ -136,6 +137,7 @@ function KairosRouter() {
           <AnimatePresence mode="wait" initial={false}>
             <SectionRouteMotion key={routeTab} section={routeTab}>
               {routeTab === 'dashboard' && <DashboardPage />}
+              {routeTab === 'planner' && <PlannerPage />}
               {routeTab === 'tasks' && <TasksPage />}
               {routeTab === 'habits' && <HabitsPage />}
               {routeTab === 'projects' && <ProjectsPage />}

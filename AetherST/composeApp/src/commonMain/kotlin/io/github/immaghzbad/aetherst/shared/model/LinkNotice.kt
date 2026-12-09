@@ -12,6 +12,12 @@ enum class LinkNoticeKind {
     BRIDGED,
     /** The search found no link that carries traffic; the next one follows. */
     NONE_FOUND,
+    /**
+     * The link's exit geolocates to the user's own country and no chain leaves elsewhere: the sites that block
+     * that country answer with their block page although the tunnel is up (1.18.7 device report: "the site sees
+     * me as an attacker" while the exit was in Iran and the Psiphon chain had not come up).
+     */
+    EXIT_LOCAL,
 }
 
 /**
@@ -26,7 +32,7 @@ data class LinkNotice(
 ) {
     fun isCurrent(now: Long = System.currentTimeMillis()): Boolean = when (kind) {
         LinkNoticeKind.NONE -> false
-        LinkNoticeKind.SEARCHING, LinkNoticeKind.BRIDGED -> true
+        LinkNoticeKind.SEARCHING, LinkNoticeKind.BRIDGED, LinkNoticeKind.EXIT_LOCAL -> true
         else -> now - at < 2 * 60_000L
     }
 }

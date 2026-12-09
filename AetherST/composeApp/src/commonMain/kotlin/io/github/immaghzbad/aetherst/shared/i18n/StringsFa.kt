@@ -168,6 +168,7 @@ object StringsFa : AppStrings {
     override val LINK_NOTICE_REPLACED = "لینک جدید وصل شد"
     override val LINK_NOTICE_BRIDGED = "لینک مستقیم خاموش است — فعلاً روی Psiphon مستقیم؛ جست‌وجو ادامه دارد"
     override val LINK_NOTICE_NONE_FOUND = "لینک بهتری پیدا نشد — دوباره جست‌وجو می‌شود…"
+    override val LINK_NOTICE_EXIT_LOCAL = "خروجی این اتصال ایران است و زنجیرهٔ Psiphon برقرار نیست — بعضی سایت‌ها این خروجی را مسدود می‌کنند"
     override val STATUS_SCOUT_SEARCHING = "جست‌وجوی قوی‌ترین مسیر…"
     override val CONNECTED_IN = "اتصال در {s} ثانیه"
     override val CONNECT_INSTANT = "آنی"

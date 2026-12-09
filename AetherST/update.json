@@ -1,7 +1,7 @@
 {
-  "version": "1.18.8",
-  "version_code": 45,
+  "version": "1.18.9",
+  "version_code": 46,
   "is_beta": false,
-  "changelog": "GOOL (WireGuard inside WireGuard) gets the MTU it needs: the TUN's packets paid two tunnel headers but were sized for one, so every full-size packet was larger than the path and was lost or re-sent (a 1.18.7 device log: 800 ms page round-trips beside 134 ms pings, 10 MB consumed for 1 MB delivered). GOOL probe cores get the time their two handshakes need (twelve were declared dead at 5 s). The mux waits longer for its port when a previous core still holds it, instead of running the session without link switching.",
+  "changelog": "Sites that showed their block page while the tunnel was up: the exit was in Iran and the Psiphon chain had not come up (1.18.7 device log). The notification and the status line now say so (exit in Iran, chain not up). On a long link Psiphon gets up to 100 s to come up instead of 45 s; when the chain becomes the primary road or the exit changes, the notice ends. Includes the 1.18.8 GOOL MTU fix and the [Data] accounting line.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

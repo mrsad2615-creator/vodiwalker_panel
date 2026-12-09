@@ -168,6 +168,7 @@ object StringsEn : AppStrings {
     override val LINK_NOTICE_REPLACED = "Connected over a new link"
     override val LINK_NOTICE_BRIDGED = "Direct link down — on Psiphon directly while the search goes on"
     override val LINK_NOTICE_NONE_FOUND = "No stronger link found yet — searching again…"
+    override val LINK_NOTICE_EXIT_LOCAL = "This connection exits in Iran without the Psiphon chain — some sites block this exit"
     override val STATUS_SCOUT_SEARCHING = "Searching for the strongest link…"
     override val CONNECTED_IN = "Connected in {s}s"
     override val CONNECT_INSTANT = "Instant"

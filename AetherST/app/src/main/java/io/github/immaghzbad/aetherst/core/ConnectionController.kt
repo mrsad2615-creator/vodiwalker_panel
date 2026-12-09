@@ -161,6 +161,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
          *  since a 1.18.3 device log shows a session in which the chain did not come up in the shorter window while
          *  the direct link carried the user anyway — waiting costs nothing but radio, giving up costs the chain. */
         const val CHAIN_CONNECT_WAIT_SEC: Int = LAST_RESORT_PSIPHON_WAIT_SEC
+        /** The chain's wait on a long link (round-trip at or above [CHAIN_SLOW_LINK_RTT_MS]): Psiphon's own establish timeout is 120 s. */
+        const val CHAIN_CONNECT_WAIT_SLOW_SEC: Int = 100
+        const val CHAIN_SLOW_LINK_RTT_MS: Int = 400
         const val CHAIN_STABLE_WAIT_SEC: Int = 10
         /** HTTP probes that may go unanswered before a fresh WireGuard core counts as data-plane silent. */
         const val DATA_PLANE_TRIES = 2
@@ -1479,7 +1482,27 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (c.isEmpty()) return ""
         coreExitCountryAt = now
         coreExitCountryValue = c
+        noteExitCountry(c)
         return c
+    }
+
+    /**
+     * The exit country as the sites see it. An exit in the user's own country brings that country's region blocks
+     * although the tunnel is up; the user is told so (notification and dashboard status line) while nothing leaves
+     * elsewhere — the chain as the primary road ends the notice, and so does another exit.
+     */
+    private fun noteExitCountry(country: String) {
+        val n = Bridge.linkNotice.value
+        if (mux?.isChainPrimary() == true || country.isBlank() || country != "IR") {
+            if (n.kind == LinkNoticeKind.EXIT_LOCAL) {
+                Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
+                LogRepository.i("[Exit] the exit is ${country.ifBlank { "unknown" }} / the chain is primary -> the exit notice ends")
+            }
+            return
+        }
+        if (n.kind == LinkNoticeKind.EXIT_LOCAL || n.kind == LinkNoticeKind.SEARCHING || n.kind == LinkNoticeKind.BRIDGED) return
+        Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.EXIT_LOCAL, country, System.currentTimeMillis())
+        LogRepository.w("[Exit] the link exits through $country: sites that block it answer with a block page (the chain is not the primary road)")
     }
 
     /**
@@ -1505,6 +1528,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || mux?.isChainPrimary() == true) return@launch
             Bridge.dualLayerActive.value = true
             mux?.setChainPrimary(true)
+            noteExitCountry(coreExitCountryValue)
             LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
         }
     }
@@ -1533,6 +1557,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (direct != "IR") return@launch
                 Bridge.dualLayerActive.value = true
                 mux?.setChainPrimary(true)
+                noteExitCountry(coreExitCountryValue)
                 LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
             }
         }
@@ -1562,6 +1587,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (promote) {
                 Bridge.dualLayerActive.value = true
                 mux?.setChainPrimary(true)
+                noteExitCountry(coreExitCountryValue)
                 LogRepository.w("[ChainEgress] the chain proved faster than the direct ${cfg.protocol} link on two measurements -> primary road now")
             }
             if (last.size >= 2 && !faster(last.last())) return
@@ -2464,6 +2490,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
             LogRepository.i("[Controller] the link in use answers again -> the notice ends")
         }
+        // Another link may leave through another country: the exit is asked again (one small lookup), never from
+        // the ten-minute cache of the link before.
+        if (n.kind == LinkNoticeKind.EXIT_LOCAL || coreExitCountryValue.isNotEmpty()) {
+            coreExitCountryValue = ""
+            coreExitCountryAt = 0L
+            val attemptId = activeAttemptId.get()
+            scope.launch {
+                delay(3_000L)
+                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
+                runCatching { coreExitCountry() }
+            }
+        }
         if (chainOnDirectBridge) scheduleChainUpstreamRestore(activeAttemptId.get())
     }
 
@@ -2529,6 +2567,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             Bridge.dualLayerActive.value = true
             mux?.setChainDirectAlive(false)
             mux?.setChainPrimary(true)
+            noteExitCountry(coreExitCountryValue)
             chainUpAt = System.currentTimeMillis()
             chainEgressSamples.clear()
             Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.BRIDGED, "", System.currentTimeMillis())
@@ -3135,6 +3174,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (!cfg.dualLayer) throw IllegalStateException(reason)
         if (activeAttemptId.get() != attemptId) return
         LogRepository.w("[Controller] Psiphon chain not ready ($reason) -> keeping the direct ${cfg.protocol} link")
+        // Without the chain the direct exit is the one the sites see: an exit in the user's own country is said.
+        val exit = coreExitCountry().ifBlank { lastDirectExitCountry }
+        if (exit.isNotBlank()) noteExitCountry(exit)
         if (_status.value != ConnectionStatus.RUNNING) notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
     }
 
@@ -3155,6 +3197,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainRaiseJob = scope.launch {
             var ready = false
             try {
+                // Psiphon's handshakes take the link's round-trip each: on a long link (1.18.7 device log: 700 ms
+                // handshakes, "not ready" after 45 s, the exit then in Iran and the sites' block pages) it gets
+                // the time of its own establish timeout; on a short one the usual wait.
+                val rtt = runCatching { LinkProbe.ping(activeCorePort, "chain-rtt") }.getOrDefault(-1)
+                val waitSec = if (rtt >= CHAIN_SLOW_LINK_RTT_MS) CHAIN_CONNECT_WAIT_SLOW_SEC else CHAIN_CONNECT_WAIT_SEC
+                if (waitSec != CHAIN_CONNECT_WAIT_SEC) LogRepository.i("[Controller] the link answers in ${rtt}ms -> Psiphon gets up to ${waitSec}s")
                 val started = startPsiphonOnce(cfg, httpUpstream, "Psiphon.bg") && PsiphonController.isRunning()
                 if (activeAttemptId.get() != attemptId) {
                     // Stopped while Psiphon was starting: nothing owns this tunnel any more.
@@ -3163,7 +3211,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 if (started) {
                     var waitPsiphon = 0
-                    while (waitPsiphon < CHAIN_CONNECT_WAIT_SEC && !PsiphonController.isConnected()) {
+                    while (waitPsiphon < waitSec && !PsiphonController.isConnected()) {
                         delay(1_000.milliseconds)
                         waitPsiphon++
                         if (activeAttemptId.get() != attemptId) return@launch
@@ -3517,7 +3565,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 var directExit: IpInfoRepository.ExitCountry? = null
                 if (source == "psiphon" && activeCorePort > 0 && activeCorePort != port) {
                     directExit = IpInfoRepository.fetchExitCountry("127.0.0.1", activeCorePort, useProxy = true)
-                    directExit?.countryCode?.uppercase()?.takeIf { it.isNotBlank() }?.let { lastDirectExitCountry = it }
+                    directExit?.countryCode?.uppercase()?.takeIf { it.isNotBlank() }?.let { lastDirectExitCountry = it; noteExitCountry(it) }
                     if (activeAttemptId.get() != attemptId) return@launch
                 }
                 // While the chain is up, the direct link behind it is asked the same question every time the chain is

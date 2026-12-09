@@ -1349,6 +1349,7 @@ class AetherVpnService : VpnService() {
             LinkNoticeKind.REPLACED -> strings.LINK_NOTICE_REPLACED + (n.detail.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
             LinkNoticeKind.BRIDGED -> strings.LINK_NOTICE_BRIDGED
             LinkNoticeKind.NONE_FOUND -> strings.LINK_NOTICE_NONE_FOUND
+            LinkNoticeKind.EXIT_LOCAL -> strings.LINK_NOTICE_EXIT_LOCAL
             LinkNoticeKind.NONE -> null
         }
     }

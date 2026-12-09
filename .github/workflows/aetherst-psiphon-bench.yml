@@ -66,7 +66,7 @@ jobs:
           echo "build took $(( $(date +%s) - START )) s"
           "$RUNNER_TEMP/psiphon" -v | head -n 3
 
-      - name: Run the benchmark (root: network namespace, netem, NAT)
+      - name: "Run the benchmark (root: network namespace, netem, NAT)"
         run: |
           set -o pipefail
           sudo -E env PATH="$PATH" PSIPHON_BIN="$RUNNER_TEMP/psiphon" BENCH_TRACE_FILE="$PWD/psiphon-bench-trace.log" \

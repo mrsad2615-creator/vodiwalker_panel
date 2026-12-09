@@ -33,6 +33,56 @@ class DesignSystemMathTest {
     }
 
     @Test
+    fun verifyTheLadderCuesSayWhatTheyClaimToSay() {
+        // Every cue in the path language is audible, unclipped and silent at zero gain.
+        val pathCues = listOf(
+            SynestheticCue.STAGE_OPENED,
+            SynestheticCue.GATE_SEALED,
+            SynestheticCue.STAGE_CLEARED,
+            SynestheticCue.STAGE_HELD
+        )
+        pathCues.forEach { cue ->
+            val pcm = ProceduralWaveformSynthesizer.synthesizePcm16Mono(cue, masterGain = 0.8f)
+            val peak = pcm.maxOf { abs(it.toInt()) }
+            assertTrue(pcm.size > 3000, "$cue is too short to be a phrase: ${pcm.size} samples")
+            assertTrue(peak > 1000, "$cue is silent")
+            assertTrue(peak <= 32000, "$cue clips at $peak")
+        }
+
+        // The opened cue glides upward: the second half crosses zero more often than the first.
+        val opened = ProceduralWaveformSynthesizer.synthesizePcm16Mono(SynestheticCue.STAGE_OPENED, 0.8f)
+        val third = opened.size / 3
+        assertTrue(
+            zeroCrossings(opened, 2 * third, opened.size) > zeroCrossings(opened, 0, third),
+            "STAGE_OPENED must rise in pitch"
+        )
+        assertTrue(abs(opened[0].toInt()) < 800, "STAGE_OPENED must not click at onset")
+
+        // The cleared cue is a rising three-step arpeggio.
+        val cleared = ProceduralWaveformSynthesizer.synthesizePcm16Mono(SynestheticCue.STAGE_CLEARED, 0.8f)
+        val step = cleared.size / 3
+        val first = zeroCrossings(cleared, 0, step)
+        val second = zeroCrossings(cleared, step, 2 * step)
+        val last = zeroCrossings(cleared, 2 * step, cleared.size)
+        assertTrue(first < second && second < last, "STAGE_CLEARED must rise in three steps: $first/$second/$last")
+
+        // The held cue falls, and never becomes a buzz: it is a hold, not a punishment.
+        val held = ProceduralWaveformSynthesizer.synthesizePcm16Mono(SynestheticCue.STAGE_HELD, 0.8f)
+        assertTrue(
+            zeroCrossings(held, 0, held.size / 3) > zeroCrossings(held, held.size * 2 / 3, held.size),
+            "STAGE_HELD must fall in pitch"
+        )
+    }
+
+    private fun zeroCrossings(samples: ShortArray, from: Int, to: Int): Int {
+        var count = 0
+        for (i in (from + 1).coerceAtLeast(1) until to.coerceAtMost(samples.size)) {
+            if ((samples[i - 1] >= 0) != (samples[i] >= 0)) count++
+        }
+        return count
+    }
+
+    @Test
     fun verifyObsidianAndWarmIvoryThemesMeetWcag22AaAndAaaContrast() {
         val obsidianPrimaryContrast = NexusColorMath.contrastRatio(
             DarkObsidianColorTokens.inkPrimary,

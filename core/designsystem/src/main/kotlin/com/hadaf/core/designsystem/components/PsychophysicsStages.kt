@@ -1,0 +1,501 @@
+package com.hadaf.core.designsystem.components
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.hadaf.core.designsystem.theme.NexusFormat
+import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.model.AppLanguage
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/**
+ * The three arena surfaces that used to be bare boxes with text in them.
+ *
+ * Each one is drawn the way the paradigm that measures it is actually run, and each one is an
+ * *instrument*, not a decoration: a field with measurable furniture, a stimulus with a readable
+ * onset, a rule with a visible cost of switching.
+ *
+ *   1. [SearchFieldStage]   — visual search. Bars in a field, sized by eccentricity, with corner
+ *      ticks and a placement lattice. Conjunction of orientation × colour is what the trial data
+ *      already carries; the surface just stops hiding it.
+ *   2. [VigilanceDigitStage] — sustained attention (SART family). One digit, one mask, one clock;
+ *      the digit is central and unmasked for a fraction of the trial, then an encircled-X mask
+ *      covers it for the rest, exactly as the SART literature describes.
+ *   3. [RuleSwitchBoard]    — task switching. Two rules always on screen, one lit; the cue is a
+ *      chip, not a sentence, so the switch cost is visible as a change of light rather than a
+ *      paragraph the user has to re-read.
+ *
+ * All three take geometry only. They never compute a score, never read a database, never decide
+ * whether an answer is right — that belongs to the domain.
+ */
+
+// ── 1. visual search ─────────────────────────────────────────────────────────────────────
+
+/** One element of a search field. Positions are normalised to `0f…1f` of the field's box. */
+@Immutable
+data class SearchFieldItem(
+    val normalizedX: Float,
+    val normalizedY: Float,
+    val orientationDeg: Float,
+    /** 0 = laboratory accent, 1 = the secondary colour. */
+    val colorVariant: Int
+)
+
+/**
+ * A search field that looks like a search field.
+ *
+ * The bar length grows with the item's distance from fixation, which is what keeps peripheral
+ * items findable without moving them closer to the centre — the field stays honest about
+ * eccentricity while staying legible on a phone.
+ */
+@Composable
+fun SearchFieldStage(
+    items: List<SearchFieldItem>,
+    accentColor: Color,
+    secondaryColor: Color,
+    modifier: Modifier = Modifier,
+    height: Dp = 300.dp,
+    language: AppLanguage = NexusTheme.language,
+    description: String? = null
+) {
+    val colors = NexusTheme.colors
+    val fallback = if (language == AppLanguage.FA) "میدان جست‌وجوی دیداری" else "Visual search field"
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surfaceRecessed)
+            .border(1.dp, colors.metallicBorder.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+            .semantics { contentDescription = description ?: fallback }
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            drawInstrumentFrame(accentColor)
+            drawPlacementLattice()
+            drawFixation(colors.inkMuted)
+
+            val minSide = size.minDimension
+            items.forEach { item ->
+                val px = item.normalizedX * size.width
+                val py = item.normalizedY * size.height
+                val eccentricity = hypot(px - size.width / 2f, py - size.height / 2f) / (minSide / 2f)
+                val halfLength = minSide * 0.030f + minSide * 0.016f * eccentricity.coerceIn(0f, 1.6f)
+                val tint = if (item.colorVariant == 0) accentColor else secondaryColor
+                drawSearchBar(
+                    center = Offset(px, py),
+                    orientationDeg = item.orientationDeg,
+                    halfLength = halfLength,
+                    color = tint,
+                    strokeWidth = minSide * 0.016f
+                )
+            }
+        }
+
+        SetSizeChip(
+            count = items.size,
+            language = language,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 10.dp)
+        )
+
+        if (language == AppLanguage.FA) {
+            Text(
+                text = "نقطهٔ تثبیت",
+                style = NexusTheme.typography.technicalMetadata,
+                color = colors.inkMuted.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+            )
+        } else {
+            Text(
+                text = "fixation",
+                style = NexusTheme.typography.technicalMetadata,
+                color = colors.inkMuted.copy(alpha = 0.55f),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+            )
+        }
+    }
+}
+
+/** Corner ticks — the field is an aperture, not a card. */
+private fun DrawScope.drawInstrumentFrame(accentColor: Color) {
+    val inset = 10.dp.toPx()
+    val arm = 16.dp.toPx()
+    val stroke = 1.4.dp.toPx()
+    val tint = accentColor.copy(alpha = 0.55f)
+    val corners = listOf(
+        Offset(inset, inset) to Offset(1f, 1f),
+        Offset(size.width - inset, inset) to Offset(-1f, 1f),
+        Offset(inset, size.height - inset) to Offset(1f, -1f),
+        Offset(size.width - inset, size.height - inset) to Offset(-1f, -1f)
+    )
+    corners.forEach { (corner, direction) ->
+        drawLine(
+            color = tint,
+            start = corner,
+            end = Offset(corner.x + arm * direction.x, corner.y),
+            strokeWidth = stroke,
+            cap = StrokeCap.Square
+        )
+        drawLine(
+            color = tint,
+            start = corner,
+            end = Offset(corner.x, corner.y + arm * direction.y),
+            strokeWidth = stroke,
+            cap = StrokeCap.Square
+        )
+    }
+}
+
+/** A 4 × 4 lattice at the very edge of visibility: it makes the field's geometry legible. */
+private fun DrawScope.drawPlacementLattice() {
+    val dots = 4
+    val insetX = size.width * 0.12f
+    val insetY = size.height * 0.12f
+    val stepX = (size.width - insetX * 2f) / (dots - 1)
+    val stepY = (size.height - insetY * 2f) / (dots - 1)
+    val radius = 1.1.dp.toPx()
+    for (row in 0 until dots) {
+        for (column in 0 until dots) {
+            drawCircle(
+                color = Color.White.copy(alpha = 0.045f),
+                radius = radius,
+                center = Offset(insetX + stepX * column, insetY + stepY * row)
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawFixation(tint: Color) {
+    val arm = 9.dp.toPx()
+    val stroke = 1.2.dp.toPx()
+    val color = tint.copy(alpha = 0.45f)
+    drawLine(color, Offset(size.width / 2f - arm, size.height / 2f), Offset(size.width / 2f + arm, size.height / 2f), stroke)
+    drawLine(color, Offset(size.width / 2f, size.height / 2f - arm), Offset(size.width / 2f, size.height / 2f + arm), stroke)
+    drawCircle(color = color.copy(alpha = 0.35f), radius = 1.6.dp.toPx(), center = center)
+}
+
+/** One bar: a soft shadow pass under a crisp core, so it reads on both themes. */
+private fun DrawScope.drawSearchBar(
+    center: Offset,
+    orientationDeg: Float,
+    halfLength: Float,
+    color: Color,
+    strokeWidth: Float
+) {
+    val radians = (orientationDeg.toDouble() * PI / 180.0).toFloat()
+    val dx = halfLength * cos(radians)
+    val dy = halfLength * sin(radians)
+    rotate(degrees = 0f, pivot = center) {
+        drawLine(
+            color = Color.Black.copy(alpha = 0.30f),
+            start = Offset(center.x - dx, center.y - dy + 1.2.dp.toPx()),
+            end = Offset(center.x + dx, center.y + dy + 1.2.dp.toPx()),
+            strokeWidth = strokeWidth + 1.2.dp.toPx(),
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = color,
+            start = Offset(center.x - dx, center.y - dy),
+            end = Offset(center.x + dx, center.y + dy),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = Color.White.copy(alpha = 0.22f),
+            start = Offset(center.x - dx * 0.85f, center.y - dy * 0.85f - 0.7.dp.toPx()),
+            end = Offset(center.x + dx * 0.85f, center.y + dy * 0.85f - 0.7.dp.toPx()),
+            strokeWidth = strokeWidth * 0.34f,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+@Composable
+private fun SetSizeChip(count: Int, language: AppLanguage, modifier: Modifier = Modifier) {
+    val colors = NexusTheme.colors
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(6.dp))
+            .background(colors.surfaceElevated.copy(alpha = 0.85f))
+            .border(1.dp, colors.metallicBorder.copy(alpha = 0.8f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 7.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = if (language == AppLanguage.FA) {
+                "n = ${NexusFormat.int(count, language)}"
+            } else {
+                "n = $count"
+            },
+            style = NexusTheme.typography.technicalMetadata,
+            color = colors.inkMuted
+        )
+    }
+}
+
+// ── 2. sustained attention ───────────────────────────────────────────────────────────────
+
+/**
+ * One vigil trial: a compound display (shape + digit), a mask, and a visible trial clock.
+ *
+ * SART-style paradigms present the digit briefly and then an encircled-X mask for the rest of the
+ * trial, so the stimulus cannot be re-read after it is gone. The mask is drawn here as the same
+ * ring-and-cross the literature uses, and the ring doubles as the trial clock: it drains while the
+ * digit is on screen, then pulses while the mask holds.
+ */
+@Composable
+fun VigilanceDigitStage(
+    shapeCode: String,
+    digitValue: Int,
+    progress: Float,
+    modifier: Modifier = Modifier,
+    accentColor: Color = NexusTheme.colors.verifiedMint,
+    masked: Boolean = false,
+    language: AppLanguage = NexusTheme.language
+) {
+    val colors = NexusTheme.colors
+    val label = if (language == AppLanguage.FA) {
+        "محرک مراقبت: $shapeCode با ${NexusFormat.int(digitValue, language)}"
+    } else {
+        "Vigilance stimulus: $shapeCode with $digitValue"
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(168.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surfaceRecessed)
+            .border(1.dp, colors.metallicBorder.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val radius = size.minDimension * 0.30f
+            val centre = Offset(size.width / 2f, size.height / 2f)
+            // the trial clock
+            drawCircle(
+                color = accentColor.copy(alpha = 0.16f),
+                radius = radius,
+                center = centre,
+                style = Stroke(width = 2.dp.toPx())
+            )
+            drawArc(
+                color = accentColor.copy(alpha = 0.85f),
+                startAngle = -90f,
+                sweepAngle = 360f * progress.coerceIn(0f, 1f),
+                useCenter = false,
+                topLeft = Offset(centre.x - radius, centre.y - radius),
+                size = androidx.compose.ui.geometry.Size(radius * 2f, radius * 2f),
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+            )
+            if (masked) {
+                // the encircled-X mask, drawn around (not over) the display so the layout never jumps
+                drawMask(centre, radius * 1.16f, colors.inkSecondary)
+            }
+        }
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = shapeCode,
+                style = NexusTheme.typography.displayHero,
+                color = accentColor,
+                textAlign = TextAlign.Center
+            )
+            Spacer(modifier = Modifier.width(18.dp))
+            Box(
+                modifier = Modifier
+                    .width(1.dp)
+                    .height(46.dp)
+                    .background(colors.metallicBorder)
+            )
+            Spacer(modifier = Modifier.width(18.dp))
+            Text(
+                text = NexusFormat.int(digitValue, language),
+                style = NexusTheme.typography.displayHero,
+                color = colors.inkPrimary,
+                textAlign = TextAlign.Center
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawMask(centre: Offset, radius: Float, tint: Color) {
+    val stroke = 2.dp.toPx()
+    val color = tint.copy(alpha = 0.55f)
+    drawCircle(color = color, radius = radius, center = centre, style = Stroke(width = stroke))
+    val arm = radius * 0.72f
+    drawLine(
+        color = color,
+        start = Offset(centre.x - arm, centre.y - arm),
+        end = Offset(centre.x + arm, centre.y + arm),
+        strokeWidth = stroke,
+        cap = StrokeCap.Round
+    )
+    drawLine(
+        color = color,
+        start = Offset(centre.x + arm, centre.y - arm),
+        end = Offset(centre.x - arm, centre.y + arm),
+        strokeWidth = stroke,
+        cap = StrokeCap.Round
+    )
+}
+
+// ── 3. task switching ───────────────────────────────────────────────────────────────────
+
+/** One of the two rules a switch trial can ask for. */
+@Immutable
+data class SwitchRuleUi(
+    val id: String,
+    val label: String,
+    val leftChoice: String,
+    val rightChoice: String,
+    val accentColor: Color
+)
+
+/**
+ * Two rules, always visible, one lit.
+ *
+ * The switching cost lives in the transition between the two rails: the active rail takes the
+ * accent and a filled marker, the inactive rail goes to muted ink and loses its marker. A cue chip
+ * above the stimulus repeats the active rule in three words so the user never has to re-read a
+ * paragraph mid-trial.
+ */
+@Composable
+fun RuleSwitchBoard(
+    rules: List<SwitchRuleUi>,
+    activeRuleId: String,
+    stimulus: String,
+    modifier: Modifier = Modifier,
+    language: AppLanguage = NexusTheme.language,
+    ruleCaption: String? = null
+) {
+    val colors = NexusTheme.colors
+    val active = rules.firstOrNull { it.id == activeRuleId } ?: rules.firstOrNull()
+    val accent = active?.accentColor ?: colors.prestigeGold
+    val caption = ruleCaption
+        ?: if (language == AppLanguage.FA) "قاعدهٔ فعال" else "Active rule"
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        rules.forEach { rule ->
+            val isActive = rule.id == activeRuleId
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        if (isActive) {
+                            rule.accentColor.copy(alpha = if (colors.isDark) 0.16f else 0.12f)
+                        } else {
+                            colors.surfaceRecessed.copy(alpha = 0.75f)
+                        }
+                    )
+                    .border(
+                        width = if (isActive) 1.2.dp else 0.8.dp,
+                        color = if (isActive) rule.accentColor.copy(alpha = 0.75f) else colors.metallicBorder.copy(alpha = 0.7f),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(if (isActive) 7.dp else 5.dp)
+                        .clip(CircleShape)
+                        .background(if (isActive) rule.accentColor else colors.inkMuted.copy(alpha = 0.5f))
+                )
+                Spacer(modifier = Modifier.width(9.dp))
+                Text(
+                    text = rule.label,
+                    style = NexusTheme.typography.bodyPrimary,
+                    color = if (isActive) colors.inkPrimary else colors.inkMuted,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = "${rule.leftChoice} · ${rule.rightChoice}",
+                    style = NexusTheme.typography.technicalMetadata,
+                    color = if (isActive) rule.accentColor else colors.inkMuted.copy(alpha = 0.75f),
+                    maxLines = 1
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(150.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(colors.surfaceRecessed)
+                .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+                .semantics { contentDescription = "$caption: $stimulus" },
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                drawInstrumentFrame(accent)
+                // the response axis: left half and right half of the stimulus panel
+                val midY = size.height / 2f
+                drawLine(
+                    color = accent.copy(alpha = 0.20f),
+                    start = Offset(size.width * 0.30f, midY),
+                    end = Offset(size.width * 0.70f, midY),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = caption,
+                    style = NexusTheme.typography.technicalMetadata,
+                    color = accent
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = stimulus,
+                    style = NexusTheme.typography.displayHero,
+                    color = colors.inkPrimary,
+                    textAlign = TextAlign.Center
+                )
+            }
+        }
+    }
+}

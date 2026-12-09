@@ -54,6 +54,7 @@ import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
 import com.hadaf.core.designsystem.components.KeystrokeHeatmapPanel
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
+import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
 import com.hadaf.core.designsystem.components.NexusGlyph
@@ -70,6 +71,7 @@ import com.hadaf.domain.psychometrics.generators.TypingDrillPromptSpec
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.StimulusSeedDomain
@@ -85,6 +87,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 enum class TypeStageMode {
     OVERVIEW,
@@ -106,7 +109,15 @@ data class TypeLabUiState(
     val customCorpusText: String = "",
     val historicalWeakDigraphs: List<String> = emptyList(),
     val activeDrillSpec: TypingDrillPromptSpec? = null,
-    val lastOutcome: CommittedSessionOutcome? = null
+    val lastOutcome: CommittedSessionOutcome? = null,
+    /** The stage of this protocol's 36-stage path that is open. */
+    val activeStage: Int = 1,
+    val clearedStages: Int = 0,
+    val lastStagePassed: Boolean? = null,
+    val lastStageAccuracyPct: Int = 0,
+    val lastStageBarPct: Int = 70,
+    val lastStagePlayed: Int = 0,
+    val lastAdvancedToStage: Int? = null
 )
 
 @HiltViewModel
@@ -136,19 +147,39 @@ class TypeLaboratoryViewModel @Inject constructor(
 
     fun selectExercise(exerciseId: ExerciseId) {
         viewModelScope.launch {
-            val lvl = repository.getExerciseDifficulty(exerciseId)
+            val position = repository.ladderPosition(exerciseId)
             internalState.update {
                 it.copy(
                     stage = TypeStageMode.BRIEFING,
                     selectedExercise = exerciseId,
-                    activeDifficulty = lvl
+                    activeStage = position.stage,
+                    clearedStages = position.clearedStages,
+                    activeDifficulty = position.dials.load,
+                    lastStagePassed = null,
+                    lastAdvancedToStage = null
                 )
             }
         }
     }
 
+    /** Practice-only nudge; the scored drill takes its load from the open stage. */
     fun setManualDifficulty(level: Int) {
         internalState.update { it.copy(activeDifficulty = level.coerceIn(1, 10)) }
+    }
+
+    /** Opens a stage the path already allows; locked stages are road not yet reached. */
+    fun selectStage(stage: Int) {
+        val current = internalState.value
+        if (!StageLadder.isUnlocked(current.clearedStages, stage)) return
+        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
+        internalState.update {
+            it.copy(
+                activeStage = target,
+                activeDifficulty = StageLadder.load(target),
+                lastStagePassed = null,
+                lastAdvancedToStage = null
+            )
+        }
     }
 
     fun saveCustomCorpus(text: String) {
@@ -159,14 +190,26 @@ class TypeLaboratoryViewModel @Inject constructor(
 
     fun quickStartExercise(exerciseId: ExerciseId, language: AppLanguage) {
         viewModelScope.launch {
-            val lvl = repository.getExerciseDifficulty(exerciseId)
-            launchDrill(exerciseId, lvl, language, isPractice = false)
+            val position = repository.ladderPosition(exerciseId)
+            internalState.update {
+                it.copy(
+                    selectedExercise = exerciseId,
+                    activeStage = position.stage,
+                    clearedStages = position.clearedStages
+                )
+            }
+            launchDrill(exerciseId, position.dials.load, language, isPractice = false)
         }
     }
 
     fun startDrill(language: AppLanguage, isPractice: Boolean) {
         val current = internalState.value
-        launchDrill(current.selectedExercise, current.activeDifficulty, language, isPractice)
+        val load = if (isPractice) {
+            (StageLadder.load(current.activeStage) - 1).coerceIn(1, 10)
+        } else {
+            StageLadder.load(current.activeStage)
+        }
+        launchDrill(current.selectedExercise, load, language, isPractice)
     }
 
     private fun launchDrill(exerciseId: ExerciseId, difficulty: Int, language: AppLanguage, isPractice: Boolean) {
@@ -217,11 +260,30 @@ class TypeLaboratoryViewModel @Inject constructor(
                 keystrokes = keystrokes
             )
             val weakDg = outcome.typingSummary?.slowestDigraphs?.map { it.digraph }.orEmpty()
+            val barPct = StageLadder.passBar(current.activeStage)
+            val accuracyPct = (outcome.metric.accuracy * 100.0).roundToInt().coerceIn(0, 100)
+            val passed = !current.isPracticeMode && accuracyPct >= barPct
+            val position = if (current.isPracticeMode) {
+                null
+            } else {
+                repository.recordStageOutcome(
+                    exerciseId = current.selectedExercise,
+                    stage = current.activeStage,
+                    passed = passed
+                )
+            }
             internalState.update {
                 it.copy(
                     stage = TypeStageMode.POST_SESSION_TELEMETRY,
                     lastOutcome = outcome,
-                    historicalWeakDigraphs = weakDg.ifEmpty { it.historicalWeakDigraphs }
+                    historicalWeakDigraphs = weakDg.ifEmpty { it.historicalWeakDigraphs },
+                    lastStagePassed = if (current.isPracticeMode) null else passed,
+                    lastStageAccuracyPct = accuracyPct,
+                    lastStageBarPct = barPct,
+                    lastStagePlayed = current.activeStage,
+                    activeStage = position?.stage ?: it.activeStage,
+                    clearedStages = position?.clearedStages ?: it.clearedStages,
+                    lastAdvancedToStage = if (passed) position?.stage else null
                 )
             }
         }
@@ -301,6 +363,25 @@ fun TypeLaboratoryScreen(
     val context = LocalContext.current
     val feedback = remember(context) { SynestheticFeedbackController(context) }
 
+    // The path speaks when a stage is met and when it is judged; a gate is heavier than a step.
+    LaunchedEffect(state.stage, state.activeStage) {
+        if (state.stage == TypeStageMode.BRIEFING) {
+            if (StageLadder.isGate(state.activeStage)) {
+                feedback.triggerGateSealed()
+            } else {
+                feedback.triggerStageOpened()
+            }
+        }
+    }
+
+    LaunchedEffect(state.lastStagePlayed) {
+        when (state.lastStagePassed) {
+            true -> feedback.triggerStageCleared()
+            false -> feedback.triggerStageHeld()
+            null -> Unit
+        }
+    }
+
     when (state.stage) {
         TypeStageMode.OVERVIEW -> TypeOverviewContent(
             state = state,
@@ -320,7 +401,8 @@ fun TypeLaboratoryScreen(
             onSaveCustomCorpus = viewModel::saveCustomCorpus,
             onBack = viewModel::returnToOverview,
             onStartPractice = { viewModel.startDrill(lang, isPractice = true) },
-            onStartFull = { viewModel.startDrill(lang, isPractice = false) }
+            onStartFull = { viewModel.startDrill(lang, isPractice = false) },
+            onSelectStage = viewModel::selectStage
         )
         TypeStageMode.ACTIVE_ARENA -> {
             val drill = state.activeDrillSpec
@@ -388,7 +470,8 @@ private fun TypeBriefingContent(
     onSaveCustomCorpus: (String) -> Unit,
     onBack: () -> Unit,
     onStartPractice: () -> Unit,
-    onStartFull: () -> Unit
+    onStartFull: () -> Unit,
+    onSelectStage: (Int) -> Unit
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
@@ -398,6 +481,9 @@ private fun TypeBriefingContent(
     LaboratoryBriefingDeck(
         exerciseId = state.selectedExercise,
         difficulty = state.activeDifficulty,
+        ladderStage = state.activeStage,
+        ladderCleared = state.clearedStages,
+        onSelectStage = onSelectStage,
         quickRule = typeQuickRule(state.selectedExercise),
         onDifficultyChange = onDifficultyChange,
         onBack = onBack,
@@ -755,6 +841,18 @@ private fun TypeTelemetryReport(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (state.lastStagePassed != null || state.lastStageAccuracyPct > 0) {
+            StageOutcomeCard(
+                stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
+                passed = state.lastStagePassed,
+                accuracyPct = state.lastStageAccuracyPct,
+                barPct = state.lastStageBarPct,
+                advancedToStage = state.lastAdvancedToStage,
+                clearedStages = state.clearedStages,
+                accentColor = accent
+            )
+        }
+
         NexusSpecularCard(accentBorderOverride = accent) {
             Text(
                 text = BilingualText("نتیجه تمرین تایپ", "Typing Run Complete").resolve(lang),

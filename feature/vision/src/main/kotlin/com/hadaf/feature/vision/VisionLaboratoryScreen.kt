@@ -61,6 +61,8 @@ import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
+import com.hadaf.core.designsystem.components.SearchFieldItem
+import com.hadaf.core.designsystem.components.SearchFieldStage
 import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
@@ -370,6 +372,27 @@ fun VisionLaboratoryScreen(
     val context = LocalContext.current
     val feedback = remember(context) { SynestheticFeedbackController(context) }
     val spec = HadafScientificCatalog.protocolFor(state.selectedExercise)
+
+    // The path speaks on two occasions only: when a stage is met, and when it is judged.
+    // Meeting a gate is a heavier sound than meeting a step, so the phase boundary is audible
+    // before the run starts — not only after it fails.
+    LaunchedEffect(state.stage, state.activeStage) {
+        if (state.stage == VisionStageMode.BRIEFING) {
+            if (StageLadder.isGate(state.activeStage)) {
+                feedback.triggerGateSealed()
+            } else {
+                feedback.triggerStageOpened()
+            }
+        }
+    }
+
+    LaunchedEffect(state.lastStagePlayed) {
+        when (state.lastStagePassed) {
+            true -> feedback.triggerStageCleared()
+            false -> feedback.triggerStageHeld()
+            null -> Unit
+        }
+    }
 
     when (state.stage) {
         VisionStageMode.OVERVIEW -> VisionOverviewContent(
@@ -724,40 +747,20 @@ private fun VisualSearchTrialView(
             )
         }
 
-        val canvasDesc = BilingualText("میدان جستجوی دیداری", "Visual search stimulus field").resolve(lang)
-        SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(290.dp)
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(colors.surfaceRecessed)
-                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-                    .semantics { contentDescription = canvasDesc }
-            ) {
-                val cx = size.width * 0.5f
-                val cy = size.height * 0.5f
-                drawLine(colors.inkMuted.copy(alpha = 0.4f), Offset(cx - 10f, cy), Offset(cx + 10f, cy), 2f)
-                drawLine(colors.inkMuted.copy(alpha = 0.4f), Offset(cx, cy - 10f), Offset(cx, cy + 10f), 2f)
-
-                trial.items.forEach { item ->
-                    val px = item.normalizedX * size.width
-                    val py = item.normalizedY * size.height
-                    val rad = (item.orientationDeg * PI / 180.0).toFloat()
-                    val halfLen = 20f
-                    val dx = halfLen * cos(rad)
-                    val dy = halfLen * sin(rad)
-                    val c = if (item.colorVariant == 0) accent else secondaryStimulus
-                    drawLine(
-                        color = c,
-                        start = Offset(px - dx, py - dy),
-                        end = Offset(px + dx, py + dy),
-                        strokeWidth = 6.5f,
-                        cap = StrokeCap.Round
-                    )
-                }
-            }
-        }
+        SearchFieldStage(
+            items = trial.items.map { item ->
+                SearchFieldItem(
+                    normalizedX = item.normalizedX,
+                    normalizedY = item.normalizedY,
+                    orientationDeg = item.orientationDeg,
+                    colorVariant = item.colorVariant
+                )
+            },
+            accentColor = accent,
+            secondaryColor = secondaryStimulus,
+            language = lang,
+            height = 300.dp
+        )
 
         Row(
             modifier = Modifier.fillMaxWidth(),

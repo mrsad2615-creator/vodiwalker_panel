@@ -21,7 +21,19 @@ enum class SynestheticCue {
     READ_WARM_PAGE_HARMONIC,
     BRAIN_RESONANT_PULSE,
     MASTERY_CHIME,
-    COGNITIVE_ERROR_DAMPED
+    COGNITIVE_ERROR_DAMPED,
+
+    /** A stage of the 36-stage path has opened: a short rising two-note glide. */
+    STAGE_OPENED,
+
+    /** A gate has sealed the end of a phase: a low bronze body with a metallic edge. */
+    GATE_SEALED,
+
+    /** The run cleared its bar: a three-step rise, the loudest thing the path ever says. */
+    STAGE_CLEARED,
+
+    /** The run did not clear its bar: a damped fall, deliberately quiet — a hold, not a penalty. */
+    STAGE_HELD
 }
 
 /**
@@ -40,6 +52,10 @@ object ProceduralWaveformSynthesizer {
             SynestheticCue.BRAIN_RESONANT_PULSE -> 38
             SynestheticCue.MASTERY_CHIME -> 115
             SynestheticCue.COGNITIVE_ERROR_DAMPED -> 65
+            SynestheticCue.STAGE_OPENED -> 80
+            SynestheticCue.GATE_SEALED -> 150
+            SynestheticCue.STAGE_CLEARED -> 190
+            SynestheticCue.STAGE_HELD -> 95
         }
         val totalSamples = (SAMPLE_RATE_HZ * durationMs) / 1000
         val pcm = ShortArray(totalSamples)
@@ -79,6 +95,39 @@ object ProceduralWaveformSynthesizer {
                 SynestheticCue.COGNITIVE_ERROR_DAMPED -> {
                     val env = exp(-progress * 5.8)
                     env * (0.65 * sin(2.0 * PI * 185.0 * t) + 0.35 * sin(2.0 * PI * 262.0 * t))
+                }
+                // A door opening: a soft attack, then a glide from G4 to D5
+                SynestheticCue.STAGE_OPENED -> {
+                    val attack = (progress / 0.14).coerceAtMost(1.0)
+                    val env = attack * exp(-progress * 2.6)
+                    val freq = 392.0 + 195.0 * progress
+                    env * (0.70 * sin(2.0 * PI * freq * t) + 0.30 * sin(4.0 * PI * freq * t))
+                }
+                // A seal: bronze body (D3 + A3) with a short metallic partial
+                SynestheticCue.GATE_SEALED -> {
+                    val env = exp(-progress * 5.4)
+                    val body = 0.46 * sin(2.0 * PI * 146.83 * t) +
+                        0.28 * sin(2.0 * PI * 220.0 * t) +
+                        0.14 * sin(2.0 * PI * 293.66 * t)
+                    val edge = 0.12 * exp(-progress * 14.0) * sin(2.0 * PI * 1174.66 * t)
+                    env * (body + edge)
+                }
+                // Cleared: three rising steps (C5, E5, G5) with one shimmer partial
+                SynestheticCue.STAGE_CLEARED -> {
+                    val env = exp(-progress * 2.2)
+                    val freq = when {
+                        progress < 0.34 -> 523.25
+                        progress < 0.67 -> 659.25
+                        else -> 783.99
+                    }
+                    env * (0.74 * sin(2.0 * PI * freq * t) + 0.26 * sin(4.0 * PI * freq * t))
+                }
+                // Held: a damped fall of a minor third (E4 to C4), no bright partials
+                SynestheticCue.STAGE_HELD -> {
+                    val attack = (progress / 0.10).coerceAtMost(1.0)
+                    val env = attack * exp(-progress * 4.2)
+                    val freq = 329.63 - 67.0 * progress
+                    env * (0.80 * sin(2.0 * PI * freq * t) + 0.20 * sin(2.0 * PI * (freq / 2.0) * t))
                 }
             }
 
@@ -147,6 +196,30 @@ class SynestheticFeedbackController(context: Context) {
         vibrateHeavyError()
     }
 
+    /** The next stage of the path is open — the smallest possible acknowledgement. */
+    fun triggerStageOpened() {
+        playTactileCue(SynestheticCue.STAGE_OPENED)
+        vibrateTick()
+    }
+
+    /** The open stage is a gate: one heavier, sealed acknowledgement before the run starts. */
+    fun triggerGateSealed() {
+        playTactileCue(SynestheticCue.GATE_SEALED)
+        vibratePattern(longArrayOf(0L, 22L, 54L, 30L), intArrayOf(0, 170, 0, 120))
+    }
+
+    /** The run cleared the stage's bar: the same chime language as mastery, one step lower. */
+    fun triggerStageCleared() {
+        playTactileCue(SynestheticCue.STAGE_CLEARED)
+        vibratePattern(longArrayOf(0L, 18L, 46L, 26L, 40L, 34L), intArrayOf(0, 120, 0, 170, 0, 210))
+    }
+
+    /** The run stayed on the same stage: a quiet hold, never a buzz of failure. */
+    fun triggerStageHeld() {
+        playTactileCue(SynestheticCue.STAGE_HELD)
+        vibrateTick()
+    }
+
     fun playTactileCue(cue: SynestheticCue) {
         val vol = tactileSfxVolume
         if (vol <= 0.02f) return
@@ -206,6 +279,21 @@ class SynestheticFeedbackController(context: Context) {
             vib.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
         } else {
             vib.vibrate(VibrationEffect.createOneShot(18L, 140))
+        }
+    }
+
+    /**
+     * A short amplitude-shaped waveform. Falls back to a single click when the device cannot
+     * shape amplitude, so the pattern never becomes an unmodulated buzz.
+     */
+    private fun vibratePattern(timings: LongArray, amplitudes: IntArray) {
+        if (!hapticsEnabled) return
+        val vib = vibrator ?: return
+        if (!vib.hasVibrator()) return
+        if (vib.hasAmplitudeControl()) {
+            runCatching { vib.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1)) }
+        } else {
+            vibrateTick()
         }
     }
 

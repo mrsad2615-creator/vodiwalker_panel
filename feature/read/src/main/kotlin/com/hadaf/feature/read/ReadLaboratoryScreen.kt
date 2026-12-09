@@ -55,6 +55,7 @@ import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
+import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
 import com.hadaf.core.designsystem.components.NexusGlyph
@@ -71,6 +72,7 @@ import com.hadaf.domain.psychometrics.generators.ReadingExerciseSessionSpec
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.StimulusSeedDomain
@@ -86,6 +88,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.roundToInt
 
 enum class ReadStageMode {
     OVERVIEW,
@@ -105,7 +108,15 @@ data class ReadLabUiState(
     val isPracticeMode: Boolean = false,
     val activeSeed: Long = 0L,
     val activeSessionSpec: ReadingExerciseSessionSpec? = null,
-    val lastOutcome: CommittedSessionOutcome? = null
+    val lastOutcome: CommittedSessionOutcome? = null,
+    /** The stage of this protocol's 36-stage path that is open. */
+    val activeStage: Int = 1,
+    val clearedStages: Int = 0,
+    val lastStagePassed: Boolean? = null,
+    val lastStageAccuracyPct: Int = 0,
+    val lastStageBarPct: Int = 70,
+    val lastStagePlayed: Int = 0,
+    val lastAdvancedToStage: Int? = null
 )
 
 @HiltViewModel
@@ -133,31 +144,63 @@ class ReadLaboratoryViewModel @Inject constructor(
 
     fun selectExercise(exerciseId: ExerciseId) {
         viewModelScope.launch {
-            val lvl = repository.getExerciseDifficulty(exerciseId)
+            val position = repository.ladderPosition(exerciseId)
             internalState.update {
                 it.copy(
                     stage = ReadStageMode.BRIEFING,
                     selectedExercise = exerciseId,
-                    activeDifficulty = lvl
+                    activeStage = position.stage,
+                    clearedStages = position.clearedStages,
+                    activeDifficulty = position.dials.load,
+                    lastStagePassed = null,
+                    lastAdvancedToStage = null
                 )
             }
         }
     }
 
+    /** Practice-only nudge; the scored passage takes its load from the open stage. */
     fun setManualDifficulty(level: Int) {
         internalState.update { it.copy(activeDifficulty = level.coerceIn(1, 10)) }
     }
 
+    /** Opens a stage the path already allows; locked stages are road not yet reached. */
+    fun selectStage(stage: Int) {
+        val current = internalState.value
+        if (!StageLadder.isUnlocked(current.clearedStages, stage)) return
+        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
+        internalState.update {
+            it.copy(
+                activeStage = target,
+                activeDifficulty = StageLadder.load(target),
+                lastStagePassed = null,
+                lastAdvancedToStage = null
+            )
+        }
+    }
+
     fun quickStartExercise(exerciseId: ExerciseId, language: AppLanguage) {
         viewModelScope.launch {
-            val lvl = repository.getExerciseDifficulty(exerciseId)
-            launchReadingSession(exerciseId, lvl, language, isPractice = false)
+            val position = repository.ladderPosition(exerciseId)
+            internalState.update {
+                it.copy(
+                    selectedExercise = exerciseId,
+                    activeStage = position.stage,
+                    clearedStages = position.clearedStages
+                )
+            }
+            launchReadingSession(exerciseId, position.dials.load, language, isPractice = false)
         }
     }
 
     fun startReadingArena(language: AppLanguage, isPractice: Boolean) {
         val current = internalState.value
-        launchReadingSession(current.selectedExercise, current.activeDifficulty, language, isPractice)
+        val load = if (isPractice) {
+            (StageLadder.load(current.activeStage) - 1).coerceIn(1, 10)
+        } else {
+            StageLadder.load(current.activeStage)
+        }
+        launchReadingSession(current.selectedExercise, load, language, isPractice)
     }
 
     private fun launchReadingSession(
@@ -212,10 +255,29 @@ class ReadLaboratoryViewModel @Inject constructor(
                 recallKeywordsExpected = sessionSpec.passage.recallKeywords,
                 recallUserResponse = recallResponse
             )
+            val barPct = StageLadder.passBar(current.activeStage)
+            val accuracyPct = (outcome.metric.accuracy * 100.0).roundToInt().coerceIn(0, 100)
+            val passed = !current.isPracticeMode && accuracyPct >= barPct
+            val position = if (current.isPracticeMode) {
+                null
+            } else {
+                repository.recordStageOutcome(
+                    exerciseId = current.selectedExercise,
+                    stage = current.activeStage,
+                    passed = passed
+                )
+            }
             internalState.update {
                 it.copy(
                     stage = ReadStageMode.POST_SESSION_TELEMETRY,
-                    lastOutcome = outcome
+                    lastOutcome = outcome,
+                    lastStagePassed = if (current.isPracticeMode) null else passed,
+                    lastStageAccuracyPct = accuracyPct,
+                    lastStageBarPct = barPct,
+                    lastStagePlayed = current.activeStage,
+                    activeStage = position?.stage ?: it.activeStage,
+                    clearedStages = position?.clearedStages ?: it.clearedStages,
+                    lastAdvancedToStage = if (passed) position?.stage else null
                 )
             }
         }
@@ -287,6 +349,25 @@ fun ReadLaboratoryScreen(
     val context = LocalContext.current
     val feedback = remember(context) { SynestheticFeedbackController(context) }
 
+    // The path speaks when a stage is met and when it is judged; a gate is heavier than a step.
+    LaunchedEffect(state.stage, state.activeStage) {
+        if (state.stage == ReadStageMode.BRIEFING) {
+            if (StageLadder.isGate(state.activeStage)) {
+                feedback.triggerGateSealed()
+            } else {
+                feedback.triggerStageOpened()
+            }
+        }
+    }
+
+    LaunchedEffect(state.lastStagePlayed) {
+        when (state.lastStagePassed) {
+            true -> feedback.triggerStageCleared()
+            false -> feedback.triggerStageHeld()
+            null -> Unit
+        }
+    }
+
     when (state.stage) {
         ReadStageMode.OVERVIEW -> ReadOverviewContent(
             state = state,
@@ -303,6 +384,9 @@ fun ReadLaboratoryScreen(
         ReadStageMode.BRIEFING -> ReadBriefingContent(
             exerciseId = state.selectedExercise,
             difficulty = state.activeDifficulty,
+            ladderStage = state.activeStage,
+            ladderCleared = state.clearedStages,
+            onSelectStage = viewModel::selectStage,
             onDifficultyChange = viewModel::setManualDifficulty,
             onBack = viewModel::returnToOverview,
             onStartPractice = { viewModel.startReadingArena(lang, isPractice = true) },
@@ -371,6 +455,9 @@ private fun ReadOverviewContent(
 private fun ReadBriefingContent(
     exerciseId: ExerciseId,
     difficulty: Int,
+    ladderStage: Int,
+    ladderCleared: Int,
+    onSelectStage: (Int) -> Unit,
     onDifficultyChange: (Int) -> Unit,
     onBack: () -> Unit,
     onStartPractice: () -> Unit,
@@ -379,6 +466,9 @@ private fun ReadBriefingContent(
     LaboratoryBriefingDeck(
         exerciseId = exerciseId,
         difficulty = difficulty,
+        ladderStage = ladderStage,
+        ladderCleared = ladderCleared,
+        onSelectStage = onSelectStage,
         quickRule = readQuickRule(exerciseId),
         onDifficultyChange = onDifficultyChange,
         onBack = onBack,
@@ -897,6 +987,18 @@ private fun ReadTelemetryReport(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        if (state.lastStagePassed != null || state.lastStageAccuracyPct > 0) {
+            StageOutcomeCard(
+                stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
+                passed = state.lastStagePassed,
+                accuracyPct = state.lastStageAccuracyPct,
+                barPct = state.lastStageBarPct,
+                advancedToStage = state.lastAdvancedToStage,
+                clearedStages = state.clearedStages,
+                accentColor = accent
+            )
+        }
+
         if (summary != null) {
             val isInvalidSkim = summary.validityStatus == ReadingValidityStatus.SKIMMING_INVALID
             val cardColor = if (isInvalidSkim) colors.errorCrimson else accent

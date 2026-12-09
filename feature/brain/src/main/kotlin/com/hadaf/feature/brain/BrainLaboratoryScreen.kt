@@ -52,6 +52,9 @@ import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
+import com.hadaf.core.designsystem.components.RuleSwitchBoard
+import com.hadaf.core.designsystem.components.SwitchRuleUi
+import com.hadaf.core.designsystem.components.VigilanceDigitStage
 import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
@@ -69,6 +72,7 @@ import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.generators.BrainTrialSpec
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
+import com.hadaf.domain.psychometrics.generators.SwitchingRule
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.ladder.StageLadder
@@ -349,6 +353,27 @@ fun BrainLaboratoryScreen(
     val context = LocalContext.current
     val feedback = remember(context) { SynestheticFeedbackController(context) }
     val spec = HadafScientificCatalog.protocolFor(state.selectedExercise)
+
+    // The path speaks on two occasions only: when a stage is met, and when it is judged.
+    // Meeting a gate is a heavier sound than meeting a step, so the phase boundary is audible
+    // before the run starts — not only after it fails.
+    LaunchedEffect(state.stage, state.activeStage) {
+        if (state.stage == BrainStageMode.BRIEFING) {
+            if (StageLadder.isGate(state.activeStage)) {
+                feedback.triggerGateSealed()
+            } else {
+                feedback.triggerStageOpened()
+            }
+        }
+    }
+
+    LaunchedEffect(state.lastStagePlayed) {
+        when (state.lastStagePassed) {
+            true -> feedback.triggerStageCleared()
+            false -> feedback.triggerStageHeld()
+            null -> Unit
+        }
+    }
 
     when (state.stage) {
         BrainStageMode.OVERVIEW -> BrainOverviewContent(
@@ -918,41 +943,29 @@ private fun BrainExecutiveArena(
             }
 
             is BrainTrialSpec.TaskSwitchingTrial -> {
-                val ruleAccent = if (t.activeRule.name == "PARITY") {
+                val ruleAccent = if (t.activeRule == SwitchingRule.PARITY) {
                     colors.accentForLab(LaboratoryId.VISION)
                 } else {
                     colors.accentForLab(LaboratoryId.READ)
                 }
-                NexusSpecularCard(accentBorderOverride = ruleAccent) {
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(ruleAccent.copy(alpha = 0.16f))
-                            .border(1.dp, ruleAccent.copy(alpha = 0.5f), CircleShape)
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = t.activeRule.cueLabel.resolve(lang),
-                            style = NexusTheme.typography.titleMedium,
-                            color = ruleAccent
+                RuleSwitchBoard(
+                    rules = SwitchingRule.entries.map { rule ->
+                        SwitchRuleUi(
+                            id = rule.name,
+                            label = rule.cueLabel.resolve(lang),
+                            leftChoice = rule.leftButton.resolve(lang),
+                            rightChoice = rule.rightButton.resolve(lang),
+                            accentColor = if (rule == SwitchingRule.PARITY) {
+                                colors.accentForLab(LaboratoryId.VISION)
+                            } else {
+                                colors.accentForLab(LaboratoryId.READ)
+                            }
                         )
-                    }
-                    Spacer(modifier = Modifier.height(24.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(96.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.surfaceRecessed),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = NexusFormat.int(t.digitValue, lang),
-                            style = NexusTheme.typography.editorialDisplay,
-                            color = colors.inkPrimary
-                        )
-                    }
-                }
+                    },
+                    activeRuleId = t.activeRule.name,
+                    stimulus = NexusFormat.int(t.digitValue, lang),
+                    language = lang
+                )
 
                 SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -1271,23 +1284,14 @@ private fun BrainExecutiveArena(
                         style = NexusTheme.typography.bodyPrimary,
                         color = colors.inkSecondary
                     )
-                    Spacer(modifier = Modifier.height(22.dp))
-                    SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(100.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(colors.surfaceRecessed),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "${t.upperShapeCode}   •   ${NexusFormat.int(t.lowerNumber, lang)}",
-                                style = NexusTheme.typography.editorialDisplay,
-                                color = colors.inkPrimary
-                            )
-                        }
-                    }
+                    Spacer(modifier = Modifier.height(18.dp))
+                    VigilanceDigitStage(
+                        shapeCode = t.upperShapeCode,
+                        digitValue = t.lowerNumber,
+                        progress = 1f,
+                        accentColor = if (t.isCriticalTarget) colors.verifiedMint else colors.inkSecondary,
+                        language = lang
+                    )
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     NexusActionButton(

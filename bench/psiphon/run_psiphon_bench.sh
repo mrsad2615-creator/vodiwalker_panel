@@ -93,6 +93,8 @@ ns_create() {
   mkdir -p "/etc/netns/$NS" && printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > "/etc/netns/$NS/resolv.conf" || return 1
   local rate=""
   [ "$RATE_MBPS" -gt 0 ] 2>/dev/null && rate=" rate ${RATE_MBPS}mbit"
+  # Offloads off, or netem's rate counts segments, not packets (run 48312397665: 851 Mbit/s through a 20 Mbit/s cap).
+  command -v ethtool >/dev/null 2>&1 && ethtool -K veth0 tso off gso off gro off 2>>"$TRACE_FILE"
   tc qdisc add dev veth0 root netem delay ${ONEWAY_MS}ms ${JITTER_MS}ms loss ${LOSS_PCT}%$rate 2>>"$TRACE_FILE" || return 1
   ip netns exec "$NS" tc qdisc add dev veth1 root netem delay ${ONEWAY_MS}ms ${JITTER_MS}ms loss ${LOSS_PCT}% 2>>"$TRACE_FILE" || return 1
   return 0
@@ -125,11 +127,13 @@ ns() { if [ "$NETNS_USED" = 1 ]; then ip netns exec "$NS" "$@"; else "$@"; fi; }
 # curl through Psiphon's SOCKS (remote DNS, like the app's LinkProbe); prints "code time speed".
 socks_curl() { # url max_time
   ns curl --socks5-hostname "127.0.0.1:$SOCKS_PORT" -s -m "${2:-60}" -o "${3:-/dev/null}" \
-     -w '%{http_code} %{time_total} %{speed_download}' "$1" 2>>"$TRACE_FILE"
+     -w '%{http_code} %{time_total} %{speed_download} %{size_download}' "$1" 2>>"$TRACE_FILE"
 }
 now() { date +%s.%N; }
 elapsed() { python3 -c "import sys; print('%.2f' % (float(sys.argv[1]) - float(sys.argv[2])))" "$(now)" "$1"; }
-mbps() { awk '{ printf "%.2f", $3 * 8 / 1e6 }' <<<"$1"; }  # "code time speed" -> Mbit/s
+mbps() { awk '{ printf "%.2f", $3 * 8 / 1e6 }' <<<"$1"; }  # "code time speed size" -> Mbit/s
+# Mbit/s, but "-" when the transfer was cut (fewer bytes than asked for: a timeout is not a speed)
+full_mbps() { awk -v want="$2" '{ if ($4 < want * 0.9) printf "-"; else printf "%.2f", $3 * 8 / 1e6 }' <<<"$1"; }
 
 # Control: the shaped link must be on the path — the median TCP connect time to 1.1.1.1:80 over it (ms), and
 # the ping figure when ping works in the namespace.
@@ -167,7 +171,7 @@ run_variant() { # name [make_config args...]
       log "$name: the core exited early after ${core_died_s}s (exit status $(wait "$pid" 2>/dev/null; echo $?)): $(tail -n 5 "$dir/console.log" 2>/dev/null | tr '\n' ' ')"
       break
     fi
-    if [ -z "$tunnel_s" ] && grep '"noticeType":"Tunnels"' "$dir/notices.jsonl" 2>/dev/null | grep -q '"count":[1-9]'; then tunnel_s="$(elapsed "$t0")"; fi
+    if [ -z "$tunnel_s" ] && grep '"noticeType":"Tunnels"' "$dir/notices.jsonl" 2>/dev/null | grep -q '"count":[1-9]'; then tunnel_s="$(elapsed "$t0")"; log "$name: first tunnel notice: $(grep '"noticeType":"Tunnels"' "$dir/notices.jsonl" | tail -n 1 | cut -c1-160)"; fi
     line="$(socks_curl "$TRACE_URL" 8 "$dir/trace_probe.txt")"
     if [ "${line%% *}" = "200" ]; then ready_s="$(elapsed "$t0")"; break; fi
     sleep 1; waited=$((waited + 1))
@@ -183,6 +187,7 @@ run_variant() { # name [make_config args...]
   sleep 5
   local i; rtt=""
   for i in 1 2 3 4 5; do line="$(socks_curl "$TRACE_URL" 20 /dev/null)"; rtt="$rtt $(awk '{ printf "%.0f", $2 * 1000 }' <<<"$line")"; done
+  sleep 45   # the remote server list fetcher runs after the tunnel is up: give it its window before counting
   rtt="$(printf '%s\n' $rtt | sort -n | sed -n 3p)"
   exits=""; ips=""; countries=""
   for i in 1 2 3 4 5 6; do
@@ -191,23 +196,33 @@ run_variant() { # name [make_config args...]
     exits="$exits ${ip:-?}/${loc:-?}"
   done
   ips="$(printf '%s\n' $exits | cut -d/ -f1 | sort -u | wc -l)"; countries="$(printf '%s\n' $exits | cut -d/ -f2 | sort -u | tr '\n' ',' | sed 's/,$//')"
-  line="$(socks_curl "${DOWN_URL}6000000" 90 "$dir/down1.bin")"; one="$(mbps "$line")"
+  line="$(socks_curl "${DOWN_URL}6000000" 120 "$dir/down1.bin")"; one="$(full_mbps "$line" 6000000)"
+  log "$name: 1-flow raw: $line"
   local pids=(); local f="$dir/down4"; rm -f "$f".*
   for i in 1 2 3 4; do socks_curl "${DOWN_URL}3000000" 120 "$f.$i" > "$f.speed.$i" & pids+=($!); done
   for i in "${pids[@]}"; do wait "$i"; done
-  four="$(cat "$f".speed.* | awk '{s += $3} END { printf "%.2f", s * 8 / 1e6 }')"
+  log "$name: 4-flow raw: $(cat "$f".speed.* | tr '\n' ';')"
+  four="$(cat "$f".speed.* | awk '{ if ($4 < 2700000) cut++; s += $3 } END { if (cut) printf "-"; else printf "%.2f", s * 8 / 1e6 }')"
   kill "$pid" 2>/dev/null; wait "$pid" 2>/dev/null; kill "$ppid" 2>/dev/null; wait "$ppid" 2>/dev/null
   local summary; summary="$(summarise_notices "$dir/notices.jsonl")"
   printf '{"variant":"%s","tunnel_s":%s,"ready_s":%s,"rtt_ms":%s,"exit_ips":%s,"exit_countries":"%s","single_mbps":%s,"four_mbps":%s,"dials_ok":%s,"dials_fail":%s,%s}\n' \
     "$name" "${tunnel_s:-null}" "${ready_s:-null}" "${rtt:-null}" "${ips:-null}" "${countries:-null}" "${one:-null}" "${four:-null}" \
     "$(grep -c ' ok ' "$dir/proxy.log")" "$(grep -c ' fail ' "$dir/proxy.log")" "$summary" >> "$OUT/results.jsonl"
   notice "$name: tunnel ${tunnel_s}s, ready ${ready_s}s, RTT ${rtt} ms, 1-flow ${one} Mbit/s, 4-flow ${four} Mbit/s, exits ${ips} IP(s) [${countries}], $(echo "$summary" | tr '\n' ' ')"
+  notice "$name: server-list messages: $(python3 -c "
+import json,sys
+for line in open(sys.argv[1], errors='replace'):
+    try: n=json.loads(line)
+    except Exception: continue
+    d=n.get('data') or {}
+    if n.get('noticeType') in ('Info','Warning','Error') and 'server list' in str(d.get('message','')).lower(): print(str(d.get('message'))[:110])
+" "$dir/notices.jsonl" 2>/dev/null | head -n 4 | tr '\n' '|')"
 }
 
 summarise_notices() { # notices.jsonl -> '"protocols":"A+B","tunnels_max":N,"remote_list":N,"regions":N'
   python3 - "$1" <<'EOF'
 import json, sys, collections
-types = collections.Counter(); protocols = collections.Counter(); regions = []; tunnels_max = 0
+types = collections.Counter(); protocols = collections.Counter(); regions = []; tunnels_max = 0; messages = []
 try:
     open(sys.argv[1], encoding="utf-8").close()
 except Exception:
@@ -223,6 +238,8 @@ try:
             continue
         t = n.get("noticeType"); types[t] += 1
         d = n.get("data") or {}
+        if t in ("Info", "Warning", "Error") and isinstance(d, dict) and d.get("message"):
+            messages.append(str(d["message"]))
         if t == "ConnectedServer" and isinstance(d, dict):
             protocols[d.get("protocol", "?")] += 1
         if t == "Tunnels" and isinstance(d, dict):
@@ -233,7 +250,10 @@ try:
              '"tunnels_max":%d' % tunnels_max,
              '"remote_list":%d' % types.get("RemoteServerListResourceDownloaded", 0),
              '"regions":%d' % len(regions),
-             '"errors":%d' % types.get("Error", 0)]
+             '"errors":%d' % types.get("Error", 0),
+             '"list_msgs":%d' % sum(1 for m in messages if "remote server list" in m.lower()),
+             '"list_ok":%d' % sum(1 for m in messages if "remote server list" in m.lower() and ("stored" in m.lower() or "imported" in m.lower() or "fetched" in m.lower())),
+             '"types":"%s"' % "+".join("%s:%d" % kv for kv in types.most_common(9))]
     print(",\n".join(parts))
 except Exception as e:
     print('"notices_error":"%s"' % str(e)[:60])

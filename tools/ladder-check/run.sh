@@ -6,10 +6,10 @@
 # even where `gradle`, `kotlinc` and the Android SDK are not installed — which is exactly the
 # situation on a machine that can only read the sources.
 #
-# It compiles `domain/psychometrics/src/main` and `StageLadderTest.kt` with the Kotlin compiler
+# It compiles `domain/psychometrics/src/main` and every file under `src/test` with the Kotlin compiler
 # published on npm (`kotlin-compiler`, a real JVM `kotlin-compiler.jar` plus stdlib), adds a
 # five-line stub of `org.junit.Test` so `kotlin.test.Test` resolves, and runs every test method
-# by reflection through `LadderTestRunner.kt`.
+# of every `*Test` class in that source set by reflection through `LadderTestRunner.kt`.
 #
 # Usage:  JAVA_HOME=/path/to/jdk17+ bash tools/ladder-check/run.sh
 #         (or just `bash tools/ladder-check/run.sh` when `java` is on PATH)
@@ -49,14 +49,24 @@ java -cp "$KC_DIR/kotlin-compiler.jar" org.jetbrains.kotlin.cli.jvm.K2JVMCompile
   -d "$WORK/junitstub" \
   "$ROOT/tools/ladder-check/junit-stub.kt"
 
-echo "· compiling StageLadderTest…"
+echo "· compiling the domain:psychometrics test sources…"
+mapfile -t TEST_FILES < <(find "$ROOT/domain/psychometrics/src/test" -name '*.kt' | sort)
 java -cp "$KC_DIR/kotlin-compiler.jar" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler \
   -nowarn \
   -classpath "$KC_DIR/kotlin-stdlib.jar:$KC_DIR/kotlin-test.jar:$KC_DIR/kotlin-test-junit.jar:$WORK/domain:$WORK/junitstub" \
   -d "$WORK/test" \
-  "$ROOT/domain/psychometrics/src/test/kotlin/com/hadaf/domain/psychometrics/StageLadderTest.kt" \
+  "${TEST_FILES[@]}" \
   "$ROOT/tools/ladder-check/LadderTestRunner.kt"
 
-echo "· running…"
+# Every top-level `class …Test` in the test source set is a suite; nothing is discovered by hand.
+TEST_CLASSES=()
+for f in "${TEST_FILES[@]}"; do
+  pkg="$(grep -m1 -E '^package ' "$f" | sed 's/^package //')"
+  while read -r cls; do
+    [ -n "$cls" ] && TEST_CLASSES+=("${pkg}.${cls}")
+  done < <(grep -oE '^class [A-Za-z0-9_]+Test' "$f" | sed 's/^class //')
+done
+
+echo "· running ${#TEST_CLASSES[@]} suites…"
 java -cp "$WORK/test:$WORK/domain:$WORK/junitstub:$KC_DIR/kotlin-stdlib.jar:$KC_DIR/kotlin-test.jar" \
-  LadderTestRunnerKt
+  LadderTestRunnerKt "${TEST_CLASSES[@]}"

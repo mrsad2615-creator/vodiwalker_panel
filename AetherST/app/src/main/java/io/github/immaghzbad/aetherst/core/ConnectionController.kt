@@ -1463,6 +1463,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * The configured Psiphon chain is the user's selected egress, not a speed-test candidate. Throughput samples
      * remain visible for diagnostics, but they never demote the chain or stop Psiphon.
      */
+
     /** The direct link's exit country (ISO code, empty when unknown), cached ten minutes per session. */
     private var coreExitCountryAt = 0L
     private var coreExitCountryValue = ""

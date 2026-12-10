@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst
 
 import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.app.Application
 import android.os.Build
 import androidx.annotation.Keep
@@ -25,7 +26,7 @@ class AetherSTApp : Application() {
         setupCrashHandler()
         // Before anything binds a port: the cores a crashed or killed app process left behind still hold them.
         CrashGuard.guard("orphan cores") {
-            val killed = io.github.immaghzbad.aetherst.core.AetherProcessRunner.killOrphanCores()
+            val killed = io.github.immaghzbad.aetherst.core.CoreOrphans.killOrphanCores()
             if (killed > 0) io.github.immaghzbad.aetherst.shared.data.LogRepository.w("[Core] $killed orphan core process(es) from an earlier app process killed at start")
         }
         observeStatusForWidgets()
@@ -66,19 +67,19 @@ class AetherSTApp : Application() {
             for (e in exits) {
                 if (e.timestamp < System.currentTimeMillis() - 48 * 3600_000L) continue
                 val reason = when (e.reason) {
-                    ActivityManager.REASON_EXIT_SELF -> "exit by itself"
-                    ActivityManager.REASON_SIGNALED -> "killed by a signal (${e.status})"
-                    ActivityManager.REASON_LOW_MEMORY -> "killed for low memory"
-                    ActivityManager.REASON_CRASH -> "Java crash"
-                    ActivityManager.REASON_CRASH_NATIVE -> "native crash (signal ${e.status})"
-                    ActivityManager.REASON_ANR -> "not responding (ANR)"
-                    ActivityManager.REASON_INITIALIZATION_FAILURE -> "failed to initialize"
-                    ActivityManager.REASON_PERMISSION_CHANGE -> "permission change"
-                    ActivityManager.REASON_EXCESSIVE_RESOURCE_USAGE -> "excessive resource use"
-                    ActivityManager.REASON_USER_REQUESTED -> "stopped by the user"
-                    ActivityManager.REASON_USER_STOPPED -> "stopped with its user"
-                    ActivityManager.REASON_DEPENDENCY_DIED -> "a dependency died"
-                    ActivityManager.REASON_OTHER -> "other"
+                    ApplicationExitInfo.REASON_EXIT_SELF -> "exit by itself"
+                    ApplicationExitInfo.REASON_SIGNALED -> "killed by a signal (${e.status})"
+                    ApplicationExitInfo.REASON_LOW_MEMORY -> "killed for low memory"
+                    ApplicationExitInfo.REASON_CRASH -> "Java crash"
+                    ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash (signal ${e.status})"
+                    ApplicationExitInfo.REASON_ANR -> "not responding (ANR)"
+                    ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "failed to initialize"
+                    ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "permission change"
+                    ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "excessive resource use"
+                    ApplicationExitInfo.REASON_USER_REQUESTED -> "stopped by the user"
+                    ApplicationExitInfo.REASON_USER_STOPPED -> "stopped with its user"
+                    ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "a dependency died"
+                    ApplicationExitInfo.REASON_OTHER -> "other"
                     else -> "unknown (${e.reason})"
                 }
                 val at = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date(e.timestamp))

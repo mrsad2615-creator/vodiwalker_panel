@@ -898,30 +898,6 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     private companion object {
         /** The identity the core provisions on first use (its working directory is the app's files dir). */
         const val IDENTITY_FILE = "aether.toml"
-        /**
-         * Kills the core processes an earlier app process left behind (a crash or a kill ends the app, not its
-         * children). They go on holding the core ports — "Mux could not bind 127.0.0.1:1819 (EADDRINUSE)" in the
-         * 1.18.7 and 1.18.9 device logs, a session with no listener behind the TUN — and keep sending handshakes
-         * and padding on the user's data. Called when the app process starts, when nothing of this process is live.
-         */
-        fun killOrphanCores(): Int {
-            var killed = 0
-            val entries = runCatching { File("/proc").listFiles() }.getOrNull() ?: return 0
-            for (entry in entries) {
-                val pid = entry.name.toIntOrNull() ?: continue
-                if (pid == android.os.Process.myPid()) continue
-                val cmdline = runCatching { File(entry, "cmdline").readBytes() }.getOrNull() ?: continue
-                val end = cmdline.indexOf(0).let { if (it <= 0) cmdline.size else it }
-                val exe = String(cmdline, 0, end)
-                if (!exe.endsWith("/libaether.so")) continue
-                val ok = runCatching { android.os.Process.killProcess(pid); true }.getOrDefault(false)
-                if (ok) {
-                    killed++
-                    LogRepository.w("[Core] orphan core process $pid killed (left by an earlier app process, still holding its ports)")
-                }
-            }
-            return killed
-        }
         /** The inner-hop identity GOOL provisions (the core names it <config>-secondary.toml). */
         const val SECONDARY_IDENTITY_FILE = "aether-secondary.toml"
         /** How long a core waits for another one's provisioning before starting anyway. */
@@ -931,5 +907,33 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         /** The core's own announcement of the endpoint it settled on, e.g. "[+] using cloudflare edge 188.114.98.1:1701". */
         const val EDGE_MARK = "using cloudflare edge "
         const val PORT_RELEASE_WAIT_MS = 400L
+    }
+}
+
+/** Core processes an earlier app process left behind (a crash or a kill ends the app, not its children). */
+object CoreOrphans {
+    /**
+     * Kills the core processes an earlier app process left behind (a crash or a kill ends the app, not its
+     * children). They go on holding the core ports — "Mux could not bind 127.0.0.1:1819 (EADDRINUSE)" in the
+     * 1.18.7 and 1.18.9 device logs, a session with no listener behind the TUN — and keep sending handshakes
+     * and padding on the user's data. Called when the app process starts, when nothing of this process is live.
+     */
+    fun killOrphanCores(): Int {
+        var killed = 0
+        val entries = runCatching { File("/proc").listFiles() }.getOrNull() ?: return 0
+        for (entry in entries) {
+            val pid = entry.name.toIntOrNull() ?: continue
+            if (pid == android.os.Process.myPid()) continue
+            val cmdline = runCatching { File(entry, "cmdline").readBytes() }.getOrNull() ?: continue
+            val end = cmdline.indexOf(0).let { if (it <= 0) cmdline.size else it }
+            val exe = String(cmdline, 0, end)
+            if (!exe.endsWith("/libaether.so")) continue
+            val ok = runCatching { android.os.Process.killProcess(pid); true }.getOrDefault(false)
+            if (ok) {
+                killed++
+                LogRepository.w("[Core] orphan core process $pid killed (left by an earlier app process, still holding its ports)")
+            }
+        }
+        return killed
     }
 }

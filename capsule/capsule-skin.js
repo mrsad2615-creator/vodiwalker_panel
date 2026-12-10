@@ -1,43 +1,105 @@
 /* ==========================================================================================
-   DYNOVA · capsule skin — five bespoke compact-capsule designs
+   DYNOVA · capsule skin — a machined metal instrument
    ------------------------------------------------------------------------------------------
-   Hooks the island capsule at render time (per slot) instead of on a global store event, so the
-   app's own renders can never win a race against the skin.
+   v2.0.0
+
+   The whole family is one material. There is no activity colour anywhere in this file:
+   identity is carried by the MARK (a dial, a fader, a cell rail, a badge, a deck) and by
+   luminance. The shell is a bezel lit from the top-leading edge only.
+
+   Layout law
+   ----------
+   Two lanes, one either side of the camera, each with BOTH edges pinned in pixels derived
+   from G. Nothing inside a capsule is ever positioned by a guessed offset, and nothing may
+   cross the sensor. That is the rule that the previous version broke: it drew a black rect
+   over its own content at z 40 instead of keeping the content out of the hole.
+
+   Motion law
+   ----------
+   The only animated things are real readings: a running timer's arc and hand, and a playing
+   track's playhead. Everything else is painted on change and then left still. The frame loop
+   stops itself when neither is on screen.
 
    Geometry comes from the live store:
      compactWidthDp (204) · compactHeightDp (36) · centerGapDp (32)
    ========================================================================================== */
 
-const DYNOVA_CAPSULE_VERSION = '1.1.0';
+const DYNOVA_CAPSULE_VERSION = '2.0.0';
 
-const VARIANT_META = [
-  { id: 'GALAXY', fa: 'کهکشان', desc: 'هالهٔ نور · نگین رخ‌دار · موج تمام‌قد' },
-  { id: 'RING', fa: 'حلقه', desc: 'حلقه خودِ شکل اصلی، هم‌مرکز' },
-  { id: 'WAVE', fa: 'موج', desc: 'سیگنال پیوسته زیر سنسور' },
-  { id: 'GLASS', fa: 'شیشه', desc: 'شیشهٔ مایع · نور لبه · انکسار' },
-  { id: 'PULSE', fa: 'نبض', desc: 'دو فعالیت در یک کپسول' },
-  { id: 'IDLE', fa: 'بیکار', desc: 'نبض نفس‌کش · ساعت واقعی · جاروب لبه' },
-];
-
-/** Which design a given activity gets by default. Each activity has its own identity. */
-const ACTIVITY_VARIANT = {
-  MUSIC: 'GALAXY',          // richest: bloom + gem + full-width wave
-  TIMER: 'RING',            // the arc IS the countdown
-  STOPWATCH: 'RING',
-  BATTERY: 'GLASS',         // material for a static reading
-  CONNECTIVITY: 'GLASS',
-  CALL: 'PULSE',            // two-way state
-  NOTIFICATION: 'PULSE',
-  QUICK_ACTIONS: 'WAVE',
-  IDLE: 'IDLE',             // its own calm, complete surface
-  VOLUME: 'WAVE',
-  DND: 'WAVE',
-  RINGER: 'WAVE',
-  FLASHLIGHT: 'WAVE',
+/* ------------------------------------------------------------------------------------------
+   Metal. Four themes, zero hues: every value is neutral (R≈G≈B within 8/255).
+   ------------------------------------------------------------------------------------------ */
+const METAL = {
+  NOIR_GLASS: {
+    name: 'گرافیت',
+    crown: '#2B3037', body: '#171A1F', floor: '#0B0D10',
+    plug: ['#5E6875', '#9DA9B6', '#CBD5DF', '#E3EBF2'],
+    ink: '#F7FAFC', dim: '#93A0AE', faint: '#5F6B79',
+    hair: 'rgba(255,255,255,.10)', well: 'rgba(0,0,0,.62)',
+  },
+  OBSIDIAN_CHROME: {
+    name: 'کروم سیاه',
+    crown: '#34393F', body: '#1B1E22', floor: '#0D0F11',
+    plug: ['#6B747E', '#ACB6C0', '#D6DDE4', '#EDF1F5'],
+    ink: '#FBFCFD', dim: '#A2ADB8', faint: '#6B7480',
+    hair: 'rgba(255,255,255,.13)', well: 'rgba(0,0,0,.68)',
+  },
+  PRISMATIC_MONO: {
+    name: 'مونو',
+    crown: '#26282B', body: '#151718', floor: '#0A0B0C',
+    plug: ['#565A5E', '#949A9F', '#C4C8CC', '#DEE1E4'],
+    ink: '#F2F4F5', dim: '#8C9296', faint: '#5A5F63',
+    hair: 'rgba(255,255,255,.09)', well: 'rgba(0,0,0,.58)',
+  },
+  CRYSTAL_WHITE: {
+    name: 'آلومینیوم',
+    crown: '#F4F6F8', body: '#D9DEE4', floor: '#B4BBC4',
+    plug: ['#3D444C', '#5A636D', '#8B949F', '#B7BFC8'],
+    ink: '#11151A', dim: '#4A535C', faint: '#79828C',
+    hair: 'rgba(0,0,0,.12)', well: 'rgba(0,0,0,.16)',
+  },
 };
 
-/** #RRGGBB + alpha -> rgba(). Every surface in this file is built from a hue plus one alpha,
-    which keeps the material system honest: one colour, many lights. */
+const THEME_IDS = ['NOIR_GLASS', 'OBSIDIAN_CHROME', 'PRISMATIC_MONO', 'CRYSTAL_WHITE'];
+
+/* The six instruments. The ids are kept from v1 so the picker, localStorage and the
+   verification scripts keep addressing the same slots; the meaning is now the instrument,
+   not a colourway. */
+const VARIANT_META = [
+  { id: 'GALAXY', fa: 'موسیقی', desc: 'عرشهٔ پخش · جلد، ریل پیشرفت، زمان' },
+  { id: 'RING',   fa: 'تایمر', desc: 'صفحهٔ مدرج با ۶۰ تیک و عقربه' },
+  { id: 'WAVE',   fa: 'سطح',   desc: 'کانال اسلایدر با ناب ماشین‌کاری' },
+  { id: 'GLASS',  fa: 'شارژ',  desc: 'ریل سلول با سطح مایع' },
+  { id: 'PULSE',  fa: 'اعلان', desc: 'نشان فلزی با شمارنده' },
+  { id: 'IDLE',   fa: 'ساعت',  desc: 'چشمک فلزی و زمان واقعی' },
+];
+
+/** Which instrument a given activity gets by default. */
+const ACTIVITY_VARIANT = {
+  MUSIC: 'GALAXY',
+  TIMER: 'RING',
+  STOPWATCH: 'RING',
+  BATTERY: 'GLASS',
+  CONNECTIVITY: 'GLASS',
+  CALL: 'PULSE',
+  NOTIFICATION: 'PULSE',
+  VOLUME: 'WAVE',
+  DND: 'IDLE',
+  RINGER: 'IDLE',
+  FLASHLIGHT: 'IDLE',
+  QUICK_ACTIONS: 'IDLE',
+  IDLE: 'IDLE',
+};
+
+const RENDERERS = {
+  GALAXY: vMusic,
+  RING: vDial,
+  WAVE: vFader,
+  GLASS: vCells,
+  PULSE: vBadge,
+  IDLE: vClock,
+};
+
 const hexA = (hex, a) => {
   const h = String(hex || '#FFFFFF').replace('#', '');
   const n = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
@@ -47,45 +109,24 @@ const hexA = (hex, a) => {
   return `rgba(${r},${g},${b},${Math.max(0, Math.min(1, a)).toFixed(3)})`;
 };
 
-const PAL = {
-  violet: '#A477FF', violetHi: '#C9AEFF', violetDeep: '#6D46D6',
-  cyan: '#20CFFF', ice: '#61D8FF', emerald: '#20E878', amber: '#FFB82E',
-  amberLt: '#FFD98A', rose: '#FF578D',
-  hi: '#F5F5F5', mid: '#BFC3C7', low: '#8A8FA3',
-};
-
-const trim = (s, n) => {
-  const t = String(s ?? '').trim();
-  if (t.length <= n) return t;
-  // Keep the START of the string: it is the part the eye lands on first, in both
-  // directions. Persian stores the ellipsis at the logical end, which renders on the
-  // left because the run is RTL.
-  const hard = t.slice(0, Math.max(1, n - 1));
-  // Never cut mid-word when a separator sits close to the limit: "تست · تلگر…" reads
-  // like a corrupted string, "تست · …" reads like a deliberate truncation.
-  const soft = hard.replace(/[\s·\u060C،\-–—]+[^\s·\u060C،\-–—]*$/, '');
-  const out = (soft.length >= Math.max(3, n - 5) ? soft : hard).trimEnd();
-  return out + '…';
-};
-
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/**
- * Text metrics without a DOM. Persian/Arabic glyphs are narrower than Latin at the same
- * point size, digits are the widest common run, and the colon is hairline. These ratios
- * were fitted to Estedad/Inter at weight 600 by measuring rendered strings, so the result
- * is deterministic (no reflow, no re-measure, no layout thrash during the playhead tick).
- */
+/* Persian digits for a bare clock, matching the app's own convention. */
+const FA_DIGITS = { 0: '۰', 1: '۱', 2: '۲', 3: '۳', 4: '۴', 5: '۵', 6: '۶', 7: '۷', 8: '۸', 9: '۹' };
+
+/* ------------------------------------------------------------------------------------------
+   Text measurement. No DOM: the capsule is repainted on state change and must not force a
+   synchronous layout to decide whether a string fits.
+   ------------------------------------------------------------------------------------------ */
 function textWidth(str) {
-  const t = String(str || '');
   let u = 0;
-  for (const ch of t) {
-    if (/[\u06F0-\u06F9]/.test(ch)) u += 0.60;        // Persian digit
-    else if (/[0-9]/.test(ch)) u += 0.58;               // Latin digit
+  for (const ch of String(str ?? '')) {
+    if (/[\u06F0-\u06F9]/.test(ch)) u += 0.60;
+    else if (/[0-9]/.test(ch)) u += 0.58;
     else if (ch === ':' || ch === '.') u += 0.28;
     else if (ch === ' ') u += 0.28;
-    else if (/[\u0600-\u06FF]/.test(ch)) u += 0.52;     // Persian letter
+    else if (/[\u0600-\u06FF]/.test(ch)) u += 0.52;
     else if (/[A-Z]/.test(ch)) u += 0.66;
     else if (/[a-z]/.test(ch)) u += 0.54;
     else u += 0.55;
@@ -94,24 +135,17 @@ function textWidth(str) {
 }
 
 /**
- * Largest point size <= size that keeps `str` inside `maxW`, never below `min`.
- * When even the floor overflows the string is truncated, because a clipped number is a
- * lie and the capsule must never show a partial value.
+ * Fit a string into a pixel budget. Shrinks first; only cuts when the minimum size is
+ * already reached, and cuts by measurement at THAT size rather than by a nominal em guess.
  */
-function fitSize(str, size, maxW, min = 9) {
-  if (!maxW || maxW <= 0) return { size, str };
+function fitSize(str, size, maxW, min = 8) {
   const text = String(str ?? '');
-  if (size * textWidth(text) <= maxW) return { size, str };
+  if (!maxW || maxW <= 0) return { size, str: text };
+  if (size * textWidth(text) <= maxW) return { size, str: text };
 
-  // shrink first — a smaller word is always better than a broken one
-  const exact = (maxW / textWidth(text));
-  if (exact >= min) {
-    return { size: Math.floor(exact * 10) / 10, str };
-  }
+  const exact = maxW / textWidth(text);
+  if (exact >= min) return { size: Math.floor(exact * 10) / 10, str: text };
 
-  // still too wide at the floor: cut by measurement, against the pixels that are actually
-  // left at THIS size. Estimating from a nominal 0.58em was what let "Midnight Horizon"
-  // stay eleven characters long and run under the camera.
   const budget = maxW / min;
   let lo = 1;
   for (let i = 1; i <= text.length; i++) {
@@ -123,379 +157,333 @@ function fitSize(str, size, maxW, min = 9) {
   return { size: min, str: `${body}…` };
 }
 
-function T(x, y, str, o = {}) {
-  const { size = 12, fill = PAL.hi, weight = 600, fam = 'Estedad', ls = 0, op = 1,
-          dir = 'ltr', anchor = 'right', W = 204, z = 0, maxW = 0, min = 9 } = o;
-  // anchor picks which edge of the text box pins at x.
-  // centre must place the MIDPOINT of the text at x, so use translateX(-50%).
-  // maxW is a hard budget: the capsule has a sensor hole in the middle and a wing that is
-  // narrower than any designer guesses, so the type shrinks to fit instead of sliding under it.
-  const fitted = maxW ? fitSize(str, size, maxW, min) : { size, str };
-  const fs = fitted.size;
-  let pin, shift;
-  if (anchor === 'left') { pin = `left:${x}px`; shift = 'translateY(-50%)'; }
-  else if (anchor === 'center') { pin = `left:${x}px`; shift = 'translate(-50%,-50%)'; }
-  else { pin = `right:${W - x}px`; shift = 'translateY(-50%)'; }
-  return `<div dir="${dir}" data-fs="${fs}" style="position:absolute;${pin};top:${y}px;transform:${shift};`
-    + `font-family:${fam},sans-serif;font-size:${fs}px;font-weight:${weight};color:${fill};`
-    + `opacity:${op};letter-spacing:${ls}px;white-space:nowrap;font-variant-numeric:tabular-nums;`
-    + `line-height:1;unicode-bidi:isolate;${z ? `z-index:${z};` : ''}">${esc(fitted.str)}</div>`;
+/* ------------------------------------------------------------------------------------------
+   The two lanes. Every instrument places its mark in one and its reading in the other, and
+   the pixel budgets are derived from the camera, never guessed.
+   ------------------------------------------------------------------------------------------ */
+const LANE_MARGIN = 5;      // how far content stays clear of the camera's edge
+const LANE_INSET = 9;       // how far content stays clear of the shell's rim
+
+function lanes(G) {
+  const markL = LANE_INSET;
+  const markR = Math.max(0, G.SENS_L - LANE_MARGIN);      // right edge of the mark lane
+  const typeL = Math.min(G.W, G.SENS_R + LANE_MARGIN);    // left edge of the type lane
+  const typeR = G.W - LANE_INSET;
+  return {
+    markL,
+    markW: Math.max(0, markR - markL),
+    typeL,
+    typeW: Math.max(0, typeR - typeL),
+  };
 }
 
-/**
- * Material per variant, per theme. The capsule must sit ON the theme, not fight it:
- *   NOIR_GLASS  #000000 base   -> capsules are near-black with a single coloured bloom
- *   OBSIDIAN    #080808 base   -> a touch of chrome, slightly lifted
- *   PRISMATIC   #080808 base   -> neutral graphite
- *   CRYSTAL     #F5F5F5 base   -> the only light material; text flips to ink
- */
-/* Materials follow the specimen's four rules:
-   01 one light source — every surface is lit from the top-leading edge
-   02 hue is information — the body is deep neutral, the identity hue leaks from the top
-   03 concentric — radius comes from the parent, never invented
-   04 never restate — the surface carries no text, only light
-
-   Each entry is [body-top, body-bottom, hue]. The hue is what the activity already means:
-   violet music · emerald charge · amber timer · cyan volume · rose alert. */
-const MATERIALS = {
-  GALAXY: {
-    NOIR_GLASS:     ['#12101C', '#08060F', '#A477FF'],
-    OBSIDIAN_CHROME:['#171526', '#0B0913', '#B79BFF'],
-    PRISMATIC_MONO: ['#131218', '#0A0910', '#C9C4E8'],
-    CRYSTAL_WHITE:  ['#FFFFFF', '#F2F0FB', '#7C5CFF'],
-  },
-  RING: {
-    NOIR_GLASS:     ['#1A1408', '#0B0804', '#FFB82E'],
-    OBSIDIAN_CHROME:['#211A0A', '#0F0C05', '#FFC85C'],
-    PRISMATIC_MONO: ['#16130C', '#0C0A07', '#E8D9B0'],
-    CRYSTAL_WHITE:  ['#FFFFFF', '#FBF6EA', '#C98A00'],
-  },
-  WAVE: {
-    NOIR_GLASS:     ['#08161C', '#040B0F', '#20CFFF'],
-    OBSIDIAN_CHROME:['#0A1D26', '#050F13', '#61D8FF'],
-    PRISMATIC_MONO: ['#0B1519', '#060C0F', '#B9E7F5'],
-    CRYSTAL_WHITE:  ['#FFFFFF', '#EEF8FC', '#0284A8'],
-  },
-  GLASS: {
-    NOIR_GLASS:     ['#08190F', '#040C07', '#20E878'],
-    OBSIDIAN_CHROME:['#0A2113', '#05110A', '#5CFFA0'],
-    PRISMATIC_MONO: ['#0B1710', '#060D09', '#C4F0D2'],
-    CRYSTAL_WHITE:  ['#FFFFFF', '#EFFBF4', '#0A7A45'],
-  },
-  PULSE: {
-    NOIR_GLASS:     ['#1B0A11', '#0C0407', '#FF578D'],
-    OBSIDIAN_CHROME:['#220C15', '#100509', '#FF8FB2'],
-    PRISMATIC_MONO: ['#170B10', '#0D0608', '#F2C6D4'],
-    CRYSTAL_WHITE:  ['#FFFFFF', '#FEF0F4', '#C01E58'],
-  },
-  IDLE: {
-    NOIR_GLASS:     ['#0C1016', '#06080C', '#8FA3C8'],
-    OBSIDIAN_CHROME:['#10161F', '#080B10', '#AEBDD9'],
-    PRISMATIC_MONO: ['#0E1116', '#080A0D', '#D2D8E4'],
-    CRYSTAL_WHITE:  ['#FFFFFF', '#F4F7FB', '#3A4F70'],
-  },
-};
-
-
-/** Text colours follow the material, so a light capsule never gets white-on-white. */
-function inkFor(theme) {
-  if (theme === 'CRYSTAL_WHITE') {
-    return { hi: '#080808', mid: '#303030', low: '#6B6B6B', dim: .12, rim: .7 };
-  }
-  return { hi: '#F5F5F5', mid: '#BFC3C7', low: '#8A8FA3', dim: .10, rim: .22 };
+/** A lane is an absolutely positioned flex row with both edges pinned. */
+function laneStyle(leftPx, widthPx, H) {
+  return `position:absolute;left:${leftPx.toFixed(2)}px;width:${widthPx.toFixed(2)}px;
+    top:0;height:${H}px;display:flex;align-items:center;overflow:hidden;min-width:0;`;
 }
 
-/* ---------------------------------------------------------------- visuals */
-function vGalaxy(G, p) {
-  /* Music is a position inside a duration. The old art was a glowing orb plus bars that
-     oscillated on a sine wave that had nothing to do with the track — decoration pretending
-     to be data. Now: the album mark, the title, and a rail whose fill is the real playhead.
-     Rule 04 — the number on the right is the remaining time, not a restatement. */
-  const ink = p.ink || { hi: '#F5F5F5', mid: '#BFC3C7', low: '#8A8FA3', dim: .10, rim: .22 };
+/** Text inside a lane: no positioning, the lane owns that. */
+function S(str, o = {}) {
+  const { size = 12, fill = '#fff', weight = 600, dir = 'ltr', maxW = 0,
+          fam = 'Estedad', op = 1, ls = 0, min = 8, mb = 0 } = o;
+  const fit = maxW ? fitSize(str, size, maxW, min) : { size, str };
+  return `<span dir="${dir}" data-fs="${fit.size}" style="flex:0 1 auto;min-width:0;
+    font-family:${fam},sans-serif;font-size:${fit.size}px;font-weight:${weight};
+    color:${fill};opacity:${op};letter-spacing:${ls}px;line-height:1;white-space:nowrap;
+    font-variant-numeric:tabular-nums;unicode-bidi:isolate;
+    ${mb ? `margin-bottom:${mb}px;` : ''}">${esc(fit.str)}</span>`;
+}
+
+/* ==========================================================================================
+   INSTRUMENTS
+   ========================================================================================== */
+
+/* ---------------------------------------------------------------- GLASS · cell rail
+   A charge reading is a quantity, and a rail with a liquid surface is how you draw a
+   quantity. Four cells, so a percentage lands on a visible partial fill: 84% of four is
+   3.36, which is three full cells and one that is a third full with a 1px meniscus.
+   With six cells the same number resolves to 5.04 — the fifth cell rounds to full and the
+   surface is never drawn, so the rail becomes a count instead of a level. */
+function vCells(G, p) {
+  const L = lanes(G);
+  const M = METAL[p.theme] || METAL.NOIR_GLASS;
   const light = p.theme === 'CRYSTAL_WHITE';
-  const { W, H, PAD, ART } = G;
-  const cy = H / 2;
-  const cx = PAD + ART / 2;
 
-  const shown = Math.max(0, Math.min(1, Number.isFinite(p.progress) ? p.progress : 0.34));
-  const title = p.label || '';
-
-  // the track rail sits under the title, from the album mark to the remaining-time column
-  const railL = PAD + ART + 6;
-  const railR = W - PAD - Math.max(30, String(p.remaining || p.value || '').length * 5.6 + 4);
-  const railW = Math.max(18, railR - railL);
-  const railY = cy + 6.5;
-  // nothing may be drawn under the camera: the text budget stops at the sensor's near edge
-  const titleMaxW = Math.max(20, Math.min(railR, G.SENS_L - 3) - railL);
-
-  return `
-    <div style="position:absolute;left:${(cx - ART / 2).toFixed(1)}px;top:${(cy - ART / 2).toFixed(1)}px;
-      width:${ART}px;height:${ART}px;border-radius:${(ART * .30).toFixed(1)}px;
-      overflow:hidden;
-      background:
-        radial-gradient(80% 80% at 30% 22%, ${hexA(PAL.violetHi, light ? .55 : .80)}, transparent 62%),
-        linear-gradient(150deg, ${hexA(PAL.violet, .92)}, ${hexA(PAL.violetDeep, .96)});
-      box-shadow:inset 0 .9px 0 ${hexA('#FFFFFF', light ? .9 : .34)},
-                 inset 0 -2px 4px ${hexA('#000000', light ? .10 : .38)},
-                 0 1px 3px ${hexA('#000000', .35)};">
-      <div style="position:absolute;left:${(ART * .22).toFixed(1)}px;top:${(ART * .30).toFixed(1)}px;
-        width:${(ART * .20).toFixed(1)}px;height:${(ART * .20).toFixed(1)}px;border-radius:50%;
-        border:1.15px solid ${hexA('#FFFFFF', light ? .70 : .58)};"></div>
-      <div style="position:absolute;left:0;right:0;bottom:${(ART * .26).toFixed(1)}px;height:1px;
-        background:linear-gradient(90deg,${hexA('#FFFFFF', 0)},${hexA('#FFFFFF', .48)},${hexA('#FFFFFF', 0)});"></div>
-    </div>
-    ${T(railL, cy - 4.6, title, { size: 9.8, fill: ink.hi, weight: 600, dir: 'rtl', anchor: 'left', W, maxW: titleMaxW, min: 7 })}
-    ${(() => {
-      // The playhead rail must not run under the camera. Rather than fade it out (dishonest:
-      // the data would look like it stopped), the rail is cut into two honest segments and
-      // the fill is measured against the total visible length.
-      const sensors = [[G.SENS_L, G.SENS_R]];
-      const segs = [];
-      let cursor = railL;
-      sensors.forEach(([a, b]) => {
-        if (b < railL || a > railR) return;
-        if (a > cursor + 2) segs.push([cursor, Math.min(a, railR)]);
-        cursor = Math.max(cursor, b);
-      });
-      if (cursor < railR - 2) segs.push([cursor, railR]);
-      if (!segs.length) segs.push([railL, railR]);
-      const total = segs.reduce((n, [a, b]) => n + (b - a), 0) || 1;
-      const litPx = total * shown;
-      let used = 0;
-      return segs.map(([a, b]) => {
-        const w = b - a;
-        const fill = Math.max(0, Math.min(w, litPx - used));
-        used += fill;
-        return `<div style="position:absolute;left:${a.toFixed(1)}px;top:${railY.toFixed(1)}px;
-          width:${w.toFixed(1)}px;height:2.2px;border-radius:1.1px;
-          background:${hexA(light ? '#0B0F18' : '#FFFFFF', light ? .13 : .16)};"></div>`
-          + (fill > 0.4 ? `<div style="position:absolute;left:${a.toFixed(1)}px;top:${railY.toFixed(1)}px;
-          width:${fill.toFixed(1)}px;height:2.2px;border-radius:1.1px;
-          background:linear-gradient(90deg,${hexA(PAL.violet, .72)},${PAL.violetHi});
-          box-shadow:0 0 3px ${hexA(PAL.violet, .55)};"></div>` : '');
-      }).join('') + (() => {
-        // the knob rides the very tip of the lit run, so it lands on a segment edge, not the sensor
-        let x = railL, left = litPx;
-        for (const [a, b] of segs) {
-          const w = b - a;
-          if (left <= w) { x = a + left; break; }
-          left -= w; x = b;
-        }
-        return `<div style="position:absolute;left:${(x - 1.6).toFixed(1)}px;
-          top:${(railY - 1.5).toFixed(1)}px;width:5.2px;height:5.2px;border-radius:50%;
-          background:${PAL.violetHi};box-shadow:0 0 4px ${hexA(PAL.violet, .85)};"></div>`;
-      })();
-    })()}
-    ${T(W - PAD, cy, p.remaining || p.value, { size: 10.5, fill: ink.mid, weight: 500, dir: 'ltr', W, maxW: G.WING_R })}`;
-}
-
-function vRing(G, p) {
-  /* Rule 04 — never restate. The old capsule said the same thing three times: an arc, a
-     percentage inside it, and a plate holding the same seconds. Now the arc carries the
-     countdown and the only number is the remaining time. One quantity, one place. */
-  const ink = p.ink || { hi: '#F5F5F5', mid: '#BFC3C7', low: '#8A8FA3', dim: .10, rim: .22 };
-  const light = p.theme === 'CRYSTAL_WHITE';
-  const { W, H, PAD, ART, SENS_R } = G;
-  const cy = H / 2;
-
-  const RING = ART, cx = PAD + RING / 2;
-  const r = RING / 2 - 2.1, circ = 2 * Math.PI * r;
-  const shown = Math.max(0, Math.min(1, Number.isFinite(p.progress) ? p.progress : 0.72));
-
-  // the arc IS the countdown: a low, unlit rail plus the lit remaining sweep, no inner text
-  const valTxt = String(p.value ?? '');
-  const size = 11.5;
-  const maxW = Math.min(G.WING_R - 2, W - SENS_R - PAD - 4);
-  const fit = fitSize(valTxt, size, maxW, 8);
-
-  return `
-    <div style="position:absolute;left:${(cx - RING / 2 - 4).toFixed(1)}px;top:${(cy - RING / 2 - 2).toFixed(1)}px;
-      width:${RING + 8}px;height:${RING + 4}px;border-radius:50%;
-      background:radial-gradient(circle,${hexA(PAL.amber, light ? .16 : .30)},${hexA(PAL.amber, 0)} 70%);
-      filter:blur(3px);"></div>
-    <svg width="${RING}" height="${RING}" viewBox="0 0 ${RING} ${RING}"
-         style="position:absolute;left:${(cx - RING / 2).toFixed(1)}px;top:${(cy - RING / 2).toFixed(1)}px;overflow:visible;">
-      <circle cx="${RING / 2}" cy="${RING / 2}" r="${r}" fill="none"
-              stroke="${hexA(light ? '#0B0F18' : '#FFFFFF', light ? .12 : .10)}" stroke-width="2.2"/>
-      <circle data-ring-arc cx="${RING / 2}" cy="${RING / 2}" r="${r}" fill="none"
-              stroke="${PAL.amber}" stroke-width="2.2" stroke-linecap="round"
-              stroke-dasharray="${(circ * shown).toFixed(2)} ${circ.toFixed(2)}"
-              transform="rotate(-90 ${RING / 2} ${RING / 2})"
-              style="filter:drop-shadow(0 0 2.6px ${hexA(PAL.amber, .8)});"/>
-      <g data-ring-hand data-cx="${RING / 2}" data-cy="${RING / 2}"
-         transform="rotate(${(shown * 360).toFixed(1)} ${RING / 2} ${RING / 2})">
-        <circle cx="${RING / 2}" cy="${RING / 2 - r}" r="1.9" fill="${PAL.amber}"
-                style="filter:drop-shadow(0 0 3.2px ${hexA(PAL.amber, .95)});"/>
-        <circle cx="${RING / 2}" cy="${RING / 2 - r}" r="3.6" fill="none"
-                stroke="${hexA(PAL.amber, .34)}" stroke-width=".8"/>
-      </g>
-    </svg>
-    ${T(W - PAD, cy, valTxt, {
-      size: fit.size, fill: ink.hi, dir: 'ltr', W, maxW,
-    })}`;
-}
-
-function vWave(G, p) {
-  /* A level meter should read as one level, not as decoration. The specimen's Volume panel
-     is a fader with a graduated scale: evenly spaced bars of one meaning, the lit ones on the
-     left, a muted remainder on the right, and the number at the end of the run. */
-  const ink = p.ink || { hi: '#F5F5F5', mid: '#BFC3C7', low: '#8A8FA3', dim: .10, rim: .22 };
-  const light = p.theme === 'CRYSTAL_WHITE';
-  const { W, H, PAD, SENS_L, SENS_R } = G;
-  const cy = H / 2;
-
-  const level = Math.max(0, Math.min(1, Number.isFinite(p.progress) ? p.progress : 0.76));
-  // The meter owns the whole left wing: it must run to the camera's edge, not stop short
-  // of it, because a rail that ends in mid-air reads as a cropped graphic rather than a scale.
-  const barW = 2.1, gap = 2.0;
-  const trackL = PAD + 2;
-  const trackR = SENS_L - 2.5;
-  const avail = Math.max(24, trackR - trackL);
-  const bars = Math.max(6, Math.floor(avail / (barW + gap)));
-  const step = avail / bars;
-  const lit = Math.round(level * bars);
-
-  let marks = '';
-  for (let i = 0; i < bars; i++) {
-    const x = trackL + i * step;
-    if (x + barW > trackR) break;
-    const on = i < lit;
-    // graduated: bars grow slightly toward the middle so the run reads as a scale, not a fence
-    const t = Math.abs((i / (bars - 1)) - 0.5) * 2;
-    const h = (on ? 13.5 : 10.5) - t * 4.5;
-    const y = cy - h / 2;
-    if (x + barW > SENS_L - 1.2 && x < SENS_R + 1.2) continue;
-
-    marks += on
-      ? `<div data-wavebar style="position:absolute;left:${x.toFixed(2)}px;top:${y.toFixed(2)}px;
-          width:${barW}px;height:${h.toFixed(2)}px;border-radius:1.05px;
-          background:${hexA(PAL.ice, .95)};
-          box-shadow:0 0 2.6px ${hexA(PAL.cyan, .55)};"></div>`
-      : `<div data-wavebar style="position:absolute;left:${x.toFixed(2)}px;top:${y.toFixed(2)}px;
-          width:${barW}px;height:${h.toFixed(2)}px;border-radius:1.05px;
-          background:${hexA(light ? '#0B0F18' : '#FFFFFF', light ? .12 : .15)};"></div>`;
-  }
-
-  return `
-    ${marks}
-    ${T(W - PAD, cy, p.value, { size: 11.5, fill: ink.hi, dir: 'ltr', W, maxW: G.WING_R - 2 })}`;
-}
-
-function vGlass(G, p) {
-  /* Charging is a quantity, so the shape must be a quantity too: six cells that fill from
-     the measured charge. No decorative arcs — the specimen's rule 04 is "never restate",
-     and rule 02 is "hue is information", not ornament. */
-  const ink = p.ink || { hi: '#F5F5F5', mid: '#BFC3C7', low: '#8A8FA3', dim: .10, rim: .22 };
-  const { W, H, PAD } = G;
-  const cy = H / 2;
-  const light = p.theme === 'CRYSTAL_WHITE';
+  const laneH = Math.max(11, Math.round(G.H * 0.39));
+  const cellH = laneH;
+  const cellW = Math.max(7, Math.round(cellH * 0.76));
+  const gap = Math.max(2.5, Math.round(cellW * 0.26));
+  const N = 4;
 
   const ratio = Math.max(0, Math.min(1, Number.isFinite(p.progress) ? p.progress : 0.84));
-  const cells = 6;
-  const filled = ratio * cells;
+  const fill = ratio * N;
 
-  // the cell rail sits under the value plate, inside the right wing only
-  const railW = Math.min(G.WING_R - 34, 42);
-  const railR = W - PAD - 6;
-  const railL = railR - railW;
-  const cellGap = 1.6;
-  const cellW = (railW - cellGap * (cells - 1)) / cells;
-  const railY = H - 7.5;
+  const valueW = Math.min(L.typeW, Math.max(26, 12 * textWidth(p.value) + 2));
+  const labelW = Math.max(0, L.typeW - valueW - 6);
 
-  const cell = (i) => {
-    const lit = Math.max(0, Math.min(1, filled - i));
-    if (lit <= 0) {
-      return `<div style="position:absolute;left:${(railL + i * (cellW + cellGap)).toFixed(2)}px;
-        top:${railY}px;width:${cellW.toFixed(2)}px;height:2.6px;border-radius:1.3px;
-        background:${hexA(light ? '#0B0F18' : '#FFFFFF', light ? .10 : .13)};"></div>`;
-    }
-    return `<div style="position:absolute;left:${(railL + i * (cellW + cellGap)).toFixed(2)}px;
-      top:${railY}px;width:${cellW.toFixed(2)}px;height:2.6px;border-radius:1.3px;
-      background:${hexA(PAL.emerald, .35 + .65 * lit)};
-      box-shadow:0 0 ${(2.2 * lit).toFixed(1)}px ${hexA(PAL.emerald, .55 * lit)};"></div>`;
-  };
+  let cells = '';
+  for (let i = 0; i < N; i++) {
+    const amount = Math.max(0, Math.min(1, fill - i));
+    const topPct = ((1 - amount) * 100).toFixed(2);
+    const r = Math.max(2, Math.round(cellW * 0.24));
+    const plug = amount > 0 ? `
+      <div style="position:absolute;left:0;right:0;bottom:0;top:${topPct}%;
+        background:linear-gradient(180deg,${M.plug[0]} 0%,${M.plug[1]} 36%,
+          ${M.plug[2]} 68%,${M.plug[3]} 100%);
+        box-shadow:inset 0 -.5px 0 rgba(0,0,0,.30),inset .5px 0 0 rgba(255,255,255,.30);"></div>
+      ${amount < 1 ? `<div data-metal-level style="position:absolute;left:0;right:0;top:${topPct}%;
+        height:1px;background:${light ? '#0B0F18' : '#FFFFFF'};
+        box-shadow:0 0 3px ${light ? 'rgba(0,0,0,.55)' : 'rgba(255,255,255,.85)'};"></div>` : ''}
+      <div style="position:absolute;left:.5px;right:.5px;top:.5px;height:1px;
+        background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(255,255,255,.92) 30%,
+          rgba(255,255,255,.80) 70%,rgba(255,255,255,.18));"></div>` : '';
+
+    cells += `<div data-metal-cell="${amount.toFixed(3)}" style="position:relative;
+      flex:0 0 auto;width:${cellW}px;height:${cellH}px;border-radius:${r}px;
+      overflow:hidden;background:linear-gradient(180deg,${M.well},${hexA('#000000', light ? .22 : .34)});
+      box-shadow:inset 0 1.2px 2px rgba(0,0,0,${light ? .30 : .80}),
+        inset 0 -1px 0 ${M.hair};">${plug}</div>
+      ${i < N - 1 ? `<div style="flex:0 0 auto;width:${gap}px;"></div>` : ''}`;
+  }
 
   return `
-    ${Array.from({ length: cells }, (_, i) => cell(i)).join('')}
-    ${T(PAD + 2, cy, p.label, {
-      size: 9.5,
-      fill: light ? '#065F3B' : hexA(PAL.emerald, .92),
-      weight: 600, dir: 'rtl', anchor: 'left', W, maxW: G.WING_L,
-    })}
-    ${T(W - PAD - 1, cy, p.value, { size: 11.5, fill: ink.hi, dir: 'ltr', W, maxW: G.WING_R - 2 })}`;
+    <div style="${laneStyle(L.markL, L.markW, G.H)}">${cells}</div>
+    <div style="${laneStyle(L.typeL, L.typeW, G.H)}justify-content:flex-end;gap:6px;direction:rtl;">
+      ${labelW > 8 ? S(p.label, { size: 9, fill: M.dim, weight: 550, dir: 'rtl', maxW: labelW, min: 7.5 }) : ''}
+      ${S(p.value, { size: 12.5, fill: M.ink, weight: 650, dir: 'ltr', maxW: valueW })}
+    </div>`;
 }
 
-function vPulse(G, p) {
-  /* A notification is one unread thing plus a count. The specimen's Notification panel leads
-     with a badge and a name; nothing floats around the artwork for decoration. So: one sender
-     mark that carries the app's own initial, the badge, and the label. */
-  const ink = p.ink || { hi: '#F5F5F5', mid: '#BFC3C7', low: '#8A8FA3', dim: .10, rim: .22 };
+/* ---------------------------------------------------------------- RING · dial
+   The dial IS the timer, so there is no "TIMER" caption restating it. Sixty engraved
+   graduations, every fifth longer; a recessed track; a metal arc for elapsed; one hand.
+   Built as SVG so the ticks are true geometry instead of a repeating gradient that moirés
+   at 26 px. */
+function vDial(G, p) {
+  const L = lanes(G);
+  const M = METAL[p.theme] || METAL.NOIR_GLASS;
   const light = p.theme === 'CRYSTAL_WHITE';
-  const { W, H, PAD, ART } = G;
-  const cy = H / 2;
-  const r = ART / 2 - 1.2;
-  const cx = PAD + r + 1.2;
 
-  // the sender mark: the app initial on the notification's own hue, lit from the top
-  const initial = String(p.value ?? '').trim() || '1';
+  const size = Math.max(20, Math.min(Math.round(G.H * 0.62) + 2, L.markW, 30));
+  const c = size / 2;
+  const r = c - 0.8;
+  const frac = Math.max(0.004, Math.min(1, Number.isFinite(p.progress) ? p.progress : 0.72));
+
+  let ticks = '';
+  for (let i = 0; i < 60; i++) {
+    const major = i % 5 === 0;
+    const len = major ? size * 0.11 : size * 0.055;
+    const a = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const x1 = c + Math.cos(a) * (r - len);
+    const y1 = c + Math.sin(a) * (r - len);
+    const x2 = c + Math.cos(a) * r;
+    const y2 = c + Math.sin(a) * r;
+    ticks += `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}"
+      y2="${y2.toFixed(2)}" stroke="${light ? 'rgba(17,21,26,' : 'rgba(255,255,255,'}${major ? '.58' : '.22'})"
+      stroke-width="${major ? '1.1' : '.7'}" stroke-linecap="round"/>`;
+  }
+
+  const trackR = r - size * 0.20;
+  const circ = 2 * Math.PI * trackR;
+  const sw = Math.max(2.2, size * 0.095);
+  const gradId = `dyn-grad-${p.theme}`;
+
+  const valueW = Math.min(L.typeW, Math.max(38, 13 * textWidth(p.value) + 2));
 
   return `
-    <div style="position:absolute;left:${(cx - r).toFixed(2)}px;top:${(cy - r).toFixed(2)}px;
-      width:${(r * 2).toFixed(2)}px;height:${(r * 2).toFixed(2)}px;border-radius:${(r * 0.62).toFixed(2)}px;
-      background:linear-gradient(160deg,${hexA(PAL.rose, light ? .34 : .50)},${hexA(PAL.rose, light ? .18 : .26)});
-      border:.8px solid ${hexA(PAL.rose, light ? .55 : .42)};
-      box-shadow:inset 0 .8px 0 ${hexA('#FFFFFF', light ? .8 : .28)};"></div>
-    <div dir="ltr" style="position:absolute;left:${(cx - r).toFixed(2)}px;top:${(cy - r).toFixed(2)}px;
-      width:${(r * 2).toFixed(2)}px;height:${(r * 2).toFixed(2)}px;display:flex;
-      align-items:center;justify-content:center;font-family:Estedad,sans-serif;
-      font-size:${fitSize(initial, r * .92, r * 1.5, 7).size.toFixed(1)}px;font-weight:650;line-height:1;
-      color:${hexA('#FFFFFF', light ? .95 : .97)};">${esc(fitSize(initial, r * .92, r * 1.5, 7).str)}</div>
-    ${T(W - PAD, cy, p.label, {
-      size: 9.6, fill: light ? '#7A2340' : hexA(PAL.rose, .92),
-      weight: 600, dir: 'rtl', W, maxW: G.WING_R, min: 7,
-    })}`;
+    <div style="${laneStyle(L.markL, L.markW, G.H)}">
+      <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}"
+           style="flex:0 0 auto;overflow:visible;" aria-hidden="true">
+        <defs>
+          <linearGradient id="${gradId}" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="${M.plug[0]}"/>
+            <stop offset="46%" stop-color="${light ? '#FFFFFF' : M.plug[3]}"/>
+            <stop offset="100%" stop-color="${M.plug[1]}"/>
+          </linearGradient>
+        </defs>
+        ${ticks}
+        <circle cx="${c}" cy="${c}" r="${trackR}" fill="none"
+          stroke="${light ? 'rgba(0,0,0,.26)' : 'rgba(0,0,0,.62)'}" stroke-width="${sw.toFixed(2)}"/>
+        <circle data-metal-arc cx="${c}" cy="${c}" r="${trackR}" fill="none"
+          stroke="url(#${gradId})" stroke-width="${sw.toFixed(2)}" stroke-linecap="round"
+          stroke-dasharray="${(circ * frac).toFixed(2)} ${circ.toFixed(2)}"
+          transform="rotate(-90 ${c} ${c})"/>
+        <g data-metal-hand data-cx="${c}" data-cy="${c}"
+           transform="rotate(${(frac * 360).toFixed(1)} ${c} ${c})">
+          <line x1="${c}" y1="${c}" x2="${c}" y2="${(c - trackR + size * 0.06).toFixed(2)}"
+            stroke="${light ? '#11151A' : '#FFFFFF'}" stroke-width="${Math.max(1.1, size * 0.033).toFixed(2)}"
+            stroke-linecap="round"/>
+        </g>
+        <circle cx="${c}" cy="${c}" r="${Math.max(1.5, size * 0.052).toFixed(2)}"
+          fill="${light ? '#F4F6F8' : '#0D0F13'}" stroke="${light ? 'rgba(17,21,26,.7)' : 'rgba(255,255,255,.72)'}"
+          stroke-width="1"/>
+      </svg>
+    </div>
+    <div style="${laneStyle(L.typeL, L.typeW, G.H)}justify-content:flex-end;">
+      ${S(p.value, { size: 12, fill: M.ink, weight: 650, dir: 'ltr', maxW: valueW })}
+    </div>`;
 }
 
-/** The six designs, addressed by the id the picker stores. This table is the single
-    source of truth for which variants exist: the picker, the AUTO mapping and the factory
-    all read it, so a design can never be half-registered. */
-const RENDERERS = {
-  GALAXY: vGalaxy,
-  RING: vRing,
-  WAVE: vWave,
-  GLASS: vGlass,
-  PULSE: vPulse,
-  IDLE: vIdle,
-};
-
-function vIdle(G, p) {
-  /* Idle has no quantity to show, so it must not invent one. The specimen's empty state is
-     a single quiet indicator and the time, nothing else — a sweep along the rim or a pulsing
-     halo would be motion with no data behind it, which is exactly what was rejected. */
-  const ink = p.ink || { hi: '#F5F5F5', mid: '#BFC3C7', low: '#8A8FA3', dim: .10, rim: .22 };
+/* ---------------------------------------------------------------- WAVE · fader
+   A recessed channel with a knurled thumb and a graduation row above it. The ticks are
+   inset by the thumb's radius so the assembly can never leave its lane. */
+function vFader(G, p) {
+  const L = lanes(G);
+  const M = METAL[p.theme] || METAL.NOIR_GLASS;
   const light = p.theme === 'CRYSTAL_WHITE';
-  const { W, H, PAD } = G;
-  const cy = H / 2;
 
-  // one indicator, centred in the left wing: a lit core inside an unlit socket
-  const cx = Math.max(PAD + 7, (PAD + G.SENS_L) / 2);
-  const core = 3.4;
-  const socket = 7.4;
+  const laneH = Math.max(11, Math.round(G.H * 0.39));
+  const thumbH = Math.max(9, Math.round(laneH * 0.92));
+  const thumbW = Math.max(4, Math.round(thumbH * 0.40));
+  const inset = Math.round(thumbH * 0.21);
+  const w = Math.max(20, L.markW);
+  const span = Math.max(4, w - inset * 2);
+
+  const ratio = Math.max(0, Math.min(1, Number.isFinite(p.progress) ? p.progress : 0.62));
+  const x = inset + span * ratio;
+
+  let ticks = '';
+  for (let i = 0; i <= 10; i++) {
+    const major = i % 5 === 0;
+    const tx = inset + (span * i) / 10;
+    ticks += `<div style="position:absolute;left:${tx.toFixed(1)}px;top:${(laneH / 2 - (major ? 7 : 5.5)).toFixed(1)}px;
+      width:1px;height:${major ? 5 : 3}px;background:${light ? 'rgba(17,21,26,' : 'rgba(255,255,255,'}${major ? '.40' : '.22'})"></div>`;
+  }
+
+  const valueW = Math.min(L.typeW, Math.max(28, 13 * textWidth(p.value) + 2));
 
   return `
-    <div style="position:absolute;left:${(cx - socket).toFixed(2)}px;top:${(cy - socket).toFixed(2)}px;
-      width:${socket * 2}px;height:${socket * 2}px;border-radius:50%;
-      border:1px solid ${hexA(light ? '#0B0F18' : '#8FA3C8', light ? .16 : .22)};"></div>
-    <div style="position:absolute;left:${(cx - core).toFixed(2)}px;top:${(cy - core).toFixed(2)}px;
-      width:${core * 2}px;height:${core * 2}px;border-radius:50%;
-      background:${hexA(PAL.ice, light ? .82 : .95)};
-      box-shadow:inset 0 .6px 0 ${hexA('#FFFFFF', .8)},
-                 0 0 5px ${hexA(PAL.ice, light ? .30 : .45)};"></div>
-    ${T(W - PAD, cy, p.clock || '--:--', {
-      size: 12.5, fill: ink.hi, anchor: 'right', weight: 600, dir: 'ltr', W, maxW: G.WING_R,
-    })}`;
+    <div style="${laneStyle(L.markL, L.markW, G.H)}">
+      <div style="position:relative;flex:1 1 auto;min-width:0;height:${laneH}px;">
+        <div style="position:absolute;left:${inset}px;right:${inset}px;top:50%;
+          transform:translateY(-50%);height:3.5px;border-radius:2px;
+          background:linear-gradient(180deg,${light ? 'rgba(0,0,0,.20)' : 'rgba(0,0,0,.85)'},
+            ${light ? 'rgba(0,0,0,.10)' : 'rgba(0,0,0,.45)'});
+          box-shadow:inset 0 .5px 1.5px ${light ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.90)'},
+            0 .5px 0 ${light ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.08)'};"></div>
+        <div style="position:absolute;left:${inset}px;top:50%;transform:translateY(-50%);
+          width:${(span * ratio).toFixed(1)}px;height:3.5px;border-radius:2px;
+          background:linear-gradient(90deg,${M.plug[1]},${M.plug[3]});"></div>
+        ${ticks}
+        <div data-metal-thumb style="position:absolute;left:${x.toFixed(1)}px;top:50%;
+          transform:translate(-50%,-50%);width:${thumbW}px;height:${thumbH}px;
+          border-radius:999px;
+          background:linear-gradient(180deg,${M.plug[3]},${M.plug[1]} 46%,${M.plug[0]});
+          box-shadow:0 .5px 2px rgba(0,0,0,${light ? '.30' : '.75'}),
+            inset 0 .5px 0 rgba(255,255,255,.95);"></div>
+      </div>
+    </div>
+    <div style="${laneStyle(L.typeL, L.typeW, G.H)}justify-content:flex-end;">
+      ${S(p.value, { size: 12.5, fill: M.ink, weight: 650, dir: 'ltr', maxW: valueW })}
+    </div>`;
 }
 
+/* ---------------------------------------------------------------- GALAXY · music deck
+   Album mark, a real progress rail, remaining time. The rail is cut into two segments that
+   stop either side of the camera, so nothing is painted under it. The playhead rides the
+   very tip of the lit run. */
+function vMusic(G, p) {
+  const L = lanes(G);
+  const M = METAL[p.theme] || METAL.NOIR_GLASS;
+  const light = p.theme === 'CRYSTAL_WHITE';
+
+  const laneH = Math.max(11, Math.round(G.H * 0.39));
+  const cover = Math.max(11, Math.min(laneH + 1, 18));
+  const gap = 7;
+  const railW = Math.max(12, L.markW - cover - gap);
+  const railY = laneH / 2 + 3.2;
+
+  const shown = Math.max(0, Math.min(1, Number.isFinite(p.progress) ? p.progress : 0.34));
+  const remaining = p.remaining || p.value;
+
+  const valueW = Math.min(L.typeW, Math.max(34, 12 * textWidth(remaining) + 2));
+
+  return `
+    <div style="${laneStyle(L.markL, L.markW, G.H)};gap:${gap}px;">
+      <div style="position:relative;flex:0 0 auto;width:${cover}px;height:${cover}px;
+        border-radius:4px;
+        background:linear-gradient(145deg,${M.plug[1]},${M.body} 72%);
+        box-shadow:inset 0 .7px 0 ${light ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.85)'},
+          0 1px 2px rgba(0,0,0,${light ? '.22' : '.65'});">
+        <div style="position:absolute;left:50%;top:50%;width:46%;height:46%;
+          transform:translate(-50%,-50%);border-radius:50%;
+          background:radial-gradient(circle at 40% 34%,${M.plug[3]},${M.plug[1]} 58%,${M.body});
+          box-shadow:inset 0 -.4px 0 rgba(0,0,0,.5);"></div>
+      </div>
+      <div style="position:relative;flex:1 1 auto;min-width:0;height:${laneH}px;">
+        <div style="position:absolute;left:0;right:0;top:${railY.toFixed(1)}px;height:2.2px;
+          border-radius:1.1px;background:${light ? 'rgba(17,21,26,.16)' : 'rgba(255,255,255,.15)'};"></div>
+        <div data-metal-playhead style="position:absolute;left:0;top:${railY.toFixed(1)}px;
+          width:${(railW * shown).toFixed(1)}px;height:2.2px;border-radius:1.1px;
+          background:linear-gradient(90deg,${M.plug[1]},${M.plug[3]});
+          box-shadow:0 0 3px ${light ? 'rgba(0,0,0,.18)' : 'rgba(255,255,255,.35)'};"></div>
+        <div data-metal-knob style="position:absolute;left:${(railW * shown - 2.2).toFixed(1)}px;
+          top:${(railY - 1.3).toFixed(1)}px;width:4.8px;height:4.8px;border-radius:50%;
+          background:${light ? '#11151A' : '#FFFFFF'};
+          box-shadow:0 0 3px ${light ? 'rgba(0,0,0,.35)' : 'rgba(255,255,255,.75)'};"></div>
+      </div>
+    </div>
+    <div style="${laneStyle(L.typeL, L.typeW, G.H)}justify-content:flex-end;">
+      ${S(remaining, { size: 11.5, fill: M.dim, weight: 600, dir: 'ltr', maxW: valueW })}
+    </div>`;
+}
+
+/* ---------------------------------------------------------------- PULSE · badge
+   The badge carries the count; the type lane carries the sender. Neither restates the
+   other — that is the whole point of rule 04 on a notification. */
+function vBadge(G, p) {
+  const L = lanes(G);
+  const M = METAL[p.theme] || METAL.NOIR_GLASS;
+  const light = p.theme === 'CRYSTAL_WHITE';
+
+  const laneH = Math.max(11, Math.round(G.H * 0.39));
+  const box = Math.max(11, Math.min(laneH + 1, 18));
+  const count = String(p.value ?? '').trim() || '1';
+
+  return `
+    <div style="${laneStyle(L.markL, L.markW, G.H)}justify-content:flex-start;gap:7px;">
+      <div style="flex:0 0 auto;width:${box}px;height:${box}px;border-radius:${Math.round(box * 0.28)}px;
+        display:flex;align-items:center;justify-content:center;
+        font-family:Estedad,sans-serif;font-weight:700;direction:ltr;
+        font-size:${fitSize(count, box * 0.60, box * 0.72, 6).size.toFixed(1)}px;
+        color:${light ? '#F7FAFC' : '#0A0C10'};
+        background:linear-gradient(180deg,${M.plug[3]},${M.plug[1]} 60%,${M.plug[0]});
+        box-shadow:inset 0 .6px 0 ${light ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.90)'},
+          0 1.5px 3px rgba(0,0,0,${light ? '.22' : '.70'});">${esc(fitSize(count, box * 0.60, box * 0.72, 6).str)}</div>
+    </div>
+    <div style="${laneStyle(L.typeL, L.typeW, G.H)}justify-content:flex-end;">
+      ${S(p.label, { size: 9.5, fill: M.dim, weight: 600, dir: 'rtl', maxW: L.typeW, min: 7.5 })}
+    </div>`;
+}
+
+/* ---------------------------------------------------------------- IDLE · clock
+   Idle has no quantity, so it invents none: one quiet indicator and the real time. */
+function vClock(G, p) {
+  const L = lanes(G);
+  const M = METAL[p.theme] || METAL.NOIR_GLASS;
+  const light = p.theme === 'CRYSTAL_WHITE';
+
+  const laneH = Math.max(11, Math.round(G.H * 0.39));
+  const dot = Math.max(7, Math.round(laneH * 0.56));
+
+  const valueW = Math.min(L.typeW, Math.max(38, 13 * textWidth(p.clock) + 2));
+
+  return `
+    <div style="${laneStyle(L.markL, L.markW, G.H)}justify-content:center;">
+      <div style="flex:0 0 auto;width:${dot}px;height:${dot}px;border-radius:50%;
+        background:#0B0D11;
+        box-shadow:inset 0 1px 1.4px ${light ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.90)'},
+          inset 0 -.5px 0 ${light ? 'rgba(255,255,255,.60)' : 'rgba(255,255,255,.12)'};"></div>
+    </div>
+    <div style="${laneStyle(L.typeL, L.typeW, G.H)}justify-content:flex-end;">
+      ${S(p.clock || '--:--', { size: 12, fill: M.ink, weight: 650, dir: 'ltr', maxW: valueW, ls: .2 })}
+    </div>`;
+}
+
+/* ==========================================================================================
+   PAYLOAD — the app's live state, read once per paint
+   ========================================================================================== */
 function readPayload(act, cat, secondary, pres) {
   const type = act?.type || cat || 'IDLE';
   const isFa = (() => { try { return (window.__dynovaStore?.settings?.language || 'PERSIAN') === 'PERSIAN'; }
@@ -505,24 +493,24 @@ function readPayload(act, cat, secondary, pres) {
     const t = Math.max(0, Math.floor((Number(ms) || 0) / 1000));
     return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
   };
-  const out = { type, label: '', value: '', progress: null };
+  const out = { type, label: '', value: '', progress: null, remaining: '' };
 
   try {
     if (type === 'Music') {
       out.label = act?.title || (isFa ? 'موسیقی' : 'Music');
-      // the real playhead: basePositionMs + (now - positionAnchorMs), the same maths the app uses
       const dur = Number(act?.durationMs) || 0;
       const base = Number(act?.basePositionMs) || 0;
-      const anchor = Number(act?.positionAnchorMs) || performance.now();
-      const pos = Math.max(0, Math.min(dur || 1e12, act?.isPlaying ? base + (performance.now() - anchor) : base));
+      const anchor = Number(act?.positionAnchorMs) ?? performance.now();
+      const pos = Math.max(0, Math.min(dur || 1e12,
+        act?.isPlaying ? base + (performance.now() - anchor) : base));
       out.value = mmss(pos);
       if (dur > 0) out.progress = Math.max(0, Math.min(1, pos / dur));
       out.remaining = dur > 0 ? mmss(Math.max(0, dur - pos)) : '';
+      out.playing = !!act?.isPlaying;
 
     } else if (type === 'Timer' || type === 'Stopwatch') {
       out.label = act?.label || (isFa ? 'تایمر' : 'Timer');
       const total = Number(act?.totalDurationMs) || 0;
-      // remaining/elapsed exactly as the app computes it
       let ms;
       if (act?.mode === 'COUNTDOWN') {
         ms = act?.isFinished ? 0
@@ -534,6 +522,7 @@ function readPayload(act, cat, secondary, pres) {
       }
       out.value = mmss(ms);
       if (total > 0) out.progress = Math.max(0, Math.min(1, act?.mode === 'COUNTDOWN' ? 1 - ms / total : ms / total));
+      out.running = !!act?.isRunning && !act?.isFinished;
 
     } else if (type === 'Battery') {
       const pct = Number(act?.percentage) || 0;
@@ -541,18 +530,23 @@ function readPayload(act, cat, secondary, pres) {
       out.value = `${pct}%`;
       out.progress = Math.max(0, Math.min(1, pct / 100));
 
+    } else if (type === 'Volume' || type === 'VOLUME') {
+      const pct = Number(act?.percentage ?? act?.level ?? 62);
+      out.label = isFa ? 'صدا' : 'Volume';
+      out.value = `${Math.round(Number.isFinite(pct) ? pct : 62)}%`;
+      out.progress = Math.max(0, Math.min(1, (Number.isFinite(pct) ? pct : 62) / 100));
+
     } else if (type === 'Call') {
       out.label = act?.contactName || (isFa ? 'تماس' : 'Call');
-      // the bundle stamps callStartedAtMs with performance.now(), NOT Date.now()
       const start = Number(act?.callStartedAtMs);
       const ms = act?.callStatus === 'ACTIVE' && Number.isFinite(start) ? performance.now() - start : 0;
-      out.value = mmss(ms);
+      out.value = '1';
+      out.sub = mmss(ms);
 
     } else if (type === 'Notification') {
       out.label = act?.appName || (isFa ? 'اعلان' : 'Alert');
       const n = Number(act?.totalNotificationCount ?? pres?.totalNotificationCount);
-      out.value = act?.otpCode ? String(act.otpCode)
-                : Number.isFinite(n) && n > 0 ? String(n) : '1';
+      out.value = Number.isFinite(n) && n > 0 ? String(n) : '1';
 
     } else if (type === 'Connectivity') {
       const pct = act?.batteryPercent;
@@ -568,23 +562,27 @@ function readPayload(act, cat, secondary, pres) {
   return out;
 }
 
-/* ---------------------------------------------------------------- the skin */
+/* ==========================================================================================
+   THE SKIN
+   ========================================================================================== */
 class DynovaCapsuleSkin {
   constructor(store) {
     this.store = store;
-    this.variant = null;          // null = follow the activity
+    this.variant = null;
     this.mounted = 0;
+    this._observed = new WeakSet();
+    this._mo = [];
     this._raf = 0;
     this._tick = this._tick.bind(this);
-    this._observed = new WeakSet();
+    // every field must exist before the first paint: _start() schedules a frame immediately
+    // and the tick writes back to _raf on the way out.
     this._start();
   }
 
+  /* ---------------------------------------------------------------- geometry */
   _geom(slotEl) {
     const isl = this.store.islandSettings || {};
     let W = Math.round(Number(isl.compactWidthDp) || 204);
-    // the slot's measured width is authoritative: the store value can be pre-scaled by
-    // compactWidthScale, and the shell is what the user actually sees.
     if (slotEl) {
       const m = slotEl.getBoundingClientRect().width;
       if (m > 40) W = Math.round(m);
@@ -594,47 +592,34 @@ class DynovaCapsuleSkin {
     const GAP = Math.min(Math.max(Math.round(Number(isl.centerGapDp) || 32), 24),
                          Math.max(24, W - 56));
     const SENS_L = (W - GAP) / 2;
+    const SENS_R = SENS_L + GAP;
     const PAD = 8;
     const ART = Math.min(Math.max(H - 12, 20), 30);
-    const SENS_R = SENS_L + GAP;
-    // The two wings are the only places text may live: everything between SENS_L and
-    // SENS_R is the camera hole, and everything outside PAD is the rounded rim. Every
-    // renderer gets these budgets so type can be fitted instead of guessed.
     const WING_L = Math.max(0, SENS_L - PAD);
     const WING_R = Math.max(0, (W - PAD) - SENS_R);
     return { W, H, R, GAP, SENS_L, SENS_R, PAD, ART, WING_L, WING_R };
   }
 
-  /** The bundle's real API: computePresentation() -> { primaryActivity, secondaryActivity, ... } */
   _pres() {
-    const s = this.store;
-    try {
-      if (typeof s.computePresentation === 'function') return s.computePresentation() || {};
-    } catch {}
-    return {};
+    try { return this.store.computePresentation?.() || this.store.presentation || null; }
+    catch { return null; }
   }
 
   _activity() {
-    const p = this._pres();
-    return p.primaryActivity || p.secondaryActivity || null;
+    try { return this._pres()?.primaryActivity || this.store.presentation?.primaryActivity || null; }
+    catch { return null; }
   }
 
   _currentCategory() {
-    const s = this.store;
-    const p = this._pres();
-    let cat = p.category || p.primaryCategory;
-    if (!cat) { try { cat = s.primaryCategory?.(); } catch {} }
-    if (!cat) {
-      const a = this._activity();
-      cat = a?.type ? String(a.type).toUpperCase() : 'IDLE';
-    }
-    return String(cat || 'IDLE').toUpperCase();
+    const act = this._activity();
+    if (act?.type) return String(act.type).toUpperCase();
+    try { return String(this._pres()?.category || this.store.presentation?.category || 'IDLE').toUpperCase(); }
+    catch { return 'IDLE'; }
   }
 
-  /** also expose the second activity so PULSE can show a real count */
   _secondary() {
-    const p = this._pres();
-    return p.secondaryActivity || null;
+    try { return this._pres()?.secondaryActivity || this.store.presentation?.secondaryActivity || null; }
+    catch { return null; }
   }
 
   _theme() {
@@ -642,7 +627,7 @@ class DynovaCapsuleSkin {
       const st = this.store.settings || {};
       const t = st.titanium || {};
       const m = (t.enabled && t.themeMode) ? t.themeMode : (st.themeMode || 'NOIR_GLASS');
-      return MATERIALS.GALAXY[m] ? m : 'NOIR_GLASS';
+      return METAL[m] ? m : 'NOIR_GLASS';
     } catch { return 'NOIR_GLASS'; }
   }
 
@@ -651,56 +636,47 @@ class DynovaCapsuleSkin {
     return ACTIVITY_VARIANT[cat] || 'WAVE';
   }
 
+  /* ---------------------------------------------------------------- shell */
   _build(cat, act, G) {
     const variant = this._variantFor(cat);
     const theme = this._theme();
-    const ink = inkFor(theme);
+    const M = METAL[theme] || METAL.NOIR_GLASS;
+    const light = theme === 'CRYSTAL_WHITE';
+
     const payload = readPayload(act, cat, this._secondary(), this._pres());
     payload.theme = theme;
     payload.clock = this._clockText();
-    payload.ink = ink;
-    const mat = MATERIALS[variant] || MATERIALS.GALAXY;
-    const [top, bot, hue] = mat[theme] || mat.NOIR_GLASS;
-    const light = theme === 'CRYSTAL_WHITE';
-    const body = (RENDERERS[variant] || vGalaxy)(G, payload);
+    payload.ink = { hi: M.ink, mid: M.dim, low: M.faint };
 
-    /* Rule 01 one light source, top-leading edge. Three passes, no second light anywhere:
-         a. identity bloom — the hue the activity owns, leaking from the top edge
-         b. body — the deep neutral the bloom sits on
-         c. edge — a highlight on the upper rim, a shadow in the lower body, and an inner
-            shadow only where something is cut into the material (the sensor slot) */
-    // The bloom is a leak at the top edge, not a wash. A large soft ellipse at .36 made the
-    // whole body read as that hue (GLASS went flat green, RING went mustard) which destroys
-    // the material. Tight and low: the body keeps its own value, the hue only marks the source.
-    const bloomAlpha = light ? .13 : .24;
-    const rimAlpha   = light ? .85 : .16;
-    const lipAlpha   = light ? .10 : .42;
+    const body = (RENDERERS[variant] || vCells)(G, payload);
 
-    return `<div data-dynova-skin="${variant}" data-dynova-cat="${cat}"
+    /* One light source, top-leading edge. A bright crown lip, a body that falls to a floor,
+       a pooled shadow at the base, and a hairline of reflected light along the bottom to
+       describe the cylinder. No second direction anywhere. */
+    const sensW = Math.max(24, Math.round(G.GAP));
+    const sensH = Math.max(24, G.H - 8);
+
+    return `<div data-dynova-skin="${variant}" data-dynova-cat="${cat}" data-dynova-metal="1"
       style="position:relative;width:100%;height:100%;border-radius:${G.R}px;
-      overflow:hidden;isolation:isolate;direction:ltr;background:${bot};">
-
-      <div style="position:absolute;inset:0;border-radius:${G.R}px;
-        background:linear-gradient(180deg,${top},${bot} 78%);"></div>
+      overflow:hidden;isolation:isolate;direction:ltr;
+      background:linear-gradient(179deg,${M.crown} 0%,${M.body} 44%,${M.floor} 100%);
+      box-shadow:inset 0 1px 0 ${light ? 'rgba(248,252,255,.95)' : 'rgba(248,252,255,.55)'},
+        inset 0 -1px 0 ${light ? 'rgba(255,255,255,.35)' : 'rgba(255,255,255,.07)'},
+        inset 0 0 0 .6px ${M.hair};">
 
       <div style="position:absolute;inset:0;border-radius:${G.R}px;pointer-events:none;
         background:
-          radial-gradient(78% 128% at 16% -34%, ${hexA(hue, bloomAlpha)}, ${hexA(hue, bloomAlpha * .30)} 42%, transparent 68%),
-          radial-gradient(95% 130% at 50% 124%, ${hexA('#000000', light ? .04 : .58)}, transparent 64%);"></div>
-
-      <div style="position:absolute;left:${G.R * .42}px;right:${G.R * .42}px;top:.5px;height:1px;
-        border-radius:1px;pointer-events:none;
-        background:linear-gradient(90deg,transparent,${hexA(light ? '#FFFFFF' : hue, lipAlpha * (light ? 1 : .9))} 22%,
-        ${hexA('#FFFFFF', light ? .9 : .55)} 50%,${hexA(light ? '#FFFFFF' : hue, lipAlpha * (light ? 1 : .9))} 78%,transparent);"></div>
-
-      <div style="position:absolute;inset:.55px;border-radius:${G.R - .55}px;
-        border:.9px solid ${hexA(light ? '#0B0F18' : hue, rimAlpha)};pointer-events:none;
-        box-shadow:inset 0 1px 0 ${hexA('#FFFFFF', light ? .9 : .10)},
-                   inset 0 -1px 0 ${hexA('#000000', light ? .06 : .45)};"></div>
+          radial-gradient(118% 200% at 20% -64%, ${light ? 'rgba(255,255,255,.55)' : 'rgba(226,236,246,.30)'}, transparent 58%),
+          radial-gradient(88% 150% at 50% 132%, ${light ? 'rgba(0,0,0,.10)' : 'rgba(0,0,0,.58)'}, transparent 62%);"></div>
 
       ${body}
-      <div style="position:absolute;left:${G.SENS_L}px;top:0;width:${G.GAP}px;height:${G.H}px;
-        border-radius:${G.R}px;background:#000;z-index:40;pointer-events:none;"></div>
+
+      <div data-dynova-sensor style="position:absolute;left:${(G.SENS_L + (G.GAP - sensW) / 2).toFixed(2)}px;
+        top:${((G.H - sensH) / 2).toFixed(2)}px;width:${sensW}px;height:${sensH}px;
+        border-radius:999px;background:#05070A;pointer-events:none;z-index:30;
+        box-shadow:inset 0 1.5px 2.5px rgba(0,0,0,.95),
+          inset 0 -.5px 0 rgba(255,255,255,.10),
+          0 1px 0 ${light ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.10)'};"></div>
     </div>`;
   }
 
@@ -709,7 +685,8 @@ class DynovaCapsuleSkin {
     if (!slot) return false;
     const variant = this._variantFor(cat);
     const g = this._geom(slot);
-    const sig = `${variant}|${cat}|${readPayload(act, cat).value}|${g.W}x${g.H}|${this._theme()}`;
+    const pl = readPayload(act, cat, this._secondary(), this._pres());
+    const sig = `${variant}|${cat}|${pl.value}|${pl.clock || ''}|${g.W}x${g.H}|${this._theme()}`;
     const skin = slot.firstElementChild;
     if (slot.dataset.dynovaSig === sig && skin?.dataset.dynovaSkin === variant) return false;
     slot.dataset.dynovaSig = sig;
@@ -728,7 +705,6 @@ class DynovaCapsuleSkin {
       this._observed.add(slot);
       const mo = new MutationObserver(() => this._repaintAll());
       mo.observe(slot, { childList: true });
-      this._mo = this._mo || [];
       this._mo.push(mo);
     });
   }
@@ -740,11 +716,9 @@ class DynovaCapsuleSkin {
                           catch { return true; } })();
       const hh = String(d.getHours()).padStart(2, '0');
       const mm = String(d.getMinutes()).padStart(2, '0');
-      // Persian UI uses Persian digits for a bare clock (no separator ambiguity)
-      if (!fa) return `${hh}:${mm}`;
-      const fa2en = { '0': '۰', '1': '۱', '2': '۲', '3': '۳', '4': '۴',
-                      '5': '۵', '6': '۶', '7': '۷', '8': '۸', '9': '۹' };
-      return `${hh}:${mm}`.split('').map((c) => fa2en[c] || c).join('');
+      const text = `${hh}:${mm}`;
+      if (!fa) return text;
+      return text.split('').map((c) => FA_DIGITS[c] || c).join('');
     } catch { return '--:--'; }
   }
 
@@ -758,72 +732,82 @@ class DynovaCapsuleSkin {
     });
   }
 
-  /* One animation loop exists for one reason: a running timer's arc must drain in real time.
-     Everything else on the island is a readout of state, so it is painted on change and then
-     left still. When no arc is on screen the loop stops itself instead of burning frames. */
-  _tick(t) {
+  /* ---------------------------------------------------------------- motion
+     One loop, and it exists only for things that are actually moving: a running timer's arc
+     and hand, and a playing track's playhead. When neither is on screen it stops itself
+     instead of burning frames — the previous version ran a full-width shimmer over every
+     capsule on an unrelated sine wave. */
+  _needsFrames() {
+    if (document.querySelector('[data-metal-arc]')) return true;
+    if (document.querySelector('[data-metal-playhead]')) return true;
+    return false;
+  }
+
+  _tick() {
     this._raf = 0;
-    const arcs = document.querySelectorAll('[data-ring-arc]');
-    if (!arcs.length) return;
-
     const act = this._activity();
-    const live = act && (act.type === 'Timer' || act.type === 'Stopwatch');
+    const pl = readPayload(act, 'IDLE', null, null);
 
-    arcs.forEach((arc) => {
-      if (!live) return;
-      const pl = readPayload(act, 'TIMER', null, null);
-      const c = 2 * Math.PI * Number(arc.getAttribute('r'));
-      const pct = Math.max(0.008, Math.min(1, Number.isFinite(pl.progress) ? pl.progress : 0.72));
-      arc.setAttribute('stroke-dasharray', `${(c * pct).toFixed(2)} ${c.toFixed(2)}`);
+    // timer: the arc and the hand are one reading, so they move together
+    const arcs = document.querySelectorAll('[data-metal-arc]');
+    if (arcs.length && (act?.type === 'Timer' || act?.type === 'Stopwatch') && pl.running) {
+      const frac = Math.max(0.004, Math.min(1, Number.isFinite(pl.progress) ? pl.progress : 0.72));
+      arcs.forEach((arc) => {
+        const circ = 2 * Math.PI * Number(arc.getAttribute('r'));
+        arc.setAttribute('stroke-dasharray', `${(circ * frac).toFixed(2)} ${circ.toFixed(2)}`);
+        const hand = arc.parentNode?.querySelector('[data-metal-hand]');
+        if (hand) {
+          hand.setAttribute('transform',
+            `rotate(${(frac * 360).toFixed(1)} ${hand.dataset.cx} ${hand.dataset.cy})`);
+        }
+      });
+    }
 
-      // the dial's hand is part of the same reading, so it turns with the arc
-      const hand = arc.parentNode?.querySelector('[data-ring-hand]');
-      if (hand) hand.setAttribute('transform', `rotate(${(pct * 360).toFixed(1)} ${hand.dataset.cx} ${hand.dataset.cy})`);
-    });
+    // music: the playhead is the real position inside the real duration
+    const heads = document.querySelectorAll('[data-metal-playhead]');
+    if (heads.length && act?.type === 'Music' && act?.isPlaying) {
+      const dur = Number(act?.durationMs) || 0;
+      const base = Number(act?.basePositionMs) || 0;
+      const anchor = Number(act?.positionAnchorMs) ?? performance.now();
+      const pos = Math.max(0, Math.min(dur || 1e12, base + (performance.now() - anchor)));
+      const frac = dur > 0 ? Math.max(0, Math.min(1, pos / dur)) : 0;
+      heads.forEach((head) => {
+        const track = head.parentElement;
+        const w = track ? track.getBoundingClientRect().width : 0;
+        if (!w) return;
+        head.style.width = `${(w * frac).toFixed(1)}px`;
+        const knob = track.querySelector('[data-metal-knob]');
+        if (knob) knob.style.left = `${(w * frac - 2.2).toFixed(1)}px`;
+      });
+    }
 
-    if (live) this._raf = requestAnimationFrame(this._tick);
-  }
-
-  _level() {
-    try {
-      const a = window.__dynovaAudioMaster?.snapshot?.();
-      const v = Number(a?.level ?? a?.rms ?? a?.peak ?? 0);
-      return Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : 0;
-    } catch { return 0; }
-  }
-
-  _level() {
-    try {
-      const a = window.__dynovaAudioMaster?.snapshot?.();
-      const v = Number(a?.level ?? a?.rms ?? a?.peak ?? 0);
-      return Number.isFinite(v) ? Math.min(Math.max(v, 0), 1) : 0;
-    } catch { return 0; }
+    if (this._needsFrames()) this._raf = requestAnimationFrame(this._tick);
   }
 
   _start() {
     const run = () => {
       this._repaintAll();
-      if (!this._raf && document.querySelector('[data-ring-arc]')) {
-        this._raf = requestAnimationFrame(this._tick);
-      }
+      if (!this._raf) this._raf = requestAnimationFrame(this._tick);
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', run, { once: true });
     } else run();
-    // subscribe to the store so every state change repaints once (no polling)
+
+    // repaint once per store change; no polling
     try {
       this.store.subscribe?.(() => requestAnimationFrame(() => {
         this._repaintAll();
-        // an arc may have just appeared; restart the drain loop for it
-        if (!this._raf && document.querySelector('[data-ring-arc]')) {
-          this._raf = requestAnimationFrame(this._tick);
-        }
+        if (!this._raf) this._raf = requestAnimationFrame(this._tick);
       }));
     } catch {}
+
+    // a short settle window: the shell can be laid out after the first frame, and geometry
+    // comes from the slot's measured width, so a couple of late passes are worth the cost
     let n = 0;
-    const sweep = setInterval(() => { run(); if (++n > 60) clearInterval(sweep); }, 250);
+    const settle = setInterval(() => { run(); if (++n > 8) clearInterval(settle); }, 180);
   }
 
+  /* ---------------------------------------------------------------- API */
   setVariant(id) {
     if (id !== null && !RENDERERS[id]) return false;
     this.variant = id;
@@ -836,11 +820,28 @@ class DynovaCapsuleSkin {
     return true;
   }
 
+  setTheme(id) {
+    if (id !== null && !METAL[id]) return false;
+    try {
+      const st = this.store.settings || {};
+      if (st.titanium) st.titanium.themeMode = id || 'NOIR_GLASS';
+      this.store.emit?.('settings');
+    } catch {}
+    this._repaintAll();
+    return true;
+  }
+
   info() {
-    return { version: DYNOVA_CAPSULE_VERSION, variant: this.variant || 'AUTO',
-             mounted: this.mounted, geometry: this._geom(),
-             category: this._currentCategory(),
-             variants: VARIANT_META.map((v) => v.id) };
+    return {
+      version: DYNOVA_CAPSULE_VERSION,
+      variant: this.variant || 'AUTO',
+      theme: this._theme(),
+      mounted: this.mounted,
+      geometry: this._geom(),
+      category: this._currentCategory(),
+      variants: VARIANT_META.map((v) => v.id),
+      themes: THEME_IDS,
+    };
   }
 }
 

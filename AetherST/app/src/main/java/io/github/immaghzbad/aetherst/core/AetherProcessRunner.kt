@@ -649,7 +649,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         val isBroken = lower.contains("broken pipe") || lower.contains("stream closed")
         if (isBroken) {
             val cause = when {
-                lower.contains("upstream") || lower.contains("socks") -> "UPSTREAM_PSIHON_3080_CLOSED"
+                lower.contains("upstream") || lower.contains("socks") -> "UPSTREAM_PSIPHON_CLOSED"
                 lower.contains("h2") || lower.contains("stream") -> "H2_STREAM_PEER_CLOSED"
                 else -> "BROKEN_PIPE_UNKNOWN"
             }

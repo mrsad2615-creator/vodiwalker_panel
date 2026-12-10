@@ -744,7 +744,7 @@ fun DashboardScreen(
                 onCopy = onCopy,
                 scaleFactor = scaleFactor,
                 psiphonEnabled = config.psiphonEnabled,
-                psiphonPort = config.psiphonSocksPort,
+                psiphonPort = Bridge.psiphonProxyPort.collectAsState().value?.toString() ?: config.psiphonSocksPort,
                 torEnabled = config.torEnabled,
                 torPort = config.torBindPort
             )

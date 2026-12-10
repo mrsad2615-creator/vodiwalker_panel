@@ -1355,8 +1355,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 return@launch
             }
             if (activeAttemptId.get() != attemptId || mux?.isActive != true || chainTunnelsUp()) return@launch
-            val url = PsiphonController.getUpstreamProxy()
-            val p = url.substringAfterLast(":").toIntOrNull() ?: 3080
+            val p = PsiphonController.getSocksPort() ?: run {
+                LogRepository.e("[Rescue] Psiphon reported connected without a confirmed SOCKS port -> side road was not enabled")
+                return@launch
+            }
             mux?.setChainDirectAlive(true)
             mux?.setChainPrimary(false)
             mux?.setChainUpstream(p)
@@ -1635,9 +1637,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.i("[ChainEgress] one measurement so far -> another in ${CHAIN_EGRESS_RECHECK_MS / 1000}s decides whether the chain is the primary road")
             chainEgressCheckJob = scope.launch {
                 delay(CHAIN_EGRESS_RECHECK_MS)
-                val url = ActiveProxyProvider.psiphonProxyUrl ?: return@launch
+                if (ActiveProxyProvider.psiphonProxyUrl == null) return@launch
                 if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
-                measureFastest(attemptId, url.substringAfterLast(":").toIntOrNull() ?: 3080, "psiphon", null, null)
+                val port = PsiphonController.getSocksPort() ?: return@launch
+                measureFastest(attemptId, port, "psiphon", null, null)
             }
             return
         }
@@ -1656,9 +1659,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         LogRepository.i("[ChainEgress] ${if (slow(last.last())) "the chain looks much slower" else "one measurement so far"} -> another in ${CHAIN_EGRESS_RECHECK_MS / 1000}s decides")
         chainEgressCheckJob = scope.launch {
             delay(CHAIN_EGRESS_RECHECK_MS)
-            val url = ActiveProxyProvider.psiphonProxyUrl ?: return@launch
+            if (ActiveProxyProvider.psiphonProxyUrl == null) return@launch
             if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
-            measureFastest(attemptId, url.substringAfterLast(":").toIntOrNull() ?: 3080, "psiphon", null, null)
+            val port = PsiphonController.getSocksPort() ?: return@launch
+            measureFastest(attemptId, port, "psiphon", null, null)
         }
     }
 
@@ -1673,7 +1677,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
         val userPort = cfg.socksPort.toIntOrNull() ?: 1819
         // The engine is re-pointed first; only once that request is on its way does the chain come down. Were the
-        // request to fail, Psiphon would stay up: an engine still dialling 3080 must never find it gone.
+        // request to fail, Psiphon would stay up: an engine still dialling the chain's current port must never find it gone.
         val dispatched = runCatching {
             val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
                 action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
@@ -1746,8 +1750,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             psiphonChaining = false
             return
         }
+        val onlyPort = PsiphonController.getSocksPort() ?: abortPsiphonOnly("Psiphon SOCKS listener disappeared after stability check")
         ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
-        val onlyPort = ActiveProxyProvider.psiphonProxyUrl?.substringAfterLast(":")?.toIntOrNull() ?: 3080
         LogRepository.i("[Controller] Psiphon-only settled (stable), switching engine to ${ActiveProxyProvider.psiphonProxyUrl}")
         try {
             val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
@@ -2716,6 +2720,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 mux?.setChainPrimary(false)
                 return@launch
             }
+            val livePsiphonPort = PsiphonController.getSocksPort()
+            if (livePsiphonPort == null) {
+                LogRepository.w("[Controller] Psiphon lost its confirmed SOCKS listener during restore -> keeping the direct bridge and retrying later")
+                chainRestoreJob = null
+                scheduleChainUpstreamRestore(attemptId)
+                return@launch
+            }
+            ActiveProxyProvider.psiphonProxyUrl = PsiphonController.getUpstreamProxy()
             chainOnDirectBridge = false
             chainUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
             startChainWatch(attemptId)
@@ -2726,7 +2738,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             Bridge.chainStandby.value = false
             chainUpAt = System.currentTimeMillis()
             chainEgressSamples.clear()
-            applyChainExitGeoRule(attemptId, 3080)
+            applyChainExitGeoRule(attemptId, livePsiphonPort)
             LogRepository.i("[Controller] the chain is two-layer again: Psiphon over the core, carrying the session")
         }
     }
@@ -3183,8 +3195,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * the user's own protocol still carries the tunnel. In flagship/strong mode a watch keeps the chain alive.
      */
     private fun chainUp(cfg: AetherConfig, attemptId: Long, restartWatch: Boolean = true, directAlive: Boolean = true) {
+        val port = checkNotNull(PsiphonController.getSocksPort()) { "Psiphon SOCKS listener is no longer confirmed" }
         val url = PsiphonController.getUpstreamProxy()
-        val port = url.substringAfterLast(":").toIntOrNull() ?: 3080
         ActiveProxyProvider.psiphonProxyUrl = url
         Bridge.dualLayerActive.value = true
         Bridge.chainStandby.value = false

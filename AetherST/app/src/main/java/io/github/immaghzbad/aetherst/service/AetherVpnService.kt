@@ -343,8 +343,12 @@ class AetherVpnService : VpnService() {
             ACTION_SWITCH_HEV -> {
                 showInitialNotification()
                 val host = intent.getStringExtra("host") ?: "127.0.0.1"
-                val port = intent.getIntExtra("port", 3080)
-                scope.launch { switchHevInternal(host, port) }
+                val port = intent.getIntExtra("port", Bridge.psiphonProxyPort.value ?: 0)
+                if (port in 1..65_535) {
+                    scope.launch { switchHevInternal(host, port) }
+                } else {
+                    LogRepository.e("[VpnService] Ignoring SWITCH_HEV without a valid SDK-confirmed SOCKS port")
+                }
             }
             else -> {
                 if (isUserInitiatedStop && intent != null) {
@@ -1085,18 +1089,28 @@ class AetherVpnService : VpnService() {
     }
 
     private fun resolveEffectiveSocks(config: io.github.immaghzbad.aetherst.shared.model.AetherConfig, psiphonUrl: String?): Pair<String, Int> {
-        // The last resort (Psiphon without a core): the engine is on Psiphon's own port; the mux has no core to split for.
-        if (Bridge.lastResortActive.value) return "127.0.0.1" to (ActiveProxyProvider.psiphonProxyUrl?.substringAfterLast(":")?.toIntOrNull() ?: 3080)
+        val livePsiphonPort = localSocksPort(psiphonUrl) ?: localSocksPort(ActiveProxyProvider.psiphonProxyUrl)
+        // The service can raise its engine before Psiphon starts; that configured port is only a bootstrap target.
+        // Once the SDK reports its listener, the reported port always wins (including an OS-selected port after conflict).
+        val psiphonBootstrapPort = config.psiphonSocksPort.toIntOrNull()?.takeIf { it in 1..65_535 } ?: 3_080
+        val psiphonPort = livePsiphonPort ?: Bridge.psiphonProxyPort.value ?: psiphonBootstrapPort
+        if (Bridge.lastResortActive.value) return "127.0.0.1" to psiphonPort
         // With the mux armed the engine never leaves the user port: the mux routes each flow to the chain or the core
         // by destination (Psiphon or Tor as the chain), and a chain change is not an engine restart (which dropped
         // every open flow).
         if (ConnectionController.chainViaMux()) return config.socksHost to (config.socksPort.toIntOrNull() ?: 1819)
-        val torPort = ActiveProxyProvider.torProxyUrl?.substringAfterLast(":")?.toIntOrNull()
+        val torPort = localSocksPort(ActiveProxyProvider.torProxyUrl)
         if (torPort != null) return "127.0.0.1" to torPort
-        val isPsiphon = psiphonUrl?.contains("3080") == true || config.upstreamProxy.contains("3080")
-        val host = if (isPsiphon) "127.0.0.1" else config.socksHost
-        val port = if (isPsiphon) 3080 else config.socksPort.toIntOrNull() ?: 1819
-        return host to port
+        if (livePsiphonPort != null || config.psiphonOnly) return "127.0.0.1" to psiphonPort
+        return config.socksHost to (config.socksPort.toIntOrNull() ?: 1819)
+    }
+
+    /** Accept only a local SOCKS URL from a running provider; do not infer the port from a `3080` substring. */
+    private fun localSocksPort(proxyUrl: String?): Int? {
+        if (proxyUrl.isNullOrBlank()) return null
+        val uri = runCatching { java.net.URI(proxyUrl) }.getOrNull() ?: return null
+        if (uri.scheme !in setOf("socks", "socks5") || uri.host?.lowercase() !in setOf("127.0.0.1", "localhost")) return null
+        return uri.port.takeIf { it in 1..65_535 }
     }
 
     private fun closeVpnInterface(attemptId: Long) {

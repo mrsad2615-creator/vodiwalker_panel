@@ -609,6 +609,8 @@ private fun SettingsSubPage(page: SettingsPage,
                     fontSize = 13.sp) }
             IconButton(onClick = { localIp = NetworkUtils.getLocalIpAddress() }, modifier = Modifier.size(28.dp)) { Icon(Icons.Default.Refresh, null, tint = IosActiveBlue, modifier = Modifier.size(18.dp)) }
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(strings.HOTSPOT_SECURITY_WARNING, color = Color(0xFFFFCC00), fontSize = 11.sp, lineHeight = 15.sp)
         if (localIp != null) { Spacer(modifier = Modifier.height(10.dp))
              Surface(modifier = Modifier.fillMaxWidth(),
                   shape = RoundedCornerShape(10.dp),

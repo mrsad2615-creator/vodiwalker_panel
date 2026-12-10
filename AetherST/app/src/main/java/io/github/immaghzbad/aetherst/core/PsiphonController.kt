@@ -13,7 +13,6 @@ import java.io.File
 import java.io.InputStream
 import java.lang.ref.WeakReference
 import java.net.InetSocketAddress
-import java.net.ServerSocket
 import java.net.Socket
 import java.util.concurrent.atomic.AtomicLong
 
@@ -30,22 +29,14 @@ object PsiphonController {
     private const val REMOTE_SERVER_LIST_URL_B64 =
         "aHR0cHM6Ly9zMy5hbWF6b25hd3MuY29tLy9wc2lwaG9uL3dlYi9tanI0LXAyM3ItcHV3bC9zZXJ2ZXJfbGlzdF9jb21wcmVzc2Vk"
 
-    @Volatile private var psiphonPort: Int = 3080
-    @Volatile private var running = false
-    @Volatile private var connected = false
+    private const val SOCKS_LISTENER_READY_TIMEOUT_MS = 8_000L
 
-    /** Psiphon's tunnel state, mirrored for the UI (the exit lookup waits for it instead of knocking on a closed SOCKS). */
-    private fun setConnected(value: Boolean) {
-        connected = value
-        Bridge.psiphonConnected.value = value
-    }
-    /** Wall-clock of the last SOCKS probe that passed through the tunnel (see startProbeLoop). */
-    @Volatile private var probeOkAt = 0L
-    /** When the tunnel first became ready (notice or probe) in the current run; "stable" is measured from here. */
-    @Volatile private var readySince = 0L
+    private val tunnelState = PsiphonTunnelState(PROBE_TTL_MS)
+    private val callbackLock = Any()
+    private val runCounter = AtomicLong(0L)
+    @Volatile private var activeRunId = 0L
     @Volatile private var probeReported = false
     @Volatile private var tunnelObj: Any? = null
-    private val lastEventTime = AtomicLong(0L)
     @Volatile private var vpnServiceRef: WeakReference<VpnService>? = null
     @Volatile private var probeThread: Thread? = null
 
@@ -58,122 +49,253 @@ object PsiphonController {
     }
 
     fun getUpstreamProxy(): String {
-        return "socks5://127.0.0.1:$psiphonPort"
+        return "socks5://127.0.0.1:${tunnelState.socksPort()}"
     }
 
-    private fun findFreePort(): Int {
-        return try {
-            ServerSocket(0).use { it.localPort }
-        } catch (_: Exception) { 3080 }
-    }
+    /** SDK-confirmed loopback SOCKS listener port; null until it reports a valid port or after it exits. */
+    fun getSocksPort(): Int? = tunnelState.socksPort().takeIf { it in 1..65_535 }
 
+    /** Use the configured port unless it conflicts with this session's local proxy ports; zero means OS-selected. */
+    private fun requestedSocksPort(config: AetherConfig): Int =
+        PsiphonPortPolicy.requestedSocksPort(config.psiphonSocksPort, config.socksPort, config.httpPort)
+
+    /**
+     * Starts Psiphon only after its own SOCKS listener has reported the real loopback port. Port conflicts fall
+     * back once to an OS-assigned port; an unconfirmed listener is never treated as a live tunnel.
+     */
+    @Synchronized
     fun start(context: Context, config: AetherConfig, upstream: String? = null): Boolean {
         if (!isSupported(config)) return false
-        return try {
+        return startAttempt(context, config, upstream, allowAutomaticPortRetry = true)
+    }
+
+    private fun startAttempt(
+        context: Context,
+        config: AetherConfig,
+        upstream: String?,
+        allowAutomaticPortRetry: Boolean,
+    ): Boolean {
+        val port = requestedSocksPort(config)
+        try {
+            // PsiphonTunnel is a process-global singleton in the shipped 2.0.41 AAR. Clean even a partially-started
+            // previous instance before creating another one; a failed start may still own callbacks or a port.
+            stopInternal()
             val dir = File(context.filesDir, "psiphon")
-            if (!dir.exists()) dir.mkdirs()
-            val requested = config.psiphonSocksPort.toIntOrNull() ?: 3080
-            val port = if (requested.toString() == config.socksPort) findFreePort() else requested
-            psiphonPort = port
-            // A fresh run: no notice, no probe and no "ready since" from an earlier tunnel may leak in.
-            setConnected(false)
-            probeOkAt = 0L
-            readySince = 0L
-            probeReported = false
-            lastEventTime.set(System.currentTimeMillis())
-            stopProbeLoop()
-            try {
-                val clazz = Class.forName("ca.psiphon.PsiphonTunnel")
-                val hostServiceClass = Class.forName("ca.psiphon.PsiphonTunnel\$HostService")
-                val hostService = java.lang.reflect.Proxy.newProxyInstance(
-                    hostServiceClass.classLoader,
-                    arrayOf(hostServiceClass, Class.forName("ca.psiphon.PsiphonTunnel\$HostLogger"), Class.forName("ca.psiphon.PsiphonTunnel\$HostLibraryLoader"))
-                ) { _, method, args ->
-                    when (method.name) {
-                        "getContext" -> context
-                        "getPsiphonConfig" -> {
-                            val cfg = buildPsiphonConfig(context, port, config.psiphonEgressRegion, upstream)
-                            LogRepository.i("Psiphon config: ${describePsiphonConfig(cfg)}", "Psiphon")
-                            cfg
+            if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("could not create Psiphon data directory")
+
+            val runId = runCounter.incrementAndGet()
+            synchronized(callbackLock) {
+                activeRunId = runId
+                tunnelState.beginRun()
+                Bridge.psiphonConnected.value = false
+                Bridge.psiphonProxyPort.value = null
+                probeReported = false
+            }
+            val listenerSignal = java.util.concurrent.CountDownLatch(1)
+
+            val clazz = Class.forName("ca.psiphon.PsiphonTunnel")
+            val hostServiceClass = Class.forName("ca.psiphon.PsiphonTunnel\$HostService")
+            val hostService = java.lang.reflect.Proxy.newProxyInstance(
+                hostServiceClass.classLoader,
+                arrayOf(hostServiceClass, Class.forName("ca.psiphon.PsiphonTunnel\$HostLogger"), Class.forName("ca.psiphon.PsiphonTunnel\$HostLibraryLoader"))
+            ) { _, method, args ->
+                when (method.name) {
+                    "getContext" -> context
+                    "getPsiphonConfig" -> {
+                        val cfg = buildPsiphonConfig(context, port, config.psiphonEgressRegion, upstream)
+                        LogRepository.i("Psiphon config: ${describePsiphonConfig(cfg)}", "Psiphon")
+                        cfg
+                    }
+                    "onListeningSocksProxyPort" -> {
+                        val listeningPort = args?.getOrNull(0) as? Int ?: 0
+                        synchronized(callbackLock) {
+                            if (activeRunId == runId && tunnelState.onSocksListener(listeningPort)) {
+                                Bridge.psiphonProxyPort.value = listeningPort
+                                val ready = tunnelState.isConnected()
+                                Bridge.psiphonConnected.value = ready
+                                LogRepository.i(
+                                    if (ready) "Psiphon SOCKS listener and tunnel are ready on 127.0.0.1:$listeningPort"
+                                    else "Psiphon SOCKS listener ready on 127.0.0.1:$listeningPort; waiting for a connected notice or successful probe",
+                                    "Psiphon",
+                                )
+                            } else if (activeRunId == runId) {
+                                LogRepository.e("Psiphon reported an invalid SOCKS listener port=$listeningPort", "Psiphon")
+                            }
                         }
-                        "onListeningSocksProxyPort" -> {
-                            val p = args?.get(0) as? Int ?: port
-                            psiphonPort = p
-                            LogRepository.i("Psiphon listening on $p", "Psiphon")
-                            null
+                        listenerSignal.countDown()
+                        null
+                    }
+                    "onSocksProxyPortInUse" -> {
+                        val inUsePort = args?.getOrNull(0) as? Int ?: port
+                        synchronized(callbackLock) {
+                            if (activeRunId == runId) {
+                                tunnelState.onSocksPortConflict()
+                                Bridge.psiphonConnected.value = false
+                                Bridge.psiphonProxyPort.value = null
+                                LogRepository.e("Psiphon SOCKS port $inUsePort is already in use; rejecting that listener and retrying with an OS-assigned loopback port when possible", "Psiphon")
+                            }
                         }
-                        "onConnected" -> {
-                            setConnected(true)
-                            lastEventTime.set(System.currentTimeMillis())
-                            markReady()
-                            LogRepository.i("Psiphon connected", "Psiphon")
-                            null
-                        }
-                        "onConnecting" -> {
-                            lastEventTime.set(System.currentTimeMillis())
-                            LogRepository.i("Psiphon connecting", "Psiphon")
-                            null
-                        }
-                        "onUnexpectedDisconnect" -> {
-                            // The tunnel is gone: isConnected() must say so until Psiphon reports a new tunnel.
-                            setConnected(false)
-                            probeOkAt = 0L
-                            readySince = 0L
-                            probeReported = false
-                            lastEventTime.set(System.currentTimeMillis())
-                            LogRepository.w("Psiphon tunnel dropped unexpectedly", "Psiphon")
-                            null
-                        }
-                        "onAvailableEgressRegions" -> {
-                            val list = (args?.get(0) as? List<*>)?.mapNotNull { it?.toString()?.trim()?.uppercase() }?.filter { it.matches(Regex("^[A-Z]{2}$")) } ?: emptyList()
-                            PsiphonEgressRegistry.setAvailableRegions(list)
-                            runCatching { AetherConfigRepository.getInstance(getSettings(PlatformContext(context))).cacheEgressRegions(list) }
-                            LogRepository.i("Psiphon available egress regions: ${list.joinToString()}", "Psiphon")
-                            null
-                        }
-                        "bindToDevice" -> {
-                            val fd = (args?.get(0) as? Long)?.toInt() ?: (args?.get(0) as? Int) ?: -1
-                            val ok = if (fd > 0) {
-                                vpnServiceRef?.get()?.protect(fd) ?: run {
-                                    LogRepository.e("Psiphon bindToDevice: no VpnService available to protect fd=$fd", "Psiphon")
-                                    false
+                        listenerSignal.countDown()
+                        null
+                    }
+                    "onConnected" -> {
+                        synchronized(callbackLock) {
+                            if (activeRunId == runId) {
+                                tunnelState.onConnected()
+                                val ready = tunnelState.isConnected()
+                                Bridge.psiphonConnected.value = ready
+                                if (ready) {
+                                    LogRepository.i("Psiphon connected; its loopback SOCKS listener is ready", "Psiphon")
+                                } else {
+                                    LogRepository.w("Psiphon reported a tunnel but its SOCKS listener is not confirmed; not routing through it yet", "Psiphon")
                                 }
-                            } else {
-                                LogRepository.e("Psiphon bindToDevice: invalid fd=$fd", "Psiphon")
+                            }
+                        }
+                        null
+                    }
+                    "onConnecting" -> {
+                        synchronized(callbackLock) {
+                            if (activeRunId == runId) {
+                                // In AAR v2.0.41 this is emitted for Tunnels(count = 0), the SDK's documented
+                                // disconnected/reconnecting state. There is no onUnexpectedDisconnect method.
+                                tunnelState.onConnecting()
+                                Bridge.psiphonConnected.value = false
+                                probeReported = false
+                                LogRepository.w("Psiphon has no established tunnel; connection is down until re-confirmed", "Psiphon")
+                            }
+                        }
+                        null
+                    }
+                    "onExiting" -> {
+                        synchronized(callbackLock) {
+                            if (activeRunId == runId) {
+                                tunnelState.onExiting()
+                                Bridge.psiphonConnected.value = false
+                                Bridge.psiphonProxyPort.value = null
+                                probeReported = false
+                                LogRepository.w("Psiphon tunnel core is exiting", "Psiphon")
+                            }
+                        }
+                        listenerSignal.countDown()
+                        null
+                    }
+                    "onUpstreamProxyError" -> {
+                        val message = args?.getOrNull(0)?.toString().orEmpty()
+                        if (synchronized(callbackLock) { activeRunId == runId }) {
+                            LogRepository.e("Psiphon upstream proxy error: $message", "Psiphon")
+                        }
+                        null
+                    }
+                    "onAvailableEgressRegions" -> {
+                        val list = (args?.getOrNull(0) as? List<*>)?.mapNotNull { it?.toString()?.trim()?.uppercase() }?.filter { it.matches(Regex("^[A-Z]{2}$")) } ?: emptyList()
+                        synchronized(callbackLock) {
+                            if (activeRunId == runId) {
+                                PsiphonEgressRegistry.setAvailableRegions(list)
+                                runCatching { AetherConfigRepository.getInstance(getSettings(PlatformContext(context))).cacheEgressRegions(list) }
+                                LogRepository.i("Psiphon available egress regions: ${list.joinToString()}", "Psiphon")
+                            }
+                        }
+                        null
+                    }
+                    "bindToDevice" -> {
+                        val fd = (args?.getOrNull(0) as? Long)?.toInt() ?: (args?.getOrNull(0) as? Int) ?: -1
+                        val ok = if (fd >= 0) {
+                            vpnServiceRef?.get()?.protect(fd) ?: run {
+                                LogRepository.e("Psiphon bindToDevice: no VpnService available to protect fd=$fd", "Psiphon")
                                 false
                             }
-                            if (!ok) LogRepository.e("Psiphon bindToDevice: protect(fd=$fd) failed; routing loop may persist", "Psiphon")
-                            null
+                        } else {
+                            LogRepository.e("Psiphon bindToDevice: invalid fd=$fd", "Psiphon")
+                            false
                         }
-                        else -> null
+                        if (!ok) LogRepository.e("Psiphon bindToDevice: protect(fd=$fd) failed; routing loop may persist", "Psiphon")
+                        // The shipped HostService.bindToDevice(long) returns void; the SDK's proxy method handles the result.
+                        null
                     }
+                    else -> null
                 }
-                val newTunnel = clazz.getMethod("newPsiphonTunnel", hostServiceClass).invoke(null, hostService)
-                tunnelObj = newTunnel
-                val serverEntries = try { context.assets.open("server_entries.txt").bufferedReader().readText().trim() } catch (_: Exception) { "" }
-                val startMethod = clazz.getMethod("startTunneling", String::class.java)
-                startMethod.invoke(newTunnel, serverEntries)
-                val setVpnMode = try { clazz.getMethod("setVpnMode", Boolean::class.javaPrimitiveType) } catch (_: Exception) { null }
-                setVpnMode?.invoke(newTunnel, false)
-                running = true
-                startProbeLoop()
-                LogRepository.i("Psiphon started on 127.0.0.1:$psiphonPort", "Psiphon")
-                true
-            } catch (e: Exception) {
-                val reason = e.message ?: "unknown error"
-                LogRepository.w("Psiphon library not found or start failed ($reason), psiphon disabled", "Psiphon")
-                running = false
-                setConnected(false)
-                probeOkAt = 0L
-                readySince = 0L
-                stopProbeLoop()
-                false
             }
+
+            val newTunnel = clazz.getMethod("newPsiphonTunnel", hostServiceClass).invoke(null, hostService)
+                ?: throw IllegalStateException("Psiphon returned no tunnel instance")
+            tunnelObj = newTunnel
+            val serverEntries = try { context.assets.open("server_entries.txt").bufferedReader().use { it.readText().trim() } } catch (_: Exception) { "" }
+            clazz.getMethod("startTunneling", String::class.java).invoke(newTunnel, serverEntries)
+            val setVpnMode = try { clazz.getMethod("setVpnMode", Boolean::class.javaPrimitiveType) } catch (_: Exception) { null }
+            setVpnMode?.invoke(newTunnel, false)
+
+            val listenerReady = listenerSignal.await(SOCKS_LISTENER_READY_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+            if (!listenerReady || !tunnelState.hasSocksListener()) {
+                val conflict = tunnelState.hasSocksPortConflict()
+                val reason = when {
+                    conflict -> "the requested port was occupied"
+                    !listenerReady -> "the SDK did not report a SOCKS listener within ${SOCKS_LISTENER_READY_TIMEOUT_MS / 1000}s"
+                    else -> "the reported SOCKS listener was invalid"
+                }
+                LogRepository.e("Psiphon did not become locally usable: $reason", "Psiphon")
+                val automaticRetryPort = PsiphonPortPolicy.automaticRetryPort(
+                    requestedPort = port,
+                    listenerReady = tunnelState.hasSocksListener(),
+                    retryAllowed = allowAutomaticPortRetry,
+                )
+                stopInternal()
+                if (automaticRetryPort != null) {
+                    LogRepository.w("Retrying Psiphon SOCKS on an OS-assigned loopback port", "Psiphon")
+                    return startAttempt(context, config.copy(psiphonSocksPort = automaticRetryPort.toString()), upstream, allowAutomaticPortRetry = false)
+                }
+                return false
+            }
+
+            if (!tunnelState.isRunning()) {
+                LogRepository.e("Psiphon exited before startup completed", "Psiphon")
+                stopInternal()
+                return false
+            }
+            startProbeLoop(runId)
+            LogRepository.i("Psiphon started with a verified loopback SOCKS listener on 127.0.0.1:${tunnelState.socksPort()}", "Psiphon")
+            return true
+        } catch (e: InterruptedException) {
+            Thread.currentThread().interrupt()
+            LogRepository.w("Psiphon start was interrupted: ${e.localizedMessage}", "Psiphon")
+            stopInternal()
+            return false
         } catch (e: Exception) {
-            val reason = e.message ?: "unknown error"
-            LogRepository.e("Psiphon start exception: $reason", "Psiphon")
-            false
+            val reason = e.message ?: e.javaClass.simpleName
+            val conflict = tunnelState.hasSocksPortConflict()
+            val automaticRetryPort = if (conflict) {
+                PsiphonPortPolicy.automaticRetryPort(
+                    requestedPort = port,
+                    listenerReady = tunnelState.hasSocksListener(),
+                    retryAllowed = allowAutomaticPortRetry,
+                )
+            } else null
+            LogRepository.w("Psiphon library not found or start failed ($reason)", "Psiphon")
+            stopInternal()
+            if (automaticRetryPort != null) {
+                LogRepository.w("Retrying Psiphon SOCKS on an OS-assigned loopback port", "Psiphon")
+                return startAttempt(context, config.copy(psiphonSocksPort = automaticRetryPort.toString()), upstream, allowAutomaticPortRetry = false)
+            }
+            return false
         }
+    }
+
+    private fun stopInternal() {
+        val oldTunnel = tunnelObj
+        val wasActive = oldTunnel != null || tunnelState.isRunning()
+        synchronized(callbackLock) {
+            activeRunId = runCounter.incrementAndGet()
+            tunnelState.stop()
+            Bridge.psiphonConnected.value = false
+            Bridge.psiphonProxyPort.value = null
+            probeReported = false
+        }
+        stopProbeLoop()
+        tunnelObj = null
+        if (oldTunnel != null) {
+            runCatching { oldTunnel.javaClass.getMethod("stop").invoke(oldTunnel) }
+                .onFailure { LogRepository.w("Psiphon stop cleanup failed: ${it.javaClass.simpleName}", "Psiphon") }
+        }
+        if (wasActive) LogRepository.i("Psiphon stopped", "Psiphon")
     }
 
     private fun buildPsiphonConfig(context: Context, port: Int, egressRegion: String = "", upstream: String? = null): String {
@@ -193,6 +315,8 @@ object PsiphonController {
             // entries embedded in the APK alone, and those age from the day it was built. The list is signed and
             // verified with the key below; it is fetched through the first tunnel (or the upstream proxy).
             json.put("RemoteServerListURLs", org.json.JSONArray().put(org.json.JSONObject().put("URL", REMOTE_SERVER_LIST_URL_B64)))
+            // Deliberately omit ListenInterface: tunnel-core's default is 127.0.0.1; "any" would expose this
+            // unauthenticated proxy on every network interface.
             json.put("LocalSocksProxyPort", port)
             if (!upstream.isNullOrEmpty()) json.put("UpstreamProxyURL", upstream)
             json.put("RemoteServerListSignaturePublicKey",
@@ -227,48 +351,37 @@ object PsiphonController {
             "upstream=${j.optString("UpstreamProxyURL").ifEmpty { "none" }}"
     } catch (_: Exception) { "unparsed" }
 
+    @Synchronized
     fun stop() {
-        stopProbeLoop()
-        if (!running) return
-        try {
-            tunnelObj?.let {
-                try {
-                    val m = it.javaClass.getMethod("stop")
-                    m.invoke(it)
-                } catch (_: Exception) {}
-            }
-        } catch (_: Exception) {}
-        tunnelObj = null
-        running = false
-        setConnected(false)
-        probeOkAt = 0L
-        readySince = 0L
-        probeReported = false
-        // The VpnService reference stays: it is weak, and a later Psiphon start in the same service lifetime
-        // (chain restart, emergency fallback, a second connect) needs it to protect its sockets from the TUN.
-        LogRepository.i("Psiphon stopped", "Psiphon")
+        stopInternal()
     }
 
     /**
-     * Psiphon's own "connected" notice is not reliable on every network (seen on the user's device: listening and
-     * egress regions within 5 s, no notice for 45 s, while the tunnel worked). While the tunnel is up and
-     * unconfirmed, a tiny SOCKS5 CONNECT through it decides: when Psiphon relays it, the tunnel is up for real.
+     * Psiphon's own connected notice is not delivered on every network transition. While the official `onConnecting`
+     * notice has cleared tunnel state, a small SOCKS5 CONNECT can confirm when the tunnel is usable again.
      */
-    private fun startProbeLoop() {
+    private fun startProbeLoop(runId: Long) {
         stopProbeLoop()
         val t = Thread {
-            while (running) {
-                if (!connected && probeSocks()) {
-                    val now = System.currentTimeMillis()
-                    probeOkAt = now
-                    markReady()
-                    if (!probeReported) {
-                        probeReported = true
-                        LogRepository.i("Psiphon tunnel confirmed by a SOCKS probe through it (no connect notice yet)", "Psiphon")
+            while (activeRunId == runId && tunnelState.isRunning()) {
+                if (!tunnelState.isConnected()) {
+                    val port = tunnelState.socksPort()
+                    val epoch = tunnelState.probeEpoch()
+                    if (port > 0 && probeSocks(port)) {
+                        val now = System.currentTimeMillis()
+                        synchronized(callbackLock) {
+                            if (activeRunId == runId && tunnelState.onProbeSucceeded(epoch, now)) {
+                                Bridge.psiphonConnected.value = tunnelState.isConnected(now)
+                                if (!probeReported) {
+                                    probeReported = true
+                                    LogRepository.i("Psiphon tunnel confirmed by a SOCKS probe through its reported listener", "Psiphon")
+                                }
+                            }
+                        }
                     }
                 }
                 try {
-                    Thread.sleep(if (connected) 5_000L else 2_500L)
+                    Thread.sleep(if (tunnelState.isConnected()) 5_000L else 2_500L)
                 } catch (_: InterruptedException) {
                     break
                 }
@@ -281,20 +394,18 @@ object PsiphonController {
     }
 
     private fun stopProbeLoop() {
-        probeThread?.interrupt()
+        val thread = probeThread
         probeThread = null
+        thread?.interrupt()
     }
 
-    private fun markReady() {
-        if (readySince == 0L) readySince = System.currentTimeMillis()
-    }
-
-    /** SOCKS5 CONNECT to 1.1.1.1:443 through Psiphon's local port; true only when Psiphon relays it (tunnel up). */
-    private fun probeSocks(): Boolean {
+    /** SOCKS5 CONNECT to 1.1.1.1:443 through the SDK-reported loopback listener. */
+    private fun probeSocks(port: Int): Boolean {
+        if (port !in 1..65_535) return false
         val socket = Socket()
         return try {
             socket.tcpNoDelay = true
-            socket.connect(InetSocketAddress("127.0.0.1", psiphonPort), 1_500)
+            socket.connect(InetSocketAddress("127.0.0.1", port), 1_500)
             socket.soTimeout = 5_000
             val ins = socket.getInputStream()
             val out = socket.getOutputStream()
@@ -336,26 +447,24 @@ object PsiphonController {
     }
 
     fun isRunning(): Boolean {
-        if (!running) return false
+        if (!tunnelState.isRunning()) return false
         return try {
             tunnelObj?.let {
                 try {
-                    val m = it.javaClass.getMethod("isRunning")
-                    val r = m.invoke(it)
-                    if (r is Boolean) return r
+                    val method = it.javaClass.getMethod("isRunning")
+                    val result = method.invoke(it)
+                    if (result is Boolean) return result
                 } catch (_: Exception) {}
             }
-            running
-        } catch (_: Exception) { running }
+            tunnelState.isRunning()
+        } catch (_: Exception) {
+            tunnelState.isRunning()
+        }
     }
 
-    /** Tunnel up: Psiphon said so, or a SOCKS probe passed through it within the last few seconds. */
-    fun isConnected(): Boolean = running && (connected || System.currentTimeMillis() - probeOkAt < PROBE_TTL_MS)
+    /** A connection notice or a recent successful probe, but only after the SDK confirms its SOCKS listener. */
+    fun isConnected(): Boolean = tunnelState.isConnected()
 
-    /** Tunnel up and ready for at least [graceMs], counted from the first notice or passing probe of this run. */
-    fun stableFor(graceMs: Long): Boolean {
-        if (!isConnected()) return false
-        val since = readySince
-        return since != 0L && System.currentTimeMillis() - since >= graceMs
-    }
+    /** Tunnel up and ready for at least [graceMs], measured from the current connection/probe epoch. */
+    fun stableFor(graceMs: Long): Boolean = tunnelState.stableFor(graceMs)
 }

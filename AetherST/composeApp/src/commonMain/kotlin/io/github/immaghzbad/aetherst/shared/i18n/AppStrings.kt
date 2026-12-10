@@ -208,6 +208,7 @@ interface AppStrings {
     val SHARE_HOTSPOT_SUB: String
     val HOTSPOT_ACTIVE: String
     val HOTSPOT_INACTIVE: String
+    val HOTSPOT_SECURITY_WARNING: String
     val PROXY_ADDRESS: String
     val TRANSPORT_PROTOCOL: String
     val HTTP2_FALLBACK: String

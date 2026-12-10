@@ -715,7 +715,6 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
             val body = psiphon.removePrefix("socks5://").removePrefix("socks://")
             val parts = body.split(":", limit = 2)
             val host = parts.first()
-            val port = parts.getOrNull(1)?.toIntOrNull() ?: 3080
             // Psiphon's SOCKS refuses everything while it is still connecting (1.17.1: three rounds of "SOCKS server
             // general failure" on every connect). The exit lookup waits for its tunnel, briefly; then it asks once.
             var waited = 0
@@ -728,6 +727,12 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                 IpInfoRepository.fetchIpInfo(cfg.socksHost, cfg.socksPort.toIntOrNull() ?: 1819, useProxy = true, provider = cfg.ipInfoProvider)
                 return
             }
+            val port = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..65_535 }
+                ?: Bridge.psiphonProxyPort.value?.takeIf { it in 1..65_535 }
+                ?: run {
+                    LogRepository.i("Psiphon has no SDK-confirmed SOCKS port -> the exit lookup is skipped", "IpWhois")
+                    return
+                }
             IpInfoRepository.fetchIpInfo(host, port, useProxy = true, provider = cfg.ipInfoProvider)
             return
         }

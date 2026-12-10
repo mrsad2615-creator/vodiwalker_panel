@@ -42,8 +42,10 @@ object Bridge : BridgeContract {
     val dualLayerActive = MutableStateFlow(false)
     /** True while the Psiphon chain is up but stepped back to the side road (it was clearly slower than the direct link); the direct link carries the session meanwhile. */
     val chainStandby = MutableStateFlow(false)
-    /** True while Psiphon itself reports a tunnel up (its SOCKS port answers); false while it is connecting or stopped. */
+    /** True while Psiphon itself reports a tunnel up and its SDK-reported SOCKS listener is usable. */
     val psiphonConnected = MutableStateFlow(false)
+    /** Actual loopback SOCKS port selected by Psiphon; null until its listener callback confirms a port. */
+    val psiphonProxyPort = MutableStateFlow<Int?>(null)
     /** True while Psiphon runs as a side road: only the destinations the core keeps refusing go over it. */
     val rescueChainActive = MutableStateFlow(false)
     /** Progress of a two-layer connect, shown while connecting: 0 none, 1 Psiphon road, 2 Cloudflare tunnel through it. */

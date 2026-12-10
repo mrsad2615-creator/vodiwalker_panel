@@ -6,7 +6,8 @@ import { useApp } from '@/context/AppContext';
 import { db, updateSettings } from '@/lib/db';
 import { addDays, formatJalaaliFull, getTodayKey } from '@/lib/date';
 import { buildDayPlan } from '@/lib/planner';
-import type { FocusSession, StudyRoutine, Task } from '@/types/domain';
+import type { FocusSession, StudyCard, StudyCourse, StudyRoutine, Task } from '@/types/domain';
+import { dueStudyCards, gradeStudyCard, type ReviewRating } from '@/lib/studyReview';
 
 const EMPTY_TASKS: Task[] = [];
 const EMPTY_SESSIONS: FocusSession[] = [];
@@ -26,6 +27,14 @@ export function PlannerPage() {
   const [routineMinutes, setRoutineMinutes] = useState(25);
   const [routineDays, setRoutineDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [routineSaving, setRoutineSaving] = useState(false);
+  const [view, setView] = useState<'overview' | 'review' | 'library'>('overview');
+  const [courseTitle, setCourseTitle] = useState('');
+  const [examDate, setExamDate] = useState('');
+  const [cardCourseId, setCardCourseId] = useState('');
+  const [cardQuestion, setCardQuestion] = useState('');
+  const [cardAnswer, setCardAnswer] = useState('');
+  const [cardRevealed, setCardRevealed] = useState(false);
+  const [reviewedThisVisit, setReviewedThisVisit] = useState(0);
   const { openCreateTask, openEditTask, setActiveTab, setFocusDurations, setFocusMode } = useApp();
   const snapshot = useLiveQuery(async () => {
     const [tasks, sessions, settings] = await Promise.all([db.tasks.toArray(), db.focusSessions.toArray(), db.settings.get('default')]);
@@ -34,6 +43,13 @@ export function PlannerPage() {
   const tasks = snapshot?.tasks ?? EMPTY_TASKS;
   const sessions = snapshot?.sessions ?? EMPTY_SESSIONS;
   const settings = snapshot?.settings;
+  const studyCourses = settings?.studyCourses ?? [];
+  const studyCards = settings?.studyCards ?? [];
+  const dueCards = dueStudyCards(studyCards, today);
+  const activeCard = dueCards[0];
+  const cardsDueToday = dueCards.length;
+  const reviewToday = studyCards.filter((card) => card.lastReviewedDate === today).length;
+  const upcomingExams = studyCourses.filter((course) => course.examDate && course.examDate >= today).sort((a, b) => (a.examDate ?? '').localeCompare(b.examDate ?? ''));
   const weekStart = addDays(startOfWeek(today), weekOffset * 7);
   const days = useMemo(() => Array.from({ length: 7 }, (_, index) => addDays(weekStart, index)), [weekStart]);
   const plan = useMemo(() => buildDayPlan({
@@ -76,6 +92,40 @@ export function PlannerPage() {
     setFocusDurations(minutes, 5, 15);
     setActiveTab('focus');
   };
+  const saveCourses = async (next: StudyCourse[]) => updateSettings({ studyCourses: next });
+  const saveCards = async (next: StudyCard[]) => updateSettings({ studyCards: next });
+  const addCourse = async () => {
+    const title = courseTitle.trim();
+    if (!title) return;
+    const course: StudyCourse = { id: `course-${crypto.randomUUID()}`, title, examDate: examDate || null, createdAt: new Date().toISOString() };
+    const latest = await db.settings.get('default');
+    await saveCourses([...(latest?.studyCourses ?? []), course]);
+    setCourseTitle(''); setExamDate('');
+  };
+  const addCard = async () => {
+    const question = cardQuestion.trim(); const answer = cardAnswer.trim();
+    if (!question || !answer) return;
+    const card: StudyCard = { id: `card-${crypto.randomUUID()}`, courseId: cardCourseId || null, question, answer, dueDate: today, intervalDays: 0, repetitions: 0, lastReviewedDate: null, createdAt: new Date().toISOString() };
+    const latest = await db.settings.get('default');
+    await saveCards([...(latest?.studyCards ?? []), card]);
+    setCardQuestion(''); setCardAnswer(''); setView('review'); setCardRevealed(false);
+  };
+  const rateCard = async (rating: ReviewRating) => {
+    if (!activeCard) return;
+    const latest = await db.settings.get('default');
+    const cards = latest?.studyCards ?? [];
+    await saveCards(cards.map((card) => card.id === activeCard.id ? gradeStudyCard(card, rating, today) : card));
+    setReviewedThisVisit((count) => count + 1); setCardRevealed(false);
+  };
+  const removeCourse = async (course: StudyCourse) => {
+    const latest = await db.settings.get('default');
+    await saveCourses((latest?.studyCourses ?? []).filter((item) => item.id !== course.id));
+    await saveCards((latest?.studyCards ?? []).map((card) => card.courseId === course.id ? { ...card, courseId: null } : card));
+  };
+  const removeCard = async (card: StudyCard) => {
+    const latest = await db.settings.get('default');
+    await saveCards((latest?.studyCards ?? []).filter((item) => item.id !== card.id));
+  };
 
   return <main className="planner-page space-y-5 pb-8" aria-label="برنامه‌ریز هوشمند" data-testid="planner-page">
     <motion.header initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="relative overflow-hidden rounded-[28px] border border-[var(--border-strong)] bg-[linear-gradient(140deg,var(--surface-2),var(--surface-1)_62%,var(--bg))] p-5">
@@ -95,6 +145,10 @@ export function PlannerPage() {
       </div>
     </motion.header>
 
+    <nav className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-1" aria-label="ابزارهای برنامه‌ریزی">
+      {([{ id: 'overview', label: 'روز و روتین' }, { id: 'review', label: `مرور ${cardsDueToday ? `· ${faNumber(cardsDueToday)}` : ''}` }, { id: 'library', label: 'درس‌ها و کارت‌ها' }] as const).map((item) => <button key={item.id} type="button" aria-current={view === item.id ? 'page' : undefined} onClick={() => { setView(item.id); setCardRevealed(false); }} className="min-h-11 rounded-xl px-2 text-[10px] font-semibold transition-colors" style={{ background: view === item.id ? 'var(--surface-3)' : 'transparent', color: view === item.id ? 'var(--text)' : 'var(--text-3)' }}>{item.label}</button>)}
+    </nav>
+    {view === 'overview' && <>
     <section className="rounded-[24px] border border-[var(--border)] bg-[var(--surface-1)] p-4" aria-label="انتخاب هفته">
       <div className="mb-3 flex items-center justify-between">
         <div><p className="text-sm font-semibold text-[var(--text)]">نقشهٔ هفته</p><p className="mt-0.5 text-[10px] text-[var(--text-3)]">برای دیدن جزئیات، یک روز را انتخاب کن</p></div>
@@ -144,9 +198,32 @@ export function PlannerPage() {
       {todaysRoutines.length > 0 && <div className="mt-4 space-y-2" aria-label="روتین‌های مطالعهٔ امروز">{todaysRoutines.map((routine) => <div key={routine.id} className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-[var(--surface-3)] text-[var(--text-2)]"><BookOpen size={16} /></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-[var(--text)]">{routine.title}</span><span className="mt-1 block text-[10px] text-[var(--text-3)]">تکرار امروز · {faNumber(routine.minutes)} دقیقه</span></span><button type="button" onClick={() => startStudySession(routine.minutes)} className="min-h-10 rounded-xl border border-[var(--border-strong)] px-3 text-[10px] font-semibold text-[var(--text)]">آماده‌سازی</button><button type="button" aria-label={`خاموش‌کردن روتین ${routine.title}`} onClick={() => void toggleRoutine(routine)} className="grid h-9 w-9 place-items-center rounded-xl border border-[var(--border)] text-[var(--text-2)]"><CheckCircle2 size={16} /></button></div>)}</div>}
       {studyRoutines.length > 0 && <details className="mt-3 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3"><summary className="cursor-pointer text-[10px] font-medium text-[var(--text-2)]">مدیریت روتین‌ها ({faNumber(studyRoutines.length)})</summary><div className="mt-2 space-y-2">{studyRoutines.map((routine) => <div key={routine.id} className="flex items-center justify-between gap-2 text-[10px] text-[var(--text-2)]"><span>{routine.title} · {faNumber(routine.minutes)} دقیقه</span><button type="button" aria-pressed={routine.enabled} onClick={() => void toggleRoutine(routine)} className="min-h-9 rounded-lg border border-[var(--border)] px-2">{routine.enabled ? 'فعال' : 'خاموش'}</button></div>)}</div></details>}
     </section>
-  </main>;
+    </>}
+
+    {view === 'review' && <section className="space-y-4" aria-label="مرور فاصله‌دار">
+      <div className="rounded-[26px] border border-[var(--border-strong)] bg-[linear-gradient(145deg,var(--surface-2),var(--surface-1))] p-5"><span className="text-[10px] text-[var(--text-3)]">تمرین بازیابی از حافظه</span><h2 className="mt-2 text-lg font-bold text-[var(--text)]">مرور فاصله‌دار</h2><p className="mt-1 text-xs leading-6 text-[var(--text-2)]">اول پاسخ را بدون نگاه‌کردن به کتاب به یاد بیاور؛ سپس کارت را برگردان و میزان یادآوری را صادقانه ثبت کن.</p><div className="mt-4 flex justify-between text-[10px] text-[var(--text-3)]"><span>ماندهٔ امروز: {faNumber(dueCards.length)}</span><span>مرورشده امروز: {faNumber(reviewToday)} · این نشست: {faNumber(reviewedThisVisit)}</span></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-[var(--surface-3)]"><div className="h-full rounded-full bg-[var(--text)] transition-all" style={{ width: `${studyCards.length ? Math.min(100, reviewToday / studyCards.length * 100) : 0}%` }} /></div><details className="mt-4 border-t border-[var(--border)] pt-3"><summary className="cursor-pointer text-[10px] font-medium text-[var(--text-2)]">مبنای آموزشی این روش</summary><p className="mt-2 text-[10px] leading-6 text-[var(--text-3)]">مرور پژوهش Dunlosky و همکاران، آزمون‌گیری از خود و پخش‌کردن مرورها در زمان را از روش‌های با پشتوانهٔ قوی‌تر گزارش می‌کند. فاصله‌های این ابزار برنامهٔ ساده و شفاف‌اند، نه پیش‌بینی هوش مصنوعی یا تضمین نمره.</p><a href="https://pubmed.ncbi.nlm.nih.gov/26173288/" target="_blank" rel="noreferrer" className="mt-1 inline-block min-h-9 text-[10px] font-semibold text-[var(--text)]">مشاهدهٔ مرور پژوهشی PubMed</a></details></div>
+      {activeCard ? <motion.article key={activeCard.id} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-[26px] border border-[var(--border-strong)] bg-[var(--surface-1)] p-5"><div className="flex items-center justify-between gap-2"><span className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[10px] text-[var(--text-2)]">{studyCourses.find((course) => course.id === activeCard.courseId)?.title ?? 'یادداشت آزاد'}</span><span className="text-[10px] text-[var(--text-3)]">مرحلهٔ {faNumber(activeCard.repetitions + 1)}</span></div><p className="mt-5 text-[10px] text-[var(--text-3)]">پرسش</p><h3 className="mt-2 text-base font-semibold leading-8 text-[var(--text)]">{activeCard.question}</h3>{cardRevealed ? <div className="mt-5 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4"><p className="text-[10px] text-[var(--text-3)]">پاسخ</p><p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-[var(--text)]">{activeCard.answer}</p></div> : <button type="button" onClick={() => setCardRevealed(true)} className="mt-5 min-h-12 w-full rounded-xl bg-[var(--text)] px-4 text-xs font-semibold text-[var(--bg)]">نمایش پاسخ</button>}{cardRevealed && <div className="mt-4 grid grid-cols-3 gap-2"><RateButton label="سخت بود" note="فردا دوباره" onClick={() => void rateCard('again')} /><RateButton label="به‌زحمت" note="فاصلهٔ کوتاه" onClick={() => void rateCard('hard')} /><RateButton label="بلد بودم" note="فاصلهٔ بیشتر" onClick={() => void rateCard('good')} /></div>}<p className="mt-3 text-[9px] leading-5 text-[var(--text-3)]">برنامهٔ مرور شفاف و قابل‌پیش‌بینی است؛ پاسخ‌ها و کارت‌ها فقط روی همین دستگاه ذخیره می‌شوند.</p></motion.article> : <div className="rounded-[26px] border border-dashed border-[var(--border-strong)] bg-[var(--surface-1)] p-6 text-center"><CheckCircle2 className="mx-auto text-[var(--text-2)]" size={26} /><h3 className="mt-3 text-sm font-semibold text-[var(--text)]">مرورهای سررسیدشده تمام شد</h3><p className="mt-1 text-xs leading-6 text-[var(--text-3)]">مرورهای بعدی طبق فاصلهٔ انتخابی برای روزهای آینده برنامه‌ریزی شده‌اند.</p><button type="button" onClick={() => setView('library')} className="mt-4 min-h-11 rounded-xl border border-[var(--border-strong)] px-4 text-xs text-[var(--text)]">ساخت کارت یادآوری</button></div>}
+    </section>}
+
+    {view === 'library' && <section className="space-y-4" aria-label="درس‌ها و کارت‌های یادآوری">
+      <div className="rounded-[26px] border border-[var(--border-strong)] bg-[var(--surface-1)] p-4"><h2 className="text-sm font-bold text-[var(--text)]">درس‌ها و آزمون‌ها</h2><p className="mt-1 text-[10px] leading-5 text-[var(--text-3)]">درس‌ها را اضافه کن؛ تاریخ آزمون برای شمارش معکوس محلی استفاده می‌شود.</p><div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_auto]"><input aria-label="نام درس" value={courseTitle} onChange={(event) => setCourseTitle(event.target.value)} placeholder="مثلاً فیزیولوژی" maxLength={60} className="luxury-input min-h-11 text-xs" /><div className="flex gap-2"><input aria-label="تاریخ آزمون" type="date" min={today} value={examDate} onChange={(event) => setExamDate(event.target.value)} className="luxury-input min-h-11 min-w-0 flex-1 text-xs" /><button type="button" disabled={!courseTitle.trim()} onClick={() => void addCourse()} className="min-h-11 rounded-xl bg-[var(--text)] px-4 text-xs font-semibold text-[var(--bg)] disabled:opacity-40">افزودن درس</button></div></div>
+        {studyCourses.length > 0 ? <div className="mt-3 space-y-2">{upcomingExams.map((course) => { const daysLeft = Math.max(0, Math.round((new Date(`${course.examDate}T12:00:00`).getTime() - new Date(`${today}T12:00:00`).getTime()) / 86400000)); return <CourseRow key={course.id} course={course} dueCards={studyCards.filter((card) => card.courseId === course.id).length} daysLeft={daysLeft} onRemove={() => void removeCourse(course)} />; })}{studyCourses.filter((course) => !course.examDate || course.examDate < today).map((course) => <CourseRow key={course.id} course={course} dueCards={studyCards.filter((card) => card.courseId === course.id).length} onRemove={() => void removeCourse(course)} />)}</div> : <p className="mt-3 rounded-xl bg-[var(--surface-2)] p-3 text-[10px] text-[var(--text-3)]">هنوز درسی اضافه نشده؛ کارت‌ها را هم می‌توانی بدون درس بسازی.</p>}
+      </div>
+      <div className="rounded-[26px] border border-[var(--border-strong)] bg-[var(--surface-1)] p-4"><h2 className="text-sm font-bold text-[var(--text)]">کارت پرسش و پاسخ</h2><p className="mt-1 text-[10px] leading-5 text-[var(--text-3)]">به‌جای دوباره‌خوانی، خودت را امتحان کن. کارت‌ها با فاصلهٔ زمانی مرور می‌شوند.</p><div className="mt-3 space-y-2"><select aria-label="درس کارت" value={cardCourseId} onChange={(event) => setCardCourseId(event.target.value)} className="luxury-input min-h-11 w-full text-xs"><option value="">بدون دسته‌بندی درسی</option>{studyCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}</select><textarea aria-label="پرسش کارت" value={cardQuestion} onChange={(event) => setCardQuestion(event.target.value)} placeholder="پرسش یا نکته‌ای که باید از حافظه بازیابی کنی" rows={2} maxLength={400} className="luxury-input w-full resize-y text-xs leading-6" /><textarea aria-label="پاسخ کارت" value={cardAnswer} onChange={(event) => setCardAnswer(event.target.value)} placeholder="پاسخ کوتاه و دقیق" rows={2} maxLength={800} className="luxury-input w-full resize-y text-xs leading-6" /><button type="button" disabled={!cardQuestion.trim() || !cardAnswer.trim()} onClick={() => void addCard()} className="min-h-11 w-full rounded-xl bg-[var(--text)] px-4 text-xs font-semibold text-[var(--bg)] disabled:opacity-40">ذخیرهٔ کارت و رفتن به مرور</button></div>
+        <div className="mt-4 space-y-2">{studyCards.map((card) => <article key={card.id} className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3"><span className="min-w-0 flex-1"><span className="block truncate text-xs font-medium text-[var(--text)]">{card.question}</span><span className="mt-1 block text-[9px] text-[var(--text-3)]">{studyCourses.find((course) => course.id === card.courseId)?.title ?? 'یادداشت آزاد'} · {card.dueDate <= today ? 'آمادهٔ مرور' : `مرور بعدی ${formatJalaaliFull(card.dueDate).compact}`}</span></span><button type="button" aria-label="حذف کارت" onClick={() => void removeCard(card)} className="min-h-10 rounded-lg border border-[var(--border)] px-3 text-[10px] text-[var(--text-2)]">حذف</button></article>)}{studyCards.length === 0 && <p className="rounded-xl bg-[var(--surface-2)] p-3 text-[10px] text-[var(--text-3)]">هنوز کارتی نداری. اولین پرسش و پاسخ را بالا بساز.</p>}</div>
+      </div>
+    </section>}
+    </main>;
 }
 
 function Metric({ icon, label, value }: { icon: ReactNode; label: string; value: string }) {
   return <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-2 py-3 text-center"><span className="mx-auto grid h-7 w-7 place-items-center rounded-lg bg-[var(--surface-3)] text-[var(--text-2)]">{icon}</span><span className="mt-1 block text-[9px] text-[var(--text-3)]">{label}</span><span className="mt-1 block text-[10px] font-semibold text-[var(--text)]">{value}</span></div>;
+}
+
+function RateButton({ label, note, onClick }: { label: string; note: string; onClick: () => void }) {
+  return <button type="button" onClick={onClick} className="min-h-[58px] rounded-xl border border-[var(--border-strong)] bg-[var(--surface-1)] px-2 py-2 text-center hover:bg-[var(--surface-2)]"><span className="block text-[10px] font-semibold text-[var(--text)]">{label}</span><span className="mt-1 block text-[8px] text-[var(--text-3)]">{note}</span></button>;
+}
+
+function CourseRow({ course, dueCards, daysLeft, onRemove }: { course: StudyCourse; dueCards: number; daysLeft?: number; onRemove: () => void }) {
+  return <div className="flex items-center gap-3 rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-[var(--border)] text-[var(--text-2)]"><BookOpen size={16} /></span><span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-[var(--text)]">{course.title}</span><span className="mt-1 block text-[9px] text-[var(--text-3)]">{course.examDate ? daysLeft === undefined ? `تاریخ آزمون: ${formatJalaaliFull(course.examDate).compact}` : daysLeft === 0 ? 'آزمون امروز' : `${faNumber(daysLeft)} روز تا آزمون` : 'بدون تاریخ آزمون'} · {faNumber(dueCards)} کارت مرور</span></span><button type="button" aria-label={`حذف درس ${course.title}`} onClick={onRemove} className="grid h-9 w-9 place-items-center rounded-lg border border-[var(--border)] text-xs text-[var(--text-2)]">×</button></div>;
 }

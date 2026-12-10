@@ -213,6 +213,25 @@ export interface StudyRoutine {
   enabled: boolean;
 }
 
+export interface StudyCourse {
+  id: string;
+  title: string;
+  examDate: string | null;
+  createdAt: string;
+}
+
+export interface StudyCard {
+  id: string;
+  courseId: string | null;
+  question: string;
+  answer: string;
+  dueDate: string;
+  intervalDays: number;
+  repetitions: number;
+  lastReviewedDate: string | null;
+  createdAt: string;
+}
+
 export interface UserSettings {
   id: 'default';
   /** Personalisation — the accent the whole product is painted with. */
@@ -257,6 +276,8 @@ export interface UserSettings {
   navShortcuts?: NavTab[];
   motivationFavorites?: string[];
   studyRoutines?: StudyRoutine[];
+  studyCourses?: StudyCourse[];
+  studyCards?: StudyCard[];
   updatedAt: string;
 }
 

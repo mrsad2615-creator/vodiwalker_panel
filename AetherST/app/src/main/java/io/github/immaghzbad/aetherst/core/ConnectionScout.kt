@@ -138,8 +138,6 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      */
     class LiveCore(val runner: AetherProcessRunner, val candidate: ScoutCandidate, val config: AetherConfig, val port: Int, val httpPort: Int)
 
-    private data class Slot(val protocol: String, val transport: String, val port: Int, val label: String, val pinned: Boolean = true)
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
 
@@ -1595,6 +1593,5 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 path = ScoutRoutePlanner.normalizePath(saved.path),
             )
         }
-
     }
 }

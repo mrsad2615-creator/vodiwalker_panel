@@ -132,10 +132,10 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         iranClassifier = classifier
     }
 
-    /** See [chainDirectAlive]: set by the controller when it raises the chain. */
     /** Called on the mux's own thread whenever the first road (the core) refused a connection and the side road took it. */
     @Volatile var onFirstRoadRefused: ((String) -> Unit)? = null
 
+    /** See [chainDirectAlive]: set by the controller when it raises the chain. */
     fun setChainDirectAlive(alive: Boolean) {
         chainDirectAlive.set(alive)
     }

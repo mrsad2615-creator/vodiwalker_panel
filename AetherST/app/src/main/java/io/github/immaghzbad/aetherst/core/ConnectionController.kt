@@ -189,9 +189,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_EGRESS_MIN_GAP_MS: Long = 30_000L
         /** The second measurement after a first slow one. */
         const val CHAIN_EGRESS_RECHECK_MS: Long = 45_000L
-        /** Nothing measured before this: Psiphon's own handshake saturates the radio and reads the direct link low (1.17.1:
-         * direct 3465 kb/s three seconds after the chain came up, the same edge 17070 a minute earlier). */
-        /** Was 60 s: with the chain the primary road from the start (1.18.10) a slow chain would hold the user that long before the first comparison. */
+        /**
+         * Nothing measured before this: Psiphon's own handshake saturates the radio and reads the direct link low
+         * (1.17.1: direct 3465 kb/s three seconds after the chain came up, the same edge 17070 a minute earlier).
+         * Was 60 s: with the chain as the primary road from the start (1.18.10), a slow chain would hold the user
+         * that long before the first comparison.
+         */
         const val CHAIN_EGRESS_SETTLE_MS: Long = 30_000L
         const val HEARTBEAT_MS: Long = 5_000L
         /** The warm core (WireGuard/GOOL) gets one tiny request this often while it waits, under the core's ~30 s stale limit. */
@@ -1468,13 +1471,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-    /**
-     * Smart chain egress. With the mux (strong/turbo) the chain starts as the side road (see [chainUp]) and is
-     * promoted to the primary road only when it is at least as fast as the active direct core route
-     * on two measurements at least [CHAIN_EGRESS_MIN_GAP_MS] apart — otherwise it stays the side road (the fallback
-     * for a refused or silent direct link). Without a mux there is no side road: the chain that is at least
-     * [CHAIN_EGRESS_SLOW_FACTOR] slower on two such measurements is released for this session, the engine dials the
-     * core directly again, the TUN stays up. The chain settings are untouched either way.
+    /*
+     * Smart chain egress. With the mux (strong/turbo), the chain starts as the side road (see chainUp) and is
+     * promoted to the primary road only when it is at least as fast as the active direct core route on two
+     * measurements at least CHAIN_EGRESS_MIN_GAP_MS apart — otherwise it stays the side road (the fallback for
+     * a refused or silent direct link). Without a mux there is no side road: the chain that is at least
+     * CHAIN_EGRESS_SLOW_FACTOR slower on two such measurements is released for this session, the engine dials the
+     * core directly again, and the TUN stays up. The chain settings are untouched either way.
      */
     /** The direct link's exit country (ISO code, empty when unknown), cached ten minutes per session. */
     private var coreExitCountryAt = 0L

@@ -225,11 +225,10 @@ jobs:
 
   publish-existing-apks:
     name: Publish prior APK artifact as direct downloads
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '' && inputs.drive_url_arm64 != '' && inputs.drive_url_universal != '' }}
     runs-on: ubuntu-latest
     permissions:
       actions: read
-      contents: write
     steps:
       - name: Download the selected build's APK artifact
         uses: actions/download-artifact@v6
@@ -239,78 +238,80 @@ jobs:
           github-token: ${{ github.token }}
           path: dist/input
 
-      - name: Publish direct APK assets
+      - name: Upload raw APKs to Google Drive
         env:
-          GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN_ID: ${{ inputs.publish_apk_run_id }}
+          URL_ARM64: ${{ inputs.drive_url_arm64 }}
+          URL_UNIVERSAL: ${{ inputs.drive_url_universal }}
         run: |
-          set -euo pipefail
-          mkdir -p dist/release
-          echo "Downloaded artifact files:"
+          set +e
+          set -uo pipefail
+          echo "Downloaded APK artifact files:"
           find dist/input -type f -printf '%p (%s bytes)\n'
           arm64="$(find dist/input -type f -name '*arm64-v8a*.apk' -print -quit)"
           universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
           if [[ -z "$arm64" || ! -s "$arm64" ]]; then
-            echo "::error::APK artifact has no nonempty arm64-v8a APK; downloaded files: $(find dist/input -type f -printf '%f ' )"
+            echo "::error::APK artifact has no nonempty arm64-v8a APK; files: $(find dist/input -type f -printf '%f ' )"
             exit 1
           fi
           if [[ -z "$universal" || ! -s "$universal" ]]; then
-            echo "::error::APK artifact has no nonempty universal APK; downloaded files: $(find dist/input -type f -printf '%f ' )"
+            echo "::error::APK artifact has no nonempty universal APK; files: $(find dist/input -type f -printf '%f ' )"
             exit 1
           fi
-          cp "$arm64" dist/release/AetherST-dev-arm64-v8a.apk
-          cp "$universal" dist/release/AetherST-dev-universal.apk
 
-          if ! source_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" --jq '.head_sha' 2>&1)"; then
-            echo "::error::Could not read source run metadata: ${source_sha//$'\n'/ | }"
-            exit 1
-          fi
-          if [[ ! "$source_sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Unexpected source commit SHA from run $SOURCE_RUN_ID: $source_sha"
-            exit 1
-          fi
-          short_sha="${source_sha:0:7}"
-          release_tag="aetherst-direct-${short_sha}-${SOURCE_RUN_ID}"
-          title="AetherST direct APKs (${short_sha})"
-          notes=$(printf 'Debug APKs from commit %s (Actions run %s).\n\n* arm64-v8a: AetherST-dev-arm64-v8a.apk (recommended for most phones)\n* universal: AetherST-dev-universal.apk\n' "$source_sha" "$SOURCE_RUN_ID")
-
-          if ! gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            if ! create_output="$(gh release create "$release_tag" \
-              --repo "$GITHUB_REPOSITORY" \
-              --draft \
-              --prerelease \
-              --title "$title" \
-              --target "$source_sha" \
-              --notes "$notes" 2>&1)"; then
-              echo "::error::Release creation failed: ${create_output//$'\n'/ | }"
-              exit 1
+          upload() {
+            local f="$1" u="$2" file_id=""
+            if [[ -z "$u" ]]; then echo "::error::No Drive upload session supplied for $f"; return 1; fi
+            local size; size=$(stat -c %s "$f") || return 1
+            echo "Uploading raw APK $f ($size bytes) to Drive"
+            local hdr; hdr=$(mktemp); local body; body=$(mktemp); local chunk; chunk=$(mktemp)
+            local offset=0 piece=8388608 sent status="" code="" ok=1
+            while [[ "$offset" -lt "$size" ]]; do
+              sent=$(( size - offset < piece ? size - offset : piece ))
+              if [[ $(( offset + sent )) -lt "$size" ]]; then sent=$(( sent / 1048576 * 1048576 )); fi
+              dd if="$f" of="$chunk" bs=1048576 skip=$(( offset / 1048576 )) count=$(( sent / 1048576 )) status=none || { rm -f "$hdr" "$body" "$chunk"; return 1; }
+              if [[ $(( sent % 1048576 )) -ne 0 ]]; then
+                dd if="$f" of="$chunk" bs=1 skip=$(( offset + sent - sent % 1048576 )) count=$(( sent % 1048576 )) conv=notrunc oflag=append status=none || { rm -f "$hdr" "$body" "$chunk"; return 1; }
+              fi
+              if [[ $(( offset + sent )) -ge "$size" ]]; then cmd="upload, finalize"; else cmd="upload"; fi
+              local attempt=0 rc=1
+              while :; do
+                attempt=$(( attempt + 1 )); : > "$hdr"; : > "$body"
+                curl -sS --http1.1 --max-time 600 -D "$hdr" -o "$body" -X PUT \
+                  -H "Expect:" \
+                  -H "X-Goog-Upload-Offset: $offset" \
+                  -H "X-Goog-Upload-Command: $cmd" \
+                  -H "Content-Type: application/octet-stream" \
+                  --data-binary "@$chunk" "$u"
+                rc=$?
+                code=$(head -1 "$hdr" | tr -d '\r' | awk '{print $2}')
+                status=$(grep -i "x-goog-upload-status" "$hdr" | tail -1 | tr -d '\r' | awk '{print $2}')
+                if [[ "$rc" -eq 0 && ( "$code" == "308" || "$code" =~ ^2[0-9][0-9]$ ) && -n "$status" ]]; then break; fi
+                echo "Drive upload chunk failed: offset=$offset curl=$rc http=$code status=$status $(head -c 250 "$body" | tr '\n' ' ')"
+                if [[ "$attempt" -ge 5 ]]; then ok=0; break; fi
+                sleep $(( attempt * 5 ))
+              done
+              echo "Drive upload chunk: offset=$offset size=$sent status=$status"
+              if [[ "$ok" -ne 1 ]]; then rm -f "$hdr" "$body" "$chunk"; return 1; fi
+              offset=$(( offset + sent ))
+            done
+            if echo "$status" | grep -qi "final"; then
+              file_id=$(jq -r '.id // empty' "$body")
+              if [[ -z "$file_id" ]]; then echo "::error::Drive finalized $f without returning a file id"; rm -f "$hdr" "$body" "$chunk"; return 1; fi
+              echo "::notice title=Drive APK uploaded::$f id=$file_id"
+              echo "$file_id"
+            else
+              echo "::error::Drive upload did not finalize $f (status=$status)"
+              rm -f "$hdr" "$body" "$chunk"
+              return 1
             fi
-            echo "$create_output"
-          fi
-          if ! upload_output="$(gh release upload "$release_tag" dist/release/*.apk --repo "$GITHUB_REPOSITORY" --clobber 2>&1)"; then
-            echo "::error::APK release upload failed: ${upload_output//$'\n'/ | }"
-            exit 1
-          fi
-          echo "$upload_output"
-          if ! edit_output="$(gh release edit "$release_tag" \
-            --repo "$GITHUB_REPOSITORY" \
-            --draft=false \
-            --prerelease \
-            --title "$title" \
-            --notes "$notes" 2>&1)"; then
-            echo "::error::Release publish failed: ${edit_output//$'\n'/ | }"
-            exit 1
-          fi
-          echo "$edit_output"
+            rm -f "$hdr" "$body" "$chunk"
+          }
 
-          arm64_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}/AetherST-dev-arm64-v8a.apk"
-          universal_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}/AetherST-dev-universal.apk"
-          echo "::notice title=Direct arm64 APK::$arm64_url"
-          echo "::notice title=Direct universal APK::$universal_url"
+          upload "$arm64" "$URL_ARM64" || exit 1
+          upload "$universal" "$URL_UNIVERSAL" || exit 1
           {
-            echo "## Direct APK downloads"
-            echo "- [arm64-v8a APK (recommended for most phones)]($arm64_url)"
-            echo "- [Universal APK]($universal_url)"
+            echo "## Direct APK upload complete"
+            echo "Uploaded both raw APK files to Google Drive; make them link-accessible to enable direct download."
           } >> "$GITHUB_STEP_SUMMARY"
 
   quality:

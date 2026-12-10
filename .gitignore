@@ -1,0 +1,52 @@
+# Built application files
+*.apk
+*.aab
+*.ap_
+*.aab_
+
+# Files for the ART/Dalvik VM
+*.dex
+
+# Java class files
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+release/
+
+# Gradle files
+.gradle/
+build/
+**/build/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Android Studio / IntelliJ
+*.iml
+.idea/
+misc.xml
+deploymentTargetDropDown.xml
+render.experimental.xml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Keystore secrets (debug/demo verification keys excluded unless explicitly generated in scripts)
+*.jks
+*.keystore
+
+# OS / Python / Temp artifacts
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+
+# Packaged archives
+*.zip
+
+.local/
+.preview/
+.kotlin-check/

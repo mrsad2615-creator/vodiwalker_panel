@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.core.designsystem.components.NexusActionButton
+import com.hadaf.core.designsystem.components.SessionQualityStrip
 import com.hadaf.core.designsystem.components.NexusSpecularCard
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
 import com.hadaf.core.designsystem.theme.NexusFormat
@@ -449,6 +450,8 @@ private fun MemoryTelemetry(
             )
         }
     }
+
+    state.lastQuality?.let { quality -> SessionQualityStrip(quality = quality, accentColor = accent) }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         NexusActionButton(

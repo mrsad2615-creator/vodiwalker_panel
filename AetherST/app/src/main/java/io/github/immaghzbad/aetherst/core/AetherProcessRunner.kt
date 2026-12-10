@@ -99,9 +99,16 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     /** Port of the core this runner drives, put in front of its log lines (several cores run at once during a search). */
     @Volatile
     private var corePortTag = ""
+    @Volatile
+    private var coreHttpPortTag = ""
+    @Volatile
+    private var bindFailureDetail: String? = null
 
     /** The port this core listens on (0 before its first start): the probe pool must never land on it. */
     fun port(): Int = corePortTag.toIntOrNull() ?: 0
+
+    /** HTTP proxy port for this core, also reserved while the core is live. */
+    fun httpPort(): Int = coreHttpPortTag.toIntOrNull() ?: 0
 
     /**
      * Waits (probe cores only) while another core is provisioning the WARP identity, so one identity is created
@@ -137,6 +144,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
 
     fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: suspend () -> String = { "" }) {
         corePortTag = bindAddress.substringAfterLast(':').toIntOrNull()?.toString() ?: ""
+        coreHttpPortTag = config.httpPort.toIntOrNull()?.takeIf { config.httpProxyEnabled && it in 1..65_535 }?.toString() ?: ""
         synchronized(lock) {
             if (runnerJob?.isActive == true) return
             currentEdge = null
@@ -177,6 +185,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                     if (currentAttemptId.get() != attemptId) break
 
                     bindFailed.set(false)
+                    bindFailureDetail = null
                     try {
                         val result = runBinary(config, attemptId, bindAddress, onCodeRequired, inputProvider)
                         if (currentAttemptId.get() != attemptId) break
@@ -184,7 +193,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                             // 1.18.1 log: another VPN instance held 1819, the warm core failed to bind four times
                             // ("Stability check failed. Retrying...") and the core's own retry loop excluded every
                             // working edge it validated, one after another, for 300 s. A taken port is not a flaky edge.
-                            LogRepository.e("[AetherCore] port ${bindAddress.substringAfterLast(':')} is held by another process -> this core gives up (no retry on a taken port)", "AetherCore")
+                            LogRepository.e("[AetherCore] ${bindFailureDetail ?: "SOCKS port ${bindAddress.substringAfterLast(':')} is held by another process"} -> this core gives up (no retry on a taken port)", "AetherCore")
                             updateState(ConnectionStatus.ERROR, attemptId)
                             break
                         }
@@ -552,6 +561,27 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             val warpIdentity = config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL || config.protocol == AetherProtocol.ZERO_TRUST
             if (probeMode && warpIdentity) awaitWarpIdentity(config.protocol)
 
+            // A TCP connect probe misses sockets that are bound but not listening yet (and ports in reuse delay).
+            // Verify every local listener immediately before spawning the native core. This is still a preflight,
+            // not an atomic reservation, so scout slots remain unique until each runner has claimed its port.
+            val bindHost = bindAddress.substringBeforeLast(':').removeSurrounding("[", "]")
+            val socksPort = corePortTag.toIntOrNull() ?: 0
+            val portsToCheck = listOfNotNull(
+                socksPort.takeIf { it in 1..65_535 },
+                coreHttpPortTag.toIntOrNull()?.takeIf { it in 1..65_535 },
+            ).distinct()
+            if (!LocalPortAvailability.awaitBindable(bindHost, portsToCheck, PORT_BIND_WAIT_MS)) {
+                val blocked = LocalPortAvailability.unavailablePorts(bindHost, portsToCheck).ifEmpty { portsToCheck }
+                val blockedDescription = blocked.joinToString { port ->
+                    if (port == socksPort) "SOCKS port $port" else "HTTP proxy port $port"
+                }
+                bindFailureDetail = "$blockedDescription is still occupied"
+                bindFailed.set(true)
+                LogRepository.e("[AetherCore] $bindFailureDetail after ${PORT_BIND_WAIT_MS / 1000}s -> refusing to spawn a duplicate core", "AetherCore")
+                updateState(ConnectionStatus.ERROR, attemptId)
+                return@coroutineScope false
+            }
+
             proc = withContext(Dispatchers.IO) { pb.start() }
 
             synchronized(lock) {
@@ -641,7 +671,8 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         // to give up a core whose data plane is fine.
         if (lower.contains("listener cannot use") || (lower.contains("address already in use") && corePortTag.isNotEmpty() && lower.contains(corePortTag))) {
             bindFailed.set(true)
-            LogRepository.e("[AetherCore] the SOCKS listener port ${corePortTag.ifEmpty { "?" }} is taken by another process (another VPN app or a leftover core); the core cannot listen there", "AetherCore")
+            bindFailureDetail = "SOCKS listener port ${corePortTag.ifEmpty { "?" }} is taken by another process (another VPN app or a leftover core)"
+            LogRepository.e("[AetherCore] $bindFailureDetail; the core cannot listen there", "AetherCore")
             updateState(ConnectionStatus.ERROR, attemptId)
             return
         }
@@ -882,9 +913,12 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         // (the next search batch) would otherwise die on "Address already in use". Forcible destroy usually
         // exits in a few milliseconds; the bound keeps a wedged process from holding the caller.
         if (proc != null) {
-            try {
+            val exited = try {
                 proc.waitFor(PORT_RELEASE_WAIT_MS, TimeUnit.MILLISECONDS)
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+                false
+            }
+            if (!exited) LogRepository.w("[Core] process did not exit within ${PORT_RELEASE_WAIT_MS}ms -> the next start will wait for its listener ports to become bindable")
         }
 
         LogRepository.i("System core shutdown initiated.")
@@ -907,6 +941,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         /** The core's own announcement of the endpoint it settled on, e.g. "[+] using cloudflare edge 188.114.98.1:1701". */
         const val EDGE_MARK = "using cloudflare edge "
         const val PORT_RELEASE_WAIT_MS = 400L
+        const val PORT_BIND_WAIT_MS = 3_000L
     }
 }
 

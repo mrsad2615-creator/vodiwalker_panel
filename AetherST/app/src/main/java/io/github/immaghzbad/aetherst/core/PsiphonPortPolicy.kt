@@ -16,6 +16,10 @@ internal object PsiphonPortPolicy {
         return if (requested in reserved) 0 else requested
     }
 
+    /** Avoid requesting a fixed listener port that another local process already owns. */
+    fun selectAvailableSocksPort(requestedPort: Int, requestedPortBindable: Boolean): Int =
+        if (requestedPort in 1..65_535 && !requestedPortBindable) 0 else requestedPort
+
     /** Return the automatic-port retry only when a fixed-port attempt failed before a usable listener appeared. */
     fun automaticRetryPort(requestedPort: Int, listenerReady: Boolean, retryAllowed: Boolean): Int? =
         0.takeIf { retryAllowed && requestedPort in 1..65_535 && !listenerReady }

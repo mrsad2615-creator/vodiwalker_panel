@@ -147,6 +147,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     /** Probe cores whose listener is up and whose measurement is running: the search is not given up while any is. */
     private val listeningProbes = java.util.concurrent.atomic.AtomicInteger()
 
+    /** SOCKS and HTTP ports of probes that are starting/running, including cores not listening yet. */
+    private val activeProbePorts = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+
     /** The strongest probe core of the current search, kept alive so it can become the session. */
     @Volatile
     private var kept: Probe? = null
@@ -189,7 +192,11 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val bytes = downloadBytes()
         val base = host.sessionConfig()
         val bindHost = host.bindHost()
-        val pool = probePorts(host.userPort()).filter { it !in host.busyPorts() }
+        // Drop cores left from an earlier search before sampling free sockets; otherwise a busy port pool can look
+        // exhausted even though this scout itself is about to release two retained probe cores.
+        releaseCore()
+        val possiblePorts = probePorts(host.userPort()).filter { it !in host.busyPorts() && it !in activeProbePorts }
+        val pool = LocalPortAvailability.bindablePortPairs(bindHost, possiblePorts, PROBE_HTTP_PORT_OFFSET)
         // Edges that failed repeatedly on this device sit out the first part of the pre-connect search (cooldown,
         // see LinkIntelligence.EdgeMemory); the budget goes to the ones that answered before.
         val candidates = LinkIntelligence.Memory.load(context).rank(buildCandidates(base, seeds), System.currentTimeMillis(), MAX_CANDIDATES)
@@ -197,7 +204,6 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val total = candidates.size
         val requiredFamilies = candidates.map(ScoutRoutePlanner::familyKey).toSet()
         val measured = ArrayList<ScoutCandidate>(total)
-        releaseCore()
         publish(ScoutState(phase = ScoutPhase.SEARCHING, progress = 0f, tested = 0, total = total, candidates = emptyList()))
         if (total == 0 || pool.isEmpty()) {
             val duration = System.currentTimeMillis() - started
@@ -217,12 +223,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // When the last measurement finished: a link is dialled fresh only while its measurement is this recent.
         var lastMeasuredAt = started
 
-        suspend fun runOne(c: ScoutCandidate, ordinal: Int) {
+        suspend fun runOne(c: ScoutCandidate) {
             val timeout = if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, budgetLeft(deadline)) else min(if (c.protocol.equals("gool", ignoreCase = true)) PORT_WAIT_GOOL_MS else PROBE_TIMEOUT_MS, budgetLeft(deadline))
             val port = synchronized(lock) {
-                val taken = busyPorts + heldPorts() + setOfNotNull(host.activeCorePort())
-                (pool.firstOrNull { it !in taken } ?: pool[ordinal % pool.size]).also { busyPorts += it }
+                val taken = busyPorts + activeProbePorts + heldPorts() + host.busyPorts() + setOfNotNull(host.activeCorePort())
+                pool.firstOrNull { it !in taken }?.also { busyPorts += it }
+            } ?: run {
+                LogRepository.w("[Scout] no unoccupied probe port for ${c.endpoint} -> skipping this probe rather than reusing a live core's port")
+                return
             }
+            val httpPort = port + PROBE_HTTP_PORT_OFFSET
+            activeProbePorts += port
+            activeProbePorts += httpPort
             try {
                 val p = probeCandidate(base, c, port, bindHost, bytes, timeout, deadlineAtStart = deadline)
                 // The cores to stop once the bookkeeping is done: stopping one waits for its process, never under the lock.
@@ -274,6 +286,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     )
                 }
             } finally {
+                activeProbePorts -= port
+                activeProbePorts -= httpPort
                 busyPorts -= port
             }
         }
@@ -284,11 +298,11 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val probes = ArrayList<Job>()
         withTimeoutOrNull(budgetMs + PRE_TAIL_MS) {
             coroutineScope {
-                candidates.forEachIndexed { i, c ->
+                candidates.forEach { c ->
                     probes += launch {
                         window.withPermit {
                             if (!host.sessionLive() || stop.get() || System.currentTimeMillis() > deadline) return@withPermit
-                            runOne(c, i)
+                            runOne(c)
                         }
                     }
                 }
@@ -469,7 +483,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      * use" — or worse, the new probe's port check sees the old core's listener and measures the old core's edge
      * under the new candidate's name (1.18.0 log: 1831 "Address already in use"; 1818 ms and 181 ms for one edge).
      */
-    private fun heldPorts(): Set<Int> = setOfNotNull(kept?.port, spare?.port, warmStandby?.port)
+    private fun heldPorts(): Set<Int> {
+        val ports = HashSet<Int>()
+        listOfNotNull(kept, spare, warmStandby).forEach { probe ->
+            if (probe.port > 0) ports += probe.port
+            if (probe.httpPort > 0) ports += probe.httpPort
+        }
+        return ports
+    }
+
+    /** Ports unavailable to a session switch while this scout has probes starting, running, or retained. */
+    fun reservedPorts(): Set<Int> = activeProbePorts.toSet() + heldPorts()
 
     // ------------------------------------------------------------------ phase 2: watch after the connect
 
@@ -631,7 +655,11 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 width,
             ).filter { !host.edgeQuarantined(it) }
             val sessionPort = host.activeCorePort()
-            val pool = probePorts(userPort).filter { it != sessionPort && it !in livePorts && it !in heldPorts() && it !in host.busyPorts() }
+            val bindHost = host.bindHost()
+            val possiblePorts = probePorts(userPort).filter {
+                it != sessionPort && it !in livePorts && it !in activeProbePorts && it !in heldPorts() && it !in host.busyPorts()
+            }
+            val pool = LocalPortAvailability.bindablePortPairs(bindHost, possiblePorts, PROBE_HTTP_PORT_OFFSET)
             val candidates = known.take(min(width, pool.size))
             val cooling = candidates.count { (memory[it]?.cooldownLeft(nowMs) ?: 0L) > 0L }
             if (cooling > 0) LogRepository.i("[Scout] $cooling edge(s) in cooldown at the end of this wave (left out unless nothing else answers)")
@@ -650,14 +678,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                             window.withPermit {
                                 if (stop.get()) return@withPermit
                                 val port = pool[i % pool.size]
+                                val httpPort = port + PROBE_HTTP_PORT_OFFSET
                                 livePorts += port
+                                activeProbePorts += port
+                                activeProbePorts += httpPort
                                 var probeFinished = false
                                 try {
                                     val probe = probeCandidate(
                                         cfg,
                                         c,
                                         port,
-                                        host.bindHost(),
+                                        bindHost,
                                         bytes,
                                         PROBE_TIMEOUT_MS,
                                         windowNs = LIVE_WINDOW_NS,
@@ -669,6 +700,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                                     probeFinished = true
                                     resultsChannel.send(probe)
                                 } finally {
+                                    activeProbePorts -= port
+                                    activeProbePorts -= httpPort
                                     if (!probeFinished) livePorts -= port
                                 }
                             }
@@ -1197,8 +1230,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         var result = cand.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f)
         var listening = false
         try {
-            // The core released on this port a moment ago must be gone first (its listener dies with the process).
-            waitForPortFree(port, PORT_RELEASE_WAIT_MS)
+            // Reserve both local listeners before spawning the core. A connect probe can miss a socket that is bound
+            // but not listening yet; that used to start a doomed core and leave the next probe on the same port.
+            val requiredPorts = listOf(port, httpPort)
+            if (!LocalPortAvailability.awaitBindable(bindHost, requiredPorts, PORT_RELEASE_WAIT_MS)) {
+                val blocked = LocalPortAvailability.unavailablePorts(bindHost, requiredPorts)
+                LogRepository.w("[Scout] ${cand.label} ${cand.endpoint}: probe listener port(s) ${blocked.joinToString()} are still occupied -> skipping this port")
+                return Probe(runner, cfg, port, httpPort, result)
+            }
             val startedAt = System.currentTimeMillis()
             // Phase 1, the handshake: the core gets [timeoutMs] to put its listener up (longer through the
             // Psiphon road, where every handshake round trip costs a few more).
@@ -1259,14 +1298,6 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     /** Milliseconds left before the search deadline, never less than [MIN_PROBE_TIMEOUT_MS]. */
     private fun budgetLeft(deadline: Long): Long = (deadline - System.currentTimeMillis()).coerceAtLeast(MIN_PROBE_TIMEOUT_MS)
-
-    private suspend fun waitForPortFree(port: Int, maxMs: Long) {
-        var waited = 0L
-        while (waited < maxMs && LinkProbe.portOpen(port)) {
-            delay(100)
-            waited += 100
-        }
-    }
 
     private fun probeConfig(base: AetherConfig, cand: ScoutCandidate, httpPort: Int): AetherConfig {
         // Route application and probing share one builder so the route measured here is exactly the one that can be

@@ -58,6 +58,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private var scoutAlternates: MutableList<ScoutCandidate>? = null
     /** Core that was replaced by a switch and is still serving the flows opened before it. */
     private var retiredRunner: AetherProcessRunner? = null
+    /** All draining cores, not only the newest hot standby: a rapid second switch must not hide an older listener. */
+    private val drainingRunners = java.util.concurrent.ConcurrentHashMap.newKeySet<AetherProcessRunner>()
     /** The link before the last switch, kept warm as a hot standby for [STANDBY_MS]: if the new link dies in that
      *  window the mux flips back to it at once — no handshake, no search. Null once it is retired. */
     private var standbyPort: Int = 0
@@ -176,25 +178,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val MAX_LINK_SWITCHES = 3
         /** Wall-clock bound of a direct bring-up that has the Psiphon last resort behind it (see startAetherBounded). */
         const val CORE_BRING_UP_BOUND_MS: Long = 75_000L
-        /** Smart chain egress: the chain is released when it is at least this many times slower than the direct link … */
-        const val CHAIN_EGRESS_SLOW_FACTOR: Float = 1.15f
-        /** How much slower than the direct link the chain must be (direct kbps / chain kbps, two measurements) to step back from the primary road. */
-        const val CHAIN_PRIMARY_DEMOTE_FACTOR: Float = 1.8f
-        /** … and the direct link is at least this fast (a slow direct link does not count as "better"). */
-        const val CHAIN_EGRESS_MIN_DIRECT_KBPS: Int = 500
-        /** A direct link under this (twice, 30 s apart) with a chain at least [CHAIN_EGRESS_PROMOTE_FACTOR] faster gives way to it. */
-        const val CHAIN_EGRESS_WEAK_DIRECT_KBPS: Int = 1_500
-        const val CHAIN_EGRESS_PROMOTE_FACTOR: Float = 1.3f
-        /** Two measurements at least this far apart must both say so. */
-        const val CHAIN_EGRESS_MIN_GAP_MS: Long = 30_000L
-        /** The second measurement after a first slow one. */
+        /** Second chain/direct speed sample shown for diagnostics; speed never changes the user's selected Psiphon route. */
         const val CHAIN_EGRESS_RECHECK_MS: Long = 45_000L
-        /**
-         * Nothing measured before this: Psiphon's own handshake saturates the radio and reads the direct link low
-         * (1.17.1: direct 3465 kb/s three seconds after the chain came up, the same edge 17070 a minute earlier).
-         * Was 60 s: with the chain as the primary road from the start (1.18.10), a slow chain would hold the user
-         * that long before the first comparison.
-         */
+        const val CHAIN_EGRESS_MIN_GAP_MS: Long = 30_000L
+        /** Psiphon's handshake briefly saturates the radio; do not compare until the chain has settled. */
         const val CHAIN_EGRESS_SETTLE_MS: Long = 30_000L
         const val HEARTBEAT_MS: Long = 5_000L
         /** The warm core (WireGuard/GOOL) gets one tiny request this often while it waits, under the core's ~30 s stale limit. */
@@ -460,8 +447,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     // or the mux gives up and the whole session loses make-before-break switching (1.18.1 log:
                     // "Mux could not bind 127.0.0.1:1819 ... -> in-place switching only" after "port 1819 is still held").
                     val warmHost = if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"
-                    waitForPortFree(warmHost, preWarmBindPort, 4_000L)
-                    if (isPortListening(warmHost, preWarmBindPort)) {
+                    if (!waitForPortFree(warmHost, preWarmBindPort, 4_000L)) {
                         LogRepository.w("[Controller] port $preWarmBindPort is still held after the stale warm core was stopped -> something else owns it")
                     }
                 }
@@ -498,13 +484,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 mux = null
                 val m = SocksMux(bindHost, userPort)
                 try {
-                    // A core released a moment ago may still hold the user port for a few hundred ms (its process is
-                    // torn down asynchronously); wait for it instead of downgrading the session for good.
-                    if (isPortListening(bindHost, userPort)) {
-                        // 1.18.7 log: the mux lost its port after a 3 s wait ("could not bind 1819 -> in-place
-                        // switching only") and the whole session ran without make-before-break switching.
-                        waitForPortFree(bindHost, userPort, 8_000L)
-                        if (isPortListening(bindHost, userPort)) LogRepository.w("[Controller] port $userPort is still held by another process after 8s -> trying the mux anyway")
+                    // A recently released core or mux may keep the socket bound briefly. Probe bindability (not
+                    // connectability), then let the mux report any race that happens after this check.
+                    if (!waitForPortFree(bindHost, userPort, 8_000L)) {
+                        LogRepository.w("[Controller] port $userPort is still held by another process -> the mux bind will be attempted once, and the core will not be started on a taken port")
                     }
                     m.start(corePort)
                     m.onFirstRoadRefused = { dest -> onMuxFirstRoadRefused(dest) }
@@ -520,7 +503,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     mux = m
                     LogRepository.i("[Controller] Link switching armed: core on $bindHost:$corePort, engine dials $bindHost:$userPort via mux")
                 } catch (e: Exception) {
-                    // Port taken by something else: fall back to the plain layout for this session.
+                    // Dispose even if the mux bound before a later setup step failed; never leak its listening socket.
+                    runCatching { m.stop() }
+                    // Port taken by something else: fall back to the plain layout for this session. The core runner
+                    // performs its own bindability check before spawning, so it cannot hammer the same occupied port.
                     LogRepository.w("[Controller] Mux could not bind $bindHost:$userPort (${e.localizedMessage}) -> in-place switching only")
                     activeCorePort = userPort
                 }
@@ -529,11 +515,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     httpMux = null
                     val hm = SocksMux(bindHost, muxHttpPort)
                     try {
-                        if (isPortListening(bindHost, muxHttpPort)) waitForPortFree(bindHost, muxHttpPort, 3_000L)
+                        if (!waitForPortFree(bindHost, muxHttpPort, 3_000L)) {
+                            throw java.net.BindException("HTTP mux port $muxHttpPort is still occupied")
+                        }
                         hm.start(corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
                         httpMux = hm
                         LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:$muxHttpPort -> core http ${corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET}")
                     } catch (e: Exception) {
+                        runCatching { hm.stop() }
                         LogRepository.w("[Controller] HTTP mux could not bind $bindHost:$muxHttpPort (${e.localizedMessage}) -> the cores expose their HTTP proxies directly")
                         effectiveConfig = effectiveConfig.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString())
                     }
@@ -1419,10 +1408,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * The direct link behind a chain, from the row's own measurement: alive -> the count starts over; dead twice in a
-     * row (the rows are at least CHAIN_EGRESS_RECHECK_MS apart, so one lost download does not count) -> the chain is
-     * released while the session is still up, instead of Psiphon dying with the core a minute later and the agent
-     * seeing a link that answers nothing. The chain settings are untouched: the agent may raise it again as a fallback.
+     * The direct link behind a chain, from small HTTP responses (never download throughput): alive resets the count;
+     * no HTTP response twice in a row means the underlay itself may be gone, so the agent can re-search it. A slow or
+     * failed speed transfer alone never releases the user's Psiphon route.
      */
     private fun noteDirectAlive(alive: Boolean) {
         if (alive) {
@@ -1471,13 +1459,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-    /*
-     * Smart chain egress. With the mux (strong/turbo), the chain starts as the side road (see chainUp) and is
-     * promoted to the primary road only when it is at least as fast as the active direct core route on two
-     * measurements at least CHAIN_EGRESS_MIN_GAP_MS apart — otherwise it stays the side road (the fallback for
-     * a refused or silent direct link). Without a mux there is no side road: the chain that is at least
-     * CHAIN_EGRESS_SLOW_FACTOR slower on two such measurements is released for this session, the engine dials the
-     * core directly again, and the TUN stays up. The chain settings are untouched either way.
+    /**
+     * The configured Psiphon chain is the user's selected egress, not a speed-test candidate. Throughput samples
+     * remain visible for diagnostics, but they never demote the chain or stop Psiphon.
      */
     /** The direct link's exit country (ISO code, empty when unknown), cached ten minutes per session. */
     private var coreExitCountryAt = 0L
@@ -1545,51 +1529,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     private fun evaluateChainEgress(attemptId: Long, r: FastestResult) {
-        // The session's configuration (the psiphon-first chain never sets scoutSessionConfig: the live config then).
         val cfg = scoutSessionConfig ?: liveConfig()
         if (!cfg.smartChainEgress || !cfg.psiphonEnabled || cfg.psiphonOnly) return
-        // Exit geography. The exit IP is what foreign sites see: a Cloudflare exit that geolocates to Iran
-        // brings the region blocks and the fraud checks of an Iranian IP although the tunnel is up (1.18.2 log:
-        // three geo services put the core's exit in Iran while the chain's exit was in Italy). When the chain's
-        // exit is elsewhere the chain takes the foreign destinations; Iranian destinations stay on the core.
-        if (chainViaMux() && mux?.isChainPrimary() != true && r.countryCode.isNotBlank() && !r.countryCode.equals("IR", ignoreCase = true)) {
-            val chainCountry = r.countryCode.uppercase()
-            // The lookup is a network call: it runs beside the measurement, and the road changes only if the
-            // session is still the same and the chain has not become primary for another reason meanwhile.
-            scope.launch {
-                // The direct exit as the measurement just saw it, else a fresh lookup. The lookup alone decided before,
-                // silently, and when it failed the chain stayed the side road although three geo services put the
-                // direct exit in Iran (1.18.6 log 00:12:48 / 00:13:36: "x1.2 -> the chain stays the side road").
-                val direct = coreExitCountry().ifBlank { lastDirectExitCountry }
-                LogRepository.i("[ChainEgress] exit geography: the chain leaves through $chainCountry, the direct link through ${direct.ifBlank { "an unknown country (the lookup failed)" }}")
-                if (direct.isBlank()) return@launch
-                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
-                if (mux?.isChainPrimary() == true) return@launch
-                if (direct != "IR") return@launch
-                Bridge.dualLayerActive.value = true
-                Bridge.chainStandby.value = false
-                mux?.setChainPrimary(true)
-                noteExitCountry(coreExitCountryValue)
-                chainPrimaryForExitGeo = true
-                LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
-            }
+        if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) return
+
+        // A chain the user selected always stays the primary road. If any earlier session state left the mux on
+        // the side-road mode, restore the configured route instead of allowing a speed result to keep it there.
+        if (chainViaMux() && mux?.isChainPrimary() != true) {
+            mux?.setChainPrimary(true)
+            Bridge.chainStandby.value = false
+            LogRepository.w("[ChainEgress] restored the configured Psiphon chain as the primary road; speed measurements never switch it off")
         }
-        if (r.kbps <= 0) {
-            // The chain carries the session and a download through it just failed while the direct link answered:
-            // one such measurement is enough to step back (the chain stays up as the side road).
-            if (r.directKbps > 0 && mux?.isChainPrimary() == true && !chainPrimaryForExitGeo) {
-                mux?.setChainPrimary(false)
-                Bridge.chainStandby.value = true
-                LogRepository.w("[ChainEgress] a download through the chain failed while the direct ${cfg.protocol} link answered (${r.directKbps} kbps) -> the chain steps back to the side road (it stays up)")
-            }
+        if (r.kbps <= 0 || r.directKbps <= 0) {
+            LogRepository.i("[ChainEgress] no comparable chain/direct throughput measurement -> the Psiphon primary route is unchanged")
             return
         }
-        if (r.directKbps <= 0) return
+
         val now = System.currentTimeMillis()
         val ratio = r.directKbps.toFloat() / r.kbps.toFloat()
-        fun slow(x: Triple<Int, Int, Long>) = x.first > 0 && x.second >= CHAIN_EGRESS_MIN_DIRECT_KBPS && x.second.toFloat() / x.first.toFloat() >= CHAIN_EGRESS_SLOW_FACTOR
-        // A measurement taken before the settle time says nothing (Psiphon's handshake is still on the radio): it is
-        // logged for the dashboard, not counted.
         if (now - chainUpAt < CHAIN_EGRESS_SETTLE_MS) {
             LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}) within ${CHAIN_EGRESS_SETTLE_MS / 1000}s of the chain coming up -> not counted")
             return
@@ -1598,103 +1555,19 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainEgressSamples.removeAll { now - it.third > 15 * 60_000L }
         val last = chainEgressSamples.takeLast(2)
         val twoApart = last.size >= 2 && now - last.first().third >= CHAIN_EGRESS_MIN_GAP_MS
-        val viaMux = chainViaMux()
-        // Side-road layout: the chain takes over only when the direct link is effectively down — clearly weaker than
-        // the chain and under CHAIN_EGRESS_WEAK_DIRECT_KBPS — on two measurements 30 s apart. "Not slower than the
-        // direct link" let a 300 KB sample's noise flip the roads (1.17.3 log: x0.9 -> primary, x1.1 -> side road).
-        fun faster(x: Triple<Int, Int, Long>) = x.first > 0 && x.second > 0 &&
-            x.second < CHAIN_EGRESS_WEAK_DIRECT_KBPS && x.first.toFloat() >= x.second * CHAIN_EGRESS_PROMOTE_FACTOR
-        if (viaMux) {
-            // Primary by default (1.18.10): the chain steps back only when it is clearly slower on two measurements
-            // and the direct exit is not known to be Iran (an exit whose country could not be looked up does not
-            // keep a slow chain in front: 1.18.10 device log, exit "Unknown", chain 358 kb/s, nothing stepped back).
-            fun muchSlower(x: Triple<Int, Int, Long>) = x.first > 0 && x.second >= CHAIN_EGRESS_MIN_DIRECT_KBPS && x.second.toFloat() / x.first.toFloat() >= CHAIN_PRIMARY_DEMOTE_FACTOR
-            val directExit = coreExitCountryValue.ifBlank { lastDirectExitCountry }
-            val demote = twoApart && last.all(::muchSlower) && !chainPrimaryForExitGeo && directExit != "IR" && mux?.isChainPrimary() == true
-            if (demote) {
-                mux?.setChainPrimary(false)
-                Bridge.chainStandby.value = true
-                LogRepository.w("[ChainEgress] the chain is x${(ratio * 10).toInt() / 10f} slower than the direct ${cfg.protocol} link on two measurements and the direct exit is ${directExit.ifBlank { "unknown" }} -> it steps back to the side road (it stays up)")
-            }
-            val promote = twoApart && last.all(::faster)
-            LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), ${chainEgressSamples.size} deciding measurement(s)" + (if (promote) " -> the chain is faster: it becomes the primary road" else " -> the chain stays the side road"))
-            if (promote) {
-                Bridge.dualLayerActive.value = true
-                Bridge.chainStandby.value = false
-                mux?.setChainPrimary(true)
-                noteExitCountry(coreExitCountryValue)
-                LogRepository.w("[ChainEgress] the chain proved faster than the direct ${cfg.protocol} link on two measurements -> primary road now")
-            }
-            if (last.size >= 2 && !faster(last.last())) return
-            if (chainEgressCheckJob?.isActive == true) return
-            LogRepository.i("[ChainEgress] one measurement so far -> another in ${CHAIN_EGRESS_RECHECK_MS / 1000}s decides whether the chain is the primary road")
-            chainEgressCheckJob = scope.launch {
-                delay(CHAIN_EGRESS_RECHECK_MS)
-                if (ActiveProxyProvider.psiphonProxyUrl == null) return@launch
-                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
-                val port = PsiphonController.getSocksPort() ?: return@launch
-                measureFastest(attemptId, port, "psiphon", null, null)
-            }
-            return
-        }
-        val confirmed = twoApart && last.all(::slow)
-        LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), ${chainEgressSamples.size} deciding measurement(s)")
-        if (confirmed) {
-            releaseChainForSpeed(attemptId, cfg, ratio)
-            return
-        }
-        // Not confirmed: one more deciding measurement, unless two have already said the chain is worth keeping.
-        if (last.size >= 2 && !slow(last.last())) {
-            LogRepository.i("[ChainEgress] the chain is not consistently slower -> keeping it")
-            return
-        }
-        if (chainEgressCheckJob?.isActive == true) return
-        LogRepository.i("[ChainEgress] ${if (slow(last.last())) "the chain looks much slower" else "one measurement so far"} -> another in ${CHAIN_EGRESS_RECHECK_MS / 1000}s decides")
+        LogRepository.i(
+            "[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), " +
+                "${chainEgressSamples.size} deciding measurement(s) -> advisory only; Psiphon remains the primary road",
+        )
+        if (twoApart || chainEgressCheckJob?.isActive == true) return
+
+        LogRepository.i("[ChainEgress] one measurement so far -> another in ${CHAIN_EGRESS_RECHECK_MS / 1000}s for diagnostics; the route stays on Psiphon")
         chainEgressCheckJob = scope.launch {
             delay(CHAIN_EGRESS_RECHECK_MS)
             if (ActiveProxyProvider.psiphonProxyUrl == null) return@launch
-            if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return@launch
+            if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || !Bridge.dualLayerActive.value) return@launch
             val port = PsiphonController.getSocksPort() ?: return@launch
             measureFastest(attemptId, port, "psiphon", null, null)
-        }
-    }
-
-    /** Releases the Psiphon chain for this session and points the engine back at the direct core (the TUN is untouched). */
-    private fun releaseChainForSpeed(attemptId: Long, cfg: AetherConfig, ratio: Float) {
-        if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return
-        // The chain leads because of where the links leave: sending the user back to an exit the sites block to
-        // gain speed trades the one thing the chain was raised for.
-        if (chainPrimaryForExitGeo) {
-            LogRepository.i("[ChainEgress] the chain is slower (x${(ratio * 10).toInt() / 10f}) but it is the primary road for the exit's sake -> it stays")
-            return
-        }
-        val userPort = cfg.socksPort.toIntOrNull() ?: 1819
-        // The engine is re-pointed first; only once that request is on its way does the chain come down. Were the
-        // request to fail, Psiphon would stay up: an engine still dialling the chain's current port must never find it gone.
-        val dispatched = runCatching {
-            val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
-                action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
-                putExtra("host", "127.0.0.1")
-                putExtra("port", userPort)
-            }
-            appContext.startService(intent)
-        }.isSuccess
-        if (!dispatched) {
-            LogRepository.w("[ChainEgress] the engine switch request failed -> keeping the chain for this session")
-            return
-        }
-        LogRepository.w("[ChainEgress] the chain is x${(ratio * 10).toInt() / 10f} slower than the direct ${cfg.protocol} link on two measurements -> releasing it for this session")
-        Bridge.chainAutoReleasedRatio.value = ratio
-        Bridge.dualLayerActive.value = false
-        Bridge.chainStandby.value = false
-        Bridge.fastestResult.value = null
-        stopChainWatch()
-        scope.launch {
-            // Two seconds for the engine to settle on the direct core before Psiphon is torn down.
-            delay(2_000)
-            ActiveProxyProvider.psiphonProxyUrl = null
-            runCatching { runNativeBounded<Unit>(3000L, "Psiphon.stop") { PsiphonController.stop() } }
-            LogRepository.i("[ChainEgress] Psiphon stopped; the engine dials the direct ${cfg.protocol} core on 127.0.0.1:$userPort (the chain settings are untouched; the next connect tries the chain again)")
         }
     }
 
@@ -2452,17 +2325,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             scope.launch {
                 // The core released a moment ago may still hold the port (1.17.3 log, 15:19:43: "Address already in
                 // use" seven retries in a row right after a revoked TUN): wait for it, then start.
-                if (isPortListening(warmHost, warmPort)) {
-                    LogRepository.i("[Controller] port $warmPort is still held -> the pre-warm waits for it (up to 5s)")
-                    waitForPortFree(warmHost, warmPort, 5_000L)
-                    // Still held: a core started now can only fail to bind (1.18.1 log: "socks5 listener cannot use
-                    // 127.0.0.1:1819: Address already in use" eight times). No warm core this time; the next network
-                    // callback raises one when the port is free.
-                    if (isPortListening(warmHost, warmPort) && preWarmConfig === warmCfg) {
-                        LogRepository.w("[Controller] port $warmPort is still held -> no warm core raised this time")
-                        cancelPreWarm()
-                        return@launch
-                    }
+                // Check bindability rather than connectability: a core can own the socket before accepting connections.
+                if (!waitForPortFree(warmHost, warmPort, 5_000L) && preWarmConfig === warmCfg) {
+                    LogRepository.w("[Controller] port $warmPort is still held -> no warm core raised this time")
+                    cancelPreWarm()
+                    return@launch
                 }
                 if (preWarmConfig === warmCfg) runner.start(warmCfg, warmBind, onCodeRequired = {}, inputProvider = { "" })
             }
@@ -2869,7 +2736,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private fun chainHttpPortFor(cfg: AetherConfig, userPort: Int): Int {
         val wanted = cfg.httpPort.toIntOrNull() ?: (userPort + 100)
         val taken = setOf(userPort, userPort + 1, userPort + 2) +
-            (listOf(1, 2) + (0 until ConnectionScout.PROBE_PORT_COUNT).map { 10 + it }).map { userPort + it + ConnectionScout.PROBE_HTTP_PORT_OFFSET }
+            (0 until ConnectionScout.PROBE_PORT_COUNT).map { userPort + 10 + it } +
+            (listOf(1, 2) + (0 until ConnectionScout.PROBE_PORT_COUNT).map { 10 + it })
+                .map { userPort + it + ConnectionScout.PROBE_HTTP_PORT_OFFSET }
         return if (wanted in taken) userPort + 3 else wanted
     }
 
@@ -2960,12 +2829,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         mimScan = configured.mimScan,
     )
 
-    private suspend fun waitForPortFree(host: String, port: Int, maxMs: Long) {
-        var waited = 0L
-        while (waited < maxMs && isPortListening(host, port)) {
-            delay(100)
-            waited += 100
-        }
+    private suspend fun waitForPortFree(host: String, port: Int, maxMs: Long): Boolean {
+        val available = LocalPortAvailability.awaitBindable(host, listOf(port), maxMs)
+        if (!available) LogRepository.w("[Controller] port $port on $host is still not bindable after ${maxMs}ms")
+        return available
     }
 
     /** Brings a core up on [bind] and waits for its data-plane verdict. */
@@ -3016,8 +2883,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val bindHost = activeBindHost
         val oldPort = activeCorePort
         val userPort = sessionCfg.socksPort.toIntOrNull() ?: 1819
+        val switchAttemptId = activeAttemptId.get()
         val oldRunner = runner
         val m = mux
+        if (switchAttemptId == 0L || activeAttemptId.get() != switchAttemptId || _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED) {
+            live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
+            LogRepository.i("[Scout] switch ${candidate.endpoint} ignored: the session is no longer active")
+            return false
+        }
         // One switch at a time: the heartbeat's move to the warm standby and the agent's own switch may both want
         // the tunnel in the same second (both saw the same silence); two interleaved moves could leave the mux on
         // one core and the session bookkeeping on another. The second one simply does not happen.
@@ -3065,12 +2938,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     newRunner = measured.runner
                     targetCfg = target.copy(httpPort = measured.httpPort.toString())
                 } else {
-                    newPort = if (oldPort == userPort + 1) userPort + 2 else userPort + 1
+                    newPort = findFreeSessionCorePort(userPort, target) ?: run {
+                        LogRepository.w("[Scout] no free core SOCKS/HTTP port for a make-before-break switch -> keeping the current route")
+                        return false
+                    }
                     val started = AetherProcessRunner(appContext)
-                    // Each core's HTTP proxy sits 100 above its SOCKS port: the new one gets its own, otherwise it
-                    // would fail to bind while the previous core is still draining, and the switch would never validate.
+                    // Every core gets its own HTTP port, 100 above its SOCKS port. The allocator also excludes
+                    // retained flows, probe cores, muxes and sockets that are bound but not listening yet.
                     val cfg = if (target.httpProxyEnabled) target.copy(httpPort = (newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else target
-                    if (!bringUp(started, cfg, "$bindHost:$newPort")) {
+                    val broughtUp = try {
+                        bringUp(started, cfg, "$bindHost:$newPort")
+                    } catch (e: CancellationException) {
+                        runCatching { started.release() }
+                        throw e
+                    }
+                    if (!broughtUp) {
                         runCatching { started.release() }
                         LogRepository.w("[Scout] ${candidate.label} ${candidate.endpoint} did not validate on port $newPort -> no switch")
                         return false
@@ -3078,22 +2960,43 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     newRunner = started
                     targetCfg = cfg
                 }
-                m.setUpstream(newPort)
-                httpMux?.setUpstream(newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
-                activeCorePort = newPort
-                scoutSessionConfig = targetCfg
-                runner = newRunner
-                newRunner.promoteToSession()
-                attachRunner(newRunner)
-                // The replaced link stays a hot standby for a while (see [standbyPort]); it is released when the
-                // agent has proven the new link or the window is over.
-                if (oldPort > 0) {
-                    standbyPort = oldPort
-                    standbyConfig = sessionCfg
-                    standbyUntil = System.currentTimeMillis() + STANDBY_MS
-                }
+                var retireStandbyDeadline = 0L
                 val retired = oldRunner
-                retiredRunner = retired
+                val committed = mutex.withLock {
+                    if (activeAttemptId.get() != switchAttemptId || mux !== m ||
+                        _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED
+                    ) {
+                        false
+                    } else {
+                        // Serialize the route handoff with start()/stop(): otherwise a teardown could release the
+                        // old runner while this switch publishes a new one after the session had already stopped.
+                        m.setUpstream(newPort)
+                        httpMux?.setUpstream(newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+                        activeCorePort = newPort
+                        scoutSessionConfig = targetCfg
+                        runner = newRunner
+                        newRunner.promoteToSession()
+                        attachRunner(newRunner)
+                        if (oldPort > 0) {
+                            standbyPort = oldPort
+                            standbyConfig = sessionCfg
+                            standbyUntil = System.currentTimeMillis() + STANDBY_MS
+                        }
+                        retireStandbyDeadline = standbyUntil
+                        retiredRunner = retired
+                        drainingRunners += retired
+                        lastProvenEdge = ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label, candidate.path)
+                        true
+                    }
+                }
+                if (!committed) {
+                    if (newRunner !== runner) {
+                        runCatching { newRunner.release() }
+                        LinkProbe.forgetPort(newPort)
+                    }
+                    LogRepository.i("[Scout] switch to ${candidate.endpoint} discarded: the session ended or mux changed while the core was starting")
+                    return false
+                }
                 scope.launch {
                     // The replaced core lives on until the flows opened before the switch are done (a download, a
                     // video stream), so they finish instead of being cut — but never longer than RETIRE_MAX_MS. The
@@ -3101,10 +3004,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     // them for minutes, and cutting them was what made it reconnect (and the agent see "silent") after
                     // every switch.
                     val startedAt = System.currentTimeMillis()
-                    val standbyDeadline = standbyUntil
                     while (true) {
                         val now = System.currentTimeMillis()
-                        val flowsBusy = now < standbyDeadline || m.flowsOn(oldPort) > 0
+                        val flowsBusy = now < retireStandbyDeadline || m.flowsOn(oldPort) > 0
                         val chainBusy = chainTunnelsUp() && (httpMux?.flowsOn(oldPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET) ?: 0) > 0
                         if (flowsBusy && now - startedAt < RETIRE_MAX_MS) {
                             delay(2_000)
@@ -3116,12 +3018,33 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         }
                         break
                     }
+                    if (!drainingRunners.contains(retired)) return@launch
+                    if (activeAttemptId.get() != switchAttemptId) {
+                        // A new connect can supersede this drain without going through stop() (for example, after an
+                        // ERROR). Do not leave the old core alive just because its session id changed.
+                        if (runner !== retired) {
+                            runCatching { retired.release() }
+                            LinkProbe.forgetPort(oldPort)
+                        }
+                        drainingRunners -= retired
+                        if (retiredRunner === retired) retiredRunner = null
+                        return@launch
+                    }
+                    if (runner === retired) {
+                        // The hot-standby fallback made this runner active again while its drain timer was waiting.
+                        drainingRunners -= retired
+                        if (retiredRunner === retired) retiredRunner = null
+                        LogRepository.i("[Scout] previous core on port $oldPort became active again -> keeping its listener")
+                        return@launch
+                    }
                     if (standbyPort == oldPort) standbyPort = 0
-                    runCatching { retired.stop() }
+                    runCatching { retired.release() }
+                    LinkProbe.forgetPort(oldPort)
+                    drainingRunners -= retired
+                    if (retiredRunner === retired) retiredRunner = null
                     val waited = (System.currentTimeMillis() - startedAt) / 1000
                     LogRepository.i("[Scout] previous core on port $oldPort retired after ${waited}s (the flows opened before the switch have drained)")
                 }
-                lastProvenEdge = ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label, candidate.path)
                 LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort without a gap")
                 return true
             }
@@ -3130,23 +3053,65 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             oldRunner.stop()
             waitForPortFree(bindHost, oldPort, 1500)
             val newRunner = AetherProcessRunner(appContext)
-            if (bringUp(newRunner, target, "$bindHost:$oldPort")) {
-                scoutSessionConfig = target
-                runner = newRunner
-                newRunner.promoteToSession()
-                attachRunner(newRunner)
-                lastProvenEdge = ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label, candidate.path)
-                LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} (in-place restart on port $oldPort)")
-                return true
+            val broughtUp = try {
+                bringUp(newRunner, target, "$bindHost:$oldPort")
+            } catch (e: CancellationException) {
+                runCatching { newRunner.release() }
+                throw e
+            }
+            if (broughtUp) {
+                val committed = mutex.withLock {
+                    if (activeAttemptId.get() != switchAttemptId || _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED) {
+                        false
+                    } else {
+                        scoutSessionConfig = target
+                        runner = newRunner
+                        newRunner.promoteToSession()
+                        attachRunner(newRunner)
+                        lastProvenEdge = ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label, candidate.path)
+                        true
+                    }
+                }
+                if (committed) {
+                    LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} (in-place restart on port $oldPort)")
+                    return true
+                }
+                if (newRunner !== runner) {
+                    runCatching { newRunner.release() }
+                    LinkProbe.forgetPort(oldPort)
+                }
+                LogRepository.i("[Scout] in-place switch to ${candidate.endpoint} discarded: the session ended while the core was starting")
+                return false
             }
             runCatching { newRunner.release() }
             waitForPortFree(bindHost, oldPort, 1500)
             val back = AetherProcessRunner(appContext)
-            val ok = bringUp(back, sessionCfg, "$bindHost:$oldPort")
-            runner = back
-            attachRunner(back)
-            LogRepository.i("[Scout] rolled back to the previous link (${if (ok) "ok" else "core not validating yet; its own reconnect takes over"})")
+            val ok = try {
+                bringUp(back, sessionCfg, "$bindHost:$oldPort")
+            } catch (e: CancellationException) {
+                runCatching { back.release() }
+                throw e
+            }
+            val restored = mutex.withLock {
+                if (activeAttemptId.get() != switchAttemptId || _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED) {
+                    false
+                } else {
+                    runner = back
+                    attachRunner(back)
+                    true
+                }
+            }
+            if (!restored) runCatching { back.release() }
+            LogRepository.i("[Scout] rolled back to the previous link (${if (restored && ok) "ok" else "core not validating yet; its own reconnect takes over"})")
             return false
+        } catch (e: CancellationException) {
+            // The switch is owned by the scout job. If stop/cancel wins before the handoff, its measured core is
+            // still only ours; release it instead of leaving a probe runner orphaned.
+            if (live != null && live.runner !== runner) {
+                runCatching { live.runner.release() }
+                LinkProbe.forgetPort(live.port)
+            }
+            throw e
         } finally {
             coreSwitching = false
         }
@@ -3223,11 +3188,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.i("[Rescue] the side road became the chain (Psiphon was already up)")
         }
         mux?.setChainDirectAlive(directAlive)
-        // The chain carries the session from the moment it is up: Psiphon switched on means the traffic goes
-        // through Psiphon, and the user read the side-road start (1.18.5 to 1.18.9) as "Psiphon is not active"
-        // although it was up. It steps back to the side road only when the egress watch finds it clearly slower
-        // than the direct link on two measurements and that link leaves where the sites accept it (see
-        // evaluateChainEgress); it stays the primary road for an exit in Iran whatever its speed.
+        // The chain carries the session from the moment it is up: Psiphon is the user's selected primary route.
+        // Speed comparisons are diagnostic only; they never step the chain back or stop Psiphon (see
+        // evaluateChainEgress).
         mux?.setChainPrimary(true)
         Bridge.chainStandby.value = false
         pointEngineAt("127.0.0.1", port, chain = true)
@@ -3239,8 +3202,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
         val enginePath = if (chainViaMux()) "engine stays on the mux, new flows go over Psiphon 127.0.0.1:$port (Iranian destinations stay on the core) - primary road" else "engine -> Psiphon 127.0.0.1:$port"
         LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: $enginePath -> core http://127.0.0.1:${httpEntryPoint(cfg)}")
-        // Nothing is measured while Psiphon's handshake is on the radio: the first deciding measurement comes after
-        // the settle time, the second CHAIN_EGRESS_RECHECK_MS later (see evaluateChainEgress).
+        // Nothing is measured while Psiphon's handshake is on the radio: a diagnostic comparison comes after
+        // the settle time, with one optional follow-up CHAIN_EGRESS_RECHECK_MS later (see evaluateChainEgress).
         chainEgressCheckJob?.cancel()
         chainPrimaryForExitGeo = false
         // Where the two links leave is asked at once in every mode (one small request, no stream): the chain
@@ -3263,10 +3226,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * The agent's last move for a direct link that went silent and that no direct edge replaced: when the Psiphon
-     * chain is the user's own setting and had been released for this session because direct was the faster road,
-     * it is raised again over the active core route, exactly as at the connect — the TUN stays up. Once per session,
-     * from the agent's own coroutine; never throws.
+     * The agent's last move for a direct link that went silent and that no direct edge replaced: if the user's
+     * configured Psiphon chain is not currently active, raise it again over the live core route. The TUN stays up;
+     * this recovery path is for an actual link failure, never a speed comparison. Once per session; never throws.
      */
     private suspend fun chainFallbackForAgent(): Boolean {
         val attemptId = activeAttemptId.get()
@@ -3497,17 +3459,40 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     fun chainViaMux(): Boolean = mux?.isActive == true
 
     /**
-     * Every port a core of this session holds right now: the session's, the hot standby's, the retired one's (its
-     * flows are still draining) — the probe pool is filtered by this, so a probe never lands on a port a core
-     * still owns ("Address already in use", 1.17.1: 1831 and 1830 while both were standby/retired cores).
+     * Every local port a session core or mux owns right now, including each core's HTTP proxy. The probe pool is
+     * filtered by this so a probe never lands on a SOCKS/HTTP listener still held by an active, standby, or draining core.
      */
     private fun busyCorePorts(): Set<Int> {
         val ports = HashSet<Int>()
         if (activeCorePort > 0) ports += activeCorePort
         if (standbyPort > 0) ports += standbyPort
-        retiredRunner?.port()?.takeIf { it > 0 }?.let { ports += it }
         runner.port().takeIf { it > 0 }?.let { ports += it }
+        runner.httpPort().takeIf { it > 0 }?.let { ports += it }
+        retiredRunner?.port()?.takeIf { it > 0 }?.let { ports += it }
+        retiredRunner?.httpPort()?.takeIf { it > 0 }?.let { ports += it }
+        drainingRunners.forEach { old ->
+            old.port().takeIf { it > 0 }?.let { ports += it }
+            old.httpPort().takeIf { it > 0 }?.let { ports += it }
+        }
+        mux?.listenPort?.takeIf { it > 0 }?.let { ports += it }
+        httpMux?.listenPort?.takeIf { it > 0 }?.let { ports += it }
         return ports
+    }
+
+    /** A fresh make-before-break core may use either session slot or a free probe slot; never guess +1/+2. */
+    private suspend fun findFreeSessionCorePort(userPort: Int, config: AetherConfig): Int? {
+        val reserved = busyCorePorts() + (scout?.reservedPorts() ?: emptySet())
+        val candidates = (listOf(userPort + 1, userPort + 2) +
+            (0 until ConnectionScout.PROBE_PORT_COUNT).map { userPort + 10 + it }).distinct()
+        for (port in candidates) {
+            if (port !in 1..65_535 || port in reserved) continue
+            val requiredPorts = buildList {
+                add(port)
+                if (config.httpProxyEnabled) add(port + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+            }
+            if (LocalPortAvailability.awaitBindable(activeBindHost, requiredPorts, timeoutMs = 0L)) return port
+        }
+        return null
     }
 
     /**
@@ -3686,11 +3671,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 // sees what the chain costs (or gains) on this network.
                 var directLatency = -1
                 var directKbps = -1
+                var directAlive: Boolean? = null
                 if (source == "psiphon" && activeCorePort > 0 && activeCorePort != port) {
-                    val d = LinkProbe.measure(activeCorePort, fastestDownloadBytes(), "fastest-direct")
-                    if (d.ok) {
+                    val directPort = activeCorePort
+                    val d = LinkProbe.measure(directPort, fastestDownloadBytes(), "fastest-direct")
+                    if (d.ok && d.latencyMs >= 0) {
                         directLatency = d.latencyMs
                         directKbps = d.kbps
+                        directAlive = true
+                    } else {
+                        // A failed download/latency batch is not by itself a route verdict. Confirm the underlay with
+                        // one tiny response before its health counter is allowed to affect recovery.
+                        directAlive = LinkProbe.ping(directPort, "fastest-direct-health", timeoutSec = 4, retryOnFailure = false) >= 0
                     }
                 }
                 val exit = IpInfoRepository.fetchExitCountry("127.0.0.1", port, useProxy = true)
@@ -3702,10 +3694,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     directExit?.countryCode?.uppercase()?.takeIf { it.isNotBlank() }?.let { lastDirectExitCountry = it; noteExitCountry(it) }
                     if (activeAttemptId.get() != attemptId) return@launch
                 }
-                // While the chain is up, the direct link behind it is asked the same question every time the chain is
-                // measured: the row's own download through the core that did not answer is a core that is gone. Dead
-                // twice in a row -> the chain is released before it dies with it (see noteDirectAlive).
-                if (source == "psiphon" && Bridge.dualLayerActive.value) noteDirectAlive(directKbps > 0)
+                // Health of the underlay is decided by the small HTTP round-trip (or an extra small ping after a
+                // failed batch), never the download rate. A failed/slow transfer cannot stop the Psiphon chain.
+                if (source == "psiphon" && Bridge.dualLayerActive.value && directAlive != null) noteDirectAlive(directAlive)
                 val result = FastestResult(
                     source = source,
                     countryCode = exit?.countryCode?.uppercase() ?: "",
@@ -3788,8 +3779,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainEgressCheckJob?.cancel()
         earlyPsiphon = false
         coreSwitching = false
-        retiredRunner?.let { r -> runCatching { r.release() } }
+        val runnersToRelease = HashSet<AetherProcessRunner>()
+        retiredRunner?.let { runnersToRelease += it }
+        runnersToRelease.addAll(drainingRunners)
+        drainingRunners.clear()
         retiredRunner = null
+        runnersToRelease.filter { it !== runner }.forEach { r -> runCatching { r.release() } }
         mux?.let { m -> runCatching { m.stop() } }
         mux = null
         httpMux?.let { m -> runCatching { m.stop() } }

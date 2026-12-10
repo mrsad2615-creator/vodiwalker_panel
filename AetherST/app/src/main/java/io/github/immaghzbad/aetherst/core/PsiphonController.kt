@@ -75,11 +75,17 @@ object PsiphonController {
         upstream: String?,
         allowAutomaticPortRetry: Boolean,
     ): Boolean {
-        val port = requestedSocksPort(config)
+        var port = 0
         try {
             // PsiphonTunnel is a process-global singleton in the shipped 2.0.41 AAR. Clean even a partially-started
-            // previous instance before creating another one; a failed start may still own callbacks or a port.
+            // previous instance before selecting a port; a failed start may still own callbacks or a port.
             stopInternal()
+            val requestedPort = requestedSocksPort(config)
+            val portBindable = requestedPort == 0 || LocalPortAvailability.canBind("127.0.0.1", requestedPort)
+            port = PsiphonPortPolicy.selectAvailableSocksPort(requestedPort, portBindable)
+            if (requestedPort > 0 && port == 0) {
+                LogRepository.w("Configured Psiphon SOCKS port $requestedPort is already bound -> asking the OS for a free loopback port", "Psiphon")
+            }
             val dir = File(context.filesDir, "psiphon")
             if (!dir.exists() && !dir.mkdirs()) throw IllegalStateException("could not create Psiphon data directory")
 

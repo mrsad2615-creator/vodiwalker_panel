@@ -26,11 +26,14 @@ class PsiphonPortPolicyTest {
     }
 
     @Test
-    fun preservesAnExplicitAutomaticPortAndRetriesAFailedFixedPortOnlyOnce() {
+    fun preservesAnExplicitAutomaticPortAndMovesAnAlreadyBoundFixedPortToOsAllocation() {
         assertEquals(
             0,
             PsiphonPortPolicy.requestedSocksPort(configuredPort = "0", socksPort = "1819", httpPort = "1820"),
         )
+        assertEquals(3_080, PsiphonPortPolicy.selectAvailableSocksPort(3_080, requestedPortBindable = true))
+        assertEquals(0, PsiphonPortPolicy.selectAvailableSocksPort(3_080, requestedPortBindable = false))
+        assertEquals(0, PsiphonPortPolicy.selectAvailableSocksPort(0, requestedPortBindable = false))
         assertEquals(0, PsiphonPortPolicy.automaticRetryPort(3_080, listenerReady = false, retryAllowed = true))
         assertNull(PsiphonPortPolicy.automaticRetryPort(0, listenerReady = false, retryAllowed = true))
         assertNull(PsiphonPortPolicy.automaticRetryPort(3_080, listenerReady = true, retryAllowed = true))

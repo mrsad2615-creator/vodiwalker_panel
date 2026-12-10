@@ -353,6 +353,7 @@ jobs:
             --tests "io.github.immaghzbad.aetherst.core.ScoutRoutePlannerTest" \
             --tests "io.github.immaghzbad.aetherst.core.PsiphonTunnelStateTest" \
             --tests "io.github.immaghzbad.aetherst.core.PsiphonPortPolicyTest" \
+            --tests "io.github.immaghzbad.aetherst.core.LocalPortAvailabilityTest" \
             --no-daemon --stacktrace
 
       # The measurements. Each tool writes its report; none of them stops the job — the score below decides.

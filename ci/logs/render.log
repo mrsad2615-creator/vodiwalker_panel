@@ -14,149 +14,208 @@ To honour the JVM settings for this build a single-use Daemon process will be fo
 Daemon will be stopped at the end of the build 
 Calculating task graph as no cached configuration is available for tasks: :app:testDebugUnitTest --tests *Screenshots*
 
-> Configure project :app
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/build.gradle.kts:11:1: 'fun Project.android(configure: Action<BaseAppModuleExtension>): Unit' is deprecated. Replaced by com.android.build.api.dsl.ApplicationExtension.
-This class is not used for the public extensions in AGP when android.newDsl=true, which is the default in AGP 9.0, and will be removed in AGP 10.0.
-Checking the license for package NDK (Side by side) 30.0.15729638 in /usr/local/lib/android/sdk/licenses
-License for package NDK (Side by side) 30.0.15729638 accepted.
-Preparing "Install NDK (Side by side) 30.0.15729638 v.30.0.15729638 rc2".
-"Install NDK (Side by side) 30.0.15729638 v.30.0.15729638 rc2" ready.
-Installing NDK (Side by side) 30.0.15729638 in /usr/local/lib/android/sdk/ndk/30.0.15729638
-"Install NDK (Side by side) 30.0.15729638 v.30.0.15729638 rc2" complete.
-"Install NDK (Side by side) 30.0.15729638 v.30.0.15729638 rc2" finished.
-w: ⚠️ Deprecated 'org.jetbrains.kotlin.android' plugin usage
-The 'org.jetbrains.kotlin.android' plugin in project ':app' is no longer required for Kotlin support since AGP 9.0.
-Solution: Remove both `android.builtInKotlin=true` and `android.newDsl=false` from `gradle.properties`, then migrate to built-in Kotlin.
-See https://kotl.in/gradle/agp-built-in-kotlin for more details.
+FAILURE: Build failed with an exception.
+
+* Where:
+Settings file '/home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/settings.gradle.kts' line: 15
+
+* What went wrong:
+Plugin [id: 'org.gradle.toolchains.foojay-resolver-convention', version: '1.0.0'] was not found in any of the following sources:
+
+- Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
+- Included Builds (No included builds contain this plugin)
+- Plugin Repositories (could not resolve plugin artifact 'org.gradle.toolchains.foojay-resolver-convention:org.gradle.toolchains.foojay-resolver-convention.gradle.plugin:1.0.0')
+  Searched in the following repositories:
+    Google
+    MavenRepo
+    Gradle Central Plugin Repository
+
+* Try:
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights from a Build Scan (powered by Develocity).
+> Get more help at https://help.gradle.org.
+
+* Exception is:
+org.gradle.api.plugins.UnknownPluginException: Plugin [id: 'org.gradle.toolchains.foojay-resolver-convention', version: '1.0.0'] was not found in any of the following sources:
+
+- Gradle Core Plugins (plugin is not in 'org.gradle' namespace)
+- Included Builds (No included builds contain this plugin)
+- Plugin Repositories (could not resolve plugin artifact 'org.gradle.toolchains.foojay-resolver-convention:org.gradle.toolchains.foojay-resolver-convention.gradle.plugin:1.0.0')
+  Searched in the following repositories:
+    Google
+    MavenRepo
+    Gradle Central Plugin Repository
+	at org.gradle.plugin.use.resolve.internal.PluginResolutionResult.getFound(PluginResolutionResult.java:112)
+	at org.gradle.plugin.use.internal.DefaultPluginRequestApplicator.resolvePluginRequest(DefaultPluginRequestApplicator.java:198)
+	at org.gradle.plugin.use.internal.DefaultPluginRequestApplicator.applyPlugins(DefaultPluginRequestApplicator.java:102)
+	at org.gradle.kotlin.dsl.provider.PluginRequestsHandler.handle(PluginRequestsHandler.kt:45)
+	at org.gradle.kotlin.dsl.provider.StandardKotlinScriptEvaluator$InterpreterHost.applyPluginsTo(KotlinScriptEvaluator.kt:244)
+	at org.gradle.kotlin.dsl.execution.Interpreter$ProgramHost.applyPluginsTo(Interpreter.kt:399)
+	at Program.execute(Unknown Source)
+	at org.gradle.kotlin.dsl.execution.Interpreter$ProgramHost$eval$1.run(Interpreter.kt:532)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+	at org.gradle.kotlin.dsl.execution.Interpreter$ProgramHost.eval(Interpreter.kt:527)
+	at org.gradle.kotlin.dsl.execution.Interpreter.eval(Interpreter.kt:223)
+	at org.gradle.kotlin.dsl.provider.StandardKotlinScriptEvaluator.evaluate(KotlinScriptEvaluator.kt:133)
+	at org.gradle.kotlin.dsl.provider.KotlinScriptPluginFactory.create$lambda$0(KotlinScriptPluginFactory.kt:61)
+	at org.gradle.kotlin.dsl.provider.KotlinScriptPlugin.apply(KotlinScriptPlugin.kt:35)
+	at org.gradle.configuration.BuildOperationScriptPlugin$1.run(BuildOperationScriptPlugin.java:68)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+	at org.gradle.configuration.BuildOperationScriptPlugin.lambda$apply$0(BuildOperationScriptPlugin.java:65)
+	at org.gradle.internal.code.DefaultUserCodeApplicationContext.apply(DefaultUserCodeApplicationContext.java:44)
+	at org.gradle.configuration.BuildOperationScriptPlugin.apply(BuildOperationScriptPlugin.java:65)
+	at org.gradle.initialization.ScriptEvaluatingSettingsProcessor.applySettingsScript(ScriptEvaluatingSettingsProcessor.java:84)
+	at org.gradle.initialization.ScriptEvaluatingSettingsProcessor.process(ScriptEvaluatingSettingsProcessor.java:73)
+	at org.gradle.initialization.SettingsEvaluatedCallbackFiringSettingsProcessor.process(SettingsEvaluatedCallbackFiringSettingsProcessor.java:34)
+	at org.gradle.features.internal.initialization.SharedModelDefaultsSettingsProcessor.process(SharedModelDefaultsSettingsProcessor.java:37)
+	at org.gradle.initialization.RootBuildCacheControllerSettingsProcessor.process(RootBuildCacheControllerSettingsProcessor.java:47)
+	at org.gradle.initialization.BuildOperationSettingsProcessor$2.call(BuildOperationSettingsProcessor.java:49)
+	at org.gradle.initialization.BuildOperationSettingsProcessor$2.call(BuildOperationSettingsProcessor.java:46)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.initialization.BuildOperationSettingsProcessor.process(BuildOperationSettingsProcessor.java:46)
+	at org.gradle.initialization.DefaultSettingsPreparer.findSettingsAndLoadIfAppropriate(DefaultSettingsPreparer.java:301)
+	at org.gradle.initialization.DefaultSettingsPreparer.findAndLoadSettings(DefaultSettingsPreparer.java:222)
+	at org.gradle.initialization.DefaultSettingsPreparer.loadBuild(DefaultSettingsPreparer.java:162)
+	at org.gradle.initialization.DefaultSettingsPreparer.access$000(DefaultSettingsPreparer.java:62)
+	at org.gradle.initialization.DefaultSettingsPreparer$2.run(DefaultSettingsPreparer.java:129)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:30)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$1.execute(DefaultBuildOperationRunner.java:27)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.run(DefaultBuildOperationRunner.java:48)
+	at org.gradle.initialization.DefaultSettingsPreparer.prepareSettings(DefaultSettingsPreparer.java:126)
+	at org.gradle.initialization.VintageBuildModelController.lambda$prepareSettings$1(VintageBuildModelController.java:79)
+	at org.gradle.internal.model.StateTransitionController.lambda$doTransition$15(StateTransitionController.java:293)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:304)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:292)
+	at org.gradle.internal.model.StateTransitionController.lambda$transitionIfNotPreviously$12(StateTransitionController.java:251)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:35)
+	at org.gradle.internal.model.StateTransitionController.transitionIfNotPreviously(StateTransitionController.java:247)
+	at org.gradle.initialization.VintageBuildModelController.prepareSettings(VintageBuildModelController.java:79)
+	at org.gradle.initialization.VintageBuildModelController.prepareToScheduleTasks(VintageBuildModelController.java:69)
+	at org.gradle.internal.cc.impl.ConfigurationCacheAwareBuildModelController.prepareToScheduleTasks(ConfigurationCacheAwareBuildModelController.kt:59)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.lambda$prepareToScheduleTasks$7(DefaultBuildLifecycleController.java:185)
+	at org.gradle.internal.model.StateTransitionController.lambda$doTransition$15(StateTransitionController.java:293)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:304)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:292)
+	at org.gradle.internal.model.StateTransitionController.lambda$maybeTransition$10(StateTransitionController.java:228)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:35)
+	at org.gradle.internal.model.StateTransitionController.maybeTransition(StateTransitionController.java:224)
+	at org.gradle.internal.build.DefaultBuildLifecycleController.prepareToScheduleTasks(DefaultBuildLifecycleController.java:183)
+	at org.gradle.internal.buildtree.DefaultBuildTreeWorkPreparer.scheduleRequestedTasks(DefaultBuildTreeWorkPreparer.java:35)
+	at org.gradle.internal.cc.impl.ConfigurationCacheAwareBuildTreeWorkController$scheduleAndRunRequestedTasks$executionResult$1$result$1.call$lambda$0(ConfigurationCacheAwareBuildTreeWorkController.kt:60)
+	at org.gradle.internal.cc.impl.DefaultConfigurationCache.loadOrScheduleRequestedTasks$lambda$1(DefaultConfigurationCache.kt:274)
+	at org.gradle.internal.cc.impl.DefaultConfigurationCache.runWorkThatContributesToCacheEntry(DefaultConfigurationCache.kt:631)
+	at org.gradle.internal.cc.impl.DefaultConfigurationCache.loadOrScheduleRequestedTasks(DefaultConfigurationCache.kt:273)
+	at org.gradle.internal.cc.impl.ConfigurationCacheAwareBuildTreeWorkController$scheduleAndRunRequestedTasks$executionResult$1$result$1.call(ConfigurationCacheAwareBuildTreeWorkController.kt:57)
+	at org.gradle.internal.cc.impl.ConfigurationCacheAwareBuildTreeWorkController$scheduleAndRunRequestedTasks$executionResult$1$result$1.call(ConfigurationCacheAwareBuildTreeWorkController.kt:56)
+	at org.gradle.internal.Try.ofFailable(Try.java:46)
+	at org.gradle.internal.cc.impl.ConfigurationCacheAwareBuildTreeWorkController$scheduleAndRunRequestedTasks$executionResult$1.apply(ConfigurationCacheAwareBuildTreeWorkController.kt:56)
+	at org.gradle.internal.cc.impl.ConfigurationCacheAwareBuildTreeWorkController$scheduleAndRunRequestedTasks$executionResult$1.apply(ConfigurationCacheAwareBuildTreeWorkController.kt:55)
+	at org.gradle.composite.internal.DefaultIncludedBuildTaskGraph.withNewWorkGraph(DefaultIncludedBuildTaskGraph.java:115)
+	at org.gradle.internal.cc.impl.ConfigurationCacheAwareBuildTreeWorkController.scheduleAndRunRequestedTasks(ConfigurationCacheAwareBuildTreeWorkController.kt:55)
+	at org.gradle.internal.buildtree.DefaultBuildTreeLifecycleController.lambda$scheduleAndRunTasks$1(DefaultBuildTreeLifecycleController.java:76)
+	at org.gradle.internal.buildtree.DefaultBuildTreeLifecycleController.lambda$runBuild$5(DefaultBuildTreeLifecycleController.java:121)
+	at org.gradle.internal.model.StateTransitionController.lambda$transition$7(StateTransitionController.java:207)
+	at org.gradle.internal.model.StateTransitionController.doTransition(StateTransitionController.java:304)
+	at org.gradle.internal.model.StateTransitionController.lambda$transition$8(StateTransitionController.java:207)
+	at org.gradle.internal.work.DefaultSynchronizer.withLock(DefaultSynchronizer.java:45)
+	at org.gradle.internal.model.StateTransitionController.transition(StateTransitionController.java:207)
+	at org.gradle.internal.buildtree.DefaultBuildTreeLifecycleController.runBuild(DefaultBuildTreeLifecycleController.java:118)
+	at org.gradle.internal.buildtree.DefaultBuildTreeLifecycleController.scheduleAndRunTasks(DefaultBuildTreeLifecycleController.java:76)
+	at org.gradle.internal.buildtree.DefaultBuildTreeLifecycleController.scheduleAndRunTasks(DefaultBuildTreeLifecycleController.java:71)
+	at org.gradle.tooling.internal.provider.ExecuteBuildActionRunner.run(ExecuteBuildActionRunner.java:31)
+	at org.gradle.launcher.exec.ChainingBuildActionRunner.run(ChainingBuildActionRunner.java:35)
+	at org.gradle.internal.buildtree.ProblemReportingBuildActionRunner.run(ProblemReportingBuildActionRunner.java:55)
+	at org.gradle.launcher.exec.BuildOutcomeReportingBuildActionRunner.run(BuildOutcomeReportingBuildActionRunner.java:83)
+	at org.gradle.tooling.internal.provider.FileSystemWatchingBuildActionRunner.run(FileSystemWatchingBuildActionRunner.java:135)
+	at org.gradle.launcher.exec.BuildCompletionNotifyingBuildActionRunner.run(BuildCompletionNotifyingBuildActionRunner.java:64)
+	at org.gradle.launcher.exec.RootBuildLifecycleBuildActionExecutor.lambda$execute$0(RootBuildLifecycleBuildActionExecutor.java:101)
+	at org.gradle.composite.internal.DefaultRootBuildState.run(DefaultRootBuildState.java:119)
+	at org.gradle.launcher.exec.RootBuildLifecycleBuildActionExecutor.execute(RootBuildLifecycleBuildActionExecutor.java:101)
+	at org.gradle.launcher.exec.DefaultBuildTreeActionExecutor.runBuildTreeLifecycle(DefaultBuildTreeActionExecutor.java:126)
+	at org.gradle.launcher.exec.DefaultBuildTreeActionExecutor.access$100(DefaultBuildTreeActionExecutor.java:52)
+	at org.gradle.launcher.exec.DefaultBuildTreeActionExecutor$2.call(DefaultBuildTreeActionExecutor.java:98)
+	at org.gradle.launcher.exec.DefaultBuildTreeActionExecutor$2.call(DefaultBuildTreeActionExecutor.java:94)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:210)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$CallableBuildOperationWorker.execute(DefaultBuildOperationRunner.java:205)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:67)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner$2.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:167)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.execute(DefaultBuildOperationRunner.java:60)
+	at org.gradle.internal.operations.DefaultBuildOperationRunner.call(DefaultBuildOperationRunner.java:54)
+	at org.gradle.launcher.exec.DefaultBuildTreeActionExecutor.runAsBuildOperation(DefaultBuildTreeActionExecutor.java:94)
+	at org.gradle.launcher.exec.DefaultBuildTreeActionExecutor.lambda$runBuildTreeAction$0(DefaultBuildTreeActionExecutor.java:88)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.lambda$runAndReleaseLocks$0(DefaultWorkerLeaseService.java:300)
+	at org.gradle.internal.work.ResourceLockStatistics$1.measure(ResourceLockStatistics.java:43)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAndReleaseLocks(DefaultWorkerLeaseService.java:298)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocksAcquired(DefaultWorkerLeaseService.java:294)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.withLocks(DefaultWorkerLeaseService.java:286)
+	at org.gradle.internal.work.DefaultWorkerLeaseService.runAsWorkerThread(DefaultWorkerLeaseService.java:130)
+	at org.gradle.launcher.exec.DefaultBuildTreeActionExecutor.runBuildTreeAction(DefaultBuildTreeActionExecutor.java:88)
+	at org.gradle.tooling.internal.provider.continuous.ContinuousBuildActionExecutor.execute(ContinuousBuildActionExecutor.java:111)
+	at org.gradle.tooling.internal.provider.SubscribableBuildActionExecutor.execute(SubscribableBuildActionExecutor.java:64)
+	at org.gradle.internal.session.DefaultBuildSessionContext.execute(DefaultBuildSessionContext.java:46)
+	at org.gradle.internal.buildprocess.execution.BuildSessionLifecycleBuildActionExecutor$ActionImpl.apply(BuildSessionLifecycleBuildActionExecutor.java:106)
+	at org.gradle.internal.buildprocess.execution.BuildSessionLifecycleBuildActionExecutor$ActionImpl.apply(BuildSessionLifecycleBuildActionExecutor.java:94)
+	at org.gradle.internal.session.BuildSessionState.run(BuildSessionState.java:73)
+	at org.gradle.internal.buildprocess.execution.BuildSessionLifecycleBuildActionExecutor.execute(BuildSessionLifecycleBuildActionExecutor.java:67)
+	at org.gradle.internal.buildprocess.execution.BuildSessionLifecycleBuildActionExecutor.execute(BuildSessionLifecycleBuildActionExecutor.java:45)
+	at org.gradle.internal.buildprocess.execution.StartParamsValidatingActionExecutor.execute(StartParamsValidatingActionExecutor.java:57)
+	at org.gradle.internal.buildprocess.execution.StartParamsValidatingActionExecutor.execute(StartParamsValidatingActionExecutor.java:32)
+	at org.gradle.internal.buildprocess.execution.SessionFailureReportingActionExecutor.execute(SessionFailureReportingActionExecutor.java:51)
+	at org.gradle.internal.buildprocess.execution.SessionFailureReportingActionExecutor.execute(SessionFailureReportingActionExecutor.java:39)
+	at org.gradle.internal.buildprocess.execution.SetupLoggingActionExecutor.execute(SetupLoggingActionExecutor.java:47)
+	at org.gradle.internal.buildprocess.execution.SetupLoggingActionExecutor.execute(SetupLoggingActionExecutor.java:31)
+	at org.gradle.launcher.daemon.server.exec.ExecuteBuild.doBuild(ExecuteBuild.java:70)
+	at org.gradle.launcher.daemon.server.exec.BuildCommandOnly.execute(BuildCommandOnly.java:37)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.WatchForDisconnection.execute(WatchForDisconnection.java:39)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.ResetDeprecationLogger.execute(ResetDeprecationLogger.java:29)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.RequestStopIfSingleUsedDaemon.execute(RequestStopIfSingleUsedDaemon.java:35)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.ForwardClientInput.lambda$execute$0(ForwardClientInput.java:40)
+	at org.gradle.internal.daemon.clientinput.ClientInputForwarder.forwardInput(ClientInputForwarder.java:80)
+	at org.gradle.launcher.daemon.server.exec.ForwardClientInput.execute(ForwardClientInput.java:37)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.LogAndCheckHealth.execute(LogAndCheckHealth.java:53)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.ApplyClientEnvironmentVariables.doBuild(ApplyClientEnvironmentVariables.java:80)
+	at org.gradle.launcher.daemon.server.exec.BuildCommandOnly.execute(BuildCommandOnly.java:37)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.LogToClient.doBuild(LogToClient.java:63)
+	at org.gradle.launcher.daemon.server.exec.BuildCommandOnly.execute(BuildCommandOnly.java:37)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.EstablishBuildEnvironment.doBuild(EstablishBuildEnvironment.java:74)
+	at org.gradle.launcher.daemon.server.exec.BuildCommandOnly.execute(BuildCommandOnly.java:37)
+	at org.gradle.launcher.daemon.server.api.DaemonCommandExecution.proceed(DaemonCommandExecution.java:104)
+	at org.gradle.launcher.daemon.server.exec.StartBuildOrRespondWithBusy$1.run(StartBuildOrRespondWithBusy.java:52)
+	at org.gradle.launcher.daemon.server.DaemonStateCoordinator.lambda$runCommand$0(DaemonStateCoordinator.java:321)
+	at org.gradle.internal.concurrent.ExecutorPolicy$CatchAndRecordFailures.onExecute(ExecutorPolicy.java:64)
+	at org.gradle.internal.concurrent.AbstractManagedExecutor$1.run(AbstractManagedExecutor.java:47)
 
 
-> Configure project :composeApp
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:44:36: 'val runtime: String' is deprecated. Specify dependency directly.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:45:36: 'val foundation: String' is deprecated. Specify dependency directly.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:46:36: 'val material3: String' is deprecated. Specify dependency directly.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:47:36: 'val ui: String' is deprecated. Specify dependency directly.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:48:36: 'val materialIconsExtended: String' is deprecated. This artifact is pinned to version 1.7.3 and will not receive updates. Either use this version explicitly or migrate to Material Symbols (vector resources). See https://kotlinlang.org/docs/multiplatform/whats-new-compose-180.html.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:49:36: 'val components: ComposePlugin.CommonComponentsDependencies' is deprecated. Specify dependency directly.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:49:47: 'val resources: String' is deprecated. Specify dependency directly.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:50:36: 'val components: ComposePlugin.CommonComponentsDependencies' is deprecated. Specify dependency directly.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:50:47: 'val uiToolingPreview: String' is deprecated. Specify dependency directly.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:90:32: 'fun <U : Task> RegisteringDomainObjectDelegateProviderWithTypeAndAction<out TaskContainer, U>.provideDelegate(receiver: Any?, property: KProperty<*>): ExistingDomainObjectDelegate<TaskProvider<U>>' is deprecated. Use 'val task = tasks.register<Type>(name) { }' instead. See the Gradle 9.6 upgrading guide.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:90:32: 'fun <T : Any, C : PolymorphicDomainObjectContainer<T>, U : T> C.registering(type: KClass<U>, action: U.() -> Unit): RegisteringDomainObjectDelegateProviderWithTypeAndAction<out C, U>' is deprecated. Use 'val element = register<Type>(name) { }' instead. See the Gradle 9.6 upgrading guide.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/build.gradle.kts:90:32: 'fun <T> ExistingDomainObjectDelegate<out T>.getValue(receiver: Any?, property: KProperty<*>): T' is deprecated. Use the named() API instead. See the Gradle 9.6 upgrading guide.
-w: ⚠️ The 'org.jetbrains.kotlin.multiplatform' plugin deprecated compatibility with Android Gradle plugin: 'com.android.library'
-The 'org.jetbrains.kotlin.multiplatform' plugin is not compatible with 'com.android.library' starting with Android Gradle Plugin 9.0.0.
-Solution: Please use the 'com.android.kotlin.multiplatform.library' plugin instead of 'com.android.library'.
-See https://kotl.in/gradle/agp-new-kmp for more details.
-
-
-> Task :composeApp:preBuild UP-TO-DATE
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :composeApp:preDebugBuild UP-TO-DATE
-> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :composeApp:kmpPartiallyResolvedDependenciesChecker
-> Task :composeApp:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :composeApp:convertXmlValueResourcesForAndroidMain NO-SOURCE
-> Task :composeApp:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
-> Task :composeApp:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
-> Task :composeApp:generateResourceAccessorsForAndroidMain NO-SOURCE
-> Task :composeApp:convertXmlValueResourcesForCommonMain NO-SOURCE
-> Task :app:generateDebugResources
-> Task :composeApp:processDebugNavigationResources
-> Task :app:generateDebugBuildConfig
-> Task :composeApp:generateComposeResClass
-> Task :composeApp:convertXmlValueResourcesForAndroidDebug NO-SOURCE
-> Task :composeApp:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
-> Task :composeApp:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
-> Task :composeApp:generateDebugResources
-> Task :composeApp:generateExpectResourceCollectorsForCommonMain
-> Task :composeApp:generateResourceAccessorsForAndroidDebug NO-SOURCE
-> Task :app:packageDebugResources
-> Task :composeApp:copyNonXmlValueResourcesForCommonMain
-> Task :composeApp:prepareComposeResourcesTaskForCommonMain
-> Task :composeApp:javaPreCompileDebug
-> Task :composeApp:generateResourceAccessorsForCommonMain
-> Task :composeApp:generateActualResourceCollectorsForAndroidMain
-> Task :composeApp:writeDebugAarMetadata
-> Task :composeApp:copyDebugComposeResourcesToAndroidAssets
-> Task :composeApp:packageDebugResources
-> Task :app:javaPreCompileDebug
-> Task :app:mapDebugSourceSetPaths
-> Task :composeApp:parseDebugLocalResources
-> Task :composeApp:generateDebugRFile
-> Task :app:processDebugNavigationResources
-> Task :app:checkDebugAarMetadata
-> Task :app:parseDebugLocalResources
-> Task :app:generateDebugRFile
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
-> Task :composeApp:extractDeepLinksDebug
-> Task :app:compileDebugNavigationResources
-> Task :composeApp:mapDebugSourceSetPaths
-> Task :composeApp:compileDebugLibraryResources
-> Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebugUnitTest FROM-CACHE
-> Task :app:generateDebugAssets UP-TO-DATE
-> Task :composeApp:debugAssetsCopyForAGP NO-SOURCE
-> Task :composeApp:generateDebugAssets UP-TO-DATE
-> Task :composeApp:processDebugManifest
-> Task :composeApp:mergeDebugAssets
-> Task :app:processDebugMainManifest
-> Task :app:mergeDebugAssets
-> Task :app:processDebugManifest
-> Task :app:mergeDebugUnitTestManifest
-> Task :app:processDebugUnitTestManifest
-> Task :app:processDebugManifestForPackage
-> Task :app:mergeDebugResources
-> Task :app:processDebugResources
-> Task :app:packageDebugUnitTestForUnitTest
-> Task :app:generateDebugUnitTestConfig
-> Task :composeApp:compileDebugKotlinAndroid
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/components/ScoutCard.kt:233:72 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ScoutCandidate'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/screens/DashboardScreen.kt:1686:76 Redundant call of conversion method.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/screens/DashboardScreen.kt:1687:72 Redundant call of conversion method.
-
-> Task :composeApp:compileDebugJavaWithJavac NO-SOURCE
-> Task :composeApp:processDebugJavaRes
-> Task :composeApp:bundleLibCompileToJarDebug
-> Task :composeApp:bundleLibRuntimeToJarDebug
-> Task :app:kspDebugKotlin
-
-> Task :app:compileDebugKotlin
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/AetherSTApp.kt:110:70 Unnecessary safe call on a non-null receiver of type 'Array<(out) StackTraceElement!>'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/AetherProcessRunner.kt:598:43 Unnecessary safe call on a non-null receiver of type 'Process'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:980:131 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:994:67 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1166:133 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1193:87 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionController.kt:1202:64 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ConnectionScout.SavedBest'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionScout.kt:669:69 Unnecessary safe call on a non-null receiver of type 'ScoutCandidate'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionScout.kt:724:38 Unnecessary safe call on a non-null receiver of type 'ScoutCandidate'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/ConnectionScout.kt:973:29 Unnecessary non-null assertion (!!) on a non-null receiver of type 'Pair<ScoutCandidate, ConnectionScout.Probe>'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/CrashGuard.kt:30:37 Unnecessary safe call on a non-null receiver of type 'Array<(out) StackTraceElement!>'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/HevTun2SocksEngine.kt:116:53 Unnecessary safe call on a non-null receiver of type 'Job'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/HevTun2SocksEngine.kt:139:62 Unnecessary safe call on a non-null receiver of type 'Job'.
-
-> Task :app:processDebugJavaRes
-> Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToRuntimeJar
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:kspDebugUnitTestKotlin
-> Task :app:compileDebugUnitTestKotlin
-> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
-> Task :app:processDebugUnitTestJavaRes
-> Task :app:testDebugUnitTest
-> Task :app:finalizeTestRoborazziDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1796926308622.json
-
-[Incubating] Problems report is available at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/build/reports/problems/problems-report.html
-
-Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
-
-You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
-
-For more on this, please refer to https://docs.gradle.org/9.6.1/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
-
-BUILD SUCCESSFUL in 4m 21s
-58 actionable tasks: 57 executed, 1 from cache
+BUILD FAILED in 22s
 Configuration cache entry stored.

@@ -22,8 +22,10 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -38,6 +40,7 @@ import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.hypot
 import kotlin.math.sin
 
@@ -112,14 +115,14 @@ fun SearchFieldStage(
                 val px = item.normalizedX * size.width
                 val py = item.normalizedY * size.height
                 val eccentricity = hypot(px - size.width / 2f, py - size.height / 2f) / (minSide / 2f)
-                val halfLength = minSide * 0.030f + minSide * 0.016f * eccentricity.coerceIn(0f, 1.6f)
+                val halfLength = minSide * 0.036f + minSide * 0.018f * eccentricity.coerceIn(0f, 1.6f)
                 val tint = if (item.colorVariant == 0) accentColor else secondaryColor
                 drawSearchBar(
                     center = Offset(px, py),
                     orientationDeg = item.orientationDeg,
                     halfLength = halfLength,
                     color = tint,
-                    strokeWidth = minSide * 0.016f
+                    strokeWidth = minSide * 0.017f
                 )
             }
         }
@@ -152,6 +155,111 @@ fun SearchFieldStage(
             )
         }
     }
+}
+
+/**
+ * The instrument chrome every field wears: four corner ticks, and optionally the placement
+ * lattice and the fixation point.
+ *
+ * It is exposed as a `DrawScope` extension so a screen can draw it inside its own canvas, and as
+ * [Modifier.fieldChrome] so a screen that already owns a canvas can add the same furniture
+ * without restructuring — the two paths draw exactly the same geometry.
+ */
+fun DrawScope.fieldChrome(
+    accentColor: Color,
+    lattice: Boolean = true,
+    fixation: Boolean = false,
+    fixationTint: Color = Color.White
+) {
+    drawInstrumentFrame(accentColor)
+    if (lattice) drawPlacementLattice()
+    if (fixation) drawFixation(fixationTint)
+}
+
+/**
+ * Adds the field chrome on top of whatever the composable already draws.
+ *
+ * Ticks sit at the border and never cover content; the lattice is drawn at 4.5 % alpha so it is a
+ * guide, not a texture; the fixation cross is drawn last because it must stay on top.
+ */
+fun Modifier.fieldChrome(
+    accentColor: Color,
+    lattice: Boolean = false,
+    fixation: Boolean = false,
+    fixationTint: Color = Color.White
+): Modifier = this.drawWithContent {
+    drawContent()
+    fieldChrome(
+        accentColor = accentColor,
+        lattice = lattice,
+        fixation = fixation,
+        fixationTint = fixationTint
+    )
+}
+
+/**
+ * One Gabor patch: a Gaussian-enveloped sinusoidal grating, drawn as a stack of thin lines whose
+ * alpha and colour are both modulated by the envelope.
+ *
+ * The old surface drew seven hard bars inside a ring, which reads as a barcode, not as a grating.
+ * A real patch has a bright middle and a soft edge; that difference is what makes an orientation
+ * comparison feel like a psychophysics instrument instead of a diagram.
+ */
+private const val GABOR_CYCLES = 4.5
+
+fun DrawScope.gaborPatch(
+    center: Offset,
+    radiusPx: Float,
+    angleDeg: Float,
+    contrast: Float,
+    color: Color,
+    background: Color
+) {
+    val rad = (angleDeg * PI / 180.0).toFloat()
+    val normalX = -sin(rad)
+    val normalY = cos(rad)
+    val lineX = cos(rad)
+    val lineY = sin(rad)
+    val bars = 15
+    val step = (radiusPx * 2f) / bars
+
+    // The envelope's mid tone fills the aperture first: a grating needs a mean luminance to sit on,
+    // otherwise every dark fringe disappears into the field and the patch reads as a gradient.
+    drawCircle(color = blend(color, background, 0.20f), radius = radiusPx, center = center)
+
+    for (k in 0 until bars) {
+        val offsetDist = -radiusPx + step * (k + 0.5f)
+        val phase = 2.0 * PI * GABOR_CYCLES * ((k + 0.5) / bars)
+        val envelope = exp(-((offsetDist / (radiusPx * 0.62f)) * (offsetDist / (radiusPx * 0.62f))))
+        val modulation = 0.20f + 0.62f * (sin(phase) * envelope * contrast).toFloat()
+        val ox = center.x + normalX * offsetDist
+        val oy = center.y + normalY * offsetDist
+        val halfLength = kotlin.math.sqrt((radiusPx * radiusPx - offsetDist * offsetDist).coerceAtLeast(0f)) * 0.99f
+        drawLine(
+            color = blend(color, background, modulation.coerceIn(0f, 1f)),
+            start = Offset(ox - lineX * halfLength, oy - lineY * halfLength),
+            end = Offset(ox + lineX * halfLength, oy + lineY * halfLength),
+            strokeWidth = step,
+            cap = StrokeCap.Butt
+        )
+    }
+
+    drawCircle(
+        color = color.copy(alpha = 0.30f),
+        radius = radiusPx,
+        center = center,
+        style = Stroke(width = 1.4.dp.toPx())
+    )
+}
+
+private fun blend(foreground: Color, background: Color, weight: Float): Color {
+    val w = weight.coerceIn(0f, 1f)
+    return Color(
+        red = background.red + (foreground.red - background.red) * w,
+        green = background.green + (foreground.green - background.green) * w,
+        blue = background.blue + (foreground.blue - background.blue) * w,
+        alpha = 1f
+    )
 }
 
 /** Corner ticks — the field is an aperture, not a card. */
@@ -195,7 +303,7 @@ private fun DrawScope.drawPlacementLattice() {
     for (row in 0 until dots) {
         for (column in 0 until dots) {
             drawCircle(
-                color = Color.White.copy(alpha = 0.045f),
+                color = Color.White.copy(alpha = 0.06f),
                 radius = radius,
                 center = Offset(insetX + stepX * column, insetY + stepY * row)
             )
@@ -274,6 +382,77 @@ private fun SetSizeChip(count: Int, language: AppLanguage, modifier: Modifier = 
 // ── 2. sustained attention ───────────────────────────────────────────────────────────────
 
 /**
+ * The shape half of a vigilance stimulus, drawn as a vector.
+ *
+ * The engine speaks in four symbols — `◈ ▲ ● ■` — and a text glyph for those depends on whichever
+ * font the device falls back to. Drawing them means the target symbol is always exactly the same
+ * shape, at the same weight, on every phone; the symbol is the whole task, so it cannot be a font
+ * accident.
+ */
+@Composable
+fun VigilanceGlyphMark(
+    code: String,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 56.dp
+) {
+    Canvas(
+        modifier = modifier
+            .size(size)
+            .semantics { contentDescription = code }
+    ) {
+        drawVigilanceGlyph(code = code, colour = accentColor)
+    }
+}
+
+/** True when [code] is one of the four symbols this kit draws itself. */
+fun isDrawableVigilanceGlyph(code: String): Boolean =
+    code == "\u25C8" || code == "\u25B2" || code == "\u25CF" || code == "\u25A0"
+
+private fun DrawScope.drawVigilanceGlyph(code: String, colour: Color) {
+    val side = size.minDimension
+    val centre = center
+    val stroke = side * 0.055f
+    when (code) {
+        "\u25C8" -> {
+            // outer diamond (stroke) with an inner solid diamond: the target symbol
+            val outer = side * 0.46f
+            val inner = side * 0.24f
+            rotate(45f, centre) {
+                drawRect(
+                    color = colour,
+                    topLeft = Offset(centre.x - outer * 0.7f, centre.y - outer * 0.7f),
+                    size = androidx.compose.ui.geometry.Size(outer * 1.4f, outer * 1.4f),
+                    style = Stroke(width = stroke)
+                )
+                drawRect(
+                    color = colour,
+                    topLeft = Offset(centre.x - inner * 0.7f, centre.y - inner * 0.7f),
+                    size = androidx.compose.ui.geometry.Size(inner * 1.4f, inner * 1.4f)
+                )
+            }
+        }
+        "\u25B2" -> {
+            val path = Path().apply {
+                moveTo(centre.x, centre.y - side * 0.42f)
+                lineTo(centre.x + side * 0.42f, centre.y + side * 0.34f)
+                lineTo(centre.x - side * 0.42f, centre.y + side * 0.34f)
+                close()
+            }
+            drawPath(path = path, color = colour)
+        }
+        "\u25CF" -> drawCircle(color = colour, radius = side * 0.40f, center = centre)
+        "\u25A0" -> drawRoundRect(
+            color = colour,
+            topLeft = Offset(centre.x - side * 0.36f, centre.y - side * 0.36f),
+            size = androidx.compose.ui.geometry.Size(side * 0.72f, side * 0.72f),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(side * 0.06f)
+        )
+        else -> Unit
+    }
+}
+
+/**
  * One vigil trial: a compound display (shape + digit), a mask, and a visible trial clock.
  *
  * SART-style paradigms present the digit briefly and then an encircled-X mask for the rest of the
@@ -308,7 +487,7 @@ fun VigilanceDigitStage(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            val radius = size.minDimension * 0.30f
+            val radius = size.minDimension * 0.36f
             val centre = Offset(size.width / 2f, size.height / 2f)
             // the trial clock
             drawCircle(
@@ -336,12 +515,16 @@ fun VigilanceDigitStage(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
-            Text(
-                text = shapeCode,
-                style = NexusTheme.typography.displayHero,
-                color = accentColor,
-                textAlign = TextAlign.Center
-            )
+            if (isDrawableVigilanceGlyph(shapeCode)) {
+                VigilanceGlyphMark(code = shapeCode, accentColor = accentColor, size = 58.dp)
+            } else {
+                Text(
+                    text = shapeCode,
+                    style = NexusTheme.typography.displayHero,
+                    color = accentColor,
+                    textAlign = TextAlign.Center
+                )
+            }
             Spacer(modifier = Modifier.width(18.dp))
             Box(
                 modifier = Modifier

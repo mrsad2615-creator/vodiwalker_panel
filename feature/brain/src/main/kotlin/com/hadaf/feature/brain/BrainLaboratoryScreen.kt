@@ -1,6 +1,9 @@
 package com.hadaf.feature.brain
 
 import android.os.SystemClock
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1285,10 +1288,23 @@ private fun BrainExecutiveArena(
                         color = colors.inkSecondary
                     )
                     Spacer(modifier = Modifier.height(18.dp))
+                    // The trial clock is the trial: the digit owns the first ~22 % of the interval
+                    // (the SART's 250 ms of 1150 ms), then the encircled-X mask takes over.
+                    val clock = remember(t) { Animatable(0f) }
+                    LaunchedEffect(t) {
+                        clock.animateTo(
+                            targetValue = 1f,
+                            animationSpec = tween(
+                                durationMillis = t.presentationDurationMs.toInt().coerceIn(600, 2400),
+                                easing = LinearEasing
+                            )
+                        )
+                    }
                     VigilanceDigitStage(
                         shapeCode = t.upperShapeCode,
                         digitValue = t.lowerNumber,
-                        progress = 1f,
+                        progress = clock.value,
+                        masked = clock.value > 0.22f,
                         accentColor = if (t.isCriticalTarget) colors.verifiedMint else colors.inkSecondary,
                         language = lang
                     )

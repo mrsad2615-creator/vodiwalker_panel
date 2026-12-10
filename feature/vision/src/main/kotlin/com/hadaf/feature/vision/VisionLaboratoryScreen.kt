@@ -61,6 +61,8 @@ import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
+import com.hadaf.core.designsystem.components.fieldChrome
+import com.hadaf.core.designsystem.components.gaborPatch
 import com.hadaf.core.designsystem.components.SearchFieldItem
 import com.hadaf.core.designsystem.components.SearchFieldStage
 import com.hadaf.core.designsystem.components.StageOutcomeCard
@@ -849,6 +851,7 @@ private fun MotTrialView(
                     .clip(RoundedCornerShape(18.dp))
                     .background(colors.surfaceRecessed)
                     .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+                    .fieldChrome(accent = accent, lattice = true, fixation = true)
                     .semantics { contentDescription = motDesc }
                     .pointerInput(phase, bodies) {
                         if (phase == "SELECT") {
@@ -918,28 +921,19 @@ private fun DiscriminationTrialView(
                         .clip(RoundedCornerShape(18.dp))
                         .background(colors.surfaceRecessed)
                         .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                        .semantics { contentDescription = gaborDesc }
+                        .fieldChrome(accent = accent, lattice = false, fixation = false)
+                    .semantics { contentDescription = gaborDesc }
                 ) {
                     fun drawGrating(center: Offset, angleDeg: Float, contrast: Float) {
                         val r = minOf(size.width, size.height) * 0.30f
-                        drawCircle(colors.inkMuted.copy(alpha = 0.28f), r, center, style = Stroke(2f))
-                        val rad = (angleDeg * PI / 180.0).toFloat()
-                        val nx = -sin(rad)
-                        val ny = cos(rad)
-                        val lx = cos(rad)
-                        val ly = sin(rad)
-                        for (k in -3..3) {
-                            val offsetDist = k * (r / 4.2f)
-                            val ox = center.x + nx * offsetDist
-                            val oy = center.y + ny * offsetDist
-                            drawLine(
-                                color = accent.copy(alpha = contrast),
-                                start = Offset(ox - lx * r * 0.72f, oy - ly * r * 0.72f),
-                                end = Offset(ox + lx * r * 0.72f, oy + ly * r * 0.72f),
-                                strokeWidth = 5.5f,
-                                cap = StrokeCap.Round
-                            )
-                        }
+                        gaborPatch(
+                            center = center,
+                            radiusPx = r,
+                            angleDeg = angleDeg,
+                            contrast = contrast,
+                            color = accent,
+                            background = colors.surfaceRecessed
+                        )
                     }
                     drawGrating(Offset(size.width * 0.28f, size.height * 0.5f), trial.referenceAngleDeg, 0.92f)
                     drawGrating(Offset(size.width * 0.72f, size.height * 0.5f), trial.probeAngleDeg, trial.contrastLevel)
@@ -1001,6 +995,7 @@ private fun PeripheralUfovTrialView(
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surfaceRecessed)
                     .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                    .fieldChrome(accent = accent, lattice = true, fixation = true)
                     .semantics { contentDescription = ufovDesc }
                     .pointerInput(trial, flashVisible) {
                         if (!flashVisible) {
@@ -1164,7 +1159,8 @@ private fun AttentionCueingTrialView(
                         .clip(RoundedCornerShape(18.dp))
                         .background(colors.surfaceRecessed)
                         .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                        .semantics { contentDescription = cueDesc }
+                        .fieldChrome(accent = accent, lattice = true, fixation = true)
+                    .semantics { contentDescription = cueDesc }
                         .pointerInput(trial, showTarget) {
                             if (showTarget) {
                                 detectTapGestures { tap ->

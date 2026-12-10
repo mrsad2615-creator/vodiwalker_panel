@@ -23,9 +23,25 @@ HADAF (`v5.0.0`, `versionCode = 50000`) is a native Kotlin + Jetpack Compose 16-
 
 ---
 
+## Verification Without an Android SDK
+
+Two gates run on any machine with a JDK and node — no Gradle, no Android SDK, no emulator:
+
+```bash
+npm --prefix /tmp install kotlin-compiler            # once
+LADDER_CHECK_CACHE=/tmp/kc-cache tools/ladder-check/run.sh   # 22 ladder tests on the real Kotlin sources
+```
+
+`tools/ladder-check` compiles `StageLadder.kt` with the JVM Kotlin compiler and runs the full ladder suite
+(`22 tests, 22 passed, 0 failed`). Compose composables and Room cannot be compiled this way — they are
+syntax-checked and hand-verified; Gradle remains the gate for those.
+
 ## Documentation Index (ASD-STE100)
 
 - [دکترین محصول — چه باید داشته باشد و چه نه](docs/PRODUCT_DOCTRINE_FA.md)
+- [گرافیک موتورها — هر میدان چطور کشیده می‌شود و چرا](docs/ENGINE_GRAPHICS_FA.md)
+- [بندر نردبان به Kotlin — چه وصل شد و چه نه](docs/LADDER_PORT_KOTLIN_FA.md)
+- [برگه‌های طراحی v12.0](design-previews/v12.0/README.md)
 - [استاندارد پرچمدار — ده محور با عدد](docs/FLAGSHIP_STANDARD_FA.md)
 - [نردبان ۳۶ مرحله‌ای — طراحی و پشتوانهٔ علمی](docs/STAGE_LADDER_36_FA.md)
 - [System Architecture](docs/PRODUCT_ARCHITECTURE.md)

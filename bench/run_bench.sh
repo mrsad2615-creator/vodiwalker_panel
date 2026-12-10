@@ -84,7 +84,9 @@ adb forward tcp:$PORT tcp:$PORT >/dev/null
 # Every non-loopback interface of the emulator gets the shaping. Android routes by policy (per-uid tables), so
 # the interface `ip route get` names for the shell is not necessarily the one the core's packets leave by
 # (run 48167606707: netem on eth0 only, and the tunnel's HTTPS round trip still read 31-73 ms).
-IFACES="$(adb shell 'ls /sys/class/net' | tr -d '\r' | grep -v -E '^(lo|dummy0|ifb[0-9]+|tun[0-9]+)$' || echo eth0)"
+# Keep the interface list space-separated: it is embedded in one quoted `adb shell` command below, where literal
+# newlines would split the remote `for` statement (and /system/bin/sh would error at the second interface name).
+IFACES="$(adb shell 'ls /sys/class/net' | tr -d '\r' | grep -v -E '^(lo|dummy0|ifb[0-9]+|tun[0-9]+)$' | paste -sd ' ' -)"
 [ -n "$IFACES" ] || IFACES=eth0
 log "interfaces: $(echo $IFACES)"
 
@@ -383,8 +385,18 @@ clear_netem
 # ---- Experiment I: bytes on the wire per byte of payload, per aethernoise profile. The phone's data counter sees
 # the interface counters, not the payload: this is where the padding shows (the 1.18.10 device log: 3.2-4.1 wire
 # bytes per byte the apps received with the chain primary and aethernoize "balanced").
-iface_bytes() { # prints "rx tx" summed over the shaped interfaces
-  adb shell "for i in $IFACES; do cat /sys/class/net/\$i/statistics/rx_bytes /sys/class/net/\$i/statistics/tx_bytes; done" | tr -d '\r' | awk '{ if (NR % 2) rx += $1; else tx += $1 } END { printf "%.0f %.0f", rx, tx }'
+iface_bytes() { # prints "rx tx" summed over the shaped interfaces, or fails if no valid counter pair was read
+  adb shell "for i in $IFACES; do cat /sys/class/net/\$i/statistics/rx_bytes /sys/class/net/\$i/statistics/tx_bytes; done" |
+    tr -d '\r' |
+    awk '
+      $1 ~ /^[0-9]+$/ {
+        if (count % 2 == 0) rx += $1; else tx += $1
+        count++
+      }
+      END {
+        if (count == 0 || count % 2 != 0) exit 1
+        printf "%.0f %.0f\n", rx, tx
+      }'
 }
 I_TARGET=2000000
 {
@@ -402,18 +414,32 @@ for spec in "wg off" "wg light" "wg balanced" "wg gfw" "wg aggressive" "gool bal
   if [ "$proto" = "gool" ]; then EXTRA_ENV="AETHER_NOIZE=$nz AETHER_PROTOCOL=$proto" start_core ""; else EXTRA_ENV="AETHER_NOIZE=$nz AETHER_PROTOCOL=$proto" start_core "$BEST"; fi
   if wait_ready 60 >/dev/null 2>&1; then
     curl -s -m 30 --socks5-hostname "$SOCKS" -o /dev/null "$TRACE" 2>/dev/null
-    B0="$(iface_bytes)"
+    B0="$(iface_bytes 2>/dev/null || true)"
     D="$(download $I_TARGET 180)"
     sleep 1
-    B1="$(iface_bytes)"
-    read -r RX0 TX0 <<< "$B0"
-    read -r RX1 TX1 <<< "$B1"
-    RX=$((RX1 - RX0)); TX=$((TX1 - TX0))
+    B1="$(iface_bytes 2>/dev/null || true)"
     SECS="$(echo "$D" | awk '{printf "%.1f", $2}')"
     GOT="$(echo "$D" | awk '{printf "%.0f", $3}')"
     if [ -z "$GOT" ] || [ "$GOT" -le 0 ] 2>/dev/null; then
-      echo "| $proto | $nz | 0 | $RX | $TX | - | - | $SECS |" >> "$OUT/overhead.md"
-      log "I: $proto/$nz returned no payload; overhead ratio not computed"
+      echo "| $proto | $nz | 0 | - | - | - | - | $SECS |" >> "$OUT/overhead.md"
+      log "I: $proto/$nz returned no payload; wire counters and overhead ratio not reported"
+      adb pull "$DEV_DIR/core.log" "$OUT/core-overhead-$proto-$nz.log" >/dev/null 2>&1 || true
+      stop_core
+      continue
+    fi
+    if ! [[ "$B0" =~ ^[0-9]+[[:space:]]+[0-9]+$ ]] || ! [[ "$B1" =~ ^[0-9]+[[:space:]]+[0-9]+$ ]]; then
+      echo "| $proto | $nz | $GOT | - | - | - | - | $SECS |" >> "$OUT/overhead.md"
+      log "I: $proto/$nz could not read interface counters; overhead ratio not computed"
+      adb pull "$DEV_DIR/core.log" "$OUT/core-overhead-$proto-$nz.log" >/dev/null 2>&1 || true
+      stop_core
+      continue
+    fi
+    read -r RX0 TX0 <<< "$B0"
+    read -r RX1 TX1 <<< "$B1"
+    RX=$((RX1 - RX0)); TX=$((TX1 - TX0))
+    if [ "$RX" -le 0 ] || [ "$TX" -le 0 ]; then
+      echo "| $proto | $nz | $GOT | - | - | - | - | $SECS |" >> "$OUT/overhead.md"
+      log "I: $proto/$nz got a non-positive wire-counter delta (rx=$RX tx=$TX); overhead ratio not computed"
       adb pull "$DEV_DIR/core.log" "$OUT/core-overhead-$proto-$nz.log" >/dev/null 2>&1 || true
       stop_core
       continue

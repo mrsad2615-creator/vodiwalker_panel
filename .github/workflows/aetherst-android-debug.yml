@@ -54,6 +54,8 @@ jobs:
     name: Build debug APKs
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: AetherST
@@ -175,19 +177,14 @@ jobs:
             esac
           done
 
-      # One-click download links: keep a rolling pre-release tagged "dev" whose assets
-      # are overwritten on every build, so the URLs never change:
-      #   https://github.com/<owner>/<repo>/releases/download/dev/AetherST-dev-arm64-v8a.apk
-      # Requires Settings > Actions > General > Workflow permissions = Read and write.
-      - name: Publish rolling "dev" pre-release (stable APK links)
+      # Published GitHub releases are immutable, so upload every APK to a draft release
+      # first, then publish it. A unique tag gives each build a stable direct-download URL.
+      - name: Publish APK release
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: AetherST/app/build/outputs/apk/debug
         run: |
-          set -e
-          # Definitive readout of the repo-level "Workflow permissions" setting for this run
-          perm=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}" | grep -o '"push": *[a-z]*' | head -n 1 | grep -o '[a-z]*$')
-          echo "::notice title=Workflow token permission::repo push=${perm:-unknown} (false = Settings > Actions > General > Workflow permissions is still read-only)"
+          set -euo pipefail
           mkdir -p dist
           for apk in *.apk; do
             case "$apk" in
@@ -199,25 +196,25 @@ jobs:
           done
           ls -la dist
           short="${GITHUB_SHA::7}"
-          notes="Rolling development build (debug-signed) — commit ${short}.
-          Updated automatically on every push.
+          release_tag="aetherst-dev-${short}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          title="AetherST Dev Build (${short})"
+          notes=$(printf 'Debug-signed development build for commit %s.\n\n* arm64-v8a (most phones): AetherST-dev-arm64-v8a.apk\n* universal: AetherST-dev-universal.apk\n* armeabi-v7a / x86_64: attached when built.\n' "$short")
 
-          * arm64-v8a (most phones): AetherST-dev-arm64-v8a.apk
-          * universal (all CPUs): AetherST-dev-universal.apk
-          * armeabi-v7a / x86_64: also attached"
-
-          if ! out=$( {
-              if ! gh release view dev --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-                gh release create dev --repo "$GITHUB_REPOSITORY" --prerelease --title "AetherST Dev Build" --target "$GITHUB_SHA" --notes "$notes"
-              else
-                gh release edit dev --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "$notes"
-              fi
-              gh release upload dev dist/*.apk --clobber --repo "$GITHUB_REPOSITORY"
-            } 2>&1 ); then
-            echo "::warning title=Release publish skipped (workflow token lacks write access)::$(echo "$out" | tr '\n' ' ' | cut -c1-700)"
-            exit 0
-          fi
-          echo "::notice title=APK published::https://github.com/${GITHUB_REPOSITORY}/releases/tag/dev"
+          gh release create "$release_tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --prerelease \
+            --title "$title" \
+            --target "$GITHUB_SHA" \
+            --notes "$notes"
+          gh release upload "$release_tag" dist/*.apk --repo "$GITHUB_REPOSITORY"
+          gh release edit "$release_tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft=false \
+            --prerelease \
+            --title "$title" \
+            --notes "$notes"
+          echo "::notice title=APK published::https://github.com/${GITHUB_REPOSITORY}/releases/tag/${release_tag}"
 
   quality:
     name: Code & design quality score

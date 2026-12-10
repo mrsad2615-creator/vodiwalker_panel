@@ -1,0 +1,8 @@
+# Local velocity & benchmark outputs
+velocity-out/
+.bench/
+
+# Python / Node tooling caches
+__pycache__/
+*.pyc
+node_modules/

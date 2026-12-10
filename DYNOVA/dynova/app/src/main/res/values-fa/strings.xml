@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DYNOVA</string>
+    <string name="notification_listener_label">موتور داینامیک آیلند و موسیقی DYNOVA</string>
+    <string name="accessibility_overlay_label">موتور سوپر نوار وضعیت DYNOVA</string>
+    <string name="accessibility_overlay_summary">نمایش تمیز داینامیک آیلند روی ساعت و وای‌فای (بدون خواندن صفحه)</string>
+    <string name="accessibility_overlay_description">این گزینه «موتور سوپر W1» برنامه DYNOVA را فعال می‌کند تا کپسول شیشه‌ای داینامیک آیلند دقیقاً روی نوار وضعیت (ساعت، وای‌فای، باتری و حفره دوربین) قرار بگیرد و هیچ متنی روی کپسول نیفتد.\n\nتضمین ۱۰۰٪ حریم خصوصی:\n• هیچ متن، پیام، رمز عبور یا محتوای صفحه‌ای را نمی‌خواند (canRetrieveWindowContent = false)\n• هیچ کلید یا لمسی را ضبط نمی‌کند\n• فاقد مجوز اینترنت — پردازش کاملاً آفلاین روی گوشی شما</string>
+</resources>

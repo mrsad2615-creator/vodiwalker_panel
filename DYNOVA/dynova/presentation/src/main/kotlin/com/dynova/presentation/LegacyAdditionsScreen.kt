@@ -1,0 +1,79 @@
+package com.dynova.presentation
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.dynova.designsystem.*
+import com.dynova.domain.model.LegacyIslandAdditions
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+@Composable
+internal fun LegacyAdditionsScreen(deps: DynovaAppDependencies, bottomInset: Dp, onBack: () -> Unit) {
+    val repo = deps.coordinator.settingsRepository
+    val settings by repo.settings.collectAsState()
+    val value = settings.legacyAdditions
+    val fa = DynovaTheme.isPersian
+    val scope = rememberCoroutineScope()
+    fun change(block: (LegacyIslandAdditions) -> LegacyIslandAdditions) {
+        scope.launch { repo.update { it.copy(legacyAdditions = block(it.legacyAdditions)) } }
+    }
+    DynovaPageColumn(title = if (fa) "امکانات جزیرهٔ قبلی" else "Original island additions",
+        subtitle = if (fa) "امکانات تازه بدون حذف طرح و تنظیمات قبلی" else "Additions without removing the original design", bottomInset = bottomInset, onBack = onBack) {
+        item(key = "additions") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                DynovaSectionHeader(title = if (fa) "گزینه‌های قابل انتخاب" else "OPTIONAL FEATURES")
+                GlassCard {
+                    if (settings.titanium.enabled) DynovaText(
+                        if (fa) "این گزینه‌ها فقط وقتی حالت تیتانیوم خاموش باشد اعمال می‌شوند."
+                        else "These options apply only when Titanium is off.",
+                        style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
+                    @Composable fun toggle(title: String, subtitle: String, checked: Boolean, apply: (LegacyIslandAdditions, Boolean) -> LegacyIslandAdditions) {
+                        DynovaSettingRow(icon = DynovaIcons.Layers, title = title, subtitle = subtitle, active = checked,
+                            trailing = { DynovaToggle(checked, { v -> change { apply(it, v) } }) })
+                    }
+                    toggle(if (fa) "پنل موسیقی جمع‌وجور" else "Compact music panel",
+                        if (fa) "خاموش: پنل اصلی با همهٔ کنترل‌های قبلی" else "Off: original panel retains its controls", value.compactMusicPanel) { x, v -> x.copy(compactMusicPanel = v) }
+                    toggle(if (fa) "دکمهٔ فیلم در پنل" else "Movie button in panel",
+                        if (fa) "انتخاب مدت در خود پنل؛ شروع و پایان از خانه هم ممکن است" else "Choose duration in the panel; Home can also start or stop it", value.movieButtonInPanel) { x, v -> x.copy(movieButtonInPanel = v) }
+                    toggle(if (fa) "لبهٔ نقره‌ای تیتانیوم" else "Titanium-style silver rim",
+                        if (fa) "لبهٔ پیشین با خاموش‌کردن بازمی‌گردد" else "Turn off to restore the original rim", value.metallicRim) { x, v -> x.copy(metallicRim = v) }
+                    DynovaSlider(title = if (fa) "شدت لبهٔ نقره‌ای" else "Silver rim intensity", valueText = "${(value.rimIntensity * 100).roundToInt()}%",
+                        value = value.rimIntensity, onValueChange = { v -> change { it.copy(rimIntensity = v) } })
+                    toggle(if (fa) "آیکون برنامه در اعلان فشرده" else "App icon in compact notifications",
+                        if (fa) "به جای تصویر فرستنده، اگر موجود باشد" else "Prefer the app icon to the sender avatar", value.notificationAppIcon) { x, v -> x.copy(notificationAppIcon = v) }
+                    toggle(if (fa) "متن بیشتر اعلان در پنل" else "More notification text",
+                        if (fa) "برای متن طولانی ممکن است پیمایش لازم شود" else "Long messages may require scrolling", value.fullNotificationBody) { x, v -> x.copy(fullNotificationBody = v) }
+                    DynovaText(if (fa) "پنل هر فعالیت مستقیم باز می‌شود؛ نور و حرکت نمای خلاصه و پنل جدا تنظیم می‌شوند."
+                        else "Each activity opens directly; summary and panel light and motion are controlled separately.",
+                        style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
+                    toggle(if (fa) "نور نمای خلاصه" else "Summary lighting", "", value.smallLight) { x, v -> x.copy(smallLight = v) }
+                    toggle(if (fa) "نور پنل فعالیت" else "Activity panel lighting", "", value.largeLight) { x, v -> x.copy(largeLight = v) }
+                    toggle(if (fa) "حرکت نمای خلاصه" else "Summary motion", "", value.smallMotion) { x, v -> x.copy(smallMotion = v) }
+                    toggle(if (fa) "حرکت پنل فعالیت" else "Activity panel motion", "", value.largeMotion) { x, v -> x.copy(largeMotion = v) }
+                    toggle(if (fa) "نمایش تایمر شمارش معکوس" else "Show countdown timer",
+                        if (fa) "کلید اصلی تایمر در صفحهٔ فعالیت‌ها باید روشن باشد" else "The timer master switch in Activities must be on", value.countdownEnabled) { x, v -> x.copy(countdownEnabled = v) }
+                    toggle(if (fa) "نمایش کرنومتر" else "Show stopwatch",
+                        if (fa) "کنترل مستقل نمایش کرنومتر در جزیره" else "Independent stopwatch visibility", value.stopwatchEnabled) { x, v -> x.copy(stopwatchEnabled = v) }
+                    DynovaSettingRow(icon = DynovaIcons.Layers,
+                        title = if (fa) "پنهان در حالت افقی" else "Hide in landscape",
+                        subtitle = if (fa) "همان تنظیم جهتِ جزیرهٔ قبلی" else "Uses the original island orientation setting",
+                        active = !settings.supportLandscape,
+                        trailing = { DynovaToggle(!settings.supportLandscape, { hide -> scope.launch { repo.update { it.copy(supportLandscape = !hide) } } }) })
+                    Spacer(Modifier.height(8.dp))
+                    DynovaText(if (fa) "تم، نور، ژست‌ها و تنظیمات قدیمی در صفحات قبلی باقی‌اند. حالت فیلم برای هر دو جزیره جدا ذخیره می‌شود."
+                        else "Original theme, lighting, gestures and settings remain in their existing pages. Movie mode is saved separately for each island.",
+                        style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
+                }
+            }
+        }
+    }
+}

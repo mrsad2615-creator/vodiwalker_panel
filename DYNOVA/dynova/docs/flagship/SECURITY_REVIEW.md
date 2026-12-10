@@ -1,0 +1,10 @@
+# Security/privacy review — preliminary
+- `SYSTEM_ALERT_WINDOW`, notification-listener and optional accessibility access can expose sensitive content or overlay other apps. Keep permission explanations clear, avoid invented claims of privacy guarantees.
+- History includes notification text and possible OTP, app-private JSON, up to 80 items by default; no dedicated encryption verified. System Auto Backup is enabled. User explicitly selected **keep current cloud backup and D2D behavior**; changing this requires a separate decision. Existing third-party backups and OEM transfer behavior require independent validation.
+- The manifest explicitly removes INTERNET and ACCESS_NETWORK_STATE, and the 6.3.6 built APK had neither; this does not prove total privacy (local backups, screen visibility and other channels remain).
+- Android 15 may redact OTP from untrusted notification listeners: [official guidance](https://developer.android.com/about/versions/15/behavior-changes-all#otp_redaction). Never promise OTP availability.
+- Existing release keystore/password must never be distributed. The source had hard-coded fallback password; it should be treated as compromised. Secure signing remediation and Android signing continuity require careful planning, not blind key replacement.
+- Not a complete threat model, penetration test, encryption proof, dependency vulnerability scan or platform policy assessment. Follow up on exported receiver, intents, lock-screen exposure and import validation.
+
+### 6.3.8 timer checkpoint
+The newly introduced local timer checkpoint uses noBackupFilesDir because monotonic timestamps and boot counts are device-specific; it is excluded from backup and device-to-device transfer. No previous timer storage existed. Existing notification-history backup and device-transfer settings are unchanged per explicit user choice. Notification text/OTP may still be present in existing history and eligible backups. Checkpoint includes optional timer label; stored in private app storage, not encrypted by application. Checkpoint data is lost on uninstall/clear app data. No credentials or signing key should be published.

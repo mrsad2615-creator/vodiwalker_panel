@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AetherST lint policy. Only "a newer version exists" findings are suppressed: toolchain and library upgrades
+  (AGP, Gradle, Kotlin, AndroidX, compileSdk/targetSdk) are deliberate, separately tested steps and are not a
+  defect of the code under review. Every other finding (correctness, security, i18n, performance, API levels)
+  is left active and counts in the CI quality score.
+-->
+<lint>
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="OldTargetApi" severity="ignore" />
+</lint>

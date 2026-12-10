@@ -1,0 +1,91 @@
+name: AetherST Psiphon layer benchmark (tunnel-core v2.0.41)
+
+# Measures the Psiphon layer of the two-layer chain for real, on a GitHub-hosted runner:
+#   * builds Psiphon-Labs/psiphon-tunnel-core at tag v2.0.41 — the exact core inside the APK's
+#     psiphontunnel-2.0.41.aar — as its ConsoleClient;
+#   * starts it with the app's own config (a checked copy of PsiphonController.buildPsiphonConfig) and the APK's own
+#     server_entries.txt, dialing through a local HTTP CONNECT proxy the way it dials through the Author core's HTTP
+#     proxy in the chain (UpstreamProxyURL);
+#   * shapes the proxy's link with netem inside a network namespace (half the profile's round trip each way, its
+#     jitter and loss, its download cap) and measures through Psiphon's SOCKS port: time to the first tunnel and to
+#     the first working HTTPS request, HTTPS round trip, exit IP/country over six connections, one-flow and four-flow
+#     download speed, protocols chosen, server dials made, remote server list fetched or not;
+#   * variants: the app's config as it is (app), with the remote server list on (app_list), with a tunnel pool of 3
+#     (app_list_pool3), with the TCP-only fast protocols (app_list_ssh); app and pool3 run twice.
+#
+# The table lands in the job summary and as check-run notices. This is a US data centre, not Iran: Psiphon picks
+# servers for a US client and there is no DPI here — structural facts transfer, absolute speeds do not.
+#
+# Manual (workflow_dispatch), or a push that changes the benchmark itself (an experiment, not a gate).
+
+on:
+  push:
+    paths:
+      - "bench/psiphon/**"
+      - ".github/workflows/aetherst-psiphon-bench.yml"
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: "Network profile for the proxy link: iran_mobile (90 ms ± 40, 3% loss, 20 Mbit/s), iran_fixed (55 ms ± 10, 1%, 40 Mbit/s), clean (60 ms ± 10, no loss, 50 Mbit/s: the ceiling, not Iran), lab (200 ms ± 20, 1%, no cap)"
+        type: choice
+        options: ["iran_mobile", "iran_fixed", "clean", "lab"]
+        default: "iran_mobile"
+      variants:
+        description: "Variants to run, space separated (app app_pool3 app_empty app_no_list_empty)"
+        type: string
+        default: "app app_pool3 app_empty app_no_list_empty"
+
+permissions:
+  contents: read
+
+jobs:
+  psiphon-bench:
+    name: Measure the Psiphon core behind an HTTP proxy
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      BENCH_PROFILE: ${{ github.event.inputs.profile || 'iran_mobile' }}
+      VARIANTS: ${{ github.event.inputs.variants || 'app app_pool3 app_empty app_no_list_empty' }}
+      PTC_TAG: v2.0.41
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.5"
+          cache: false
+
+      - name: Build psiphon-tunnel-core v2.0.41 (ConsoleClient)
+        run: |
+          set -o pipefail
+          git clone --depth 1 --branch "$PTC_TAG" https://github.com/Psiphon-Labs/psiphon-tunnel-core "$RUNNER_TEMP/ptc"
+          cd "$RUNNER_TEMP/ptc"
+          git log -1 --format='core source: %h %cd' || true
+          START=$(date +%s)
+          go build -trimpath -o "$RUNNER_TEMP/psiphon" ./ConsoleClient 2>&1 | tee "$RUNNER_TEMP/psiphon-build.log"
+          echo "build took $(( $(date +%s) - START )) s"
+          "$RUNNER_TEMP/psiphon" -v | head -n 3
+
+      - name: "Run the benchmark (root: network namespace, netem, NAT)"
+        run: |
+          set -o pipefail
+          echo "::notice title=Psiphon bench request::profile=${BENCH_PROFILE:-unset} variants=${VARIANTS:-unset} (event inputs: ${{ github.event.inputs.profile || 'none' }} / ${{ github.event.inputs.variants || 'none' }})"
+          # The job's environment is passed on the command line as well as with sudo -E: the bench must run with
+          # the requested profile, not silently with its defaults.
+          sudo -E env PATH="$PATH" PSIPHON_BIN="$RUNNER_TEMP/psiphon" BENCH_TRACE_FILE="$PWD/psiphon-bench-trace.log" \
+            BENCH_PROFILE="$BENCH_PROFILE" VARIANTS="$VARIANTS" \
+            bash bench/psiphon/run_psiphon_bench.sh 2>&1 | tee -a psiphon-bench-transcript.log
+          # The benchmark runs as root: hand its files back to the runner user for the artifact upload.
+          sudo chown -R "$(id -u):$(id -g)" bench/results "$PWD/psiphon-bench-trace.log" "$PWD/psiphon-bench-transcript.log" || true
+
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: psiphon-bench-results
+          path: |
+            bench/results/psiphon-*/
+            psiphon-bench-transcript.log
+            psiphon-bench-trace.log
+          if-no-files-found: warn
+          retention-days: 30

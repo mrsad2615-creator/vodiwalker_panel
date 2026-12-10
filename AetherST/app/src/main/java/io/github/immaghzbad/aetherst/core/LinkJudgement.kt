@@ -1,0 +1,75 @@
+package io.github.immaghzbad.aetherst.core
+
+/**
+ * Decisions for a slow or faded live link. Kept as pure functions so the edge cases from the device log can be
+ * exercised in local unit tests without a VPN, Android service, or network.
+ *
+ * In the 1.18.10 device log the live path alternated between no response and 996-2739 ms; one measured chain sample
+ * was only 358 kbit/s. A small request that eventually answers is not evidence that the path is useful: a sustained
+ * slow reply or a measured sub-500-kbit/s path starts a bounded search, but it is replaced only by a measured,
+ * materially faster candidate.
+ */
+object LinkJudgement {
+    /** The heartbeat waits about three times the last RTT, bounded so it tolerates Iranian mobile jitter. */
+    const val HEARTBEAT_BASE_RTT_MS = 1_500
+    const val HEARTBEAT_MAX_RTT_MS = 4_000
+    const val HEARTBEAT_MIN_SEC = 4
+    const val HEARTBEAT_MAX_SEC = 12
+
+    /** Search only after two consecutive slow replies; a single burst is not enough to move the tunnel. */
+    const val SLOW_RTT_STREAK_REQUIRED = 2
+    const val SLOW_RECHECK_COOLDOWN_MS = 60_000L
+    const val RECOVERY_GOOD_STREAK_REQUIRED = 2
+    /** Passive app-throughput sampling: trigger only on sustained real user traffic, never on an idle session. */
+    const val LOW_TRAFFIC_ACTIVE_BPS = 20_000L
+    const val LOW_TRAFFIC_MAX_BPS = 62_500L // 500 kbit/s
+    const val LOW_TRAFFIC_STREAK_REQUIRED = 2
+    const val LOW_TRAFFIC_RECHECK_COOLDOWN_MS = 5 * 60_000L
+
+    /** At or above this RTT, the path is considered too slow for the user's interactive tunnel. */
+    const val WEAK_RTT_MS = 1_500
+    /** A measured path below this throughput is not useful enough to keep as the primary road. */
+    const val WEAK_KBPS = 500
+    /** A candidate must itself deliver at least this much, and beat the weak live path by 20%. */
+    const val USABLE_KBPS = 400
+    const val MIN_REPLACEMENT_SPEED_FACTOR = 1.20f
+
+    /**
+     * Seconds the heartbeat waits for one answer: three times the last RTT, within the bounds above
+     * (1.5 s -> 4 s; 2.7 s -> 8 s; 4 s or more -> 12 s). A reply inside that window is slow, not silent.
+     */
+    fun heartbeatTimeoutSec(lastRttMs: Int): Int =
+        (lastRttMs.coerceIn(HEARTBEAT_BASE_RTT_MS, HEARTBEAT_MAX_RTT_MS) * 3 / 1000)
+            .coerceIn(HEARTBEAT_MIN_SEC, HEARTBEAT_MAX_SEC)
+
+    /** A live link that misses the 1.5 s / 500 kbit/s floor is weak; -1 throughput alone means unmeasured. */
+    fun weak(latencyMs: Int, kbps: Int): Boolean =
+        latencyMs < 0 || latencyMs >= WEAK_RTT_MS || (kbps > 0 && kbps < WEAK_KBPS)
+
+    /**
+     * May the agent move off the current link? A truly silent link may be left immediately; an answering one only
+     * when a heartbeat, measured user-throughput drop, or enabled scheduled check authorized a search and its own
+     * measured path confirms it is weak.
+     */
+    fun replaceable(silent: Boolean, searchAuthorized: Boolean, linkMeasuredWeak: Boolean): Boolean =
+        silent || (searchAuthorized && linkMeasuredWeak)
+
+    fun slowRttRequiresSearch(consecutiveSlowReplies: Int): Boolean =
+        consecutiveSlowReplies >= SLOW_RTT_STREAK_REQUIRED
+
+    fun userDownloadIsSlow(bps: Long): Boolean =
+        bps >= LOW_TRAFFIC_ACTIVE_BPS && bps < LOW_TRAFFIC_MAX_BPS
+
+    fun slowUserDownloadRequiresSearch(consecutiveSlowSamples: Int): Boolean =
+        consecutiveSlowSamples >= LOW_TRAFFIC_STREAK_REQUIRED
+
+    /**
+     * A weak link is replaced only by a measured path under the weak-RTT ceiling with a real speed gain. The
+     * score/reliability judgement in LinkIntelligence applies an additional confidence and stability margin.
+     */
+    fun candidateCanReplaceWeakLink(currentKbps: Int, candidateLatencyMs: Int, candidateKbps: Int): Boolean {
+        if (candidateLatencyMs < 0 || candidateLatencyMs >= WEAK_RTT_MS || candidateKbps < USABLE_KBPS) return false
+        val current = currentKbps.coerceAtLeast(0)
+        return candidateKbps >= USABLE_KBPS && candidateKbps.toFloat() >= current * MIN_REPLACEMENT_SPEED_FACTOR
+    }
+}

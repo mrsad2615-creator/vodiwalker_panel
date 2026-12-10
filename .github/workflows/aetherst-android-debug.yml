@@ -1,0 +1,473 @@
+name: AetherST Android (Debug APK)
+
+# Build toolchain for the recovered AetherST project (see ./AetherST).
+#  * build       – compiles the debug APKs on every push (compile gate for UI/code changes)
+#  * screenshots – renders the dashboard offscreen with Roborazzi and publishes PNGs
+#  * quality    – measures the code and the design (detekt, Android Lint, Compose stability report, layout
+#                  audit, motion budget) into one score out of 100 and fails under the threshold
+#
+# Error reporting: failures are echoed as `::error::` annotations (readable through the
+# REST API) and the screenshots job also commits ci/ (PNGs + trimmed logs) to the branch.
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "AetherST/**"
+      - ".github/workflows/aetherst-android-debug.yml"
+  workflow_dispatch:
+    inputs:
+      drive_url_arm64:
+        description: "Optional Google Drive resumable-upload session URL for the arm64-v8a APK"
+        type: string
+        default: ""
+      drive_url_universal:
+        description: "Optional Google Drive resumable-upload session URL for the universal APK"
+        type: string
+        default: ""
+      drive_url_shots:
+        description: "Optional Google Drive resumable-upload session URL for the layout audit (audit.txt)"
+        type: string
+        default: ""
+      drive_url_img1:
+        description: "Optional Drive session URL for preview image 1 (settings connection page JPG)"
+        type: string
+        default: ""
+      drive_url_img2:
+        description: "Optional Drive session URL for preview image 2 (dashboard connected JPG, with active layers)"
+        type: string
+        default: ""
+      drive_url_zip:
+        description: "Optional Drive session URL for a ZIP with every full-resolution render (PNG) + previews + audit"
+        type: string
+        default: ""
+
+concurrency:
+  group: aetherst-android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Trimmed Gradle output so failures are readable without the full log stream
+  GRADLE_ERROR_PATTERN: '^e: |error:|What went wrong|Execution failed|Caused by|Could not|FAILED|BUILD FAILED|Exception|Tests? (failed|on)'
+
+jobs:
+  build:
+    name: Build debug APKs
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: AetherST
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle (dependency cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Build debug APKs
+        run: |
+          chmod +x gradlew
+          mkdir -p ../ci/logs
+          set +e
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee ../ci/logs/build.log
+          status=${PIPESTATUS[0]}
+          set -e
+          tail -n 300 ../ci/logs/build.log > ../ci/logs/build.tail.log && mv -f ../ci/logs/build.tail.log ../ci/logs/build.log
+          if [ "$status" -ne 0 ]; then
+            # Every compiler error as an annotation of its own: the job log itself is not readable from outside.
+            grep -E '^e: ' ../ci/logs/build.log | sed -E 's#^e: file:///home/runner/work/[^/]+/[^/]+/##' | cut -c1-400 | head -n 30 | while IFS= read -r line; do echo "::error title=kotlinc::$line"; done
+            # The reason block verbatim (What went wrong + the lines after it), then the first exception lines.
+            why=$(grep -A12 'What went wrong' ../ci/logs/build.log | head -n 14 | cut -c1-200 | tr '\n' '|' | sed 's/^[ |]*//')
+            if [ -z "$why" ]; then
+              why=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/build.log | grep -vE '^e: ' | head -n 8 | cut -c1-180 | tr '\n' '|')
+            fi
+            echo "::error title=Gradle assembleDebug failed (exit $status)::${why:0:1400}"
+            exit "$status"
+          fi
+
+      - name: Upload debug APKs
+        uses: actions/upload-artifact@v5
+        with:
+          name: AetherST-debug-apks
+          path: |
+            AetherST/app/build/outputs/apk/debug/**/*arm64-v8a*.apk
+            AetherST/app/build/outputs/apk/debug/**/*universal*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      # Optional: stream the APKs straight into pre-authorised Google Drive resumable
+      # sessions (created via the Drive connector). No credentials live in the repo:
+      # the one-time session URLs are passed as dispatch inputs and expire after 7 days.
+      - name: Upload APKs to Google Drive (resumable sessions)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.drive_url_arm64 != '' }}
+        env:
+          URL_ARM64: ${{ inputs.drive_url_arm64 }}
+          URL_UNIVERSAL: ${{ inputs.drive_url_universal }}
+        working-directory: AetherST/app/build/outputs/apk/debug
+        run: |
+          upload() {
+            local f="$1" u="$2"
+            [ -n "$u" ] || { echo "no session url for $f, skipping"; return 0; }
+            local size; size=$(stat -c %s "$f")
+            echo "uploading $f ($size bytes)"
+            # Chunked resumable upload (8 MiB pieces): a single 100 MB PUT was dropped by the runner network
+            # for the universal APK twice, while the 46 MB arm64 one went through - chunks retry per piece.
+            local hdr; hdr=$(mktemp); local body; body=$(mktemp); local chunk; chunk=$(mktemp)
+            local offset=0 piece=8388608 sent status=""
+            local ok=1
+            while [ "$offset" -lt "$size" ]; do
+              sent=$(( size - offset < piece ? size - offset : piece ))
+              # pieces are whole MiBs (the last one may be shorter), so dd works in 1 MiB blocks instead of bytes
+              if [ $(( offset + sent )) -lt "$size" ]; then sent=$(( sent / 1048576 * 1048576 )); fi
+              dd if="$f" of="$chunk" bs=1048576 skip=$(( offset / 1048576 )) count=$(( sent / 1048576 )) status=none
+              if [ $(( sent % 1048576 )) -ne 0 ]; then
+                dd if="$f" of="$chunk" bs=1 skip=$(( offset + sent - sent % 1048576 )) count=$(( sent % 1048576 )) conv=notrunc oflag=append status=none
+              fi
+              if [ $(( offset + sent )) -ge "$size" ]; then cmd="upload, finalize"; else cmd="upload"; fi
+              local attempt=0 rc=1
+              while :; do
+                attempt=$(( attempt + 1 ))
+                : > "$hdr"; : > "$body"
+                curl -sS --http1.1 --max-time 600 -D "$hdr" -o "$body" -X PUT \
+                  -H "Expect:" \
+                  -H "X-Goog-Upload-Offset: $offset" \
+                  -H "X-Goog-Upload-Command: $cmd" \
+                  -H "Content-Type: application/octet-stream" \
+                  --data-binary "@$chunk" "$u"
+                rc=$?
+                code=$(head -1 "$hdr" | tr -d '\r' | awk '{print $2}')
+                status=$(grep -i "x-goog-upload-status" "$hdr" | tail -1 | tr -d '\r' | awk '{print $2}')
+                # 308 Resume Incomplete is the normal answer to a non-final piece; 200/201 to the final one.
+                if [ "$rc" -eq 0 ] && { [ "$code" = "308" ] || { [ "$code" -ge 200 ] && [ "$code" -lt 300 ]; }; } && [ -n "$status" ]; then break; fi
+                echo "piece at $offset: curl rc=$rc http=$code status=$status body=$(head -c 300 "$body" | tr '\n' ' ')"
+                echo "::warning title=Drive piece failed ($f)::$offset rc=$rc http=$code status=$status $(head -c 300 "$body" | tr '\n' ' ')"
+                if [ "$attempt" -ge 5 ]; then ok=0; break; fi
+                sleep $(( attempt * 5 ))
+              done
+              echo "piece offset=$offset sent=$sent cmd=$cmd -> http=$code status=$status"
+              if [ "$ok" -eq 0 ]; then break; fi
+              offset=$(( offset + sent ))
+            done
+            if [ "$ok" -eq 1 ] && echo "$status" | grep -qi "final"; then
+              meta=$(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)
+              if [ -z "$meta" ]; then
+                echo "::warning title=Drive upload finalised without id::$f body=$(head -c 400 "$body" | tr '\n' ' ')"
+              else
+                echo "::notice title=Drive upload ok::$f -> ${meta}"
+              fi
+            else
+              echo "::warning title=Drive upload failed for $f::status=$status $(head -c 400 "$body" | tr '\n' ' ')"
+            fi
+            rm -f "$chunk"
+          }
+          for apk in *.apk; do
+            case "$apk" in
+              *arm64-v8a*) upload "$apk" "$URL_ARM64" ;;
+              *universal*) upload "$apk" "$URL_UNIVERSAL" ;;
+            esac
+          done
+
+      # One-click download links: keep a rolling pre-release tagged "dev" whose assets
+      # are overwritten on every build, so the URLs never change:
+      #   https://github.com/<owner>/<repo>/releases/download/dev/AetherST-dev-arm64-v8a.apk
+      # Requires Settings > Actions > General > Workflow permissions = Read and write.
+      - name: Publish rolling "dev" pre-release (stable APK links)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: AetherST/app/build/outputs/apk/debug
+        run: |
+          set -e
+          # Definitive readout of the repo-level "Workflow permissions" setting for this run
+          perm=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}" | grep -o '"push": *[a-z]*' | head -n 1 | grep -o '[a-z]*$')
+          echo "::notice title=Workflow token permission::repo push=${perm:-unknown} (false = Settings > Actions > General > Workflow permissions is still read-only)"
+          mkdir -p dist
+          for apk in *.apk; do
+            case "$apk" in
+              *arm64-v8a*)   cp -f "$apk" dist/AetherST-dev-arm64-v8a.apk ;;
+              *universal*)   cp -f "$apk" dist/AetherST-dev-universal.apk ;;
+              *armeabi-v7a*) cp -f "$apk" dist/AetherST-dev-armeabi-v7a.apk ;;
+              *x86_64*)      cp -f "$apk" dist/AetherST-dev-x86_64.apk ;;
+            esac
+          done
+          ls -la dist
+          short="${GITHUB_SHA::7}"
+          notes="Rolling development build (debug-signed) — commit ${short}.
+          Updated automatically on every push.
+
+          * arm64-v8a (most phones): AetherST-dev-arm64-v8a.apk
+          * universal (all CPUs): AetherST-dev-universal.apk
+          * armeabi-v7a / x86_64: also attached"
+
+          if ! out=$( {
+              if ! gh release view dev --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+                gh release create dev --repo "$GITHUB_REPOSITORY" --prerelease --title "AetherST Dev Build" --target "$GITHUB_SHA" --notes "$notes"
+              else
+                gh release edit dev --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --notes "$notes"
+              fi
+              gh release upload dev dist/*.apk --clobber --repo "$GITHUB_REPOSITORY"
+            } 2>&1 ); then
+            echo "::warning title=Release publish skipped (workflow token lacks write access)::$(echo "$out" | tr '\n' ' ' | cut -c1-700)"
+            exit 0
+          fi
+          echo "::notice title=APK published::https://github.com/${GITHUB_REPOSITORY}/releases/tag/dev"
+
+  quality:
+    name: Code & design quality score
+    runs-on: ubuntu-latest
+    needs: [build, screenshots]
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: AetherST
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle (dependency cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Layout audit from the screenshots job
+        uses: actions/download-artifact@v6
+        with:
+          name: AetherST-ui-screenshots
+          path: AetherST/app/build/roborazzi-screens
+        continue-on-error: true
+
+      - name: Run link-health decision unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --tests "io.github.immaghzbad.aetherst.core.LinkJudgementTest" --no-daemon --stacktrace
+
+      # The measurements. Each tool writes its report; none of them stops the job — the score below decides.
+      - name: Measure (detekt, Android Lint, Compose compiler report)
+        run: |
+          chmod +x gradlew
+          mkdir -p ../ci/logs ../ci/quality
+          set +e
+          # detekt 1.23.x does not support Gradle's configuration cache (project enables it in gradle.properties).
+          ./gradlew :app:detekt --no-daemon --no-configuration-cache > ../ci/logs/detekt.log 2>&1
+          echo "detekt exit=$?" >> ../ci/logs/quality.log
+          ./gradlew :app:lintDebug --no-daemon > ../ci/logs/lint.log 2>&1
+          echo "lint exit=$?" >> ../ci/logs/quality.log
+          ./gradlew :app:compileDebugKotlin --no-daemon > ../ci/logs/compile.log 2>&1
+          echo "compile exit=$?" >> ../ci/logs/quality.log
+          set -e
+          grep -E '^e: ' ../ci/logs/compile.log | sed -E 's#^e: file:///home/runner/work/[^/]+/[^/]+/##' | cut -c1-400 | head -n 30 | while IFS= read -r line; do echo "::error title=kotlinc::$line"; done
+          tail -n 200 ../ci/logs/detekt.log > ../ci/logs/detekt.tail.log
+          tail -n 200 ../ci/logs/lint.log > ../ci/logs/lint.tail.log
+          # A tool that produced no report is itself a failure to measure: say why, in an annotation.
+          if [ ! -s app/build/reports/detekt/detekt.xml ]; then
+            why=$(grep -A6 'What went wrong' ../ci/logs/detekt.log | head -n 8 | cut -c1-200 | tr '\n' '|' | sed 's/^[ |]*//')
+            echo "::error title=detekt produced no report::${why:0:1500}"
+          fi
+          if [ ! -s app/build/reports/lint-results-debug.xml ]; then
+            why=$(grep -A6 'What went wrong' ../ci/logs/lint.log | head -n 8 | cut -c1-200 | tr '\n' '|' | sed 's/^[ |]*//')
+            echo "::error title=lint produced no report::${why:0:1500}"
+          fi
+          # The compose compiler report names carry a ':' (module:variant), which the artifact uploader rejects.
+          # The composables live in :composeApp; :app's report is empty (0/0) — keep both, labelled by module.
+          mkdir -p ../ci/quality/compose
+          for mod in composeApp app; do
+            for f in "$mod"/build/compose_compiler/*.txt "$mod"/build/compose_compiler/*.json; do
+              [ -e "$f" ] || continue
+              cp "$f" "../ci/quality/compose/${mod}_$(basename "$f" | tr ':' '_')"
+            done
+          done
+          cp app/build/reports/detekt/detekt.html ../ci/quality/detekt.html 2>/dev/null || true
+          cp app/build/reports/detekt/detekt.xml ../ci/quality/detekt.xml 2>/dev/null || true
+          cp app/build/reports/lint-results-debug.html ../ci/quality/lint.html 2>/dev/null || true
+          ls -la app/build/reports/detekt/ composeApp/build/compose_compiler/ app/build/compose_compiler/ 2>/dev/null | head -n 40 || true
+          cat ../ci/logs/quality.log
+
+      # One number out of 100 for code + design: Compose stability (30), detekt (25), Lint (15), the Roborazzi
+      # layout audit (20: any OVERLAP / RENDER FAILED is a zero) and the motion budget (10). Under the threshold
+      # the job fails: the loop is «measure -> fix -> measure» until the score is full.
+      - name: Score
+        id: score
+        run: |
+          set +e
+          python3 scripts/quality/quality_score.py --root . --threshold "${{ vars.QUALITY_THRESHOLD || '90' }}" --out ../ci/quality
+          code=$?
+          set -e
+          echo "score exit=$code"
+          # The summary is uploaded and annotated below even when the gate fails; the exit code is the gate.
+          exit "$code"
+
+      - name: Annotate findings
+        if: always()
+        run: python3 scripts/quality/annotate.py --root .
+
+      - name: Summary
+        if: always()
+        run: |
+          if [ -f ../ci/quality/SCORE.md ]; then cat ../ci/quality/SCORE.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - name: Upload quality report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: AetherST-quality
+          path: |
+            ci/quality/
+            ci/logs/detekt.tail.log
+            ci/logs/lint.tail.log
+            AetherST/app/build/reports/detekt/detekt.xml
+            AetherST/app/build/reports/lint-results-debug.xml
+          if-no-files-found: warn
+          retention-days: 14
+
+  screenshots:
+    name: UI screenshots (Roborazzi)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: AetherST
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle (dependency cache)
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Accept Android SDK licenses
+        run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
+
+      - name: Render screenshots
+        run: |
+          chmod +x gradlew
+          mkdir -p ../ci/logs
+          set +e
+          ./gradlew :app:testDebugUnitTest --tests "*Screenshots*" -Proborazzi.test.record=true --no-daemon --stacktrace 2>&1 | tee ../ci/logs/render.log
+          status=${PIPESTATUS[0]}
+          set -e
+          tail -n 300 ../ci/logs/render.log > ../ci/logs/render.tail.log && mv -f ../ci/logs/render.tail.log ../ci/logs/render.log
+          if [ "$status" -ne 0 ]; then
+            grep -E '^e: ' ../ci/logs/render.log | sed -E 's#^e: file:///home/runner/work/[^/]+/[^/]+/##' | cut -c1-400 | head -n 30 | while IFS= read -r line; do echo "::error title=kotlinc::$line"; done
+            summary=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/render.log | grep -vE '^e: ' | head -n 6 | cut -c1-180 | tr '\n' '|')
+            echo "::error title=Screenshots render failed (exit $status)::${summary:0:900}"
+            exit "$status"
+          fi
+
+      # Publish PNGs + trimmed logs as a bot commit on the branch (ci/ is outside the
+      # path filter and the message carries [skip ci], so this never re-triggers a build).
+      - name: Publish screenshots + log to branch
+        if: always()
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -u
+          mkdir -p ci/screenshots ci/logs
+          find AetherST/app/build/roborazzi-screens -name "*.png" -exec cp -f {} ci/screenshots/ \; 2>/dev/null || true
+          # JUnit failure messages (if any)
+          : > ci/logs/failures.txt
+          for f in $(find AetherST/app/build/test-results/testDebugUnitTest -name "*.xml" 2>/dev/null); do
+            grep -A 60 "<failure\|<error" "$f" >> ci/logs/failures.txt 2>/dev/null || true
+          done
+          # Drop stale PNGs that were not produced by this run
+          if [ -n "$(ls AetherST/app/build/roborazzi-screens 2>/dev/null)" ]; then
+            find AetherST/app/build/roborazzi-screens -name "*.png" -printf "%f\n" > /tmp/produced.txt
+            for p in ci/screenshots/*.png; do
+              [ -e "$p" ] || continue
+              grep -qx "$(basename "$p")" /tmp/produced.txt || rm -f "$p"
+            done
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A ci || { echo "::warning title=Publish::git add failed"; exit 0; }
+          if git diff --cached --quiet; then echo "nothing to publish"; exit 0; fi
+          out=$(git commit -m "ci: dashboard screenshots + render log [skip ci]" 2>&1) || { echo "::warning title=Publish::git commit failed: ${out:0:600}"; exit 0; }
+          perm=$(curl -s -H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/${GITHUB_REPOSITORY}" | grep -o '"push": *[a-z]*' | head -n 1 | grep -o '[a-z]*$')
+          echo "workflow token repo permission: ${perm:-unknown}"
+          authed="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          ok=0
+          for attempt in 1 2 3; do
+            out=$(git pull --rebase "$authed" "$GITHUB_REF_NAME" 2>&1) || { echo "pull attempt $attempt failed: $out"; sleep 5; continue; }
+            out=$(git push "$authed" "HEAD:$GITHUB_REF_NAME" 2>&1) && { ok=1; break; }
+            echo "push attempt $attempt failed: $out"; sleep 5
+          done
+          if [ "$ok" -ne 1 ]; then
+            flat=$(echo "$out" | tr '\n' ' ' | cut -c1-600)
+            echo "::warning title=Publish to branch skipped (token push=${perm:-unknown})::${flat} — needs Settings > Actions > General > Workflow permissions = Read and write"
+            exit 0
+          fi
+
+      # Plain-text layout audit (text bounds / overlaps / luminance map) → Drive, when a
+      # resumable session URL is supplied. Text only, so it is tiny.
+      # Plain-text layout audit + small JPEG previews → Drive, when session URLs are supplied.
+      - name: Upload layout audit and previews to Google Drive
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.drive_url_shots != '' || inputs.drive_url_img1 != '' || inputs.drive_url_img2 != '' || inputs.drive_url_zip != '') && always() }}
+        working-directory: AetherST
+        env:
+          URL_SHOTS: ${{ inputs.drive_url_shots }}
+          URL_IMG1: ${{ inputs.drive_url_img1 }}
+          URL_IMG2: ${{ inputs.drive_url_img2 }}
+          URL_ZIP: ${{ inputs.drive_url_zip }}
+        run: |
+          upload() {
+            local f="$1" u="$2" mime="$3"
+            if [ -z "$u" ]; then echo "no session for $f, skipping"; return 0; fi
+            if [ ! -s "$f" ]; then echo "::warning title=Preview::$f missing or empty"; return 0; fi
+            local hdr; hdr=$(mktemp); local body; body=$(mktemp)
+            curl -sS --http1.1 --retry 4 --retry-delay 5 --retry-all-errors -D "$hdr" -o "$body" -X PUT \
+              -H "X-Goog-Upload-Offset: 0" \
+              -H "X-Goog-Upload-Command: upload, finalize" \
+              -H "Content-Type: $mime" \
+              --data-binary @"$f" "$u"
+            if grep -qi "x-goog-upload-status: final" "$hdr"; then
+              echo "::notice title=Drive upload ok::$f ($(wc -c < "$f") bytes) -> $(tr -d '\n' < "$body" | grep -o '"id": *"[^"]*"' | head -n 1)"
+            else
+              echo "::warning title=Drive upload failed for $f::$(head -c 300 "$body" | tr '\n' ' ')"
+            fi
+          }
+          D=app/build/roborazzi-screens
+          [ -s "$D/audit.txt" ] && echo "audit: $(wc -c < "$D/audit.txt") bytes, $(grep -c '^=== ' "$D/audit.txt") frames, $(grep -c 'OVERLAP:' "$D/audit.txt") overlaps, $(grep -c 'RENDER FAILED' "$D/audit.txt") failed renders"
+          upload "$D/audit.txt" "$URL_SHOTS" "text/plain"
+          upload "$D/preview_audit_dashboard_fa_chain_active.jpg" "$URL_IMG1" "image/jpeg"
+          upload "$D/preview_audit_dashboard_fa_fastest.jpg" "$URL_IMG2" "image/jpeg"
+          # Everything in one bundle: full-res PNGs (1080×2280), 720px previews, audit.
+          if [ -n "$URL_ZIP" ]; then
+            rm -f app/build/AetherST-preview.zip
+            files=()
+            for f in "$D"/*.png "$D"/preview_*.jpg "$D"/audit.txt; do [ -e "$f" ] && files+=("$f"); done
+            if [ "${#files[@]}" -gt 0 ]; then
+              zip -qj app/build/AetherST-preview.zip "${files[@]}"
+              upload app/build/AetherST-preview.zip "$URL_ZIP" "application/zip"
+              unzip -l app/build/AetherST-preview.zip | tail -n 1
+            else
+              echo "::warning title=Preview::nothing to zip"
+            fi
+          fi
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: AetherST-ui-screenshots
+          path: |
+            AetherST/app/build/roborazzi-screens/**/*.png
+            AetherST/app/build/roborazzi-screens/audit.txt
+          if-no-files-found: warn
+          retention-days: 14

@@ -249,10 +249,14 @@ jobs:
           path: AetherST/app/build/roborazzi-screens
         continue-on-error: true
 
-      - name: Run link-health decision unit tests
+      - name: Run link-health and Psiphon lifecycle unit tests
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --tests "io.github.immaghzbad.aetherst.core.LinkJudgementTest" --no-daemon --stacktrace
+          ./gradlew :app:testDebugUnitTest \
+            --tests "io.github.immaghzbad.aetherst.core.LinkJudgementTest" \
+            --tests "io.github.immaghzbad.aetherst.core.PsiphonTunnelStateTest" \
+            --tests "io.github.immaghzbad.aetherst.core.PsiphonPortPolicyTest" \
+            --no-daemon --stacktrace
 
       # The measurements. Each tool writes its report; none of them stops the job — the score below decides.
       - name: Measure (detekt, Android Lint, Compose compiler report)

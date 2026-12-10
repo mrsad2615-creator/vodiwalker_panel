@@ -380,6 +380,53 @@ if [ "$DELAY_MS" -gt 0 ] && [ "$NETEM_OK" = 1 ]; then
 fi
 clear_netem
 
+# ---- Experiment I: bytes on the wire per byte of payload, per aethernoise profile. The phone's data counter sees
+# the interface counters, not the payload: this is where the padding shows (the 1.18.10 device log: 3.2-4.1 wire
+# bytes per byte the apps received with the chain primary and aethernoize "balanced").
+iface_bytes() { # prints "rx tx" summed over the shaped interfaces
+  adb shell "for i in $IFACES; do cat /sys/class/net/\$i/statistics/rx_bytes /sys/class/net/\$i/statistics/tx_bytes; done" | tr -d '\r' | awk '{ if (NR % 2) rx += $1; else tx += $1 } END { printf "%.0f %.0f", rx, tx }'
+}
+I_PAYLOAD=2000000
+{
+  echo "## I: wire bytes per payload byte"
+  echo
+  echo "A $I_PAYLOAD-byte download through the core; the emulator's interface counters before and after (the tunnel only: the measurement channel runs on loopback). Wire = what the phone's counter sees; payload = what an app received."
+  echo
+  echo "| Protocol | aethernoise | payload (B) | wire rx (B) | wire tx (B) | rx / payload | tx / payload | download (s) |"
+  echo "|---|---|---|---|---|---|---|---|"
+} > "$OUT/overhead.md"
+I_NOTES=""
+for spec in "wg off" "wg light" "wg balanced" "wg gfw" "wg aggressive" "gool balanced"; do
+  proto="${spec%% *}"; nz="${spec##* }"
+  log "I: $proto noize=$nz"
+  if [ "$proto" = "gool" ]; then EXTRA_ENV="AETHER_NOIZE=$nz AETHER_PROTOCOL=$proto" start_core ""; else EXTRA_ENV="AETHER_NOIZE=$nz AETHER_PROTOCOL=$proto" start_core "$BEST"; fi
+  if wait_ready 60 >/dev/null 2>&1; then
+    curl -s -m 30 --socks5-hostname "$SOCKS" -o /dev/null "$TRACE" 2>/dev/null
+    B0="$(iface_bytes)"
+    D="$(download $I_PAYLOAD 180)"
+    sleep 1
+    B1="$(iface_bytes)"
+    read -r RX0 TX0 <<< "$B0"
+    read -r RX1 TX1 <<< "$B1"
+    RX=$((RX1 - RX0)); TX=$((TX1 - TX0))
+    SECS="$(echo "$D" | awk '{printf "%.1f", $2}')"
+    GOT="$(echo "$D" | awk '{printf "%.0f", $3}')"
+    [ -n "$GOT" ] && [ "$GOT" -gt 0 ] 2>/dev/null && I_PAYLOAD="$GOT"
+    LINE="$(echo "$I_PAYLOAD $RX $TX $SECS" | awk '{printf "| %s | %s | %s | %s | %s | %.2f | %.2f | %s |", "'"$proto"'", "'"$nz"'", $1, $2, $3, $2 / $1, $3 / $1, $4}')"
+    echo "$LINE" >> "$OUT/overhead.md"
+    I_NOTES="$I_NOTES; $proto/$nz rx $(echo "$I_PAYLOAD $RX" | awk '{printf "%.2f", $2 / $1}')x tx $(echo "$I_PAYLOAD $TX" | awk '{printf "%.2f", $2 / $1}')x"
+    log "I: $proto/$nz -> $LINE"
+  else
+    echo "| $proto | $nz | - | - | - | never ready | - | - |" >> "$OUT/overhead.md"
+    log "I: $proto/$nz never became ready"
+  fi
+  adb pull "$DEV_DIR/core.log" "$OUT/core-overhead-$proto-$nz.log" >/dev/null 2>&1 || true
+  stop_core
+done
+EXTRA_ENV=""
+cat "$OUT/overhead.md" >> "${GITHUB_STEP_SUMMARY:-/tmp/bench-summary.md}"
+notice "I wire bytes per payload byte (2 MB download):${I_NOTES}"
+
 # ---- Summary.
 {
   echo "## AetherST link benchmark (Android emulator, x86_64 core)"

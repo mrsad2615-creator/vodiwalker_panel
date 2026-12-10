@@ -188,12 +188,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CHAIN_EGRESS_RECHECK_MS: Long = 45_000L
         /** Nothing measured before this: Psiphon's own handshake saturates the radio and reads the direct link low (1.17.1:
          * direct 3465 kb/s three seconds after the chain came up, the same edge 17070 a minute earlier). */
-        const val CHAIN_EGRESS_SETTLE_MS: Long = 60_000L
+        /** Was 60 s: with the chain the primary road from the start (1.18.10) a slow chain would hold the user that long before the first comparison. */
+        const val CHAIN_EGRESS_SETTLE_MS: Long = 30_000L
         const val HEARTBEAT_MS: Long = 10_000L
         /** The warm core (WireGuard/GOOL) gets one tiny request this often while it waits, under the core's ~30 s stale limit. */
         const val WARM_KEEPALIVE_MS: Long = 20_000L
         /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
         const val HEARTBEAT_SILENT_MISSES = 2
+        /** The heartbeat's wait is three times the last round trip, between these bounds (ms). */
+        const val HEARTBEAT_BASE_RTT_MS = 1_500
+        const val HEARTBEAT_MAX_RTT_MS = 4_000
+        const val HEARTBEAT_SLOW_RTT_MS = 2_000
         /** An edge whose link faded or died sits out this long: no turbo pin, no pre-warm, no probe core. */
         const val EDGE_QUARANTINE_MS: Long = 10 * 60_000L
         /** Two "link faded" reports closer than this are one event. */
@@ -1603,14 +1608,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             x.second < CHAIN_EGRESS_WEAK_DIRECT_KBPS && x.first.toFloat() >= x.second * CHAIN_EGRESS_PROMOTE_FACTOR
         if (viaMux) {
             // Primary by default (1.18.10): the chain steps back only when it is clearly slower on two measurements
-            // and the direct exit is known and somewhere the sites accept.
+            // and the direct exit is not known to be Iran (an exit whose country could not be looked up does not
+            // keep a slow chain in front: 1.18.10 device log, exit "Unknown", chain 358 kb/s, nothing stepped back).
             fun muchSlower(x: Triple<Int, Int, Long>) = x.first > 0 && x.second >= CHAIN_EGRESS_MIN_DIRECT_KBPS && x.second.toFloat() / x.first.toFloat() >= CHAIN_PRIMARY_DEMOTE_FACTOR
             val directExit = coreExitCountryValue.ifBlank { lastDirectExitCountry }
-            val demote = twoApart && last.all(::muchSlower) && !chainPrimaryForExitGeo && directExit.isNotBlank() && directExit != "IR" && mux?.isChainPrimary() == true
+            val demote = twoApart && last.all(::muchSlower) && !chainPrimaryForExitGeo && directExit != "IR" && mux?.isChainPrimary() == true
             if (demote) {
                 mux?.setChainPrimary(false)
                 Bridge.chainStandby.value = true
-                LogRepository.w("[ChainEgress] the chain is x${(ratio * 10).toInt() / 10f} slower than the direct ${cfg.protocol} link on two measurements and the direct exit is $directExit -> it steps back to the side road (it stays up)")
+                LogRepository.w("[ChainEgress] the chain is x${(ratio * 10).toInt() / 10f} slower than the direct ${cfg.protocol} link on two measurements and the direct exit is ${directExit.ifBlank { "unknown" }} -> it steps back to the side road (it stays up)")
             }
             val promote = twoApart && last.all(::faster)
             LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), ${chainEgressSamples.size} deciding measurement(s)" + (if (promote) " -> the chain is faster: it becomes the primary road" else " -> the chain stays the side road"))
@@ -2091,11 +2097,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (config.protocol != AetherProtocol.WG && config.protocol != AetherProtocol.GOOL) return
         heartbeatJob = scope.launch {
             var misses = 0
+            // The probe's wait follows the link's own round trip. A fixed 4 s called a slow link silent twice in a
+            // row (1.18.10 device log: page round-trips of 2-4 s, "link faded" at 16:14:03 and 16:15:15 while the
+            // 204 check answered at 215 ms) and the only working edge was set aside for ten minutes.
+            var hbRttMs = HEARTBEAT_BASE_RTT_MS
+            fun hbTimeoutSec(): Int = (hbRttMs * 3 / 1000).coerceIn(4, 12)
             while (isActive) {
                 delay(HEARTBEAT_MS)
                 if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || coreSwitching) continue
                 var port = activeCorePort
-                var rtt = runCatching { LinkProbe.ping(port, "heartbeat") }.getOrDefault(-1)
+                var rtt = runCatching { LinkProbe.ping(port, "heartbeat", hbTimeoutSec()) }.getOrDefault(-1)
                 if (rtt < 0) {
                     delay(1_000)
                     if (activeAttemptId.get() != attemptId) continue
@@ -2108,9 +2119,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         continue
                     }
                     port = activeCorePort
-                    rtt = runCatching { LinkProbe.ping(port, "heartbeat-retry") }.getOrDefault(-1)
+                    rtt = runCatching { LinkProbe.ping(port, "heartbeat-retry", hbTimeoutSec()) }.getOrDefault(-1)
                 }
                 if (rtt < 0) {
+                    // No answer within three times the last round trip: the next probe waits longer still before the link is called silent.
+                    hbRttMs = (hbRttMs * 2).coerceAtMost(HEARTBEAT_MAX_RTT_MS)
                     misses++
                     LogRepository.w("[Heartbeat] no answer through 127.0.0.1:$port ($misses in a row)")
                     if (misses >= HEARTBEAT_SILENT_MISSES) {
@@ -2133,6 +2146,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                 } else {
                     if (misses > 0) LogRepository.i("[Heartbeat] link back (rtt ${rtt}ms)")
+                    else if (rtt >= HEARTBEAT_SLOW_RTT_MS) LogRepository.i("[Heartbeat] slow answer (rtt ${rtt}ms): the link is slow, not silent; the next probe waits ${((rtt.coerceIn(HEARTBEAT_BASE_RTT_MS, HEARTBEAT_MAX_RTT_MS) * 3 / 1000).coerceIn(4, 12))}s")
+                    hbRttMs = rtt.coerceIn(HEARTBEAT_BASE_RTT_MS, HEARTBEAT_MAX_RTT_MS)
                     misses = 0
                     linkAnswering()
                     // The built-in bridge engine lets new flows through only once the proxy has answered real traffic.

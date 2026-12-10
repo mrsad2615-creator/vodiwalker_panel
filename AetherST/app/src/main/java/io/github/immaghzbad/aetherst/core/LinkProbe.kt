@@ -40,6 +40,8 @@ object LinkProbe {
     const val DOWNLOAD_WINDOW_NS = 6_000_000_000L
     /** The steady-state clock needs at least this long after slow start to mean anything. */
     private const val STEADY_MIN_NS = 1_200_000_000L
+    /** A first answer this slow marks the link as slow: the remaining latency samples are skipped. */
+    private const val SLOW_RTT_MS = 1_500
     /** A steady state faster than this is not waiting for the whole window (it costs data for nothing). */
     private const val STEADY_FAST_KBPS = 12_000
     private const val MAX_CACHED_CLIENTS = 48
@@ -114,7 +116,7 @@ object LinkProbe {
          downloadBytes: Int,
          tag: String,
          confirmAboveScore: Float? = null,
-         callTimeoutSec: Long = 8,
+         callTimeoutSec: Long = 12,
          windowNs: Long = DOWNLOAD_WINDOW_NS,
         gate: (suspend (latencyMs: Int) -> Boolean)? = null): Result = withContext(Dispatchers.IO) {
         val c = client(port, callTimeoutSec)
@@ -124,7 +126,7 @@ object LinkProbe {
             // Same host as the download below, so the pooled connection is warm when the download starts.
             val samples = ArrayList<Int>(3)
             var failures = 0
-            repeat(3) {
+            for (i in 0 until 3) {
                 if (!ctx.isActive) return@withContext Result(-1, -1, false, failures)
                 val t0 = System.nanoTime()
                 val ok = runCatching {
@@ -137,6 +139,10 @@ object LinkProbe {
                 } else {
                     failures += 1
                 }
+                // A slow link (1.18.10 device log: page round-trips of 2-4 s): a third sample would only cost
+                // another round trip of the search's budget; two are enough to tell slow from dead.
+                // Two failures out of three already make this "not a measurement" below: the third request is not paid for.
+                if (i == 1 && ((samples.isNotEmpty() && samples[0] >= SLOW_RTT_MS) || failures >= 2)) break
             }
             if (samples.isEmpty()) {
                 // The speed endpoint did not answer: one try against the trace endpoint before calling the link dead.

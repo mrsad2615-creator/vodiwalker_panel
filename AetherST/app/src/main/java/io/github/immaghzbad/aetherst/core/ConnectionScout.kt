@@ -148,6 +148,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     /** A finished probe: its core process, the config it runs with and the measured candidate. */
     private class Probe(val runner: AetherProcessRunner, val cfg: AetherConfig, val port: Int, val httpPort: Int, val candidate: ScoutCandidate)
 
+    /** Probe cores whose listener is up and whose measurement is running: the search is not given up while any is. */
+    private val listeningProbes = java.util.concurrent.atomic.AtomicInteger()
+
     /** The strongest probe core of the current search, kept alive so it can become the session. */
     @Volatile
     private var kept: Probe? = null
@@ -290,9 +293,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                         delay(500)
                         if (anyAnswered()) return@launch
                     }
-                    if (isActive && !anyAnswered()) {
+                    // Edges whose listener is up are measuring (slowly, on a throttled link): they keep their
+                    // chance until the deadline. Only when nothing is even listening is the search given up.
+                    val listeningNow = listeningProbes.get()
+                    if (isActive && !anyAnswered() && listeningNow == 0) {
                         LogRepository.w("[Scout] no edge answered after ${(budgetMs * PRE_GIVEUP_SHARE / 1000).toInt()}s -> giving the search up; the core's own hunt takes over")
                         probes.forEach { it.cancel() }
+                    } else if (isActive && !anyAnswered() && listeningNow > 0) {
+                        LogRepository.i("[Scout] nothing measured yet after ${(budgetMs * PRE_GIVEUP_SHARE / 1000).toInt()}s, but $listeningNow edge(s) are up and measuring -> they keep the rest of the budget")
                     }
                 }
                 // A strong link is found: the probes still in flight get [STRONG_GRACE_MS] to finish a measurement
@@ -870,6 +878,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 LogRepository.i(
                     if (silent) "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint}) is silent and no measured edge answered " +
                         "(${probes.size} edges) -> keeping it for now; next look in ${nextLookSec}s"
+                    else if (activeNow.latencyMs < 0) "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint}) did not finish this check's measurement and no other edge measured better " +
+                        "(${probes.size} edge(s) tried) -> keeping it; next look in ${nextLookSec}s"
                     else "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms) still answers -> keeping it " +
                         "(a faster edge only becomes the warm standby: ${warmStandby?.candidate?.endpoint ?: "none"}); next look in ${nextLookSec}s",
                 )
@@ -1016,6 +1026,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val httpPort = port + PROBE_HTTP_PORT_OFFSET
         val cfg = probeConfig(base, cand, httpPort)
         var result = cand.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f)
+        var listening = false
         try {
             // The core released on this port a moment ago must be gone first (its listener dies with the process).
             waitForPortFree(port, PORT_RELEASE_WAIT_MS)
@@ -1027,7 +1038,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 cfg.protocol == AetherProtocol.GOOL -> maxOf(timeoutMs, PORT_WAIT_GOOL_MS)
                 else -> timeoutMs
             }
-            val listening = withTimeoutOrNull(handshakeMs) {
+            listening = withTimeoutOrNull(handshakeMs) {
                 runner.start(cfg, "$bindHost:$port", onCodeRequired = {}, inputProvider = { "" })
                 var up = false
                 while (!up) {
@@ -1044,6 +1055,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (!listening) {
                 val why = if (runner.connectionStatus.value == ConnectionStatus.ERROR) "core gave up" else "no listener within ${handshakeMs / 1000}s (edge not answering the handshake)"
                 LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer ($why)")
+            } else {
+                listeningProbes.incrementAndGet()
                 return Probe(runner, cfg, port, httpPort, result)
             }
             val readyAfterMs = System.currentTimeMillis() - startedAt
@@ -1067,6 +1080,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // Cancelled or failed: this core is nobody's session. (The caller releases the finished probes.)
             runCatching { runner.release() }
             throw e
+        } finally {
+            if (listening) listeningProbes.decrementAndGet()
         }
         return Probe(runner, cfg, port, httpPort, result)
     }
@@ -1298,9 +1313,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Budget of the measurement itself once the core listens: three round trips and one or two downloads.
          *  8 s: a 300 KB download that has not finished by then is measuring a slow link; the figure would only
          *  confirm what the round trips already said (1.18.1 log: "measurement did not finish in 14s" on a 14 s budget). */
-        const val MEASURE_TIMEOUT_MS: Long = 6_000L
+        /** The measurement of one probe. 6 s cut off every slow-but-alive edge as "did not finish" (1.18.10 device log: twelve edges, none measured, HTTP round-trips of 2-4 s); the search's own deadline still bounds it. */
+        const val MEASURE_TIMEOUT_MS: Long = 13_000L
         /** Per-request cut-off of a probe measurement (seconds). */
-        const val PROBE_CALL_TIMEOUT_SEC: Long = 6L
+        const val PROBE_CALL_TIMEOUT_SEC: Long = 10L
         /** The probe cores also expose an HTTP proxy (the chain's upstream) this many ports above their SOCKS port. */
         const val PROBE_HTTP_PORT_OFFSET = 100
         const val PROBE_VALIDATE_SECS = 6

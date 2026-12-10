@@ -1,6 +1,8 @@
 package io.github.immaghzbad.aetherst
 
+import android.app.ActivityManager
 import android.app.Application
+import android.os.Build
 import androidx.annotation.Keep
 import io.github.immaghzbad.aetherst.core.ConnectionController
 import io.github.immaghzbad.aetherst.core.CrashGuard
@@ -21,7 +23,13 @@ class AetherSTApp : Application() {
     override fun onCreate() {
         super.onCreate()
         setupCrashHandler()
+        // Before anything binds a port: the cores a crashed or killed app process left behind still hold them.
+        CrashGuard.guard("orphan cores") {
+            val killed = io.github.immaghzbad.aetherst.core.AetherProcessRunner.killOrphanCores()
+            if (killed > 0) io.github.immaghzbad.aetherst.shared.data.LogRepository.w("[Core] $killed orphan core process(es) from an earlier app process killed at start")
+        }
         observeStatusForWidgets()
+        logLastExitReason()
         // Instant connect: have the tunnel core (and its MASQUE session) ready before the user swipes.
         // The first attempt goes out at once; the network is not always up this early after a boot,
         // so a second one follows shortly (the controller also re-arms on every network callback).
@@ -40,6 +48,45 @@ class AetherSTApp : Application() {
         applicationScope.launch {
             ConnectionController.status.collect {
                 CrashGuard.guard("widget update") { AetherWidgetProvider.updateAllWidgets(this@AetherSTApp) }
+            }
+        }
+    }
+
+    /**
+     * Why the previous app process ended. A Java crash is written by the handler below; a native crash (the
+     * tunnel libraries), an ANR or a kill by the system leaves nothing in the app's own log — only here. The user
+     * reported "the app jumps out" in Psiphon-only mode (1.18.9 log: four sessions ended with no closing line
+     * and no exception); the next log carries the reason.
+     */
+    private fun logLastExitReason() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        CrashGuard.guard("last exit reason") {
+            val am = getSystemService(ActivityManager::class.java) ?: return@guard
+            val exits = am.getHistoricalProcessExitReasons(packageName, 0, 2)
+            for (e in exits) {
+                if (e.timestamp < System.currentTimeMillis() - 48 * 3600_000L) continue
+                val reason = when (e.reason) {
+                    ActivityManager.REASON_EXIT_SELF -> "exit by itself"
+                    ActivityManager.REASON_SIGNALED -> "killed by a signal (${e.status})"
+                    ActivityManager.REASON_LOW_MEMORY -> "killed for low memory"
+                    ActivityManager.REASON_CRASH -> "Java crash"
+                    ActivityManager.REASON_CRASH_NATIVE -> "native crash (signal ${e.status})"
+                    ActivityManager.REASON_ANR -> "not responding (ANR)"
+                    ActivityManager.REASON_INITIALIZATION_FAILURE -> "failed to initialize"
+                    ActivityManager.REASON_PERMISSION_CHANGE -> "permission change"
+                    ActivityManager.REASON_EXCESSIVE_RESOURCE_USAGE -> "excessive resource use"
+                    ActivityManager.REASON_USER_REQUESTED -> "stopped by the user"
+                    ActivityManager.REASON_USER_STOPPED -> "stopped with its user"
+                    ActivityManager.REASON_DEPENDENCY_DIED -> "a dependency died"
+                    ActivityManager.REASON_OTHER -> "other"
+                    else -> "unknown (${e.reason})"
+                }
+                val at = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date(e.timestamp))
+                io.github.immaghzbad.aetherst.shared.data.LogRepository.w("[Crash] previous app process ended at $at: $reason; description=${e.description?.take(240) ?: "-"}")
+                val trace = runCatching { e.traceInputStream?.bufferedReader()?.use { it.readText() } }.getOrNull()
+                if (!trace.isNullOrBlank()) {
+                    io.github.immaghzbad.aetherst.shared.data.LogRepository.w("[Crash] previous process trace: " + trace.lines().filter { it.isNotBlank() }.take(14).joinToString(" | "))
+                }
             }
         }
     }

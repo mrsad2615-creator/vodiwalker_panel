@@ -1172,7 +1172,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             )
             else -> emptyList()
         }
-        val fresh = interleave(groups).take(MAX_CANDIDATES).mapIndexed { i, slot ->
+        // On a metered link one wave: the remembered edges lead it, and a second wave of fresh edges cost as much again
+        // while it found nothing in the 1.18.9 device log (12 probes, none answered, 18 s).
+        val max = if (isMetered()) METERED_MAX_CANDIDATES else MAX_CANDIDATES
+        val fresh = interleave(groups).take(max).mapIndexed { i, slot ->
             ScoutCandidate(
                 label = slot.label,
                 endpoint = if (slot.pinned) "${ips[i % ips.size]}:${slot.port}" else AUTO_ENDPOINT,
@@ -1189,7 +1192,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             .take(REMEMBERED_FIRST)
         if (remembered.isEmpty()) return fresh
         return remembered.map { it.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f, isCurrent = false) } +
-            fresh.filter { c -> remembered.none { it.endpoint == c.endpoint } }.take(MAX_CANDIDATES - remembered.size)
+            fresh.filter { c -> remembered.none { it.endpoint == c.endpoint } }.take(max - remembered.size)
     }
 
     /**
@@ -1238,7 +1241,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         true
     }
 
-    private fun downloadBytes(): Int = if (isMetered()) 300_000 else 1_000_000
+    /** Per-probe download of a pre-connect search. On the user's metered link 300 KB per probe (twelve probes) was most of the "consumed but not delivered" bytes (1.18.9 [Data] line: 2.9 MB on the wire for 76 KB the apps saw). */
+    private fun downloadBytes(): Int = if (isMetered()) 120_000 else 1_000_000
 
     /** Download size of a live wave (the session is carrying the user's traffic next to the probes). */
     private fun liveBytes(metered: Boolean): Int = if (metered) LIVE_BYTES_METERED else LIVE_BYTES_UNMETERED
@@ -1307,6 +1311,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** How long a released core may keep its port before the next probe gives up on it. */
         const val PORT_RELEASE_WAIT_MS: Long = 1_500L
         const val MAX_CANDIDATES = 12
+        /** Candidates of one pre-connect search on a metered link (one wave of [PARALLEL]). */
+        const val METERED_MAX_CANDIDATES = 6
         /** Probe cores measuring at the same time. Six at once on an 8-core phone starved each other and the
          *  measurements themselves (the same edge read 2-3x apart between runs); three leave the cores room and
          *  the phone's radios. Four with the 8 s handshake window: twelve edges fit three rounds inside the budget

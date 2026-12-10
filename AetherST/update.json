@@ -1,7 +1,7 @@
 {
-  "version": "1.18.9",
-  "version_code": 46,
+  "version": "1.18.10",
+  "version_code": 47,
   "is_beta": false,
-  "changelog": "Sites that showed their block page while the tunnel was up: the exit was in Iran and the Psiphon chain had not come up (1.18.7 device log). The notification and the status line now say so (exit in Iran, chain not up). On a long link Psiphon gets up to 100 s to come up instead of 45 s; when the chain becomes the primary road or the exit changes, the notice ends. Includes the 1.18.8 GOOL MTU fix and the [Data] accounting line.",
+  "changelog": "1.18.9 device log: core processes left behind by an earlier app process kept port 1819 (\"Mux could not bind\"), so a session could run with nothing behind the tunnel; they are killed when the app starts. The chain takes the foreign destinations within seconds whenever the direct exit is in Iran, in every mode (with the 30-minute re-search on it did not happen), and stays there even when it is slower. A pre-connect search on a metered link measures six edges with 120 KB each instead of twelve with 300 KB. The reason the previous app process ended (native crash, ANR, kill) is written to the log at the next start.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

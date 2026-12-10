@@ -86,6 +86,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private var chainRestoreJob: Job? = null
     /** The direct core's exit country as the last measurement saw it (the geo rule's fallback when its own lookup fails). */
     @Volatile private var lastDirectExitCountry = ""
+    /** The chain is the primary road because of where the links leave (not speed): a slow chain does not send the user back to a blocked exit. */
+    @Volatile private var chainPrimaryForExitGeo = false
     private val mutex = Mutex()
     private val activeAttemptId = AtomicLong(0)
     private val loginCodeChannel = Channel<String>(Channel.CONFLATED)
@@ -1493,6 +1495,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      */
     private fun noteExitCountry(country: String) {
         val n = Bridge.linkNotice.value
+        if (mux?.isChainPrimary() != true) chainPrimaryForExitGeo = false
         if (mux?.isChainPrimary() == true || country.isBlank() || country != "IR") {
             if (n.kind == LinkNoticeKind.EXIT_LOCAL) {
                 Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
@@ -1529,7 +1532,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             Bridge.dualLayerActive.value = true
             mux?.setChainPrimary(true)
             noteExitCountry(coreExitCountryValue)
-            LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
+            chainPrimaryForExitGeo = true
+                LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
         }
     }
 
@@ -1558,6 +1562,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 Bridge.dualLayerActive.value = true
                 mux?.setChainPrimary(true)
                 noteExitCountry(coreExitCountryValue)
+                chainPrimaryForExitGeo = true
                 LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
             }
         }
@@ -1625,6 +1630,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** Releases the Psiphon chain for this session and points the engine back at the direct core (the TUN is untouched). */
     private fun releaseChainForSpeed(attemptId: Long, cfg: AetherConfig, ratio: Float) {
         if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return
+        // The chain leads because of where the links leave: sending the user back to an exit the sites block to
+        // gain speed trades the one thing the chain was raised for.
+        if (chainPrimaryForExitGeo) {
+            LogRepository.i("[ChainEgress] the chain is slower (x${(ratio * 10).toInt() / 10f}) but it is the primary road for the exit's sake -> it stays")
+            return
+        }
         val userPort = cfg.socksPort.toIntOrNull() ?: 1819
         // The engine is re-pointed first; only once that request is on its way does the chain come down. Were the
         // request to fail, Psiphon would stay up: an engine still dialling 3080 must never find it gone.
@@ -3113,17 +3124,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // Nothing is measured while Psiphon's handshake is on the radio: the first deciding measurement comes after
         // the settle time, the second CHAIN_EGRESS_RECHECK_MS later (see evaluateChainEgress).
         chainEgressCheckJob?.cancel()
+        chainPrimaryForExitGeo = false
+        // Where the two links leave is asked at once in every mode (one small request, no stream): the chain
+        // becomes the primary road within seconds when the direct exit is in Iran (1.18.9 device log: with the
+        // 30-minute re-search on, the rule waited for a measurement that comes 60 s later — if at all — and the
+        // exit stayed in Iran while the user opened the sites that block it).
+        applyChainExitGeoRule(attemptId, port)
         if (cfg.bestConnectionEnabled) {
             chainEgressCheckJob = scope.launch {
                 delay(CHAIN_EGRESS_SETTLE_MS)
                 if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) return@launch
                 measureFastest(attemptId, port, "psiphon", null, null)
             }
-        } else {
-            // 1.18.6: with the scheduled re-search off, nothing is downloaded after the connect. The chain's speed is
-            // not asked (it stays the side road unless the exit-geography rule below says otherwise); only where it
-            // leaves is looked up — one small request, no stream.
-            applyChainExitGeoRule(attemptId, port)
         }
         // The chain rides on the user's own protocol, so its edge is searched again like any other session's:
         // every few minutes the strongest edge is re-measured against new ones and the muxes are flipped onto

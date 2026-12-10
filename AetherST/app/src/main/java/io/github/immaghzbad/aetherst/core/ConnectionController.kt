@@ -1459,7 +1459,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-    /**
+    /*
      * The configured Psiphon chain is the user's selected egress, not a speed-test candidate. Throughput samples
      * remain visible for diagnostics, but they never demote the chain or stop Psiphon.
      */

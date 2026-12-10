@@ -168,6 +168,7 @@ interface AppStrings {
     val DUAL_LAYER_SUB: String
     /** Dashboard badge while the session rides the two-layer link. */
     val DUAL_LAYER_ACTIVE: String
+    val DUAL_LAYER_STANDBY: String
     /** Status suffix while Psiphon runs as a side road for the destinations the core keeps refusing. */
     val RESCUE_ACTIVE: String
     /** Dashboard status while the two-layer connect is in progress (layer 1: Psiphon road, layer 2: Cloudflare tunnel). */

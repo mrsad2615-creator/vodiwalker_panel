@@ -40,6 +40,8 @@ object Bridge : BridgeContract {
     val lastResortActive = MutableStateFlow(false)
     /** True while the session runs as the two-layer link: Cloudflare tunnel riding inside Psiphon. */
     val dualLayerActive = MutableStateFlow(false)
+    /** True while the Psiphon chain is up but stepped back to the side road (it was clearly slower than the direct link); the direct link carries the session meanwhile. */
+    val chainStandby = MutableStateFlow(false)
     /** True while Psiphon itself reports a tunnel up (its SOCKS port answers); false while it is connecting or stopped. */
     val psiphonConnected = MutableStateFlow(false)
     /** True while Psiphon runs as a side road: only the destinations the core keeps refusing go over it. */

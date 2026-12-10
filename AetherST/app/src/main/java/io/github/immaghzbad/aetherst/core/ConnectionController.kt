@@ -175,6 +175,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val CORE_BRING_UP_BOUND_MS: Long = 75_000L
         /** Smart chain egress: the chain is released when it is at least this many times slower than the direct link … */
         const val CHAIN_EGRESS_SLOW_FACTOR: Float = 1.15f
+        /** How much slower than the direct link the chain must be (direct kbps / chain kbps, two measurements) to step back from the primary road. */
+        const val CHAIN_PRIMARY_DEMOTE_FACTOR: Float = 1.8f
         /** … and the direct link is at least this fast (a slow direct link does not count as "better"). */
         const val CHAIN_EGRESS_MIN_DIRECT_KBPS: Int = 500
         /** A direct link under this (twice, 30 s apart) with a chain at least [CHAIN_EGRESS_PROMOTE_FACTOR] faster gives way to it. */
@@ -1284,6 +1286,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (Bridge.dualLayerActive.value) {
                     LogRepository.w("[Controller] Psiphon chain failed (${e.localizedMessage}) -> releasing it")
                     Bridge.dualLayerActive.value = false
+                    Bridge.chainStandby.value = false
                     runCatching { PsiphonController.stop() }
                 }
                 // The failed state must reach the UI whatever the teardown does: an exception escaping cleanup
@@ -1530,6 +1533,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (direct.isBlank() || direct != "IR") return@launch
             if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || mux?.isChainPrimary() == true) return@launch
             Bridge.dualLayerActive.value = true
+            Bridge.chainStandby.value = false
             mux?.setChainPrimary(true)
             noteExitCountry(coreExitCountryValue)
             chainPrimaryForExitGeo = true
@@ -1560,13 +1564,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (mux?.isChainPrimary() == true) return@launch
                 if (direct != "IR") return@launch
                 Bridge.dualLayerActive.value = true
+                Bridge.chainStandby.value = false
                 mux?.setChainPrimary(true)
                 noteExitCountry(coreExitCountryValue)
                 chainPrimaryForExitGeo = true
                 LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
             }
         }
-        if (r.kbps <= 0 || r.directKbps <= 0) return
+        if (r.kbps <= 0) {
+            // The chain carries the session and a download through it just failed while the direct link answered:
+            // one such measurement is enough to step back (the chain stays up as the side road).
+            if (r.directKbps > 0 && mux?.isChainPrimary() == true && !chainPrimaryForExitGeo) {
+                mux?.setChainPrimary(false)
+                Bridge.chainStandby.value = true
+                LogRepository.w("[ChainEgress] a download through the chain failed while the direct ${cfg.protocol} link answered (${r.directKbps} kbps) -> the chain steps back to the side road (it stays up)")
+            }
+            return
+        }
+        if (r.directKbps <= 0) return
         val now = System.currentTimeMillis()
         val ratio = r.directKbps.toFloat() / r.kbps.toFloat()
         fun slow(x: Triple<Int, Int, Long>) = x.first > 0 && x.second >= CHAIN_EGRESS_MIN_DIRECT_KBPS && x.second.toFloat() / x.first.toFloat() >= CHAIN_EGRESS_SLOW_FACTOR
@@ -1587,10 +1602,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         fun faster(x: Triple<Int, Int, Long>) = x.first > 0 && x.second > 0 &&
             x.second < CHAIN_EGRESS_WEAK_DIRECT_KBPS && x.first.toFloat() >= x.second * CHAIN_EGRESS_PROMOTE_FACTOR
         if (viaMux) {
+            // Primary by default (1.18.10): the chain steps back only when it is clearly slower on two measurements
+            // and the direct exit is known and somewhere the sites accept.
+            fun muchSlower(x: Triple<Int, Int, Long>) = x.first > 0 && x.second >= CHAIN_EGRESS_MIN_DIRECT_KBPS && x.second.toFloat() / x.first.toFloat() >= CHAIN_PRIMARY_DEMOTE_FACTOR
+            val directExit = coreExitCountryValue.ifBlank { lastDirectExitCountry }
+            val demote = twoApart && last.all(::muchSlower) && !chainPrimaryForExitGeo && directExit.isNotBlank() && directExit != "IR" && mux?.isChainPrimary() == true
+            if (demote) {
+                mux?.setChainPrimary(false)
+                Bridge.chainStandby.value = true
+                LogRepository.w("[ChainEgress] the chain is x${(ratio * 10).toInt() / 10f} slower than the direct ${cfg.protocol} link on two measurements and the direct exit is $directExit -> it steps back to the side road (it stays up)")
+            }
             val promote = twoApart && last.all(::faster)
             LogRepository.i("[ChainEgress] chain ${r.kbps} kbps vs direct ${r.directKbps} kbps (x${(ratio * 10).toInt() / 10f}), ${chainEgressSamples.size} deciding measurement(s)" + (if (promote) " -> the chain is faster: it becomes the primary road" else " -> the chain stays the side road"))
             if (promote) {
                 Bridge.dualLayerActive.value = true
+                Bridge.chainStandby.value = false
                 mux?.setChainPrimary(true)
                 noteExitCountry(coreExitCountryValue)
                 LogRepository.w("[ChainEgress] the chain proved faster than the direct ${cfg.protocol} link on two measurements -> primary road now")
@@ -1654,6 +1680,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         LogRepository.w("[ChainEgress] the chain is x${(ratio * 10).toInt() / 10f} slower than the direct ${cfg.protocol} link on two measurements -> releasing it for this session")
         Bridge.chainAutoReleasedRatio.value = ratio
         Bridge.dualLayerActive.value = false
+        Bridge.chainStandby.value = false
         Bridge.fastestResult.value = null
         stopChainWatch()
         scope.launch {
@@ -1677,6 +1704,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         stopScout()
         psiphonChaining = true
         Bridge.dualLayerActive.value = false
+        Bridge.chainStandby.value = false
         runCatching { runner.stop() }
         waitForPortFree(bindHost, corePort, 1500)
         notifyStatusChanged(appContext, ConnectionStatus.STARTING)
@@ -2576,6 +2604,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainUpstream = null
             chainOnDirectBridge = true
             Bridge.dualLayerActive.value = true
+            Bridge.chainStandby.value = false
             mux?.setChainDirectAlive(false)
             mux?.setChainPrimary(true)
             noteExitCountry(coreExitCountryValue)
@@ -2623,6 +2652,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 LogRepository.w("[Controller] Psiphon did not come back over the core -> the chain is released; the direct link carries everything and the next fade bridges again")
                 chainOnDirectBridge = false
                 Bridge.dualLayerActive.value = false
+                Bridge.chainStandby.value = false
                 ActiveProxyProvider.psiphonProxyUrl = null
                 mux?.setChainPrimary(false)
                 return@launch
@@ -2631,11 +2661,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
             startChainWatch(attemptId)
             mux?.setChainDirectAlive(true)
-            mux?.setChainPrimary(false)
+            // Primary road again, as on any chain-up (the egress watch may step it back later).
+            chainPrimaryForExitGeo = false
+            mux?.setChainPrimary(true)
+            Bridge.chainStandby.value = false
             chainUpAt = System.currentTimeMillis()
             chainEgressSamples.clear()
             applyChainExitGeoRule(attemptId, 3080)
-            LogRepository.i("[Controller] the chain is two-layer again: Psiphon over the core (the exit-geography rule picks the road)")
+            LogRepository.i("[Controller] the chain is two-layer again: Psiphon over the core, carrying the session")
         }
     }
 
@@ -3095,6 +3128,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val port = url.substringAfterLast(":").toIntOrNull() ?: 3080
         ActiveProxyProvider.psiphonProxyUrl = url
         Bridge.dualLayerActive.value = true
+        Bridge.chainStandby.value = false
         // The chain takes over from a side road that was up: Psiphon is already running, its watch is the chain's now.
         if (Bridge.rescueChainActive.value) {
             rescueWatchJob?.cancel()
@@ -3105,13 +3139,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.i("[Rescue] the side road became the chain (Psiphon was already up)")
         }
         mux?.setChainDirectAlive(directAlive)
-        // With the mux the chain starts as the side road, not the primary one: three device logs in a row had it
-        // x1.2 - x1.7 slower than the direct link of the user's protocol, and while it was primary every new flow
-        // paid for it until the egress watch released it (~3 min). The direct link carries the session; the chain
-        // stays up as the fallback and becomes the primary road only when the egress watch proves it faster
-        // (see evaluateChainEgress). Without a mux there is no side road: the engine is pointed at the chain as before.
-        val chainStartsPrimary = !chainViaMux()
-        mux?.setChainPrimary(chainStartsPrimary)
+        // The chain carries the session from the moment it is up: Psiphon switched on means the traffic goes
+        // through Psiphon, and the user read the side-road start (1.18.5 to 1.18.9) as "Psiphon is not active"
+        // although it was up. It steps back to the side road only when the egress watch finds it clearly slower
+        // than the direct link on two measurements and that link leaves where the sites accept it (see
+        // evaluateChainEgress); it stays the primary road for an exit in Iran whatever its speed.
+        mux?.setChainPrimary(true)
+        Bridge.chainStandby.value = false
         pointEngineAt("127.0.0.1", port, chain = true)
         chainUpAt = System.currentTimeMillis()
         chainEgressSamples.clear()
@@ -3119,7 +3153,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
             startChainWatch(attemptId)
         }
-        val enginePath = if (chainViaMux()) "engine stays on the mux, new flows split by destination -> Psiphon 127.0.0.1:$port (Iranian destinations stay on the core)" else "engine -> Psiphon 127.0.0.1:$port"
+        val enginePath = if (chainViaMux()) "engine stays on the mux, new flows go over Psiphon 127.0.0.1:$port (Iranian destinations stay on the core) - primary road" else "engine -> Psiphon 127.0.0.1:$port"
         LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: $enginePath -> core http://127.0.0.1:${httpEntryPoint(cfg)}")
         // Nothing is measured while Psiphon's handshake is on the radio: the first deciding measurement comes after
         // the settle time, the second CHAIN_EGRESS_RECHECK_MS later (see evaluateChainEgress).
@@ -3182,6 +3216,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         ActiveProxyProvider.psiphonProxyUrl = null
         psiphonChaining = false
         Bridge.dualLayerActive.value = false
+        Bridge.chainStandby.value = false
         Bridge.fastestResult.value = null
         if (!cfg.dualLayer) throw IllegalStateException(reason)
         if (activeAttemptId.get() != attemptId) return
@@ -3268,6 +3303,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         stopScout()
         psiphonChaining = true
         Bridge.dualLayerActive.value = false
+        Bridge.chainStandby.value = false
         ActiveProxyProvider.psiphonProxyUrl = null
         runCatching { PsiphonController.stop() }
         runCatching { runner.stop() }
@@ -3337,6 +3373,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainOnDirectBridge = false
         chainUpstream = null
         Bridge.dualLayerActive.value = false
+        Bridge.chainStandby.value = false
         Bridge.fastestResult.value = null
         ActiveProxyProvider.psiphonProxyUrl = null
         runCatching { PsiphonController.stop() }
@@ -3656,6 +3693,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         Bridge.rescueChainActive.value = false
         Bridge.lastResortActive.value = false
         Bridge.dualLayerActive.value = false
+        Bridge.chainStandby.value = false
         Bridge.dualLayerPhase.value = 0
         Bridge.fastestResult.value = null
         Bridge.fastestMeasuring.value = false

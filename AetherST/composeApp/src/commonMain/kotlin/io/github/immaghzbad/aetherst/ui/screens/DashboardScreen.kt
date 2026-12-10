@@ -1229,6 +1229,8 @@ fun IosStatusHeroCard(
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
+    // The chain is up but the direct link carries the session (the chain was clearly slower): said as it is.
+    val chainStandby = Bridge.chainStandby.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     // Per-destination side road: Psiphon carries only the sites the core keeps refusing (everything else stays direct).
     val rescueRoad = Bridge.rescueChainActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     // Turbo applies to every protocol (the chain too); only Tor and Zero Trust keep the plain path.
@@ -1247,6 +1249,7 @@ fun IosStatusHeroCard(
             config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
             else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"
                  dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"
+                 chainStandby -> " · ${strings.DUAL_LAYER_STANDBY}"
                  rescueRoad -> " · ${strings.RESCUE_ACTIVE}"
                 else -> "" }
         }

@@ -1,5 +1,24 @@
 # HADAF Changelog (ASD-STE100)
 
+## v5.2.0 — A Fifth Laboratory, and a Measurement Layer That Can Disagree With the Score
+
+### MEMORY (`:domain:psychometrics`, `:feature:memory`)
+1. **Eight protocols, eight constructs**: forward and backward span, paired associates, delayed free recall, event-based prospective memory, implicit sequence learning, pattern memory, running updating — each with its own scoring rule and citation, none pooled with BRAIN's working memory.
+2. **A real module**: `:feature:memory` with its own ViewModel, arena (one runner, seven response shapes), telemetry and `MemoryRoute`; `NexusGlyph.MEMORY` (bell and echo) and the `MEMORY_ECHO_BELL` cue.
+3. **The Ladder reaches 39 protocols** — 1,404 stages and 234 gates — and every document that quoted 31/1,116/186 was corrected.
+
+### Measurement (`:domain:psychometrics/measurement|calibration|composite|quality|norms|reporting|planner`)
+1. **IRT** — 1PL/2PL/3PL curves, Fisher information, EAP estimation on a 61-point grid, maximum-information selection with exposure control, M = 100/SD = 15 reporting scales.
+2. **Calibration** — Rasch JMLE with infit/outfit, validated against a synthetic matrix whose difficulties the fit never receives.
+3. **Composites** — fluid and language indices with disjoint membership, a reliability floor and propagated standard error.
+4. **Session quality** — Theil–Sen fatigue, MAD lapses, anticipation share and speed–accuracy trade; every laboratory now refuses to move the ladder on a run that was not a measurement, while untimed protocols stay usable.
+5. **External norms** — standard scores only for the two span protocols that have a published reference, with the caveat printed beside the number.
+6. **Reports** — a fixed-sentence composer that puts flags before scores and ends every report with the transfer boundary.
+7. **Planner** — a weekly plan built from spaced retrieval, interleaving and rest days.
+
+### Verification
+`tools/ladder-check` now discovers and runs every `*Test` class in `domain:psychometrics` (nine suites, 88 tests, Gradle-free). The expansion found `PsychometricsSuiteTest`, seven tests that had been in the repository and never executed.
+
 ## v5.1.0 — The 36-Stage Path, and Engines That Are Drawn Rather Than Typed (2026-12-01)
 
 ### The Path (`:domain:psychometrics`, `:core:designsystem`, all `:feature:*`)

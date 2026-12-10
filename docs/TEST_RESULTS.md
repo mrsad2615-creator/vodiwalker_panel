@@ -35,6 +35,11 @@ Container network egress rules permit `github.com` and `pypi.org` / `registry.np
 | Suite / Verification Check | Executed Test Case | Outcome |
 | :--- | :--- | :--- |
 | `PsychometricsSuiteTest` | `verifyComplete39ExercisesAndScientificRegistry` (39 protocols, 20 DOIs) | **PASS** |
+| `IrtEngineTest` | 13 tests — 1PL/2PL/3PL curves, information, EAP, selection, score scales, reliability | **PASS** |
+| `MemorySuiteTest` | 14 tests — eight protocols, generators, staircase, serial position, implicit index | **PASS** |
+| `ItemCalibratorTest` | 4 tests — Rasch JMLE recovery against a synthetic matrix | **PASS** |
+| `CompositeIndexTest` | 4 tests — composite means, error propagation, reliability floor | **PASS** |
+| `SessionQualityTest` | 6 tests — fatigue, lapses, anticipation, speed–accuracy trade | **PASS** |
 | `PsychometricsSuiteTest` | `verifySignalDetectionTheoryHautusAndOutliers` (`d'`, `beta`, `<100ms`, `>3 MAD`) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyPersianOrthographyZwnjAndTypingEngine` (`U+200C`, `ي/ك -> ی/ک`, WPM) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyReadingOrpAndAntiSkimmingGuardrail` (RTL/LTR ORP, `<60%` invalidation) | **PASS** |

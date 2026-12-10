@@ -13,6 +13,7 @@ import com.hadaf.domain.psychometrics.memory.MemorySessionScorer
 import com.hadaf.domain.psychometrics.memory.MemoryTrialGenerator
 import com.hadaf.domain.psychometrics.memory.MemoryTrialSpec
 import com.hadaf.domain.psychometrics.model.ExerciseId
+import com.hadaf.domain.psychometrics.quality.SessionQuality
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.StimulusSeedDomain
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -47,7 +48,8 @@ data class MemoryLabUiState(
     val lastStageAccuracyPct: Int = 0,
     val lastStageBarPct: Int = 70,
     val lastStagePlayed: Int = 0,
-    val presentationLength: Int = 4
+    val presentationLength: Int = 4,
+    val lastQuality: SessionQuality.Report? = null
 ) {
     val protocol: MemoryProtocolId
         get() = MemoryLabUiState.protocolFor(selectedExercise)
@@ -235,7 +237,19 @@ class MemoryLaboratoryViewModel @Inject constructor(
             )
             val barPct = StageLadder.passBar(current.activeStage)
             val accuracyPct = (result.accuracy * 100.0).roundToInt().coerceIn(0, 100)
-            val passed = !current.isPracticeMode && accuracyPct >= barPct
+            // A run in which most responses were premature, or in which the person answered faster
+            // while getting worse, is not a measurement of ability — it is still saved and still
+            // shown, but it does not move the path.
+            val quality = SessionQuality.analyse(
+                result.observations.mapIndexed { index, observation ->
+                    SessionQuality.Trial(
+                        index = index,
+                        reactionTimeMs = observation.reactionTimeMs ?: 0.0,
+                        correct = observation.isCorrect
+                    )
+                }
+            )
+            val passed = !current.isPracticeMode && accuracyPct >= barPct && quality.isUsableForLadder
             val position = if (current.isPracticeMode) {
                 null
             } else {
@@ -254,6 +268,7 @@ class MemoryLaboratoryViewModel @Inject constructor(
                     lastStageAccuracyPct = accuracyPct,
                     lastStageBarPct = barPct,
                     lastStagePlayed = current.activeStage,
+                    lastQuality = quality,
                     activeStage = position?.stage ?: it.activeStage,
                     clearedStages = position?.clearedStages ?: it.clearedStages
                 )

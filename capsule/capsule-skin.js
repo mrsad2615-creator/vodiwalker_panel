@@ -21,10 +21,12 @@
    stops itself when neither is on screen.
 
    Geometry comes from the live store:
-     compactWidthDp (204) · compactHeightDp (36) · centerGapDp (32)
+     compactWidthDp (204) · compactHeightDp (44) · centerGapDp (32)
+   v2.1.0 — geometry reads layout pixels (clientWidth), not the scaled rect; the shell's
+   morph now repaints on resize; one massH() decides every instrument's mark height.
    ========================================================================================== */
 
-const DYNOVA_CAPSULE_VERSION = '2.0.0';
+const DYNOVA_CAPSULE_VERSION = '2.1.0';
 
 /* ------------------------------------------------------------------------------------------
    Metal. Four themes, zero hues: every value is neutral (R≈G≈B within 8/255).
@@ -164,6 +166,16 @@ function fitSize(str, size, maxW, min = 8) {
 const LANE_MARGIN = 5;      // how far content stays clear of the camera's edge
 const LANE_INSET = 9;       // how far content stays clear of the shell's rim
 
+/* The mark's visual height. Every instrument derives its size from this, so the badge
+   and the dial carry the same weight in the same lane. Derived from H, capped by the lane
+   and by the point where the shell's radius starts to crowd it. */
+function massH(G, L) {
+  const byH = Math.round(G.H * 0.60);
+  const byRadius = Math.round(G.H - 2 * Math.max(5, G.R * 0.30));
+  const byLane = Math.round(L.markW * 0.62);
+  return Math.max(12, Math.min(byH, byRadius, 30, byLane));
+}
+
 function lanes(G) {
   const markL = LANE_INSET;
   const markR = Math.max(0, G.SENS_L - LANE_MARGIN);      // right edge of the mark lane
@@ -265,7 +277,7 @@ function vDial(G, p) {
   const M = METAL[p.theme] || METAL.NOIR_GLASS;
   const light = p.theme === 'CRYSTAL_WHITE';
 
-  const size = Math.max(20, Math.min(Math.round(G.H * 0.62) + 2, L.markW, 30));
+  const size = Math.max(20, massH(G, L));
   const c = size / 2;
   const r = c - 0.8;
   const frac = Math.max(0.004, Math.min(1, Number.isFinite(p.progress) ? p.progress : 0.72));
@@ -437,20 +449,24 @@ function vBadge(G, p) {
   const M = METAL[p.theme] || METAL.NOIR_GLASS;
   const light = p.theme === 'CRYSTAL_WHITE';
 
-  const laneH = Math.max(11, Math.round(G.H * 0.39));
-  const box = Math.max(11, Math.min(laneH + 1, 18));
+  // A count is not a quantity, so it does not get a rail — it gets one machined well
+  // carrying the numeral. Two pips side by side read as a pause glyph, which is a lie; a
+  // single numeral in a recess reads as a counter, which is the truth.
+  const box = massH(G, L);
   const count = String(p.value ?? '').trim() || '1';
-
+  const num = fitSize(count, box * 0.62, box * 0.86, 7);
   return `
-    <div style="${laneStyle(L.markL, L.markW, G.H)}justify-content:flex-start;gap:7px;">
-      <div style="flex:0 0 auto;width:${box}px;height:${box}px;border-radius:${Math.round(box * 0.28)}px;
-        display:flex;align-items:center;justify-content:center;
-        font-family:Estedad,sans-serif;font-weight:700;direction:ltr;
-        font-size:${fitSize(count, box * 0.60, box * 0.72, 6).size.toFixed(1)}px;
-        color:${light ? '#F7FAFC' : '#0A0C10'};
-        background:linear-gradient(180deg,${M.plug[3]},${M.plug[1]} 60%,${M.plug[0]});
-        box-shadow:inset 0 .6px 0 ${light ? 'rgba(255,255,255,.45)' : 'rgba(255,255,255,.90)'},
-          0 1.5px 3px rgba(0,0,0,${light ? '.22' : '.70'});">${esc(fitSize(count, box * 0.60, box * 0.72, 6).str)}</div>
+    <div style="${laneStyle(L.markL, L.markW, G.H)}justify-content:flex-start;">
+      <div style="flex:0 0 auto;height:${box}px;min-width:${box}px;padding:0 ${Math.round(box * 0.20)}px;
+        display:flex;align-items:center;justify-content:center;box-sizing:border-box;
+        border-radius:${Math.round(box * 0.30)}px;
+        background:linear-gradient(180deg,${M.well},${hexA('#000000', light ? .22 : .34)});
+        box-shadow:inset 0 1.2px 2px rgba(0,0,0,${light ? .30 : .80}),
+          inset 0 -1px 0 ${M.hair};">
+        <span dir="ltr" style="font-family:Estedad,sans-serif;font-weight:700;
+          font-size:${num.size.toFixed(1)}px;line-height:1;color:${M.ink};
+          font-variant-numeric:tabular-nums;letter-spacing:-.2px;">${esc(num.str)}</span>
+      </div>
     </div>
     <div style="${laneStyle(L.typeL, L.typeW, G.H)}justify-content:flex-end;">
       ${S(p.label, { size: 9.5, fill: M.dim, weight: 600, dir: 'rtl', maxW: L.typeW, min: 7.5 })}
@@ -467,6 +483,8 @@ function vClock(G, p) {
   const laneH = Math.max(11, Math.round(G.H * 0.39));
   const dot = Math.max(7, Math.round(laneH * 0.56));
 
+  // Estedad's tabular figures already carry their own sidebearings; a letter-spacing on top
+  // of them opened a gap between the last two digits that read as a typed space.
   const valueW = Math.min(L.typeW, Math.max(38, 13 * textWidth(p.clock) + 2));
 
   return `
@@ -477,7 +495,7 @@ function vClock(G, p) {
           inset 0 -.5px 0 ${light ? 'rgba(255,255,255,.60)' : 'rgba(255,255,255,.12)'};"></div>
     </div>
     <div style="${laneStyle(L.typeL, L.typeW, G.H)}justify-content:flex-end;">
-      ${S(p.clock || '--:--', { size: 12, fill: M.ink, weight: 650, dir: 'ltr', maxW: valueW, ls: .2 })}
+      ${S(p.clock || '--:--', { size: 12, fill: M.ink, weight: 650, dir: 'ltr', maxW: valueW })}
     </div>`;
 }
 
@@ -582,12 +600,20 @@ class DynovaCapsuleSkin {
   /* ---------------------------------------------------------------- geometry */
   _geom(slotEl) {
     const isl = this.store.islandSettings || {};
+    // The declared dp is the intent; the element is the truth only once it has settled.
+    // getBoundingClientRect() is the *scaled* width (the device frame is drawn below 1:1),
+    // so measuring with it budgets every lane against a stage ~11% too small.  clientWidth
+    // is layout pixels, which is the space lane styles are written in.
     let W = Math.round(Number(isl.compactWidthDp) || 204);
     if (slotEl) {
-      const m = slotEl.getBoundingClientRect().width;
+      const m = slotEl.clientWidth;
+      // A measured slot is always the better truth: IDLE is 109 px while the island
+      // declares 228, so any tolerance test mistakes a real narrow state for a moving
+      // frame.  Mid-morph measurements are harmless — the ResizeObserver repaints on the
+      // last size change, which is the settled width.
       if (m > 40) W = Math.round(m);
     }
-    const H = Math.round(Number(isl.compactHeightDp) || 36);
+    const H = Math.round(Number(isl.compactHeightDp) || 44);
     const R = H / 2;
     const GAP = Math.min(Math.max(Math.round(Number(isl.centerGapDp) || 32), 24),
                          Math.max(24, W - 56));
@@ -706,6 +732,18 @@ class DynovaCapsuleSkin {
       const mo = new MutationObserver(() => this._repaintAll());
       mo.observe(slot, { childList: true });
       this._mo.push(mo);
+      // the shell morphs its width; a paint that lands mid-morph is stale the moment it
+      // settles, and no childList mutation ever follows.  Watch the size itself.
+      let lastW = 0, queued = 0;
+      const ro = new ResizeObserver((entries) => {
+        const w = Math.round(entries[0]?.contentRect?.width || 0);
+        if (!w || w === lastW) return;
+        lastW = w;
+        // a morph fires once per frame; collapse them or every step rebuilds the shell
+        if (queued) return;
+        queued = requestAnimationFrame(() => { queued = 0; this._repaintAll(); });
+      });
+      try { ro.observe(slot); this._mo.push({ disconnect: () => ro.disconnect() }); } catch {}
     });
   }
 
@@ -837,7 +875,9 @@ class DynovaCapsuleSkin {
       variant: this.variant || 'AUTO',
       theme: this._theme(),
       mounted: this.mounted,
-      geometry: this._geom(),
+      geometry: this._geom([...document.querySelectorAll('[data-comp="DynovaIslandCapsule"]')]
+        .map((c) => c.querySelector('[data-testtag="dynova_morph_shell"]')?.children?.[2])
+        .find((el) => el && el.clientWidth > 40)),
       category: this._currentCategory(),
       variants: VARIANT_META.map((v) => v.id),
       themes: THEME_IDS,

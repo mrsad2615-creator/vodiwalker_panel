@@ -53,6 +53,8 @@ import com.hadaf.domain.psychometrics.memory.MemoryProtocolId
 import com.hadaf.domain.psychometrics.memory.MemoryTrialSpec
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
+import com.hadaf.domain.psychometrics.norms.ExternalNorms
+import kotlin.math.roundToInt
 import android.os.SystemClock
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
@@ -377,6 +379,25 @@ private fun MemoryTelemetry(
                 style = NexusTheme.typography.titleMedium,
                 color = accent
             )
+            // Only the two span protocols have a published reference distribution; the rest are
+            // reported as a raw score against a bar, which is what they are.
+            val standardised = ExternalNorms.standardise(state.selectedExercise.name, result.span.toDouble())
+            if (standardised != null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = BilingualText(
+                        "نمرهٔ استاندارد ${standardised.standardScore.roundToInt()} · صدک ${standardised.percentile.roundToInt()} — ${standardised.caveatFa}",
+                        "Standard score ${standardised.standardScore.roundToInt()} · percentile ${standardised.percentile.roundToInt()} — ${standardised.caveatEn}"
+                    ).resolve(lang),
+                    style = NexusTheme.typography.bodyPrimary,
+                    color = colors.inkSecondary
+                )
+                Text(
+                    text = standardised.citation,
+                    style = NexusTheme.typography.captionLabel,
+                    color = colors.inkMuted
+                )
+            }
         }
         if (result?.learningIndex != null) {
             Spacer(modifier = Modifier.height(6.dp))

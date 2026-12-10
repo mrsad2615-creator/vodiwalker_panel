@@ -39,7 +39,9 @@ Container network egress rules permit `github.com` and `pypi.org` / `registry.np
 | `MemorySuiteTest` | 14 tests — eight protocols, generators, staircase, serial position, implicit index | **PASS** |
 | `ItemCalibratorTest` | 4 tests — Rasch JMLE recovery against a synthetic matrix | **PASS** |
 | `CompositeIndexTest` | 4 tests — composite means, error propagation, reliability floor | **PASS** |
-| `SessionQualityTest` | 6 tests — fatigue, lapses, anticipation, speed–accuracy trade | **PASS** |
+| `SessionQualityTest` | 8 tests — fatigue, lapses, anticipation, speed–accuracy trade, untimed logs | **PASS** |
+| `SessionReportComposerTest` | 5 tests — headline, flags before scores, transfer boundary | **PASS** |
+| `ExternalNormsTest` | 4 tests — published span references, and no score where none exists | **PASS** |
 | `PsychometricsSuiteTest` | `verifySignalDetectionTheoryHautusAndOutliers` (`d'`, `beta`, `<100ms`, `>3 MAD`) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyPersianOrthographyZwnjAndTypingEngine` (`U+200C`, `ي/ك -> ی/ک`, WPM) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyReadingOrpAndAntiSkimmingGuardrail` (RTL/LTR ORP, `<60%` invalidation) | **PASS** |

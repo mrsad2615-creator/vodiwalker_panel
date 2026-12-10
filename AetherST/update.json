@@ -1,7 +1,7 @@
 {
-  "version": "1.18.12",
-  "version_code": 49,
+  "version": "1.18.13",
+  "version_code": 50,
   "is_beta": false,
-  "changelog": "Slow is not dead (1.18.10 device log): the heartbeat waits up to 3x the last measured RTT, and two replies at or above 1.5 s start a bounded route search. A notice no longer ends on one intermittent answer: two healthy replies and a non-weak measured link are required. During recovery, the live-link measurement is capped at 15 s; a slow first sample is not followed by two more serial pings. Two consecutive passive app-throughput samples below 500 kbit/s also request a search (no extra probe is run on an idle session; repeat requests are limited to five minutes unless speed recovers). A confirmed weak path (<500 kbit/s or >=1.5 s RTT) is re-searched after a short backoff, and only a verified candidate under 1.5 s that clears a 400 kbit/s and 20% speed floor plus the quality score can replace it; the best candidate is considered first. Added pure unit tests and made them a CI gate. The 1.18.11 heartbeat, probe-measurement, and chain-egress timing fixes remain included.",
-  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
+  "changelog": "Preserves the configured Psiphon chain as the selected egress; throughput samples remain diagnostic and cannot demote or stop it. Adds bind-based local TCP port preflight and safe SOCKS/HTTP probe-port pairing. Hardens connection switching, cancellation cleanup, and TUN/HEV/SOCKS bridge lifecycle handling against superseded attempts. Adds focused port-availability and Psiphon policy tests to CI.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases"
 }

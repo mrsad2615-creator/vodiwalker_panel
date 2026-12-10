@@ -179,7 +179,9 @@ jobs:
 
       # Published GitHub releases are immutable, so upload every APK to a draft release
       # first, then publish it. A unique tag gives each build a stable direct-download URL.
+      # A [verify-only] commit still gets the full build/tests, but does not publish a release.
       - name: Publish APK release
+        if: ${{ !contains(github.event.head_commit.message, '[verify-only]') }}
         env:
           GH_TOKEN: ${{ github.token }}
         working-directory: AetherST/app/build/outputs/apk/debug
@@ -246,11 +248,13 @@ jobs:
           path: AetherST/app/build/roborazzi-screens
         continue-on-error: true
 
-      - name: Run link-health and Psiphon lifecycle unit tests
+      - name: Run link-health, route-scout and Psiphon lifecycle unit tests
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest \
             --tests "io.github.immaghzbad.aetherst.core.LinkJudgementTest" \
+            --tests "io.github.immaghzbad.aetherst.core.LinkIntelligenceTest" \
+            --tests "io.github.immaghzbad.aetherst.core.ScoutRoutePlannerTest" \
             --tests "io.github.immaghzbad.aetherst.core.PsiphonTunnelStateTest" \
             --tests "io.github.immaghzbad.aetherst.core.PsiphonPortPolicyTest" \
             --no-daemon --stacktrace
@@ -374,7 +378,7 @@ jobs:
       # Publish PNGs + trimmed logs as a bot commit on the branch (ci/ is outside the
       # path filter and the message carries [skip ci], so this never re-triggers a build).
       - name: Publish screenshots + log to branch
-        if: always()
+        if: ${{ always() && !contains(github.event.head_commit.message, '[verify-only]') }}
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}

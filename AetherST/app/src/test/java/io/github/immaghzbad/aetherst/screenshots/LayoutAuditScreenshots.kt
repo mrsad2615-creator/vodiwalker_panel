@@ -352,7 +352,7 @@ class LayoutAuditScreenshots {
         Dashboard(fa = true, status = ConnectionStatus.STOPPED, cfg = config(fa = true).copy(turboConnect = true))
     }
 
-    /** A turbo connect in flight: no search, the core is being raised on the remembered link (the two flagship
+    /** A turbo connect in flight: no pre-connect search, the core is raised on the remembered compatible route (the two flagship
      *  modes are exclusive now, so this frame is turbo alone — the strong-connection card is not shown). */
     @Test
     fun audit_dashboard_fa_turbo_connecting() = frame("audit_dashboard_fa_turbo_connecting", rtl = true, fa = true, fontScale = 1f) {

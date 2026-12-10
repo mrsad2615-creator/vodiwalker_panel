@@ -3,24 +3,25 @@ package io.github.immaghzbad.aetherst.shared.model
 /**
  * Phase of the "best & strongest connection" scout.
  *
- * The scout runs on Android only. BEFORE each connect it spends up to a minute racing
- * Cloudflare edges and transports ([ScoutPhase.SEARCHING]) and the tunnel is raised on the
- * winner ([ScoutPhase.LOCKED]); afterwards it re-checks the link every few minutes
- * ([ScoutPhase.KEEPING]) and swaps in a clearly stronger one without dropping it
- * ([ScoutPhase.SWITCHING]).
+ * The scout runs on Android only. BEFORE each strong-mode connect it compares a bounded set of compatible
+ * protocols, transports, edges and configured upstream paths ([ScoutPhase.SEARCHING]) and the tunnel is raised
+ * on the winner ([ScoutPhase.LOCKED]); afterwards it re-checks the link and can switch to a clearly stronger route
+ * without dropping the tunnel ([ScoutPhase.KEEPING]/[ScoutPhase.SWITCHING]).
  */
 enum class ScoutPhase { IDLE, SEARCHING, SWITCHING, LOCKED, KEEPING }
 
-/** One measured link: a protocol on a specific edge address. */
+/** One measured route: a protocol/transport on a specific edge and direct or configured-upstream path. */
 data class ScoutCandidate(
     /** Human label, e.g. "WireGuard" or "MASQUE H2". */
     val label: String,
-    /** Edge address the core was started on, "ip:port". */
+    /** Edge address the core was started on, "ip:port", or "auto" for a protocol-managed route. */
     val endpoint: String,
-    /** Protocol id the core understands: "wg", "masque" or "gool". */
+    /** Protocol id the core understands: "wg", "masque", "gool" or "zero_trust". */
     val protocol: String,
     /** Carrier: "h2", "h3" or "udp". */
     val transport: String,
+    /** Route path: "direct" or "upstream" (a configured SOCKS/HTTP proxy); contains no proxy URL or credentials. */
+    val path: String = "direct",
     /** Best of three request round-trips through the link, -1 when it never answered. */
     val latencyMs: Int = -1,
     /** Throughput of a short download through the link, kbit/s, -1 when unknown. */
@@ -43,7 +44,7 @@ data class ScoutSample(val t: Long, val rttMs: Int, val kbps: Int = -1)
  * "exit country — ping — speed": the numbers are measured through the tunnel the user actually has.
  */
 data class FastestResult(
-    /** "edge" = the chosen protocol's Cloudflare edge (direct link), "psiphon" = the Psiphon chain's exit. */
+    /** "edge" = the active core route's direct exit, "psiphon" = the Psiphon chain's exit. */
     val source: String,
     /** Exit country code (ISO-3166, e.g. "DE"), empty when the lookup failed. */
     val countryCode: String,

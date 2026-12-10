@@ -24,8 +24,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -41,8 +39,8 @@ import kotlin.random.Random
  * "Best & strongest connection" — the link scout.
  *
  * Phase 1, BEFORE the tunnel connects ([searchBeforeConnect], run inside the connect so the
- * user watches the search): the edges of the user's own protocol are raced through real cores, at
- * most [PARALLEL] at a time, each started on its own port pinned to one edge and measured through
+ * user watches the search): compatible protocol/transport/edge routes are raced through real cores,
+ * at most [PARALLEL] at a time, each started on its own port pinned to one route and measured through
  * its SOCKS listener (median latency of three requests, request failures, a short download). A
  * core that finishes frees its slot for the next edge at once, so the search never waits for the
  * slowest edge of a wave, and a lossy edge keeps its handshake window ([PROBE_TIMEOUT_MS]) instead
@@ -51,11 +49,11 @@ import kotlin.random.Random
  * the rest are stopped. When nothing answers the controller does a normal (scanning) connect.
  * The whole search is bounded by [PRE_BUDGET_MS] and ends early once a link is clearly strong.
  *
- * Phase 2, AFTER the connect ([startWatching]): an idle/healthy session is left alone apart from its small heartbeat.
- * A search starts only when the user enables the 30 min / 1 h check, the heartbeat sees silence or sustained slow
- * replies, or actual app-download throughput stays below 500 kbit/s for two checks. The live path is measured first;
- * a verified, materially faster edge replaces it through the [Host] without dropping the tunnel (the winning core is
- * handed over and adopted, so the switch costs no second handshake either). No test download runs on an idle session.
+ * Phase 2, AFTER the connect ([startWatching]): an idle/healthy session is left alone apart from its small health
+ * check. A search runs once after Turbo connects, on the optional 30 min / 1 h schedule, or when the live path fades;
+ * it yields to active downloads. A verified, materially faster route can replace the live one through the [Host]
+ * without a gap when make-before-break is available; otherwise cross-protocol switches are declined. No test download
+ * runs on an idle session outside an explicitly requested search.
  *
  * The last winners are remembered for [TOP_TTL_MS] and seeded first into the next search.
  */
@@ -114,17 +112,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** The new link proved itself: the standby is let go. */
         fun releaseStandby() {}
 
-        /** An edge the host set aside (its link faded): never handed a probe core while it sits out. */
-        fun edgeQuarantined(endpoint: String): Boolean = false
+        /** A route the host set aside after it faded: never handed a probe core while it sits out. */
+        fun edgeQuarantined(candidate: ScoutCandidate): Boolean = false
 
-        /** The agent found the live link silent: the host sets the edge aside, tells the user and starts the recovery. */
-        fun linkFaded(reason: String) {}
+        /** The agent found the live link degraded or silent: the host sets the edge aside and starts recovery. */
+        fun linkFaded(reason: String, silent: Boolean = false) {}
 
         /** The live link answered at [rttMs] (after a fade or switch): slow answers do not end the notice. */
         fun linkAnswering(rttMs: Int) {}
     }
 
-    /** Outcome of the pre-connect search: the strongest measured link plus every measurement. */
+    /** Outcome of the pre-connect search: the strongest measured route plus every measurement. */
     data class SearchResult(
         val winner: ScoutCandidate?,
         val results: List<ScoutCandidate>,
@@ -134,7 +132,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     /**
      * The winning probe core, still running: it was validated by real traffic during the search and is
-     * already on the strongest measured edge. The controller adopts it as the session core instead of
+     * already on the strongest measured route. The controller adopts it as the session core instead of
      * a second handshake (which WARP egress too often fails to confirm). [httpPort] is the HTTP proxy
      * it exposes — the Psiphon chain's upstream.
      */
@@ -166,9 +164,13 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     @Volatile
     private var running = false
 
-    /** Set by the controller when the live link goes silent: the countdown ends and a search runs now. */
+    /** Set by the controller when the live link is degraded: the countdown ends and a search runs now. */
     @Volatile
     private var recheckNow = false
+    @Volatile
+    private var recheckUrgent = false
+    @Volatile
+    private var recheckSilent = false
     /** Wakes the agent's tick at once (a re-check asked from outside: the heartbeat, the mux's refusals). */
     private val recheckSignal = Channel<Unit>(Channel.CONFLATED)
 
@@ -177,7 +179,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     // ------------------------------------------------------------------ phase 1: search before the connect
 
     /**
-     * Measures the candidate edges with short-lived cores and returns the strongest one. Runs inside
+     * Measures compatible protocol/transport/edge routes with short-lived cores and returns the strongest one. Runs inside
      * the caller's connect coroutine (so cancelling the connect cancels the search) and never
      * spends more than about [budgetMs]; it ends after the first wave once a link is clearly strong.
      * The strongest core stays alive for [takeCore].
@@ -193,11 +195,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // Edges that failed repeatedly on this device sit out the first part of the pre-connect search (cooldown,
         // see LinkIntelligence.EdgeMemory); the budget goes to the ones that answered before.
         val candidates = LinkIntelligence.Memory.load(context).rank(buildCandidates(base, seeds), System.currentTimeMillis(), MAX_CANDIDATES)
-            .filter { !host.edgeQuarantined(it.endpoint) }
+            .filter { !host.edgeQuarantined(it) }
         val total = candidates.size
+        val requiredFamilies = candidates.map(ScoutRoutePlanner::familyKey).toSet()
         val measured = ArrayList<ScoutCandidate>(total)
         releaseCore()
         publish(ScoutState(phase = ScoutPhase.SEARCHING, progress = 0f, tested = 0, total = total, candidates = emptyList()))
+        if (total == 0 || pool.isEmpty()) {
+            val duration = System.currentTimeMillis() - started
+            LogRepository.w("[Scout] no compatible routes or free probe ports -> skipping this search")
+            publish(ScoutState(phase = ScoutPhase.IDLE, progress = 1f, tested = 0, total = total, lastDurationMs = duration))
+            return SearchResult(null, emptyList(), 0, duration)
+        }
 
         // Bounded window: at most [PARALLEL] probe cores at any time, and a slot freed by a finished probe goes
         // to the next edge at once (a wave of six used to wait for its slowest edge before starting the next).
@@ -211,7 +220,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         var lastMeasuredAt = started
 
         suspend fun runOne(c: ScoutCandidate, ordinal: Int) {
-            val timeout = if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, budgetLeft(deadline)) else min(if (base.protocol == AetherProtocol.GOOL) PORT_WAIT_GOOL_MS else PROBE_TIMEOUT_MS, budgetLeft(deadline))
+            val timeout = if (c.endpoint == AUTO_ENDPOINT) min(AUTO_PROBE_TIMEOUT_MS, budgetLeft(deadline)) else min(if (c.protocol.equals("gool", ignoreCase = true)) PORT_WAIT_GOOL_MS else PROBE_TIMEOUT_MS, budgetLeft(deadline))
             val port = synchronized(lock) {
                 val taken = busyPorts + heldPorts() + setOfNotNull(host.activeCorePort())
                 (pool.firstOrNull { it !in taken } ?: pool[ordinal % pool.size]).also { busyPorts += it }
@@ -249,7 +258,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 publish(
                     ScoutState(
                         phase = ScoutPhase.SEARCHING,
-                        progress = (snapshot.size.toFloat() / total.toFloat()).coerceIn(0f, 1f),
+                        progress = if (total > 0) (snapshot.size.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 1f,
                         tested = snapshot.size,
                         total = total,
                         candidates = snapshot,
@@ -257,7 +266,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 )
                 // Faster connect: a link that is already strong ends the search instead of measuring every edge.
                 val bestSoFar = snapshot.filter { it.ok }.maxByOrNull { it.score }
-                if (bestSoFar != null && strongEnough(bestSoFar, snapshot.size)) {
+                val coveredFamilies = snapshot.map(ScoutRoutePlanner::familyKey).toSet()
+                val comparedRouteFamilies = coveredFamilies.containsAll(requiredFamilies)
+                if (bestSoFar != null && comparedRouteFamilies && strongEnough(bestSoFar, snapshot.size)) {
                     stop.set(true)
                     LogRepository.i(
                         "[Scout] strong link after ${snapshot.size} of $total probes (${bestSoFar.label} ${bestSoFar.endpoint}, " +
@@ -287,7 +298,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 // on the default edge instead of waiting the tail out (the 43 s -> "nothing answered" case).
                 launch {
                     // GOOL's probes need longer before their listener is up (see PORT_WAIT_GOOL_MS), so the give-up waits longer too.
-                    val giveUpAt = started + (budgetMs * (if (base.protocol == AetherProtocol.GOOL) 0.86f else PRE_GIVEUP_SHARE)).toLong()
+                    val giveUpAt = started + (budgetMs * (if (candidates.any { it.protocol.equals("gool", ignoreCase = true) }) 0.86f else PRE_GIVEUP_SHARE)).toLong()
                     fun anyAnswered(): Boolean = synchronized(lock) { measured.any { it.ok } }
                     while (isActive && System.currentTimeMillis() < giveUpAt) {
                         delay(500)
@@ -343,7 +354,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val rtt = alivePing(spareProbe, "stand-in")
             if (rtt < 0) {
                 LogRepository.w("[Scout] the runner-up core on ${spareProbe.candidate.endpoint} stopped answering -> releasing it")
-                lostEdges += spareProbe.candidate.endpoint
+                lostEdges += ScoutRoutePlanner.routeKey(spareProbe.candidate)
                 spare = null
                 runCatching { spareProbe.runner.release() }
                 LinkProbe.forgetPort(spareProbe.port)
@@ -356,7 +367,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val rtt = alivePing(survivor, "keep")
             if (rtt < 0) {
                 LogRepository.w("[Scout] the kept core on ${survivor.candidate.endpoint} stopped answering (two probes 1.5s apart) -> releasing it")
-                lostEdges += survivor.candidate.endpoint
+                lostEdges += ScoutRoutePlanner.routeKey(survivor.candidate)
                 kept = null
                 runCatching { survivor.runner.release() }
                 LinkProbe.forgetPort(survivor.port)
@@ -377,7 +388,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // No core alive: the best measured edge that did not just fail its alive check is dialled fresh (1.17.2:
         // the dead :1701 keeper was either pinned again or, past 12 s from the search's start, dropped for a
         // 34 s unmeasured connect). The age counts from the last measurement, not from the search's start.
-        var winner = ranked.firstOrNull { it.endpoint !in lostEdges }
+        var winner = ranked.firstOrNull { ScoutRoutePlanner.routeKey(it) !in lostEdges }
         if (winner != null && kept == null) {
             if (System.currentTimeMillis() - lastMeasuredAt > KEPT_CORE_MAX_AGE_MS) {
                 LogRepository.w("[Scout] the best measured link lost its core and the measurement is old -> not pinning it")
@@ -385,7 +396,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
         }
         val alive = kept
-        if (alive != null && winner != null && winner.endpoint != alive.candidate.endpoint) {
+        if (alive != null && winner != null && ScoutRoutePlanner.routeKey(winner) != ScoutRoutePlanner.routeKey(alive.candidate)) {
             // The runner-up took over: the search's result follows the core that is actually alive.
             winner = alive.candidate
         }
@@ -468,6 +479,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     fun startWatching(config: AetherConfig, initial: SearchResult) {
         job?.cancel()
         running = true
+        recheckNow = false
+        recheckUrgent = false
+        recheckSilent = false
+        // Turbo connects first; once the usable session is live, start a light optimization pass in the background.
+        // It is non-urgent and will yield to an active user download.
+        if (config.turboConnect) requestRecheck(urgent = false)
         job = scope.launch {
             try {
                 watch(config, initial)
@@ -480,10 +497,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         }
     }
 
-    /** Ends the countdown of the running watch: the next re-search starts within a second (the link went silent). */
-    fun requestRecheck() {
+    /** Ends the countdown of the running watch: urgent recovery starts on the next tick; startup optimization may yield. */
+    fun requestRecheck(silent: Boolean = false, urgent: Boolean = true) {
         if (!running) return
         recheckNow = true
+        recheckUrgent = recheckUrgent || urgent || silent
+        recheckSilent = recheckSilent || silent
         recheckSignal.trySend(Unit)
     }
 
@@ -498,6 +517,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     fun stop() {
         running = false
+        recheckNow = false
+        recheckUrgent = false
+        recheckSilent = false
         warmStandby?.let { runCatching { it.runner.release() } }
         warmStandby = null
         job?.cancel()
@@ -541,6 +563,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         var level = 0
         // How many looks a faded link has already been given without a replacement: each one waits longer.
         var fadedRetries = 0
+        // Turbo gets one post-connect pass that may move from a usable path to a clearly stronger one.
+        var turboOptimizationPending = config.turboConnect
         // The agent's live history of the link (newest last) for the layered chart on the card.
         val history = ArrayList<ScoutSample>()
 
@@ -571,7 +595,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
         // Ports held by probe cores right now: a wave never hands one of them out again (a core started on a taken
         // port dies on "Address already in use", and its measurement would have read the other core's edge).
-        val livePorts = HashSet<Int>()
+        val livePorts: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
         fun release(p: Probe) {
             runCatching { p.runner.release() }
@@ -580,63 +604,105 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         }
 
         /**
-         * One wave of probes: the session's strongest edges so far (never the one in use) filled up with fresh
-         * ones, at most [parallel] cores at a time — the session core is carrying the user's traffic right now,
-         * and six cores racing next to it slowed the link it was meant to improve. Short downloads ([windowNs]):
-         * the figure is comparable across the wave and with the live link, and leaves the user's traffic room.
+         * One wave of probes: the session's strongest compatible routes so far (never the one in use) filled up with fresh
+         * ones, at most [parallel] cores at a time. A recovery wave can cancel the unfinished probes as soon as one
+         * measured replacement is good enough; the current session keeps carrying traffic while those small tests run.
          */
-        suspend fun probeWave(cfg: AetherConfig, excluded: Set<String>, width: Int, parallel: Int, bytes: Int, gate: suspend (Int) -> Boolean): List<Probe> {
+        suspend fun probeWave(
+            cfg: AetherConfig,
+            excluded: Set<String>,
+            width: Int,
+            parallel: Int,
+            bytes: Int,
+            gate: suspend (Int) -> Boolean,
+            measurementBudgetMs: Long,
+            callTimeoutSec: Long,
+            stopWhenUseful: (ScoutCandidate) -> Boolean,
+        ): List<Probe> {
             val nowMs = System.currentTimeMillis()
-            // The session's strongest edges so far (never the one in use), then the fresh ones — ordered by what
+            // The session's strongest compatible routes so far (never the one in use), then the fresh ones — ordered by what
             // every edge has delivered on this device before (LinkIntelligence.Memory.rank): proven edges first,
             // the ones in cooldown after repeated failures last.
             val known = memory.rank(
                 results
-                    .filter { it.ok && it.endpoint !in excluded && !host.edgeQuarantined(it.endpoint) }
-                    .distinctBy { it.endpoint }
+                    .filter { it.ok && ScoutRoutePlanner.supportsCandidate(cfg, it) && ScoutRoutePlanner.routeKey(it) !in excluded && !host.edgeQuarantined(it) }
+                    .distinctBy(ScoutRoutePlanner::routeKey)
                     .sortedByDescending { it.score }
-                    .take(RECHECK_TOP) + buildCandidates(cfg, emptyList()).filter { c -> c.endpoint !in excluded && results.none { r -> r.ok && r.endpoint == c.endpoint } },
+                    .take(RECHECK_TOP) + buildCandidates(cfg, emptyList()).filter { c -> ScoutRoutePlanner.routeKey(c) !in excluded && results.none { r -> r.ok && ScoutRoutePlanner.routeKey(r) == ScoutRoutePlanner.routeKey(c) } },
                 nowMs,
                 width,
-            ).filter { !host.edgeQuarantined(it.endpoint) }
-            val fresh = emptyList<ScoutCandidate>()
+            ).filter { !host.edgeQuarantined(it) }
             val sessionPort = host.activeCorePort()
             val pool = probePorts(userPort).filter { it != sessionPort && it !in livePorts && it !in heldPorts() && it !in host.busyPorts() }
-            // The cooling ones at the end are left out unless the wave is short of candidates: a dead edge must not
-            // cost a 10 s verify timeout on every search until its cooldown is over.
-            val room = min(width, pool.size)
-            val candidates = (known + fresh).take(room)
-            val cooling = candidates.count { (memory[it.endpoint]?.cooldownLeft(nowMs) ?: 0L) > 0L }
+            val candidates = known.take(min(width, pool.size))
+            val cooling = candidates.count { (memory[it]?.cooldownLeft(nowMs) ?: 0L) > 0L }
             if (cooling > 0) LogRepository.i("[Scout] $cooling edge(s) in cooldown at the end of this wave (left out unless nothing else answers)")
             if (candidates.isEmpty()) return emptyList()
-            // 1.18.7: a wave cancelled mid-flight (the session ended, the scout stopped) used to orphan every probe
-            // that had already finished — its core process kept running and hammering its edge for minutes (1.18.6
-            // device log: four probe cores outliving the session by three minutes, next to the reconnect).
+
+            // Finished cores are either returned to the caller for adoption/standby or released on cancellation.
+            // A successful early candidate ends the wave and cancels the other handshakes/downloads promptly.
             val finished = java.util.concurrent.CopyOnWriteArrayList<Probe>()
             try {
-                return coroutineScope {
+                coroutineScope {
                     val window = Semaphore(parallel)
-                    candidates.mapIndexed { i, c ->
-                        async {
+                    val resultsChannel = Channel<Probe>(Channel.UNLIMITED)
+                    val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+                    val workers = candidates.mapIndexed { i, c ->
+                        launch {
                             window.withPermit {
+                                if (stop.get()) return@withPermit
                                 val port = pool[i % pool.size]
                                 livePorts += port
-                                probeCandidate(cfg, c, port, host.bindHost(), bytes, PROBE_TIMEOUT_MS, windowNs = LIVE_WINDOW_NS, gate = gate).also { finished += it }
+                                var probeFinished = false
+                                try {
+                                    val probe = probeCandidate(
+                                        cfg,
+                                        c,
+                                        port,
+                                        host.bindHost(),
+                                        bytes,
+                                        PROBE_TIMEOUT_MS,
+                                        windowNs = LIVE_WINDOW_NS,
+                                        gate = gate,
+                                        measurementBudgetMs = measurementBudgetMs,
+                                        callTimeoutSec = callTimeoutSec,
+                                    )
+                                    finished += probe
+                                    probeFinished = true
+                                    resultsChannel.send(probe)
+                                } finally {
+                                    if (!probeFinished) livePorts -= port
+                                }
                             }
                         }
-                    }.awaitAll()
+                    }
+                    try {
+                        var received = 0
+                        while (received < candidates.size && !stop.get()) {
+                            val probe = resultsChannel.receive()
+                            received += 1
+                            if (probe.candidate.ok && stopWhenUseful(probe.candidate)) {
+                                stop.set(true)
+                                workers.forEach { if (it.isActive) it.cancel() }
+                            }
+                        }
+                        workers.forEach { it.join() }
+                        finished.toList()
+                    } finally {
+                        resultsChannel.close()
+                    }
                 }
-            } catch (e: CancellationException) {
+            } catch (e: Throwable) {
                 finished.forEach { release(it) }
                 throw e
             }
+            return finished.toList()
         }
 
         // ---- the agent: senses the live link every tick, searches on its own the moment the link fades, and on schedule
         var ticks = 0
         var silentStreak = 0
         var ewma = -1f
-        var deferredMs = 0L
         var slowUserTrafficStreak = 0
         var lastSlowUserSearchAt = 0L
         // After a search that replaced nothing, a link that is still faded is looked at again after this long (not
@@ -664,9 +730,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // The link may have moved under the agent (the heartbeat's move to the warm standby, an in-app reconnect):
             // the edge in use now is the truth, whatever the agent last searched for — its log and its baseline follow.
             host.activeEdge()?.let { edgeNow ->
-                if (edgeNow.endpoint != hostEdge) {
-                    hostEdge = edgeNow.endpoint
-                    if (active == null || edgeNow.endpoint != active?.endpoint) {
+                val edgeKey = ScoutRoutePlanner.routeKey(edgeNow)
+                if (edgeKey != hostEdge) {
+                    hostEdge = edgeKey
+                    if (active == null || edgeKey != active?.let(ScoutRoutePlanner::routeKey)) {
                         LogRepository.i("[Agent] the link in use is now ${edgeNow.label} ${edgeNow.endpoint} -> following it")
                         active = edgeNow.copy(isCurrent = true)
                         current = active
@@ -688,10 +755,19 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (userDownloadBps >= LinkJudgement.LOW_TRAFFIC_MAX_BPS) lastSlowUserSearchAt = 0L
             val busy = userDownloadBps > USER_ACTIVE_BPS || Bridge.fastestMeasuring.value
             if (!woke) ticks += 1
+            val requestAtStart = recheckNow
 
-            // 1. Sense: one tiny request through the user's own port. While the user's own download fills the link the
-            //    sample says nothing about the link (and nothing is "silent" — the download proves it is alive).
-            val rtt = if (busy) -2 else runCatching { LinkProbe.ping(linkPort(), "agent", 8) }.getOrDefault(-1)
+            // 1. Sense: one tiny request through the user's own port. A queued recovery already has a fresh signal
+            //    from the heartbeat/mux, so do not add another long serial timeout before candidate probes can start.
+            //    The regular watchdog uses one bounded attempt; a fresh connection is tried on the next tick if needed.
+            val rtt = if (busy || requestAtStart) -2 else runCatching {
+                LinkProbe.ping(
+                    linkPort(),
+                    "agent",
+                    LinkJudgement.heartbeatTimeoutSec(liveRtt),
+                    retryOnFailure = false,
+                )
+            }.getOrDefault(-1)
             if (rtt >= 0) {
                 liveRtt = rtt
                 silentStreak = 0
@@ -725,7 +801,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     current = active
                 }
             }
-            val silent = !busy && silentStreak >= AGENT_SILENT_TICKS
+            val silent = recheckSilent || (!busy && silentStreak >= AGENT_SILENT_TICKS)
             // One slow sample never moves a live tunnel. The heartbeat requests a search after sustained slow replies;
             // a measured weak path is replaced only if a verified candidate clears the speed and quality margins.
             val fadedNow = silent
@@ -743,13 +819,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 host.linkFaded("agent: the user's measured download stayed under ${LinkJudgement.LOW_TRAFFIC_MAX_BPS * 8 / 1000} kbit/s for ${LinkJudgement.LOW_TRAFFIC_STREAK_REQUIRED} checks")
             }
             val whyDetail = if (why == "silent") "silent for ${silentStreak * AGENT_TICK_MS / 1000}s" else ""
-            if (silent) host.linkFaded("agent: $whyDetail")
+            if (silent) host.linkFaded("agent: $whyDetail", silent = true)
 
             // 3. Decide: on schedule (30 min / 1 h), when asked (the heartbeat saw the link stall — a death the agent
             //    did not see coming, which it learns from), or when faded (after the cooldown of the previous search).
             // On schedule only with the 30 min / 1 h option on (a recovery scout of a session without it searches when asked only).
             val scheduled = cfg.bestConnectionEnabled && ticks * AGENT_TICK_MS / 1000 >= intervalSec
             val asked = recheckNow
+            val urgentRequest = recheckUrgent
+            val optimizeSearch = turboOptimizationPending && asked
             // No underlying network: a search now would only raise probe cores that fail on "Network is
             // unreachable" (1.17.4 log: a probe core retried its pinned edge every 2 s from 17:59 to 18:01).
             // The request stays queued; the first tick with a network runs it.
@@ -773,17 +851,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 publish(state(ScoutPhase.KEEPING, nextLookSec))
                 continue
             }
-            // A healthy link's scheduled look waits for the user's download to finish (at most DEFER_MAX_MS): the
-            // probes would compete with it. A faded link is replaced at once — only the wave is narrower while the
-            // user is busy.
-            if (!fadedNow && !weak && !asked && busy && deferredMs < DEFER_MAX_MS) {
-                deferredMs += AGENT_TICK_MS
+            // A healthy-path scan yields for as long as real traffic is active: even startup Turbo optimization is
+            // background work, not a reason to contend with a download. Degraded/silent recovery is urgent, but uses
+            // one small probe at a time while the user is busy.
+            val urgent = silent || weak || urgentRequest || signal >= 0
+            if (!urgent && busy) {
                 Bridge.scoutCountdown.value = 0
                 publish(state(ScoutPhase.KEEPING, 0))
                 continue
             }
-            deferredMs = 0
             recheckNow = false
+            recheckUrgent = false
+            recheckSilent = false
             reason = why ?: if (asked) "heartbeat" else if (weak) "slow" else "scheduled"
             searches += 1
             cooldownUntil = System.currentTimeMillis() + AGENT_COOLDOWN_MS
@@ -793,25 +872,41 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     "last check ${ticks * AGENT_TICK_MS / 1000}s ago, level $level)",
             )
 
-            val bytes = liveBytes(metered)
+            val bytes = if (busy) LIVE_BYTES_BUSY else liveBytes(metered)
+            val measureBudgetMs = if (cfg.upstreamProxyEnabled) LIVE_CHAIN_MEASURE_BUDGET_MS else LIVE_MEASURE_BUDGET_MS
+            val callTimeoutSec = if (cfg.upstreamProxyEnabled) LIVE_CHAIN_PROBE_CALL_TIMEOUT_SEC else LIVE_PROBE_CALL_TIMEOUT_SEC
 
-            // The link in use, measured through the user's own port before any probe starts (skipped when it is
-            // silent: there is nothing to measure and the probes should not wait for it).
+            // The link in use, measured with a short bounded sample. When a real app download is active, its own
+            // throughput is the measurement; never launch another download against it.
             val prev = active
-            val now = if (silent && prev != null) {
-                prev.copy(ok = false, isCurrent = true)
-            } else {
-                val timed = withTimeoutOrNull(LIVE_MEASURE_BUDGET_MS) {
-                    measureCurrent(cfg, linkPort(), bytes, active, windowNs = LIVE_WINDOW_NS)
+            val fallback = prev ?: host.activeEdge() ?: ScoutRoutePlanner.currentCandidate(cfg).copy(label = "Current link")
+            val currentFromTrafficKbps = (userDownloadBps * 8L / 1000L).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            val now = when {
+                silent -> fallback.copy(ok = false, isCurrent = true)
+                busy && currentFromTrafficKbps > 0 -> {
+                    val currentRtt = liveRtt.takeIf { it >= 0 } ?: fallback.latencyMs
+                    if (currentRtt >= 0) {
+                        fallback.copy(
+                            latencyMs = currentRtt,
+                            kbps = currentFromTrafficKbps,
+                            score = LinkProbe.score(currentRtt, currentFromTrafficKbps),
+                            ok = true,
+                            isCurrent = true,
+                            samples = max(liveSamples, 1),
+                        )
+                    } else {
+                        fallback.copy(latencyMs = -1, kbps = currentFromTrafficKbps, score = 0f, ok = false, isCurrent = true, samples = 0)
+                    }
                 }
-                timed?.copy(isCurrent = true) ?: run {
-                    LogRepository.w("[Agent] live-link measurement exceeded ${LIVE_MEASURE_BUDGET_MS / 1000}s -> testing candidates without waiting for another long timeout")
-                    (prev ?: host.activeEdge() ?: ScoutCandidate(
-                        label = "Current link",
-                        endpoint = "—",
-                        protocol = cfg.protocol.name.lowercase(),
-                        transport = if (cfg.protocol == AetherProtocol.MASQUE && cfg.h2Mode) "h2" else if (cfg.protocol == AetherProtocol.MASQUE) "h3" else "udp",
-                    )).copy(latencyMs = -1, kbps = -1, score = 0f, ok = false, isCurrent = true, samples = 0)
+                busy -> fallback.copy(isCurrent = true)
+                else -> {
+                    val timed = withTimeoutOrNull(measureBudgetMs) {
+                        measureCurrent(cfg, linkPort(), bytes, active, windowNs = LIVE_WINDOW_NS, callTimeoutSec = callTimeoutSec)
+                    }
+                    timed?.copy(isCurrent = true) ?: run {
+                        LogRepository.w("[Agent] live-link measurement exceeded ${measureBudgetMs / 1000}s -> testing candidates without waiting for another long timeout")
+                        fallback.copy(latencyMs = -1, kbps = -1, score = 0f, ok = false, isCurrent = true, samples = 0)
+                    }
                 }
             }
             current = now
@@ -845,11 +940,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }.getOrDefault(false)
             val parallel = when {
                 hot -> 1
-                // A link on its way out is replaced two cores at a time, also while the user "downloads": what gets
-                // through a stalled link is not worth protecting, and one core at a time made the search of
-                // 1.18.10 run eighteen edges for nine seconds each (1.18.10 log, 16:13-16:15).
+                busy || host.chainUp() -> LIVE_PARALLEL_BUSY
                 replaceable -> LIVE_PARALLEL
-                busy -> LIVE_PARALLEL_BUSY
+                optimizeSearch -> LIVE_PARALLEL
                 width <= LIVE_WIDTH_LIGHT -> 1
                 else -> LIVE_PARALLEL
             }
@@ -863,20 +956,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             )
             publish(state(ScoutPhase.KEEPING, intervalSec))
 
-            // The judgement of a finished probe against the live link: switch only on a clear gain (see
-            // LinkIntelligence.decide), and stop the wave the moment one candidate clears it — every further probe
-            // is contention for the link it was meant to improve.
+            // A degraded path switches to the first measured route that clears the safety margin; the rest of the
+            // wave is cancelled. Turbo's one post-connect optimization pass compares the whole light wave before
+            // moving from an already-usable path, and still requires a clear gain (LinkIntelligence.decide).
             fun judge(c: ScoutCandidate): Boolean {
                 if (!c.ok) return false
-                // Shadow: a healthy link is never replaced, however the measurements fall. A silent one takes the
-                // best measured edge whose core still answers (pickVerified proves that). One the heartbeat saw
-                // stall and that measured weak here is left only for a road that can really serve the user.
-                if (!replaceable) return false
-                if (!silent && !LinkJudgement.candidateCanReplaceWeakLink(activeNow.kbps, c.latencyMs, c.kbps)) {
+                if (!replaceable && !optimizeSearch) return false
+                if (replaceable && !silent && !LinkJudgement.candidateCanReplaceWeakLink(activeNow.kbps, c.latencyMs, c.kbps)) {
                     LogRepository.i("[Agent] judge ${c.label} ${c.endpoint}: ${c.latencyMs}ms/${c.kbps}kb/s does not clear the weak-link floor (current ${activeNow.latencyMs}ms/${activeNow.kbps}kb/s) -> not switched")
                     return false
                 }
-                val rel = memory[c.endpoint]?.reliability ?: 0.5f
+                val rel = memory[c]?.reliability ?: 0.5f
                 val d = LinkIntelligence.decide(activeNow, curSamples, c, c.samples, rel, faded, busy, host.chainUp())
                 LogRepository.i("[Agent] judge ${c.label} ${c.endpoint}: score=${(c.score * 100).toInt()}% samples=${c.samples} reliability=${"%.2f".format(rel)} -> ${d.explain}")
                 return d.switch
@@ -884,45 +974,54 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // A download is only paid for an edge whose round trip could still win: the live link's own, with room.
             val gateRtt = if (activeNow.ok && activeNow.latencyMs > 0) maxOf((activeNow.latencyMs * 1.6f).toInt(), 600) else Int.MAX_VALUE
             val gate: suspend (Int) -> Boolean = { best -> best <= gateRtt }
-            suspend fun wave(excluded: Set<String>, w: Int, p: Int): List<Probe> = probeWave(cfg, excluded, w, p, bytes, gate)
+            suspend fun wave(excluded: Set<String>, w: Int, p: Int): List<Probe> = probeWave(
+                cfg = cfg,
+                excluded = excluded,
+                width = w,
+                parallel = p,
+                bytes = bytes,
+                gate = gate,
+                measurementBudgetMs = measureBudgetMs,
+                callTimeoutSec = callTimeoutSec,
+                stopWhenUseful = { candidate -> replaceable && judge(candidate) },
+            )
 
             // 4. Search: one wave; a faded link that nothing beat gets a second, wider wave (the first wave's cores
             //    are gone by then, so their ports and the phone's radios are free for it).
             val probed = HashSet<String>()
-            probed += activeNow.endpoint
+            probed += ScoutRoutePlanner.routeKey(activeNow)
             var probes = wave(probed, width, parallel)
-            probed += probes.map { it.candidate.endpoint }
+            probed += probes.map { ScoutRoutePlanner.routeKey(it.candidate) }
             val measured = probes.map { it.candidate }.toMutableList()
             for (p in probes) memory.record(p.candidate)
-            var ranked = probes.filter { it.candidate.ok }.sortedByDescending { LinkIntelligence.utility(it.candidate.score, it.candidate.samples, memory[it.candidate.endpoint]?.reliability ?: 0.5f) }
-            // The runner-up stays up as a warm standby: when the live link goes silent the controller flips the mux
-            // to it with no search and no gap (1.18.0). With a healthy link the best measured edge is the standby,
-            // because nothing is switched onto; with a silent link the best is the replacement and the next one is.
-            // When a weak-but-answering link is replaceable, keep the runner-up warm just as for a silent link;
-            // do not hide the best measured replacement as the standby and then judge only the second-best.
-            val standbyPick = ranked.getOrNull(if (replaceable) 1 else 0)
+            var ranked = probes.filter { it.candidate.ok }.sortedByDescending { LinkIntelligence.utility(it.candidate.score, it.candidate.samples, memory[it.candidate]?.reliability ?: 0.5f) }
+            // Keep a runner-up warm for a recovery switch. During Turbo optimization the best is eligible to replace
+            // the current route, so the next-best is the standby; on an ordinary healthy scheduled look, the best
+            // measured route itself is the standby.
+            val switchEligible = replaceable || optimizeSearch
+            val standbyPick = ranked.getOrNull(if (switchEligible) 1 else 0)
             warmStandby?.let { if (it !== standbyPick) release(it) }
             warmStandby = standbyPick
             ranked = ranked.filter { it !== standbyPick }
             var pick = pickVerified(ranked, { judge(it) }) { release(it) }
-            if (pick == null && replaceable) {
-                // A candidate that was not quite enough to displace a slow-but-live path is still the best measured
-                // emergency standby if the current path then dies. Do not throw away the strongest working core.
+            if (pick == null && switchEligible) {
+                // A candidate that did not clear the switch margin stays warm as an emergency road; Turbo's initial
+                // pass uses the same rule when the current route is already usable. Do not throw away the best core.
                 val fallback = ranked.firstOrNull { LinkProbe.portOpen(it.port) }
                 if (fallback != null && fallback !== warmStandby) {
                     warmStandby?.let { release(it) }
                     warmStandby = fallback
-                    LogRepository.i("[Agent] the best measured edge ${fallback.candidate.endpoint} did not clear the live-link margin -> keeping it warm in case the current path dies")
+                    LogRepository.i("[Agent] the best measured edge ${fallback.candidate.endpoint} did not clear the switch margin -> keeping it warm in case the current path degrades")
                 }
             }
             if (pick == null && replaceable && level < 2) {
                 probes.filter { it !== warmStandby }.forEach { release(it) }
                 val second = wave(probed, LIVE_WIDTH_DEGRADED, parallel)
-                probed += second.map { it.candidate.endpoint }
+                probed += second.map { ScoutRoutePlanner.routeKey(it.candidate) }
                 measured += second.map { it.candidate }
                 for (p in second) memory.record(p.candidate)
                 probes = second
-                ranked = second.filter { it.candidate.ok }.sortedByDescending { LinkIntelligence.utility(it.candidate.score, it.candidate.samples, memory[it.candidate.endpoint]?.reliability ?: 0.5f) }
+                ranked = second.filter { it.candidate.ok }.sortedByDescending { LinkIntelligence.utility(it.candidate.score, it.candidate.samples, memory[it.candidate]?.reliability ?: 0.5f) }
                 pick = pickVerified(ranked, { judge(it) }) { release(it) }
             }
             // Background probes never become the session unless they win: the rest is released now.
@@ -932,7 +1031,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             results = mergeResults(results, measured)
 
             if (pick == null) {
-                val nextLookSec = if (faded) fadedRetrySec(++fadedRetries) else intervalSec
+                if (optimizeSearch) turboOptimizationPending = false
+                val nextLookSec = if (faded) LinkJudgement.fadedRetrySeconds(++fadedRetries) else intervalSec
                 if (faded) cooldownUntil = System.currentTimeMillis() + nextLookSec * 1000L
                 LogRepository.i(
                     if (silent) "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint}) is silent and no measured edge answered " +
@@ -1014,6 +1114,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     current = activeNow
                 }
             }
+            if (optimizeSearch) turboOptimizationPending = false
             if (signal >= 0) tuning.outcome(signal, switched = ok)
             ticks = 0
             silentStreak = 0
@@ -1026,7 +1127,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     }
 
     /**
-     * The strongest measured link that still beats [current] and whose core still answers — measured a moment ago,
+     * The strongest measured route that still beats [current] and whose core still answers — measured a moment ago,
      * but a core is a process, and the first switch of the last release went to a core that no longer did. A dead
      * one is released and the next candidate is tried, so a winner is never lost to its own runner.
      */
@@ -1035,7 +1136,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         while (remaining.isNotEmpty()) {
             val p = remaining.firstOrNull { accept(it.candidate) } ?: return null
             val w = p.candidate
-            val rtt = runCatching { LinkProbe.ping(p.port, "verify", 8) }.getOrDefault(-1)
+            val rtt = runCatching { LinkProbe.ping(p.port, "verify", VERIFY_TIMEOUT_SEC, retryOnFailure = false) }.getOrDefault(-1)
             if (rtt >= 0 || LinkProbe.portOpen(p.port)) return w to p
             LogRepository.w("[Agent] ${w.label} ${w.endpoint} measured ${(w.score * 100).toInt()}% but its core no longer answers (rtt=$rtt) -> next candidate")
             release(p)
@@ -1046,21 +1147,24 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     // ------------------------------------------------------------------ measuring
 
-    /** Delay before the next look at a faded link: 1 min, 2, 4, then every 5 min. */
-    private fun fadedRetrySec(retries: Int): Int = (FADED_RETRY_BASE_SEC shl (retries - 1).coerceIn(0, 4)).coerceAtMost(FADED_RETRY_CAP_SEC)
-
     /** The link the tunnel is on right now, measured through the user-facing port. */
-    private suspend fun measureCurrent(base: AetherConfig, port: Int, bytes: Int, known: ScoutCandidate?, windowNs: Long = LinkProbe.DOWNLOAD_WINDOW_NS): ScoutCandidate {
-        val label = known?.label ?: protocolLabel(base)
-        val proto = known?.protocol ?: base.protocol.name.lowercase()
-        val transport = known?.transport ?: if (base.protocol == AetherProtocol.MASQUE && base.h2Mode) "h2" else if (base.protocol == AetherProtocol.MASQUE) "h3" else "udp"
-        val endpoint = known?.endpoint ?: "—"
-        val r = LinkProbe.measure(port, bytes, "current $label", windowNs = windowNs)
+    private suspend fun measureCurrent(
+        base: AetherConfig,
+        port: Int,
+        bytes: Int,
+        known: ScoutCandidate?,
+        windowNs: Long = LinkProbe.DOWNLOAD_WINDOW_NS,
+        callTimeoutSec: Long = 12,
+    ): ScoutCandidate {
+        val route = known ?: ScoutRoutePlanner.currentCandidate(base)
+        val label = route.label
+        val r = LinkProbe.measure(port, bytes, "current $label", callTimeoutSec = callTimeoutSec, windowNs = windowNs)
         return ScoutCandidate(
             label = label,
-            endpoint = endpoint,
-            protocol = proto,
-            transport = transport,
+            endpoint = route.endpoint,
+            protocol = route.protocol,
+            transport = route.transport,
+            path = route.path,
             latencyMs = r.latencyMs,
             kbps = r.kbps,
             score = if (r.ok) LinkProbe.score(r.latencyMs, r.kbps, r.failures) else 0f,
@@ -1073,11 +1177,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     /**
      * Starts a throw-away core on [port] pinned to the candidate's edge, measures it, leaves it running for the caller.
      *
-     * The core listens only once its edge answered the handshake and the data-plane check, so "listening" is the
-     * verdict. It gets the whole probe budget to get there: the core's own handshake window for a pinned edge is
-     * 10 s with retransmits, and a lossy 400 ms link legitimately needs 6-9 s of it. The old 5 s wait declared
-     * such an edge dead while its handshake was still being retransmitted, which is how a search of twelve edges
-     * came home with one or none. Only a core that reports an error, or whose process gives up, ends the wait early.
+     * The core listens only once its edge answered the handshake and data-plane check, so "listening" alone is not
+     * success: the route still needs a measured HTTP response and download. A pinned direct route gets the bounded
+     * listener wait below; GOOL and configured-upstream paths receive longer minimum waits because their setup has
+     * extra handshakes. The whole search deadline still cancels probes that have not finished by its tail.
      */
     private suspend fun probeCandidate(base: AetherConfig,
          cand: ScoutCandidate,
@@ -1087,7 +1190,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
          timeoutMs: Long = PROBE_TIMEOUT_MS,
          windowNs: Long = LinkProbe.DOWNLOAD_WINDOW_NS,
         gate: (suspend (Int) -> Boolean)? = null,
-        deadlineAtStart: Long = Long.MAX_VALUE): Probe {
+        deadlineAtStart: Long = Long.MAX_VALUE,
+        measurementBudgetMs: Long = MEASURE_TIMEOUT_MS,
+        callTimeoutSec: Long = PROBE_CALL_TIMEOUT_SEC): Probe {
         val runner = AetherProcessRunner(context, probeMode = true)
         val httpPort = port + PROBE_HTTP_PORT_OFFSET
         val cfg = probeConfig(base, cand, httpPort)
@@ -1121,26 +1226,28 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (!listening) {
                 val why = if (runner.connectionStatus.value == ConnectionStatus.ERROR) "core gave up" else "no listener within ${handshakeMs / 1000}s (edge not answering the handshake)"
                 LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer ($why)")
-            } else {
-                listeningProbes.incrementAndGet()
                 return Probe(runner, cfg, port, httpPort, result)
             }
+            // Keep the give-up guard aware of a core that's listening while its bounded measurement runs.
+            // Returning here used to hand back an unmeasured candidate as a failure, so every successful handshake
+            // was thrown away before link quality could be tested.
+            listeningProbes.incrementAndGet()
             val readyAfterMs = System.currentTimeMillis() - startedAt
             // Phase 2, the measurement, with a budget of its own: three round trips and one or two downloads
             // (a second one on the warm connection for a contender), the steady-state figure the search ranks on.
             // Each request is cut off after [PROBE_CALL_TIMEOUT_SEC] on its own, so a stalled edge cannot hold
             // its slot for longer than the measurement budget. The budget is the search's time left, so a probe
             // started late never runs past the search's deadline (1.17.2: 31 s on a 14 s budget).
-            val measureBudget = min(MEASURE_TIMEOUT_MS, (deadlineAtStart - System.currentTimeMillis()).coerceAtLeast(MIN_MEASURE_MS))
+            val measureBudget = min(measurementBudgetMs, (deadlineAtStart - System.currentTimeMillis()).coerceAtLeast(MIN_MEASURE_MS))
             val r = withTimeoutOrNull(measureBudget) {
                 delay(250)
-                LinkProbe.measure(port, bytes, "${cand.label} ${cand.endpoint}", confirmAboveScore = GOOD_LINK_SCORE, callTimeoutSec = PROBE_CALL_TIMEOUT_SEC, windowNs = windowNs, gate = gate)
+                LinkProbe.measure(port, bytes, "${cand.label} ${cand.endpoint}", confirmAboveScore = GOOD_LINK_SCORE, callTimeoutSec = callTimeoutSec, windowNs = windowNs, gate = gate)
             }
             if (r != null && r.ok) {
                 result = cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures), samples = r.samples)
                 LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: listening after $readyAfterMs ms, measured in ${System.currentTimeMillis() - startedAt - readyAfterMs} ms")
             } else {
-                LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer (${if (r == null) "measurement did not finish in ${MEASURE_TIMEOUT_MS / 1000}s" else "measurement failed"})")
+                LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer (${if (r == null) "measurement did not finish in ${measureBudget / 1000}s" else "measurement failed"})")
             }
         } catch (e: Throwable) {
             // Cancelled or failed: this core is nobody's session. (The caller releases the finished probes.)
@@ -1155,19 +1262,6 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     /** Milliseconds left before the search deadline, never less than [MIN_PROBE_TIMEOUT_MS]. */
     private fun budgetLeft(deadline: Long): Long = (deadline - System.currentTimeMillis()).coerceAtLeast(MIN_PROBE_TIMEOUT_MS)
 
-    /**
-     * The second hop of a pinned GOOL probe: the next WARP edge of the pool on the outer edge's own port (that
-     * port answered WireGuard on this carrier a moment ago, so it is the one worth trying first). Deterministic
-     * per outer edge, so a candidate measures the same path every time. Never the outer edge itself.
-     */
-    private fun innerHopFor(outer: String): String {
-        val outerIp = outer.substringBefore(":")
-        val port = outer.substringAfter(":", "2408")
-        val idx = EDGE_IPS.indexOf(outerIp).let { if (it < 0) 0 else it }
-        val ip = EDGE_IPS[(idx + 1) % EDGE_IPS.size]
-        return "$ip:$port"
-    }
-
     private suspend fun waitForPortFree(port: Int, maxMs: Long) {
         var waited = 0L
         while (waited < maxMs && LinkProbe.portOpen(port)) {
@@ -1177,42 +1271,27 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     }
 
     private fun probeConfig(base: AetherConfig, cand: ScoutCandidate, httpPort: Int): AetherConfig {
-        val proto = runCatching { AetherProtocol.valueOf(cand.protocol.uppercase()) }.getOrDefault(base.protocol)
-        // A pinned edge dials one gateway; "auto" lets the core scan its own (GOOL inside the two-layer link).
-        val pinned = cand.endpoint.contains(":")
-        // Two-layer link: keep the road (Psiphon SOCKS) from the session so the probe measures the real path.
-        val road = base.upstreamProxyEnabled && base.upstreamProxy.isNotBlank()
-        // GOOL is two nested WireGuard hops. With only the outer edge pinned the core scans for an inner one,
-        // which takes longer than any probe budget: every GOOL probe came home "not ready in time" (a search of
-        // twelve measured none, and the connect fell back to an unmeasured one). Both hops are pinned here, so
-        // the probe core dials and listens within seconds; the session core still scans for its own inner hop.
-        val goolPinned = pinned && proto == AetherProtocol.GOOL
-        return base.copy(
-            protocol = proto,
-            h2Mode = cand.transport == "h2",
-            peer = if (pinned && !goolPinned) cand.endpoint else "",
-            wgPeer = if (pinned && proto == AetherProtocol.WG) cand.endpoint else "",
-            wiwOuter = if (goolPinned) cand.endpoint else "",
-            wiwInner = if (goolPinned) innerHopFor(cand.endpoint) else "",
-            wiwScan = false,
-            // Session-grade from the start: the winning probe is adopted as the session core, so it has to
-            // reconnect like one. The core's own startup data check (a DNS probe to 8.8.8.8, which WARP egress
-            // answers unreliably) stays off — the HTTP measurement through the SOCKS port is the real check.
+        // Route application and probing share one builder so the route measured here is exactly the one that can be
+        // adopted or switched to later. GOOL receives both pinned hops; Zero Trust's AUTO candidate retains its auth.
+        val route = checkNotNull(ScoutRoutePlanner.applyCandidate(base, cand)) {
+            "Unsupported scout route ${cand.protocol}/${cand.transport}/${cand.path}"
+        }
+        return route.copy(
+            // Session-grade from the start: the winning probe may be adopted as the session core. The app confirms
+            // its data plane using measured HTTP traffic instead of the core's unreliable startup DNS check.
             quickReconnect = false,
             smartReconnect = base.smartReconnect,
             reconnectRetryLimit = base.reconnectRetryLimit,
             reconnectSecs = base.reconnectSecs,
             noDataCheck = true,
             validateSecs = PROBE_VALIDATE_SECS,
-            echEnabled = false,
             httpProxyEnabled = true,
             httpPort = httpPort.toString(),
             cloakEnabled = false,
             mimEnabled = false,
             psiphonEnabled = false,
+            psiphonOnly = false,
             torEnabled = false,
-            upstreamProxyEnabled = road,
-            upstreamProxy = if (road) base.upstreamProxy else "",
             shareHotspot = false,
             firewallMark = "",
             bestConnectionEnabled = false,
@@ -1223,90 +1302,20 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
     // ------------------------------------------------------------------ candidates
 
-    /**
-     * WireGuard gets the biggest share (it carries the flagship profile): eight edges spread
-     * over the WARP port range, plus MASQUE on 443 as alternatives. The remembered best link,
-     * when fresh, is measured first.
-     */
-    private fun buildCandidates(base: AetherConfig, seeds: List<ScoutCandidate>): List<ScoutCandidate> {
-        val ips = EDGE_IPS.shuffled(Random(System.nanoTime()))
-        // Only the user's own protocol is measured, so a win never rewrites the protocol they chose (a WireGuard
-        // user used to be switched to MASQUE when a MASQUE edge measured better). The carrier may differ within a
-        // protocol (MASQUE H3 vs H2, GOOL H3 vs H2); WireGuard is UDP only. Through a SOCKS road only TCP fits.
-        val road = base.upstreamProxyEnabled && base.upstreamProxy.isNotBlank()
-        val groups: List<List<Slot>> = when (base.protocol) {
-            AetherProtocol.WG -> listOf(wgSlots(MAX_CANDIDATES))
-            AetherProtocol.GOOL -> if (road) listOf(
-                slots("gool", "h2", 443, "GOOL H2", MAX_CANDIDATES),
-            ) else listOf(
-                slots("gool", "h3", 443, "GOOL H3", 8),
-                slots("gool", "h2", 443, "GOOL H2", 4),
-            )
-            AetherProtocol.MASQUE -> if (road) listOf(
-                slots("masque", "h2", 443, "MASQUE H2", MAX_CANDIDATES),
-            ) else if (base.h2Mode) listOf(
-                slots("masque", "h2", 443, "MASQUE H2", 8),
-                slots("masque", "h3", 443, "MASQUE H3", 4),
-            ) else listOf(
-                slots("masque", "h3", 443, "MASQUE H3", 8),
-                slots("masque", "h2", 443, "MASQUE H2", 4),
-            )
-            else -> emptyList()
-        }
-        // On a metered link one wave: the remembered edges lead it, and a second wave of fresh edges cost as much again
-        // while it found nothing in the 1.18.9 device log (12 probes, none answered, 18 s).
-        val max = if (isMetered()) METERED_MAX_CANDIDATES else MAX_CANDIDATES
-        val fresh = interleave(groups).take(max).mapIndexed { i, slot ->
-            ScoutCandidate(
-                label = slot.label,
-                endpoint = if (slot.pinned) "${ips[i % ips.size]}:${slot.port}" else AUTO_ENDPOINT,
-                protocol = slot.protocol,
-                transport = slot.transport,
-            )
-        }
-        // Last session's strongest edges of this protocol go first, so a repeat search usually ends after
-        // its first wave; a remembered link of another protocol is not a candidate here.
-        val proto = base.protocol.name.lowercase()
-        val remembered = seeds
-            .filter { it.protocol.lowercase() == proto && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
-            .distinctBy { it.endpoint }
-            .take(REMEMBERED_FIRST)
-        if (remembered.isEmpty()) return fresh
-        return remembered.map { it.copy(ok = false, latencyMs = -1, kbps = -1, score = 0f, isCurrent = false) } +
-            fresh.filter { c -> remembered.none { it.endpoint == c.endpoint } }.take(max - remembered.size)
-    }
-
-    /**
-     * WireGuard edges over the ports WARP answers on, three edges per port in the core's own order (most-open
-     * first): a wave of six then covers two ports, so one throttled or blocked port cannot blank the whole wave.
-     */
-    private fun wgSlots(n: Int): List<Slot> = List(n) { i -> Slot("wg", "udp", WG_PORTS[min(i / WG_EDGES_PER_PORT, WG_PORTS.size - 1)], "WireGuard") }
-
-    private fun slots(protocol: String, transport: String, port: Int, label: String, n: Int): List<Slot> =
-        List(n) { Slot(protocol, transport, port, label) }
-
-    private fun <T> interleave(groups: List<List<T>>): List<T> {
-        val out = ArrayList<T>()
-        val max = groups.maxOfOrNull { it.size } ?: 0
-        for (i in 0 until max) {
-            for (g in groups) {
-                if (i < g.size) out.add(g[i])
-            }
-        }
-        return out
-    }
+    /** Builds a capped, fair route set, with compatible remembered routes mixed into their own family. */
+    private fun buildCandidates(base: AetherConfig, seeds: List<ScoutCandidate>): List<ScoutCandidate> =
+        ScoutRoutePlanner.buildCandidates(
+            config = base,
+            seeds = seeds,
+            shuffledIps = ScoutRoutePlanner.edgeIps.shuffled(Random(System.nanoTime())),
+            maxCandidates = if (isMetered()) METERED_MAX_CANDIDATES else MAX_CANDIDATES,
+            preferredProtocol = base.protocol.name.lowercase(),
+            preferredTransport = ScoutRoutePlanner.currentCandidate(base).transport,
+        )
 
     private fun mergeResults(old: List<ScoutCandidate>, fresh: List<ScoutCandidate>): List<ScoutCandidate> {
-        val key = { c: ScoutCandidate -> "${c.protocol}|${c.endpoint}" }
-        val freshKeys = fresh.map(key).toSet()
-        return old.filter { key(it) !in freshKeys } + fresh
-    }
-
-    private fun protocolLabel(cfg: AetherConfig): String = when (cfg.protocol) {
-        AetherProtocol.MASQUE -> if (cfg.h2Mode) "MASQUE H2" else "MASQUE H3"
-        AetherProtocol.WG -> "WireGuard"
-        AetherProtocol.GOOL -> "GOOL"
-        else -> cfg.protocol.displayName
+        val freshKeys = fresh.map(ScoutRoutePlanner::routeKey).toSet()
+        return old.filter { ScoutRoutePlanner.routeKey(it) !in freshKeys } + fresh
     }
 
     /**
@@ -1340,7 +1349,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     private val twoLayerSession: Boolean
         get() = runCatching { host.sessionConfig().upstreamProxyEnabled }.getOrDefault(false)
 
-    data class SavedBest(val protocol: String, val endpoint: String, val transport: String, val label: String)
+    data class SavedBest(
+        val protocol: String,
+        val endpoint: String,
+        val transport: String,
+        val label: String,
+        val path: String = ScoutRoutePlanner.DIRECT_PATH,
+        /** Original save time; retained routes must expire from their actual measurement, not from a later merge. */
+        val savedAtMs: Long = 0L,
+    )
 
     companion object {
         const val KEY_BEST = "scout_last_best"
@@ -1367,19 +1384,13 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val STRONG_GRACE_MS: Long = 2_500L
         /** When no probe has answered after this share of the budget, the search is given up: nothing is listening. */
         const val PRE_GIVEUP_SHARE: Float = 0.75f
-        /** Budget of one probe core's handshake (the listener wait) — the core's own window for a pinned edge, which
-         *  retransmits the handshake at 0.75 s, 2 s and 5 s; the measurement has [MEASURE_TIMEOUT_MS] of its own.
-         *  8 s, not 10: with three probes at a time, two edges that never answer used to hold two slots for 10 s
-         *  each and eat a third of the 14 s budget for nothing (1.18.1 log: "no listener within 10s" twice, one
-         *  of four edges measured, 25 s spent). An edge that needs the 10 s retransmit is not a fast edge. */
+        /** Listener wait for a pinned direct route; GOOL and configured-upstream routes have longer minimum waits. */
         const val PROBE_TIMEOUT_MS: Long = 5_000L
+        /** Minimum listener wait for a candidate launched near the search deadline. */
         const val MIN_PROBE_TIMEOUT_MS: Long = 4_000L
-        /** A measurement never gets less than this, whatever is left of the search (one handshake and a download). */
+        /** Minimum measurement window once a probe core is listening. */
         const val MIN_MEASURE_MS: Long = 5_000L
-        /** Budget of the measurement itself once the core listens: three round trips and one or two downloads.
-         *  8 s: a 300 KB download that has not finished by then is measuring a slow link; the figure would only
-         *  confirm what the round trips already said (1.18.1 log: "measurement did not finish in 14s" on a 14 s budget). */
-        /** The measurement of one probe. 6 s cut off every slow-but-alive edge as "did not finish" (1.18.10 device log: twelve edges, none measured, HTTP round-trips of 2-4 s); the search's own deadline still bounds it. */
+        /** Upper bound for a probe's HTTP measurement; the shared search deadline can cut it shorter. */
         const val MEASURE_TIMEOUT_MS: Long = 13_000L
         /** Per-request cut-off of a probe measurement (seconds). */
         const val PROBE_CALL_TIMEOUT_SEC: Long = 10L
@@ -1395,10 +1406,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val MAX_CANDIDATES = 12
         /** Candidates of one pre-connect search on a metered link (one wave of [PARALLEL]). */
         const val METERED_MAX_CANDIDATES = 6
-        /** Probe cores measuring at the same time. Six at once on an 8-core phone starved each other and the
-         *  measurements themselves (the same edge read 2-3x apart between runs); three leave the cores room and
-         *  the phone's radios. Four with the 8 s handshake window: twelve edges fit three rounds inside the budget
-         *  where three with 10 s did not (1.18.1 log: four of twelve edges tested in 25 s). */
+        /** Maximum number of short-lived cores measuring concurrently during the pre-connect search. */
         const val PARALLEL = 6
         /** Probe cores bind userPort+10..+10+PROBE_PORT_COUNT-1 (their HTTP proxies 100 above). */
         const val PROBE_PORT_COUNT = 8
@@ -1421,20 +1429,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // on schedule, when the heartbeat asks for one, or the moment the link goes silent — never next to the
         // user's own download. A link that only got slower is measured and logged, never replaced (1.18.0).
 
-        /** Sensing tick of the agent. */
-        const val AGENT_TICK_MS: Long = 10_000L
+        /** Sensing tick of the agent; two missed ticks start recovery without waiting half a minute. */
+        const val AGENT_TICK_MS: Long = 5_000L
         /** This many ticks without an answer while the user is idle: the link is silent, replaced at once. */
         const val AGENT_SILENT_TICKS = 2
-        /** The user is downloading above this: nothing is judged from the link, no probe starts next to it. */
-        const val USER_ACTIVE_BPS = 100_000L
-        /** A scheduled look of a healthy link waits for the user's download, at most this long. */
-        const val DEFER_MAX_MS: Long = 120_000L
-        /** A faded link that a search could not replace is searched again after this long at the earliest. */
-        const val AGENT_COOLDOWN_MS: Long = 90_000L
-        /** A faded link the agent could not replace is looked at again after this long, doubling per failed look... */
-        const val FADED_RETRY_BASE_SEC: Int = 60
-        /** ...up to this: the edges are one carrier's, a wave a minute would itself be the contention. */
-        const val FADED_RETRY_CAP_SEC: Int = 300
+        /** Any sustained real download above 20 KB/s is protected; probes switch to one tiny sample alongside it. */
+        const val USER_ACTIVE_BPS = 20_000L
+        /** A faded link that a search could not replace is rechecked at this minimum interval. */
+        const val AGENT_COOLDOWN_MS: Long = 20_000L
         /** Width of the agent's search wave: light = a healthy link's scheduled look; normal = a faded link; wide =
          *  the second wave, or a faded link the previous search could not replace. */
         const val LIVE_WIDTH_LIGHT = 2
@@ -1444,23 +1446,22 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // ---- self-tuning (LinkIntelligence.Tuning): bounds of the two learned thresholds
         const val TUNING_SLOW_MIN = 1.5f
         const val TUNING_MIN_SHARE = 0.2f
-        /** Live waves: cores at a time (one while the user downloads), edges per wave (a light look / a wide search). */
+        /** Live waves: normally two cores; one when the user is active or a Psiphon chain is carrying traffic. */
         const val LIVE_PARALLEL = 2
         const val LIVE_PARALLEL_BUSY = 1
-        const val LIVE_WIDTH = 4
-        const val LIVE_WIDTH_DEGRADED = 6
-        /** Bound the live link's own measurement so a stalled edge cannot hold the re-search before candidates start. */
-        const val LIVE_MEASURE_BUDGET_MS: Long = 15_000L
-        /** Live waves measure with short downloads: comparable with each other and with the live link, room for the user. */
-        const val LIVE_WINDOW_NS: Long = 3_000_000_000L
-        const val LIVE_BYTES_UNMETERED = 1_000_000
-        const val LIVE_BYTES_METERED = 400_000
-        /** Turbo with no proven edge yet: a short search (the proven-edge core is adopted, so still no second handshake). */
-        const val TURBO_PRE_BUDGET_MS: Long = 8_000L
-
-        /** Ports the WARP edges answer WireGuard on (the core's own scan list, most-open first). */
-        private val WG_PORTS = listOf(2408, 1701, 4500, 880, 908, 854, 500, 955)
-        private const val WG_EDGES_PER_PORT = 3
+        const val LIVE_WIDTH = 2
+        const val LIVE_WIDTH_DEGRADED = 4
+        /** Current-link and candidate checks are short so recovery does not wait on a full speed-test-sized sample. */
+        const val LIVE_MEASURE_BUDGET_MS: Long = 6_000L
+        const val LIVE_CHAIN_MEASURE_BUDGET_MS: Long = 9_000L
+        const val LIVE_PROBE_CALL_TIMEOUT_SEC: Long = 6L
+        const val LIVE_CHAIN_PROBE_CALL_TIMEOUT_SEC: Long = 10L
+        const val VERIFY_TIMEOUT_SEC: Int = 4
+        /** Live waves stop after a short sample; the current session stays primary and user traffic has priority. */
+        const val LIVE_WINDOW_NS: Long = 2_000_000_000L
+        const val LIVE_BYTES_UNMETERED = 250_000
+        const val LIVE_BYTES_METERED = 120_000
+        const val LIVE_BYTES_BUSY = 32_000
 
         /** The best link of the last 12 hours, if any — seeded into the next search first. */
         fun loadSavedBest(context: Context, key: String = KEY_BEST): SavedBest? {
@@ -1469,16 +1470,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             } catch (_: Exception) {
                 ""
             }
-            val parts = raw.split("|")
-            if (parts.size < 5) return null
-            val ts = parts[4].trim().toLongOrNull() ?: return null
-            if (System.currentTimeMillis() - ts > BEST_TTL_MS) return null
-            val endpoint = parts[1].trim()
-            if (!endpoint.contains(":") && endpoint != AUTO_ENDPOINT) return null
-            return SavedBest(parts[0].trim().lowercase(), endpoint, parts[2].trim(), parts[3].trim())
+            return parseSaved(raw, BEST_TTL_MS)
         }
 
-        /** The strongest edges of the last [TOP_TTL_MS], best first. */
+        /** The strongest compatible routes of the last [TOP_TTL_MS], best first. */
         fun loadTop(context: Context): List<SavedBest> {
             val raw = try {
                 getSettings(PlatformContext(context)).getString(KEY_TOP, "")
@@ -1498,37 +1493,80 @@ class ConnectionScout(private val context: Context, private val host: Host) {
          */
         fun rememberTop(context: Context, ranked: List<ScoutCandidate>) {
             runCatching {
-                val now = System.currentTimeMillis()
-                val fresh = ranked.filter { it.ok && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
-                    .sortedByDescending { it.score }
-                val measuredNow = ranked.map { it.endpoint }.toSet()
-                val kept = loadTop(context).filter { it.endpoint !in measuredNow }
-                val lines = fresh.map { "${it.protocol}|${it.endpoint}|${it.transport}|${it.label}|$now" } +
-                    kept.map { "${it.protocol}|${it.endpoint}|${it.transport}|${it.label}|$now" }
-                getSettings(PlatformContext(context)).putString(KEY_TOP, lines.take(REMEMBERED_FIRST).joinToString("\n"))
+                val merged = mergeRememberedTop(loadTop(context), ranked, System.currentTimeMillis())
+                getSettings(PlatformContext(context)).putString(KEY_TOP, merged.joinToString("\n", transform = ::serializeSaved))
             }
         }
 
-        /** Drops one remembered edge (it did not answer): the next connect does not try it first again. */
-        fun forgetTopEndpoint(context: Context, endpoint: String) {
+        /** Pure merge used by [rememberTop]: only routes actually measured now receive a new expiry window. */
+        internal fun mergeRememberedTop(
+            existing: List<SavedBest>,
+            ranked: List<ScoutCandidate>,
+            nowMs: Long,
+        ): List<SavedBest> {
+            val fresh = ranked.filter { it.ok && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
+                .distinctBy(ScoutRoutePlanner::routeKey)
+                .sortedByDescending { it.score }
+                .map { candidate ->
+                    SavedBest(
+                        protocol = candidate.protocol,
+                        endpoint = candidate.endpoint,
+                        transport = candidate.transport,
+                        label = candidate.label,
+                        path = ScoutRoutePlanner.normalizePath(candidate.path),
+                        savedAtMs = nowMs,
+                    )
+                }
+            val measuredNow = ranked.map(ScoutRoutePlanner::routeKey).toSet()
+            val kept = existing.filter { saved ->
+                savedAsCandidate(saved)?.let { ScoutRoutePlanner.routeKey(it) !in measuredNow } ?: true
+            }
+            return (fresh + kept).distinctBy { saved ->
+                savedAsCandidate(saved)?.let(ScoutRoutePlanner::routeKey) ?:
+                    ScoutRoutePlanner.routeKey(saved.protocol, saved.transport, saved.path, saved.endpoint)
+            }.take(REMEMBERED_FIRST)
+        }
+
+        internal fun serializeSaved(saved: SavedBest): String =
+            "${saved.protocol}|${saved.endpoint}|${saved.transport}|${saved.label}|${ScoutRoutePlanner.normalizePath(saved.path)}|${saved.savedAtMs}"
+
+        /** Drops only one protocol/transport/path/edge record; sibling routes remain eligible. */
+        fun forgetTopRoute(context: Context, candidate: ScoutCandidate) {
             runCatching {
-                val now = System.currentTimeMillis()
-                val rest = loadTop(context).filterNot { it.endpoint == endpoint }
-                getSettings(PlatformContext(context)).putString(
-                    KEY_TOP,
-                    rest.joinToString("\n") { "${it.protocol}|${it.endpoint}|${it.transport}|${it.label}|$now" },
-                )
+                val key = ScoutRoutePlanner.routeKey(candidate)
+                val rest = loadTop(context).filterNot { saved ->
+                    savedAsCandidate(saved)?.let(ScoutRoutePlanner::routeKey) == key
+                }
+                getSettings(PlatformContext(context)).putString(KEY_TOP, rest.joinToString("\n", transform = ::serializeSaved))
             }
         }
 
-        private fun parseSaved(line: String): SavedBest? {
+        internal fun parseSaved(
+            line: String,
+            ttlMs: Long = TOP_TTL_MS,
+            nowMs: Long = System.currentTimeMillis(),
+        ): SavedBest? {
             val parts = line.split("|")
             if (parts.size < 5) return null
-            val ts = parts[4].trim().toLongOrNull() ?: return null
-            if (System.currentTimeMillis() - ts > TOP_TTL_MS) return null
+            val hasPath = parts.size >= 6
+            val rawPath = if (hasPath) parts[4].trim() else ScoutRoutePlanner.DIRECT_PATH
+            if (!rawPath.equals(ScoutRoutePlanner.DIRECT_PATH, ignoreCase = true) &&
+                !rawPath.equals(ScoutRoutePlanner.UPSTREAM_PATH, ignoreCase = true)
+            ) return null
+            val path = ScoutRoutePlanner.normalizePath(rawPath)
+            val timestampIndex = if (hasPath) 5 else 4
+            val ts = parts.getOrNull(timestampIndex)?.trim()?.toLongOrNull() ?: return null
+            if (nowMs - ts > ttlMs) return null
             val endpoint = parts[1].trim()
             if (!endpoint.contains(":") && endpoint != AUTO_ENDPOINT) return null
-            return SavedBest(parts[0].trim().lowercase(), endpoint, parts[2].trim(), parts[3].trim())
+            return SavedBest(
+                protocol = parts[0].trim().lowercase(),
+                endpoint = endpoint,
+                transport = parts[2].trim(),
+                label = parts[3].trim(),
+                path = ScoutRoutePlanner.normalizePath(path),
+                savedAtMs = ts,
+            )
         }
 
         /** A link that ends the search early: clearly strong, or good enough once a wave has been measured. */
@@ -1537,7 +1575,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
         fun rememberBest(context: Context, c: ScoutCandidate, key: String = KEY_BEST) {
             runCatching {
-                getSettings(PlatformContext(context)).putString(key, "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|${System.currentTimeMillis()}")
+                getSettings(PlatformContext(context)).putString(key, "${c.protocol}|${c.endpoint}|${c.transport}|${c.label}|${ScoutRoutePlanner.normalizePath(c.path)}|${System.currentTimeMillis()}")
             }
         }
 
@@ -1549,18 +1587,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** Turns a remembered link back into a candidate the search can measure first. */
         fun savedAsCandidate(saved: SavedBest): ScoutCandidate? {
             if (!saved.endpoint.contains(":") && saved.endpoint != AUTO_ENDPOINT) return null
-            return ScoutCandidate(label = saved.label.ifEmpty { saved.protocol.uppercase() }, endpoint = saved.endpoint, protocol = saved.protocol, transport = saved.transport)
+            return ScoutCandidate(
+                label = saved.label.ifEmpty { saved.protocol.uppercase() },
+                endpoint = saved.endpoint,
+                protocol = saved.protocol,
+                transport = saved.transport,
+                path = ScoutRoutePlanner.normalizePath(saved.path),
+            )
         }
 
-        /**
-         * Cloudflare WARP edge addresses the cores answer on (MASQUE on 443, WireGuard on the
-         * WARP ports). Spread over the documented ranges so a wave never probes the
-         * same /24 twice.
-         */
-        private val EDGE_IPS = listOf(
-            "162.159.192.1", "188.114.96.1", "162.159.193.1", "188.114.97.1", "162.159.195.1", "188.114.98.1",
-            "162.159.192.5", "188.114.99.1", "162.159.193.5", "162.159.204.1", "162.159.195.5", "188.114.96.5",
-            "188.114.97.250", "162.159.204.5", "188.114.98.5", "188.114.99.5",
-        )
     }
 }

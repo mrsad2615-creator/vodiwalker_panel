@@ -1218,12 +1218,17 @@ fun IosStatusHeroCard(
         },
         label = "statusColor"
     )
-    // Best-connection mode: the connect spends its first minute searching, say so instead of "finding servers".
+    // Best-connection mode: compare a bounded set of compatible routes before the core starts.
     val scoutSnapshot = Bridge.scoutState.collectAsState()
     val scoutPhase by remember { derivedStateOf { scoutSnapshot.value?.phase } }
-    // Key of the protocol chip's one-shot pop: the active link's edge. Derived, so a probe result that only
-    // moves the search's progress never re-composes this card — only a new link does.
-    val activeLinkKey by remember(config.protocol) { derivedStateOf { scoutSnapshot.value?.activeLink?.endpoint ?: config.protocol.name } }
+    // Key of the protocol chip's one-shot pop: the active route. Derived, so probe progress alone never
+    // re-composes this card; a protocol/transport/path change at the same endpoint still counts as a new route.
+    val activeLinkKey by remember(config.protocol) {
+        derivedStateOf {
+            scoutSnapshot.value?.activeLink?.let { "${it.protocol}|${it.transport}|${it.path}|${it.endpoint}" }
+                ?: config.protocol.name
+        }
+    }
     val scoutSearching = connectionStatus == ConnectionStatus.STARTING && scoutPhase == ScoutPhase.SEARCHING
     /** Two-layer connect progress: 1 = Psiphon road coming up, 2 = Cloudflare tunnel through it. */
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value

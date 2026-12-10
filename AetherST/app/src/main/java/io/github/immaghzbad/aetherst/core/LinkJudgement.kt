@@ -26,6 +26,10 @@ object LinkJudgement {
     const val LOW_TRAFFIC_STREAK_REQUIRED = 2
     const val LOW_TRAFFIC_RECHECK_COOLDOWN_MS = 5 * 60_000L
 
+    /** Retry a failed degraded-link search soon, then back off gently instead of leaving the link alone for minutes. */
+    const val FADED_RETRY_BASE_SEC = 20
+    const val FADED_RETRY_CAP_SEC = 120
+
     /** At or above this RTT, the path is considered too slow for the user's interactive tunnel. */
     const val WEAK_RTT_MS = 1_500
     /** A measured path below this throughput is not useful enough to keep as the primary road. */
@@ -62,6 +66,10 @@ object LinkJudgement {
 
     fun slowUserDownloadRequiresSearch(consecutiveSlowSamples: Int): Boolean =
         consecutiveSlowSamples >= LOW_TRAFFIC_STREAK_REQUIRED
+
+    /** 20, 40, 80, then at most 120 seconds: quicker recovery retries without an aggressive retry storm. */
+    fun fadedRetrySeconds(retries: Int): Int =
+        (FADED_RETRY_BASE_SEC shl (retries - 1).coerceIn(0, 4)).coerceAtMost(FADED_RETRY_CAP_SEC)
 
     /**
      * A weak link is replaced only by a measured path under the weak-RTT ceiling with a real speed gain. The

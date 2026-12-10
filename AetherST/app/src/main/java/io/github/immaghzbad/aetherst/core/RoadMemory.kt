@@ -5,8 +5,8 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Per-destination memory of which road worked, for the mux (see [SocksMux]).
  *
- * A session can have more than one road to the Internet at a time: the core of the user's own protocol
- * (WireGuard/MASQUE/GOOL → Cloudflare's exit), and the Psiphon chain (its own exit country and its own
+ * A session can have more than one road to the Internet at a time: the active core route
+ * (WireGuard/MASQUE/GOOL/Zero Trust → its configured exit), and the Psiphon chain (its own exit country and its own
  * resolver). The two do not reach the same places equally: a destination that is throttled or reset on one exit
  * may open at once on the other, and the reverse. Before this the road was decided by one rule for every
  * destination (Iranian → core, the rest → the chain) and a site that did not open simply did not open.

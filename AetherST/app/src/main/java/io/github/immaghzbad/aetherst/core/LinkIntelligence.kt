@@ -8,10 +8,9 @@ import kotlin.math.min
 /**
  * The agent's memory and judgement, kept apart from the probing itself so every rule here is one place.
  *
- * - [EdgeMemory]: what every edge has delivered so far — smoothed score, latency and throughput, hit/fail streaks,
- *   and a cooling-off period after repeated failures. Persisted between sessions (7 days), so the third search of
- *   a day does not start from zero: edges that keep working are tried first, edges that keep failing are left
- *   alone for a while.
+ * - [EdgeMemory]: what every protocol/transport/path/endpoint route has delivered so far — smoothed score, latency
+ *   and throughput, hit/fail streaks, and a cooling-off period after repeated failures. Persisted between sessions
+ *   (7 days), so reliable routes are tried first without letting one route family hide the others.
  * - [utility]: one number per link from the probe score, discounted by how sure the measurement is (one sample
  *   is a hint, three are a fact) and by the edge's track record.
  * - [decide]: the explicit switch decision with its margin and cost, able to say why in one line.
@@ -34,8 +33,8 @@ object LinkIntelligence {
     /** Below this many live candidates the cooling ones are probed again (a network where everything cools is one the memory knows nothing about). */
     private const val MIN_LIVE = 4
 
-    /** One edge's track record. Times are wall-clock milliseconds. */
-    class EdgeMemory(val endpoint: String) {
+    /** One route's track record. Times are wall-clock milliseconds; the key contains no proxy credentials. */
+    class EdgeMemory(val routeKey: String) {
         /** Smoothed probe score (0..1), 0 before the first success. */
         var score: Float = 0f
         /** Smoothed latency, ms. */
@@ -85,7 +84,7 @@ object LinkIntelligence {
             }
         }
 
-        fun serialize(): String = "$endpoint;$score;$latencyMs;$kbps;$hits;$fails;$streak;$lastOkAt;$lastTryAt"
+        fun serialize(): String = "$routeKey;$score;$latencyMs;$kbps;$hits;$fails;$streak;$lastOkAt;$lastTryAt"
 
         companion object {
             fun deserialize(line: String, now: Long): EdgeMemory? {
@@ -107,35 +106,57 @@ object LinkIntelligence {
         }
     }
 
-    /** The edges this device has measured, by endpoint. Not thread-safe: the agent is one coroutine. */
+    /** The routes this device has measured, by route key (legacy endpoint-only records remain readable). */
     class Memory(private val edges: LinkedHashMap<String, EdgeMemory> = LinkedHashMap()) {
         val size: Int get() = edges.size
 
         /** Edges with at least two hits and no failure streak: the ones the agent trusts. */
         fun provenCount(): Int = edges.values.count { it.hits >= 2 && it.streak <= 0 }
 
-        operator fun get(endpoint: String): EdgeMemory? = edges[endpoint]
+        /** Route-specific memory, with a legacy endpoint-only fallback for records written before route keys existed. */
+        operator fun get(candidate: ScoutCandidate): EdgeMemory? =
+            edges[ScoutRoutePlanner.routeKey(candidate)] ?: edges[candidate.endpoint]
+
+        operator fun get(key: String): EdgeMemory? = edges[key]
 
         /**
-         * Orders candidates: edges that delivered recently and reliably first, then the rest in the order given.
-         * Edges in cooldown come last — and are left out while at least [MIN_LIVE] others are available (one is
-         * always kept, to notice when it returns), so a dead edge costs nothing until its cooldown is over.
+         * Orders candidates by the device's track record, while round-robining route families so one historically
+         * good protocol cannot hide the first comparison from every other compatible protocol/transport. Cooling
+         * routes come last; when enough live routes exist, retain one cooling representative for every family that
+         * otherwise would disappear from a strong-mode comparison.
          */
         fun rank(candidates: List<ScoutCandidate>, now: Long, width: Int): List<ScoutCandidate> {
-            val (cooling, live) = candidates.partition { (edges[it.endpoint]?.cooldownLeft(now) ?: 0L) > 0L }
-            val liveRanked = live.sortedByDescending { edges[it.endpoint]?.prior ?: 0f }
-            if (liveRanked.size >= width || liveRanked.size >= MIN_LIVE) return liveRanked + cooling.take(1)
-            return liveRanked + cooling
+            val (cooling, live) = candidates.partition { (this[it]?.cooldownLeft(now) ?: 0L) > 0L }
+            fun fairRank(routes: List<ScoutCandidate>): List<ScoutCandidate> {
+                val families = routes.groupBy { ScoutRoutePlanner.familyKey(it) }
+                    .values
+                    .map { family -> family.sortedByDescending { this[it]?.prior ?: 0f } }
+                val ranked = ArrayList<ScoutCandidate>(routes.size)
+                val max = families.maxOfOrNull { it.size } ?: 0
+                for (i in 0 until max) for (family in families) if (i < family.size) ranked += family[i]
+                return ranked
+            }
+            val liveRanked = fairRank(live)
+            val coolingRanked = fairRank(cooling)
+            if (liveRanked.size >= width || liveRanked.size >= MIN_LIVE) {
+                val liveFamilies = liveRanked.map { ScoutRoutePlanner.familyKey(it) }.toSet()
+                val onePerMissingFamily = coolingRanked.distinctBy(ScoutRoutePlanner::familyKey)
+                    .filter { ScoutRoutePlanner.familyKey(it) !in liveFamilies }
+                return liveRanked + onePerMissingFamily
+            }
+            return liveRanked + coolingRanked
         }
 
         fun record(c: ScoutCandidate, now: Long = System.currentTimeMillis()) {
-            val m = edges.getOrPut(c.endpoint) { EdgeMemory(c.endpoint) }
+            val key = ScoutRoutePlanner.routeKey(c)
+            val m = edges.getOrPut(key) { EdgeMemory(key) }
             m.record(c.ok, c.latencyMs, c.kbps, c.score, now)
         }
 
-        /** An edge that measured well and lost its core a moment later: a failure on top of the hit (see the pre-search). */
+        /** A route that measured well and lost its core a moment later: a failure on top of the hit. */
         fun recordLost(c: ScoutCandidate, now: Long = System.currentTimeMillis()) {
-            val m = edges.getOrPut(c.endpoint) { EdgeMemory(c.endpoint) }
+            val key = ScoutRoutePlanner.routeKey(c)
+            val m = edges.getOrPut(key) { EdgeMemory(key) }
             m.record(false, c.latencyMs, c.kbps, c.score, now)
         }
 
@@ -150,7 +171,7 @@ object LinkIntelligence {
                 val now = System.currentTimeMillis()
                 val raw = try { getSettings(PlatformContext(context)).getString(KEY_MEMORY, "") } catch (_: Exception) { "" }
                 val map = LinkedHashMap<String, EdgeMemory>()
-                raw.split("\n").forEach { line -> EdgeMemory.deserialize(line, now)?.let { map[it.endpoint] = it } }
+                raw.split("\n").forEach { line -> EdgeMemory.deserialize(line, now)?.let { map[it.routeKey] = it } }
                 return Memory(map)
             }
         }

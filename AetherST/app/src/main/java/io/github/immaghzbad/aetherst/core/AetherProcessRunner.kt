@@ -242,8 +242,8 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             )
 
             if (config.h2Mode) commandList.add("--h2")
-            if (config.echEnabled) commandList.add("--ech")
-            if (config.echEnabled) commandList.add("auto")
+            if (config.protocol == AetherProtocol.MASQUE && config.echEnabled) commandList.add("--ech")
+            if (config.protocol == AetherProtocol.MASQUE && config.echEnabled) commandList.add("auto")
 
             if (config.httpProxyEnabled) {
                 val httpBindHost = bindAddress.substringBefore(':')
@@ -251,7 +251,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 commandList.add("$httpBindHost:${config.httpPort}")
             }
 
-            if (config.h2Fragment) {
+            if (config.protocol == AetherProtocol.MASQUE && config.h2Mode && config.h2Fragment) {
                 commandList.add("--fragment")
                 commandList.add("--fragment-size")
                 commandList.add(config.fragmentSize)
@@ -417,14 +417,14 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             routingFile?.let { env["AETHER_ROUTES_FILE"] = it.absolutePath }
 
             if (config.h2Mode) env["AETHER_MASQUE_HTTP2"] = "1"
-            if (config.echEnabled) env["AETHER_ECH"] = "auto"
+            if (config.protocol == AetherProtocol.MASQUE && config.echEnabled) env["AETHER_ECH"] = "auto"
 
             if (config.httpProxyEnabled) {
                 val httpBindHost = bindAddress.substringBefore(':')
                 env["AETHER_HTTP_PROXY"] = "$httpBindHost:${config.httpPort}"
             }
 
-            if (config.h2Fragment) {
+            if (config.protocol == AetherProtocol.MASQUE && config.h2Mode && config.h2Fragment) {
                 env["AETHER_MASQUE_H2_FRAGMENT"] = "1"
                 env["AETHER_MASQUE_H2_FRAGMENT_SIZE"] = config.fragmentSize
                 env["AETHER_MASQUE_H2_FRAGMENT_DELAY"] = config.fragmentDelay

@@ -268,16 +268,17 @@ data class AetherConfig(
     val instantConnect: Boolean = true,
     /**
      * Turbo connect ("ultra-fast"): connect first, optimise later. The core is raised at once on the last proven
-     * edge of the user's own protocol (remembered by the best-connection scout for 24 h), else on the default
-     * edge — no search before the connect. The background re-search still follows (sooner for the first one),
-     * so the link is optimised without a disconnect. The chosen protocol is never changed.
+     * compatible route (remembered by the scout for 24 h), else on the default route — no search before the connect.
+     * Once usable, one light background pass compares compatible routes, yields while the user is downloading, and
+     * adopts a clearly stronger route through the make-before-break mux when available. Cross-protocol live switches
+     * are declined if that mux is unavailable.
      */
     val turboConnect: Boolean = false,
-    /** "Best & strongest connection" (Android): one or two quick waves of edge search BEFORE each connect, then a re-search every few minutes. */
+    /** "Best & strongest connection" (Android): a bounded, balanced search across compatible protocols/transports before each connect, then recovery and optional scheduled re-searches. */
     val bestConnectionEnabled: Boolean = false,
-    /** Minutes between background re-searches while best-connection mode is on (the default is every 3 minutes). */
+    /** Minutes between optional scheduled background re-searches while best-connection mode is on (30 or 60). */
     val bestConnectionIntervalMin: Int = 30,
-    /** Last-resort fallback: when the direct WireGuard/MASQUE link cannot come up, Psiphon brings the tunnel up automatically. */
+    /** Last-resort fallback: when the configured direct core route cannot come up, Psiphon may bring the tunnel up automatically. */
     val lastResortFallback: Boolean = true,
     /**
      * Two-layer link (v7): the Cloudflare tunnel (WireGuard/GOOL/MASQUE) dials through Psiphon, so the outer
@@ -286,8 +287,8 @@ data class AetherConfig(
      */
     val dualLayer: Boolean = true,
     /**
-     * Smart chain egress (Psiphon chain on): when the chain measures several times slower than the direct link of
-     * the user's own protocol — twice in a row — the chain is released for this session and the engine goes back
+     * Smart chain egress (Psiphon chain on): when the chain measures several times slower than the active direct
+     * core route — twice in a row — the chain is released for this session and the engine goes back
      * to the direct link without dropping the TUN. The chain settings stay as they are (the next connect tries it again).
      */
     val smartChainEgress: Boolean = true,
@@ -297,7 +298,8 @@ data class AetherConfig(
         protocol, noise, scanMode, ipMode, echEnabled, httpProxyEnabled, httpPort, perfProfile, h2Mode, h2Fragment,
         fragmentSize, fragmentDelay, noDataCheck, quickReconnect, socksHost, socksPort, peer, wgPeer, wiwOuter, wiwInner, wiwScan,
         keepaliveEnabled, keepalive, validateSecs, reconnectSecs, wgEndpointCooldownSecs, noProfileRetry, tlsGroups, connectionMode,
-        teamName, useGateway, smartReconnect, reconnectRetryLimit, dnsEnabled, dnsList, shareHotspot, upstreamProxy, upstreamProxyEnabled,
+        teamName, accessEmail, accessId, accessSecret, accessToken, ztStaySignedIn, ztTokenExpiry,
+        useGateway, smartReconnect, reconnectRetryLimit, dnsEnabled, dnsList, shareHotspot, upstreamProxy, upstreamProxyEnabled,
         routeSniffing, sniffingTimeoutMs, reprovision, cloakEnabled, cloakSniList, cloakTtlList, cloakJitterMin, cloakJitterMax,
         cloakFragment, cloakAdaptive, cloakFallbackPorts, cloakRandomizeSniCase, psiphonEnabled, psiphonChainOuter, psiphonSocksPort,
         psiphonEgressRegion, psiphonChainMode, psiphonMasqueOrder, psiphonViaAether, psiphonOnly, chainProvider, torEnabled, torMode,
@@ -405,6 +407,6 @@ data class AetherConfig(
     fun isTorActive(): Boolean = chainProvider == ChainProvider.TOR && torEnabled
 }
 
-/** How the next connect picks its link. NORMAL: the core's own fast scan (cached edge first). TURBO: connect first on the
- * last proven edge, optimise in the background. STRONG: measure the edges first, connect on the strongest, keep watching. */
+/** How the next connect picks its route. NORMAL: the core's own fast scan. TURBO: connect first on the last proven
+ * compatible route, then optimise in the background. STRONG: measure compatible routes first, connect on a winner, keep watching. */
 enum class ConnectStrategy { NORMAL, TURBO, STRONG }

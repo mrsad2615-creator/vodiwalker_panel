@@ -579,7 +579,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             return
         }
         val targetProtocol = when (presetId) {
-            // The flagship profile rides on WireGuard: lowest latency and strongest link of the WARP transports.
+            // The flagship preset starts from WireGuard; strong-mode scouting may select another compatible route for the session.
             "ultimate" -> AetherProtocol.WG
             "turbo", "thorough" -> AetherProtocol.MASQUE
             "stealth" -> AetherProtocol.GOOL

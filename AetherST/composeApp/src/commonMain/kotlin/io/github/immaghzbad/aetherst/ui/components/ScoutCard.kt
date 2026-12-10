@@ -66,9 +66,9 @@ fun scoutIntervalLabel(minutes: Int, strings: AppStrings): String =
     if (minutes >= 60 && minutes % 60 == 0) strings.HOURS_SHORT.replace("{n}", (minutes / 60).toString()) else strings.MINUTES_SHORT.replace("{n}", minutes.toString())
 
 /**
- * Dashboard card for the "best & strongest connection" scout. Shows the 60 s deep search as it
- * happens (radar, progress, live measurements), the locked link afterwards and the countdown to
- * the next background check. The switch turns the whole mode on or off. Reads the scout state
+ * Dashboard card for the "best & strongest connection" scout. Shows the bounded compatible-route
+ * comparison as it happens (radar, progress, live measurements), the active route afterwards and
+ * the countdown to the next optional scheduled check. The switch turns the whole mode on or off. Reads the scout state
  * itself: a probe result updates this card only, never the dashboard that hosts it.
  */
 @Composable
@@ -342,8 +342,10 @@ fun BestConnectionCard(
                                         height = (72 * s).dp,
                                     )
                                 }
+                                val activeRouteKey = active.routeUiKey()
                                 val others = (st?.candidates ?: emptyList())
-                                    .filter { it.ok && it != active }
+                                    .filter { it.ok && it.routeUiKey() != activeRouteKey }
+                                    .distinctBy { it.routeUiKey() }
                                     .sortedByDescending { it.score }
                                     .take(3)
                                 others.forEach { c ->
@@ -382,7 +384,7 @@ fun BestConnectionCard(
                                         )
                                         Spacer(modifier = Modifier.height((5 * s).dp))
                                         val bars = (listOfNotNull(active) + others)
-                                            .distinctBy { it.endpoint }
+                                            .distinctBy { it.routeUiKey() }
                                             .sortedByDescending { it.score }
                                             .take(4)
                                         RankedBars(
@@ -418,7 +420,13 @@ fun BestConnectionCard(
     }
 }
 
-/** One measured link: name, edge address, latency and a score meter with the throughput. */
+private fun ScoutCandidate.routeUiKey(): String =
+    "${protocol.lowercase()}|${transport.lowercase()}|${path.lowercase()}|${endpoint.lowercase()}"
+
+private fun ScoutCandidate.routePathLabel(strings: AppStrings): String =
+    if (path.equals("upstream", ignoreCase = true)) strings.UPSTREAM_PROXY else strings.ROUTING_FILTER_DIRECT
+
+/** One measured route: name, configured path, edge address, latency and a score meter with the throughput. */
 @Composable
 private fun CandidateRow(candidate: ScoutCandidate, s: Float, highlight: Boolean, strings: AppStrings) {
     val color = when {
@@ -432,12 +440,12 @@ private fun CandidateRow(candidate: ScoutCandidate, s: Float, highlight: Boolean
             .clip(RoundedCornerShape((10 * s).dp))
             .background(if (highlight) color.copy(alpha = 0.12f) else Design.inset.copy(alpha = 0.55f))
             // A fresh measurement of this row (a re-check that re-measured it) lights the row up once.
-            .flashOnChange(key = candidate.endpoint to candidate.score, color = color, strength = 0.28f)
+            .flashOnChange(key = "${candidate.routeUiKey()}|${candidate.score}", color = color, strength = 0.28f)
             .padding(horizontal = (10 * s).dp, vertical = (7 * s).dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = candidate.label,
+                text = "${candidate.label} · ${candidate.routePathLabel(strings)}",
                 color = Design.white,
                 fontSize = (11.5 * s).sp,
                 fontWeight = FontWeight.SemiBold,
@@ -492,7 +500,7 @@ private fun ActiveLinkRow(candidate: ScoutCandidate, s: Float, strings: AppStrin
             .clip(RoundedCornerShape((12 * s).dp))
             .background(Brush.verticalGradient(listOf(color.copy(alpha = 0.22f), color.copy(alpha = 0.08f))))
             // The seamless hand-off: the new link's panel lights up once as it takes over.
-            .flashOnChange(key = candidate.endpoint, color = ScoutGreen, strength = 0.32f)
+            .flashOnChange(key = candidate.routeUiKey(), color = ScoutGreen, strength = 0.32f)
             .gradientBorder(
                 colors = listOf(color.copy(alpha = 0.55f), Color.White.copy(alpha = 0.04f)),
                 cornerRadius = (12 * s).dp,
@@ -503,7 +511,7 @@ private fun ActiveLinkRow(candidate: ScoutCandidate, s: Float, strings: AppStrin
             Icon(imageVector = Icons.Default.CheckCircle, contentDescription = null, tint = ScoutGreen, modifier = Modifier.size((16 * s).dp))
             Spacer(modifier = Modifier.width((8 * s).dp))
             Text(
-                text = candidate.label,
+                text = "${candidate.label} · ${candidate.routePathLabel(strings)}",
                 color = Design.white,
                 fontSize = (13 * s).sp,
                 fontWeight = FontWeight.Bold,

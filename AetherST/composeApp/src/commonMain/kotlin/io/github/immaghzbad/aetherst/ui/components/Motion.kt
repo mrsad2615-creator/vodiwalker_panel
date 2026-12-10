@@ -152,7 +152,7 @@ fun RippleRing(color: Color, modifier: Modifier = Modifier, periodMillis: Int = 
 
 /**
  * Radar: faint concentric rings, a rotating beam and a progress arc along the rim.
- * Used by the best-connection card while it is searching the edges.
+ * Used by the best-connection card while it is comparing compatible routes.
  */
 @Composable
 fun RadarSweep(color: Color, modifier: Modifier = Modifier, progress: Float = 0f, ringColor: Color = Color.White.copy(alpha = 0.10f)) {

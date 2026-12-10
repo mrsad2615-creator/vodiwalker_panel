@@ -47,6 +47,16 @@ class LinkJudgementTest {
     }
 
     @Test
+    fun failedRecoverySearchesRetrySoonThenBackOffWithABound() {
+        assertEquals(20, LinkJudgement.fadedRetrySeconds(0))
+        assertEquals(20, LinkJudgement.fadedRetrySeconds(1))
+        assertEquals(40, LinkJudgement.fadedRetrySeconds(2))
+        assertEquals(80, LinkJudgement.fadedRetrySeconds(3))
+        assertEquals(120, LinkJudgement.fadedRetrySeconds(4))
+        assertEquals(120, LinkJudgement.fadedRetrySeconds(8))
+    }
+
+    @Test
     fun onlySilentOrConfirmedWeakPathsAreReplaceable() {
         assertTrue(LinkJudgement.replaceable(silent = true, searchAuthorized = false, linkMeasuredWeak = false))
         assertTrue(LinkJudgement.replaceable(silent = false, searchAuthorized = true, linkMeasuredWeak = true))

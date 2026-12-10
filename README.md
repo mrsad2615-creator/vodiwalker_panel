@@ -6,14 +6,15 @@ HADAF (`v5.0.0`, `versionCode = 50000`) is a native Kotlin + Jetpack Compose 16-
 
 ---
 
-## Key Capabilities in v5.0.0
+## Key Capabilities in v5.1.0
 
-1. **Four Specialized Cognitive Laboratories — 31 Verified Dedicated Protocols (`7 + 9 + 7 + 8 = 31`) + 4-Stage Standardized Battery**:
+1. **Five Specialized Cognitive Laboratories — 39 Verified Dedicated Protocols (`7 + 9 + 7 + 8 + 8 = 39`) + 4-Stage Standardized Battery**:
    - **LAB 01 — VISION (7 Protocols):** Conjunction Visual Search, 60fps Multiple Object Tracking (`MOT`), Gabor Tilt Discrimination, Radial Peripheral `UFOV`, Matrix Pattern Completion, Spatial Attention Saccade, and Visuospatial Sequence Recall.
    - **LAB 02 — TYPE (9 Protocols):** Zero-Error Precision, Chronometric Sprint, Weak Digraph Remediation, Metronomic Cadence, Blind Masked Typing, Lexical Fluency, Persian `ZWNJ` Orthography, Technical/Numeric Fluency, and Custom Offline Corpus — with **Real Per-Key Accuracy % & Inter-Keystroke Latency (IKI ms) Heatmap**.
    - **LAB 03 — READ (7 Protocols):** Guided Word-Spotlight, Deep Analytical Comprehension, Delayed Keyword Recall, Distractor-Resilient Reading, `ORP` Focal `RSVP`, Self-Regulated Adaptive Pace, and Long-Term Retention — powered by **Shuffled 4-Option Psychometric Question Cards**, cognitive-type badges, post-answer rationales, and the **Anti-Skimming Guardrail** (`ERR = WPM × Comprehension`, clamped to `0` below `60%`).
    - **LAB 04 — BRAIN (8 Protocols):** `3x3` Dual N-Back (`1/2/3-Back`), Theme-Calibrated **Stroop** Inhibition, **Eriksen Flanker & Go/No-Go** (`■`), Executive Task-Set Rule Switching, Reverse Sequence Span, **Zero-Spoiler Deductive Syllogisms** with formal logical rationales, Chained Mental Arithmetic, and Dual-Modality Vigilance (`CPT`).
-2. **NEXUS CORE v5.0 Optical & Accessibility Engine**:
+   - **LAB 05 — MEMORY (8 Protocols):** Verbal Forward Span, Verbal Backward Span, Paired Associates, Delayed Free Recall, Event-Based Prospective Memory, Implicit Sequence Learning (SRT), Visuospatial Pattern Memory, and Running Memory Updating — each with its own scoring rule (WAIS staircase, serial-position bins, intrusion-subtracted recall, calibrated prospective hits, RT-derived implicit index), and none pooled with BRAIN's working memory.
+2. **NEXUS CORE v5.1 Optical & Accessibility Engine**:
    - Verified WCAG 2.2 AAA primary text (`>= 15.6:1`), AAA secondary text (`>= 8.9:1`), AA muted labels (`>= 5.1:1`), and automatic luminance-matched button text (`5.38:1` to `9.43:1` across every Dark & Light laboratory accent).
    - Unified 20-glyph `NexusVectorIcon` canvas system (`1.85dp` optical stroke), RTL-aware `CustomSlider`, TalkBack chart `contentDescription` summaries, `>= 48dp` minimum touch targets, and Reduced Motion support.
    - Full bilingual **Persian (`RTL`, Vazirmatn)** and **English (`LTR`, Space Grotesk + Fraunces)** support with tabular numerals (`tnum`).
@@ -47,7 +48,7 @@ syntax-checked and hand-verified; Gradle remains the gate for those.
 - [System Architecture](docs/PRODUCT_ARCHITECTURE.md)
 - [NEXUS CORE v5.0 Design System](docs/DESIGN_SYSTEM.md)
 - [Motion & AGSL Shader Specification](docs/MOTION_AND_SHADER_SPECIFICATION.md)
-- [31 Laboratory Protocol Specifications](docs/EXERCISE_PROTOCOLS.md)
+- [39 Laboratory Protocol Specifications](docs/EXERCISE_PROTOCOLS.md)
 - [Chronometric & Psychometric Measurement](docs/MEASUREMENT_SPECIFICATION.md)
 - [Database Schema & Non-Destructive Migration](docs/DATA_MODEL.md)
 - [Security & AES-256-GCM Backup Vault](docs/SECURITY_MODEL.md)

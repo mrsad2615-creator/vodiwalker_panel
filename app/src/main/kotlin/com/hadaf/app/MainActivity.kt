@@ -77,6 +77,7 @@ import com.hadaf.domain.psychometrics.model.RenderingTier
 import com.hadaf.feature.analytics.PerformanceCenterScreen
 import com.hadaf.feature.assessment.StandardizedAssessmentScreen
 import com.hadaf.feature.brain.BrainLaboratoryScreen
+import com.hadaf.feature.memory.MemoryLaboratoryScreen
 import com.hadaf.feature.home.HomeNexusHubScreen
 import com.hadaf.feature.library.ScientificLibraryAndPlannerScreen
 import com.hadaf.feature.read.ReadLaboratoryScreen
@@ -98,6 +99,7 @@ import javax.inject.Inject
 @Serializable object TypeRoute
 @Serializable object ReadRoute
 @Serializable object BrainRoute
+@Serializable object MemoryRoute
 @Serializable object AnalyticsRoute
 @Serializable object AssessmentRoute
 @Serializable object LibraryRoute
@@ -217,6 +219,7 @@ fun HadafRootApp(
                 currentDest?.hasRoute<TypeRoute>() == true ||
                 currentDest?.hasRoute<ReadRoute>() == true ||
                 currentDest?.hasRoute<BrainRoute>() == true ||
+                    currentDest?.hasRoute<MemoryRoute>() == true ||
                 currentDest?.hasRoute<AssessmentRoute>() == true
 
             val ambientAccent = when {
@@ -224,6 +227,7 @@ fun HadafRootApp(
                 currentDest?.hasRoute<TypeRoute>() == true -> colors.accentForLab(LaboratoryId.TYPE)
                 currentDest?.hasRoute<ReadRoute>() == true -> colors.accentForLab(LaboratoryId.READ)
                 currentDest?.hasRoute<BrainRoute>() == true -> colors.accentForLab(LaboratoryId.BRAIN)
+                currentDest?.hasRoute<MemoryRoute>() == true -> colors.accentForLab(LaboratoryId.MEMORY)
                 currentDest?.hasRoute<AnalyticsRoute>() == true -> colors.luminousHighlight
                 else -> colors.prestigeGold
             }
@@ -319,6 +323,7 @@ fun HadafRootApp(
                                             LaboratoryId.TYPE -> navController.navigate(TypeRoute)
                                             LaboratoryId.READ -> navController.navigate(ReadRoute)
                                             LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
+                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute)
                                         }
                                     },
                                     onOpenAssessment = { navController.navigate(AssessmentRoute) },
@@ -338,6 +343,9 @@ fun HadafRootApp(
                             composable<BrainRoute> {
                                 BrainLaboratoryScreen(onBack = { navController.popBackStack() })
                             }
+                            composable<MemoryRoute> {
+                                MemoryLaboratoryScreen(onBack = { navController.popBackStack() })
+                            }
                             composable<AnalyticsRoute> {
                                 PerformanceCenterScreen(
                                     onOpenAssessmentBattery = { navController.navigate(AssessmentRoute) }
@@ -356,6 +364,7 @@ fun HadafRootApp(
                                             LaboratoryId.TYPE -> navController.navigate(TypeRoute)
                                             LaboratoryId.READ -> navController.navigate(ReadRoute)
                                             LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
+                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute)
                                         }
                                     }
                                 )
@@ -484,6 +493,7 @@ private fun CinematicOnboardingFlow(
                             LaboratoryId.TYPE -> NexusGlyph.TYPE
                             LaboratoryId.READ -> NexusGlyph.READ
                             LaboratoryId.BRAIN -> NexusGlyph.BRAIN
+                            LaboratoryId.MEMORY -> NexusGlyph.MEMORY
                         }
                         val labAccent = colors.accentForLab(lab)
                         val selected = selectedFocus == lab

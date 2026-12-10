@@ -95,6 +95,7 @@ enum class NexusGlyph {
     TYPE,
     READ,
     BRAIN,
+    MEMORY,
     ASSESSMENT,
     LIBRARY,
     SETTINGS,
@@ -331,6 +332,26 @@ fun NexusVectorIcon(
                 drawLine(tint, Offset(cx, cy - r * 0.64f), Offset(cx, cy + r * 0.74f), strokeW, StrokeCap.Round)
             }
 
+            NexusGlyph.MEMORY -> {
+                // Struck bell and one echo: recall is a return to a place, not a new event.
+                drawCircle(softFill, r * 0.62f, Offset(cx, cy - r * 0.30f))
+                drawCircle(tint, r * 0.34f, Offset(cx, cy - r * 0.30f), style = stroke)
+                drawCircle(tint.copy(alpha = 0.55f), r * 0.60f, Offset(cx, cy - r * 0.30f), style = stroke)
+                drawLine(
+                    tint.copy(alpha = 0.70f),
+                    Offset(cx - r * 0.24f, cy + r * 0.18f),
+                    Offset(cx + r * 0.24f, cy + r * 0.18f),
+                    strokeW * 0.9f,
+                    StrokeCap.Round
+                )
+                drawLine(
+                    tint.copy(alpha = 0.40f),
+                    Offset(cx - r * 0.40f, cy + r * 0.52f),
+                    Offset(cx + r * 0.40f, cy + r * 0.52f),
+                    strokeW * 0.8f,
+                    StrokeCap.Round
+                )
+            }
             NexusGlyph.BRAIN -> {
                 // Neural Symmetry Network: Dual cortical lobes + synaptic bridge
                 drawCircle(softFill, r * 0.88f, Offset(cx, cy))

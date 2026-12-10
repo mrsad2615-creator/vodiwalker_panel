@@ -71,6 +71,7 @@ dependencies {
     implementation(project(":feature:type"))
     implementation(project(":feature:read"))
     implementation(project(":feature:brain"))
+    implementation(project(":feature:memory"))
     implementation(project(":feature:analytics"))
     implementation(project(":feature:assessment"))
     implementation(project(":feature:library"))

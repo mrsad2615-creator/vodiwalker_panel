@@ -22,7 +22,13 @@ data class BilingualText(
 }
 
 /**
- * The four flagship cognitive-motor laboratories of HADAF.
+ * The five flagship cognitive-motor laboratories of HADAF.
+ *
+ * MEMORY is not "more BRAIN". BRAIN measures working memory — holding and manipulating what is
+ * live right now. MEMORY measures what survives: episodic recall after a delay, associative
+ * binding, prospective intentions, and learning that happens without awareness. The two overlap
+ * in exactly one place (running updating), and the construct list is kept disjoint so a report
+ * never counts the same ability twice.
  */
 enum class LaboratoryId(
     val code: String,
@@ -70,6 +76,16 @@ enum class LaboratoryId(
         ),
         primaryAccentHex = 0xFF8B6A9FL,
         secondaryAccentHex = 0xFFA485B8L
+    ),
+    MEMORY(
+        code = "MEMORY",
+        title = BilingualText("حافظه و یادآوری", "MEMORY"),
+        subtitle = BilingualText(
+            "یادآوری اپیزودیک، جفت‌های همراه، قصد آینده‌نگر و یادگیری پنهان",
+            "Episodic Recall, Associative Binding, Prospective Intention & Implicit Learning"
+        ),
+        primaryAccentHex = 0xFF4FB6C4L,
+        secondaryAccentHex = 0xFF86D6E0L
     )
 }
 
@@ -456,6 +472,64 @@ enum class ExerciseId(
         orderInLab = 8,
         defaultEvidenceTier = EvidenceTier.E2,
         primaryMetricLabel = BilingualText("پایداری گوش‌به‌زنگی دوگانه (d')", "Dual-Task Vigilance d'")
+    ),
+
+    // --- LAB 5: MEMORY (8 Exercises) ---
+    MEM_FORWARD_SPAN(
+        id = "mem_forward_span",
+        laboratory = LaboratoryId.MEMORY,
+        orderInLab = 1,
+        defaultEvidenceTier = EvidenceTier.E1,
+        primaryMetricLabel = BilingualText("محدودهٔ فراخنای حروف", "Forward Span (tokens)")
+    ),
+    MEM_BACKWARD_SPAN(
+        id = "mem_backward_span",
+        laboratory = LaboratoryId.MEMORY,
+        orderInLab = 2,
+        defaultEvidenceTier = EvidenceTier.E2,
+        primaryMetricLabel = BilingualText("فراخنای معکوس", "Backward Span (tokens)")
+    ),
+    MEM_PAIRED_ASSOCIATES(
+        id = "mem_paired_associates",
+        laboratory = LaboratoryId.MEMORY,
+        orderInLab = 3,
+        defaultEvidenceTier = EvidenceTier.E2,
+        primaryMetricLabel = BilingualText("نسبت یادآوری جفت", "Paired-Associate Recall (%)")
+    ),
+    MEM_DELAYED_RECALL(
+        id = "mem_delayed_recall",
+        laboratory = LaboratoryId.MEMORY,
+        orderInLab = 4,
+        defaultEvidenceTier = EvidenceTier.E1,
+        primaryMetricLabel = BilingualText("نسبت یادآوری آزاد", "Free-Recall Proportion")
+    ),
+    MEM_PROSPECTIVE(
+        id = "mem_prospective",
+        laboratory = LaboratoryId.MEMORY,
+        orderInLab = 5,
+        defaultEvidenceTier = EvidenceTier.E2,
+        primaryMetricLabel = BilingualText("ضربهٔ کالیبره‌شدهٔ قصد", "Calibrated Prospective Hit")
+    ),
+    MEM_SEQUENCE_LEARNING(
+        id = "mem_sequence_learning",
+        laboratory = LaboratoryId.MEMORY,
+        orderInLab = 6,
+        defaultEvidenceTier = EvidenceTier.E3,
+        primaryMetricLabel = BilingualText("شاخص یادگیری نهفته", "Implicit Learning Index")
+    ),
+    MEM_PATTERN_MEMORY(
+        id = "mem_pattern_memory",
+        laboratory = LaboratoryId.MEMORY,
+        orderInLab = 7,
+        defaultEvidenceTier = EvidenceTier.E2,
+        primaryMetricLabel = BilingualText("دقت الگوی دیداری", "Pattern Accuracy (%)")
+    ),
+    MEM_RUNNING_UPDATING(
+        id = "mem_running_updating",
+        laboratory = LaboratoryId.MEMORY,
+        orderInLab = 8,
+        defaultEvidenceTier = EvidenceTier.E2,
+        primaryMetricLabel = BilingualText("دقت به‌روزرسانی", "Updating Accuracy (%)")
     );
 
     companion object {

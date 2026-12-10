@@ -236,6 +236,7 @@ data class NexusColorTokens(
         LaboratoryId.TYPE -> if (isDark) Color(0xFF5EC49A) else Color(0xFF1B6B4A)
         LaboratoryId.READ -> if (isDark) Color(0xFFE8B460) else Color(0xFF8C5812)
         LaboratoryId.BRAIN -> if (isDark) Color(0xFFB497E8) else Color(0xFF5A3D94)
+        LaboratoryId.MEMORY -> if (isDark) Color(0xFF5FCBD8) else Color(0xFF0E6B77)
     }
 
     fun secondaryForLab(lab: LaboratoryId): Color = when (lab) {
@@ -243,6 +244,7 @@ data class NexusColorTokens(
         LaboratoryId.TYPE -> if (isDark) Color(0xFF8FDAB9) else Color(0xFF2D8A63)
         LaboratoryId.READ -> if (isDark) Color(0xFFF3CE8F) else Color(0xFFB07422)
         LaboratoryId.BRAIN -> if (isDark) Color(0xFFD0BEF4) else Color(0xFF7656B3)
+        LaboratoryId.MEMORY -> if (isDark) Color(0xFF97E2EC) else Color(0xFF1C8C9C)
     }
 }
 

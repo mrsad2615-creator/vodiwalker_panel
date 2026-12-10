@@ -1060,11 +1060,203 @@ object HadafScientificCatalog {
             stimulusDurationMsAtLevel1 = 1800L,
             minStimulusDurationMs = 480L,
             referenceIds = listOf("REF_HAUTUS_1995", "REF_SIMONS_2016")
+        ),
+
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.MEM_FORWARD_SPAN,
+            name = BilingualText("فراخنای عددی رو به جلو", "Verbal Forward Span"),
+            tagline = BilingualText("چند آیتم را می‌توانی دست‌نخورده نگه داری؟", "How many items survive untouched?"),
+            cognitiveMechanism = BilingualText(
+                "ذخیرهٔ واجی کوتاه‌مدت: دنباله بدون بازآرایی، فقط در همان ترتیبی که آمد تکرار می‌شود.",
+                "Phonological short-term store: the sequence is reproduced in arrival order, with no manipulation."
+            ),
+            instructions = listOf(
+                    BilingualText("حروف یکی‌یکی ظاهر و ناپدید می‌شوند.", "Letters appear one at a time."),
+                    BilingualText("وقتی نشانگر سبز شد، همان ترتیب را بزن.", "When the prompt turns green, tap them in the same order."),
+                    BilingualText("خطا یعنی یک سطح فراخنا تمام شده است.", "One error ends that span level."),
+            ),
+            limitationSummary = BilingualText(
+                "فراخنا یک سطح است، نه درصد؛ تفاوت یک آیتم در محدودهٔ خطای ابزار است.",
+                "A span is an ordinal level, not a percentage; one item of difference is inside the instrument's error."
+            ),
+            targetAccuracyThreshold = 0.6,
+            defaultTrialCount = 12,
+            stimulusDurationMsAtLevel1 = 900L,
+            minStimulusDurationMs = 500L,
+            referenceIds = listOf("Miller, G. A. (1956). Psychological Review, 63(2), 81-97.", "Wechsler, D. (2008). WAIS-IV. Pearson.")
+        ),
+
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.MEM_BACKWARD_SPAN,
+            name = BilingualText("فراخنای عددی معکوس", "Verbal Backward Span"),
+            tagline = BilingualText("نگه‌داشتن کافی نیست؛ باید بچرخانی.", "Holding is not enough; it has to be turned around."),
+            cognitiveMechanism = BilingualText(
+                "حافظهٔ کاری اجرایی: همان ذخیره، اما با بازآرایی معکوس که توجه اجرایی می‌خواهد.",
+                "Executive working memory: the same store, plus a reversal that demands executive attention."
+            ),
+            instructions = listOf(
+                    BilingualText("دنباله را ببین.", "Watch the sequence."),
+                    BilingualText("از آخر به اول بزن.", "Tap it backwards."),
+                    BilingualText("تأخیر طولانی امتیاز اضافه نمی‌دهد؛ فقط ترتیب درست مهم است.", "A long pause earns nothing; only the order counts."),
+            ),
+            limitationSummary = BilingualText(
+                "فراخنای معکوس نسخهٔ سخت‌ترِ رو به جلو نیست؛ سازهٔ دیگری است و با آن جمع نمی‌شود.",
+                "Backward span is a different construct, not a harder forward span, and is never pooled with it."
+            ),
+            targetAccuracyThreshold = 0.55,
+            defaultTrialCount = 12,
+            stimulusDurationMsAtLevel1 = 900L,
+            minStimulusDurationMs = 500L,
+            referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
+        ),
+
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.MEM_PAIRED_ASSOCIATES,
+            name = BilingualText("یادگیری جفت‌های همراه", "Paired Associates"),
+            tagline = BilingualText("دو واژه که به هم بسته می‌شوند، یک واحد می‌شوند.", "Two words that get bound become one unit."),
+            cognitiveMechanism = BilingualText(
+                "پیوند تداعی‌گر: کدگذاری جفت به‌عنوان یک واحد، سپس بازیابی با نشانه‌ای که فقط نیمهٔ اول را می‌دهد.",
+                "Associative binding: encode the pair as a unit, then retrieve from a cue that supplies only the first half."
+            ),
+            instructions = listOf(
+                    BilingualText("هر جفت را با هم بخوان و یک تصویر بساز.", "Read each pair together and build one image."),
+                    BilingualText("بعد فقط واژهٔ اول می‌آید؛ جفتش را بگو.", "Later only the first word returns; produce its partner."),
+                    BilingualText("جفت‌ها بین بلوک‌ها عوض می‌شوند.", "Pairs change between blocks."),
+            ),
+            limitationSummary = BilingualText(
+                "نمرهٔ جفت‌ها نسبت است، نه جمع؛ طول فهرست در نمره ضرب نمی‌شود.",
+                "Scored as a proportion, not a sum: list length is never multiplied into the score."
+            ),
+            targetAccuracyThreshold = 0.6,
+            defaultTrialCount = 12,
+            stimulusDurationMsAtLevel1 = 2200L,
+            minStimulusDurationMs = 1200L,
+            referenceIds = listOf("Nairne, J. S. (2002). Memory, 10(5-6), 389-395.")
+        ),
+
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.MEM_DELAYED_RECALL,
+            name = BilingualText("یادآوری آزاد تأخیری", "Delayed Free Recall"),
+            tagline = BilingualText("آنچه بعد از تأخیر می‌ماند، آنچه یاد گرفته‌ای است.", "What survives the delay is what was learned."),
+            cognitiveMechanism = BilingualText(
+                "بازیابی اپیزودیک: فهرست کدگذاری می‌شود و پس از فاصله، بدون نشانه بازتولید می‌شود؛ منحنی موقعیت سریالی خوانده می‌شود.",
+                "Episodic retrieval: the list is encoded, then reproduced without cues after an interval; the serial-position curve is read."
+            ),
+            instructions = listOf(
+                    BilingualText("فهرست را بخوان.", "Read the list."),
+                    BilingualText("در طول تأخیر، کار دیگری انجام بده.", "Do the filler task during the delay."),
+                    BilingualText("بعد هر واژه‌ای که یادت هست بنویس؛ واژهٔ تازه هم اگر آمد بنویس.", "Then write every word you can still reach, intrusions included."),
+            ),
+            limitationSummary = BilingualText(
+                "تأخیر کوتاه یادآوری را بالا می‌برد؛ نمره فقط بین جلسه‌های با تأخیر یکسان مقایسه‌شدنی است.",
+                "A short delay inflates recall; the score is comparable only with sessions of the same delay."
+            ),
+            targetAccuracyThreshold = 0.35,
+            defaultTrialCount = 4,
+            stimulusDurationMsAtLevel1 = 4000L,
+            minStimulusDurationMs = 2500L,
+            referenceIds = listOf("Murdock, B. B. (1962). Journal of Experimental Psychology, 64(5), 482-488.")
+        ),
+
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.MEM_PROSPECTIVE,
+            name = BilingualText("حافظهٔ آینده‌نگر", "Prospective Memory"),
+            tagline = BilingualText("قصدی که در میان کار دیگر زنده می‌ماند.", "An intention that stays alive inside another task."),
+            cognitiveMechanism = BilingualText(
+                "حافظهٔ آینده‌نگر وابسته به رویداد: قصد در حافظهٔ کاری نگه داشته می‌شود و با نشانهٔ از پیش تعیین‌شده فعال می‌شود.",
+                "Event-based prospective memory: an intention is carried in working memory and released by a pre-specified cue."
+            ),
+            instructions = listOf(
+                    BilingualText("یک قاعدهٔ ساده را در ذهن نگه دار.", "Hold one simple rule in mind."),
+                    BilingualText("کار اصلی را انجام بده.", "Keep doing the main task."),
+                    BilingualText("هر وقت نشانه آمد، فوراً دکمهٔ نشانه را بزن — نه زودتر.", "When the cue fires, tap the marker at once — never before."),
+            ),
+            limitationSummary = BilingualText(
+                "ضربهٔ بدون هشدار کاذب ارزش دارد؛ اگر همه‌جا بزنی، نمره کالیبره نیست.",
+                "A hit counts only with few false alarms; pressing everywhere is not calibration."
+            ),
+            targetAccuracyThreshold = 0.7,
+            defaultTrialCount = 3,
+            stimulusDurationMsAtLevel1 = 1200L,
+            minStimulusDurationMs = 900L,
+            referenceIds = listOf("Einstein, G. O., & McDaniel, M. A. (1990). JEP: LMC, 16(4), 717-726.")
+        ),
+
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.MEM_SEQUENCE_LEARNING,
+            name = BilingualText("یادگیری پنهان توالی", "Implicit Sequence Learning"),
+            tagline = BilingualText("دستت چیزی را یاد می‌گیرد که نمی‌توانی بگویی.", "Your hands learn what you cannot report."),
+            cognitiveMechanism = BilingualText(
+                "یادگیری نهفتهٔ توالی (SRT): زمان واکنش در بلوک‌های ساختاریافته با بلوک‌های تصادفی مقایسه می‌شود.",
+                "Implicit sequence learning (SRT): reaction time in structured blocks is compared with random blocks."
+            ),
+            instructions = listOf(
+                    BilingualText("فقط سریع به خانهٔ روشن واکنش بده.", "Just react fast to the lit cell."),
+                    BilingualText("هیچ الگویی را حفظ نکن؛ تلاش برای کشف قاعده، یادگیری نهفته را کم می‌کند.", "Do not try to memorise a pattern; searching for the rule suppresses implicit learning."),
+                    BilingualText("بین بلوک‌ها استراحت کوتاه هست.", "Short rests separate the blocks."),
+            ),
+            limitationSummary = BilingualText(
+                "این شاخص درصد نیست: آیتمی وجود ندارد که درست یا غلط باشد، فقط اختلاف زمان واکنش است.",
+                "This index is not a percentage: there is no item to be right about, only a reaction-time difference."
+            ),
+            targetAccuracyThreshold = 0.5,
+            defaultTrialCount = 8,
+            stimulusDurationMsAtLevel1 = 1800L,
+            minStimulusDurationMs = 1200L,
+            referenceIds = listOf("Nissen, M. J., & Bullemer, P. (1987). Cognitive Psychology, 19(1), 1-32.")
+        ),
+
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.MEM_PATTERN_MEMORY,
+            name = BilingualText("حافظهٔ الگوی دیداری", "Pattern Memory"),
+            tagline = BilingualText("شکل را ببین، نه خانه‌ها را.", "See the shape, not the cells."),
+            cognitiveMechanism = BilingualText(
+                "حافظهٔ دیداری-فضایی کوتاه‌مدت: الگوی روشن کدگذاری می‌شود و روی همان شبکه بازسازی می‌شود.",
+                "Visuospatial short-term memory: the lit pattern is encoded and rebuilt on the same grid."
+            ),
+            instructions = listOf(
+                    BilingualText("خانه‌های روشن را به خاطر بسپار.", "Memorise the lit cells."),
+                    BilingualText("بعد شبکه خالی می‌شود.", "The grid empties."),
+                    BilingualText("همان خانه‌ها را بزن و تأیید کن.", "Tap the same cells and confirm."),
+            ),
+            limitationSummary = BilingualText(
+                "الگوی روی صفحهٔ کوچک با همان الگو روی تبلت یکی نیست؛ مقایسه فقط در یک اندازهٔ صفحه معتبر است.",
+                "A pattern on a phone is not the same stimulus as on a tablet; compare across one screen size only."
+            ),
+            targetAccuracyThreshold = 0.6,
+            defaultTrialCount = 8,
+            stimulusDurationMsAtLevel1 = 2100L,
+            minStimulusDurationMs = 900L,
+            referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
+        ),
+
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.MEM_RUNNING_UPDATING,
+            name = BilingualText("به‌روزرسانی پیوسته", "Running Memory Updating"),
+            tagline = BilingualText("هر آیتم تازه، قدیمی‌ترین را بیرون می‌اندازد.", "Every new item pushes the oldest one out."),
+            cognitiveMechanism = BilingualText(
+                "حافظهٔ کاری با به‌روزرسانی: پنجرهٔ محدود باید پیوسته نگه داشته و بازنویسی شود.",
+                "Working memory with updating: a fixed window is continuously maintained and rewritten."
+            ),
+            instructions = listOf(
+                    BilingualText("واژه‌ها پشت سر هم می‌آیند.", "Words arrive one after another."),
+                    BilingualText("فقط آخرین چند واژه را نگه دار.", "Keep only the last few."),
+                    BilingualText("وقتی پرسیده شد، بگو در پنجره بود یا نه.", "When asked, say whether the probe was in the window."),
+            ),
+            limitationSummary = BilingualText(
+                "این پروتکل نزدیک‌ترین نقطهٔ هم‌پوشانی با BRAIN است؛ گزارش اپ هرگز آن را با N-Back جمع نمی‌کند.",
+                "This is the closest overlap with BRAIN; the report never pools it with N-Back."
+            ),
+            targetAccuracyThreshold = 0.65,
+            defaultTrialCount = 10,
+            stimulusDurationMsAtLevel1 = 1500L,
+            minStimulusDurationMs = 1000L,
+            referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
         )
     )
 
     /**
-     * Outcome-specific evidence register mapping every single one of the 31 exercises to
+     * Outcome-specific evidence register mapping every single one of the 39 exercises to
      * peer-reviewed evidence tiers (E1–E4) and explicit transfer-scope boundaries.
      */
     val outcomeEvidenceRecords: List<OutcomeEvidenceSpec> = exerciseProtocols.flatMap { spec ->

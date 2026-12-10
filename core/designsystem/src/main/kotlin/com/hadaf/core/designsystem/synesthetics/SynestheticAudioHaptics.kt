@@ -20,6 +20,9 @@ enum class SynestheticCue {
     TYPE_MECHANICAL_SWITCH,
     READ_WARM_PAGE_HARMONIC,
     BRAIN_RESONANT_PULSE,
+
+    /** A struck bell with one echo: MEMORY's cue, because recall is a return to a place. */
+    MEMORY_ECHO_BELL,
     MASTERY_CHIME,
     COGNITIVE_ERROR_DAMPED,
 
@@ -50,6 +53,7 @@ object ProceduralWaveformSynthesizer {
             SynestheticCue.TYPE_MECHANICAL_SWITCH -> 14
             SynestheticCue.READ_WARM_PAGE_HARMONIC -> 52
             SynestheticCue.BRAIN_RESONANT_PULSE -> 38
+            SynestheticCue.MEMORY_ECHO_BELL -> 78
             SynestheticCue.MASTERY_CHIME -> 115
             SynestheticCue.COGNITIVE_ERROR_DAMPED -> 65
             SynestheticCue.STAGE_OPENED -> 80
@@ -65,6 +69,12 @@ object ProceduralWaveformSynthesizer {
             val progress = i.toDouble() / totalSamples.toDouble()
 
             val rawSample = when (cue) {
+                // Struck bell with one echo for MEMORY — a return, not a strike.
+                SynestheticCue.MEMORY_ECHO_BELL -> {
+                    val body = exp(-progress * 5.2)
+                    val echo = if (progress > 0.38) exp(-(progress - 0.38) * 9.0) * 0.42 else 0.0
+                    (body + echo) * (0.62 * sin(2.0 * PI * 528.0 * t) + 0.38 * sin(2.0 * PI * 792.0 * t))
+                }
                 // Crystalline high-clarity click for VISION
                 SynestheticCue.VISION_CRYSTALLINE_LOCK -> {
                     val env = exp(-progress * 8.5)
@@ -143,6 +153,7 @@ object ProceduralWaveformSynthesizer {
         LaboratoryId.TYPE -> SynestheticCue.TYPE_MECHANICAL_SWITCH
         LaboratoryId.READ -> SynestheticCue.READ_WARM_PAGE_HARMONIC
         LaboratoryId.BRAIN -> SynestheticCue.BRAIN_RESONANT_PULSE
+        LaboratoryId.MEMORY -> SynestheticCue.MEMORY_ECHO_BELL
     }
 }
 

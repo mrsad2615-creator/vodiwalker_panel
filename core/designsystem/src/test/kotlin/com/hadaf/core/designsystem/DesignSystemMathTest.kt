@@ -180,7 +180,7 @@ class DesignSystemMathTest {
             assertTrue(faDay.none { it in 'A'..'Z' || it in 'a'..'z' }, "English leaked into FA day title: $faDay")
         }
 
-        assertEquals(31, ExerciseId.entries.size)
+        assertEquals(39, ExerciseId.entries.size)
         ExerciseId.entries.forEach { ex ->
             val faTitle = NexusFormat.exerciseTitle(ex.id, AppLanguage.FA)
             val enTitle = NexusFormat.exerciseTitle(ex.id, AppLanguage.EN)

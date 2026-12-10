@@ -20,6 +20,7 @@ import com.dynova.domain.model.focusActiveAt
 import com.dynova.domain.model.activeMovieDurationMinutes
 import com.dynova.domain.model.isTimerModeEnabled
 import com.dynova.domain.model.GestureAction
+import com.dynova.domain.engine.IslandTimingPolicy
 import com.dynova.domain.model.IslandActivity
 import com.dynova.domain.model.IslandDisplayState
 import com.dynova.domain.model.IslandPresentation
@@ -439,41 +440,34 @@ class IslandCoordinator(
 
     private fun scheduleAutoCollapseIfNeeded(pres: IslandPresentation = _presentation.value) {
         autoCollapseJob?.cancel()
-        val isOpen = pres.displayState == IslandDisplayState.EXPANDED ||
-            pres.displayState == IslandDisplayState.INTERACTIVE
-        if (!isOpen) {
-            autoCollapseJob = null
-            return
-        }
-        val timeoutSec = settingsRepository.settings.value.forIslandRendering().autoCollapseExpandedSeconds
-        if (timeoutSec <= 0) {
-            autoCollapseJob = null
-            return
-        }
-        // Never auto-collapse while typing inline reply, dragging slider, ringing call, or in Cinema/Test Lab
-        if (_replyComposerOpen.value ||
-            _isUserInteractingControl.value ||
-            _isCinemaRunning.value ||
-            pres.isTestModeActive
-        ) {
-            autoCollapseJob = null
-            return
-        }
-        val call = pres.primaryActivity as? IslandActivity.Call
-        if (call != null && call.callStatus == CallStatus.INCOMING) {
+        // The policy is pure and lives in domain, where it is tested; this method only
+        // schedules the coroutine it says to schedule.
+        val delayMs = IslandTimingPolicy.autoCollapseDelayMs(
+            presentation = pres,
+            autoCollapseExpandedSeconds =
+                settingsRepository.settings.value.forIslandRendering().autoCollapseExpandedSeconds,
+            guard = currentAutoCollapseGuard(pres)
+        )
+        if (delayMs == null) {
             autoCollapseJob = null
             return
         }
         autoCollapseJob = scope.launch {
-            delay(timeoutSec * 1_000L)
-            if (!_replyComposerOpen.value &&
-                !_isUserInteractingControl.value &&
-                !_isCinemaRunning.value
-            ) {
+            delay(delayMs)
+            if (IslandTimingPolicy.shouldStillCollapse(currentAutoCollapseGuard(_presentation.value))) {
                 collapseToCompact(withHaptic = false)
             }
         }
     }
+
+    /** Read once, both when scheduling and when the delay fires. */
+    private fun currentAutoCollapseGuard(pres: IslandPresentation) = IslandTimingPolicy.AutoCollapseGuard(
+        replyComposerOpen = _replyComposerOpen.value,
+        userInteractingWithControl = _isUserInteractingControl.value,
+        cinemaRunning = _isCinemaRunning.value,
+        isTestModeActive = pres.isTestModeActive,
+        incomingCall = (pres.primaryActivity as? IslandActivity.Call)?.callStatus == CallStatus.INCOMING
+    )
 
     fun notifyUserInteraction() {
         scheduleAutoCollapseIfNeeded(_presentation.value)
@@ -512,11 +506,11 @@ class IslandCoordinator(
 
     private fun scheduleExactExpiryWake(nextExpiryMs: Long?) {
         expiryWakeJob?.cancel()
-        if (nextExpiryMs == null || nextExpiryMs <= 0L || nextExpiryMs == Long.MAX_VALUE) {
+        val waitMs = IslandTimingPolicy.expiryWaitMs(nextExpiryMs, clock.elapsedRealtime())
+        if (waitMs == null) {
             expiryWakeJob = null
             return
         }
-        val waitMs = (nextExpiryMs - clock.elapsedRealtime() + 30L).coerceAtLeast(35L)
         expiryWakeJob = scope.launch {
             delay(waitMs)
             expiryPulseTick.value = clock.elapsedRealtime()

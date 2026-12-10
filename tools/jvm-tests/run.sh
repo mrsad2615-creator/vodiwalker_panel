@@ -66,6 +66,7 @@ else
     "$TESTDIR/ScheduledFocusTests.kt"
     "$TESTDIR/IslandPlacementEngineTests.kt"
     "$TESTDIR/DynovaV610AlignmentTests.kt"
+    "$TESTDIR/IslandTimingPolicyTests.kt"
   )
 fi
 

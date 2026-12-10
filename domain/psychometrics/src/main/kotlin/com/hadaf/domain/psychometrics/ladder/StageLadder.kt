@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
  * settings panel, not a training path. This object replaces it with a path:
  *
  * ```
- * 6 phases × 6 steps = 36 stages · 31 protocols → 1116 stages · 186 gates
+ * 6 phases × 6 steps = 36 stages · 39 protocols → 1404 stages · 234 gates
  * ```
  *
  * Three dials move on every stage, and at least one of them always moves:

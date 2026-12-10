@@ -34,7 +34,7 @@ Container network egress rules permit `github.com` and `pypi.org` / `registry.np
 
 | Suite / Verification Check | Executed Test Case | Outcome |
 | :--- | :--- | :--- |
-| `PsychometricsSuiteTest` | `verifyComplete31ExercisesAndScientificRegistry` (31 protocols, 20 DOIs) | **PASS** |
+| `PsychometricsSuiteTest` | `verifyComplete39ExercisesAndScientificRegistry` (39 protocols, 20 DOIs) | **PASS** |
 | `PsychometricsSuiteTest` | `verifySignalDetectionTheoryHautusAndOutliers` (`d'`, `beta`, `<100ms`, `>3 MAD`) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyPersianOrthographyZwnjAndTypingEngine` (`U+200C`, `ي/ك -> ی/ک`, WPM) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyReadingOrpAndAntiSkimmingGuardrail` (RTL/LTR ORP, `<60%` invalidation) | **PASS** |

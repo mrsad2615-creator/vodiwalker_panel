@@ -11,7 +11,7 @@
    - Verify Persian `ي`/`ك` -> `ی`/`ک` normalization, ZWNJ (`U+200C`) morphological rule insertion, backspace error-recovery latency, and Gross/Net WPM math.
    - Verify script-aware RTL/LTR Optimal Recognition Point (`ORP`) tokenization and the `<60%` comprehension `SKIMMING_INVALID` guardrail.
    - Verify hybrid 3-Down/1-Up Staircase + Weibull Bayesian QUEST convergence, fatigue penalty, and 1-tap user override (`AdaptationUserAction.OVERRIDDEN`).
-   - Verify deterministic stimulus generation across all 31 protocols and zero seed collision between `ADAPTIVE_TRAINING` and `INDEPENDENT_ASSESSMENT`.
+   - Verify deterministic stimulus generation across all 39 protocols and zero seed collision between `ADAPTIVE_TRAINING` and `INDEPENDENT_ASSESSMENT`.
 2. **Chronometry & Cryptographic Security Unit Tests (`:core:chronometry`, `:core:security`):**
    - Verify VSYNC onset + monotonic nanosecond reaction-time ledger accuracy and frame-pacing tier auto-downgrade.
    - Verify `AES-256-GCM` (`PBKDF2-HMAC-SHA256`, 210,000 iterations) `HDF1` AAD header round-trip and single-bit tamper rejection across header, IV, and ciphertext, plus `AirGapSecurityAuditor` detection of forbidden network permissions.

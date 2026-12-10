@@ -3,7 +3,7 @@
 ## v5.1.0 — The 36-Stage Path, and Engines That Are Drawn Rather Than Typed (2026-12-01)
 
 ### The Path (`:domain:psychometrics`, `:core:designsystem`, all `:feature:*`)
-1. **`StageLadder`**: 36 stages, six phases of six, gates at 6/12/18/24/30/36, strictly sequential unlocking, pass bars ramping `70 → 94` with load `1 → 10`. 31 protocols × 36 = **1,116 stages, 186 gates**. `passBar(stage)` is the single source of the rule; practice never unlocks.
+1. **`StageLadder`**: 36 stages, six phases of six, gates at 6/12/18/24/30/36, strictly sequential unlocking, pass bars ramping `70 → 94` with load `1 → 10`. 39 protocols × 36 = **1,404 stages, 234 gates**. `passBar(stage)` is the single source of the rule; practice never unlocks.
 2. **The ladder is enforced everywhere** — VISION, TYPE, READ, BRAIN: stage select, briefing deck (`LaboratoryBriefingDeck(ladderStage, ladderCleared, …)`), outcome card, and Room-persisted `ladderPosition` via `recordStageOutcome`.
 3. **The path speaks**: four cues (`STAGE_OPENED` 80 ms, `GATE_SEALED` 150 ms, `STAGE_CLEARED` 190 ms, `STAGE_HELD` 95 ms) measured on a JVM — 3,528 / 6,615 / 8,379 / 4,189 samples, no onset clicks.
 
@@ -46,5 +46,5 @@
 5. **VISION, TYPE, READ & BRAIN Laboratories + Standardized Battery**: Upgraded all 4 studio overviews and briefing decks to `LaboratoryProtocolDeck` and `LaboratoryBriefingDeck` while preserving 100% of all **31 verified protocols**, ORP RSVP, Anti-Skimming Guardrail, Persian ZWNJ normalization, and distinct cognitive arenas.
 
 ### Verification & Documentation
-1. Expanded `:core:designsystem` unit tests (`DesignSystemMathTest`) to verify WCAG AAA contrast (`> 12:1`), 4-lab pigment distinctness, and bilingual Persian/English formatting across all 31 protocols.
+1. Expanded `:core:designsystem` unit tests (`DesignSystemMathTest`) to verify WCAG AAA contrast (`> 12:1`), 4-lab pigment distinctness, and bilingual Persian/English formatting across all 39 protocols.
 2. Rewrote `/docs` technical specifications in **ASD-STE100 Simplified Technical English**.

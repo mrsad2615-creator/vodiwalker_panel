@@ -145,7 +145,7 @@
 
 ## ۸. English abstract
 
-**A 36-stage ladder.** Thirty-one protocols × 36 stages = 1116 stages, 186 gates, across
+**A 36-stage ladder.** Thirty-nine protocols × 36 stages = 1404 stages, 234 gates, across
 four studios. The ladder is 6 phases × 6 steps; every phase asks one question, and each
 phase ends with a gate that is strictly harder than the step before it. Difficulty is
 computed, never authored: engine load 1→10, a protocol-specific axis 0→100 % that moves on

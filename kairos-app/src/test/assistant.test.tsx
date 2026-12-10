@@ -343,6 +343,10 @@ describe('smart planner', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'بخش برنامه‌ریز' }));
     const planner = await screen.findByTestId('planner-page');
     expect(within(planner).getByText('برنامه‌ریز هوشمند')).toBeInTheDocument();
+    fireEvent.change(within(planner).getByRole('textbox', { name: 'نام روتین مطالعه' }), { target: { value: 'مرور زیست‌شناسی' } });
+    fireEvent.click(within(planner).getByRole('button', { name: 'افزودن روتین تکرارشونده' }));
+    await waitFor(async () => expect((await db.settings.get('default'))?.studyRoutines).toEqual(expect.arrayContaining([expect.objectContaining({ title: 'مرور زیست‌شناسی', minutes: 25, enabled: true })])));
+    expect(within(planner).getByText('مرور زیست‌شناسی')).toBeInTheDocument();
     const nextDay = within(planner).getAllByRole('button').find((button) => button.hasAttribute('aria-pressed'));
     expect(nextDay).toBeTruthy();
     fireEvent.click(within(planner).getByRole('button', { name: 'افزودن کار به روز انتخاب‌شده' }));

@@ -203,6 +203,16 @@ export interface Goal {
   updatedAt: string;
 }
 
+export interface StudyRoutine {
+  id: string;
+  title: string;
+  subject: string;
+  minutes: number;
+  /** JavaScript weekday indices: 0 = Monday .. 6 = Sunday. */
+  days: number[];
+  enabled: boolean;
+}
+
 export interface UserSettings {
   id: 'default';
   /** Personalisation — the accent the whole product is painted with. */
@@ -246,6 +256,7 @@ export interface UserSettings {
   /** Four retained shortcut preferences; the first two are shown in the five-button dock. */
   navShortcuts?: NavTab[];
   motivationFavorites?: string[];
+  studyRoutines?: StudyRoutine[];
   updatedAt: string;
 }
 

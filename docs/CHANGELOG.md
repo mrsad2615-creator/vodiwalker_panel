@@ -1,5 +1,23 @@
 # HADAF Changelog (ASD-STE100)
 
+## v5.1.0 — The 36-Stage Path, and Engines That Are Drawn Rather Than Typed (2026-12-01)
+
+### The Path (`:domain:psychometrics`, `:core:designsystem`, all `:feature:*`)
+1. **`StageLadder`**: 36 stages, six phases of six, gates at 6/12/18/24/30/36, strictly sequential unlocking, pass bars ramping `70 → 94` with load `1 → 10`. 31 protocols × 36 = **1,116 stages, 186 gates**. `passBar(stage)` is the single source of the rule; practice never unlocks.
+2. **The ladder is enforced everywhere** — VISION, TYPE, READ, BRAIN: stage select, briefing deck (`LaboratoryBriefingDeck(ladderStage, ladderCleared, …)`), outcome card, and Room-persisted `ladderPosition` via `recordStageOutcome`.
+3. **The path speaks**: four cues (`STAGE_OPENED` 80 ms, `GATE_SEALED` 150 ms, `STAGE_CLEARED` 190 ms, `STAGE_HELD` 95 ms) measured on a JVM — 3,528 / 6,615 / 8,379 / 4,189 samples, no onset clicks.
+
+### Engine Graphics (`:core:designsystem`, `:feature:vision`, `:feature:brain`)
+1. **One instrument language** — `Modifier.fieldChrome(accent, lattice, fixation)` frames the search field, Gabor, MOT, UFOV and cueing fields with the same corner ticks, placement lattice and fixation point.
+2. **`gaborPatch`** — a real grating: 15 bars, 4.5 cycles, Gaussian envelope, mid-tone aperture, ring. Replaced seven hard bars.
+3. **`VisuospatialMark`** — eight vector marks; `visuospatialCodeFor()` maps both the matrix's ints and the N-back's Greek letters onto them. A glyph resolve to `-1` is now a test failure, not a silent font fallback.
+4. **Eriksen flanker** — five vector arrows at identical weight, plus a ringed stop signal; **Stroop** keys carry the hue as a swatch and the label in neutral ink; **dual vigilance** draws ◈ ▲ ● ■ as paths and runs its clock over `presentationDurationMs` with the mask at 22 % (SART's 250/1150).
+5. **Density-correct geometry** — UFOV ring, cueing field, Corsi grid and every radius now derive from the canvas; the UFOV ring gained eight spokes so a sector is a place.
+6. **Response-time leak removed** — the vigilance stage's accent colour no longer depends on `isCriticalTarget`.
+
+### Verification
+`tools/ladder-check`: 22/22 ladder tests on a real Kotlin compiler, Gradle-free. Compose and Room remain build-machine gates; `design-previews/v12.0/` holds five design sheets rendered from the same constants, explicitly labelled as references, not screenshots.
+
 ## v5.0.0 — Calibrated Optical Contrast, Zero-Spoiler Psychometrics & 31-Engine Flagship (2026-12-01)
 
 ### Psychometric & Cognitive Engine Integrity (`:domain:psychometrics`, `:feature:*`)

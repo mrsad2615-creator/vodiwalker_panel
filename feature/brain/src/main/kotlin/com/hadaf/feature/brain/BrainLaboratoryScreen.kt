@@ -1383,7 +1383,9 @@ private fun BrainExecutiveArena(
                         digitValue = t.lowerNumber,
                         progress = clock.value,
                         masked = clock.value > 0.22f,
-                        accentColor = if (t.isCriticalTarget) colors.verifiedMint else colors.inkSecondary,
+                        // Never tint the stage by target status: a green frame on target trials
+                        // would answer the trial before the participant does.
+                        accentColor = accent,
                         language = lang
                     )
                 }

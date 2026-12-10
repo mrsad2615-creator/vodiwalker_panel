@@ -1027,9 +1027,23 @@ private fun PeripheralUfovTrialView(
                 val cx = size.width * 0.5f
                 val cy = size.height * 0.5f
                 val r = minOf(size.width, size.height) * 0.37f
+                val disc = minOf(size.width, size.height) * 0.056f
 
-                drawCircle(colors.inkMuted.copy(alpha = 0.14f), r, Offset(cx, cy), style = Stroke(1.5f))
-                drawCircle(colors.prestigeGold, 11f, Offset(cx, cy))
+                // Eight spokes turn the ring into a graduated instrument: the sector boundary
+                // is visible before the flash lands on it, which is what makes the response
+                // spatial rather than a guess between eight anonymous dots.
+                for (s in 0 until 8) {
+                    val a = (s * PI / 4.0 - PI / 2.0).toFloat()
+                    drawLine(
+                        color = colors.metallicBorder.copy(alpha = 0.50f),
+                        start = Offset(cx + r * 0.30f * cos(a), cy + r * 0.30f * sin(a)),
+                        end = Offset(cx + r * 0.84f * cos(a), cy + r * 0.84f * sin(a)),
+                        strokeWidth = 1f
+                    )
+                }
+                drawCircle(colors.inkMuted.copy(alpha = 0.16f), r, Offset(cx, cy), style = Stroke(1.dp.toPx()))
+                drawCircle(colors.inkMuted.copy(alpha = 0.10f), r * 0.30f, Offset(cx, cy), style = Stroke(0.75.dp.toPx()))
+                drawCircle(colors.prestigeGold, disc * 0.46f, Offset(cx, cy))
 
                 for (s in 0 until 8) {
                     val a = (s * PI / 4.0 - PI / 2.0).toFloat()
@@ -1038,15 +1052,15 @@ private fun PeripheralUfovTrialView(
                     val isFlashing = flashVisible && s == trial.radialSector
 
                     if (isFlashing) {
-                        drawCircle(accent.copy(alpha = 0.32f), 36f, Offset(px, py))
-                        drawCircle(accent, 22f, Offset(px, py))
+                        drawCircle(accent.copy(alpha = 0.30f), disc * 1.65f, Offset(px, py))
+                        drawCircle(accent, disc, Offset(px, py))
                     } else {
-                        drawCircle(colors.surfaceElevated, 26f, Offset(px, py))
+                        drawCircle(colors.surfaceElevated, disc, Offset(px, py))
                         drawCircle(
-                            color = if (!flashVisible) accent.copy(alpha = 0.65f) else colors.inkMuted.copy(alpha = 0.30f),
-                            radius = 26f,
+                            color = if (!flashVisible) accent.copy(alpha = 0.60f) else colors.inkMuted.copy(alpha = 0.30f),
+                            radius = disc,
                             center = Offset(px, py),
-                            style = Stroke(2.5f)
+                            style = Stroke(disc * 0.10f)
                         )
                     }
                 }
@@ -1200,24 +1214,39 @@ private fun AttentionCueingTrialView(
                     val lx = size.width * 0.24f
                     val rx = size.width * 0.76f
                     val cx = size.width * 0.5f
+                    // Every radius here is derived from the canvas, not from pixels: the field
+                    // is drawn on a 230 dp plate, so a raw 42 px would be a different stimulus
+                    // on a 2.0 density phone than on a 3.5 density tablet.
+                    val unit = minOf(size.width, size.height)
+                    val boxRadius = unit * 0.088f
+                    val hair = (unit * 0.007f).coerceAtLeast(2f)
 
-                    drawCircle(colors.inkMuted.copy(alpha = 0.30f), 42f, Offset(lx, cy), style = Stroke(2.5f))
-                    drawCircle(colors.inkMuted.copy(alpha = 0.30f), 42f, Offset(rx, cy), style = Stroke(2.5f))
+                    drawCircle(colors.inkMuted.copy(alpha = 0.30f), boxRadius, Offset(lx, cy), style = Stroke(hair))
+                    drawCircle(colors.inkMuted.copy(alpha = 0.30f), boxRadius, Offset(rx, cy), style = Stroke(hair))
 
                     if (!showTarget) {
                         if (trial.isEndogenousCentralCue) {
-                            val tipX = if (trial.cuedSideLeft) cx - 32f else cx + 32f
-                            val tailX = if (trial.cuedSideLeft) cx + 32f else cx - 32f
-                            drawLine(colors.prestigeGold, Offset(tailX, cy), Offset(tipX, cy), 6f, cap = StrokeCap.Round)
-                            drawCircle(colors.prestigeGold, 7f, Offset(tipX, cy))
+                            val arm = unit * 0.070f
+                            val tipX = if (trial.cuedSideLeft) cx - arm else cx + arm
+                            val tailX = if (trial.cuedSideLeft) cx + arm else cx - arm
+                            drawLine(
+                                color = colors.prestigeGold,
+                                start = Offset(tailX, cy),
+                                end = Offset(tipX, cy),
+                                strokeWidth = unit * 0.013f,
+                                cap = StrokeCap.Round
+                            )
+                            drawCircle(colors.prestigeGold, unit * 0.015f, Offset(tipX, cy))
                         } else {
                             val cueX = if (trial.cuedSideLeft) lx else rx
-                            drawCircle(colors.prestigeGold, 50f, Offset(cueX, cy), style = Stroke(5f))
+                            drawCircle(colors.prestigeGold, boxRadius * 1.18f, Offset(cueX, cy), style = Stroke(unit * 0.011f))
                         }
                     } else {
+                        // The target is a filled disc with a halo, at the same radius as the
+                        // placeholder ring it replaces: the hand does not have to re-aim.
                         val tx = if (trial.targetSideLeft) lx else rx
-                        drawCircle(accent.copy(alpha = 0.28f), 40f, Offset(tx, cy))
-                        drawCircle(accent, 28f, Offset(tx, cy))
+                        drawCircle(accent.copy(alpha = 0.28f), boxRadius, Offset(tx, cy))
+                        drawCircle(accent, boxRadius * 0.62f, Offset(tx, cy))
                     }
                 }
 

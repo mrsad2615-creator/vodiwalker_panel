@@ -22,6 +22,7 @@ import kotlinx.coroutines.sync.withLock
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -79,6 +80,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** Edges set aside after their link faded or died (endpoint -> until): the pin, the pre-warm and the probes skip them. */
     private val edgeQuarantine = HashMap<String, Long>()
     private var lastFadedAt = 0L
+    /** A single recovered packet must not clear the notice for a path that is still slow. */
+    private val linkRecoveryGoodStreak = AtomicInteger(0)
     /** The mux's "the core refused this destination" events of the last [MUX_REFUSAL_WINDOW_MS]: time to destination. */
     private val muxRefusals = ArrayList<Pair<Long, String>>()
     /** True while Psiphon runs WITHOUT the upstream because the direct link is dead (it carries the foreign destinations). */
@@ -196,9 +199,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         /** Heartbeats in a row that may go unanswered before the link counts as silent (and a re-search is asked for). */
         const val HEARTBEAT_SILENT_MISSES = 2
         /** The heartbeat's wait is three times the last round trip, between these bounds (ms). */
-        const val HEARTBEAT_BASE_RTT_MS = 1_500
-        const val HEARTBEAT_MAX_RTT_MS = 4_000
-        const val HEARTBEAT_SLOW_RTT_MS = 2_000
+        const val HEARTBEAT_BASE_RTT_MS = LinkJudgement.HEARTBEAT_BASE_RTT_MS
+        const val HEARTBEAT_MAX_RTT_MS = LinkJudgement.HEARTBEAT_MAX_RTT_MS
+        const val HEARTBEAT_SLOW_RTT_MS = LinkJudgement.WEAK_RTT_MS
         /** An edge whose link faded or died sits out this long: no turbo pin, no pre-warm, no probe core. */
         const val EDGE_QUARANTINE_MS: Long = 10 * 60_000L
         /** Two "link faded" reports closer than this are one event. */
@@ -2090,18 +2093,20 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * probes are the only traffic, and WARP egress answers those unreliably — this keeps a working tunnel
      * from being torn down, and leaves a dead one to the core's own (now slower) detection. A probe that goes
      * unanswered is asked again at once (one lost request is a busy link, not a dead one); a link silent for
-     * [HEARTBEAT_SILENT_MISSES] probes in a row is handed to the scout for an immediate re-search.
+     * [HEARTBEAT_SILENT_MISSES] probes, or answering at >=1.5 s twice in a row, is handed to the scout.
      */
     private fun startHeartbeat(attemptId: Long, config: AetherConfig) {
         heartbeatJob?.cancel()
         if (config.protocol != AetherProtocol.WG && config.protocol != AetherProtocol.GOOL) return
         heartbeatJob = scope.launch {
             var misses = 0
+            var slowReplies = 0
+            var lastSlowSearchAt = 0L
             // The probe's wait follows the link's own round trip. A fixed 4 s called a slow link silent twice in a
             // row (1.18.10 device log: page round-trips of 2-4 s, "link faded" at 16:14:03 and 16:15:15 while the
             // 204 check answered at 215 ms) and the only working edge was set aside for ten minutes.
             var hbRttMs = HEARTBEAT_BASE_RTT_MS
-            fun hbTimeoutSec(): Int = (hbRttMs * 3 / 1000).coerceIn(4, 12)
+            fun hbTimeoutSec(): Int = LinkJudgement.heartbeatTimeoutSec(hbRttMs)
             while (isActive) {
                 delay(HEARTBEAT_MS)
                 if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || coreSwitching) continue
@@ -2116,6 +2121,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     if (coreSwitching || port != activeCorePort) {
                         if (port != activeCorePort) LogRepository.i("[Heartbeat] the link moved from $port to $activeCorePort under the probe -> the next tick asks the new core")
                         misses = 0
+                        slowReplies = 0
                         continue
                     }
                     port = activeCorePort
@@ -2123,6 +2129,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 if (rtt < 0) {
                     // No answer within three times the last round trip: the next probe waits longer still before the link is called silent.
+                    slowReplies = 0
                     hbRttMs = (hbRttMs * 2).coerceAtMost(HEARTBEAT_MAX_RTT_MS)
                     misses++
                     LogRepository.w("[Heartbeat] no answer through 127.0.0.1:$port ($misses in a row)")
@@ -2146,10 +2153,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                 } else {
                     if (misses > 0) LogRepository.i("[Heartbeat] link back (rtt ${rtt}ms)")
-                    else if (rtt >= HEARTBEAT_SLOW_RTT_MS) LogRepository.i("[Heartbeat] slow answer (rtt ${rtt}ms): the link is slow, not silent; the next probe waits ${((rtt.coerceIn(HEARTBEAT_BASE_RTT_MS, HEARTBEAT_MAX_RTT_MS) * 3 / 1000).coerceIn(4, 12))}s")
                     hbRttMs = rtt.coerceIn(HEARTBEAT_BASE_RTT_MS, HEARTBEAT_MAX_RTT_MS)
                     misses = 0
-                    linkAnswering()
+                    if (rtt >= HEARTBEAT_SLOW_RTT_MS) {
+                        slowReplies++
+                        LogRepository.w("[Heartbeat] slow answer (rtt ${rtt}ms, $slowReplies in a row): link is alive but degraded")
+                        val now = System.currentTimeMillis()
+                        if (LinkJudgement.slowRttRequiresSearch(slowReplies) &&
+                            (lastSlowSearchAt == 0L || now - lastSlowSearchAt >= LinkJudgement.SLOW_RECHECK_COOLDOWN_MS)) {
+                            lastSlowSearchAt = now
+                            LogRepository.w("[Heartbeat] sustained slow replies -> asking the scout to search for a stronger road")
+                            declareLinkFaded("heartbeat: slow RTT ${rtt}ms for $slowReplies consecutive replies")
+                        }
+                    } else {
+                        if (slowReplies > 0) LogRepository.i("[Heartbeat] response recovered to ${rtt}ms -> the slow-link streak ends")
+                        slowReplies = 0
+                        lastSlowSearchAt = 0L
+                    }
+                    linkAnswering(rtt)
                     // The built-in bridge engine lets new flows through only once the proxy has answered real traffic.
                     SocksGate.setReady(SocksReadiness.PROBED_OK)
                 }
@@ -2529,6 +2550,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val st = _status.value
         if (st != ConnectionStatus.RUNNING && st != ConnectionStatus.TUN_ACTIVE) return
         lastFadedAt = now
+        linkRecoveryGoodStreak.set(0)
         val edge = activeSessionEdge()
         if (edge != null) quarantineEdge(edge.endpoint, reason)
         LogRepository.w("[Controller] link faded ($reason) -> ${edge?.let { "${it.label} ${it.endpoint}" } ?: "the link in use"} is set aside; a measured replacement is searched for now")
@@ -2537,12 +2559,34 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         scout?.requestRecheck()
     }
 
-    /** The link in use answers again: the "searching" notice ends, and a Psiphon chain riding directly goes back over the core. */
-    private fun linkAnswering() {
+    /** A slow reply is not recovery: require two healthy answers before ending a faded-link notice. */
+    private fun linkAnswering(rttMs: Int) {
+        if (rttMs < 0) return
         val n = Bridge.linkNotice.value
+        if (rttMs >= HEARTBEAT_SLOW_RTT_MS) {
+            linkRecoveryGoodStreak.set(0)
+            if (n.kind == LinkNoticeKind.SEARCHING || n.kind == LinkNoticeKind.NONE_FOUND) {
+                LogRepository.i("[Controller] the link answered in ${rttMs}ms but remains slow -> keeping the search notice")
+            }
+            return
+        }
+        if (Bridge.scoutState.value?.linkWeak == true &&
+            (n.kind == LinkNoticeKind.SEARCHING || n.kind == LinkNoticeKind.NONE_FOUND)) {
+            linkRecoveryGoodStreak.set(0)
+            LogRepository.i("[Controller] a small request answered, but the scout's last throughput measurement remains weak -> keeping the link notice")
+            return
+        }
         if (n.kind == LinkNoticeKind.SEARCHING || n.kind == LinkNoticeKind.NONE_FOUND) {
+            val good = linkRecoveryGoodStreak.incrementAndGet()
+            if (good < LinkJudgement.RECOVERY_GOOD_STREAK_REQUIRED) {
+                LogRepository.i("[Controller] one healthy answer (${rttMs}ms); keeping the link notice until ${LinkJudgement.RECOVERY_GOOD_STREAK_REQUIRED} consecutive answers")
+                return
+            }
+            linkRecoveryGoodStreak.set(0)
             Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
-            LogRepository.i("[Controller] the link in use answers again -> the notice ends")
+            LogRepository.i("[Controller] the link in use answered ${LinkJudgement.RECOVERY_GOOD_STREAK_REQUIRED} healthy checks -> the notice ends")
+        } else {
+            linkRecoveryGoodStreak.set(0)
         }
         // Another link may leave through another country: the exit is asked again (one small lookup), never from
         // the ten-minute cache of the link before.
@@ -2858,7 +2902,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             override fun releaseStandby() = this@ConnectionController.releaseStandby()
             override fun edgeQuarantined(endpoint: String): Boolean = isEdgeQuarantined(endpoint)
             override fun linkFaded(reason: String) = declareLinkFaded(reason)
-            override fun linkAnswering() = this@ConnectionController.linkAnswering()
+            override fun linkAnswering(rttMs: Int) = this@ConnectionController.linkAnswering(rttMs)
         })
     }
 
@@ -3730,6 +3774,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainRestoreJob = null
         chainOnDirectBridge = false
         lastFadedAt = 0L
+        linkRecoveryGoodStreak.set(0)
         synchronized(muxRefusals) { muxRefusals.clear() }
         Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
         scoutSessionConfig = null

@@ -249,6 +249,11 @@ jobs:
           path: AetherST/app/build/roborazzi-screens
         continue-on-error: true
 
+      - name: Run link-health decision unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:testDebugUnitTest --tests "io.github.immaghzbad.aetherst.core.LinkJudgementTest" --no-daemon --stacktrace
+
       # The measurements. Each tool writes its report; none of them stops the job — the score below decides.
       - name: Measure (detekt, Android Lint, Compose compiler report)
         run: |

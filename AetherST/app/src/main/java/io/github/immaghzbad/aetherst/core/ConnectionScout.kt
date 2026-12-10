@@ -51,11 +51,11 @@ import kotlin.random.Random
  * the rest are stopped. When nothing answers the controller does a normal (scanning) connect.
  * The whole search is bounded by [PRE_BUDGET_MS] and ends early once a link is clearly strong.
  *
- * Phase 2, AFTER the connect ([startWatching]): every [AetherConfig.bestConnectionIntervalMin]
- * minutes (3 by default) the live link is measured again and a fresh wave of edges — the best of
- * this session plus new ones — is searched; a link that is clearly stronger replaces the live one
- * through the [Host] without dropping the tunnel (the winning core is handed over and adopted, so
- * the switch costs no second handshake either).
+ * Phase 2, AFTER the connect ([startWatching]): an idle/healthy session is left alone apart from its small heartbeat.
+ * A search starts only when the user enables the 30 min / 1 h check, the heartbeat sees silence or sustained slow
+ * replies, or actual app-download throughput stays below 500 kbit/s for two checks. The live path is measured first;
+ * a verified, materially faster edge replaces it through the [Host] without dropping the tunnel (the winning core is
+ * handed over and adopted, so the switch costs no second handshake either). No test download runs on an idle session.
  *
  * The last winners are remembered for [TOP_TTL_MS] and seeded first into the next search.
  */
@@ -120,8 +120,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** The agent found the live link silent: the host sets the edge aside, tells the user and starts the recovery. */
         fun linkFaded(reason: String) {}
 
-        /** The live link answered again (after a fade or a switch): the user is told, and a chain riding Psiphon directly goes back over the core. */
-        fun linkAnswering() {}
+        /** The live link answered at [rttMs] (after a fade or switch): slow answers do not end the notice. */
+        fun linkAnswering(rttMs: Int) {}
     }
 
     /** Outcome of the pre-connect search: the strongest measured link plus every measurement. */
@@ -637,6 +637,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         var silentStreak = 0
         var ewma = -1f
         var deferredMs = 0L
+        var slowUserTrafficStreak = 0
+        var lastSlowUserSearchAt = 0L
         // After a search that replaced nothing, a link that is still faded is looked at again after this long (not
         // every three ticks): the edges are the same carrier's, and a wave a minute would be the contention itself.
         var cooldownUntil = 0L
@@ -678,7 +680,13 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // Busy while the user downloads or a dashboard measurement is on the radio: a probe or a live sample next
             // to another download reads the other one's share (1.17.1: the chain's throughput measured while the
             // exit lookup and two speed tests ran).
-            val busy = host.userDownloadBps() > USER_ACTIVE_BPS || Bridge.fastestMeasuring.value
+            // Passive throughput is an actual app-flow signal, not a new speed test: if an active download stays
+            // below 500 kbit/s for two ticks, ask for a measured replacement. Idle sessions still do no extra work.
+            val userDownloadBps = host.userDownloadBps().coerceAtLeast(0L)
+            val slowUserTraffic = LinkJudgement.userDownloadIsSlow(userDownloadBps)
+            slowUserTrafficStreak = if (!weak && slowUserTraffic) slowUserTrafficStreak + 1 else 0
+            if (userDownloadBps >= LinkJudgement.LOW_TRAFFIC_MAX_BPS) lastSlowUserSearchAt = 0L
+            val busy = userDownloadBps > USER_ACTIVE_BPS || Bridge.fastestMeasuring.value
             if (!woke) ticks += 1
 
             // 1. Sense: one tiny request through the user's own port. While the user's own download fills the link the
@@ -687,7 +695,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (rtt >= 0) {
                 liveRtt = rtt
                 silentStreak = 0
-                host.linkAnswering()
+                // The small request answering does not prove a throughput measurement recovered. Keep the notice
+                // up while the last measured path is still weak; controller also ignores slow replies.
+                if (!weak) host.linkAnswering(rtt)
                 ewma = if (ewma < 0) rtt.toFloat() else ewma * 0.7f + rtt * 0.3f
                 rttHistory += rtt
                 while (rttHistory.size > 8) rttHistory.removeAt(0)
@@ -716,16 +726,21 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 }
             }
             val silent = !busy && silentStreak >= AGENT_SILENT_TICKS
-            // The user's rule (1.18.0): a link is replaced only when it stops answering. A slower round trip or a
-            // lower throughput is measured and logged, never acted on; the scheduled searches still run (shadow)
-            // and keep the warm standby and the remembered best current, so the replacement is instant when the
-            // link does die.
+            // One slow sample never moves a live tunnel. The heartbeat requests a search after sustained slow replies;
+            // a measured weak path is replaced only if a verified candidate clears the speed and quality margins.
             val fadedNow = silent
             var signal = -1
             var why: String? = null
             if (silent) {
                 signal = LinkIntelligence.SIGNAL_SILENT
                 why = "silent"
+            } else if (LinkJudgement.slowUserDownloadRequiresSearch(slowUserTrafficStreak) &&
+                (lastSlowUserSearchAt == 0L || System.currentTimeMillis() - lastSlowUserSearchAt >= LinkJudgement.LOW_TRAFFIC_RECHECK_COOLDOWN_MS)) {
+                signal = LinkIntelligence.SIGNAL_THROUGHPUT
+                why = "throughput"
+                slowUserTrafficStreak = 0
+                lastSlowUserSearchAt = System.currentTimeMillis()
+                host.linkFaded("agent: the user's measured download stayed under ${LinkJudgement.LOW_TRAFFIC_MAX_BPS * 8 / 1000} kbit/s for ${LinkJudgement.LOW_TRAFFIC_STREAK_REQUIRED} checks")
             }
             val whyDetail = if (why == "silent") "silent for ${silentStreak * AGENT_TICK_MS / 1000}s" else ""
             if (silent) host.linkFaded("agent: $whyDetail")
@@ -748,9 +763,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 continue
             }
             netWaitLogged = false
-            val cooledDown = System.currentTimeMillis() >= cooldownUntil
-            if (!((fadedNow && cooledDown) || scheduled || asked)) {
-                val nextLookSec = intervalSec - (ticks * AGENT_TICK_MS / 1000L).toInt()
+            val nowMs = System.currentTimeMillis()
+            val cooledDown = nowMs >= cooldownUntil
+            val weakRetry = weak && cooledDown
+            if (!((fadedNow && cooledDown) || weakRetry || scheduled || asked)) {
+                val nextLookSec = if (weak || fadedNow) ((cooldownUntil - nowMs).coerceAtLeast(0L) / 1000L).toInt()
+                    else intervalSec - (ticks * AGENT_TICK_MS / 1000L).toInt()
                 Bridge.scoutCountdown.value = nextLookSec
                 publish(state(ScoutPhase.KEEPING, nextLookSec))
                 continue
@@ -758,7 +776,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // A healthy link's scheduled look waits for the user's download to finish (at most DEFER_MAX_MS): the
             // probes would compete with it. A faded link is replaced at once — only the wave is narrower while the
             // user is busy.
-            if (!fadedNow && busy && deferredMs < DEFER_MAX_MS) {
+            if (!fadedNow && !weak && !asked && busy && deferredMs < DEFER_MAX_MS) {
                 deferredMs += AGENT_TICK_MS
                 Bridge.scoutCountdown.value = 0
                 publish(state(ScoutPhase.KEEPING, 0))
@@ -766,9 +784,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
             deferredMs = 0
             recheckNow = false
-            if (asked && why == null) tuning.missed(LinkIntelligence.SIGNAL_SILENT)
-            if (signal >= 0) tuning.fired(signal)
-            reason = why ?: if (asked) "heartbeat" else "scheduled"
+            reason = why ?: if (asked) "heartbeat" else if (weak) "slow" else "scheduled"
             searches += 1
             cooldownUntil = System.currentTimeMillis() + AGENT_COOLDOWN_MS
             val whyLog = if (whyDetail.isNotEmpty()) "$why ($whyDetail)" else reason
@@ -778,10 +794,48 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             )
 
             val bytes = liveBytes(metered)
+
+            // The link in use, measured through the user's own port before any probe starts (skipped when it is
+            // silent: there is nothing to measure and the probes should not wait for it).
+            val prev = active
+            val now = if (silent && prev != null) {
+                prev.copy(ok = false, isCurrent = true)
+            } else {
+                val timed = withTimeoutOrNull(LIVE_MEASURE_BUDGET_MS) {
+                    measureCurrent(cfg, linkPort(), bytes, active, windowNs = LIVE_WINDOW_NS)
+                }
+                timed?.copy(isCurrent = true) ?: run {
+                    LogRepository.w("[Agent] live-link measurement exceeded ${LIVE_MEASURE_BUDGET_MS / 1000}s -> testing candidates without waiting for another long timeout")
+                    (prev ?: host.activeEdge() ?: ScoutCandidate(
+                        label = "Current link",
+                        endpoint = "—",
+                        protocol = cfg.protocol.name.lowercase(),
+                        transport = if (cfg.protocol == AetherProtocol.MASQUE && cfg.h2Mode) "h2" else if (cfg.protocol == AetherProtocol.MASQUE) "h3" else "udp",
+                    )).copy(latencyMs = -1, kbps = -1, score = 0f, ok = false, isCurrent = true, samples = 0)
+                }
+            }
+            current = now
+            val activeNow = prev?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true, samples = if (silent) prev.samples else now.samples) ?: now
+            active = activeNow
+            // The share test needs a baseline measured on the live path (its throughput too): against the probe core's
+            // idle-radio score every live sample read "faded" a minute after each switch (1.17.3: 54 % vs 84 %).
+            // The link's own measurement decides whether it may be left. Dead by the agent's count (two silent
+            // checks), or the heartbeat saw it stall twice and this measurement agrees: it failed, or shows a link
+            // that cannot serve the user. 1.18.10 device log: the link answered a small request now and then
+            // (996-2739 ms), carried almost nothing for three minutes, and every search kept it because it was not
+            // silent by the agent's count - the notice said "speed drop, looking for a stronger road" and nothing moved.
+            val liveWeak = LinkJudgement.weak(now.latencyMs, now.kbps)
+            val replaceable = LinkJudgement.replaceable(silent, asked || weakRetry || scheduled, liveWeak)
+            val faded = fadedNow || liveWeak
+            weak = faded
+            if (liveWeak && signal < 0) signal = LinkIntelligence.SIGNAL_SLOW
+            if (asked && why == null && !liveWeak) tuning.missed(LinkIntelligence.SIGNAL_SILENT)
+            if (signal >= 0) tuning.fired(signal)
+            if (liveWeak && why == null) reason = "slow"
             // The ladder: light (2 edges, one core) → normal (4, two cores) → wide (6, two cores); one core at a
             // time whenever the user is downloading. A scheduled look of a healthy link is always light.
             val width = when {
-                !fadedNow -> LIVE_WIDTH_LIGHT
+                !faded -> LIVE_WIDTH_LIGHT
                 level >= 2 -> LIVE_WIDTH_DEGRADED
                 else -> LIVE_WIDTH
             }
@@ -790,27 +844,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
             }.getOrDefault(false)
             val parallel = when {
-                busy -> LIVE_PARALLEL_BUSY
                 hot -> 1
+                // A link on its way out is replaced two cores at a time, also while the user "downloads": what gets
+                // through a stalled link is not worth protecting, and one core at a time made the search of
+                // 1.18.10 run eighteen edges for nine seconds each (1.18.10 log, 16:13-16:15).
+                replaceable -> LIVE_PARALLEL
+                busy -> LIVE_PARALLEL_BUSY
                 width <= LIVE_WIDTH_LIGHT -> 1
                 else -> LIVE_PARALLEL
             }
-
-            // The link in use, measured through the user's own port before any probe starts (skipped when it is
-            // silent: there is nothing to measure and the probes should not wait for it).
-            val prev = active
-            val now = if (silent && prev != null) {
-                prev.copy(ok = false, isCurrent = true)
-            } else {
-                measureCurrent(cfg, linkPort(), bytes, active, windowNs = LIVE_WINDOW_NS).copy(isCurrent = true)
-            }
-            current = now
-            val activeNow = prev?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true, samples = if (silent) prev.samples else now.samples) ?: now
-            active = activeNow
-            // The share test needs a baseline measured on the live path (its throughput too): against the probe core's
-            // idle-radio score every live sample read "faded" a minute after each switch (1.17.3: 54 % vs 84 %).
-            val faded = fadedNow || !now.ok
-            weak = faded
             val curSamples = if (silent) liveSamples else max(liveSamples, now.samples)
             LogRepository.i(
                 "[Agent] check: ${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms (smoothed ${ewma.toInt()} ms, trend ${LinkIntelligence.trend(rttHistory).toInt()} ms/tick) ${activeNow.kbps} kb/s " +
@@ -827,8 +869,13 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             fun judge(c: ScoutCandidate): Boolean {
                 if (!c.ok) return false
                 // Shadow: a healthy link is never replaced, however the measurements fall. A silent one takes the
-                // best measured edge whose core still answers (pickVerified proves that).
-                if (!silent) return false
+                // best measured edge whose core still answers (pickVerified proves that). One the heartbeat saw
+                // stall and that measured weak here is left only for a road that can really serve the user.
+                if (!replaceable) return false
+                if (!silent && !LinkJudgement.candidateCanReplaceWeakLink(activeNow.kbps, c.latencyMs, c.kbps)) {
+                    LogRepository.i("[Agent] judge ${c.label} ${c.endpoint}: ${c.latencyMs}ms/${c.kbps}kb/s does not clear the weak-link floor (current ${activeNow.latencyMs}ms/${activeNow.kbps}kb/s) -> not switched")
+                    return false
+                }
                 val rel = memory[c.endpoint]?.reliability ?: 0.5f
                 val d = LinkIntelligence.decide(activeNow, curSamples, c, c.samples, rel, faded, busy, host.chainUp())
                 LogRepository.i("[Agent] judge ${c.label} ${c.endpoint}: score=${(c.score * 100).toInt()}% samples=${c.samples} reliability=${"%.2f".format(rel)} -> ${d.explain}")
@@ -851,12 +898,24 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // The runner-up stays up as a warm standby: when the live link goes silent the controller flips the mux
             // to it with no search and no gap (1.18.0). With a healthy link the best measured edge is the standby,
             // because nothing is switched onto; with a silent link the best is the replacement and the next one is.
-            val standbyPick = ranked.getOrNull(if (silent) 1 else 0)
+            // When a weak-but-answering link is replaceable, keep the runner-up warm just as for a silent link;
+            // do not hide the best measured replacement as the standby and then judge only the second-best.
+            val standbyPick = ranked.getOrNull(if (replaceable) 1 else 0)
             warmStandby?.let { if (it !== standbyPick) release(it) }
             warmStandby = standbyPick
             ranked = ranked.filter { it !== standbyPick }
             var pick = pickVerified(ranked, { judge(it) }) { release(it) }
-            if (pick == null && faded && level < 2) {
+            if (pick == null && replaceable) {
+                // A candidate that was not quite enough to displace a slow-but-live path is still the best measured
+                // emergency standby if the current path then dies. Do not throw away the strongest working core.
+                val fallback = ranked.firstOrNull { LinkProbe.portOpen(it.port) }
+                if (fallback != null && fallback !== warmStandby) {
+                    warmStandby?.let { release(it) }
+                    warmStandby = fallback
+                    LogRepository.i("[Agent] the best measured edge ${fallback.candidate.endpoint} did not clear the live-link margin -> keeping it warm in case the current path dies")
+                }
+            }
+            if (pick == null && replaceable && level < 2) {
                 probes.filter { it !== warmStandby }.forEach { release(it) }
                 val second = wave(probed, LIVE_WIDTH_DEGRADED, parallel)
                 probed += second.map { it.candidate.endpoint }
@@ -878,6 +937,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 LogRepository.i(
                     if (silent) "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint}) is silent and no measured edge answered " +
                         "(${probes.size} edges) -> keeping it for now; next look in ${nextLookSec}s"
+                    else if (replaceable) "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint}) is weak (${activeNow.latencyMs} ms, ${activeNow.kbps} kb/s) " +
+                        "and no measured edge that can serve the user answered (${probes.size} edge(s) tried) -> keeping it; next look in ${nextLookSec}s"
                     else if (activeNow.latencyMs < 0) "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint}) did not finish this check's measurement and no other edge measured better " +
                         "(${probes.size} edge(s) tried) -> keeping it; next look in ${nextLookSec}s"
                     else "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms) still answers -> keeping it " +
@@ -891,6 +952,11 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     LogRepository.i("[Agent] direct link silent, no direct edge answered -> Psiphon chain raised again for this session")
                 } else if (silent) {
                     Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE_FOUND, activeNow.endpoint, System.currentTimeMillis())
+                } else if (replaceable) {
+                    // The heartbeat saw the link stall and nothing measured better: said so, instead of a "searching"
+                    // notice that ended on the next small answer with nothing having happened.
+                    Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE_FOUND, activeNow.endpoint, System.currentTimeMillis())
+                    LogRepository.i("[Agent] the link in use is weak and no measured edge is better -> the user is told; next look in ${nextLookSec}s")
                 }
                 if (signal >= 0) tuning.outcome(signal, switched = false)
                 // Still faded after a search that replaced nothing: the next one is wider (or the chain, if direct is dead).
@@ -1383,6 +1449,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val LIVE_PARALLEL_BUSY = 1
         const val LIVE_WIDTH = 4
         const val LIVE_WIDTH_DEGRADED = 6
+        /** Bound the live link's own measurement so a stalled edge cannot hold the re-search before candidates start. */
+        const val LIVE_MEASURE_BUDGET_MS: Long = 15_000L
         /** Live waves measure with short downloads: comparable with each other and with the live link, room for the user. */
         const val LIVE_WINDOW_NS: Long = 3_000_000_000L
         const val LIVE_BYTES_UNMETERED = 1_000_000

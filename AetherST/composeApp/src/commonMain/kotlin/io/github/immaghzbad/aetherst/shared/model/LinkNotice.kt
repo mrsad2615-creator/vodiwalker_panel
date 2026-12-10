@@ -4,7 +4,7 @@ package io.github.immaghzbad.aetherst.shared.model
 enum class LinkNoticeKind {
     /** Nothing to say: the link is as it was. */
     NONE,
-    /** The link faded or died: a measured replacement is being searched (the edge in use was set aside). */
+    /** The link went silent or stayed slow: a measured replacement is being searched (the edge in use was set aside). */
     SEARCHING,
     /** The search ended on a new link that carries traffic. */
     REPLACED,
@@ -22,7 +22,7 @@ enum class LinkNoticeKind {
 
 /**
  * The link event the user is told about: the VPN notification and the dashboard's status line show it while it is
- * current — a searching or bridged notice until the link answers again, the others for two minutes.
+ * current — a searching or bridged notice until the link is confirmed healthy again, the others for two minutes.
  */
 data class LinkNotice(
     val kind: LinkNoticeKind,

@@ -133,7 +133,7 @@ object StringsFa : AppStrings {
     override val BEST_CONN_KEEPING = "دستیار مسیر را پایش می‌کند — جست‌وجوی سبک هر ۳۰ دقیقه یا ۱ ساعت، و به محض افت کیفیت"
     override val BEST_CONN_NONE = "دوباره جست‌وجو شد: سروری سریع‌تر از این پیدا نشد"
     override val BEST_CONN_SWITCHED = "تعویض بدون قطعی"
-    override val BEST_CONN_WEAK = "افت سرعت روی این مسیر — دنبال مسیر قوی‌تر می‌گردیم"
+    override val BEST_CONN_WEAK = "ضعف مسیر تأیید شد — جست‌وجوی جایگزین ادامه دارد"
     override val AGENT_LIVE_RTT = "پینگ زنده"
     override val AGENT_WATCHING = "دستیار هوشمند مسیر را پایش می‌کند — با افت کیفیت، خودش تعویض می‌کند"
     override val AGENT_WHY_SILENT = "مسیر خاموش شد"

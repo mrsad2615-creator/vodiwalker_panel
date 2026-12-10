@@ -133,7 +133,7 @@ object StringsEn : AppStrings {
     override val BEST_CONN_KEEPING = "Agent watching the link — a light search every 30 min or 1 h, a new one the moment it fades"
     override val BEST_CONN_NONE = "Searched again: no faster server than this one"
     override val BEST_CONN_SWITCHED = "Switched without a drop"
-    override val BEST_CONN_WEAK = "Link faded — searching for a stronger one"
+    override val BEST_CONN_WEAK = "Link weakness confirmed — retrying for a faster route"
     override val AGENT_LIVE_RTT = "Live ping"
     override val AGENT_WATCHING = "Agent watching — replaces the link on its own the moment it fades"
     override val AGENT_WHY_SILENT = "Link went silent"

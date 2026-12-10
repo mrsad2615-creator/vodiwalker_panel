@@ -1,0 +1,66 @@
+package io.github.immaghzbad.aetherst.core
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class LinkJudgementTest {
+    @Test
+    fun heartbeatWaitScalesToTheObservedRoundTripAndIsBounded() {
+        assertEquals(4, LinkJudgement.heartbeatTimeoutSec(0))
+        assertEquals(4, LinkJudgement.heartbeatTimeoutSec(1_500))
+        assertEquals(6, LinkJudgement.heartbeatTimeoutSec(2_000))
+        assertEquals(8, LinkJudgement.heartbeatTimeoutSec(2_739))
+        assertEquals(12, LinkJudgement.heartbeatTimeoutSec(4_000))
+        assertEquals(12, LinkJudgement.heartbeatTimeoutSec(20_000))
+    }
+
+    @Test
+    fun oneSlowReplyIsNotEnoughToStartAnotherSearch() {
+        assertFalse(LinkJudgement.slowRttRequiresSearch(0))
+        assertFalse(LinkJudgement.slowRttRequiresSearch(1))
+        assertTrue(LinkJudgement.slowRttRequiresSearch(LinkJudgement.SLOW_RTT_STREAK_REQUIRED))
+        assertTrue(LinkJudgement.slowRttRequiresSearch(3))
+    }
+
+    @Test
+    fun weakMeansTheMeasuredPathIsTooSlowNotMerelyUnmeasured() {
+        assertTrue(LinkJudgement.weak(-1, -1))
+        assertTrue(LinkJudgement.weak(966, 358)) // measured chain sample in the 1.18.10 device log
+        assertTrue(LinkJudgement.weak(1_500, 8_000))
+        assertTrue(LinkJudgement.weak(900, 499))
+        assertFalse(LinkJudgement.weak(1_499, 500))
+        assertFalse(LinkJudgement.weak(800, -1))
+    }
+
+    @Test
+    fun lowUserThroughputOnlyTriggersDuringSustainedRealTraffic() {
+        assertFalse(LinkJudgement.userDownloadIsSlow(0))
+        assertFalse(LinkJudgement.userDownloadIsSlow(19_999))
+        assertTrue(LinkJudgement.userDownloadIsSlow(20_000))
+        assertTrue(LinkJudgement.userDownloadIsSlow(45_000)) // 360 kbit/s from the live app flow
+        assertFalse(LinkJudgement.userDownloadIsSlow(62_500))
+        assertFalse(LinkJudgement.userDownloadIsSlow(100_000))
+        assertFalse(LinkJudgement.slowUserDownloadRequiresSearch(1))
+        assertTrue(LinkJudgement.slowUserDownloadRequiresSearch(2))
+    }
+
+    @Test
+    fun onlySilentOrConfirmedWeakPathsAreReplaceable() {
+        assertTrue(LinkJudgement.replaceable(silent = true, searchAuthorized = false, linkMeasuredWeak = false))
+        assertTrue(LinkJudgement.replaceable(silent = false, searchAuthorized = true, linkMeasuredWeak = true))
+        assertFalse(LinkJudgement.replaceable(silent = false, searchAuthorized = false, linkMeasuredWeak = true))
+        assertFalse(LinkJudgement.replaceable(silent = false, searchAuthorized = true, linkMeasuredWeak = false))
+    }
+
+    @Test
+    fun aWeakPathNeedsARealFasterMeasuredReplacement() {
+        assertTrue(LinkJudgement.candidateCanReplaceWeakLink(358, 900, 430))
+        assertTrue(LinkJudgement.candidateCanReplaceWeakLink(-1, 900, LinkJudgement.USABLE_KBPS))
+        assertFalse(LinkJudgement.candidateCanReplaceWeakLink(358, 1_500, 2_000))
+        assertFalse(LinkJudgement.candidateCanReplaceWeakLink(358, 900, 429))
+        assertFalse(LinkJudgement.candidateCanReplaceWeakLink(1_000, 900, 1_199))
+        assertTrue(LinkJudgement.candidateCanReplaceWeakLink(1_000, 900, 1_200))
+    }
+}

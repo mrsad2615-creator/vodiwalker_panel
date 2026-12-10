@@ -1,7 +1,7 @@
 {
-  "version": "1.18.11",
-  "version_code": 48,
+  "version": "1.18.12",
+  "version_code": 49,
   "is_beta": false,
-  "changelog": "Slow is not dead (1.18.10 device log): the heartbeat waits three times the link's round trip instead of a fixed 4 s, so a slow link is no longer declared faded and its edge set aside while it still answers; a probe's measurement gets 13 s and fewer round trips on a slow link, so slow edges are ranked instead of \"did not finish\"; the pre-connect search is not given up while edges are up and measuring. The first chain-versus-direct comparison comes 30 s after the chain is up (was 60 s) and also steps the chain back when the direct exit's country is unknown.",
+  "changelog": "Slow is not dead (1.18.10 device log): the heartbeat waits up to 3x the last measured RTT, and two replies at or above 1.5 s start a bounded route search. A notice no longer ends on one intermittent answer: two healthy replies and a non-weak measured link are required. During recovery, the live-link measurement is capped at 15 s; a slow first sample is not followed by two more serial pings. Two consecutive passive app-throughput samples below 500 kbit/s also request a search (no extra probe is run on an idle session; repeat requests are limited to five minutes unless speed recovers). A confirmed weak path (<500 kbit/s or >=1.5 s RTT) is re-searched after a short backoff, and only a verified candidate under 1.5 s that clears a 400 kbit/s and 20% speed floor plus the quality score can replace it; the best candidate is considered first. Added pure unit tests and made them a CI gate. The 1.18.11 heartbeat, probe-measurement, and chain-egress timing fixes remain included.",
   "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/v1.17.4-android"
 }

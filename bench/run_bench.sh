@@ -386,11 +386,11 @@ clear_netem
 iface_bytes() { # prints "rx tx" summed over the shaped interfaces
   adb shell "for i in $IFACES; do cat /sys/class/net/\$i/statistics/rx_bytes /sys/class/net/\$i/statistics/tx_bytes; done" | tr -d '\r' | awk '{ if (NR % 2) rx += $1; else tx += $1 } END { printf "%.0f %.0f", rx, tx }'
 }
-I_PAYLOAD=2000000
+I_TARGET=2000000
 {
   echo "## I: wire bytes per payload byte"
   echo
-  echo "A $I_PAYLOAD-byte download through the core; the emulator's interface counters before and after (the tunnel only: the measurement channel runs on loopback). Wire = what the phone's counter sees; payload = what an app received."
+  echo "A $I_TARGET-byte download through the core; the emulator's interface counters before and after (the tunnel only: the measurement channel runs on loopback). Wire = what the phone's counter sees; payload = what an app received."
   echo
   echo "| Protocol | aethernoise | payload (B) | wire rx (B) | wire tx (B) | rx / payload | tx / payload | download (s) |"
   echo "|---|---|---|---|---|---|---|---|"
@@ -403,7 +403,7 @@ for spec in "wg off" "wg light" "wg balanced" "wg gfw" "wg aggressive" "gool bal
   if wait_ready 60 >/dev/null 2>&1; then
     curl -s -m 30 --socks5-hostname "$SOCKS" -o /dev/null "$TRACE" 2>/dev/null
     B0="$(iface_bytes)"
-    D="$(download $I_PAYLOAD 180)"
+    D="$(download $I_TARGET 180)"
     sleep 1
     B1="$(iface_bytes)"
     read -r RX0 TX0 <<< "$B0"
@@ -411,7 +411,14 @@ for spec in "wg off" "wg light" "wg balanced" "wg gfw" "wg aggressive" "gool bal
     RX=$((RX1 - RX0)); TX=$((TX1 - TX0))
     SECS="$(echo "$D" | awk '{printf "%.1f", $2}')"
     GOT="$(echo "$D" | awk '{printf "%.0f", $3}')"
-    [ -n "$GOT" ] && [ "$GOT" -gt 0 ] 2>/dev/null && I_PAYLOAD="$GOT"
+    if [ -z "$GOT" ] || [ "$GOT" -le 0 ] 2>/dev/null; then
+      echo "| $proto | $nz | 0 | $RX | $TX | - | - | $SECS |" >> "$OUT/overhead.md"
+      log "I: $proto/$nz returned no payload; overhead ratio not computed"
+      adb pull "$DEV_DIR/core.log" "$OUT/core-overhead-$proto-$nz.log" >/dev/null 2>&1 || true
+      stop_core
+      continue
+    fi
+    I_PAYLOAD="$GOT"
     LINE="$(echo "$I_PAYLOAD $RX $TX $SECS" | awk '{printf "| %s | %s | %s | %s | %s | %.2f | %.2f | %s |", "'"$proto"'", "'"$nz"'", $1, $2, $3, $2 / $1, $3 / $1, $4}')"
     echo "$LINE" >> "$OUT/overhead.md"
     I_NOTES="$I_NOTES; $proto/$nz rx $(echo "$I_PAYLOAD $RX" | awk '{printf "%.2f", $2 / $1}')x tx $(echo "$I_PAYLOAD $TX" | awk '{printf "%.2f", $2 / $1}')x"

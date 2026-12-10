@@ -139,10 +139,10 @@ object LinkProbe {
                 } else {
                     failures += 1
                 }
-                // A slow link (1.18.10 device log: page round-trips of 2-4 s): a third sample would only cost
-                // another round trip of the search's budget; two are enough to tell slow from dead.
-                // Two failures out of three already make this "not a measurement" below: the third request is not paid for.
-                if (i == 1 && ((samples.isNotEmpty() && samples[0] >= SLOW_RTT_MS) || failures >= 2)) break
+                // On a slow path, the first 1.5 s+ answer already proves it is alive but too slow; use it and
+                // spend the rest of the short budget on throughput/candidates, not two more serial round trips.
+                // Two failures out of three already make this "not a measurement" below: skip the third request.
+                if ((samples.isNotEmpty() && samples.last() >= SLOW_RTT_MS) || (i == 1 && failures >= 2)) break
             }
             if (samples.isEmpty()) {
                 // The speed endpoint did not answer: one try against the trace endpoint before calling the link dead.

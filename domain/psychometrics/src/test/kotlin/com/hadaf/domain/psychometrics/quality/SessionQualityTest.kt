@@ -1,5 +1,6 @@
 package com.hadaf.domain.psychometrics.quality
 
+import com.hadaf.domain.psychometrics.model.RawTrialObservation
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -64,5 +65,40 @@ class SessionQualityTest {
         // Nine flat points and one spike: the median pairwise slope is still zero.
         assertEquals(0.0, slope, 1e-9)
         assertEquals(420.0, SessionQuality.median(listOf(400.0, 440.0)), 1e-9)
+    }
+
+    @Test
+    fun anUntimedProtocolIsNotPunishedForHavingNoClock() {
+        val untimed = List(10) { index ->
+            RawTrialObservation(
+                trialIndex = index,
+                stimulusOnsetNanos = 0L,
+                responseTimestampNanos = null,
+                isSignalTrial = true,
+                userRespondedSignal = false,
+                isCorrect = true
+            )
+        }
+        val report = SessionQuality.gate(untimed)
+        assertTrue(report.flags.isEmpty())
+        assertTrue(report.isUsableForLadder)
+    }
+
+    @Test
+    fun timedObservationsReachTheSameVerdictAsTheRawTrials() {
+        val timed = (0 until 12).map { index ->
+            RawTrialObservation(
+                trialIndex = index,
+                stimulusOnsetNanos = 0L,
+                responseTimestampNanos = 100_000_000L + index.toLong() * 1_000_000L,
+                isSignalTrial = true,
+                userRespondedSignal = true,
+                isCorrect = true
+            )
+        }
+        val report = SessionQuality.gate(timed)
+        // 100 ms responses: every one is premature, so the run cannot move the ladder.
+        assertTrue(SessionQuality.Flag.ANTICIPATION in report.flags)
+        assertFalse(report.isUsableForLadder)
     }
 }

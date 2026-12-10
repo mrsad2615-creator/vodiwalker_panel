@@ -1,5 +1,6 @@
 package com.hadaf.domain.psychometrics.quality
 
+import com.hadaf.domain.psychometrics.model.RawTrialObservation
 import kotlin.math.abs
 
 /**
@@ -61,6 +62,32 @@ object SessionQuality {
 
     private const val MIN_TRIALS = 8
     private const val PREMATURE_MS = 200.0
+
+    /**
+     * Gate a session straight from its observation log.
+     *
+     * A protocol that does not time its trials — reading comprehension, a typing drill with no
+     * keystroke clock — has nothing to judge and must not be punished for it. Fewer than
+     * [minTimedTrials] timed responses therefore returns a neutral report: no flags, usable for the
+     * ladder. Only timed evidence may block a stage.
+     */
+    fun gate(observations: List<RawTrialObservation>, minTimedTrials: Int = MIN_TRIALS): Report {
+        val timed = observations.mapIndexedNotNull { index, observation ->
+            observation.reactionTimeMs?.let { Trial(index = index, reactionTimeMs = it, correct = observation.isCorrect) }
+        }
+        if (timed.size < minTimedTrials) {
+            return Report(
+                medianRtMs = median(timed.map { it.reactionTimeMs }),
+                robustSlopeMsPerTrial = 0.0,
+                lapseRate = 0.0,
+                anticipationRate = 0.0,
+                accuracyFirstHalf = 0.0,
+                accuracySecondHalf = 0.0,
+                flags = emptySet()
+            )
+        }
+        return analyse(timed)
+    }
 
     fun analyse(trials: List<Trial>): Report {
         if (trials.size < MIN_TRIALS) {

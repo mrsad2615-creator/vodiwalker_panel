@@ -262,7 +262,11 @@ class TypeLaboratoryViewModel @Inject constructor(
             val weakDg = outcome.typingSummary?.slowestDigraphs?.map { it.digraph }.orEmpty()
             val barPct = StageLadder.passBar(current.activeStage)
             val accuracyPct = (outcome.metric.accuracy * 100.0).roundToInt().coerceIn(0, 100)
-            val passed = !current.isPracticeMode && accuracyPct >= barPct
+            // A run where most responses were premature, or where the person got faster while
+            // getting worse, is saved and shown — but it is not a measurement of ability and does
+            // not move the path.
+            val quality = SessionQuality.gate(observations)
+            val passed = !current.isPracticeMode && accuracyPct >= barPct && quality.isUsableForLadder
             val position = if (current.isPracticeMode) {
                 null
             } else {

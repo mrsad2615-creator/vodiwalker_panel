@@ -240,15 +240,7 @@ class MemoryLaboratoryViewModel @Inject constructor(
             // A run in which most responses were premature, or in which the person answered faster
             // while getting worse, is not a measurement of ability — it is still saved and still
             // shown, but it does not move the path.
-            val quality = SessionQuality.analyse(
-                result.observations.mapIndexed { index, observation ->
-                    SessionQuality.Trial(
-                        index = index,
-                        reactionTimeMs = observation.reactionTimeMs ?: 0.0,
-                        correct = observation.isCorrect
-                    )
-                }
-            )
+            val quality = SessionQuality.gate(result.observations)
             val passed = !current.isPracticeMode && accuracyPct >= barPct && quality.isUsableForLadder
             val position = if (current.isPracticeMode) {
                 null

@@ -89,6 +89,7 @@ import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.RawTrialObservation
+import com.hadaf.domain.psychometrics.quality.SessionQuality
 import com.hadaf.domain.psychometrics.model.StimulusSeedDomain
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.delay
@@ -265,7 +266,11 @@ class BrainLaboratoryViewModel @Inject constructor(
             val rts = observations.filter { it.isCorrect }.mapNotNull { it.reactionTimeMs }
             val barPct = StageLadder.passBar(current.activeStage)
             val accuracyPct = (outcome.metric.accuracy * 100.0).roundToInt().coerceIn(0, 100)
-            val passed = !current.isPracticeMode && accuracyPct >= barPct
+            // A run where most responses were premature, or where the person got faster while
+            // getting worse, is saved and shown — but it is not a measurement of ability and does
+            // not move the path.
+            val quality = SessionQuality.gate(observations)
+            val passed = !current.isPracticeMode && accuracyPct >= barPct && quality.isUsableForLadder
             val position = if (current.isPracticeMode) {
                 null
             } else {

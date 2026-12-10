@@ -63,3 +63,28 @@ HADAF v4.0.0 implements **31 playable psychometric protocols** across four labor
 6. **`BRAIN_FLUID_PATTERN`** — Quantitative Rule Induction & Progression Completion.
 7. **`BRAIN_MENTAL_ARITHMETIC`** — Chained Multi-Step Mental Arithmetic under Time Pressure.
 8. **`BRAIN_SUSTAINED_DIVIDED`** — Conjunction Sustained & Divided Vigilance (`◈` + Even Digit target detection).
+
+## LAB 05 — MEMORY (8 protocols)
+
+Five laboratories, 39 protocols. MEMORY is deliberately not a second BRAIN: BRAIN measures holding
+and manipulating what is live, MEMORY measures what survives — after a delay, across a binding, as
+an intention, or without awareness.
+
+| # | Protocol | Construct | Primary metric | Scoring rule | Source |
+|---|---|---|---|---|---|
+| 1 | Verbal Forward Span | Verbal short-term | Span (items) | WAIS staircase: two trials per level, discontinue on two failures, span = highest passed level | Miller (1956); Wechsler (2008) |
+| 2 | Verbal Backward Span | Verbal working memory | Span (items) | Same staircase, separate distribution; never pooled with forward | Baddeley (2012) |
+| 3 | Paired Associates | Associative binding | Recall proportion | Proportion of cued pairs produced; list length never multiplies into the score | Nairne (2002) |
+| 4 | Delayed Free Recall | Episodic recall | Recall proportion + serial-position curve | Intrusions subtracted, primacy/middle/recency binned separately | Murdock (1962) |
+| 5 | Prospective Memory | Prospective intention | Calibrated hit | A hit counts only with ≤1 false alarm across the filler stream | Einstein & McDaniel (1990) |
+| 6 | Implicit Sequence Learning | Implicit learning | RT index | (random − structured) / random, with its own standard error | Nissen & Bullemer (1987) |
+| 7 | Pattern Memory | Visuospatial short-term | Accuracy | Hits minus misses minus intrusions over the rebuilt grid | Baddeley (2012) |
+| 8 | Running Memory Updating | Updating | Accuracy | Probe-in-window decisions over a fixed window | Baddeley (2012) |
+
+**Reporting boundary.** Only the two span protocols have a published reference distribution
+(Wechsler 2008); they are the only two that show a standard score, and the caveat "external sample,
+not a local norm" is printed next to it. Every other MEMORY metric is a raw score against the stage
+bar.
+
+**Overlap with BRAIN.** Running updating is the one construct that sits near the dual N-back. The
+report never pools them, and the catalogue says so in the protocol's own limitation line.

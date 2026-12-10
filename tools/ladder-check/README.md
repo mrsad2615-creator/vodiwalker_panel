@@ -17,7 +17,7 @@ JAVA_HOME=/path/to/jdk bash tools/ladder-check/run.sh
 نتیجهٔ مرجع:
 
 ```
----- 22 tests, 22 passed, 0 failed
+---- 81 tests, 81 passed, 0 failed
 ```
 
 این ابزار جایگزینِ `./gradlew :domain:psychometrics:test` نیست؛ راهی برای دیدنِ سبز بودنِ منطق در محیطی است که Gradle ندارد.

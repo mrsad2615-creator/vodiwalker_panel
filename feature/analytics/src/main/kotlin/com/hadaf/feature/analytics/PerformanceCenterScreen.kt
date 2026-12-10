@@ -158,7 +158,8 @@ fun PerformanceCenterScreen(
                 LaboratoryId.VISION to BilingualText("بینایی", "Vision").resolve(lang),
                 LaboratoryId.TYPE to BilingualText("تایپ", "Type").resolve(lang),
                 LaboratoryId.READ to BilingualText("تندخوانی", "Read").resolve(lang),
-                LaboratoryId.BRAIN to BilingualText("ذهن", "Brain").resolve(lang)
+                LaboratoryId.BRAIN to BilingualText("ذهن", "Brain").resolve(lang),
+                LaboratoryId.MEMORY to BilingualText("حافظه", "Memory").resolve(lang)
             )
             ContextualControlPanel(
                 title = BilingualText("فیلتر قلمرو شناختی", "Filter Cognitive Domain").resolve(lang),

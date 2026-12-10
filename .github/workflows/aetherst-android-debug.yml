@@ -40,6 +40,10 @@ on:
         description: "Optional Drive session URL for a ZIP with every full-resolution render (PNG) + previews + audit"
         type: string
         default: ""
+      publish_apk_run_id:
+        description: "Optional prior run ID for publishing its APK artifact as direct APK downloads"
+        type: string
+        default: ""
 
 concurrency:
   group: aetherst-android-${{ github.ref }}
@@ -52,6 +56,7 @@ env:
 jobs:
   build:
     name: Build debug APKs
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     permissions:
@@ -218,6 +223,69 @@ jobs:
             --notes "$notes"
           echo "::notice title=APK published::https://github.com/${GITHUB_REPOSITORY}/releases/tag/${release_tag}"
 
+  publish-existing-apks:
+    name: Publish prior APK artifact as direct downloads
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Download the selected build's APK artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: AetherST-debug-apks
+          run-id: ${{ inputs.publish_apk_run_id }}
+          github-token: ${{ github.token }}
+          path: dist/input
+
+      - name: Publish direct APK assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN_ID: ${{ inputs.publish_apk_run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist/release
+          arm64="$(find dist/input -type f -name '*arm64-v8a*.apk' -print -quit)"
+          universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
+          test -n "$arm64" && test -s "$arm64"
+          test -n "$universal" && test -s "$universal"
+          cp "$arm64" dist/release/AetherST-dev-arm64-v8a.apk
+          cp "$universal" dist/release/AetherST-dev-universal.apk
+
+          source_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" --jq '.head_sha')"
+          short_sha="${source_sha:0:7}"
+          release_tag="aetherst-direct-${short_sha}-${SOURCE_RUN_ID}"
+          title="AetherST direct APKs (${short_sha})"
+          notes=$(printf 'Debug APKs from commit %s (Actions run %s).\n\n* arm64-v8a: AetherST-dev-arm64-v8a.apk (recommended for most phones)\n* universal: AetherST-dev-universal.apk\n' "$source_sha" "$SOURCE_RUN_ID")
+
+          if ! gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$release_tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              --draft \
+              --prerelease \
+              --title "$title" \
+              --target "$source_sha" \
+              --notes "$notes"
+          fi
+          gh release upload "$release_tag" dist/release/*.apk --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$release_tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft=false \
+            --prerelease \
+            --title "$title" \
+            --notes "$notes"
+
+          arm64_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}/AetherST-dev-arm64-v8a.apk"
+          universal_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}/AetherST-dev-universal.apk"
+          echo "::notice title=Direct arm64 APK::$arm64_url"
+          echo "::notice title=Direct universal APK::$universal_url"
+          {
+            echo "## Direct APK downloads"
+            echo "- [arm64-v8a APK (recommended for most phones)]($arm64_url)"
+            echo "- [Universal APK]($universal_url)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   quality:
     name: Code & design quality score
     runs-on: ubuntu-latest
@@ -339,6 +407,7 @@ jobs:
 
   screenshots:
     name: UI screenshots (Roborazzi)
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:

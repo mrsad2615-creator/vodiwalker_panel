@@ -1,5 +1,7 @@
 package com.hadaf.core.designsystem
 
+import com.hadaf.core.designsystem.components.isDrawableVisuospatialMark
+import com.hadaf.core.designsystem.components.visuospatialCodeFor
 import com.hadaf.core.designsystem.synesthetics.ProceduralWaveformSynthesizer
 import com.hadaf.core.designsystem.synesthetics.SynestheticCue
 import com.hadaf.core.designsystem.theme.DarkObsidianColorTokens
@@ -12,6 +14,7 @@ import com.hadaf.domain.psychometrics.model.LaboratoryId
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
 
@@ -184,5 +187,21 @@ class DesignSystemMathTest {
             assertNotEquals(ex.id, faTitle)
             assertNotEquals(ex.id, enTitle)
         }
+    }
+
+    @Test
+    fun engineGlyphsResolveToDrawableVisuospatialMarks() {
+        // The pattern matrix hands the renderer ints; the N-back hands it strings.
+        // Both must land on the same eight drawable marks — a glyph that resolves to
+        // -1 is a symbol the app would draw with whatever font the device offers.
+        assertEquals(0, visuospatialCodeFor("◈"))
+        assertEquals(3, visuospatialCodeFor("■"))
+        assertEquals(8, visuospatialCodeFor("Ω"))
+        assertEquals(13, visuospatialCodeFor("Θ"))
+        assertEquals(-1, visuospatialCodeFor("Z"))
+
+        for (code in 0 until 8) assertTrue(isDrawableVisuospatialMark(code))
+        assertFalse(isDrawableVisuospatialMark(8))
+        assertFalse(isDrawableVisuospatialMark(-1))
     }
 }

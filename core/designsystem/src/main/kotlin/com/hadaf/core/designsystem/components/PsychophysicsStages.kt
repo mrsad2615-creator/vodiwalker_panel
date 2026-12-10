@@ -22,11 +22,16 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
@@ -681,4 +686,162 @@ fun RuleSwitchBoard(
             }
         }
     }
+}
+
+// A dashed aperture: the "this cell is missing" slot of a pattern matrix, drawn
+// as a broken hairline instead of a solid border so it reads as an absence.
+fun Modifier.dashedAperture(
+    tint: Color,
+    cornerRadiusDp: Float = 12f,
+    dashDp: Float = 6f,
+    gapDp: Float = 5f,
+    widthDp: Float = 1.6f
+): Modifier = this.drawBehind {
+    drawRoundRect(
+        color = tint,
+        cornerRadius = CornerRadius(cornerRadiusDp.dp.toPx()),
+        style = Stroke(
+            width = widthDp.dp.toPx(),
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashDp.dp.toPx(), gapDp.dp.toPx()))
+        )
+    )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Visuospatial marks — the pattern matrix and the N-back grid used to hand eight
+// symbols to the device font. A "✦" renders as tofu on some OEM stacks and a
+// "◈" collapses into a digit inside RTL text; the marks are the task, so they
+// are geometry here, not characters. Codes 0..7 mirror the engine's glyph table.
+// ─────────────────────────────────────────────────────────────────────────────
+
+private const val DRAWABLE_MARK_COUNT = 8
+
+fun isDrawableVisuospatialMark(code: Int): Boolean = code in 0 until DRAWABLE_MARK_COUNT
+
+// The engines emit symbols, not codes. Vision's matrix and the brain's N-back both
+// arrive as strings, so the mapping lives here, once, next to the drawing.
+private val MARK_GLYPH_TABLE = listOf(
+    "◈", "▲", "●", "■", "✦", "⬢", "⊕", "⊗",
+    "Ω", "Δ", "Ψ", "Λ", "Φ", "Θ"
+)
+
+fun visuospatialCodeFor(glyph: String): Int = MARK_GLYPH_TABLE.indexOf(glyph)
+
+@Composable
+fun VisuospatialMark(
+    code: Int,
+    tint: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 30.dp,
+    strokeRatio: Float = 0.085f,
+    contentDescription: String? = null
+) {
+    val description = contentDescription
+    val mark = modifier
+        .size(size)
+        .then(
+            if (description != null) {
+                Modifier.semantics { this.contentDescription = description }
+            } else {
+                Modifier
+            }
+        )
+    Canvas(modifier = mark) {
+        drawVisuospatialMark(code, tint, minDimension, strokeRatio)
+    }
+}
+
+fun DrawScope.drawVisuospatialMark(code: Int, tint: Color, side: Float, strokeRatio: Float = 0.085f) {
+    val mid = Offset(size.width / 2f, size.height / 2f)
+    val radius = side * 0.42f
+    val stroke = Stroke(width = side * strokeRatio, cap = StrokeCap.Round, join = StrokeJoin.Round)
+
+    fun polygon(sides: Int, startDeg: Float, r: Float): Path {
+        val path = Path()
+        for (i in 0 until sides) {
+            val a = Math.toRadians((startDeg + 360f / sides * i).toDouble())
+            val x = mid.x + (r * Math.cos(a)).toFloat()
+            val y = mid.y + (r * Math.sin(a)).toFloat()
+            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+        }
+        path.close()
+        return path
+    }
+
+    when (code % DRAWABLE_MARK_COUNT) {
+        0 -> drawPath(polygon(4, -90f, radius), tint, style = stroke)
+        1 -> drawPath(polygon(3, -90f, radius), tint, style = stroke)
+        2 -> drawCircle(tint, radius * 0.94f, mid, style = stroke)
+        3 -> drawRect(
+            color = tint,
+            topLeft = Offset(mid.x - radius * 0.80f, mid.y - radius * 0.80f),
+            size = Size(radius * 1.60f, radius * 1.60f),
+            style = stroke
+        )
+        4 -> {
+            val star = Path()
+            for (i in 0 until 12) {
+                val r = if (i % 2 == 0) radius else radius * 0.46f
+                val a = Math.toRadians((-90f + 30f * i).toDouble())
+                val x = mid.x + (r * Math.cos(a)).toFloat()
+                val y = mid.y + (r * Math.sin(a)).toFloat()
+                if (i == 0) star.moveTo(x, y) else star.lineTo(x, y)
+            }
+            star.close()
+            drawPath(star, tint, style = stroke)
+        }
+        5 -> drawPath(polygon(6, -90f, radius), tint, style = stroke)
+        6 -> {
+            drawCircle(tint, radius * 0.94f, mid, style = stroke)
+            drawLine(tint, Offset(mid.x - radius * 0.46f, mid.y), Offset(mid.x + radius * 0.46f, mid.y), stroke.width, StrokeCap.Round)
+            drawLine(tint, Offset(mid.x, mid.y - radius * 0.46f), Offset(mid.x, mid.y + radius * 0.46f), stroke.width, StrokeCap.Round)
+        }
+        else -> {
+            drawCircle(tint, radius * 0.94f, mid, style = stroke)
+            val k = radius * 0.44f
+            drawLine(tint, Offset(mid.x - k, mid.y - k), Offset(mid.x + k, mid.y + k), stroke.width, StrokeCap.Round)
+            drawLine(tint, Offset(mid.x + k, mid.y - k), Offset(mid.x - k, mid.y + k), stroke.width, StrokeCap.Round)
+        }
+    }
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Flanker array — Eriksen's five arrows. All five are drawn at one weight: the
+// target is the centre arrow by instruction, never by salience, or the conflict
+// the task measures disappears.
+// ─────────────────────────────────────────────────────────────────────────────
+
+fun DrawScope.flankerArrow(
+    centre: Offset,
+    armLengthPx: Float,
+    pointsLeft: Boolean,
+    tint: Color,
+    strokeWidth: Float
+) {
+    val dir = if (pointsLeft) -1f else 1f
+    val half = armLengthPx * 0.5f
+    val tail = Offset(centre.x - dir * half, centre.y)
+    val tip = Offset(centre.x + dir * half, centre.y)
+    drawLine(tint, tail, tip, strokeWidth, StrokeCap.Round)
+    val back = Offset(tip.x - dir * armLengthPx * 0.34f, centre.y)
+    val open = armLengthPx * 0.30f
+    drawLine(tint, tip, Offset(back.x, back.y - open), strokeWidth, StrokeCap.Round)
+    drawLine(tint, tip, Offset(back.x, back.y + open), strokeWidth, StrokeCap.Round)
+}
+
+// The stop signal of the Go/No-Go half: a solid square, ringed so it reads as a
+// signal rather than as an artefact of the layout.
+fun DrawScope.stopSignalSquare(
+    centre: Offset,
+    sidePx: Float,
+    tint: Color,
+    ringTint: Color
+) {
+    drawCircle(ringTint, sidePx * 0.78f, centre, style = Stroke(width = sidePx * 0.035f))
+    drawRoundRect(
+        color = tint,
+        topLeft = Offset(centre.x - sidePx * 0.5f, centre.y - sidePx * 0.5f),
+        size = Size(sidePx, sidePx),
+        cornerRadius = CornerRadius(sidePx * 0.14f)
+    )
 }

@@ -4,6 +4,7 @@ import android.os.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,7 +39,9 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +61,10 @@ import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
 import com.hadaf.core.designsystem.components.RuleSwitchBoard
 import com.hadaf.core.designsystem.components.SwitchRuleUi
 import com.hadaf.core.designsystem.components.VigilanceDigitStage
+import com.hadaf.core.designsystem.components.VisuospatialMark
+import com.hadaf.core.designsystem.components.flankerArrow
+import com.hadaf.core.designsystem.components.stopSignalSquare
+import com.hadaf.core.designsystem.components.visuospatialCodeFor
 import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
@@ -757,11 +764,20 @@ private fun BrainExecutiveArena(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 if (active) {
-                                                    Text(
-                                                        text = t.symbolGlyph,
-                                                        style = NexusTheme.typography.editorialDisplay,
-                                                        color = colors.inkPrimary
-                                                    )
+                                                    val markCode = visuospatialCodeFor(t.symbolGlyph)
+                                                    if (markCode >= 0) {
+                                                        VisuospatialMark(
+                                                            code = markCode,
+                                                            tint = colors.inkPrimary,
+                                                            size = 34.dp
+                                                        )
+                                                    } else {
+                                                        Text(
+                                                            text = t.symbolGlyph,
+                                                            style = NexusTheme.typography.editorialDisplay,
+                                                            color = colors.inkPrimary
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -841,11 +857,21 @@ private fun BrainExecutiveArena(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(110.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(colors.surfaceRecessed),
+                            .height(116.dp)
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(colors.surfaceRecessed)
+                            .border(1.dp, colors.metallicBorder, RoundedCornerShape(18.dp)),
                         contentAlignment = Alignment.Center
                     ) {
+                        // A neutral ring, never the ink colour: nothing but the word may cue the answer.
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            drawCircle(
+                                color = colors.metallicBorder,
+                                radius = minDimension * 0.44f,
+                                center = center,
+                                style = Stroke(width = 1.2.dp.toPx())
+                            )
+                        }
                         Text(
                             text = t.wordLabel.resolve(lang),
                             style = NexusTheme.typography.editorialDisplay,
@@ -854,25 +880,46 @@ private fun BrainExecutiveArena(
                     }
                 }
 
+                // The keys name the colours in neutral ink and carry the colour only as a
+                // swatch: a coloured label would add a second Stroop conflict of its own.
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(0 to 1, 2 to 3).forEach { (i1, i2) ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             listOf(i1, i2).forEach { cIdx ->
-                                NexusActionButton(
-                                    text = colorNames[cIdx].resolve(lang),
-                                    accentColor = paletteColors[cIdx],
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        val ok = cIdx == t.inkColorIndex
-                                        commitObservationAndAdvance(
-                                            responseNs = SystemClock.elapsedRealtimeNanos(),
-                                            isSignal = true,
-                                            respondedSignal = ok,
-                                            isCorrect = ok,
-                                            conditionTag = if (t.isCongruent) "CONGRUENT" else "INCONGRUENT"
-                                        )
-                                    }
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(54.dp)
+                                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                        .clip(RoundedCornerShape(14.dp))
+                                        .background(colors.surfaceElevated)
+                                        .border(1.dp, paletteColors[cIdx].copy(alpha = 0.50f), RoundedCornerShape(14.dp))
+                                        .clickable(role = Role.Button) {
+                                            val ok = cIdx == t.inkColorIndex
+                                            commitObservationAndAdvance(
+                                                responseNs = SystemClock.elapsedRealtimeNanos(),
+                                                isSignal = true,
+                                                respondedSignal = ok,
+                                                isCorrect = ok,
+                                                conditionTag = if (t.isCongruent) "CONGRUENT" else "INCONGRUENT"
+                                            )
+                                        }
+                                        .padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(13.dp)
+                                            .clip(CircleShape)
+                                            .background(paletteColors[cIdx])
+                                    )
+                                    Text(
+                                        text = colorNames[cIdx].resolve(lang),
+                                        style = NexusTheme.typography.titleMedium,
+                                        color = colors.inkPrimary
+                                    )
+                                }
                             }
                         }
                     }
@@ -900,11 +947,42 @@ private fun BrainExecutiveArena(
                                 .background(colors.surfaceRecessed),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = t.stimulusString,
-                                style = NexusTheme.typography.editorialDisplay,
-                                color = if (t.isNoGoStopTrial) colors.errorCrimson else colors.inkPrimary
-                            )
+                            val arrows = t.stimulusString.mapNotNull { ch ->
+                                when (ch) {
+                                    '←' -> false
+                                    '→' -> true
+                                    else -> null
+                                }
+                            }
+                            if (t.isNoGoStopTrial || arrows.size < 3) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    stopSignalSquare(
+                                        centre = center,
+                                        sidePx = minDimension * 0.46f,
+                                        tint = colors.errorCrimson,
+                                        ringTint = colors.errorCrimson.copy(alpha = 0.34f)
+                                    )
+                                }
+                            } else {
+                                // All arrows carry identical weight: the centre one is the target
+                                // by instruction, never by salience.
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    val arm = (size.width * 0.58f) / arrows.size
+                                    val gap = arm * 0.22f
+                                    val span = arm * arrows.size + gap * (arrows.size - 1)
+                                    var cx = (size.width - span) * 0.5f + arm * 0.5f
+                                    arrows.forEach { pointsLeft ->
+                                        flankerArrow(
+                                            centre = Offset(cx, size.height * 0.54f),
+                                            armLengthPx = arm * 0.86f,
+                                            pointsLeft = pointsLeft,
+                                            tint = colors.inkPrimary,
+                                            strokeWidth = size.height * 0.058f
+                                        )
+                                        cx += arm + gap
+                                    }
+                                }
+                            }
                         }
                     }
                 }

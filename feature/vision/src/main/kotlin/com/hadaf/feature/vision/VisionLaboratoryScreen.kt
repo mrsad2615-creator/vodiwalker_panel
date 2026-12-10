@@ -61,6 +61,8 @@ import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
+import com.hadaf.core.designsystem.components.VisuospatialMark
+import com.hadaf.core.designsystem.components.dashedAperture
 import com.hadaf.core.designsystem.components.fieldChrome
 import com.hadaf.core.designsystem.components.gaborPatch
 import com.hadaf.core.designsystem.components.SearchFieldItem
@@ -1061,7 +1063,6 @@ private fun PatternMatrixTrialView(
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
     val accent = colors.accentForLab(LaboratoryId.VISION)
-    val glyphs = listOf("◈", "▲", "●", "■", "✦", "⬢", "⊕", "⊗")
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(
@@ -1087,19 +1088,24 @@ private fun PatternMatrixTrialView(
                                     .weight(1f)
                                     .height(58.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(if (cell < 0) colors.prestigeGold.copy(alpha = 0.14f) else colors.surfaceElevated)
+                                    .background(if (cell < 0) colors.prestigeGold.copy(alpha = 0.10f) else colors.surfaceElevated)
                                     .border(
                                         1.dp,
-                                        if (cell < 0) colors.prestigeGold else accent.copy(alpha = 0.35f),
+                                        if (cell < 0) Color.Transparent else accent.copy(alpha = 0.35f),
                                         RoundedCornerShape(12.dp)
-                                    ),
+                                    )
+                                    .then(if (cell < 0) Modifier.dashedAperture(colors.prestigeGold) else Modifier),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(
-                                    text = if (cell < 0) "؟" else glyphs[cell % glyphs.size],
-                                    style = NexusTheme.typography.titleLarge,
-                                    color = if (cell < 0) colors.prestigeGold else accent
-                                )
+                                if (cell < 0) {
+                                    Text(
+                                        text = "؟",
+                                        style = NexusTheme.typography.titleLarge,
+                                        color = colors.prestigeGold
+                                    )
+                                } else {
+                                    VisuospatialMark(code = cell, tint = accent, size = 30.dp)
+                                }
                             }
                         }
                     }
@@ -1110,16 +1116,37 @@ private fun PatternMatrixTrialView(
         SpatialLtrContainer(modifier = Modifier.fillMaxWidth()) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 trial.candidateOptions.forEachIndexed { idx, optVal ->
-                    NexusActionButton(
-                        text = glyphs[optVal % glyphs.size],
-                        accentColor = accent,
-                        outlined = true,
-                        modifier = Modifier.weight(1f),
-                        onClick = { onSelectOption(idx) }
-                    )
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(58.dp)
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(colors.surfaceElevated)
+                            .border(1.dp, accent.copy(alpha = 0.34f), RoundedCornerShape(14.dp))
+                            .clickable(role = Role.Button) { onSelectOption(idx) }
+                            .semantics {
+                                contentDescription = BilingualText(
+                                    "گزینه ${NexusFormat.int(idx + 1, lang)}",
+                                    "Option ${idx + 1}"
+                                ).resolve(lang)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        VisuospatialMark(code = optVal, tint = accent, size = 26.dp)
+                    }
                 }
             }
         }
+
+        Text(
+            text = BilingualText(
+                "ردیف‌ها را با هم بخوان؛ خانه‌به‌خانه نه.",
+                "Read the rows together, not the cells."
+            ).resolve(lang),
+            style = NexusTheme.typography.captionLabel,
+            color = colors.inkMuted
+        )
     }
 }
 
@@ -1342,6 +1369,32 @@ private fun CorsiSequenceTrialView(
                     }
                 }
             }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            repeat(trial.targetSequence.size) { step ->
+                val filled = step < userTaps.size
+                Box(
+                    modifier = Modifier
+                        .size(if (filled) 9.dp else 7.dp)
+                        .clip(CircleShape)
+                        .background(if (filled) colors.verifiedMint else colors.metallicBorder)
+                )
+            }
+            androidx.compose.foundation.layout.Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = if (trial.reverseOrderRequired) {
+                    BilingualText("برعکس بزن", "TAP IN REVERSE").resolve(lang)
+                } else {
+                    BilingualText("همان ترتیب", "SAME ORDER").resolve(lang)
+                },
+                style = NexusTheme.typography.captionLabel,
+                color = if (trial.reverseOrderRequired) colors.prestigeGold else colors.inkMuted
+            )
         }
     }
 }

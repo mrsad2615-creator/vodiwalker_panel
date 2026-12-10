@@ -246,35 +246,62 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist/release
+          echo "Downloaded artifact files:"
+          find dist/input -type f -printf '%p (%s bytes)\n'
           arm64="$(find dist/input -type f -name '*arm64-v8a*.apk' -print -quit)"
           universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
-          test -n "$arm64" && test -s "$arm64"
-          test -n "$universal" && test -s "$universal"
+          if [[ -z "$arm64" || ! -s "$arm64" ]]; then
+            echo "::error::APK artifact has no nonempty arm64-v8a APK; downloaded files: $(find dist/input -type f -printf '%f ' )"
+            exit 1
+          fi
+          if [[ -z "$universal" || ! -s "$universal" ]]; then
+            echo "::error::APK artifact has no nonempty universal APK; downloaded files: $(find dist/input -type f -printf '%f ' )"
+            exit 1
+          fi
           cp "$arm64" dist/release/AetherST-dev-arm64-v8a.apk
           cp "$universal" dist/release/AetherST-dev-universal.apk
 
-          source_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" --jq '.head_sha')"
+          if ! source_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" --jq '.head_sha' 2>&1)"; then
+            echo "::error::Could not read source run metadata: ${source_sha//$'\n'/ | }"
+            exit 1
+          fi
+          if [[ ! "$source_sha" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::Unexpected source commit SHA from run $SOURCE_RUN_ID: $source_sha"
+            exit 1
+          fi
           short_sha="${source_sha:0:7}"
           release_tag="aetherst-direct-${short_sha}-${SOURCE_RUN_ID}"
           title="AetherST direct APKs (${short_sha})"
           notes=$(printf 'Debug APKs from commit %s (Actions run %s).\n\n* arm64-v8a: AetherST-dev-arm64-v8a.apk (recommended for most phones)\n* universal: AetherST-dev-universal.apk\n' "$source_sha" "$SOURCE_RUN_ID")
 
           if ! gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$release_tag" \
+            if ! create_output="$(gh release create "$release_tag" \
               --repo "$GITHUB_REPOSITORY" \
               --draft \
               --prerelease \
               --title "$title" \
               --target "$source_sha" \
-              --notes "$notes"
+              --notes "$notes" 2>&1)"; then
+              echo "::error::Release creation failed: ${create_output//$'\n'/ | }"
+              exit 1
+            fi
+            echo "$create_output"
           fi
-          gh release upload "$release_tag" dist/release/*.apk --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit "$release_tag" \
+          if ! upload_output="$(gh release upload "$release_tag" dist/release/*.apk --repo "$GITHUB_REPOSITORY" --clobber 2>&1)"; then
+            echo "::error::APK release upload failed: ${upload_output//$'\n'/ | }"
+            exit 1
+          fi
+          echo "$upload_output"
+          if ! edit_output="$(gh release edit "$release_tag" \
             --repo "$GITHUB_REPOSITORY" \
             --draft=false \
             --prerelease \
             --title "$title" \
-            --notes "$notes"
+            --notes "$notes" 2>&1)"; then
+            echo "::error::Release publish failed: ${edit_output//$'\n'/ | }"
+            exit 1
+          fi
+          echo "$edit_output"
 
           arm64_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}/AetherST-dev-arm64-v8a.apk"
           universal_url="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}/AetherST-dev-universal.apk"

@@ -64,6 +64,8 @@ else
     "$TESTDIR/LunaAssetQualityTests.kt"
     "$TESTDIR/MediaMetadataPresentationTests.kt"
     "$TESTDIR/ScheduledFocusTests.kt"
+    "$TESTDIR/IslandPlacementEngineTests.kt"
+    "$TESTDIR/DynovaV610AlignmentTests.kt"
   )
 fi
 

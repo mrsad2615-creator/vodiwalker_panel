@@ -78,6 +78,10 @@ object Assert {
     }
     fun assertEquals(expected: Float, actual: Float, delta: Float) =
         assertEquals(null, expected.toDouble(), actual.toDouble(), delta.toDouble())
+    fun assertEquals(message: String?, expected: Float, actual: Float, delta: Float) {
+        if (Math.abs(expected - actual) > delta)
+            throw AssertionError("${message ?: "assertEquals"}: expected <$expected> but was <$actual> (delta $delta)")
+    }
 
     fun assertNotEquals(unexpected: Any?, actual: Any?) = assertNotEquals(null, unexpected, actual)
     fun assertNotEquals(message: String?, unexpected: Any?, actual: Any?) {

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.hadaf.core.database.entity.ExerciseDefinition
 import com.hadaf.core.database.repository.CommittedSessionOutcome
 import com.hadaf.core.database.repository.HadafRepository
+import com.hadaf.domain.psychometrics.adaptive.DifficultyGovernor
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
 import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.memory.MemoryCatalog
@@ -49,7 +50,11 @@ data class MemoryLabUiState(
     val lastStageBarPct: Int = 70,
     val lastStagePlayed: Int = 0,
     val presentationLength: Int = 4,
-    val lastQuality: SessionQuality.Report? = null
+    val lastQuality: SessionQuality.Report? = null,
+    /** What the governor proposes for the next practice run, and why. */
+    val dialProposal: DifficultyGovernor.Decision? = null,
+    /** Recent scored runs of the selected protocol, most recent first. */
+    val recentAccuracies: List<Double> = emptyList()
 ) {
     val protocol: MemoryProtocolId
         get() = MemoryLabUiState.protocolFor(selectedExercise)
@@ -261,6 +266,13 @@ class MemoryLaboratoryViewModel @Inject constructor(
                     lastStageBarPct = barPct,
                     lastStagePlayed = current.activeStage,
                     lastQuality = quality,
+                    recentAccuracies = (listOf(result.accuracy) + it.recentAccuracies).take(6),
+                    dialProposal = DifficultyGovernor.decide(
+                        current.activeDifficulty,
+                        (listOf(result.accuracy) + it.recentAccuracies).take(6).mapIndexed { index, accuracy ->
+                            DifficultyGovernor.Attempt(current.activeDifficulty, accuracy, quality.isUsableForLadder)
+                        }
+                    ),
                     activeStage = position?.stage ?: it.activeStage,
                     clearedStages = position?.clearedStages ?: it.clearedStages
                 )

@@ -306,6 +306,18 @@ private fun MemoryBriefing(
         )
     }
 
+    // The governor proposes, the ladder decides. Shown only as a suggestion for practice.
+    state.dialProposal?.let { proposal ->
+        Text(
+            text = BilingualText(
+                "پیشنهاد سطح برای اجرای بعدی: ${NexusFormat.int(proposal.dial, lang)} — ${proposal.reasonFa}",
+                "Suggested load for the next run: ${proposal.dial} — ${proposal.reasonEn}"
+            ).resolve(lang),
+            style = NexusTheme.typography.captionLabel,
+            color = if (proposal.changed) accent else colors.inkMuted
+        )
+    }
+
     if (state.isPracticeMode) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             repeat(5) { step ->

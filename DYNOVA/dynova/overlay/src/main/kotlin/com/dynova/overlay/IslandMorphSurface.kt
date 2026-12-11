@@ -19,6 +19,8 @@ import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import com.dynova.domain.model.ActivityVisualCategory
+import com.dynova.domain.model.compactArrivalFrame
 import com.dynova.designsystem.ConcertPalette
 import com.dynova.designsystem.DynovaColorScheme
 import com.dynova.designsystem.DynovaPalette
@@ -34,6 +36,9 @@ import kotlin.math.roundToInt
 internal class IslandMorphSurfaceStyle(
     val morphState: State<Float>,
     val edgeGlowState: State<Float>,
+    val arrivalSweepState: State<Float>,
+    val compactSweepEnabled: Boolean,
+    val activityCategory: ActivityVisualCategory?,
     val compactRadiusPx: Float,
     val expandedRadiusPx: Float,
     val surfaceColors: CapsuleSurfaceColors,
@@ -136,6 +141,40 @@ internal fun Modifier.islandMorphSurface(style: IslandMorphSurfaceStyle): Modifi
             cornerRadius = insetCr,
             style = Stroke(width = strokePx)
         )
+        // Keep the black compact body and the existing activity layout intact. A quiet
+        // activity-coloured hairline fades out as the expanded surface takes over.
+        val compactAccent = style.accentColor
+        val compactAccentAlpha = (if (colors.isLight) 0.12f else 0.18f) * (1f - m)
+        if (style.activityColorsEnabled && compactAccent != null && compactAccentAlpha > 0.001f) {
+            drawRoundRect(
+                color = compactAccent.copy(alpha = compactAccentAlpha),
+                topLeft = Offset(half, half),
+                size = insetSize,
+                cornerRadius = insetCr,
+                style = Stroke(width = strokePx)
+            )
+        }
+        // A single moving glint on arrival. It never covers the content or camera gap,
+        // and stops with the existing arrival animation rather than running continuously.
+        val sweep = style.arrivalSweepState.value.coerceIn(0f, 1f)
+        if (style.compactSweepEnabled && compactAccent != null && sweep > 0.001f && sweep < 0.999f) {
+            val frame = compactArrivalFrame(style.activityCategory, sweep)
+            val alpha = frame.alpha * (1f - m)
+            if (alpha > 0.001f) {
+                val center = size.width * frame.center
+                val spread = size.width * frame.spread
+                drawLine(
+                    brush = Brush.horizontalGradient(
+                        colors = listOf(Color.Transparent, compactAccent.copy(alpha = alpha), Color.Transparent),
+                        startX = center - spread,
+                        endX = center + spread
+                    ),
+                    start = Offset(size.width * 0.12f, half),
+                    end = Offset(size.width * 0.88f, half),
+                    strokeWidth = strokePx
+                )
+            }
+        }
         if (style.activityColorsEnabled && surfacePalette != null && m > .01f) {
             drawRoundRect(
                 color = surfacePalette.primary.copy(alpha = (if (colors.isLight) .34f else .58f) * m),

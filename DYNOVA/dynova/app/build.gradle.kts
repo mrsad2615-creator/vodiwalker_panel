@@ -34,8 +34,10 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix = ".lunapreview"
-            versionNameSuffix = "-luna-preview-debug"
+            // Separate package so this motion preview can coexist with earlier installations.
+            applicationIdSuffix = ".motion202612"
+            versionCode = 646
+            versionNameSuffix = "-motion-preview"
             isMinifyEnabled = false
         }
         release {

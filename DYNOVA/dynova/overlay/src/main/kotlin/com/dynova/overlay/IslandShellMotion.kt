@@ -193,12 +193,12 @@ internal fun rememberIslandTactilePhysics(
     var dragRubberY by remember { mutableFloatStateOf(0f) }
 
     val pressScaleXState = animateFloatAsState(
-        targetValue = if (isPressed && !isExpanded && !titaniumEnabled && !isReducedMotion) 1.032f else 1f,
+        targetValue = if (isPressed && !isExpanded && !titaniumEnabled && !isReducedMotion) 1.018f else 1f,
         animationSpec = if (isReducedMotion) snap() else motion.pressSpring(),
         label = "gelScaleX"
     )
     val pressScaleYState = animateFloatAsState(
-        targetValue = if (isPressed && !isExpanded && !titaniumEnabled && !isReducedMotion) 0.968f else 1f,
+        targetValue = if (isPressed && !isExpanded && !titaniumEnabled && !isReducedMotion) 0.982f else 1f,
         animationSpec = if (isReducedMotion) snap() else motion.pressSpring(),
         label = "gelScaleY"
     )

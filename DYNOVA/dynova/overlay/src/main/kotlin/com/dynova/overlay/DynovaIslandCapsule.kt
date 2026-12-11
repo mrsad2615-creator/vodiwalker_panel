@@ -462,6 +462,9 @@ fun DynovaIslandCapsule(
     val shellSurfaceStyle = IslandMorphSurfaceStyle(
         morphState = morphState,
         edgeGlowState = arrivalEffects.edgeGlow.asState(),
+        arrivalSweepState = arrivalEffects.arrivalComet.asState(),
+        compactSweepEnabled = canAnimateAmbient && activityLightEnabled && settings.activityColorsEnabled,
+        activityCategory = category,
         compactRadiusPx = compactRadiusPx,
         expandedRadiusPx = expandedRadiusPx,
         surfaceColors = capsuleSurfaceColors,
@@ -1416,10 +1419,13 @@ private fun CompactBatteryPill(
 ) {
     val colors = DynovaTheme.colors
     val tone = if (activity.isLowBattery && !activity.isCharging) SignalCoral else SignalEmerald
-    // One source of truth with the expanded card: the old inline chain had its own 20 W
-    // threshold and disagreed with the card about the same charging session.
-    val leftText = remember(activity, isFa) {
-        com.dynova.domain.engine.BatteryInsightPolicy.compactLabel(activity, null, isFa)
+    val leftText = when {
+        activity.isFull -> if (isFa) "کامل" else "Full"
+        activity.isCharging && (activity.chargingWatts ?: 0f) >= 20f ->
+            "${activity.chargingWatts?.roundToInt() ?: 0}W"
+        activity.isCharging -> if (isFa) "شارژ" else "Charging"
+        activity.isLowBattery -> if (isFa) "کم" else "Low"
+        else -> if (isFa) "قطع شارژ" else "Unplugged"
     }
     CompactWingFrame(
         centerCameraGap = centerCameraGap,

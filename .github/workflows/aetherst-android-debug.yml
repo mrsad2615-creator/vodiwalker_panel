@@ -41,7 +41,7 @@ on:
         type: string
         default: ""
       publish_apk_run_id:
-        description: "Optional prior run ID for publishing its APK artifact as direct APK downloads"
+        description: "Existing build run ID for APK install smoke-test; add both Drive URLs to re-upload its APKs"
         type: string
         default: ""
 
@@ -574,3 +574,57 @@ jobs:
             --title "$title" \
             --notes "$notes"
           echo "::notice title=APK published::https://github.com/${GITHUB_REPOSITORY}/releases/tag/${release_tag}"
+
+  verify-apk-install:
+    name: Verify existing APK artifact on a clean Android emulator
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Download the selected run's APK artifact
+        uses: actions/download-artifact@v6
+        with:
+          name: AetherST-debug-apks
+          run-id: ${{ inputs.publish_apk_run_id }}
+          github-token: ${{ github.token }}
+          path: dist/input
+
+      - name: Verify APK signature, manifest and alignment
+        run: |
+          set -euo pipefail
+          arm64="$(find dist/input -type f -name '*arm64-v8a*.apk' -print -quit)"
+          universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
+          test -s "$arm64"
+          test -s "$universal"
+          tools="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          apksigner="$ANDROID_HOME/build-tools/$tools/apksigner"
+          aapt="$ANDROID_HOME/build-tools/$tools/aapt"
+          zipalign="$ANDROID_HOME/build-tools/$tools/zipalign"
+          for apk in "$arm64" "$universal"; do
+            echo "--- $apk ($(stat -c %s "$apk") bytes) ---"
+            "$apksigner" verify --verbose --print-certs "$apk"
+            "$aapt" dump badging "$apk" | sed -n '1,5p'
+            "$zipalign" -c -v 4 "$apk"
+          done
+
+      - name: Install universal APK on a clean Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          profile: Pixel_2
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          disable-animations: true
+          script: |
+            universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
+            adb install "$universal"
+            adb shell pm path io.github.immaghzbad.aetherst.preview

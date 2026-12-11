@@ -578,7 +578,8 @@ jobs:
   verify-apk-install:
     name: Verify existing APK artifact on a clean Android emulator
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '' }}
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
+    timeout-minutes: 30
     permissions:
       actions: read
       contents: read
@@ -606,37 +607,30 @@ jobs:
           universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
           test -s "$arm64"
           test -s "$universal"
-          tools="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)"
+          tools="$(python3 - "$ANDROID_HOME/build-tools" <<'PY'
+          import pathlib, sys
+          versions = [p.name for p in pathlib.Path(sys.argv[1]).iterdir() if p.is_dir()]
+          print(max(versions, key=lambda v: tuple(int(part) for part in v.split('.'))))
+          PY
+          )"
           apksigner="$ANDROID_HOME/build-tools/$tools/apksigner"
           aapt="$ANDROID_HOME/build-tools/$tools/aapt"
           zipalign="$ANDROID_HOME/build-tools/$tools/zipalign"
           for apk in "$arm64" "$universal"; do
-            echo "--- $apk ($(stat -c %s "$apk") bytes) ---"
+            size="$(wc -c < "$apk" | tr -d '[:space:]')"
+            echo "--- $apk ($size bytes) ---"
             "$apksigner" verify --verbose --print-certs "$apk"
             "$aapt" dump badging "$apk" | sed -n '1,5p'
             "$zipalign" -c -v 4 "$apk"
           done
 
-      - name: Set up KVM and report availability
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-          if [ -r /dev/kvm ] && [ -w /dev/kvm ]; then
-            echo "::notice title=KVM preflight::/dev/kvm is readable and writable by the runner"
-          else
-            details="$(ls -l /dev/kvm 2>&1 || true); runner=$(id)"
-            echo "::warning title=KVM unavailable::$details; continuing with the emulator action's software fallback"
-          fi
-
-      - name: Install universal APK on a clean Android emulator
+      - name: Install both APK variants on a clean Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          arch: x86_64
+          arch: arm64-v8a
           target: google_apis
-          profile: Pixel_2
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
+          emulator-boot-timeout: 600
           disable-animations: true
           working-directory: ${{ github.workspace }}
           pre-emulator-launch-script: |

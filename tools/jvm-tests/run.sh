@@ -85,6 +85,7 @@ else
     "$TESTDIR/TypeRampTests.kt"
     "$TESTDIR/ContrastAuditTests.kt"
     "$TESTDIR/TypographyAxesTests.kt"
+    "$TESTDIR/EasingAndOrchestrationTests.kt"
     "$TESTDIR/IslandEffectsTests.kt"
   )
 fi

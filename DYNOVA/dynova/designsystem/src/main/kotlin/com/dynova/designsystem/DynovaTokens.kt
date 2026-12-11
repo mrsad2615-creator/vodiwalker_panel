@@ -519,6 +519,51 @@ data class DynovaMotionConfig(
      * The bridge between the settings and the effect layer, so a caller does not have to
      * remember that three separate settings all feed into the same sampler.
      */
+    /**
+     * The easing curve this configuration implies for a given kind of motion.
+     *
+     * The project only ever had springs, which is right for anything being moved and wrong
+     * for everything else: a spring settles when it settles, and a sheet has to be gone
+     * before a screen reader reads the next line. These are the duration-based curves, and
+     * naming them here means a caller no longer reaches for a spring because that is the
+     * only thing on the shelf.
+     */
+    /**
+     * The profile this configuration resolves to.
+     *
+     * All the arithmetic lives in the engine so it can be tested without a display; this
+     * object holds the Compose-specific springs and delegates the rest.
+     */
+    fun profile(): com.dynova.domain.engine.MotionProfile =
+        com.dynova.domain.engine.MotionProfile(
+            speedMultiplier = speedMultiplier,
+            baseMs = DynovaMotion.StandardBaseMs,
+            reducedMotion = reducedMotion,
+            batterySaver = batterySaverActive
+        )
+
+    fun curveFor(kind: MotionIntent): (Float) -> Float = profile().curveFor(kind)
+
+    /** The duration a motion of this kind takes, honouring the speed preset. */
+    fun durationFor(kind: MotionIntent): Int = profile().durationFor(kind)
+
+    /** A whole choreographed sequence for the standard screen change. */
+    fun screenChangeSequence(): com.dynova.domain.engine.Orchestration.Sequence =
+        com.dynova.domain.engine.Orchestration.screenChange(
+            outgoingMs = (durationFor(MotionKind.EXIT) * 0.6f).toInt().coerceAtLeast(60),
+            incomingMs = (durationFor(MotionKind.ENTER) * 0.8f).toInt().coerceAtLeast(140),
+            totalMs = durationFor(MotionKind.CHOREOGRAPHED)
+        )
+
+    /**
+     * The stagger between successive elements of a group.
+     *
+     * Reduced motion removes the stagger entirely rather than shortening it: a staggered
+     * reveal is a sequence of arrivals, and someone who has asked for no motion wants the
+     * content present, not present in order.
+     */
+    fun staggerFor(count: Int): Int = profile().staggerFor(count)
+
     fun effectParams(amplitude: Float = 1f): com.dynova.domain.engine.EffectParams =
         com.dynova.domain.engine.EffectParams(
             amplitude = amplitude,
@@ -526,6 +571,14 @@ data class DynovaMotionConfig(
             batterySaver = batterySaverActive
         )
 }
+
+/**
+ * The motion vocabulary, now owned by the engine.
+ *
+ * It used to be defined here, which meant it could not be tested — a type alias costs
+ * nothing and removes a duplicate.
+ */
+typealias MotionIntent = com.dynova.domain.engine.MotionIntent
 
 object DynovaMotion {
     const val MicroBaseMs = 90

@@ -344,7 +344,7 @@ jobs:
           path: AetherST/app/build/roborazzi-screens
         continue-on-error: true
 
-      - name: Run link-health, route-scout and Psiphon lifecycle unit tests
+      - name: Run link-health, route-scout, process and Psiphon lifecycle unit tests
         run: |
           chmod +x gradlew
           ./gradlew :app:testDebugUnitTest \
@@ -355,6 +355,7 @@ jobs:
             --tests "io.github.immaghzbad.aetherst.core.PsiphonPortPolicyTest" \
             --tests "io.github.immaghzbad.aetherst.core.LocalPortAvailabilityTest" \
             --tests "io.github.immaghzbad.aetherst.core.ConnectionStartPolicyTest" \
+            --tests "io.github.immaghzbad.aetherst.core.ProcessLifecycleGateTest" \
             --no-daemon --stacktrace
 
       # The measurements. Each tool writes its report; none of them stops the job — the score below decides.

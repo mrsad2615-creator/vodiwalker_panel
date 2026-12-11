@@ -60,6 +60,10 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     }
 
     private val lock = Any()
+    private val processLifecycle = ProcessLifecycleGate()
+    @Volatile
+    private var processStartPending = false
+    @Volatile
     private var process: Process? = null
     @Volatile
     private var runnerJob: Job? = null
@@ -106,11 +110,14 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     @Volatile
     private var bindFailureDetail: String? = null
 
-    /** The port this live runner owns (0 before start or after stop): the probe pool must never land on it. */
-    fun port(): Int = if (runnerJob?.isActive == true) corePortTag.toIntOrNull() ?: 0 else 0
+    /** A child still owns its listener while stop/reaping is in progress, even after the job is cancelled. */
+    private fun ownsPorts(): Boolean = runnerJob?.isActive == true || processStartPending || process?.isAlive == true
 
-    /** HTTP proxy port for this live runner, also reserved while the core is live. */
-    fun httpPort(): Int = if (runnerJob?.isActive == true) coreHttpPortTag.toIntOrNull() ?: 0 else 0
+    /** The port this runner owns (0 before start or after exit): the probe pool must never land on it. */
+    fun port(): Int = if (ownsPorts()) corePortTag.toIntOrNull() ?: 0 else 0
+
+    /** HTTP proxy port for this runner, reserved until its process has exited. */
+    fun httpPort(): Int = if (ownsPorts()) coreHttpPortTag.toIntOrNull() ?: 0 else 0
 
     /**
      * Waits (probe cores only) while another core is provisioning the WARP identity, so one identity is created
@@ -149,6 +156,14 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             // Keep ownership tags aligned with the process that actually starts. Updating them before this guard
             // made an already-live runner claim a new port it never bound, hiding the real listener from allocators.
             if (runnerJob?.isActive == true) return
+            val previousProcess = process
+            if (processStartPending || previousProcess?.isAlive == true) {
+                val blockedAttempt = currentAttemptId.incrementAndGet()
+                LogRepository.e("[AetherCore] refusing a new start while the previous process is still being reaped; its listener ports remain reserved", "AetherCore")
+                updateState(ConnectionStatus.ERROR, blockedAttempt)
+                return
+            }
+            if (previousProcess != null) process = null
             corePortTag = bindAddress.substringAfterLast(':').toIntOrNull()?.toString() ?: ""
             coreHttpPortTag = config.httpPort.toIntOrNull()?.takeIf { config.httpProxyEnabled && it in 1..65_535 }?.toString() ?: ""
             currentEdge = null
@@ -586,21 +601,44 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 return@coroutineScope false
             }
 
-            // Register (or kill) the child inside the non-cancellable process-start block. If stop() wins while
-            // ProcessBuilder.start() is returning, dropping the result here orphaned the native listener on 1819.
+            // Stop and spawn share this gate. stop() changes the attempt id under this same gate, so it either
+            // invalidates this start before spawn or sees and kills the registered child afterwards—never a gap
+            // where stop returns before ProcessBuilder has produced a child.
             proc = withContext(Dispatchers.IO + NonCancellable) {
-                val child = pb.start()
-                synchronized(lock) {
-                    if (currentAttemptId.get() == attemptId) {
-                        process = child
-                    } else {
-                        runCatching { child.destroyForcibly() }
-                    }
-                }
-                child
+                processLifecycle.startIfCurrent(
+                    isCurrent = { currentAttemptId.get() == attemptId },
+                    start = {
+                        processStartPending = true
+                        try {
+                            pb.start()
+                        } catch (error: Exception) {
+                            processStartPending = false
+                            throw error
+                        }
+                    },
+                    register = { child ->
+                        try {
+                            val registered = synchronized(lock) {
+                                if (currentAttemptId.get() == attemptId) {
+                                    process = child
+                                    true
+                                } else {
+                                    if (process?.isAlive != true) process = child
+                                    false
+                                }
+                            }
+                            if (!registered) LogRepository.w("[AetherCore] process start attempt $attemptId was invalidated while spawning; reaping the child")
+                        } finally {
+                            processStartPending = false
+                        }
+                    },
+                )
             }
-            if (currentAttemptId.get() != attemptId) {
-                runCatching { proc?.destroyForcibly() }
+            if (proc == null || currentAttemptId.get() != attemptId) {
+                proc?.let { child ->
+                    stopAndWaitForProcess(child, "invalidated start attempt $attemptId")
+                    if (!child.isAlive) synchronized(lock) { if (process === child) process = null }
+                }
                 return@coroutineScope true
             }
 
@@ -658,11 +696,28 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             }
             true
         } finally {
-            synchronized(lock) {
-                if (process === proc) process = null
+            // Do not clear the process reference before it has actually exited: port allocators must still see its
+            // listener while cleanup is in progress, and stop() uses this same gate as its spawn barrier.
+            processLifecycle.withLock {
+                proc?.let { child ->
+                    stopAndWaitForProcess(child, "runBinary cleanup attempt $attemptId")
+                    if (!child.isAlive) synchronized(lock) { if (process === child) process = null }
+                }
             }
-            try { proc?.destroyForcibly() } catch (e: Exception) { LogRepository.w("destroyForcibly failed: ${e.message}") }
         }
+    }
+
+    private fun stopAndWaitForProcess(proc: Process, reason: String): Boolean {
+        if (!proc.isAlive) return true
+        runCatching { proc.destroyForcibly() }
+            .onFailure { LogRepository.w("[Core] destroyForcibly failed during $reason: ${it.localizedMessage}") }
+        val exited = try {
+            proc.waitFor(PORT_RELEASE_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: Exception) {
+            false
+        }
+        if (!exited) LogRepository.w("[Core] process did not exit within ${PORT_RELEASE_WAIT_MS}ms during $reason")
+        return exited
     }
 
     private fun isZeroTrustCodePrompt(line: String): Boolean {
@@ -902,35 +957,28 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     }
 
     fun stop() {
-        currentAttemptId.incrementAndGet()
-        LastMimHops.clear()
-        _connectionStatus.value = ConnectionStatus.STOPPED
-
-        var jobToCancel: Job? = null
-        var procToDestroy: Process? = null
-
-        synchronized(lock) {
-            jobToCancel = runnerJob
-            procToDestroy = process
-            runnerJob = null
-            process = null
+        val waitedForStartAt = System.currentTimeMillis()
+        // Change the attempt id and snapshot ownership under the same gate as ProcessBuilder.start(). If a spawn is
+        // already in flight, stop waits until it is registered, then kills it; if stop wins, that attempt cannot spawn.
+        val (jobToCancel, procToDestroy) = processLifecycle.withLock {
+            synchronized(lock) {
+                currentAttemptId.incrementAndGet()
+                LastMimHops.clear()
+                _connectionStatus.value = ConnectionStatus.STOPPED
+                val job = runnerJob
+                val child = process
+                runnerJob = null
+                job to child
+            }
         }
+        val startWaitMs = System.currentTimeMillis() - waitedForStartAt
+        if (startWaitMs >= 50) LogRepository.i("[Core] stop waited ${startWaitMs}ms for in-flight process lifecycle work to settle")
 
         jobToCancel?.cancel()
-        val proc = procToDestroy
-        try {
-            proc?.destroyForcibly()
-        } catch (_: Exception) {}
-        // The port is free only once the process is gone: a core started on the same port a moment later
-        // (the next search batch) would otherwise die on "Address already in use". Forcible destroy usually
-        // exits in a few milliseconds; the bound keeps a wedged process from holding the caller.
-        if (proc != null) {
-            val exited = try {
-                proc.waitFor(PORT_RELEASE_WAIT_MS, TimeUnit.MILLISECONDS)
-            } catch (_: Exception) {
-                false
+        procToDestroy?.let { child ->
+            if (stopAndWaitForProcess(child, "runner stop")) {
+                synchronized(lock) { if (process === child) process = null }
             }
-            if (!exited) LogRepository.w("[Core] process did not exit within ${PORT_RELEASE_WAIT_MS}ms -> the next start will wait for its listener ports to become bindable")
         }
 
         LogRepository.i("System core shutdown initiated.")

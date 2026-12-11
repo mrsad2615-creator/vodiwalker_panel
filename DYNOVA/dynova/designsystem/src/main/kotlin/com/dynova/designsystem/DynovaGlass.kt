@@ -83,13 +83,13 @@ fun DynovaTheme(
         settings.animationSpeed,
         settings.ambientLightSweep,
         effectiveSaver,
-        settings.reducedMotion
+        (settings.titanium.enabled && settings.titanium.reducedMotion)
     ) {
         DynovaMotion.fromPreset(
             preset = settings.animationSpeed,
             ambientSweep = settings.ambientLightSweep,
             batterySaver = effectiveSaver,
-            reducedMotion = settings.reducedMotion
+            reducedMotion = (settings.titanium.enabled && settings.titanium.reducedMotion)
         )
     }
     val targetColors = remember(settings.themeMode) {
@@ -479,6 +479,10 @@ fun GlassSurface(
                         0.0f to primarySurface.copy(alpha = baseAlpha),
                         0.68f to primarySurface.copy(alpha = baseAlpha),
                         1.0f to colors.surfaceElevated.copy(alpha = baseAlpha)
+                    )
+                    DynovaThemeMode.EMBER, DynovaThemeMode.GLACIER, DynovaThemeMode.SAKURA, DynovaThemeMode.COBALT -> Brush.verticalGradient(
+                        0f to primarySurface.copy(alpha = baseAlpha),
+                        1f to colors.backgroundSecondary.copy(alpha = baseAlpha)
                     )
                     DynovaThemeMode.OBSIDIAN_CHROME -> Brush.verticalGradient(
                         0.0f to (if (isCapsule) DynovaPalette.CapsuleFacet else primarySurface).copy(alpha = baseAlpha),

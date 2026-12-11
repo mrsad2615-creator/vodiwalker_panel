@@ -270,6 +270,27 @@ object DynovaColorSchemes {
         DynovaThemeMode.CRYSTAL_WHITE -> CrystalWhite
         DynovaThemeMode.PRISMATIC_MONO -> PrismaticMono
         DynovaThemeMode.NOIR_GLASS -> NoirGlass
+        DynovaThemeMode.EMBER, DynovaThemeMode.GLACIER, DynovaThemeMode.SAKURA, DynovaThemeMode.COBALT -> {
+            val t = com.dynova.domain.engine.ExpressiveThemes.byMode.getValue(mode)
+            val base = if (t.isLight) CrystalWhite else NoirGlass
+            base.copy(
+                mode = mode, isLight = t.isLight, background = Color(t.background),
+                backgroundSecondary = Color(t.backgroundSecondary), backgroundAccentGlow = Color(t.accent),
+                surfaceBase = Color(t.surfaceBase), surfaceElevated = Color(t.surfaceElevated),
+                surfacePrismaticMid = Color(t.surfaceElevated), capsuleBase = Color(t.capsuleBase),
+                capsulePrismaticMid = Color(t.capsuleMid), bubbleFill = Color(t.bubbleFill),
+                bubbleActiveFill = Color(t.bubbleActiveFill), divider = Color(t.divider),
+                borderStrong = Color(t.borderStrong), borderSubtle = Color(t.borderSubtle),
+                specularLight = Color(t.specularLight), innerGlow = Color(t.innerGlow),
+                textHeadline = Color(t.textHeadline), textImportant = Color(t.textHeadline),
+                textPrimary = Color(t.textPrimary), textSecondary = Color(t.textSecondary),
+                textHighlight = Color(t.textHighlight), textInverse = Color(t.textInverse),
+                iconActive = Color(t.iconActive), iconInactive = Color(t.iconInactive),
+                controlThumbOn = Color(t.controlThumbOn), seekTrack = Color(t.seekTrack),
+                seekFillStart = Color(t.seekFillStart), seekFillEnd = Color(t.seekFillEnd),
+                scrim = Color(t.scrim)
+            )
+        }
     }
 }
 
@@ -316,7 +337,7 @@ enum class GlassElevationLevel(
     ),
     Level1(
         levelIndex = 1,
-        opacityDelta = 0.02f
+        opacityDelta = 0.02f,
         blurMultiplier = 0.85f,
         borderStartAlpha = 0.16f,
         borderEndAlpha = 0.07f,
@@ -331,10 +352,10 @@ enum class GlassElevationLevel(
     ),
     Level2(
         levelIndex = 2,
-        opacityDelta = 0.03f
+        opacityDelta = 0.03f,
         blurMultiplier = 0.95f,
-        borderStartAlpha = 0.20f
-        borderEndAlpha = 0.09f
+        borderStartAlpha = 0.20f,
+        borderEndAlpha = 0.09f,
         specularScale = 1.0f,
         innerGlowAlpha = 0.055f,
         ambientShadowOffsetYDp = 8f,
@@ -348,8 +369,8 @@ enum class GlassElevationLevel(
         levelIndex = 3,
         opacityDelta = 0.04f,
         blurMultiplier = 1.05f,
-        borderStartAlpha = 0.22f
-        borderEndAlpha = 0.10f
+        borderStartAlpha = 0.22f,
+        borderEndAlpha = 0.10f,
         specularScale = 1.08f,
         innerGlowAlpha = 0.055f,
         ambientShadowOffsetYDp = 10f,
@@ -364,7 +385,7 @@ enum class GlassElevationLevel(
         opacityDelta = 0.05f,
         blurMultiplier = 1.15f,
         borderStartAlpha = 0.24f,
-        borderEndAlpha = 0.12f
+        borderEndAlpha = 0.12f,
         specularScale = 1.18f,
         innerGlowAlpha = 0.06f,
         ambientShadowOffsetYDp = 12f,

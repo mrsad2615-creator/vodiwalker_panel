@@ -69,6 +69,7 @@ else
     "$TESTDIR/IslandTimingPolicyTests.kt"
     "$TESTDIR/PriorityArbitrationTests.kt"
     "$TESTDIR/PlaybackPositionCalculatorTests.kt"
+    "$TESTDIR/OtpCodeExtractorTests.kt"
   )
 fi
 

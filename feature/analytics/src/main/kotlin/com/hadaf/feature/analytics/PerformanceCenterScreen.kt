@@ -41,6 +41,8 @@ import com.hadaf.core.designsystem.components.ScientificMetricDisplay
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.archive.ProfileSnapshot
+import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
@@ -49,6 +51,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlin.math.roundToInt
 import javax.inject.Inject
 
 @Immutable
@@ -56,8 +59,12 @@ data class AnalyticsUiState(
     val allSessions: List<SessionWithTelemetryRelation> = emptyList(),
     val adaptationLog: List<AdaptationDecision> = emptyList(),
     val domainScores: Map<LaboratoryId, Double> = emptyMap(),
-    val domainSessionCounts: Map<LaboratoryId, Int> = emptyMap()
+    val domainSessionCounts: Map<LaboratoryId, Int> = emptyMap(),
+    /** One assembled read of the whole archive: adherence, trend, standings, time shape, effort. */
+    val profile: ProfileSnapshot.Snapshot? = null
 )
+
+private const val MILLIS_PER_DAY = 86_400_000L
 
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
@@ -77,11 +84,24 @@ class AnalyticsViewModel @Inject constructor(
                 .mapNotNull { it.metric?.primaryScore }
             if (labScores.isEmpty()) 0.0 else labScores.average().coerceIn(0.0, 100.0)
         }
+        val records = sessions.mapNotNull { relation ->
+            val exercise = ExerciseId.fromId(relation.session.exerciseId) ?: return@mapNotNull null
+            if (relation.session.isPractice) return@mapNotNull null
+            val accuracy = relation.metric?.accuracy ?: return@mapNotNull null
+            ProfileSnapshot.SessionRecord(
+                id = relation.session.sessionId,
+                exerciseId = exercise,
+                epochDay = relation.session.completedAtEpochMs / MILLIS_PER_DAY,
+                accuracyPct = (accuracy * 100).roundToInt(),
+                reactionTimesMs = relation.metric?.medianRtMs?.let { listOf(it) } ?: emptyList()
+            )
+        }
         AnalyticsUiState(
             allSessions = sessions,
             adaptationLog = decisions,
             domainScores = domainMap,
-            domainSessionCounts = domainCounts
+            domainSessionCounts = domainCounts,
+            profile = ProfileSnapshot.build(records, today = System.currentTimeMillis() / MILLIS_PER_DAY)
         )
     }.stateIn(
         scope = viewModelScope,
@@ -115,6 +135,43 @@ fun PerformanceCenterScreen(
         } else {
             chronological.filter { dec ->
                 ExerciseId.fromId(dec.exerciseId)?.laboratory == selectedLab
+            }
+        }
+    }
+
+    // The archive read: adherence, trend, standing per laboratory, and the effort verdict of the
+    // last session — each sentence is produced by the domain layer, not by the screen.
+    val profile = state.profile
+    if (profile != null && profile.sessions > 0) {
+        Spacer(modifier = Modifier.height(18.dp))
+        SpatialPanel(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = BilingualText("خوانش آرشیو", "Archive read").resolve(lang),
+                    style = NexusTheme.typography.titleMedium,
+                    color = colors.inkPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                val sentences = if (lang == AppLanguage.FA) profile.headlinesFa else profile.headlinesEn
+                sentences.forEach { sentence ->
+                    Text(
+                        text = "• $sentence",
+                        style = NexusTheme.typography.bodyMedium,
+                        color = colors.inkSecondary,
+                        modifier = Modifier.padding(vertical = 2.dp)
+                    )
+                }
+                if (profile.untouched().isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = BilingualText(
+                            "آزمایشگاه‌های آغازنشده: " + profile.untouched().joinToString("، ") { it.name },
+                            "Not started: " + profile.untouched().joinToString(", ") { it.name }
+                        ).resolve(lang),
+                        style = NexusTheme.typography.captionLabel,
+                        color = colors.inkMuted
+                    )
+                }
             }
         }
     }

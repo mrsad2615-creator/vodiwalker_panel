@@ -73,13 +73,6 @@ function aperturePath(g, pad = 0) {
  *   phase         — ambient phase for instruments that breathe or spin
  * }
  */
-/**
- * @param {object} a
- *   activity, width, height, camera, instrument, isFa, now, phase, sweepPos, alertLevel,
- *   allowAttention — the surface and its judgement
- *   litAt — `{ x, y, intensity }`, the point the material is being illuminated from. Omitted
- *           by default, because a capsule nobody is touching should cost nothing to draw.
- */
 export function capsule(a = {}) {
   const g = geometry(a.width, a.height, a.camera);
   const raw = content(a.activity, { now: a.now });
@@ -96,7 +89,7 @@ export function capsule(a = {}) {
   const parts = [];
 
   // ---- the panel: a material ramp, a specular pool, a lift at the base -------------------
-  parts.push(DEPTH.panel(g, { litAt: a.litAt }));
+  parts.push(DEPTH.panel(g));
 
   // ---- the lens: a well with a convex element inside it -----------------------------------
   // Drawn before the content so nothing can ever sit on top of the camera.

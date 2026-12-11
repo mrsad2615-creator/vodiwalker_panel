@@ -86,11 +86,6 @@ const TYPE = Object.freeze({
   VALUE: 13,
   VALUE_LARGE: 16,
   LABEL: 12,
-  // the status chip is a different surface with a different budget: 96 dp total, 16 dp of
-  // icon, 16 dp of padding, so its text gets 60 dp and needs a size that puts six tabular
-  // characters inside that without shrinking below legibility. 12 px at 0.62 advance is
-  // 7.4 px per digit, so "12min" is 37 px — comfortably inside — and "Reading" is not.
-  CHIP: 12,
   WEIGHT_VALUE: 650,
   WEIGHT_LABEL: 500,
   LEADING: 1.2,
@@ -117,31 +112,6 @@ const INK = Object.freeze({
   AFFIRM: '#30D158',
 });
 
-/* ---- the fix that is not a redesign ---------------------------------------------------
-   The palette is v3's, unchanged. What APCA found is a *placement* error, not a colour
-   error, and the distinction is the whole point of keeping the generation:
-
-     · CRITICAL as a numeral measured Lc 41.6 on black, against the 60 that 16 px at weight
-       650 needs. It was the least legible thing on a surface whose job is to be read.
-     · SECONDARY as a 12 px label measured Lc 52.0 against 60 — but only because the label
-       was drawn at opacity .86, which composited it down. At full opacity it is Lc 59.3,
-       inside a hair of the threshold and inside the family.
-
-   So nothing is recoloured. The reading stays in the family's own voice — but at CRITICAL the
-   numeral is drawn at HEADLINE, and the red that used to be in the number moves into the ring,
-   the halo and the mark where it always belonged. Same palette, same signature, one corrected
-   decision about which element may spend contrast on identity.
-   -------------------------------------------------------------------------------------- */
-
-/* ---- what each ink may be used for ---------------------------------------------------- */
-const INK_ROLE = Object.freeze({
-  HEADLINE: 'text',
-  SECONDARY: 'text',
-  TERTIARY: 'line',
-  CRITICAL: 'line',
-  CAUTION: 'line',
-  AFFIRM: 'line',
-});
 /* ---- motion ---------------------------------------------------------------------------
    Apple allows two seconds. We take 180 ms, because a value that changes every second must
    not still be animating when the next one arrives.
@@ -215,7 +185,7 @@ const FONT = Object.freeze({
   EN: "'Sora', -apple-system, 'Segoe UI', Roboto, sans-serif",
 });
 
-Object.assign(__engine, { DYNOVA_CAPSULE_VERSION, G, TYPE, INK, INK_ROLE, MOTION, INSTRUMENTS, INSTRUMENT_IDS, ACTIVITY_INSTRUMENT, FONT });
+Object.assign(__engine, { DYNOVA_CAPSULE_VERSION, G, TYPE, INK, MOTION, INSTRUMENTS, INSTRUMENT_IDS, ACTIVITY_INSTRUMENT, FONT });
 })();
 
 /* ---- motion.js ------------------------------------------------------- */
@@ -308,69 +278,13 @@ function stepSpring(state, target, params, dt) {
 }
 
 /** The named springs the capsule actually uses. One place, so the motion has a house style. */
-/* ---- Material 3 Expressive spring tokens ------------------------------------------------
-   Google's published motion physics, in two schemes and six tokens. The numbers are theirs,
-   not invented: stiffness k and damping ratio ζ with mass 1, and the settle time is Compose's
-   own estimate. Using them instead of tuned-by-feel constants is the difference between "feels
-   right on my device" and "is predictable on every device", which is exactly the claim the
-   Material team makes for the system.
-
-                  expressive        standard
-     fast-spatial   0.6 / 800        0.9 / 1400     settle 420 / 229 ms
-     fast-effects   1.0 / 3800       1.0 / 3800     settle 149 ms
-     default-spatial 0.8 / 380       0.9 / 700      settle 475 / 324 ms
-     default-effects 1.0 / 1600      1.0 / 1600     settle 230 ms
-     slow-spatial   0.8 / 200        0.9 / 300      settle 655 / 496 ms
-     slow-effects   1.0 / 800        1.0 / 800      settle 326 ms
-
-   The split that matters here: SPATIAL springs move things and may overshoot; EFFECT springs
-   change colour and opacity and never do, because a colour that overshoots its target flashes
-   the wrong shade for a few frames and reads as a glitch. The capsule used to apply this rule
-   by hand; now it uses Google's published values for it.
-   ---------------------------------------------------------------------------------------- */
-const m3spring = (dampingRatio, stiffness) => ({ stiffness, damping: dampingRatio, mass: 1 });
-
-const M3 = Object.freeze({
-  EXPRESSIVE: Object.freeze({
-    FAST_SPATIAL: m3spring(0.6, 800),
-    FAST_EFFECTS: m3spring(1.0, 3800),
-    DEFAULT_SPATIAL: m3spring(0.8, 380),
-    DEFAULT_EFFECTS: m3spring(1.0, 1600),
-    SLOW_SPATIAL: m3spring(0.8, 200),
-    SLOW_EFFECTS: m3spring(1.0, 800),
-  }),
-  STANDARD: Object.freeze({
-    FAST_SPATIAL: m3spring(0.9, 1400),
-    FAST_EFFECTS: m3spring(1.0, 3800),
-    DEFAULT_SPATIAL: m3spring(0.9, 700),
-    DEFAULT_EFFECTS: m3spring(1.0, 1600),
-    SLOW_SPATIAL: m3spring(0.9, 300),
-    SLOW_EFFECTS: m3spring(1.0, 800),
-  }),
-});
-
-/**
- * A Material spring, converted to the (`stiffness`, `damping`, `mass`) triple `stepSpring`
- * integrates.
- *
- * Careful: an M3 token publishes ζ and k directly, in the *damped* form
- * `m·x'' + 2ζ√(km)·x' + kx = 0`. So the damping coefficient is `2ζ√k`, not `ζ`. Reading ζ as
- * the coefficient would make every spring roughly ten times too bouncy at these stiffnesses,
- * which is the kind of bug that looks like "the animation feels a bit much" rather than a bug.
- */
-function m3Spring(token) {
-  const k = token.stiffness;
-  const zeta = token.damping;
-  return { stiffness: k, damping: 2 * zeta * Math.sqrt(k), mass: token.mass || 1 };
-}
-
 const SPRING = Object.freeze({
-  /** a reading changed. Effects spring: a number must never bounce. M3 default-effects. */
-  VALUE: m3Spring(M3.EXPRESSIVE.FAST_EFFECTS),
-  /** an instrument's own indicator turned (a hand, a playhead). Spatial, very little overshoot. */
-  NEEDLE: m3Spring(M3.EXPRESSIVE.FAST_SPATIAL),
-  /** something arrived or left the capsule. Spatial, the expressive bounce. */
-  SURFACE: m3Spring(M3.EXPRESSIVE.DEFAULT_SPATIAL),
+  /** a reading changed. Critically damped: a number must never bounce. */
+  VALUE: springFrom(1.0, 0.34),
+  /** an instrument's own indicator turned (a hand, a playhead). */
+  NEEDLE: springFrom(1.0, 0.42),
+  /** something arrived or left the capsule. */
+  SURFACE: springFrom(0.82, 0.36),
   /** the camera well reacting to a critical state. */
   ALERT: springFrom(0.7, 0.45),
 });
@@ -527,7 +441,7 @@ function stageProgress(elapsedMs, i) {
   return easeOut(Math.min(1, (elapsedMs - d) / TIME.SURFACE_MS));
 }
 
-Object.assign(__engine, { M3, SPRING, easeOut, easeIn, easeInOut, cubic, TIME, wave, lerp, map, unit, CHOREO, springFrom, dampingRatioOf, stepSpring, m3Spring, budget, phase, breath, stageDelay, stageProgress });
+Object.assign(__engine, { SPRING, easeOut, easeIn, easeInOut, cubic, TIME, wave, lerp, map, unit, CHOREO, springFrom, dampingRatioOf, stepSpring, budget, phase, breath, stageDelay, stageProgress });
 })();
 
 /* ---- geometry.js ----------------------------------------------------- */
@@ -910,7 +824,7 @@ function notification(act) {
   };
 }
 
-function idle() {
+function idle(at) {
   return {
     question: 'is anything happening',
     instrument: 'IDLE',
@@ -920,7 +834,11 @@ function idle() {
     tone: 'NEUTRAL',
     progress: null,
     clock: true,
-    at: Date.now(),
+    // The clock the caller handed us, not the wall clock.  A caller that passes `now` (a test,
+    // a golden capture, a scrubbed preview) must get that moment; reaching for Date.now() here
+    // made the idle capsule impossible to pin, and a status report has no business disagreeing
+    // with the timeline it was given.
+    at: at ?? Date.now(),
   };
 }
 
@@ -931,7 +849,7 @@ function idle() {
  * a status report that crashes is worse than one that says nothing.
  */
 function content(activity, opts = {}) {
-  if (!activity || !activity.type) return idle();
+  if (!activity || !activity.type) return idle(opts.now);
   switch (String(activity.type)) {
     case 'Music':        return music(activity, opts);
     case 'Timer':
@@ -940,7 +858,7 @@ function content(activity, opts = {}) {
     case 'Connectivity': return connectivity(activity);
     case 'Call':         return call(activity, opts);
     case 'Notification': return notification(activity);
-    default:             return idle();
+    default:             return idle(opts.now);
   }
 }
 
@@ -1096,7 +1014,6 @@ const { INK, TYPE } = __engine;
 
 
 const n = (v) => (Math.round(v * 100) / 100).toString();
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /* ---- the one light ----------------------------------------------------------------------
    A direction, not a position: (x, y) in [-1, 1] where (-0.35, -1) is above and slightly to
@@ -1185,17 +1102,6 @@ function defs(g, o = {}) {
       <stop offset="1" stop-color="transparent"/>
     </radialGradient>
 
-    <!-- the illumination the material lights itself with, from WWDC25's Liquid Glass:
-         "the material illuminates from within… starting right under your fingertips, the
-         glow spreads throughout the element". It is a radial source at the point of contact
-         and it is what separates a surface that *reacts* from a surface that is *lit*. -->
-    <radialGradient id="${key}-lit" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0" stop-color="rgba(255,255,255,0.30)"/>
-      <stop offset="0.34" stop-color="rgba(255,255,255,0.11)"/>
-      <stop offset="0.72" stop-color="rgba(255,255,255,0.025)"/>
-      <stop offset="1" stop-color="transparent"/>
-    </radialGradient>
-
     <clipPath id="${key}-shellclip">
       <rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(g.R_OUTER)}"/>
     </clipPath>
@@ -1223,57 +1129,11 @@ function keyFor(g) {
  *
  * Drawn first, before anything can sit on it.
  */
-function panel(g, o = {}) {
+function panel(g) {
   const key = keyFor(g);
   const r = g.R_OUTER;
   return `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-body)"/>`
-    + `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-spec)"/>`
-    + litFrom(g, o);
-}
-
-/**
- * The illumination, as its own pass so it can be driven by anything.
- *
- * Apple's description is precise enough to implement: the glow starts under the point of
- * contact, spreads *throughout* the element, and spills onto nearby glass. That is a radial
- * source with a wide falloff, drawn in screen space over the panel and clipped to the shell —
- * not a highlight that tracks an edge, and not a shadow.
- *
- * `o.litAt` is `{ x, y, intensity }` in capsule coordinates. With no source there is no pass,
- * so a capsule nobody is touching costs nothing.
- *
- * @returns {string} an empty string when nothing is illuminating the surface
- */
-function litFrom(g, o = {}) {
-  const src = o.litAt;
-  if (!src) return '';
-  const amount = clamp01(Number(src.intensity) || 0);
-  if (amount <= 0.005) return '';
-  const key = keyFor(g);
-  const w = Math.max(1, g.W);
-  const h = Math.max(1, g.H);
-  // the gradient is drawn in objectBoundingBox space, so the source is normalised to the shell
-  const cx = clamp01((Number(src.x) || 0) / w);
-  const cy = clamp01((Number(src.y) || 0) / h);
-  // a touch in the middle of a 250 dp capsule should not look like a touch at its end: the
-  // radius is in *height* units, the way the Fresnel band is, so it stays circular on a surface
-  // six times wider than it is tall
-  const r = Math.max(0.35, Math.min(1.6, (w / h) * 0.22));
-  // Apple's own phrasing is "a form of feedback", and a 30 % white pool across half the shell
-  // is a highlight, not feedback. The first pass was measured on a render and halved: a touch
-  // should be *seen*, not read as a change of material.
-  return `<g clip-path="url(#${key}-shellclip)" pointer-events="none">`
-    + `<radialGradient id="${key}-litlive" gradientUnits="objectBoundingBox"`
-    + ` cx="${cx.toFixed(3)}" cy="${cy.toFixed(3)}" r="${r.toFixed(3)}"`
-    + ` fx="${cx.toFixed(3)}" fy="${cy.toFixed(3)}">`
-    + `<stop offset="0" stop-color="rgba(255,255,255,${(0.13 * amount).toFixed(3)})"/>`
-    + `<stop offset="0.30" stop-color="rgba(255,255,255,${(0.048 * amount).toFixed(3)})"/>`
-    + `<stop offset="0.66" stop-color="rgba(255,255,255,${(0.012 * amount).toFixed(3)})"/>`
-    + `<stop offset="1" stop-color="transparent"/>`
-    + `</radialGradient>`
-    + `<rect x="0" y="0" width="${n(w)}" height="${n(h)}" rx="${n(g.R_OUTER)}"`
-    + ` fill="url(#${key}-litlive)"/>`
-    + `</g>`;
+    + `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-spec)"/>`;
 }
 
 /* ---- the lens -----------------------------------------------------------------------------
@@ -1445,41 +1305,27 @@ function sweepIntensity(pos) {
 
 /* ---- colour at the edge of the system -------------------------------------------------------
    CRITICAL is the only tone with a hue, and it appears in three places, each at a different
-   weight so the capsule escalates rather than shouts — the order is v3's and it does not
-   change:
+   weight so the capsule escalates rather than shouts:
 
      · the rim (thinnest, always present)
      · the reading's ink (strongest, read first)
      · the instrument's own indicator (context, read last)
-
-   The hue stays #FF453A. It is the signature: a critical capsule is recognisable from across a
-   room because of that red, and replacing it to win a contrast point would be trading the
-   brand for the audit.
-
-   But the numeral is also *the thing that must be read*, and there the palette needs help. Red
-   at 16 px reaches APCA Lc 41.6 against a 60 threshold. So at CRITICAL the numeral is drawn in
-   a lightened version of the same red — same hue, same family, lifted only as far as it must
-   be to be legible — while the rim and the mark keep the untouched #FF453A. Two values of one
-   colour, instead of a new colour.
    ------------------------------------------------------------------------------------------ */
 
-/** The red, lifted just enough to be read at numeral size. Same hue; Lc 41.6 → 61.5. */
-const CRITICAL_TEXT = '#FF9E95';
-
 function toneInk(tone, o = {}) {
-  if (tone === 'CRITICAL') return CRITICAL_TEXT;
+  if (tone === 'CRITICAL') return INK.CRITICAL;
   if (o.expressive && tone === 'CAUTION') return INK.CAUTION;
   if (o.expressive && tone === 'AFFIRM') return INK.AFFIRM;
   return INK.HEADLINE;
 }
 
+/** The cascade above, as multipliers on the base alpha of each layer. */
 function toneCascade(tone) {
-  // the reading carries the tone, as it always has; `toneInk` is what keeps it legible
   if (tone === 'CRITICAL') return { rim: 1, ink: 1, instrument: 0.85 };
   return { rim: 0, ink: 0, instrument: 0 };
 }
 
-Object.assign(__engine, { LIGHT, CRITICAL_TEXT, hotSpot, defs, keyFor, panel, litFrom, lens, rim, criticalRim, divider, contentShadow, sweep, sweepIntensity, toneInk, toneCascade });
+Object.assign(__engine, { LIGHT, hotSpot, defs, keyFor, panel, lens, rim, criticalRim, divider, contentShadow, sweep, sweepIntensity, toneInk, toneCascade });
 })();
 
 /* ---- instruments.js -------------------------------------------------- */
@@ -3083,7 +2929,7 @@ Object.assign(__engine, { candidates, normalize, environment });
 
 /* ---- chip.js --------------------------------------------------------- */
 (function () {
-const { INK, TYPE } = __engine;
+const { INK } = __engine;
 /* ==========================================================================================
    DYNOVA · capsule — the status chip
    Pure. No DOM, no timers.
@@ -3110,6 +2956,16 @@ const { INK, TYPE } = __engine;
 
 
 
+/**
+ * The chip owns its own type size.
+ *
+ * It is not `TYPE.CHIP` on the shared scale, and that is deliberate: the capsule's type ramp
+ * was measured against the capsule, and adding a rung to it for a surface that lives in the
+ * status bar would be editing the generation to fit an addition. The chip has its own budget
+ * (96 − 2×8 padding − 16 icon − 4 gap = 60 dp), so it gets its own number.
+ */
+const CHIP_TYPE = 12;
+
 /** Android's published chip geometry. Not a preference. */
 const CHIP = Object.freeze({
   MAX_W: 96,
@@ -3131,7 +2987,7 @@ const CHIP = Object.freeze({
  * same font the layout uses, and both are deliberately *generous* — the rule is "show the
  * whole text or do not show it", so underestimating the width is the one error that breaks it.
  */
-function chipTextWidth(text, size = TYPE.CHIP) {
+function chipTextWidth(text, size = CHIP_TYPE) {
   const s = String(text ?? '');
   let w = 0;
   for (const ch of s) {
@@ -3152,7 +3008,7 @@ function chipTextWidth(text, size = TYPE.CHIP) {
  *   `partial` more than half of it fits, so as much as possible is shown
  *   `icon`    less than half fits — showing a fragment would be a lie, so the icon stands alone
  */
-function chipText(text, budget = CHIP.TEXT_W, size = TYPE.CHIP) {
+function chipText(text, budget = CHIP.TEXT_W, size = CHIP_TYPE) {
   const s = String(text ?? '').trim();
   if (!s) return { text: '', mode: 'none', why: 'nothing to say' };
 
@@ -3315,14 +3171,18 @@ function chipSvg(a = {}) {
     // baseline is *computed* rather than delegated to `dominant-baseline` — which resvg and
     // older Android WebViews both ignore, and which put the tail of "Playing" through the
     // bottom rim. cap-height centring: half the cap height above the middle.
-    const capH = TYPE.CHIP * 0.72;
+    const capH = CHIP_TYPE * 0.72;
     const baseline = y + capH / 2;
     parts.push(`<text x="${textX.toFixed(2)}" y="${baseline.toFixed(2)}" fill="${INK.SECONDARY}"`
       + ` font-family="'Sora', -apple-system, 'Segoe UI', Roboto, sans-serif"`
-      + ` font-size="${TYPE.CHIP}" font-weight="600" lengthAdjust="spacingAndGlyphs">`
+      + ` font-size="${CHIP_TYPE}" font-weight="600" lengthAdjust="spacingAndGlyphs">`
       + escapeXml(content.text) + '</text>');
   }
-  return `<svg class="dyn-chip" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`
+  // xmlns is not optional. Drop it and the string renders fine when a browser injects it into the
+  // live document, but it is not a document: it cannot be serialised to a file, rasterised, or
+  // handed to any tool that parses rather than sniffs. Every capsule carries it; the chip is a
+  // surface in the same family and had no business being the one that did not.
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="dyn-chip" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`
     + ` data-chip-mode="${content.mode}" aria-label="${escapeXml(content.text || content.kind)}">`
     + parts.join('') + '</svg>';
 }
@@ -3369,7 +3229,7 @@ Object.assign(__engine, { CHIP, chipTextWidth, chipText, chipContent, chipSvg })
 /* ---- layout.js ------------------------------------------------------- */
 (function () {
 const { G, INK, TYPE, FONT, geometry, baselineY, aperture, content, fit, percent, mark, sweepIntensity } = __engine;
-const DEPTH = Object.freeze({ LIGHT: __engine.LIGHT, CRITICAL_TEXT: __engine.CRITICAL_TEXT, hotSpot: __engine.hotSpot, defs: __engine.defs, keyFor: __engine.keyFor, panel: __engine.panel, litFrom: __engine.litFrom, lens: __engine.lens, rim: __engine.rim, criticalRim: __engine.criticalRim, divider: __engine.divider, contentShadow: __engine.contentShadow, sweep: __engine.sweep, sweepIntensity: __engine.sweepIntensity, toneInk: __engine.toneInk, toneCascade: __engine.toneCascade });
+const DEPTH = Object.freeze({ LIGHT: __engine.LIGHT, hotSpot: __engine.hotSpot, defs: __engine.defs, keyFor: __engine.keyFor, panel: __engine.panel, lens: __engine.lens, rim: __engine.rim, criticalRim: __engine.criticalRim, divider: __engine.divider, contentShadow: __engine.contentShadow, sweep: __engine.sweep, sweepIntensity: __engine.sweepIntensity, toneInk: __engine.toneInk, toneCascade: __engine.toneCascade });
 const OPTICS = Object.freeze({ LIGHT3D: __engine.LIGHT3D, R0_GLASS: __engine.R0_GLASS, PLANE: __engine.PLANE, MAX_TILT_DEG: __engine.MAX_TILT_DEG, fresnel: __engine.fresnel, fresnelBand: __engine.fresnelBand, refractionFilter: __engine.refractionFilter, refractionLite: __engine.refractionLite, displacementSource: __engine.displacementSource, supports: __engine.supports, rimLightDefs: __engine.rimLightDefs, rimLight: __engine.rimLight, crownSliver: __engine.crownSliver, elevationShadows: __engine.elevationShadows, tiltFrom: __engine.tiltFrom, planeOffset: __engine.planeOffset, planeTransform: __engine.planeTransform, specularFromTilt: __engine.specularFromTilt });
 /* ==========================================================================================
    DYNOVA · capsule — layout v3.2
@@ -3446,13 +3306,6 @@ function aperturePath(g, pad = 0) {
  *   phase         — ambient phase for instruments that breathe or spin
  * }
  */
-/**
- * @param {object} a
- *   activity, width, height, camera, instrument, isFa, now, phase, sweepPos, alertLevel,
- *   allowAttention — the surface and its judgement
- *   litAt — `{ x, y, intensity }`, the point the material is being illuminated from. Omitted
- *           by default, because a capsule nobody is touching should cost nothing to draw.
- */
 function capsule(a = {}) {
   const g = geometry(a.width, a.height, a.camera);
   const raw = content(a.activity, { now: a.now });
@@ -3469,7 +3322,7 @@ function capsule(a = {}) {
   const parts = [];
 
   // ---- the panel: a material ramp, a specular pool, a lift at the base -------------------
-  parts.push(DEPTH.panel(g, { litAt: a.litAt }));
+  parts.push(DEPTH.panel(g));
 
   // ---- the lens: a well with a convex element inside it -----------------------------------
   // Drawn before the content so nothing can ever sit on top of the camera.

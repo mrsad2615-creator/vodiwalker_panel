@@ -22,7 +22,17 @@
    almost no room at all, so everything is a decision about what to drop.
    ========================================================================================== */
 
-import { INK, TYPE } from './tokens.js';
+import { INK } from './tokens.js';
+
+/**
+ * The chip owns its own type size.
+ *
+ * It is not `TYPE.CHIP` on the shared scale, and that is deliberate: the capsule's type ramp
+ * was measured against the capsule, and adding a rung to it for a surface that lives in the
+ * status bar would be editing the generation to fit an addition. The chip has its own budget
+ * (96 − 2×8 padding − 16 icon − 4 gap = 60 dp), so it gets its own number.
+ */
+const CHIP_TYPE = 12;
 
 /** Android's published chip geometry. Not a preference. */
 export const CHIP = Object.freeze({
@@ -45,7 +55,7 @@ export const CHIP = Object.freeze({
  * same font the layout uses, and both are deliberately *generous* — the rule is "show the
  * whole text or do not show it", so underestimating the width is the one error that breaks it.
  */
-export function chipTextWidth(text, size = TYPE.CHIP) {
+export function chipTextWidth(text, size = CHIP_TYPE) {
   const s = String(text ?? '');
   let w = 0;
   for (const ch of s) {
@@ -66,7 +76,7 @@ export function chipTextWidth(text, size = TYPE.CHIP) {
  *   `partial` more than half of it fits, so as much as possible is shown
  *   `icon`    less than half fits — showing a fragment would be a lie, so the icon stands alone
  */
-export function chipText(text, budget = CHIP.TEXT_W, size = TYPE.CHIP) {
+export function chipText(text, budget = CHIP.TEXT_W, size = CHIP_TYPE) {
   const s = String(text ?? '').trim();
   if (!s) return { text: '', mode: 'none', why: 'nothing to say' };
 
@@ -229,14 +239,18 @@ export function chipSvg(a = {}) {
     // baseline is *computed* rather than delegated to `dominant-baseline` — which resvg and
     // older Android WebViews both ignore, and which put the tail of "Playing" through the
     // bottom rim. cap-height centring: half the cap height above the middle.
-    const capH = TYPE.CHIP * 0.72;
+    const capH = CHIP_TYPE * 0.72;
     const baseline = y + capH / 2;
     parts.push(`<text x="${textX.toFixed(2)}" y="${baseline.toFixed(2)}" fill="${INK.SECONDARY}"`
       + ` font-family="'Sora', -apple-system, 'Segoe UI', Roboto, sans-serif"`
-      + ` font-size="${TYPE.CHIP}" font-weight="600" lengthAdjust="spacingAndGlyphs">`
+      + ` font-size="${CHIP_TYPE}" font-weight="600" lengthAdjust="spacingAndGlyphs">`
       + escapeXml(content.text) + '</text>');
   }
-  return `<svg class="dyn-chip" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`
+  // xmlns is not optional. Drop it and the string renders fine when a browser injects it into the
+  // live document, but it is not a document: it cannot be serialised to a file, rasterised, or
+  // handed to any tool that parses rather than sniffs. Every capsule carries it; the chip is a
+  // surface in the same family and had no business being the one that did not.
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="dyn-chip" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`
     + ` data-chip-mode="${content.mode}" aria-label="${escapeXml(content.text || content.kind)}">`
     + parts.join('') + '</svg>';
 }

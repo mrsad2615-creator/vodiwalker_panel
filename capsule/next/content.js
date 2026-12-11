@@ -251,7 +251,7 @@ function notification(act) {
   };
 }
 
-function idle() {
+function idle(at) {
   return {
     question: 'is anything happening',
     instrument: 'IDLE',
@@ -261,7 +261,11 @@ function idle() {
     tone: 'NEUTRAL',
     progress: null,
     clock: true,
-    at: Date.now(),
+    // The clock the caller handed us, not the wall clock.  A caller that passes `now` (a test,
+    // a golden capture, a scrubbed preview) must get that moment; reaching for Date.now() here
+    // made the idle capsule impossible to pin, and a status report has no business disagreeing
+    // with the timeline it was given.
+    at: at ?? Date.now(),
   };
 }
 
@@ -272,7 +276,7 @@ function idle() {
  * a status report that crashes is worse than one that says nothing.
  */
 export function content(activity, opts = {}) {
-  if (!activity || !activity.type) return idle();
+  if (!activity || !activity.type) return idle(opts.now);
   switch (String(activity.type)) {
     case 'Music':        return music(activity, opts);
     case 'Timer':
@@ -281,7 +285,7 @@ export function content(activity, opts = {}) {
     case 'Connectivity': return connectivity(activity);
     case 'Call':         return call(activity, opts);
     case 'Notification': return notification(activity);
-    default:             return idle();
+    default:             return idle(opts.now);
   }
 }
 

@@ -50,11 +50,6 @@ export const TYPE = Object.freeze({
   VALUE: 13,
   VALUE_LARGE: 16,
   LABEL: 12,
-  // the status chip is a different surface with a different budget: 96 dp total, 16 dp of
-  // icon, 16 dp of padding, so its text gets 60 dp and needs a size that puts six tabular
-  // characters inside that without shrinking below legibility. 12 px at 0.62 advance is
-  // 7.4 px per digit, so "12min" is 37 px — comfortably inside — and "Reading" is not.
-  CHIP: 12,
   WEIGHT_VALUE: 650,
   WEIGHT_LABEL: 500,
   LEADING: 1.2,
@@ -81,31 +76,6 @@ export const INK = Object.freeze({
   AFFIRM: '#30D158',
 });
 
-/* ---- the fix that is not a redesign ---------------------------------------------------
-   The palette is v3's, unchanged. What APCA found is a *placement* error, not a colour
-   error, and the distinction is the whole point of keeping the generation:
-
-     · CRITICAL as a numeral measured Lc 41.6 on black, against the 60 that 16 px at weight
-       650 needs. It was the least legible thing on a surface whose job is to be read.
-     · SECONDARY as a 12 px label measured Lc 52.0 against 60 — but only because the label
-       was drawn at opacity .86, which composited it down. At full opacity it is Lc 59.3,
-       inside a hair of the threshold and inside the family.
-
-   So nothing is recoloured. The reading stays in the family's own voice — but at CRITICAL the
-   numeral is drawn at HEADLINE, and the red that used to be in the number moves into the ring,
-   the halo and the mark where it always belonged. Same palette, same signature, one corrected
-   decision about which element may spend contrast on identity.
-   -------------------------------------------------------------------------------------- */
-
-/* ---- what each ink may be used for ---------------------------------------------------- */
-export const INK_ROLE = Object.freeze({
-  HEADLINE: 'text',
-  SECONDARY: 'text',
-  TERTIARY: 'line',
-  CRITICAL: 'line',
-  CAUTION: 'line',
-  AFFIRM: 'line',
-});
 /* ---- motion ---------------------------------------------------------------------------
    Apple allows two seconds. We take 180 ms, because a value that changes every second must
    not still be animating when the next one arrives.

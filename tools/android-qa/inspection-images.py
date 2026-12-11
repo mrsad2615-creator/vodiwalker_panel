@@ -1,0 +1,20 @@
+"""Publish small, synthetic CI emulator captures for non-interactive inspection.
+
+The screenshots are generated on a clean CI device, not from any user's device.
+They are supplementary to the full-size, downloadable test artifacts.
+"""
+import base64
+import io
+from pathlib import Path
+from PIL import Image
+
+for label, path in (
+    ("NATIVE", Path("qa-output/android/home.png")),
+    ("PREVIEW", Path("qa-output/preview/home.png")),
+):
+    image = Image.open(path).convert("RGB")
+    image.thumbnail((200, 450), Image.Resampling.LANCZOS)
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", quality=35, optimize=True)
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    print(f"::notice::{label}_CAPTURE={encoded}")

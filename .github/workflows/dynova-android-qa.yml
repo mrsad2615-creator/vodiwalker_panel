@@ -79,3 +79,25 @@ jobs:
           path: qa-output/preview/
           if-no-files-found: warn
           retention-days: 14
+
+  reference-captures:
+    needs: [emulator-smoke, preview-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-android-emulator-evidence
+          path: qa-output/android
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-browser-preview-evidence
+          path: qa-output/preview
+      - name: Generate small inspection images
+        run: |
+          python -m pip install pillow
+          python tools/android-qa/inspection-images.py

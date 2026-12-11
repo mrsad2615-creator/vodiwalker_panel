@@ -630,14 +630,6 @@ jobs:
           profile: Pixel_2
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
           disable-animations: true
-          script: |
-            set +e
-            universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
-            output="$(adb install "$universal" 2>&1)"
-            status=$?
-            echo "$output"
-            if [ "$status" -ne 0 ]; then
-              echo "::error title=Clean-emulator APK install failed::$output"
-              exit "$status"
-            fi
-            adb shell pm path io.github.immaghzbad.aetherst.preview
+          # The action runs each non-empty script line in a separate shell. Keep stateful
+          # install logic in one checked-in helper so variables and error handling persist.
+          script: bash .github/scripts/verify-apk-install.sh

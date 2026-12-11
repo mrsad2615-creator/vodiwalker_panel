@@ -1,3 +1,9 @@
+## v13.5 — Export That Leaves With Its Own Caveat (2026-12-01)
+
+1. **CSV export in settings.** `ProfileExport` was a tested domain object nobody could reach; it now has a panel that builds the file on demand from the stored sessions, copies it to the clipboard (no storage permission, no file picker — the air gap stays intact) and prints how many sessions, characters and lines went out.
+2. Practice sessions are excluded from the export, because a CSV that mixes practice with measurement makes every downstream mean wrong. The boundary sentence is written *inside* the file, since an export outlives the app.
+3. A five-argument `combine` degraded to the vararg overload and handed the lambda an array; the vault and export flows are now folded into one pair first, with a comment saying why.
+
 ## v13.4 — Path Map, and the Fifth Laboratory Finally Appears (2026-12-01)
 
 1. **Path Map tab** in the quest hub: a protocol picker per laboratory, the 36-stage `StageRingDeck` with phase and gate, a `GateSweepDeck` only when `cleared` lands exactly on a gate, and the full 36-row ladder with `✓ / ◎ / ·` marks. Every value comes from the exercise table through `observeAllExercises()`.

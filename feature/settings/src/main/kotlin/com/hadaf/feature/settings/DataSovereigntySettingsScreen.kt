@@ -42,6 +42,10 @@ import com.hadaf.core.database.backup.RestorePreviewSummary
 import com.hadaf.core.database.entity.BackupMetadata
 import com.hadaf.core.database.entity.UserPreference
 import com.hadaf.core.database.entity.UserProfile
+import kotlinx.coroutines.flow.first
+import android.content.ClipData
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.AnimatedStatusIndicator
 import com.hadaf.core.designsystem.components.ContextualControlPanel
@@ -50,6 +54,7 @@ import com.hadaf.core.designsystem.components.CustomSlider
 import com.hadaf.core.designsystem.components.LaboratoryHeader
 import com.hadaf.core.designsystem.components.PrecisionButton
 import com.hadaf.core.designsystem.components.MotionShowcaseDeck
+import com.hadaf.core.designsystem.components.NexusActionButton
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import com.hadaf.core.designsystem.components.SpatialPanel
@@ -79,7 +84,10 @@ data class SettingsUiState(
     val previewSummary: RestorePreviewSummary? = null,
     val statusBannerFa: String? = null,
     val statusBannerEn: String? = null,
-    val airGapVerifiedZeroInternetPerm: Boolean = true
+    val airGapVerifiedZeroInternetPerm: Boolean = true,
+    /** The CSV the archive produces on demand. Null until a person asks for it. */
+    val exportCsv: String? = null,
+    val exportSessions: Int = 0
 )
 
 @HiltViewModel
@@ -107,12 +115,21 @@ class DataSovereigntyViewModel @Inject constructor(
         }.getOrDefault(true)
     }
 
+    private val exportFlow = MutableStateFlow<Pair<String, Int>?>(null)
+
+    // Two flows are folded into one pair first: a five-argument `combine` degrades to the vararg
+    // overload in this coroutines version, and the lambda then receives an array instead of typed
+    // values. Folding explicitly keeps every parameter typed.
+    private val vaultAndExport = combine(vaultFlow, exportFlow) { status, export -> status to export }
+
     val uiState: StateFlow<SettingsUiState> = combine(
         repository.observePrimaryProfile(),
         repository.observePrimaryPreferences(),
         repository.observeBackupHistory(),
-        vaultFlow
-    ) { profile, pref, history, vStatus ->
+        vaultAndExport
+    ) { profile, pref, history, bundled ->
+        val (vStatus, export) = bundled
+        val exportCsv = export?.component1()
         SettingsUiState(
             profile = profile,
             preferences = pref,
@@ -120,13 +137,47 @@ class DataSovereigntyViewModel @Inject constructor(
             previewSummary = vStatus.readyOutcome?.summary,
             statusBannerFa = vStatus.bannerFa,
             statusBannerEn = vStatus.bannerEn,
-            airGapVerifiedZeroInternetPerm = isZeroNetVerified
+            airGapVerifiedZeroInternetPerm = isZeroNetVerified,
+            exportCsv = exportCsv,
+            exportSessions = export?.component2() ?: 0
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = SettingsUiState()
     )
+
+    /**
+     * Build the export on demand, from the same records the report reads.
+     *
+     * Practice sessions are excluded because they are not measurements, and a CSV that mixes them
+     * with real sessions makes every downstream mean wrong. The boundary sentence travels inside the
+     * file: an export outlives the app, so the caveat has to leave with it.
+     */
+    fun buildExport() {
+        viewModelScope.launch {
+            val relations = repository.observeAllCompletedSessions().first()
+            val records = relations.mapNotNull { relation ->
+                if (relation.session.isPractice) return@mapNotNull null
+                val exercise = com.hadaf.domain.psychometrics.model.ExerciseId.fromId(relation.session.exerciseId)
+                    ?: return@mapNotNull null
+                val accuracy = relation.metric?.accuracy ?: return@mapNotNull null
+                com.hadaf.domain.psychometrics.archive.ProfileSnapshot.SessionRecord(
+                    id = relation.session.sessionId,
+                    exerciseId = exercise,
+                    epochDay = relation.session.completedAtEpochMs / 86_400_000L,
+                    accuracyPct = (accuracy * 100).roundToInt(),
+                    reactionTimesMs = relation.metric?.medianRtMs?.let { listOf(it) } ?: emptyList()
+                )
+            }
+            exportFlow.value = com.hadaf.domain.psychometrics.archive.ProfileExport
+                .sessionsCsv(records) to records.size
+        }
+    }
+
+    fun clearExport() {
+        exportFlow.value = null
+    }
 
     fun saveIdentity(displayName: String, focusLab: LaboratoryId) {
         viewModelScope.launch {
@@ -683,6 +734,78 @@ fun DataSovereigntySettingsScreen(
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     MotionShowcaseDeck(stage = 14)
+                }
+            }
+        }
+
+        // EXPORT
+        //
+        // The export is built only when asked for: a CSV of every real session, with the boundary
+        // sentence inside the file. It is copied to the clipboard rather than written to disk,
+        // because this app has no storage permission and no file picker, and pretending otherwise
+        // would be the first crack in the air gap.
+        item(key = "export_panel") {
+            SpatialPanel(elevated = false, accentRim = colors.luminousHighlight.copy(alpha = 0.5f)) {
+                val clipboard = LocalClipboardManager.current
+                var copied by remember { mutableStateOf(false) }
+                Text(
+                    text = BilingualText("برون‌بری داده (CSV)", "Export Your Data (CSV)").resolve(lang),
+                    style = NexusTheme.typography.titleMedium,
+                    color = colors.inkPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = BilingualText(
+                        "فقط جلسه‌های اندازه‌گیری، بدون تمرین آزاد. جملهٔ محدودیت داخل خود فایل نوشته می‌شود.",
+                        "Measured sessions only, no practice runs. The boundary sentence travels inside the file."
+                    ).resolve(lang),
+                    style = NexusTheme.typography.captionLabel,
+                    color = colors.inkSecondary
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    NexusActionButton(
+                        text = if (state.exportCsv == null) {
+                            BilingualText("ساخت فایل", "Build file").resolve(lang)
+                        } else {
+                            BilingualText("بازسازی", "Rebuild").resolve(lang)
+                        },
+                        accentColor = colors.luminousHighlight,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            copied = false
+                            viewModel.buildExport()
+                        }
+                    )
+                    if (state.exportCsv != null) {
+                        NexusActionButton(
+                            text = if (copied) {
+                                BilingualText("کپی شد ✓", "Copied ✓").resolve(lang)
+                            } else {
+                                BilingualText("کپی", "Copy").resolve(lang)
+                            },
+                            accentColor = colors.verifiedMint,
+                            outlined = true,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                state.exportCsv?.let { csv ->
+                                    clipboard.setText(AnnotatedString(csv))
+                                    copied = true
+                                }
+                            }
+                        )
+                    }
+                }
+                state.exportCsv?.let { csv ->
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = BilingualText(
+                            "${NexusFormat.int(state.exportSessions, lang)} جلسه • ${NexusFormat.int(csv.length, lang)} نویسه • ${NexusFormat.int(csv.lines().size, lang)} خط",
+                            "${state.exportSessions} sessions • ${csv.length} characters • ${csv.lines().size} lines"
+                        ).resolve(lang),
+                        style = NexusTheme.typography.technicalMetadata,
+                        color = colors.inkMuted
+                    )
                 }
             }
         }

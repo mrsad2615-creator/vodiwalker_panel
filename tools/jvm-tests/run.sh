@@ -79,6 +79,7 @@ else
     "$TESTDIR/GestureIntentTests.kt"
     "$TESTDIR/GlassElevationTests.kt"
     "$TESTDIR/BatteryInsightTests.kt"
+    "$TESTDIR/MultiSessionSelectorTests.kt"
   )
 fi
 

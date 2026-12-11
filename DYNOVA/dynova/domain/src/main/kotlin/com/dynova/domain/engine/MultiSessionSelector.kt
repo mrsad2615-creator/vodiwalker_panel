@@ -52,8 +52,17 @@ class MultiSessionSelector {
             it.status == PlaybackStatus.BUFFERING || it.status == PlaybackStatus.CONNECTING
         }
 
-        // 1. Honor explicit user pin unless another session started playing AFTER the pin
+        // 1. Honor explicit user pin unless another session started playing AFTER the pin.
+        // A pin whose session is gone or broken must be released, or the user is stuck
+        // with a selection that no longer exists and no visible way to clear it.
         val pinned = input.manualPinnedSessionKey?.let { byKey[it] }
+        if (input.manualPinnedSessionKey != null && pinned == null) {
+            val rivalNow = playing.firstOrNull()
+            return SelectionOutput(
+                selectedSessionKey = rivalNow?.sessionKey,
+                clearManualPin = true
+            )
+        }
         if (pinned != null) {
             if (pinned.isPlaying) {
                 return SelectionOutput(selectedSessionKey = pinned.sessionKey)
@@ -81,8 +90,12 @@ class MultiSessionSelector {
                 val preferredPlaying = if (input.preferredPackage.isNotBlank()) {
                     playing.firstOrNull { it.packageName == input.preferredPackage }
                 } else null
+                // Only take over when the preferred player is the more recently active of
+                // the two. Requiring `>=` here meant a preferred player that had been
+                // playing quietly in the background since before the current one started
+                // could never win, which is the opposite of what "preferred player" means.
                 if (preferredPlaying != null && preferredPlaying.sessionKey != current.sessionKey &&
-                    preferredPlaying.lastActiveElapsedMs >= current.lastActiveElapsedMs
+                    preferredPlaying.lastActiveElapsedMs > current.lastActiveElapsedMs
                 ) {
                     return SelectionOutput(selectedSessionKey = preferredPlaying.sessionKey)
                 }
@@ -100,9 +113,12 @@ class MultiSessionSelector {
 
         // 3. Hysteresis guard: keep current session during transient track changes / pauses
         if (current != null && current.status != PlaybackStatus.STOPPED) {
-            val stoppedAt = input.currentStoppedPlayingElapsedMs
-            val withinHysteresis = stoppedAt != null &&
-                (input.nowElapsedMs - stoppedAt) in 0L..input.hysteresisMs.coerceAtLeast(0L)
+            val window = input.hysteresisMs.coerceAtLeast(0L)
+            // A future stop timestamp is nonsense, and `now - stoppedAt` would be negative,
+            // which `in 0L..window` excludes — correctly, but only by accident.
+            val withinHysteresis = input.currentStoppedPlayingElapsedMs?.let { stoppedAt ->
+                stoppedAt <= input.nowElapsedMs && (input.nowElapsedMs - stoppedAt) <= window
+            } ?: false
             if (withinHysteresis || current.status == PlaybackStatus.BUFFERING) {
                 return SelectionOutput(selectedSessionKey = current.sessionKey)
             }

@@ -78,6 +78,7 @@ else
     "$TESTDIR/IslandDragPolicyTests.kt"
     "$TESTDIR/GestureIntentTests.kt"
     "$TESTDIR/GlassElevationTests.kt"
+    "$TESTDIR/BatteryInsightTests.kt"
   )
 fi
 

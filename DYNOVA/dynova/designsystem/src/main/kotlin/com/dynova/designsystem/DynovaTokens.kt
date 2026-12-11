@@ -501,7 +501,7 @@ data class DynovaMotionConfig(
     val standardMs: Int get() = (DynovaMotion.StandardBaseMs * speedMultiplier).roundToInt().coerceAtLeast(120)
     val emphasisMs: Int get() = (DynovaMotion.EmphasisBaseMs * speedMultiplier).roundToInt().coerceAtLeast(180)
     val staggerStepMs: Int get() = (DynovaMotion.StaggerStepBaseMs * speedMultiplier).roundToInt().coerceIn(20, 40)
-    val allowAmbientAnimations: Boolean get() = ambientEnabled && !batterySaverActive
+    val allowAmbientAnimations: Boolean get() = ambientEnabled && !batterySaverActive && !reducedMotion
 
     /**
      * The capsule morph.

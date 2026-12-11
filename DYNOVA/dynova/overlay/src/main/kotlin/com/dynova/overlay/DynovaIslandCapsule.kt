@@ -260,7 +260,7 @@ fun DynovaIslandCapsule(
     val activeSize = activePres.visualSize()
     val category = activePres.primaryActivity?.visualCategory()
     val visualProfile = category?.let { settings.profileFor(it, activeSize) }
-    val isReducedMotion = motion.batterySaverActive || settings.batterySaverMode ||
+    val isReducedMotion = motion.batterySaverActive || motion.animationsSuppressed || settings.batterySaverMode ||
         !android.animation.ValueAnimator.areAnimatorsEnabled() || visualProfile?.motionEnabled == false
     val canAnimateAmbient = screenInteractive && !isReducedMotion
     val activityLightEnabled = settings.edgeGlowEnabled && visualProfile?.lightEnabled != false

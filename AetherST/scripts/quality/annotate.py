@@ -117,12 +117,36 @@ def emit(level: str, title: str, items: list, limit: int = 30, chunk: int = 3400
         print(f"::{level} title={t}::{part}")
 
 
+def unit_tests(root: Path, limit: int = 30) -> int:
+    """JUnit failures from unit/Robolectric XML, surfaced as check-run annotations."""
+    report_dir = root / "app/build/test-results/testDebugUnitTest"
+    if not report_dir.exists():
+        return 0
+    import xml.etree.ElementTree as ET
+    found = []
+    for report in sorted(report_dir.rglob("TEST-*.xml")):
+        try:
+            suite = ET.parse(report).getroot()
+        except ET.ParseError as e:
+            print(f"::notice title=JUnit report unreadable::{report.name}: {e}")
+            continue
+        for case in suite.iter("testcase"):
+            test_class = case.get("classname") or suite.get("name") or report.stem
+            test_name = case.get("name") or "<unnamed>"
+            for result in (*case.findall("failure"), *case.findall("error")):
+                message = " ".join((result.get("message") or result.text or "failure without details").split())
+                found.append(f"{test_class}#{test_name}: {message[:1200]}")
+    if found:
+        emit("error", f"unit/Robolectric tests: {len(found)} failed", found, max(limit, len(found)))
+    return len(found)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", required=True)
     a = ap.parse_args()
     root = Path(a.root).resolve()
-    n = detekt(root) + lint(root) + audit(root)
+    n = detekt(root) + lint(root) + audit(root) + unit_tests(root)
     print(f"annotated {n} finding(s)")
     return 0
 

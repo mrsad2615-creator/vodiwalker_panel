@@ -307,7 +307,17 @@ jobs:
       - name: Run all app unit and Robolectric tests
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
+          mkdir -p ../ci/logs
+          set +e
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee ../ci/logs/tests.log
+          status=${PIPESTATUS[0]}
+          set -e
+          tail -n 300 ../ci/logs/tests.log > ../ci/logs/tests.tail.log
+          if [ "$status" -ne 0 ]; then
+            why=$(grep -E "$GRADLE_ERROR_PATTERN|FAILED|failed|tests? (failed|on)" ../ci/logs/tests.log | tail -n 12 | cut -c1-180 | tr '\n' '|' | sed 's/^[ |]*//' || true)
+            echo "::error title=Unit and Robolectric tests failed (exit $status)::${why:0:1400}"
+            exit "$status"
+          fi
 
       # The measurements. Each tool writes its report; none of them stops the job — the score below decides.
       - name: Measure (detekt, Android Lint, Compose compiler report)
@@ -380,8 +390,10 @@ jobs:
           name: AetherST-quality
           path: |
             ci/quality/
+            ci/logs/tests.tail.log
             ci/logs/detekt.tail.log
             ci/logs/lint.tail.log
+            AetherST/app/build/test-results/testDebugUnitTest/**/*.xml
             AetherST/app/build/reports/detekt/detekt.xml
             AetherST/app/build/reports/lint-results-debug.xml
           if-no-files-found: warn

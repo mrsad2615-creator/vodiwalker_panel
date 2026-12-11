@@ -1,3 +1,21 @@
+## v13.2 — The Report Page: A Claim Only Where The Archive Can Back It (2026-12-01)
+
+### Engine (`:domain:psychometrics`)
+1. New `SessionReport` turns a `ProfileSnapshot` into a document — headline, paragraphs, evidence rows, coverage meter, boundary — instead of leaving the assembly to a screen. Each row carries a **strength** (`ABSENT / ANECDOTE / SPREAD / TREND`), and the document carries a `Coverage` that states how many sessions are behind the claims and how many are required before a slope may be printed at all.
+2. A trend whose slope sits inside its own error band is printed in neutral ink with "inside the error band: not a change yet". It is never painted as progress.
+3. `formatSigned` prints a real minus and rounds without dangling decimals; nine tests cover coverage gating, the empty archive, rounding and glyph distinctness.
+
+### Design system (`:core:designsystem`)
+1. `ProgressReportDeck`: verdict → evidence → limits, with a 70 ms entrance ladder that collapses to zero duration under a measurement or reduced motion, a coverage meter, strength glyphs plus a one-line legend, and the boundary in a boxed footnote — the one sentence that must survive a screenshot.
+
+### Analytics (`:feature:analytics`)
+1. `PerformanceCenterScreen` now opens with the report page, assembled from the real archive and the furthest-cleared protocol's ladder position (`observeAllExercises` joined into the existing combine). Nothing on the page is estimated by the screen.
+
+### Verification
+1. Gate: **259 / 259** (was 250). Ledger: **36,546 / 100,000** (36.5%), 3,754 tests.
+2. Preview: `design-previews/v13.2/progress-report.png` from `tools/design-preview-gen/render_report.py`. Two review passes: the first caught a legend that was missing (four glyphs, no key), a bare "✓" with no word, and a trend painted amber while inside its error band.
+3. Honest gaps: English-only preview because Pillow cannot shape Persian here; `stageAdvanced`/`stageHeld` are passed as false because the archive does not record which session cleared a stage.
+
 ## v13.1 — Ground-Plane Search Field & Tested Orbit Geometry (2026-12-01)
 
 ### Engine (`:domain:psychometrics`)

@@ -36,12 +36,16 @@ import com.hadaf.core.designsystem.components.InteractiveDataChart
 import com.hadaf.core.designsystem.components.LaboratoryComparisonBars
 import com.hadaf.core.designsystem.components.LaboratoryHeader
 import com.hadaf.core.designsystem.components.PrecisionButton
+import com.hadaf.core.designsystem.components.ProgressReportDeck
 import com.hadaf.core.designsystem.components.ReactionTimeHistogram
 import com.hadaf.core.designsystem.components.ScientificMetricDisplay
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.archive.ProfileSnapshot
+import com.hadaf.domain.psychometrics.ladder.StageLadder
+import com.hadaf.domain.psychometrics.reporting.ProgressNarrative
+import com.hadaf.domain.psychometrics.reporting.SessionReport
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.ExerciseId
@@ -61,7 +65,12 @@ data class AnalyticsUiState(
     val domainScores: Map<LaboratoryId, Double> = emptyMap(),
     val domainSessionCounts: Map<LaboratoryId, Int> = emptyMap(),
     /** One assembled read of the whole archive: adherence, trend, standings, time shape, effort. */
-    val profile: ProfileSnapshot.Snapshot? = null
+    val profile: ProfileSnapshot.Snapshot? = null,
+    /** The furthest-cleared protocol's path position — the only progress this app claims. */
+    val stageIndex: Int = 1,
+    val stageTotal: Int = 36,
+    val stageTitleFa: String = "",
+    val stageTitleEn: String = ""
 )
 
 private const val MILLIS_PER_DAY = 86_400_000L
@@ -73,8 +82,9 @@ class AnalyticsViewModel @Inject constructor(
 
     val uiState: StateFlow<AnalyticsUiState> = combine(
         repository.observeAllCompletedSessions(),
-        repository.observeAdaptationDecisions()
-    ) { sessions, decisions ->
+        repository.observeAdaptationDecisions(),
+        repository.observeAllExercises()
+    ) { sessions, decisions, exerciseRows ->
         val domainCounts = LaboratoryId.entries.associateWith { lab ->
             sessions.count { it.session.laboratoryId == lab }
         }
@@ -96,12 +106,24 @@ class AnalyticsViewModel @Inject constructor(
                 reactionTimesMs = relation.metric?.medianRtMs?.let { listOf(it) } ?: emptyList()
             )
         }
+        // The ladder position reported here is the *furthest* protocol, because a report that
+        // averages four paths reports nothing. It is named in the row so the reader knows which
+        // path it belongs to.
+        val furthest = exerciseRows.maxByOrNull { it.clearedStages }
+        val cleared = (furthest?.clearedStages ?: 0).coerceIn(0, StageLadder.STAGE_COUNT)
+        val openStage = StageLadder.frontier(cleared)
+        val furthestExercise = furthest?.exerciseId?.let { ExerciseId.fromId(it) }
+
         AnalyticsUiState(
             allSessions = sessions,
             adaptationLog = decisions,
             domainScores = domainMap,
             domainSessionCounts = domainCounts,
-            profile = ProfileSnapshot.build(records, today = System.currentTimeMillis() / MILLIS_PER_DAY)
+            profile = ProfileSnapshot.build(records, today = System.currentTimeMillis() / MILLIS_PER_DAY),
+            stageIndex = openStage,
+            stageTotal = StageLadder.STAGE_COUNT,
+            stageTitleFa = furthestExercise?.let { StageLadder.stageName(openStage, AppLanguage.FA, cleared) }.orEmpty(),
+            stageTitleEn = furthestExercise?.let { StageLadder.stageName(openStage, AppLanguage.EN, cleared) }.orEmpty()
         )
     }.stateIn(
         scope = viewModelScope,
@@ -137,6 +159,31 @@ fun PerformanceCenterScreen(
                 ExerciseId.fromId(dec.exerciseId)?.laboratory == selectedLab
             }
         }
+    }
+
+    // The report document. Every sentence and every row is produced by `SessionReport`; this screen
+    // only chooses where it sits. `barPct = 80` is the pass bar the ladder itself uses, stated here
+    // rather than assumed inside the engine.
+    val meanAccuracyPct = remember(state.allSessions) {
+        val accuracies = state.allSessions.mapNotNull { it.metric?.accuracy }.filter { it > 0.0 }
+        if (accuracies.isEmpty()) 0 else (accuracies.average() * 100).roundToInt()
+    }
+    val report = remember(state.profile, state.stageIndex, state.stageTitleFa, meanAccuracyPct) {
+        SessionReport.compose(
+            snapshot = state.profile,
+            stage = ProgressNarrative.Stage(
+                name = BilingualText(
+                    state.stageTitleFa.ifBlank { "مسیر آزمایشگاه‌ها" },
+                    state.stageTitleEn.ifBlank { "Laboratory path" }
+                ),
+                index = state.stageIndex,
+                total = state.stageTotal
+            ),
+            stageAdvanced = false,
+            stageHeld = false,
+            accuracyPct = meanAccuracyPct,
+            barPct = 80
+        )
     }
 
     // The archive read: adherence, trend, standing per laboratory, and the effort verdict of the
@@ -193,6 +240,16 @@ fun PerformanceCenterScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // 0. THE REPORT PAGE — verdict, evidence, limits, in that order
+        item(key = "progress_report") {
+            SpatialPanel(accentRim = colors.prestigeGold, cornerRadius = 22.dp) {
+                ProgressReportDeck(
+                    document = report,
+                    accentColor = colors.prestigeGold
+                )
+            }
+        }
+
         // 1. HEADER
         item(key = "analytics_header") {
             LaboratoryHeader(

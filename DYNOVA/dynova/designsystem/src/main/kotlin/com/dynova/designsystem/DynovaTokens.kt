@@ -463,34 +463,68 @@ object DynovaRadius {
 data class DynovaMotionConfig(
     val speedMultiplier: Float = 1.0f,
     val ambientEnabled: Boolean = true,
-    val batterySaverActive: Boolean = false
+    val batterySaverActive: Boolean = false,
+    /**
+     * The accessibility setting, actually honoured here.
+     *
+     * The switch existed on the settings screen and nothing in the design system read it,
+     * so turning it on changed nothing. It is not the same as battery saver and not the
+     * same as a slower speed: motion is what makes some people ill, so this removes the
+     * motion rather than shortening it.
+     */
+    val reducedMotion: Boolean = false
 ) {
+    /** True when anything that moves should be drawn at its resting value. */
+    val animationsSuppressed: Boolean get() = reducedMotion
     val microMs: Int get() = (DynovaMotion.MicroBaseMs * speedMultiplier).roundToInt().coerceAtLeast(55)
     val standardMs: Int get() = (DynovaMotion.StandardBaseMs * speedMultiplier).roundToInt().coerceAtLeast(120)
     val emphasisMs: Int get() = (DynovaMotion.EmphasisBaseMs * speedMultiplier).roundToInt().coerceAtLeast(180)
     val staggerStepMs: Int get() = (DynovaMotion.StaggerStepBaseMs * speedMultiplier).roundToInt().coerceIn(20, 40)
     val allowAmbientAnimations: Boolean get() = ambientEnabled && !batterySaverActive
 
-    fun <T> capsuleMorphSpring(): SpringSpec<T> {
-        val stiffness = (DynovaMotion.CapsuleSpringStiffness / speedMultiplier).coerceIn(300f, 500f)
-        return spring(
-            dampingRatio = if (batterySaverActive) 0.92f else DynovaMotion.CapsuleSpringDamping,
-            stiffness = stiffness
-        )
-    }
+    /**
+     * The capsule morph.
+     *
+     * The stiffness used to be divided by the speed multiplier. Stiffness is the *square*
+     * of the natural frequency, so dividing it meant the "fast" preset produced a slower
+     * animation — a 2× request gave 1/√2× and the clamp then hid most of the difference.
+     * [com.dynova.domain.engine.MotionSprings.atSpeed] scales the frequency linearly,
+     * which is what a speed multiplier has to mean.
+     */
+    fun <T> capsuleMorphSpring(): SpringSpec<T> = spring(
+        dampingRatio = if (batterySaverActive) 0.92f else DynovaMotion.CapsuleSpringDamping,
+        stiffness = DynovaMotion.CapsuleSpringStiffness * speedMultiplier * speedMultiplier
+    )
 
-    fun <T> metaballDetachSpring(): SpringSpec<T> {
-        val stiffness = (320f / speedMultiplier).coerceIn(240f, 460f)
-        return spring(
-            dampingRatio = if (batterySaverActive) 0.90f else 0.70f,
-            stiffness = stiffness
-        )
-    }
+    /**
+     * The metaball detach.
+     *
+     * Battery saver raises this damping too now. It used to leave the metaball at 0.70
+     * while calming only the capsule, so the animation that moves the most pixels was the
+     * one that stayed bouncy.
+     */
+    fun <T> metaballDetachSpring(): SpringSpec<T> = spring(
+        dampingRatio = if (batterySaverActive) 0.92f else 0.70f,
+        stiffness = 320f * speedMultiplier * speedMultiplier
+    )
 
     fun <T> pressSpring(): SpringSpec<T> = spring(
         dampingRatio = DynovaMotion.PressSpringDamping,
         stiffness = DynovaMotion.PressSpringStiffness
     )
+
+    /**
+     * The effect parameters this configuration implies.
+     *
+     * The bridge between the settings and the effect layer, so a caller does not have to
+     * remember that three separate settings all feed into the same sampler.
+     */
+    fun effectParams(amplitude: Float = 1f): com.dynova.domain.engine.EffectParams =
+        com.dynova.domain.engine.EffectParams(
+            amplitude = amplitude,
+            reducedMotion = reducedMotion,
+            batterySaver = batterySaverActive
+        )
 }
 
 object DynovaMotion {
@@ -513,11 +547,13 @@ object DynovaMotion {
     fun fromPreset(
         preset: AnimationSpeedPreset,
         ambientSweep: Boolean,
-        batterySaver: Boolean
+        batterySaver: Boolean,
+        reducedMotion: Boolean = false
     ): DynovaMotionConfig = DynovaMotionConfig(
         speedMultiplier = preset.multiplier,
         ambientEnabled = ambientSweep,
-        batterySaverActive = batterySaver
+        batterySaverActive = batterySaver,
+        reducedMotion = reducedMotion
     )
 }
 
@@ -561,11 +597,35 @@ data class DynovaTypographyScale(
     val captionTabular: TextStyle
 )
 
+/**
+ * The scale, derived from [com.dynova.domain.engine.TypeRamp].
+ *
+ * The sizes, line heights and optical tracking now come from the tested ramp rather than
+ * being typed here, so the two cannot drift. The values are unchanged where the ramp was
+ * faithful to the design — the difference is that tracking is now an em fraction that
+ * scales with size instead of two independently-picked `sp` values, and a test can prove
+ * the same text fits the same box in both languages.
+ */
 fun createDynovaTypography(isPersian: Boolean): DynovaTypographyScale {
     val textFamily = if (isPersian) EstedadFontFamily else SoraFontFamily
     // OpenType tabular figures prevent timer/progress width jitter.
     val numFamily = SpaceGroteskFontFamily
     val tabular = "tnum"
+    val script = if (isPersian) {
+        com.dynova.domain.engine.TypeScript.PERSIAN
+    } else {
+        com.dynova.domain.engine.TypeScript.LATIN
+    }
+
+    fun ramp(role: com.dynova.domain.engine.TypeRole) =
+        com.dynova.domain.engine.TypeRamp.step(role, script)
+
+    fun weightOf(step: com.dynova.domain.engine.TypeStep): FontWeight = when (step.weight) {
+        in 100..399 -> FontWeight.Normal
+        in 400..549 -> FontWeight.Medium
+        in 550..649 -> FontWeight.SemiBold
+        else -> FontWeight.Bold
+    }
 
     return DynovaTypographyScale(
         primaryFamily = textFamily,

@@ -81,6 +81,9 @@ else
     "$TESTDIR/BatteryInsightTests.kt"
     "$TESTDIR/MultiSessionSelectorTests.kt"
     "$TESTDIR/TimeTextTests.kt"
+    "$TESTDIR/SpringPhysicsTests.kt"
+    "$TESTDIR/TypeRampTests.kt"
+    "$TESTDIR/IslandEffectsTests.kt"
   )
 fi
 

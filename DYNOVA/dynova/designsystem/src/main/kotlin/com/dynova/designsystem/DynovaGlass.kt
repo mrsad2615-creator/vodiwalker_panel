@@ -76,11 +76,20 @@ fun DynovaTheme(
 
     val effectiveSaver = settings.batterySaverMode ||
         (settings.autoRespectSystemBatterySaver && systemBatterySaverOn)
-    val motion = remember(settings.animationSpeed, settings.ambientLightSweep, effectiveSaver) {
+    // reducedMotion is a key as well as an argument. It was neither before, so the
+    // settings switch changed nothing anywhere in the design system: the animations kept
+    // running exactly as they had.
+    val motion = remember(
+        settings.animationSpeed,
+        settings.ambientLightSweep,
+        effectiveSaver,
+        settings.reducedMotion
+    ) {
         DynovaMotion.fromPreset(
             preset = settings.animationSpeed,
             ambientSweep = settings.ambientLightSweep,
-            batterySaver = effectiveSaver
+            batterySaver = effectiveSaver,
+            reducedMotion = settings.reducedMotion
         )
     }
     val targetColors = remember(settings.themeMode) {

@@ -1,3 +1,10 @@
+## v13.4 — Path Map, and the Fifth Laboratory Finally Appears (2026-12-01)
+
+1. **Path Map tab** in the quest hub: a protocol picker per laboratory, the 36-stage `StageRingDeck` with phase and gate, a `GateSweepDeck` only when `cleared` lands exactly on a gate, and the full 36-row ladder with `✓ / ◎ / ·` marks. Every value comes from the exercise table through `observeAllExercises()`.
+2. **MEMORY was missing from most of the UI.** The domain has five laboratories and the shell routes all five, but home, library, settings, the analytics charts, the medallion deck and the repository's composite score each had four `when` arms — so the app could not have compiled, and a memory-only user saw an empty home. All arms are added; MEMORY's composite score is accuracy alone, because it has no d-prime and no Cowan k to lean on.
+3. **Stale counts removed**: the home header hard-coded "31 protocols" while the catalog holds 48, and the lab grid printed "7 + 9 + 7 + 8". Both are now computed from `ExerciseId`/`LaboratoryId`.
+4. **Bento parity**: with five laboratories the last grid row holds one card; it is padded with an equal-width spacer instead of stretching.
+
 ## v13.3 — Memory Trials Draw Their Own Space (2026-12-01)
 
 1. **`MemoryFieldDeck` is now interactive.** It takes `onNodeTap` and resolves a tap to the nearest node using the same geometry that drew the field, so a four-pixel miss still lands on the node the person aimed at.

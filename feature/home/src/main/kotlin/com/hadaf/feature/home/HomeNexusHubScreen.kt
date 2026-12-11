@@ -241,6 +241,10 @@ private fun studioCapabilitiesSummary(lab: LaboratoryId): BilingualText = when (
         "۸ پروتکل: ان‌بک دوگانه، مهار تداخل (استروپ/فلنکر/گو-نوگو)، سوئیچ قاعده، قیاس و حساب ذهنی",
         "8 Protocols: Dual N-Back, Inhibitory Control, Rule Switch, Syllogism & Arithmetic"
     )
+    LaboratoryId.MEMORY -> BilingualText(
+        "۸ پروتکل: فراخوان آزاد، دامنهٔ ارقام، جفت‌های متداعی، حافظهٔ آینده‌نگر، کورسی و به‌روزرسانی n",
+        "8 Protocols: Free Recall, Digit Span, Paired Associates, Prospective Memory, Corsi & Running Span"
+    )
 }
 
 /**
@@ -315,8 +319,8 @@ fun HomeNexusHubScreen(
                             )
                             Text(
                                 text = BilingualText(
-                                    "۳۱ پروتکل علمی کالیبره‌شده • ۱۰۰٪ آفلاین",
-                                    "31 Verified Psychometric Protocols • 100% Air-Gapped"
+                                    "${NexusFormat.int(ExerciseId.entries.size, lang)} پروتکل علمی کالیبره‌شده • ۱۰۰٪ آفلاین",
+                                    "${ExerciseId.entries.size} Verified Psychometric Protocols • 100% Air-Gapped"
                                 ).resolve(lang),
                                 style = NexusTheme.typography.captionLabel,
                                 color = colors.inkSecondary
@@ -618,7 +622,9 @@ fun HomeNexusHubScreen(
                     color = colors.inkPrimary
                 )
                 Text(
-                    text = BilingualText("۷ + ۹ + ۷ + ۸ پروتکل", "7 + 9 + 7 + 8 Protocols").resolve(lang),
+                    text = LaboratoryId.entries.joinToString(" + ") {
+                        NexusFormat.int(ExerciseId.byLaboratory(it).size, lang)
+                    } + BilingualText(" پروتکل", " protocols").resolve(lang),
                     style = NexusTheme.typography.metricTabularSmall,
                     color = colors.prestigeGold
                 )
@@ -632,6 +638,10 @@ fun HomeNexusHubScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // Five laboratories is an odd number, so the last row holds one card. Padding
+                        // it with an equal-width spacer keeps every medallion the same size; letting
+                        // one card stretch reads as a layout accident rather than a layout.
+                        if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                         pair.forEach { lab ->
                             val labAccent = colors.accentForLab(lab)
                             val count = state.labSessionCounts[lab] ?: 0
@@ -642,6 +652,7 @@ fun HomeNexusHubScreen(
                                 LaboratoryId.TYPE -> NexusGlyph.TYPE
                                 LaboratoryId.READ -> NexusGlyph.READ
                                 LaboratoryId.BRAIN -> NexusGlyph.BRAIN
+                                LaboratoryId.MEMORY -> NexusGlyph.MEMORY
                             }
 
                             SpatialPanel(

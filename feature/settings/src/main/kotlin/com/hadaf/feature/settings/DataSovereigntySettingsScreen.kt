@@ -391,6 +391,7 @@ fun DataSovereigntySettingsScreen(
                             LaboratoryId.TYPE -> BilingualText("تایپ", "Type").resolve(lang)
                             LaboratoryId.READ -> BilingualText("تندخوانی", "Read").resolve(lang)
                             LaboratoryId.BRAIN -> BilingualText("ذهن", "Brain").resolve(lang)
+                            LaboratoryId.MEMORY -> BilingualText("حافظه", "Memory").resolve(lang)
                         }
                     },
                     selected = selectedFocusLab,

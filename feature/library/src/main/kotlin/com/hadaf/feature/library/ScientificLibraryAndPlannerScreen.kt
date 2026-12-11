@@ -35,6 +35,9 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
+import com.hadaf.core.designsystem.components.StageRingDeck
+import com.hadaf.core.designsystem.components.GateSweepDeck
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.core.database.dao.TrainingPlanWithItemsRelation
 import com.hadaf.core.database.entity.Achievement
 import com.hadaf.core.database.repository.HadafRepository
@@ -70,6 +73,7 @@ import kotlin.math.roundToInt
 
 private enum class QuestHubTab {
     QUEST_MISSIONS,
+    PATH_MAP,
     WEEKLY_PLANNER,
     SCIENTIFIC_CORPUS
 }
@@ -79,7 +83,9 @@ data class LibraryPlannerUiState(
     val activePlan: TrainingPlanWithItemsRelation? = null,
     val milestones: List<Achievement> = emptyList(),
     val labSessionCounts: Map<LaboratoryId, Int> = emptyMap(),
-    val totalSessions: Int = 0
+    val totalSessions: Int = 0,
+    /** Cleared stages per protocol, straight from the exercise table — never inferred. */
+    val clearedByExercise: Map<String, Int> = emptyMap()
 )
 
 @HiltViewModel
@@ -90,8 +96,9 @@ class LibraryPlannerViewModel @Inject constructor(
     val uiState: StateFlow<LibraryPlannerUiState> = combine(
         repository.observeActiveTrainingPlan(),
         repository.observeAchievements(),
-        repository.observeAllCompletedSessions()
-    ) { plan, milestones, sessions ->
+        repository.observeAllCompletedSessions(),
+        repository.observeAllExercises()
+    ) { plan, milestones, sessions, exercises ->
         val counts = LaboratoryId.entries.associateWith { lab ->
             sessions.count { it.session.laboratoryId == lab }
         }
@@ -99,7 +106,8 @@ class LibraryPlannerViewModel @Inject constructor(
             activePlan = plan,
             milestones = milestones,
             labSessionCounts = counts,
-            totalSessions = sessions.size
+            totalSessions = sessions.size,
+            clearedByExercise = exercises.associate { it.exerciseId to it.clearedStages }
         )
     }.stateIn(
         scope = viewModelScope,
@@ -138,6 +146,7 @@ fun ScientificLibraryAndPlannerScreen(
     var searchQuery by remember { mutableStateOf("") }
     var corpusDomainFilter by remember { mutableStateOf<LaboratoryId?>(null) }
     var inspectedProtocol by remember { mutableStateOf<ExerciseProtocolSpec?>(null) }
+    var mapExercise by remember { mutableStateOf<ExerciseId?>(null) }
 
     val unlockedCount = state.milestones.count { it.unlockedAtEpochMs != null }
     val totalMilestones = state.milestones.size.coerceAtLeast(1)
@@ -177,6 +186,7 @@ fun ScientificLibraryAndPlannerScreen(
             ContextualControlPanel(
                 options = listOf(
                     QuestHubTab.QUEST_MISSIONS to BilingualText("مأموریت‌ها", "Quests").resolve(lang),
+                    QuestHubTab.PATH_MAP to BilingualText("نقشهٔ مسیر", "Path Map").resolve(lang),
                     QuestHubTab.WEEKLY_PLANNER to BilingualText("برنامه هفتگی", "Planner").resolve(lang),
                     QuestHubTab.SCIENTIFIC_CORPUS to BilingualText("کتابخانه (۳۱)", "Library (31)").resolve(lang)
                 ),
@@ -299,6 +309,211 @@ fun ScientificLibraryAndPlannerScreen(
                 }
             }
 
+            QuestHubTab.PATH_MAP -> {
+                // Which protocol's path is on the map. Default: the focus laboratory's furthest-
+                // cleared protocol, because that is the path a person is actually walking; if
+                // nothing is cleared, the laboratory's first protocol, so the map is never blank.
+                val labProtocols = ExerciseId.byLaboratory(selectedFocus)
+                val defaultExercise = labProtocols.maxByOrNull { state.clearedByExercise[it.id] ?: 0 }
+                    ?: labProtocols.firstOrNull()
+                val shownExercise = mapExercise?.takeIf { it.laboratory == selectedFocus } ?: defaultExercise
+
+                if (shownExercise == null) {
+                    item(key = "path_map_empty") {
+                        SpatialPanel {
+                            Text(
+                                text = BilingualText(
+                                    "برای این آزمایشگاه پروتکلی ثبت نشده است.",
+                                    "No protocol is registered for this laboratory."
+                                ).resolve(lang),
+                                style = NexusTheme.typography.bodyPrimary,
+                                color = colors.inkSecondary
+                            )
+                        }
+                    }
+                } else {
+                    val cleared = (state.clearedByExercise[shownExercise.id] ?: 0)
+                        .coerceIn(0, StageLadder.STAGE_COUNT)
+                    val openStage = StageLadder.frontier(cleared)
+                    val phase = StageLadder.phaseOf(openStage)
+                    val accentPath = colors.accentForLab(selectedFocus)
+                    val gate = StageLadder.phaseIndex(openStage)
+                    val gateJustCleared = cleared > 0 && cleared % StageLadder.STEPS_PER_PHASE == 0
+
+                    item(key = "path_map_selector") {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ContextualControlPanel(
+                                options = LaboratoryId.entries.map { lab ->
+                                    lab to lab.title.resolve(lang)
+                                },
+                                selected = selectedFocus,
+                                accentColor = colors.prestigeGold,
+                                onSelect = { lab ->
+                                    selectedFocus = lab
+                                    mapExercise = null
+                                }
+                            )
+                            ContextualControlPanel(
+                                options = labProtocols.map { exercise ->
+                                    exercise to HadafScientificCatalog.protocolFor(exercise).name.resolve(lang)
+                                },
+                                selected = shownExercise,
+                                accentColor = accentPath,
+                                onSelect = { exercise -> mapExercise = exercise }
+                            )
+                        }
+                    }
+
+                    item(key = "path_map_orbit") {
+                        SpatialPanel(elevated = true, accentRim = accentPath, cornerRadius = 24.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = phase.title.resolve(lang),
+                                        style = NexusTheme.typography.captionLabel,
+                                        color = accentPath
+                                    )
+                                    Text(
+                                        text = StageLadder.stageName(openStage, lang, cleared),
+                                        style = NexusTheme.typography.titleLarge,
+                                        color = colors.inkPrimary
+                                    )
+                                    Text(
+                                        text = BilingualText(
+                                            "دروازهٔ $gate از ${StageLadder.PHASE_COUNT} • عبور از ${StageLadder.passBar(openStage)}٪",
+                                            "Gate $gate of ${StageLadder.PHASE_COUNT} • pass bar ${StageLadder.passBar(openStage)}%"
+                                        ).resolve(lang),
+                                        style = NexusTheme.typography.technicalMetadata,
+                                        color = colors.inkSecondary
+                                    )
+                                }
+                                StageRingDeck(
+                                    stage = openStage,
+                                    totalStages = StageLadder.STAGE_COUNT,
+                                    gateEvery = StageLadder.STEPS_PER_PHASE,
+                                    phaseLabel = BilingualText(
+                                        "فاز ${StageLadder.phaseIndex(openStage)} از ${StageLadder.PHASE_COUNT}",
+                                        "Phase ${StageLadder.phaseIndex(openStage)} of ${StageLadder.PHASE_COUNT}"
+                                    ),
+                                    accentColor = accentPath,
+                                    diameter = 168.dp
+                                )
+                            }
+
+                            if (gateJustCleared) {
+                                // A gate sweep only when a gate has actually closed: `cleared` landing
+                                // exactly on a multiple of six is the one moment the ring has news.
+                                Spacer(modifier = Modifier.height(8.dp))
+                                Box(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    GateSweepDeck(
+                                        progress = 1f,
+                                        accentColor = colors.prestigeGold,
+                                        diameter = 120.dp
+                                    )
+                                }
+                                Text(
+                                    text = BilingualText(
+                                        "دروازهٔ ${gate - 1} بسته شد؛ فاز تازه باز است.",
+                                        "Gate ${gate - 1} closed. A new phase is open."
+                                    ).resolve(lang),
+                                    style = NexusTheme.typography.captionLabel,
+                                    color = colors.prestigeGold
+                                )
+                            }
+                        }
+                    }
+
+                    item(key = "path_map_ladder_header") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = BilingualText("۳۶ مرحله", "36 stages").resolve(lang),
+                                style = NexusTheme.typography.titleMedium,
+                                color = colors.inkPrimary
+                            )
+                            Text(
+                                text = BilingualText(
+                                    "$cleared پاک‌شده • $openStage باز",
+                                    "$cleared cleared • $openStage open"
+                                ).resolve(lang),
+                                style = NexusTheme.typography.technicalMetadata,
+                                color = colors.inkMuted
+                            )
+                        }
+                    }
+
+                    items(
+                        items = (1..StageLadder.STAGE_COUNT).toList(),
+                        key = { stage -> "path_stage_$stage" }
+                    ) { stage ->
+                        val isCleared = stage <= cleared
+                        val isOpen = stage == openStage && cleared < StageLadder.STAGE_COUNT
+                        val isGate = StageLadder.isGate(stage)
+                        val stageAccent = when {
+                            isOpen -> accentPath
+                            isCleared -> colors.verifiedMint
+                            else -> colors.inkMuted
+                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(
+                                    when {
+                                        isOpen -> accentPath.copy(alpha = 0.10f)
+                                        isCleared -> colors.surfaceRecessed
+                                        else -> colors.surfaceRecessed.copy(alpha = 0.55f)
+                                    }
+                                )
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            // State is carried by a mark and by opacity, not by colour alone.
+                            Text(
+                                text = when {
+                                    isOpen -> "◎"
+                                    isCleared -> "✓"
+                                    else -> "·"
+                                },
+                                style = NexusTheme.typography.metricTabularSmall,
+                                color = stageAccent
+                            )
+                            Text(
+                                text = NexusFormat.int(stage, lang),
+                                style = NexusTheme.typography.metricTabularSmall,
+                                color = stageAccent
+                            )
+                            Text(
+                                text = StageLadder.stageName(stage, lang, cleared),
+                                style = NexusTheme.typography.bodyPrimary,
+                                color = if (isOpen || isCleared) colors.inkPrimary else colors.inkSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (isGate) {
+                                Text(
+                                    text = BilingualText("دروازه", "gate").resolve(lang),
+                                    style = NexusTheme.typography.technicalMetadata,
+                                    color = colors.prestigeGold
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             QuestHubTab.WEEKLY_PLANNER -> {
                 item(key = "planner_generator_panel") {
                     SpatialPanel(elevated = true, accentRim = accent) {
@@ -326,6 +541,7 @@ fun ScientificLibraryAndPlannerScreen(
                                     LaboratoryId.TYPE -> BilingualText("تایپ", "Type").resolve(lang)
                                     LaboratoryId.READ -> BilingualText("تندخوانی", "Read").resolve(lang)
                                     LaboratoryId.BRAIN -> BilingualText("ذهن", "Brain").resolve(lang)
+                                    LaboratoryId.MEMORY -> BilingualText("حافظه", "Memory").resolve(lang)
                                 }
                             },
                             selected = selectedFocus,

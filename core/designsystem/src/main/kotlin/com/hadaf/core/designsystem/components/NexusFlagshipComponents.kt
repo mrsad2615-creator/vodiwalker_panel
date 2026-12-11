@@ -861,6 +861,7 @@ fun LaboratoryHeader(
                     LaboratoryId.TYPE -> NexusGlyph.TYPE
                     LaboratoryId.READ -> NexusGlyph.READ
                     LaboratoryId.BRAIN -> NexusGlyph.BRAIN
+                    LaboratoryId.MEMORY -> NexusGlyph.MEMORY
                 }
                 NexusShadowedIconMedallion(
                     glyph = glyph,

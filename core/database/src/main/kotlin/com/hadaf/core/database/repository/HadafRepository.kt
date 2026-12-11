@@ -327,6 +327,9 @@ class HadafRepository @Inject constructor(
         val primaryScore = when (exerciseId.laboratory) {
             LaboratoryId.VISION -> summary.dPrime * 25.0 + summary.accuracy * 50.0
             LaboratoryId.BRAIN -> (summary.accuracy * 70.0 + summary.cowanCapacityK * 7.5).coerceAtMost(100.0)
+            // Memory has no d-prime and no Cowan k to lean on: recall accuracy is the whole signal,
+            // so the composite is accuracy alone rather than accuracy plus a borrowed constant.
+            LaboratoryId.MEMORY -> summary.accuracy * 100.0
             else -> summary.accuracy * 100.0
         }
 

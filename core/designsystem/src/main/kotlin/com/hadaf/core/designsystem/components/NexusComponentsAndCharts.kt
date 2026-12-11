@@ -1468,6 +1468,7 @@ private fun LaboratoryId.shortCode(lang: AppLanguage): String = when (this) {
     LaboratoryId.TYPE -> if (lang == AppLanguage.FA) "تایپ" else "Type"
     LaboratoryId.READ -> if (lang == AppLanguage.FA) "مطالعه" else "Read"
     LaboratoryId.BRAIN -> if (lang == AppLanguage.FA) "شناخت" else "Brain"
+    LaboratoryId.MEMORY -> if (lang == AppLanguage.FA) "حافظه" else "Memory"
 }
 
 /**

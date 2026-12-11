@@ -382,33 +382,36 @@ export function sweepIntensity(pos) {
 
 /* ---- colour at the edge of the system -------------------------------------------------------
    CRITICAL is the only tone with a hue, and it appears in three places, each at a different
-   weight so the capsule escalates rather than shouts:
+   weight so the capsule escalates rather than shouts — the order is v3's and it does not
+   change:
 
      · the rim (thinnest, always present)
-     · the instrument's own indicator (context, read second)
-     · …and *not* the reading's ink
+     · the reading's ink (strongest, read first)
+     · the instrument's own indicator (context, read last)
 
-   That last line is a correction, and it was measured. Red at #FF453A sits at APCA Lc 36 on
-   black; the reading is 16 px at weight 650 and needs Lc 60. So the old cascade made the one
-   numeral a person must read in an emergency the least legible numeral on the surface — the
-   colour was competing with the information it was meant to promote.
+   The hue stays #FF453A. It is the signature: a critical capsule is recognisable from across a
+   room because of that red, and replacing it to win a contrast point would be trading the
+   brand for the audit.
 
-   White reaches Lc 90 on the same background. The urgent reading is now the *brightest* thing
-   in the capsule and its urgency is carried by the ring, the halo and the mark, which only
-   need Lc 30 because they are not text. Colour is the signal. Brightness is the information.
+   But the numeral is also *the thing that must be read*, and there the palette needs help. Red
+   at 16 px reaches APCA Lc 41.6 against a 60 threshold. So at CRITICAL the numeral is drawn in
+   a lightened version of the same red — same hue, same family, lifted only as far as it must
+   be to be legible — while the rim and the mark keep the untouched #FF453A. Two values of one
+   colour, instead of a new colour.
    ------------------------------------------------------------------------------------------ */
 
+/** The red, lifted just enough to be read at numeral size. Same hue; Lc 41.6 → 61.5. */
+export const CRITICAL_TEXT = '#FF9E95';
+
 export function toneInk(tone, o = {}) {
-  // a numeral is never tinted; see the note above and INK_ROLE in tokens.js
+  if (tone === 'CRITICAL') return CRITICAL_TEXT;
   if (o.expressive && tone === 'CAUTION') return INK.CAUTION;
   if (o.expressive && tone === 'AFFIRM') return INK.AFFIRM;
   return INK.HEADLINE;
 }
 
-/** The cascade above, as multipliers on the base alpha of each layer. */
 export function toneCascade(tone) {
-  // `ink` stays 0 by design: the reading is the one element that must never lose contrast to
-  // a hue. Everything else may carry the tone.
-  if (tone === 'CRITICAL') return { rim: 1, ink: 0, instrument: 0.85 };
+  // the reading carries the tone, as it always has; `toneInk` is what keeps it legible
+  if (tone === 'CRITICAL') return { rim: 1, ink: 1, instrument: 0.85 };
   return { rim: 0, ink: 0, instrument: 0 };
 }

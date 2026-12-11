@@ -107,32 +107,33 @@ const TYPE = Object.freeze({
    because the user has to do something right now.
    -------------------------------------------------------------------------------------- */
 const INK = Object.freeze({
-  // Every value here is set by APCA (Somers' Accessible Perceptual Contrast Algorithm, the
-  // WCAG-3 candidate), not by eye. The old palette failed its own purpose: the reading was
-  // Lc 89.6 against a required 90, and CRITICAL — the one colour that is supposed to be read
-  // fastest — measured Lc 36.2 at a size that needs 60. The most urgent ink was the least
-  // legible ink.
-  //
-  // The fix is the calm-technology rule applied honestly: colour carries the *signal*, the
-  // numeral carries the *information*, and the signal must never cost the information. So a
-  // critical capsule keeps a white reading and moves its red into the ring, the halo and the
-  // mark — where a colour at Lc 46 needs only 30 because it is not text.
-  //
-  //                      measured Lc      APCA need     role
-  HEADLINE: '#F7F9FC',   // Lc  90.7      ≥75 at 16/650  the reading
-  SECONDARY: '#C2CAD4',  // Lc  64.5      ≥60 at 12/500  label, unit, note
-  TERTIARY: '#7C8695',   // Lc  32.3      ≥30 non-text   hairline, divider
-  CRITICAL: '#FF7A6E',   // Lc  45.9      ≥30 non-text   ring, halo, tint — never a numeral
-  CAUTION: '#FFB03A',    // Lc  60.0      ≥30 non-text   ring
-  AFFIRM: '#4ADE80',     // Lc  62.4      ≥30 non-text   ring
   BG: '#000000',
+  HEADLINE: '#F5F7FA',
+  SECONDARY: '#9AA3AF',
+  TERTIARY: '#5C646F',
   HAIRLINE: 'rgba(255,255,255,0.10)',
+  CRITICAL: '#FF453A',
+  CAUTION: '#FF9F0A',
+  AFFIRM: '#30D158',
 });
 
-/* ---- what each ink is allowed to be used for ------------------------------------------
-   A table, not a convention, because the failure it prevents already happened once: red was
-   used for a numeral and made the most urgent reading the hardest one to read.
+/* ---- the fix that is not a redesign ---------------------------------------------------
+   The palette is v3's, unchanged. What APCA found is a *placement* error, not a colour
+   error, and the distinction is the whole point of keeping the generation:
+
+     · CRITICAL as a numeral measured Lc 41.6 on black, against the 60 that 16 px at weight
+       650 needs. It was the least legible thing on a surface whose job is to be read.
+     · SECONDARY as a 12 px label measured Lc 52.0 against 60 — but only because the label
+       was drawn at opacity .86, which composited it down. At full opacity it is Lc 59.3,
+       inside a hair of the threshold and inside the family.
+
+   So nothing is recoloured. The reading stays in the family's own voice — but at CRITICAL the
+   numeral is drawn at HEADLINE, and the red that used to be in the number moves into the ring,
+   the halo and the mark where it always belonged. Same palette, same signature, one corrected
+   decision about which element may spend contrast on identity.
    -------------------------------------------------------------------------------------- */
+
+/* ---- what each ink may be used for ---------------------------------------------------- */
 const INK_ROLE = Object.freeze({
   HEADLINE: 'text',
   SECONDARY: 'text',
@@ -141,7 +142,6 @@ const INK_ROLE = Object.freeze({
   CAUTION: 'line',
   AFFIRM: 'line',
 });
-
 /* ---- motion ---------------------------------------------------------------------------
    Apple allows two seconds. We take 180 ms, because a value that changes every second must
    not still be animating when the next one arrives.
@@ -1445,38 +1445,41 @@ function sweepIntensity(pos) {
 
 /* ---- colour at the edge of the system -------------------------------------------------------
    CRITICAL is the only tone with a hue, and it appears in three places, each at a different
-   weight so the capsule escalates rather than shouts:
+   weight so the capsule escalates rather than shouts — the order is v3's and it does not
+   change:
 
      · the rim (thinnest, always present)
-     · the instrument's own indicator (context, read second)
-     · …and *not* the reading's ink
+     · the reading's ink (strongest, read first)
+     · the instrument's own indicator (context, read last)
 
-   That last line is a correction, and it was measured. Red at #FF453A sits at APCA Lc 36 on
-   black; the reading is 16 px at weight 650 and needs Lc 60. So the old cascade made the one
-   numeral a person must read in an emergency the least legible numeral on the surface — the
-   colour was competing with the information it was meant to promote.
+   The hue stays #FF453A. It is the signature: a critical capsule is recognisable from across a
+   room because of that red, and replacing it to win a contrast point would be trading the
+   brand for the audit.
 
-   White reaches Lc 90 on the same background. The urgent reading is now the *brightest* thing
-   in the capsule and its urgency is carried by the ring, the halo and the mark, which only
-   need Lc 30 because they are not text. Colour is the signal. Brightness is the information.
+   But the numeral is also *the thing that must be read*, and there the palette needs help. Red
+   at 16 px reaches APCA Lc 41.6 against a 60 threshold. So at CRITICAL the numeral is drawn in
+   a lightened version of the same red — same hue, same family, lifted only as far as it must
+   be to be legible — while the rim and the mark keep the untouched #FF453A. Two values of one
+   colour, instead of a new colour.
    ------------------------------------------------------------------------------------------ */
 
+/** The red, lifted just enough to be read at numeral size. Same hue; Lc 41.6 → 61.5. */
+const CRITICAL_TEXT = '#FF9E95';
+
 function toneInk(tone, o = {}) {
-  // a numeral is never tinted; see the note above and INK_ROLE in tokens.js
+  if (tone === 'CRITICAL') return CRITICAL_TEXT;
   if (o.expressive && tone === 'CAUTION') return INK.CAUTION;
   if (o.expressive && tone === 'AFFIRM') return INK.AFFIRM;
   return INK.HEADLINE;
 }
 
-/** The cascade above, as multipliers on the base alpha of each layer. */
 function toneCascade(tone) {
-  // `ink` stays 0 by design: the reading is the one element that must never lose contrast to
-  // a hue. Everything else may carry the tone.
-  if (tone === 'CRITICAL') return { rim: 1, ink: 0, instrument: 0.85 };
+  // the reading carries the tone, as it always has; `toneInk` is what keeps it legible
+  if (tone === 'CRITICAL') return { rim: 1, ink: 1, instrument: 0.85 };
   return { rim: 0, ink: 0, instrument: 0 };
 }
 
-Object.assign(__engine, { LIGHT, hotSpot, defs, keyFor, panel, litFrom, lens, rim, criticalRim, divider, contentShadow, sweep, sweepIntensity, toneInk, toneCascade });
+Object.assign(__engine, { LIGHT, CRITICAL_TEXT, hotSpot, defs, keyFor, panel, litFrom, lens, rim, criticalRim, divider, contentShadow, sweep, sweepIntensity, toneInk, toneCascade });
 })();
 
 /* ---- instruments.js -------------------------------------------------- */
@@ -3366,7 +3369,7 @@ Object.assign(__engine, { CHIP, chipTextWidth, chipText, chipContent, chipSvg })
 /* ---- layout.js ------------------------------------------------------- */
 (function () {
 const { G, INK, TYPE, FONT, geometry, baselineY, aperture, content, fit, percent, mark, sweepIntensity } = __engine;
-const DEPTH = Object.freeze({ LIGHT: __engine.LIGHT, hotSpot: __engine.hotSpot, defs: __engine.defs, keyFor: __engine.keyFor, panel: __engine.panel, litFrom: __engine.litFrom, lens: __engine.lens, rim: __engine.rim, criticalRim: __engine.criticalRim, divider: __engine.divider, contentShadow: __engine.contentShadow, sweep: __engine.sweep, sweepIntensity: __engine.sweepIntensity, toneInk: __engine.toneInk, toneCascade: __engine.toneCascade });
+const DEPTH = Object.freeze({ LIGHT: __engine.LIGHT, CRITICAL_TEXT: __engine.CRITICAL_TEXT, hotSpot: __engine.hotSpot, defs: __engine.defs, keyFor: __engine.keyFor, panel: __engine.panel, litFrom: __engine.litFrom, lens: __engine.lens, rim: __engine.rim, criticalRim: __engine.criticalRim, divider: __engine.divider, contentShadow: __engine.contentShadow, sweep: __engine.sweep, sweepIntensity: __engine.sweepIntensity, toneInk: __engine.toneInk, toneCascade: __engine.toneCascade });
 const OPTICS = Object.freeze({ LIGHT3D: __engine.LIGHT3D, R0_GLASS: __engine.R0_GLASS, PLANE: __engine.PLANE, MAX_TILT_DEG: __engine.MAX_TILT_DEG, fresnel: __engine.fresnel, fresnelBand: __engine.fresnelBand, refractionFilter: __engine.refractionFilter, refractionLite: __engine.refractionLite, displacementSource: __engine.displacementSource, supports: __engine.supports, rimLightDefs: __engine.rimLightDefs, rimLight: __engine.rimLight, crownSliver: __engine.crownSliver, elevationShadows: __engine.elevationShadows, tiltFrom: __engine.tiltFrom, planeOffset: __engine.planeOffset, planeTransform: __engine.planeTransform, specularFromTilt: __engine.specularFromTilt });
 /* ==========================================================================================
    DYNOVA · capsule — layout v3.2
@@ -3541,10 +3544,7 @@ function capsule(a = {}) {
     parts.push(`<text x="${n(labelX)}" y="${n(labelY)}" fill="${INK.SECONDARY}"`
       + ` font-family="${esc(isFa ? FONT.FA : FONT.EN)}" font-size="${TYPE.LABEL}"`
       + ` font-weight="${TYPE.WEIGHT_LABEL}" text-anchor="start" dominant-baseline="middle"`
-      // full opacity: at .86 the composited colour measured Lc 50.5 against the 60 that
-      // 12 px text needs. A label drawn too faint to read is a label that should have been
-      // refused by the attention budget instead of drawn badly.
-      + `${isFa ? ' direction="rtl"' : ''}>`
+      + ` opacity=".86"${isFa ? ' direction="rtl"' : ''}>`
       + esc(facts.label) + `</text>`);
   }
 

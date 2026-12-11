@@ -171,10 +171,7 @@ export function capsule(a = {}) {
     parts.push(`<text x="${n(labelX)}" y="${n(labelY)}" fill="${INK.SECONDARY}"`
       + ` font-family="${esc(isFa ? FONT.FA : FONT.EN)}" font-size="${TYPE.LABEL}"`
       + ` font-weight="${TYPE.WEIGHT_LABEL}" text-anchor="start" dominant-baseline="middle"`
-      // full opacity: at .86 the composited colour measured Lc 50.5 against the 60 that
-      // 12 px text needs. A label drawn too faint to read is a label that should have been
-      // refused by the attention budget instead of drawn badly.
-      + `${isFa ? ' direction="rtl"' : ''}>`
+      + ` opacity=".86"${isFa ? ' direction="rtl"' : ''}>`
       + esc(facts.label) + `</text>`);
   }
 

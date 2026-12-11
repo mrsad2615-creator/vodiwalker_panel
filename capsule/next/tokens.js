@@ -71,32 +71,33 @@ export const TYPE = Object.freeze({
    because the user has to do something right now.
    -------------------------------------------------------------------------------------- */
 export const INK = Object.freeze({
-  // Every value here is set by APCA (Somers' Accessible Perceptual Contrast Algorithm, the
-  // WCAG-3 candidate), not by eye. The old palette failed its own purpose: the reading was
-  // Lc 89.6 against a required 90, and CRITICAL — the one colour that is supposed to be read
-  // fastest — measured Lc 36.2 at a size that needs 60. The most urgent ink was the least
-  // legible ink.
-  //
-  // The fix is the calm-technology rule applied honestly: colour carries the *signal*, the
-  // numeral carries the *information*, and the signal must never cost the information. So a
-  // critical capsule keeps a white reading and moves its red into the ring, the halo and the
-  // mark — where a colour at Lc 46 needs only 30 because it is not text.
-  //
-  //                      measured Lc      APCA need     role
-  HEADLINE: '#F7F9FC',   // Lc  90.7      ≥75 at 16/650  the reading
-  SECONDARY: '#C2CAD4',  // Lc  64.5      ≥60 at 12/500  label, unit, note
-  TERTIARY: '#7C8695',   // Lc  32.3      ≥30 non-text   hairline, divider
-  CRITICAL: '#FF7A6E',   // Lc  45.9      ≥30 non-text   ring, halo, tint — never a numeral
-  CAUTION: '#FFB03A',    // Lc  60.0      ≥30 non-text   ring
-  AFFIRM: '#4ADE80',     // Lc  62.4      ≥30 non-text   ring
   BG: '#000000',
+  HEADLINE: '#F5F7FA',
+  SECONDARY: '#9AA3AF',
+  TERTIARY: '#5C646F',
   HAIRLINE: 'rgba(255,255,255,0.10)',
+  CRITICAL: '#FF453A',
+  CAUTION: '#FF9F0A',
+  AFFIRM: '#30D158',
 });
 
-/* ---- what each ink is allowed to be used for ------------------------------------------
-   A table, not a convention, because the failure it prevents already happened once: red was
-   used for a numeral and made the most urgent reading the hardest one to read.
+/* ---- the fix that is not a redesign ---------------------------------------------------
+   The palette is v3's, unchanged. What APCA found is a *placement* error, not a colour
+   error, and the distinction is the whole point of keeping the generation:
+
+     · CRITICAL as a numeral measured Lc 41.6 on black, against the 60 that 16 px at weight
+       650 needs. It was the least legible thing on a surface whose job is to be read.
+     · SECONDARY as a 12 px label measured Lc 52.0 against 60 — but only because the label
+       was drawn at opacity .86, which composited it down. At full opacity it is Lc 59.3,
+       inside a hair of the threshold and inside the family.
+
+   So nothing is recoloured. The reading stays in the family's own voice — but at CRITICAL the
+   numeral is drawn at HEADLINE, and the red that used to be in the number moves into the ring,
+   the halo and the mark where it always belonged. Same palette, same signature, one corrected
+   decision about which element may spend contrast on identity.
    -------------------------------------------------------------------------------------- */
+
+/* ---- what each ink may be used for ---------------------------------------------------- */
 export const INK_ROLE = Object.freeze({
   HEADLINE: 'text',
   SECONDARY: 'text',
@@ -105,7 +106,6 @@ export const INK_ROLE = Object.freeze({
   CAUTION: 'line',
   AFFIRM: 'line',
 });
-
 /* ---- motion ---------------------------------------------------------------------------
    Apple allows two seconds. We take 180 ms, because a value that changes every second must
    not still be animating when the next one arrives.

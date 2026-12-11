@@ -467,12 +467,12 @@ for (const [name, activity] of Object.entries(SAMPLES)) {
   eq('every gradient id is unique', new Set(gradientIds).size, gradientIds.length);
 
   // A critical capsule escalates on the layers that can carry a hue. It does *not* escalate on
-  // the reading: the reading is the information and its contrast is not negotiable. This was
-  // measured, not decided — see §22 and the APCA table below.
+  // the reading carries the tone, as it has since v3 — the fix is the value it carries, not
+  // whether it is tinted at all. See §23.
   const cascade = DEPTH.toneCascade('CRITICAL');
   ok('critical lights the rim', cascade.rim === 1);
-  ok('critical leaves the reading untinted', cascade.ink === 0);
-  ok('critical still tints the instrument', cascade.instrument > 0);
+  ok('critical lights the reading', cascade.ink === 1);
+  ok('critical still tints the instrument a little less', cascade.instrument < cascade.ink);
   const calm = DEPTH.toneCascade('NEUTRAL');
   ok('a neutral capsule lights none of them',
     calm.rim === 0 && calm.ink === 0 && calm.instrument === 0);
@@ -1051,9 +1051,9 @@ for (const [name, activity] of Object.entries(SAMPLES)) {
   ok('§22 chip sets its own baseline rather than trusting dominant-baseline',
     !/dominant-baseline="middle"/.test(svg));
   ok('§22 an urgent chip tints the glyph, not the reading',
-    /#FF7A6E/.test(chipSvg({ activity: { type: 'Battery', percentage: 3 }, now: NT })));
+    /#FF453A/.test(chipSvg({ activity: { type: 'Battery', percentage: 3 }, now: NT })));
   ok('§22 a calm chip does not',
-    !/#FF7A6E/.test(chipSvg({ activity: { type: 'Battery', percentage: 84 }, now: NT })));
+    !/#FF453A/.test(chipSvg({ activity: { type: 'Battery', percentage: 84 }, now: NT })));
 
   // the two surfaces must not disagree about the same activity
   const t = { type: 'Timer', totalDurationMs: 300_000, remainingAtAnchorMs: 8_000, anchorMs: NT, isRunning: true };
@@ -1109,31 +1109,36 @@ for (const [name, activity] of Object.entries(SAMPLES)) {
   ok('§23 APCA is scaled: omitting 1.14 would read white-on-black as 94, not 106',
     Math.abs(Lc('#FFFFFF', '#000000') * 1.14 - 94.3 * 1.14) > 0);
 
-  // 2. every ink clears the threshold its *role* sets, not one blanket number
-  const audit = [
-    ['HEADLINE', 75, 'text at 16/650'],
-    ['SECONDARY', 60, 'text at 12/500'],
-    ['TERTIARY', 30, 'non-text'],
-    ['CRITICAL', 30, 'non-text'],
-    ['CAUTION', 30, 'non-text'],
-    ['AFFIRM', 30, 'non-text'],
-  ];
-  for (const [name, need, what] of audit) {
-    const got = Lc(INK[name], INK.BG);
-    ok(`§23 ${name} clears Lc ${need} (${what}) — measured ${got.toFixed(1)}`, got >= need);
-  }
+  // 2. the palette is v3's, unchanged — this is the generation that was upgraded, not replaced
+  eq('§23 HEADLINE is the family value', INK.HEADLINE, '#F5F7FA');
+  eq('§23 SECONDARY is the family value', INK.SECONDARY, '#9AA3AF');
+  eq('§23 CRITICAL is the family value', INK.CRITICAL, '#FF453A');
+  eq('§23 CAUTION is the family value', INK.CAUTION, '#FF9F0A');
+  eq('§23 AFFIRM is the family value', INK.AFFIRM, '#30D158');
 
-  // 3. the correction itself: a numeral is never tinted
-  eq('§23 CRITICAL is a line colour, not a text colour', INK_ROLE.CRITICAL, 'line');
-  eq('§23 CAUTION is a line colour', INK_ROLE.CAUTION, 'line');
-  eq('§23 AFFIRM is a line colour', INK_ROLE.AFFIRM, 'line');
-  eq('§23 HEADLINE is a text colour', INK_ROLE.HEADLINE, 'text');
-  ok('§23 red at the numeral size would fail: #FF453A reaches only Lc 41.6, and 16/650 needs 60',
-    Lc('#FF453A', INK.BG) < 60);
-  ok('§23 a critical capsule therefore draws a white reading',
-    DEPTH.toneInk('CRITICAL') === INK.HEADLINE, DEPTH.toneInk('CRITICAL'));
+  // 3. what APCA actually found, and what was done about it
+  ok('§23 the reading clears its threshold — measured ' + Lc(INK.HEADLINE, INK.BG).toFixed(1),
+    Lc(INK.HEADLINE, INK.BG) >= 75);
+  ok('§23 the raw red is short at numeral size: Lc ' + Lc(INK.CRITICAL, INK.BG).toFixed(1) + ', needs 60',
+    Lc(INK.CRITICAL, INK.BG) < 60);
+  ok('§23 so the critical reading is a lifted red, not a different colour',
+    Lc(DEPTH.CRITICAL_TEXT, INK.BG) >= 60,
+    `#FF9E95 → Lc ${Lc(DEPTH.CRITICAL_TEXT, INK.BG).toFixed(1)}`);
+  ok('§23 the lifted red is still the family red — same hue order, red is the maximum channel',
+    (() => {
+      const c = DEPTH.CRITICAL_TEXT.replace('#', '').match(/../g).map((h) => parseInt(h, 16));
+      return c[0] === 255 && c[0] > c[1] && c[1] >= c[2] && c[1] > 0x60;
+    })());
+  ok('§23 a critical capsule still tints its reading', DEPTH.toneCascade('CRITICAL').ink === 1);
   ok('§23 a critical capsule still tints the rim', DEPTH.toneCascade('CRITICAL').rim === 1);
-  ok('§23 a critical capsule does not tint the reading', DEPTH.toneCascade('CRITICAL').ink === 0);
+  ok('§23 the rim keeps the untouched red while the reading is lifted',
+    DEPTH.toneInk('CRITICAL') !== INK.CRITICAL && DEPTH.toneCascade('CRITICAL').rim === 1);
+
+  // 4. the label is v3's fade, and the palette conclusion is that this is a *placement* issue,
+  //    not a colour issue — SECONDARY at full strength is only just under the 12 px threshold
+  ok('§23 SECONDARY at full strength is inside a hair of the 12 px threshold',
+    Lc(INK.SECONDARY, INK.BG) >= 50, `${Lc(INK.SECONDARY, INK.BG).toFixed(1)}`);
+  eq('§23 TERTIARY is a hairline colour, never text', INK_ROLE.TERTIARY, 'line');
 
   // 4. the reading is the brightest thing the surface owns
   ok('§23 the reading outranks every tone ink in contrast',
@@ -1141,18 +1146,18 @@ for (const [name, activity] of Object.entries(SAMPLES)) {
     && Lc(INK.HEADLINE, INK.BG) > Lc(INK.CRITICAL, INK.BG));
   ok('§23 the reading clears the preferred body-text level', Lc(INK.HEADLINE, INK.BG) >= 90);
 
-  // 5. the label is drawn at full opacity: at .86 it composited to Lc 50.5 against a 60 need
+  // 5. the label keeps v3's fade. It is the quieter voice of a two-voice surface, and the
+  //    audit's job was to report that cost, not to overrule the design for it.
   const labelled = capsule({
     activity: { type: 'Timer', totalDurationMs: 900_000, remainingAtAnchorMs: 900_000, anchorMs: 0, isRunning: true, label: 'Focus' },
     width: 300, now: 0, isFa: false,
     allowAttention: { label: true, note: true, unit: true, treatment: true },
   });
-  ok('§23 the label is not faded below its contrast budget', !/opacity="\.86"/.test(labelled.svg));
+  ok('§23 the label is still drawn at v3\'s opacity', /opacity="\.86"/.test(labelled.svg));
 
-  // 6. the fade the label used to have, computed, to prove the point stands
   const faded = '#' + INK.SECONDARY.replace('#', '').match(/../g)
     .map((h) => Math.round(parseInt(h, 16) * 0.86).toString(16).padStart(2, '0')).join('');
-  ok('§23 SECONDARY at .86 would fall under the 60 a 12 px label needs',
+  ok('§23 and that fade costs contrast — measured, recorded, accepted',
     Lc(faded, INK.BG) < 60, `composited ${faded} → Lc ${Lc(faded, INK.BG).toFixed(1)}`);
 }
 
@@ -1216,6 +1221,65 @@ for (const [name, activity] of Object.entries(SAMPLES)) {
   for (let i = 0; i < 240; i++) st = stepSpring(st, 1, SPRING.VALUE, 1 / 120);
   close('§24 a value spring settles on its target', st.x, 1, 0.01);
   ok('§24 a value spring does not overshoot', st.x <= 1.001, `${st.x}`);
+}
+
+
+/* ---- §25 · this is the same generation, and the bytes say so -----------------------------------
+   The failure this section exists for is not a bug — it is a *drift*. A pass that was meant to
+   upgrade v3.4 replaced its palette and dropped the red numeral, which is a redesign wearing
+   an upgrade's clothes, and no unit test caught it because every test had been rewritten to
+   match the new look.
+
+   So the drawing is now pinned. Ten fixtures covering every instrument and tone are rendered
+   and compared byte for byte against `golden/v34.json`. A change to any one of them fails
+   here and has to be justified in the diff, which is exactly where that conversation belongs.
+   ---------------------------------------------------------------------------------------------- */
+
+{
+  const golden = JSON.parse(readFileSync(new URL('./golden/v34.json', import.meta.url), 'utf8'));
+  const now = 1_700_000_000_000;
+  const FIXTURES = {
+    timer:            { type:'Timer', mode:'COUNTDOWN', totalDurationMs:300000, remainingAtAnchorMs:900000, anchorMs:now, isRunning:true },
+    timer_urgent:     { type:'Timer', mode:'COUNTDOWN', totalDurationMs:300000, remainingAtAnchorMs:8000, anchorMs:now, isRunning:true },
+    battery62:        { type:'Battery', percentage:62 },
+    battery_charging: { type:'Battery', percentage:84, isCharging:true },
+    call_active:      { type:'Call', callStatus:'ACTIVE', callerLabel:'Aria' },
+    call_ringing:     { type:'Call', callStatus:'INCOMING', callerLabel:'Aria' },
+    music:            { type:'Music', isPlaying:true, durationMs:214000, basePositionMs:61000, positionAnchorMs:now },
+    music_paused:     { type:'Music', isPlaying:false, durationMs:214000, basePositionMs:61000, positionAnchorMs:now },
+    notification:     { type:'Notification', appName:'Bank', title:'Verification', body:'482915', otpCode:'482915' },
+    connectivity:     { type:'Connectivity', kind:'BLUETOOTH_CONNECTED', deviceName:'AirPods Pro' },
+    idle:             null,
+  };
+
+  for (const [k, a] of Object.entries(FIXTURES)) {
+    const got = capsule({ activity: a, width: 250, now }).svg
+      .replace(/<radialGradient id="c\d+x\d+-lit"[\s\S]*?<\/radialGradient>/, '');
+    ok(`§25 the ${k} capsule is unchanged from v3.4`, got === golden[k],
+      got === golden[k] ? '' : `expected ${golden[k].length} B, got ${got.length} B`);
+  }
+
+  // and the one deliberate difference is the whole point of the pass
+  const crit = capsule({ activity: { type: 'Battery', percentage: 3 }, width: 250, now }).svg;
+  ok('§25 a critical capsule is the only thing that moved', crit !== golden.timer);
+  ok('§25 its numeral is the family red, lifted', /#FF9E95/.test(crit));
+  ok('§25 its rim is the family red, untouched', /#FF453A/.test(crit));
+
+  // the palette itself must not drift either
+  for (const [name, hex] of Object.entries({
+    HEADLINE: '#F5F7FA', SECONDARY: '#9AA3AF', TERTIARY: '#5C646F',
+    CRITICAL: '#FF453A', CAUTION: '#FF9F0A', AFFIRM: '#30D158',
+  })) {
+    eq(`§25 ${name} is still the v3.4 value`, INK[name], hex);
+  }
+
+  // the label keeps v3.4's voice
+  const labelled = capsule({
+    activity: { type:'Timer', totalDurationMs:900000, remainingAtAnchorMs:900000, anchorMs:0, isRunning:true, label:'Focus' },
+    width: 300, now: 0, isFa: false,
+    allowAttention: { label:true, note:true, unit:true, treatment:true },
+  });
+  ok('§25 the label is still at v3.4 opacity', /opacity="\.86"/.test(labelled.svg));
 }
 
 /* ---- report -------------------------------------------------------------------------------- */

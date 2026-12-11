@@ -1,0 +1,76 @@
+name: DYNOVA Android and Preview QA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/ad705d32-vodiwalker-panel]
+    paths:
+      - 'DYNOVA/**'
+      - 'dynova-preview.html'
+      - 'tools/android-qa/**'
+      - '.github/workflows/dynova-android-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  emulator-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Build Android debug APK
+        working-directory: DYNOVA/dynova
+        run: ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' --max-workers=2 :app:assembleDebug
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and exercise app on API 31
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: tools/android-qa/smoke.sh
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-android-emulator-evidence
+          path: qa-output/android/
+          if-no-files-found: warn
+          retention-days: 14
+
+  preview-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Boot preview and exercise browser
+        run: |
+          python3 tools/serve_preview.py 8000 > /tmp/dynova-preview-qa.log 2>&1 &
+          node tools/android-qa/preview-smoke.cjs
+      - name: Upload preview evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-browser-preview-evidence
+          path: qa-output/preview/
+          if-no-files-found: warn
+          retention-days: 14

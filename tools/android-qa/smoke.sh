@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Runs only against a fresh CI emulator, never against a user's device.
+set -euo pipefail
+package=com.dynova.island.motion202612
+apk=DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk
+mkdir -p qa-output/android
+adb wait-for-device
+adb shell settings put global window_animation_scale 1
+adb shell settings put global transition_animation_scale 1
+adb shell settings put global animator_duration_scale 1
+adb install -r "$apk"
+adb logcat -c
+adb shell am start -W -n "$package/com.dynova.island.MainActivity" | tee qa-output/android/startup.txt
+sleep 12
+pid=$(adb shell pidof "$package" | tr -d '\r')
+if [[ -z "$pid" ]]; then
+  adb logcat -d > qa-output/android/logcat.txt
+  echo '::error::App exited during initial launch'
+  exit 1
+fi
+adb shell uiautomator dump /sdcard/window.xml >/dev/null
+adb pull /sdcard/window.xml qa-output/android/home.xml >/dev/null
+adb exec-out screencap -p > qa-output/android/home.png
+# Exercise scrolling and the back/resume lifecycle on a clean emulator.
+adb shell input swipe 500 1700 500 650 450
+sleep 3
+adb exec-out screencap -p > qa-output/android/scrolled.png
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+adb shell am start -W -n "$package/com.dynova.island.MainActivity" > qa-output/android/resume.txt
+sleep 6
+if ! adb shell pidof "$package" >/dev/null; then
+  adb logcat -d > qa-output/android/logcat.txt
+  echo '::error::App exited after background and resume'
+  exit 1
+fi
+adb shell dumpsys gfxinfo "$package" framestats > qa-output/android/gfxinfo.txt
+adb logcat -d -v brief > qa-output/android/logcat.txt
+if grep -A 8 'FATAL EXCEPTION' qa-output/android/logcat.txt | grep -Fq "Process: $package"; then
+  echo '::error::Fatal exception in app during smoke test'
+  exit 1
+fi
+if ! grep -qi 'DYNOVA' qa-output/android/home.xml; then
+  echo '::error::Home UI does not contain the expected app label'
+  exit 1
+fi
+echo 'Android launch, scroll and resume smoke checks passed'

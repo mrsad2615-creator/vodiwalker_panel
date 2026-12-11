@@ -51,6 +51,16 @@ Container network egress rules permit `github.com` and `pypi.org` / `registry.np
 | `PersianLexicalBankTest` | 8 tests — uniqueness, matched lists, partner constraint, deterministic sampling | **PASS** |
 | `PersianTextCorpusTest` | 7 tests — validity, three texts per level, weighted scoring, path rotation | **PASS** |
 | `PersianSentenceBankTest` | 6 tests — cue placement, clamping, discrimination index, clause mean | **PASS** |
+| `ExGaussianFitTest` | 6 tests — refusal on short logs, tail share, zero variance, density order | **PASS** |
+| `SearchEfficiencyTest` | 5 tests — pop-out vs serial slope, single set size, trimming, efficiency | **PASS** |
+| `EffortDetectionTest` | 7 tests — held finger, fast guessing, split-half, effort score, regularity | **PASS** |
+| `MultidimensionalIrtTest` | 7 tests — 2D information, determinant, estimation, profile rule, item labels | **PASS** |
+| `LocalPercentilesTest` | 6 tests — reference fallback, refusal, shrinkage, monotonicity, distribution overlap | **PASS** |
+| `AdherenceModelTest` | 6 tests — cadence, lapsed gap, streaks, stability, cadence change | **PASS** |
+| `KeystrokeDynamicsTest` | 6 tests — layout split, slowest digraph, hesitations, drill targets, wpm/accuracy | **PASS** |
+| `PersianDifficultyTest` | 6 tests — syllables, banding, empty text, question load, level matching, corpus sweep | **PASS** |
+| `SwitchingCostModelTest` | 7 tests — mixing vs shift, unreliable difference, negative cost, design check | **PASS** |
+| `ProgressNarrativeTest` | 7 tests — bad news first, boundary last, thin window, return instruction | **PASS** |
 | `PsychometricsSuiteTest` | `verifySignalDetectionTheoryHautusAndOutliers` (`d'`, `beta`, `<100ms`, `>3 MAD`) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyPersianOrthographyZwnjAndTypingEngine` (`U+200C`, `ي/ك -> ی/ک`, WPM) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyReadingOrpAndAntiSkimmingGuardrail` (RTL/LTR ORP, `<60%` invalidation) | **PASS** |

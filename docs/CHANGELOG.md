@@ -1,5 +1,21 @@
 # HADAF Changelog (ASD-STE100)
 
+## v5.4.0 — Reading the Shape of a Session
+
+Ten modules, all built on the same premise: an average is a summary, and a summary cannot tell a
+lapse from a style.
+
+- **ex-Gaussian fit** — the fast body separated from the slow tail, with a lapse probability and a log-density for trial-level flags.
+- **Search slope** — pop-out, guided or serial, with an efficiency index bounded 0..1.
+- **Effort detection** — long-string, fast-guess share, even-odd consistency and a Glasgow-style effort score; insufficient effort is printed above the score, never used to delete it.
+- **Multidimensional IRT** — two-slope items, the 2×2 information matrix and its determinant, and the rule that a profile smaller than its own error is not a profile.
+- **Local percentiles** — kernel-smoothed empirical percentile shrunk toward a published reference, refusing to produce a number when neither basis exists.
+- **Adherence** — cadence from the person's own four weeks, risk levels, and a return-not-continuation plan.
+- **Keystroke dynamics** — digraph latency on the Persian layout, same-finger versus cross-hand, hesitation share kept out of the digraphs.
+- **Persian text difficulty** — a stated-coefficient bander that reports its own corpus mismatches instead of hiding them.
+- **Switching cost** — mixing and shift costs kept apart, unreliable differences refused, negative costs blamed on block order.
+- **Progress narrative** — bad news first, the stage with its bar, the trend with its noise, adherence without moralising, and the transfer boundary always last.
+
 ## v5.3.0 — Content as an Instrument, and Three BRAIN Protocols
 
 - **Persian lexical bank** — 150 entries carrying syllables, frequency band and concreteness; every sampler constrained and deterministic per seed.

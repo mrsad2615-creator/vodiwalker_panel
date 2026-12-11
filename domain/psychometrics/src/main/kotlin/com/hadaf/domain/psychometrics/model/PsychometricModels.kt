@@ -237,7 +237,7 @@ enum class StimulusSeedDomain(val domainSalt: Long) {
 
 /**
  * Exhaustive enumeration of all 31 mandatory playable exercises across the 4 laboratories:
- * 7 VISION + 9 TYPE + 10 READ + 11 BRAIN + 8 MEMORY = 45 exercises.
+ * 10 VISION + 9 TYPE + 10 READ + 11 BRAIN + 8 MEMORY = 48 exercises.
  */
 enum class ExerciseId(
     val id: String,
@@ -530,6 +530,29 @@ enum class ExerciseId(
         orderInLab = 8,
         defaultEvidenceTier = EvidenceTier.E2,
         primaryMetricLabel = BilingualText("دقت به‌روزرسانی", "Updating Accuracy (%)")
+    ),
+
+    // --- LAB 1 (continued): three VISION protocols added in v5.6 ---
+    VISION_CONJUNCTION_SEARCH(
+        id = "vision_conjunction_search",
+        laboratory = LaboratoryId.VISION,
+        orderInLab = 8,
+        defaultEvidenceTier = EvidenceTier.E1,
+        primaryMetricLabel = BilingualText("شیب جستجوی پیوندی", "Conjunction Search Slope")
+    ),
+    VISION_CONTRAST_THRESHOLD(
+        id = "vision_contrast_threshold",
+        laboratory = LaboratoryId.VISION,
+        orderInLab = 9,
+        defaultEvidenceTier = EvidenceTier.E1,
+        primaryMetricLabel = BilingualText("آستانهٔ کنتراست", "Contrast Threshold")
+    ),
+    VISION_EXOGENOUS_CUE(
+        id = "vision_exogenous_cue",
+        laboratory = LaboratoryId.VISION,
+        orderInLab = 10,
+        defaultEvidenceTier = EvidenceTier.E1,
+        primaryMetricLabel = BilingualText("سود نشانهٔ بیرونی (ms)", "Exogenous Cue Benefit (ms)")
     ),
 
     // --- LAB 4 (continued): three BRAIN protocols added in v5.3 ---

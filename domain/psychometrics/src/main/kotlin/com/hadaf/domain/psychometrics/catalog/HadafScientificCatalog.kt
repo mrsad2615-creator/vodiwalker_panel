@@ -1254,6 +1254,75 @@ object HadafScientificCatalog {
             referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
         ),
         ExerciseProtocolSpec(
+            exerciseId = ExerciseId.VISION_CONJUNCTION_SEARCH,
+            name = BilingualText("جستجوی پیوندی", "Conjunction Search"),
+            tagline = BilingualText("هدف فقط با پیوند رنگ و زاویه پیدا می‌شود؛ نه با یک ویژگی", "The target exists only as a conjunction of colour and angle"),
+            cognitiveMechanism = BilingualText(
+                "نظریهٔ ادغام ویژگی: وقتی هدف هیچ ویژگی منحصربه‌فرد ندارد، جستجو ناگزیر سری می‌شود و شیب با اندازهٔ مجموعه رشد می‌کند (Treisman & Gelade, 1980).",
+                "Feature-integration theory: when the target has no unique feature, search must be serial and its slope grows with set size (Treisman & Gelade, 1980)."
+            ),
+            instructions = listOf(
+                BilingualText("هدف: شکلی با این رنگ و این زاویه، هر دو با هم.", "Target: the shape with this colour and this angle together."),
+                BilingualText("هیچ نشانه‌ای برای هدف وجود ندارد؛ باید تک‌تک را دید.", "No cue marks the target; each item must be examined."),
+                BilingualText("پاسخ سریع بدون دقت، نمره نمی‌گیرد.", "A fast response without accuracy earns nothing.")
+            ),
+            limitationSummary = BilingualText(
+                "این پروتکل تنها شکلِ جستجو را می‌سنجد؛ انتقال به جستجوی واقعی در محیط آموزش داده نشده و ادعا نمی‌شود.",
+                "This measures one form of search only; transfer to real-world visual search is not claimed."
+            ),
+            targetAccuracyThreshold = 0.78,
+            defaultTrialCount = 24,
+            stimulusDurationMsAtLevel1 = 6000L,
+            minStimulusDurationMs = 2500L,
+            referenceIds = listOf("REF_TREISMAN_1980", "REF_COWAN_2001")
+        ),
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.VISION_CONTRAST_THRESHOLD,
+            name = BilingualText("آستانهٔ کنتراست", "Contrast Threshold"),
+            tagline = BilingualText("پلکانی تا کم‌ترین کنتراستی که هنوز دیده می‌شود", "A staircase down to the weakest contrast that is still seen"),
+            cognitiveMechanism = BilingualText(
+                "حساسیت زودگذر قشر بینایی اولیه به کنتراست، با روش پلکانی و آستانهٔ ۷۹٪ (Levitt, 1971).",
+                "Early visual contrast sensitivity, measured by a staircase converging on the 79% threshold (Levitt, 1971)."
+            ),
+            instructions = listOf(
+                BilingualText("الگوی محو را با مرجع مقایسه کنید.", "Compare the faint pattern with the reference."),
+                BilingualText("پاسخ «دیدم» یا «ندیدم» کافی است؛ حدس نزنید.", "Seen or not seen is enough; do not guess."),
+                BilingualText("سختی پس از هر دو پاسخ درست بالا می‌رود.", "Difficulty rises after two correct answers in a row.")
+            ),
+            limitationSummary = BilingualText(
+                "آستانهٔ کنتراست به روشنایی صفحه و فاصلهٔ چشم وابسته است؛ مقدار مطلق آن بین دستگاه‌ها مقایسه نمی‌شود، فقط روند درون‌فردی.",
+                "Contrast threshold depends on screen brightness and viewing distance: absolute values do not compare across devices, only within-person change."
+            ),
+            targetAccuracyThreshold = 0.75,
+            defaultTrialCount = 30,
+            stimulusDurationMsAtLevel1 = 900L,
+            minStimulusDurationMs = 150L,
+            referenceIds = listOf("REF_LEVITT_1971", "REF_BALL_2002")
+        ),
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.VISION_EXOGENOUS_CUE,
+            name = BilingualText("نشانهٔ بیرونی", "Exogenous Cue"),
+            tagline = BilingualText("نشانهٔ گذرا و خودکار؛ سود و هزینه‌اش اندازه‌گیری می‌شود", "A brief involuntary cue: its benefit and its cost are both measured"),
+            cognitiveMechanism = BilingualText(
+                "توجه برون‌زاد: نشانهٔ حاشیه‌ای با SOA کوتاه، توجه را خودکار جابه‌جا می‌کند؛ نشانهٔ نامعتبر هزینه دارد (Posner, 1980).",
+                "Exogenous orienting: a peripheral cue at a short SOA shifts attention involuntarily, and an invalid cue carries a measurable cost (Posner, 1980)."
+            ),
+            instructions = listOf(
+                BilingualText("نشانه فقط یک لحظه ظاهر می‌شود؛ به آن اعتماد کامل نکنید.", "The cue appears only briefly; do not trust it fully."),
+                BilingualText("هدف را در هر سمتی که بود علامت بزنید.", "Mark the target wherever it actually appears."),
+                BilingualText("سود نشانه = زمان نامعتبر − زمان معتبر.", "Cue benefit = invalid-cue RT − valid-cue RT.")
+            ),
+            limitationSummary = BilingualText(
+                "سود نشانه به فاصلهٔ زمانی و مرکز نگاه وابسته است؛ یک جلسه فقط جهت اثر را نشان می‌دهد، نه اندازهٔ پایدار آن.",
+                "Cue benefit depends on SOA and fixation; one session shows the direction of the effect, not a stable magnitude."
+            ),
+            targetAccuracyThreshold = 0.80,
+            defaultTrialCount = 24,
+            stimulusDurationMsAtLevel1 = 1200L,
+            minStimulusDurationMs = 400L,
+            referenceIds = listOf("REF_POSNER_1980", "REF_MELBY_2013")
+        ),
+        ExerciseProtocolSpec(
             exerciseId = ExerciseId.READ_PREDICTION_CLOZE,
             name = BilingualText("پیش‌بینی واژه", "Prediction Cloze"),
             tagline = BilingualText("واژهٔ حذف‌شده را از بافت حدس بزن؛ بافت، نه حافظه", "Fill the missing word from context: no recall, only prediction"),
@@ -1403,7 +1472,7 @@ object HadafScientificCatalog {
     )
 
     /**
-     * Outcome-specific evidence register mapping every single one of the 45 exercises to
+     * Outcome-specific evidence register mapping every single one of the 48 exercises to
      * peer-reviewed evidence tiers (E1–E4) and explicit transfer-scope boundaries.
      */
     val outcomeEvidenceRecords: List<OutcomeEvidenceSpec> = exerciseProtocols.flatMap { spec ->

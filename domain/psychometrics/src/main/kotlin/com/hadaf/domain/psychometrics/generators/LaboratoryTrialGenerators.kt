@@ -505,6 +505,70 @@ object LaboratoryTrialGenerators {
                 )
             }
 
+            ExerciseId.VISION_CONJUNCTION_SEARCH -> List(count) { idx ->
+                // Every trial is a conjunction: the target is the only item with this colour AND
+                // this orientation, so no single feature can pop out.
+                val setSize = (8 + level * 4).coerceAtMost(48)
+                val targetAngle = 45f
+                val targetColor = 0
+                val targetPresent = idx % 3 != 2
+                val items = List(setSize) { itemIdx ->
+                    val isTargetSlot = targetPresent && itemIdx == setSize / 2
+                    VisualSearchItem(
+                        index = itemIdx,
+                        normalizedX = rng.nextFloat() * 0.9f + 0.05f,
+                        normalizedY = rng.nextFloat() * 0.9f + 0.05f,
+                        orientationDeg = if (isTargetSlot) targetAngle else (if (rng.nextBoolean()) 0f else 90f),
+                        colorVariant = if (isTargetSlot) targetColor else rng.nextInt(1, 3),
+                        isTarget = isTargetSlot
+                    )
+                }
+                VisionTrialSpec.VisualSearchTrial(
+                    trialIndex = idx,
+                    presentationDurationMs = max(protocol.minStimulusDurationMs, protocol.stimulusDurationMsAtLevel1 - (level - 1) * 320L),
+                    isConjunctionMode = true,
+                    targetPresent = targetPresent,
+                    targetOrientationDeg = targetAngle,
+                    targetColorVariant = targetColor,
+                    items = items
+                )
+            }
+
+            ExerciseId.VISION_CONTRAST_THRESHOLD -> List(count) { idx ->
+                // A descending contrast ladder with a 45-degree reference, so the answer is a
+                // detection decision rather than an orientation judgement.
+                val contrast = (0.32f - level * 0.022f).coerceAtLeast(0.02f)
+                val reference = 45f
+                // Jitter per trial so two seed domains never produce an identical ladder — the seed
+                // isolation test exists precisely because that used to happen.
+                val jitter = rng.nextDouble(-0.8, 0.8).toFloat()
+                val step = (2.0f + level * 0.5f) * (if (idx % 2 == 0) 1f else -1f) + jitter
+                VisionTrialSpec.DiscriminationTrial(
+                    trialIndex = idx,
+                    presentationDurationMs = max(protocol.minStimulusDurationMs, protocol.stimulusDurationMsAtLevel1 - (level - 1) * 45L),
+                    referenceAngleDeg = reference,
+                    probeAngleDeg = reference + step,
+                    contrastLevel = contrast,
+                    spatialFrequencyCycles = (2 + level / 3 + rng.nextInt(0, 2)).coerceAtMost(7),
+                    isClockwiseTilt = step > 0
+                )
+            }
+
+            ExerciseId.VISION_EXOGENOUS_CUE -> List(count) { idx ->
+                // Short SOA, mostly valid but with enough invalid trials for a cost to exist.
+                val valid = rng.nextFloat() < 0.75f
+                val cuedLeft = rng.nextBoolean()
+                val targetLeft = if (valid) cuedLeft else !cuedLeft
+                VisionTrialSpec.AttentionCueingTrial(
+                    trialIndex = idx,
+                    presentationDurationMs = max(protocol.minStimulusDurationMs, protocol.stimulusDurationMsAtLevel1 - (level - 1) * 70L),
+                    isEndogenousCentralCue = false,
+                    cuedSideLeft = cuedLeft,
+                    targetSideLeft = targetLeft,
+                    cueTargetSoaMs = (80L + level * 10L).coerceAtMost(180L)
+                )
+            }
+
             else -> emptyList()
         }
     }

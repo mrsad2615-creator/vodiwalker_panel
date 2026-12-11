@@ -364,6 +364,18 @@ private fun visionQuickRule(exerciseId: ExerciseId): BilingualText = when (exerc
         "فریب فلش راهنما را نخور؛ هر سمت که دایره هدف ظاهر شد همان سمت را سریع بزن.",
         "Tap the actual side where the target circle appears as fast as possible."
     )
+    ExerciseId.VISION_CONJUNCTION_SEARCH -> BilingualText(
+        "هدف فقط پیوند رنگ و زاویه است؛ هیچ ویژگی‌ای به‌تنهایی آن را نشان نمی‌دهد. با رشد مجموعه، صبر بیشتری لازم است.",
+        "The target is only a colour–angle conjunction; no single feature marks it. As the set grows, patience matters more."
+    )
+    ExerciseId.VISION_CONTRAST_THRESHOLD -> BilingualText(
+        "الگوی محو را ببین یا نبین؛ حدس نزن. آستانه به روشنایی صفحه حساس است، پس فقط روند خودت مقایسه‌شدنی است.",
+        "Say seen or not seen, never guess. The threshold depends on screen brightness, so only your own trend is comparable."
+    )
+    ExerciseId.VISION_EXOGENOUS_CUE -> BilingualText(
+        "نشانه فقط یک لحظه می‌آید و همیشه درست نیست؛ هدف را هر جا بود بزن و بعد سود نشانه محاسبه می‌شود.",
+        "The cue flashes briefly and is sometimes wrong; mark the target wherever it is and the cue benefit is computed afterwards."
+    )
     else -> BilingualText(
         "ترتیب روشن شدن خانه‌ها را به خاطر بسپار و دقیقاً همان مسیر را تکرار کن.",
         "Watch the blocks light up in sequence, then tap them in the requested order."

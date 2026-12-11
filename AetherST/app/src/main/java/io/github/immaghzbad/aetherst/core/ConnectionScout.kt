@@ -540,7 +540,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
             val active = cm.activeNetwork
             if (active?.let(::physicalInternet) == true) return true
-            val activeUnderlay = active?.let { cm.getLinkProperties(it)?.underlyingNetworks.orEmpty() }
+            val activeUnderlay = active?.let { cm.getNetworkCapabilities(it)?.underlyingNetworks.orEmpty() }
             activeUnderlay?.firstOrNull(::physicalInternet)?.let { return true }
             cm.allNetworks.any(::physicalInternet)
         } catch (e: Exception) {

@@ -33,8 +33,14 @@ internal object ConnectionStartPolicy {
             else -> true
         }
 
-    /** Do not attempt to raise the chain until the live direct underlay is back in RUNNING. */
+    /** Do not attempt to raise the chain until the controller has the live session back in RUNNING. */
     fun canAttemptSelectedChainRetry(status: ConnectionStatus): Boolean = status == ConnectionStatus.RUNNING
+
+    /** A direct core is a usable Psiphon underlay only after its data plane or SOCKS listener is ready. */
+    fun isSelectedChainUnderlayReady(status: ConnectionStatus): Boolean =
+        status == ConnectionStatus.DATAPLANE_VALIDATED ||
+            status == ConnectionStatus.SOCKS_READY ||
+            status == ConnectionStatus.RUNNING
 
     /** Keep the configured endpoint before startup and after stop; use the allocated core port for a live session. */
     fun sessionSocksPort(configuredPort: Int, activeCorePort: Int, sessionLive: Boolean): Int =

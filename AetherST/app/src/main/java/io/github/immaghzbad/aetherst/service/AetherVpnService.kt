@@ -255,7 +255,7 @@ class AetherVpnService : VpnService() {
             val physicalNetworks = cm.allNetworks.filter(::isPhysicalWithInternet)
             val activeUnderlying = active?.let { activeNetwork ->
                 runCatching {
-                    cm.getLinkProperties(activeNetwork)?.underlyingNetworks.orEmpty().firstOrNull(::isPhysicalWithInternet)
+                    cm.getNetworkCapabilities(activeNetwork)?.underlyingNetworks.orEmpty().firstOrNull(::isPhysicalWithInternet)
                 }.getOrNull()
             }
             val selected = active?.takeIf(::isPhysicalWithInternet)

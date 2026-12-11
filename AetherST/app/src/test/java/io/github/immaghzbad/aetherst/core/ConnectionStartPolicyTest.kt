@@ -43,6 +43,16 @@ class ConnectionStartPolicyTest {
     }
 
     @Test
+    fun selectedChainRetryNeedsAReadyDirectUnderlayCore() {
+        assertTrue(ConnectionStartPolicy.isSelectedChainUnderlayReady(ConnectionStatus.DATAPLANE_VALIDATED))
+        assertTrue(ConnectionStartPolicy.isSelectedChainUnderlayReady(ConnectionStatus.SOCKS_READY))
+        assertTrue(ConnectionStartPolicy.isSelectedChainUnderlayReady(ConnectionStatus.RUNNING))
+        assertFalse(ConnectionStartPolicy.isSelectedChainUnderlayReady(ConnectionStatus.STARTING))
+        assertFalse(ConnectionStartPolicy.isSelectedChainUnderlayReady(ConnectionStatus.RECONNECTING))
+        assertFalse(ConnectionStartPolicy.isSelectedChainUnderlayReady(ConnectionStatus.ERROR))
+    }
+
+    @Test
     fun liveTunnelUsesTheAdoptedCorePortButStartupAndStoppedSessionsKeepTheConfiguredPort() {
         assertEquals(1_829, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = true))
         assertEquals(1_819, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = false))

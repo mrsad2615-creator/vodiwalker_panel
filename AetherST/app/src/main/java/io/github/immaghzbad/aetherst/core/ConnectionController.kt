@@ -3549,7 +3549,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     val current = scoutSessionConfig ?: liveConfig()
                     if (!selectedPsiphonChain(current)) break
                     val live = runner
-                    if (!runCatching { live.isUp() }.getOrDefault(false)) {
+                    if (!ConnectionStartPolicy.isSelectedChainUnderlayReady(live.connectionStatus.value)) {
                         LogRepository.i("[Controller] Psiphon retry waits: the underlay core is not up yet; the VPN/TUN remains in place")
                         continue
                     }
@@ -3566,7 +3566,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     val stable = awaitPsiphonStable(timeoutSec = 20)
                     val socksPort = PsiphonController.getSocksPort()
                     if (stable && socksPort != null && activeAttemptId.get() == attemptId &&
-                        _status.value == ConnectionStatus.RUNNING && runCatching { live.isUp() }.getOrDefault(false)
+                        _status.value == ConnectionStatus.RUNNING &&
+                        ConnectionStartPolicy.isSelectedChainUnderlayReady(live.connectionStatus.value)
                     ) {
                         val proxyUrl = PsiphonController.getUpstreamProxy()
                         ActiveProxyProvider.psiphonProxyUrl = proxyUrl

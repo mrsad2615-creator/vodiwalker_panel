@@ -404,12 +404,29 @@ fun PerformanceCenterScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = BilingualText("توازن چهار قلمرو شناختی", "4-Domain Psychometric Balance").resolve(lang),
+                                text = BilingualText(
+                                    "توازن ${NexusFormat.int(LaboratoryId.entries.size, lang)} قلمرو شناختی",
+                                    "${LaboratoryId.entries.size}-Domain Psychometric Balance"
+                                ).resolve(lang),
                                 style = NexusTheme.typography.titleMedium,
                                 color = colors.inkPrimary
                             )
                             Text(
-                                text = BilingualText("مقایسه با باتری استاندارد مستقل", "Compare against independent battery").resolve(lang),
+                                // Named, not implied: the reader can see which axes are empty.
+                                text = state.domainScores.keys.let { measured ->
+                                    val missing = LaboratoryId.entries.filter { it !in measured }
+                                    if (missing.isEmpty()) {
+                                        BilingualText(
+                                            "هر ${NexusFormat.int(LaboratoryId.entries.size, lang)} قلمرو داده دارد",
+                                            "All ${LaboratoryId.entries.size} domains have data"
+                                        ).resolve(lang)
+                                    } else {
+                                        BilingualText(
+                                            "بدون داده: " + missing.joinToString("، ") { it.title.fa },
+                                            "No data yet: " + missing.joinToString(", ") { it.title.en }
+                                        ).resolve(lang)
+                                    }
+                                },
                                 style = NexusTheme.typography.captionLabel,
                                 color = colors.inkSecondary
                             )

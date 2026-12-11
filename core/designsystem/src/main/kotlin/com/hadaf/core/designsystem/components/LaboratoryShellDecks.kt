@@ -50,9 +50,12 @@ fun FourDomainRadarChart(
     scoresZeroToHundred: Map<LaboratoryId, Double>,
     modifier: Modifier = Modifier
 ) {
+    // A domain with no sessions is passed through as *absent*, not as a small number: the old
+    // `?: 0.0` plus a 0.12 floor painted a 12% polygon for every laboratory a new user had never
+    // opened. Five axes, because there are five laboratories.
     val normalized = remember(scoresZeroToHundred) {
         LaboratoryId.entries.associateWith { lab ->
-            ((scoresZeroToHundred[lab] ?: 0.0) / 100.0).toFloat().coerceIn(0.12f, 1.0f)
+            scoresZeroToHundred[lab]?.let { (it / 100.0).toFloat().coerceIn(0f, 1f) }
         }
     }
     NexusQuadDomainRadarChart(

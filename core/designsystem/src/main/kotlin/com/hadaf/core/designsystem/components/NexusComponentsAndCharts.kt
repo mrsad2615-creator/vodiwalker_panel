@@ -1355,16 +1355,27 @@ fun NexusFloatingNavigationBar(
  */
 @Composable
 fun NexusQuadDomainRadarChart(
-    domainScoresNormalized: Map<LaboratoryId, Float>,
+    domainScoresNormalized: Map<LaboratoryId, Float?>,
     modifier: Modifier = Modifier
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val labs = listOf(LaboratoryId.VISION, LaboratoryId.TYPE, LaboratoryId.READ, LaboratoryId.BRAIN)
+    // Every laboratory the app has, in enum order. This used to be a hand-written list of four, so
+    // the fifth laboratory — added later — was computed by the view model and then silently dropped
+    // by the chart. A balance view that cannot show one of its axes is not a balance view.
+    val labs = LaboratoryId.entries
+    val step = (2.0 * PI / labs.size).toFloat()
     val a11ySummary = remember(domainScoresNormalized, lang) {
         labs.joinToString(" • ") { lab ->
-            val pct = ((domainScoresNormalized[lab] ?: 0f) * 100f).roundToInt().coerceIn(0, 100)
-            "${lab.title.resolve(lang)}: ${NexusFormat.percentInt(pct, lang)}"
+            val score = domainScoresNormalized[lab]
+            // Absent is spoken as absent: a laboratory nobody has trained is not "0%".
+            if (score == null) {
+                BilingualText("${lab.title.resolve(lang)}: بدون داده", "${lab.title.resolve(lang)}: no data")
+                    .resolve(lang)
+            } else {
+                val pct = (score * 100f).roundToInt().coerceIn(0, 100)
+                "${lab.title.resolve(lang)}: ${NexusFormat.percentInt(pct, lang)}"
+            }
         }
     }
 
@@ -1393,7 +1404,7 @@ fun NexusQuadDomainRadarChart(
 
             val dataPath = Path()
             labs.forEachIndexed { idx, lab ->
-                val angle = (-PI / 2.0 + idx * (PI / 2.0)).toFloat()
+                val angle = (-PI / 2.0 + idx * step).toFloat()
                 val endX = cx + maxR * cos(angle)
                 val endY = cy + maxR * sin(angle)
                 drawLine(
@@ -1403,10 +1414,25 @@ fun NexusQuadDomainRadarChart(
                     strokeWidth = 1.dp.toPx()
                 )
 
-                val normVal = (domainScoresNormalized[lab] ?: 0.14f).coerceIn(0.12f, 1.0f)
+                // No session, no point: the polygon is drawn from the measured domains only, and a
+                // hollow marker on the axis says "not measured yet" rather than "measured low".
+                val score = domainScoresNormalized[lab]
+                val normVal = (score ?: 0f).coerceIn(0f, 1f)
                 val vx = cx + maxR * normVal * cos(angle)
                 val vy = cy + maxR * normVal * sin(angle)
+                // The polygon is closed over every laboratory. An unmeasured domain pulls its vertex
+                // to the centre, which reads truthfully as "nothing here yet", and carries a hollow
+                // marker instead of a filled one. Connecting across the gap instead would draw a
+                // value where none exists.
                 if (idx == 0) dataPath.moveTo(vx, vy) else dataPath.lineTo(vx, vy)
+                if (score == null) {
+                    drawCircle(
+                        color = colors.inkMuted.copy(alpha = 0.55f),
+                        radius = 5.dp.toPx(),
+                        center = Offset(vx, vy),
+                        style = Stroke(width = 1.4.dp.toPx())
+                    )
+                }
             }
             dataPath.close()
 
@@ -1428,8 +1454,9 @@ fun NexusQuadDomainRadarChart(
             )
 
             labs.forEachIndexed { idx, lab ->
-                val angle = (-PI / 2.0 + idx * (PI / 2.0)).toFloat()
-                val normVal = (domainScoresNormalized[lab] ?: 0.14f).coerceIn(0.12f, 1.0f)
+                val angle = (-PI / 2.0 + idx * step).toFloat()
+                val score = domainScoresNormalized[lab] ?: return@forEachIndexed
+                val normVal = score.coerceIn(0f, 1f)
                 val vx = cx + maxR * normVal * cos(angle)
                 val vy = cy + maxR * normVal * sin(angle)
                 drawCircle(color = colors.surfaceElevated, radius = 6.5.dp.toPx(), center = Offset(vx, vy))
@@ -1444,7 +1471,13 @@ fun NexusQuadDomainRadarChart(
         ) {
             labs.forEach { lab ->
                 val accent = colors.accentForLab(lab)
-                val pct = ((domainScoresNormalized[lab] ?: 0f) * 100f).roundToInt().coerceIn(0, 100)
+                val score = domainScoresNormalized[lab]
+                val label = if (score == null) {
+                    BilingualText("${lab.shortCode(lang)} —", "${lab.shortCode(lang)} —").resolve(lang)
+                } else {
+                    val pct = (score * 100f).roundToInt().coerceIn(0, 100)
+                    "${lab.shortCode(lang)} ${NexusFormat.percentInt(pct, lang)}"
+                }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -1453,9 +1486,9 @@ fun NexusQuadDomainRadarChart(
                         drawCircle(color = accent)
                     }
                     Text(
-                        text = "${lab.shortCode(lang)} ${NexusFormat.percentInt(pct, lang)}",
+                        text = label,
                         style = NexusTheme.typography.captionLabel,
-                        color = colors.inkSecondary
+                        color = if (score == null) colors.inkMuted else colors.inkSecondary
                     )
                 }
             }

@@ -42,6 +42,10 @@ Container network egress rules permit `github.com` and `pypi.org` / `registry.np
 | `SessionQualityTest` | 8 tests — fatigue, lapses, anticipation, speed–accuracy trade, untimed logs | **PASS** |
 | `SessionReportComposerTest` | 5 tests — headline, flags before scores, transfer boundary | **PASS** |
 | `ExternalNormsTest` | 4 tests — published span references, and no score where none exists | **PASS** |
+| `DifficultyGovernorTest` | 5 tests — one-step dial rule, channel detection, estimate-proposed start | **PASS** |
+| `CalibrationPolicyTest` | 6 tests — refusal thresholds, shrinkage weights, merge description | **PASS** |
+| `TrainingPlannerTest` | 7 tests — intervals, priority, no repeats per day, rest days, balance | **PASS** |
+| `LongitudinalTrendTest` | 8 tests — trend vs noise, plateau, change point, required sessions, bands | **PASS** |
 | `PsychometricsSuiteTest` | `verifySignalDetectionTheoryHautusAndOutliers` (`d'`, `beta`, `<100ms`, `>3 MAD`) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyPersianOrthographyZwnjAndTypingEngine` (`U+200C`, `ي/ك -> ی/ک`, WPM) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyReadingOrpAndAntiSkimmingGuardrail` (RTL/LTR ORP, `<60%` invalidation) | **PASS** |

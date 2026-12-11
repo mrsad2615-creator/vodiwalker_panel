@@ -606,7 +606,7 @@ class AetherVpnService : VpnService() {
                     }
                     LogRepository.i("[VpnService] VPN tunnel active via $torUrl")
                 } else {
-                    val socksPort = config.socksPort.toIntOrNull() ?: 1819
+                    val socksPort = ConnectionController.sessionSocksPort(config.socksPort.toIntOrNull() ?: 1819)
                     runCatching {
                         val domainCode = probeCoreSocks5(config.socksHost, socksPort, domainTarget = "www.cloudflare.com", ipLiteralTarget = null)
                         val ipCode = probeCoreSocks5(config.socksHost, socksPort, domainTarget = null, ipLiteralTarget = "1.1.1.1")
@@ -1218,15 +1218,16 @@ class AetherVpnService : VpnService() {
         // Once the SDK reports its listener, the reported port always wins (including an OS-selected port after conflict).
         val psiphonBootstrapPort = config.psiphonSocksPort.toIntOrNull()?.takeIf { it in 1..65_535 } ?: 3_080
         val psiphonPort = livePsiphonPort ?: Bridge.psiphonProxyPort.value ?: psiphonBootstrapPort
+        val configuredCorePort = config.socksPort.toIntOrNull() ?: 1819
         if (Bridge.lastResortActive.value) return "127.0.0.1" to psiphonPort
         // With the mux armed the engine never leaves the user port: the mux routes each flow to the chain or the core
         // by destination (Psiphon or Tor as the chain), and a chain change is not an engine restart (which dropped
         // every open flow).
-        if (ConnectionController.chainViaMux()) return config.socksHost to (config.socksPort.toIntOrNull() ?: 1819)
+        if (ConnectionController.chainViaMux()) return config.socksHost to configuredCorePort
         val torPort = localSocksPort(ActiveProxyProvider.torProxyUrl)
         if (torPort != null) return "127.0.0.1" to torPort
         if (livePsiphonPort != null || config.psiphonOnly) return "127.0.0.1" to psiphonPort
-        return config.socksHost to (config.socksPort.toIntOrNull() ?: 1819)
+        return config.socksHost to ConnectionController.sessionSocksPort(configuredCorePort)
     }
 
     /** Accept only a local SOCKS URL from a running provider; do not infer the port from a `3080` substring. */

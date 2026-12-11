@@ -122,6 +122,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** Keeps the idle warm core's edge talking (see preWarm): a WireGuard core that hears nothing for ~30 s calls its tunnel dead. */
     private var warmKeepAliveJob: Job? = null
     private var preWarmScheduleJob: Job? = null
+    @Volatile private var preWarmStartJob: Job? = null
+    private val preWarmGeneration = AtomicLong(0)
     /** The last pre-warm skip reason that was logged (repeated callbacks log it once). */
     private var lastPreWarmSkip: String? = null
     private var warmRefreshJob: Job? = null
@@ -270,6 +272,20 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
         /** True while the mux routes the engine's flows (the engine then stays on the user port for the whole session). */
         fun chainViaMux(): Boolean = INSTANCE?.chainViaMux() == true
+
+        /** The direct session core may use a measured probe port when the configured local port is already occupied. */
+        fun sessionSocksPort(configuredPort: Int): Int {
+            val controller = INSTANCE ?: return configuredPort
+            val sessionLive = when (_status.value) {
+                ConnectionStatus.DATAPLANE_VALIDATED,
+                ConnectionStatus.SOCKS_READY,
+                ConnectionStatus.RUNNING,
+                ConnectionStatus.TUN_ACTIVE,
+                ConnectionStatus.RECONNECTING -> true
+                else -> false
+            }
+            return ConnectionStartPolicy.sessionSocksPort(configuredPort, controller.activeCorePort, sessionLive)
+        }
 
         /** Where the engine's flows went since the mux came up (direct core / chain / UDP), for the log. */
         fun flowsSummary(): String = INSTANCE?.mux?.summary() ?: ""
@@ -434,14 +450,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             preWarmScheduleJob = null
             preWarmWatchJob?.cancel()
             preWarmWatchJob = null
+            preWarmStartJob?.cancel()
+            preWarmStartJob = null
+            preWarmGeneration.incrementAndGet()
             val warm = preWarmConfig
+            val warmRunnerAlive = warmCoreAlive() && runner.port() == preWarmBindPort
             preWarmConfig = null
             if (warm != null) {
-                if (warm.coreSignature() == sessionCoreCfg.coreSignature() && preWarmBindPort == corePort) {
+                if (warm.coreSignature() == sessionCoreCfg.coreSignature() && preWarmBindPort == corePort && warmRunnerAlive) {
                     LogRepository.i("[Controller] Adopting pre-warmed core -> instant connect${if (turboMode) " (turbo)" else ""}")
                     connectAdopted = true
                 } else {
-                    LogRepository.i("[Controller] Pre-warmed core is stale (${if (warm.coreSignature() == sessionCoreCfg.coreSignature()) "port" else "config"} changed) -> restarting")
+                    val staleReason = when {
+                        !warmRunnerAlive -> "start was not alive"
+                        warm.coreSignature() != sessionCoreCfg.coreSignature() -> "config changed"
+                        else -> "port changed"
+                    }
+                    LogRepository.i("[Controller] Pre-warmed core is stale ($staleReason) -> restarting")
                     runCatching { runner.stop() }
                     // The mux below binds the user port; a warm core raised on it (plain layout) must be gone first,
                     // or the mux gives up and the whole session loses make-before-break switching (1.18.1 log:
@@ -2282,16 +2307,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // configured HTTP port): the warm core must be raised exactly like that, or it could never be adopted.
             val layout = usesScoutLayout(config)
             val coreCfg = preWarmCoreCfg(config)
+            val sameWarmConfig = preWarmConfig?.coreSignature() == coreCfg.coreSignature()
+            val warmStartPending = preWarmStartJob?.isActive == true
             val psiphonFirst = config.psiphonEnabled && config.protocol == AetherProtocol.MASQUE && config.psiphonMasqueOrder.lowercase().trim() == "psiphon_first"
             val skip = when {
                 !config.instantConnect -> "disabled in settings"
                 config.strongConnection && scoutSearchAllowed(config) -> "strong connection measures before the connect"
-                // Already warm with exactly this signature: keep it. (Restarting here turned every network
-                // capability callback into a kill-and-respawn of the healthy core - the 1-4 s restart loop
-                // that made instant connect slow.) A core that died clears preWarmConfig, so this only
-                // short-circuits while the warm core is really alive.
-                preWarmConfig?.coreSignature() == coreCfg.coreSignature() && warmCoreAlive() -> "already warm"
-                preWarmConfig?.coreSignature() == coreCfg.coreSignature() -> null
+                // Keep a same-config core or its pending bind check. Treating an in-flight start as dead caused
+                // each network callback to cancel/relaunch it, repeatedly tearing down the listener on 1819.
+                ConnectionStartPolicy.keepPreWarm(sameWarmConfig, warmCoreAlive(), warmStartPending) -> "already warm"
+                sameWarmConfig -> null
                 config.protocol == AetherProtocol.ZERO_TRUST -> "zero trust"
                 config.torEnabled -> "tor chain"
                 config.psiphonOnly -> "psiphon only"
@@ -2314,6 +2339,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 return
             }
             if (preWarmConfig != null) cancelPreWarm()
+            preWarmStartJob?.cancel()
+            val generation = preWarmGeneration.incrementAndGet()
             preWarmConfig = coreCfg
             lastPreWarmSkip = null
             preWarmBind = "${if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"}:${corePortFor(config)}"
@@ -2323,16 +2350,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val warmBind = preWarmBind
             val warmPort = preWarmBindPort
             val warmHost = if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"
-            scope.launch {
-                // The core released a moment ago may still hold the port (1.17.3 log, 15:19:43: "Address already in
-                // use" seven retries in a row right after a revoked TUN): wait for it, then start.
-                // Check bindability rather than connectability: a core can own the socket before accepting connections.
-                if (!waitForPortFree(warmHost, warmPort, 5_000L) && preWarmConfig === warmCfg) {
+            preWarmStartJob = scope.launch {
+                // The core released a moment ago may still hold the port; wait for it to become bindable.
+                if (!waitForPortFree(warmHost, warmPort, 5_000L) &&
+                    preWarmGeneration.get() == generation && preWarmConfig === warmCfg) {
                     LogRepository.w("[Controller] port $warmPort is still held -> no warm core raised this time")
                     cancelPreWarm()
                     return@launch
                 }
-                if (preWarmConfig === warmCfg) runner.start(warmCfg, warmBind, onCodeRequired = {}, inputProvider = { "" })
+                if (preWarmGeneration.get() == generation && preWarmConfig === warmCfg) {
+                    runner.start(warmCfg, warmBind, onCodeRequired = {}, inputProvider = { "" })
+                }
             }
             preWarmWatchJob?.cancel()
             preWarmWatchJob = scope.launch {
@@ -2381,6 +2409,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         preWarmWatchJob = null
         warmKeepAliveJob?.cancel()
         warmKeepAliveJob = null
+        preWarmGeneration.incrementAndGet()
+        preWarmStartJob?.cancel()
+        preWarmStartJob = null
         if (preWarmConfig == null) return
         preWarmConfig = null
         if (_status.value == ConnectionStatus.STOPPED) {
@@ -3575,7 +3606,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.w("[Controller] the search's winner ${winner.endpoint} has no live core -> connecting fresh on the edge")
             return PreSearch(pinned, false, result)
         }
-        if (live != null && mux != null && adoptCore(live, attemptId)) {
+        val canAdoptWithoutMux = ConnectionStartPolicy.canAdoptMeasuredCoreWithoutMux(cfg.connectionMode)
+        if (live != null && (mux?.isActive == true || canAdoptWithoutMux) && adoptCore(live, attemptId)) {
+            if (mux?.isActive != true) {
+                LogRepository.w("[Controller] user-port mux unavailable -> adopting the measured core on 127.0.0.1:${live.port} and routing the TUN directly to it")
+            }
             LogRepository.i("[Controller] session runs on the measured core itself: ${winner.label} ${winner.endpoint} (latency=${winner.latencyMs}ms kbps=${winner.kbps}) on 127.0.0.1:${live.port}, http ${live.httpPort}")
             return PreSearch(pinned.copy(httpPort = live.httpPort.toString()), true, result)
         }
@@ -3630,6 +3665,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         mux?.setUpstream(live.port)
         httpMux?.setUpstream(live.httpPort)
         attachRunner(runner)
+        if (mux?.isActive != true) {
+            val engineHost = scoutSessionConfig?.socksHost?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+            pointEngineAt(engineHost, live.port, chain = false)
+        }
         LogRepository.i("[Controller] Adopting the measured core: ${live.candidate.endpoint} answered in ${rtt}ms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
         notifyStatusChanged(appContext, ConnectionStatus.DATAPLANE_VALIDATED)
         notifyStatusChanged(appContext, ConnectionStatus.SOCKS_READY)

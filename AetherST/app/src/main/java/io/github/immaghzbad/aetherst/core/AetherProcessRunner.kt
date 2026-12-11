@@ -8,6 +8,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
@@ -582,14 +583,22 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 return@coroutineScope false
             }
 
-            proc = withContext(Dispatchers.IO) { pb.start() }
-
-            synchronized(lock) {
-                if (currentAttemptId.get() != attemptId) {
-                    proc?.destroyForcibly()
-                    return@coroutineScope true
+            // Register (or kill) the child inside the non-cancellable process-start block. If stop() wins while
+            // ProcessBuilder.start() is returning, dropping the result here orphaned the native listener on 1819.
+            proc = withContext(Dispatchers.IO + NonCancellable) {
+                val child = pb.start()
+                synchronized(lock) {
+                    if (currentAttemptId.get() == attemptId) {
+                        process = child
+                    } else {
+                        runCatching { child.destroyForcibly() }
+                    }
                 }
-                process = proc
+                child
+            }
+            if (currentAttemptId.get() != attemptId) {
+                runCatching { proc?.destroyForcibly() }
+                return@coroutineScope true
             }
 
             val inputJob = launch {

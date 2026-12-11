@@ -1,0 +1,32 @@
+package io.github.immaghzbad.aetherst.core
+
+import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConnectionStartPolicyTest {
+    @Test
+    fun sameConfigPendingWarmStartIsNotCancelledBeforeItsPortCheckCompletes() {
+        assertTrue(ConnectionStartPolicy.keepPreWarm(sameConfig = true, coreAlive = false, startPending = true))
+    }
+
+    @Test
+    fun changedConfigDoesNotReuseAnOldPendingWarmStart() {
+        assertFalse(ConnectionStartPolicy.keepPreWarm(sameConfig = false, coreAlive = false, startPending = true))
+    }
+
+    @Test
+    fun tunnelMayUseAnAdoptedCoreWhenTheConfiguredPortMuxCouldNotBind() {
+        assertTrue(ConnectionStartPolicy.canAdoptMeasuredCoreWithoutMux(ConnectionMode.TUNNEL))
+        assertFalse(ConnectionStartPolicy.canAdoptMeasuredCoreWithoutMux(ConnectionMode.PROXY_ONLY))
+    }
+
+    @Test
+    fun liveTunnelUsesTheAdoptedCorePortButStartupAndStoppedSessionsKeepTheConfiguredPort() {
+        assertEquals(1_829, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = true))
+        assertEquals(1_819, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = false))
+        assertEquals(1_819, ConnectionStartPolicy.sessionSocksPort(1_819, 0, sessionLive = true))
+    }
+}

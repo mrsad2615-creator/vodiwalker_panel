@@ -1,0 +1,223 @@
+package com.dynova.testing
+
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.test.core.app.ApplicationProvider
+import android.content.Context
+import com.dynova.domain.model.IslandActivity
+import com.dynova.designsystem.DynovaTheme
+import com.dynova.domain.model.AppLanguage
+import com.dynova.domain.model.IslandVisualSize
+import com.dynova.domain.model.forIslandRendering
+import com.dynova.overlay.DynovaIslandCapsule
+import com.dynova.overlay.TestScenario
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [31], qualifiers = "w800dp-h400dp-xhdpi")
+class DynovaContextPanelTests {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun notificationPanelShowsSourceAndMessageAndItsMovieButtonWorks() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val c = h.deps.coordinator
+        h.settingsFlow.value = h.settingsFlow.value.copy(titanium = h.settingsFlow.value.titanium.copy(
+            enabled = true, hideInPortrait = true, movieDurationMinutes = 0, reducedMotion = true))
+        c.previewTestScenario(TestScenario.NOTIFICATION, IslandVisualSize.LARGE)
+        rule.setContent {
+            val settings by h.settingsFlow.collectAsState()
+            val presentation by c.presentation.collectAsState()
+            val quick by c.quickActionState.collectAsState()
+            DynovaTheme(settings = settings.forIslandRendering()) {
+                Box(Modifier.size(380.dp, 300.dp)) {
+                    DynovaIslandCapsule(presentation = presentation, settings = settings.forIslandRendering(),
+                        coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
+                        screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("تلگرام · تست").assertExists()
+        rule.onNodeWithText("سارا محمدی").assertExists()
+        rule.onNodeWithText("ساعت ۷ کافه می‌بینمت؟ مستقیم همین‌جا جواب بده ✨").assertExists()
+        rule.onNodeWithText("حالت فیلم").performClick()
+        rule.waitForIdle()
+        assertEquals(0L, h.settingsFlow.value.titanium.movieUntilEpochMs)
+        rule.onNodeWithText("مدت حالت فیلم").assertExists()
+        rule.onNodeWithText("شروع").performClick()
+        rule.waitForIdle()
+        assertEquals(-1L, h.settingsFlow.value.titanium.movieUntilEpochMs)
+        assertTrue(h.settingsFlow.value.islandEnabled)
+    }
+    @Test fun titaniumMusicShowsEssentialsAndOmitsTheRemovedPlayerControls() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val c = h.deps.coordinator
+        h.settingsFlow.value = h.settingsFlow.value.copy(titanium = h.settingsFlow.value.titanium.copy(enabled = true, reducedMotion = true))
+        c.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.LARGE)
+        rule.setContent {
+            val settings by h.settingsFlow.collectAsState()
+            val p by c.presentation.collectAsState()
+            val quick by c.quickActionState.collectAsState()
+            val music = p.primaryActivity as? IslandActivity.Music
+            val shown = if (music == null) p else p.copy(primaryActivity = music.copy(
+                capabilities = music.capabilities.copy(canOpenApp = true),
+                availableSessions = listOf(
+                    music.availableSessions.first().copy(sessionKey = "first", appName = "PlayerOne"),
+                    music.availableSessions.first().copy(sessionKey = "second", appName = "PlayerTwo", isSelected = false),
+                    music.availableSessions.first().copy(sessionKey = "third", appName = "PlayerTre", isSelected = false)
+                )))
+            DynovaTheme(settings = settings.forIslandRendering()) {
+                Box(Modifier.size(380.dp, 396.dp)) {
+                    DynovaIslandCapsule(presentation = shown, settings = settings.forIslandRendering(),
+                        coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
+                        screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        val panel = rule.onNodeWithTag("titanium_music_panel").fetchSemanticsNode().boundsInRoot
+        val density = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
+        assertTrue("Compact music content should fit within 240dp, was ${panel.height / density}", panel.height / density <= 240f)
+        rule.onNodeWithContentDescription("آهنگ قبلی").assertIsDisplayed()
+        rule.onNodeWithContentDescription("مکث").assertIsDisplayed()
+        rule.onNodeWithContentDescription("آهنگ بعدی").assertIsDisplayed()
+        rule.onNodeWithContentDescription("صدای رسانه").assertIsDisplayed()
+        rule.onNodeWithText("PlayerOne").assertDoesNotExist()
+        rule.onNodeWithText("PlayerTwo").assertDoesNotExist()
+        rule.onNodeWithText("PlayerTre").assertDoesNotExist()
+        rule.onNodeWithText("باز کردن").assertDoesNotExist()
+        rule.onNodeWithText("−10s").assertDoesNotExist()
+        rule.onNodeWithContentDescription("صدای رسانه").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
+        rule.waitForIdle()
+        assertEquals(30, c.mediaVolumePercent.value)
+        rule.onNodeWithContentDescription("مکث").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("پخش").assertIsDisplayed()
+    }
+
+    @Test fun moviePickerStartsAtExactChosenMinute() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val c = h.deps.coordinator
+        h.settingsFlow.value = h.settingsFlow.value.copy(titanium = h.settingsFlow.value.titanium.copy(enabled = true, reducedMotion = true))
+        c.previewTestScenario(TestScenario.NOTIFICATION, IslandVisualSize.LARGE)
+        rule.setContent {
+            val settings by h.settingsFlow.collectAsState()
+            val p by c.presentation.collectAsState()
+            val quick by c.quickActionState.collectAsState()
+            DynovaTheme(settings = settings.forIslandRendering()) {
+                Box(Modifier.size(380.dp, 396.dp)) {
+                    DynovaIslandCapsule(presentation = p, settings = settings.forIslandRendering(), coordinator = c,
+                        artworkCache = c.artworkCache, quickActionState = quick, screenInteractive = true,
+                        maxAvailableWidth = 360.dp, isInlinePreview = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("حالت فیلم").performClick()
+        rule.onNodeWithText("60 دقیقه").performClick()
+        rule.onNodeWithText("+ دقیقه").performClick()
+        rule.onNodeWithText("شروع").performClick()
+        rule.waitForIdle()
+        assertEquals(61, h.settingsFlow.value.titanium.movieDurationMinutes)
+        assertEquals(c.clock.currentTimeMillis() + 61 * 60_000L, h.settingsFlow.value.titanium.movieUntilEpochMs)
+    }
+
+    @Test fun titaniumHorizontalGesturesUseIndependentActions() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val c = h.deps.coordinator
+        h.settingsFlow.value = h.settingsFlow.value.copy(titanium = h.settingsFlow.value.titanium.copy(
+            enabled = true, swipeLeft = com.dynova.domain.model.GestureAction.MEDIA_NEXT,
+            swipeRight = com.dynova.domain.model.GestureAction.MEDIA_PREVIOUS))
+        c.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.SMALL)
+        rule.waitForIdle()
+        val before = (c.presentation.value.primaryActivity as IslandActivity.Music).trackSignature
+        c.onSwipeLeft()
+        rule.waitForIdle()
+        val next = (c.presentation.value.primaryActivity as IslandActivity.Music).trackSignature
+        assertNotEquals(before, next)
+        c.onSwipeRight()
+        rule.waitForIdle()
+        assertEquals(before, (c.presentation.value.primaryActivity as IslandActivity.Music).trackSignature)
+    }
+
+    @Test fun originalIslandCompactMusicAndMoviePickerCanBeEnabledIndependently() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val c = h.deps.coordinator
+        h.settingsFlow.value = h.settingsFlow.value.copy(
+            legacyAdditions = h.settingsFlow.value.legacyAdditions.copy(compactMusicPanel = true,
+                directActivityPanel = true, movieButtonInPanel = true, movieDurationMinutes = 0))
+        c.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.LARGE)
+        rule.setContent {
+            val settings by h.settingsFlow.collectAsState()
+            val p by c.presentation.collectAsState()
+            val quick by c.quickActionState.collectAsState()
+            DynovaTheme(settings = settings.forIslandRendering()) {
+                Box(Modifier.size(380.dp, 296.dp)) {
+                    DynovaIslandCapsule(presentation = p, settings = settings.forIslandRendering(), coordinator = c,
+                        artworkCache = c.artworkCache, quickActionState = quick, screenInteractive = true,
+                        maxAvailableWidth = 360.dp, isInlinePreview = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithContentDescription("مکث").assertIsDisplayed()
+        rule.onNodeWithText("حالت فیلم").performClick()
+        rule.onNodeWithText("مدت حالت فیلم").assertIsDisplayed()
+        rule.onNodeWithText("شروع").performClick()
+        rule.waitForIdle()
+        assertEquals(-1L, h.settingsFlow.value.legacyAdditions.movieUntilEpochMs)
+        assertEquals(0L, h.settingsFlow.value.titanium.movieUntilEpochMs)
+        c.stopMovieMode()
+        rule.waitForIdle()
+        assertEquals(0L, h.settingsFlow.value.legacyAdditions.movieUntilEpochMs)
+    }
+
+    @Test fun originalDetailedMusicPanelIsRetainedWhenCompactChoiceIsOff() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val c = h.deps.coordinator
+        c.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.LARGE)
+        rule.setContent {
+            val settings by h.settingsFlow.collectAsState()
+            val p by c.presentation.collectAsState()
+            val quick by c.quickActionState.collectAsState()
+            val music = p.primaryActivity as? IslandActivity.Music
+            val shown = if (music == null) p else p.copy(primaryActivity = music.copy(
+                availableSessions = listOf(music.availableSessions.first().copy(appName = "PlayerOne"),
+                    music.availableSessions.first().copy(sessionKey = "other", appName = "PlayerTwo", isSelected = false))))
+            DynovaTheme(settings = settings.forIslandRendering()) {
+                Box(Modifier.size(380.dp, 396.dp)) {
+                    DynovaIslandCapsule(presentation = shown, settings = settings.forIslandRendering(), coordinator = c,
+                        artworkCache = c.artworkCache, quickActionState = quick, screenInteractive = true,
+                        maxAvailableWidth = 360.dp, isInlinePreview = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("PlayerOne").assertExists()
+        rule.onNodeWithText("PlayerTwo").assertExists()
+        rule.onNodeWithContentDescription("صدا و خروجی").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("−10s").assertExists()
+        rule.onNodeWithText("+10s").assertExists()
+    }
+
+}

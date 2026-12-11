@@ -1,0 +1,163 @@
+name: DYNOVA Velocity & Perf
+
+on:
+  workflow_dispatch:
+    inputs:
+      android_profile:
+        description: 'Run full Android Gradle --profile build timing (adds ~5-10 min)'
+        type: boolean
+        default: false
+  push:
+    branches:
+      - arena/ad705d32-vodiwalker-panel
+    paths:
+      - 'DYNOVA/**'
+      - 'tools/**'
+      - '.github/workflows/velocity-perf.yml'
+      - '.github/scripts/**'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dynova-velocity-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  velocity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout (with base history for delta)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 50
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node 22
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+
+      - name: Measure design & code velocity metrics
+        id: metrics
+        run: |
+          mkdir -p velocity-out
+          python3 tools/velocity/repo_metrics.py . velocity-out/repo.json
+
+      - name: Load baseline (latest main artifact, else committed seed)
+        id: baseline
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          cp tools/velocity/baseline.json velocity-out/baseline.json
+          echo "source=committed-seed" >> "$GITHUB_OUTPUT"
+          RUN_ID=$(gh api "repos/$GH_REPO/actions/workflows/velocity-perf.yml/runs?branch=$BASE_BRANCH&status=success&per_page=1" --jq '.workflow_runs[0].id // empty' || true)
+          if [ -n "$RUN_ID" ]; then
+            ART_ID=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/artifacts" --jq '[.artifacts[] | select(.name | startswith("dynova-velocity-")) | select(.expired == false)][0].id // empty' || true)
+            if [ -n "$ART_ID" ]; then
+              if gh api "repos/$GH_REPO/actions/artifacts/$ART_ID/zip" > /tmp/base_velocity.zip 2>/dev/null; then
+                mkdir -p /tmp/base_velocity && python3 -m zipfile -e /tmp/base_velocity.zip /tmp/base_velocity
+                if [ -f /tmp/base_velocity/velocity-summary.json ]; then
+                  cp /tmp/base_velocity/velocity-summary.json velocity-out/baseline.json
+                  echo "source=main-run-$RUN_ID" >> "$GITHUB_OUTPUT"
+                fi
+              fi
+            fi
+          fi
+          echo "Baseline: $(grep '^source=' "$GITHUB_OUTPUT")"
+
+      # Optional private preview speed suite: runs automatically if .dynova-preview is present
+      # (e.g. self-hosted runner or decrypted private artifact) — NEVER uploads private assets.
+      - name: Web preview toolchain & CDP speed suite (if present)
+        if: hashFiles('.dynova-preview/package.json') != ''
+        working-directory: .dynova-preview
+        run: |
+          npm ci
+          npm run check
+          npm test
+          npm run bench
+          (node server.mjs & echo $! > /tmp/dynova_srv.pid)
+          sleep 1
+          npm run perf || true
+          kill "$(cat /tmp/dynova_srv.pid)" || true
+
+      - name: Set up JDK 17 & Gradle (optional Android profile)
+        if: inputs.android_profile == true
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle (optional Android profile)
+        if: inputs.android_profile == true
+        uses: gradle/actions/setup-gradle@v5
+
+      - name: Profile Android build tasks (--profile)
+        if: inputs.android_profile == true
+        working-directory: DYNOVA/dynova
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8" \
+            --max-workers=4 --profile :app:assembleDebug :testing:testDebugUnitTest --continue || true
+          python3 ../../tools/velocity/gradle_profile.py . ../../velocity-out/gradle.json
+
+      - name: Render Markdown + standalone HTML dashboard
+        run: |
+          python3 tools/velocity/render_report.py \
+            --repo velocity-out/repo.json \
+            --baseline velocity-out/baseline.json \
+            --gradle velocity-out/gradle.json \
+            --web-dir .dynova-preview/.bench \
+            --md velocity-out/VELOCITY_REPORT.md \
+            --html velocity-out/velocity-dashboard.html \
+            --json velocity-out/velocity-summary.json
+
+      - name: Validate zero broken Android XML resources
+        run: |
+          python3 - <<'PY'
+          import json, sys
+          bad = json.load(open('velocity-out/repo.json'))['xml']['invalidFiles']
+          if bad:
+              print('Invalid Android XML resources:', bad)
+              sys.exit(1)
+          print('All Android XML resources valid.')
+          PY
+
+      - name: Publish summary to GitHub Step Summary
+        if: always()
+        run: cat velocity-out/VELOCITY_REPORT.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Update commit velocity comment (single upsert, no spam)
+        if: always() && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          REPORT_PATH: velocity-out/VELOCITY_REPORT.md
+        run: |
+          for id in $(gh api "repos/$GH_REPO/commits/$GITHUB_SHA/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- dynova-velocity-report -->")) | .id'); do
+            gh api -X DELETE "repos/$GH_REPO/comments/$id" || true
+          done
+          gh api -X POST "repos/$GH_REPO/commits/$GITHUB_SHA/comments" \
+            -f body="$(cat "$REPORT_PATH")" > /dev/null
+
+      - name: Upload velocity JSON + HTML dashboard (public-safe, no private assets)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dynova-velocity-${{ github.run_id }}
+          path: |
+            velocity-out/velocity-summary.json
+            velocity-out/VELOCITY_REPORT.md
+            velocity-out/velocity-dashboard.html
+          if-no-files-found: error
+          retention-days: 30

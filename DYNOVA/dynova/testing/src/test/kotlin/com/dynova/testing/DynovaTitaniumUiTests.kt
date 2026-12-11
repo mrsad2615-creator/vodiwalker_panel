@@ -1,0 +1,155 @@
+package com.dynova.testing
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.dynova.domain.model.IslandVisualSize
+import com.dynova.domain.model.IslandDisplayState
+import com.dynova.overlay.TestScenario
+import com.dynova.domain.model.AppLanguage
+import com.dynova.presentation.DynovaAppRoot
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [31], qualifiers = "w393dp-h873dp-xhdpi")
+class DynovaTitaniumUiTests {
+    @get:Rule val rule = createComposeRule()
+
+    @Test fun bothModesOpenActivityPanelOnFirstTap() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val coordinator = h.deps.coordinator
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.runOnIdle { coordinator.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.SMALL) }
+        rule.waitForIdle()
+        rule.runOnIdle { coordinator.onShortTap() }
+        rule.waitForIdle()
+        assertEquals(IslandDisplayState.EXPANDED, coordinator.presentation.value.displayState)
+        assertFalse(coordinator.presentation.value.isMediumCard)
+        rule.runOnIdle {
+            h.settingsFlow.value = h.settingsFlow.value.copy(titanium = h.settingsFlow.value.titanium.copy(enabled = true))
+            coordinator.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.SMALL)
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { coordinator.onShortTap() }
+        rule.waitForIdle()
+        assertEquals(IslandDisplayState.EXPANDED, coordinator.presentation.value.displayState)
+    }
+
+    @Test fun titaniumTapOpensContextPanelEvenWithOldCyclePreference() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val coordinator = h.deps.coordinator
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.runOnIdle {
+            h.settingsFlow.value = h.settingsFlow.value.copy(titanium = h.settingsFlow.value.titanium.copy(enabled = true, tapCyclesSizes = true))
+            coordinator.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.SMALL)
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { coordinator.onShortTap() }
+        rule.waitForIdle()
+        assertEquals(IslandDisplayState.EXPANDED, coordinator.presentation.value.displayState)
+        rule.runOnIdle { coordinator.onShortTap() }
+        rule.waitForIdle()
+        assertEquals(IslandDisplayState.COMPACT, coordinator.presentation.value.displayState)
+        assertFalse(coordinator.presentation.value.isMediumCard)
+    }
+
+    @Test fun movieModeCanBeEndedFromHomeWithoutChangingMasterSwitch() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.runOnIdle { h.settingsFlow.value = h.settingsFlow.value.copy(titanium =
+            h.settingsFlow.value.titanium.copy(enabled = true, movieDurationMinutes = 0)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("شروع حالت فیلم").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(-1L, h.settingsFlow.value.titanium.movieUntilEpochMs)
+        assertTrue(h.settingsFlow.value.islandEnabled)
+        rule.onNodeWithText("پایان حالت فیلم").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(0L, h.settingsFlow.value.titanium.movieUntilEpochMs)
+        assertTrue(h.settingsFlow.value.islandEnabled)
+    }
+
+    @Test fun expiredPersistedMovieDeadlineIsClearedWithoutEnablingIsland() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val coordinator = h.deps.coordinator
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.runOnIdle {
+            h.settingsFlow.value = h.settingsFlow.value.copy(islandEnabled = false, titanium =
+                h.settingsFlow.value.titanium.copy(enabled = true, movieUntilEpochMs = coordinator.clock.currentTimeMillis() - 1000L))
+        }
+        rule.waitForIdle()
+        assertEquals(0L, h.settingsFlow.value.titanium.movieUntilEpochMs)
+        assertFalse(h.settingsFlow.value.islandEnabled)
+    }
+
+    @Test fun settingsPageIsReachableAndOptInPreservesLegacy() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val oldTheme = h.settingsFlow.value.themeMode
+        val oldWidth = h.settingsFlow.value.compactWidthDp
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.onNodeWithText("تنظیمات").performClick()
+        rule.onNodeWithText("جزیرهٔ تیتانیوم").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("فعال‌کردن حالت تیتانیوم").assertExists()
+        // Toggle is a distinct semantics node; invoke its row's switch by matching state.
+        rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch))[0].performClick()
+        rule.waitForIdle()
+        assertTrue(h.settingsFlow.value.titanium.enabled)
+        assertEquals(oldTheme, h.settingsFlow.value.themeMode)
+        assertEquals(oldWidth, h.settingsFlow.value.compactWidthDp)
+    }
+    @Test fun legacyAdditionsScreenAllowsCompactOptionWithoutTouchingTitaniumOrLegacyGeometry() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val width = h.settingsFlow.value.compactWidthDp
+        val titanium = h.settingsFlow.value.titanium
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.onNodeWithText("تنظیمات").performClick()
+        rule.onNodeWithText("امکانات تازهٔ جزیرهٔ قبلی").performScrollTo().performClick()
+        rule.onNodeWithText("پنل موسیقی جمع‌وجور").assertExists()
+        rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch))[0].performClick()
+        rule.waitForIdle()
+        assertTrue(h.settingsFlow.value.legacyAdditions.compactMusicPanel)
+        assertEquals(width, h.settingsFlow.value.compactWidthDp)
+        assertEquals(titanium, h.settingsFlow.value.titanium)
+    }
+
+    @Test fun originalModeCanUseMovieModeFromHomeAndStopIndependently() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.runOnIdle { h.settingsFlow.value = h.settingsFlow.value.copy(legacyAdditions =
+            h.settingsFlow.value.legacyAdditions.copy(movieDurationMinutes = 0)) }
+        rule.waitForIdle()
+        rule.onNodeWithText("شروع حالت فیلم").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(-1L, h.settingsFlow.value.legacyAdditions.movieUntilEpochMs)
+        assertEquals(0L, h.settingsFlow.value.titanium.movieUntilEpochMs)
+        rule.onNodeWithText("پایان حالت فیلم").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(0L, h.settingsFlow.value.legacyAdditions.movieUntilEpochMs)
+    }
+
+    @Test fun directOpenIsOptionalForOriginalMode() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
+        val c = h.deps.coordinator
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.runOnIdle {
+            h.settingsFlow.value = h.settingsFlow.value.copy(legacyAdditions =
+                h.settingsFlow.value.legacyAdditions.copy(directActivityPanel = true))
+            c.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.SMALL)
+        }
+        rule.waitForIdle()
+        rule.runOnIdle { c.onShortTap() }
+        rule.waitForIdle()
+        assertEquals(IslandDisplayState.EXPANDED, c.presentation.value.displayState)
+        assertFalse(c.presentation.value.isMediumCard)
+    }
+
+}

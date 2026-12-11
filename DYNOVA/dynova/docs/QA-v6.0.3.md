@@ -1,0 +1,10 @@
+# DYNOVA 6.0.3 — Android 12 overlay compatibility
+
+- Package `com.dynova.island`; version code 603; Android 10+ (API 29); target API 35.
+- APK SHA-256: `6e7db42f29982777d95700f5868272c4e48f5ad7afefa609499fbcd2aa8f41c7`.
+- Release signing certificate SHA-256 `567af904dd1bec47cd02a9c76fa6c47f20250bed868dfa44ab03c4f23b689e23`, matches the prior release. `apksigner verify --min-sdk-version 23` verifies v1, v2, and v3; zipalign verification succeeds.
+- `testDebugUnitTest lintDebug :app:lintVitalRelease :app:assembleRelease` succeeded on JDK 17. Test result XMLs report 50 tests, zero failures/errors/skips; lint may report warnings.
+- On Android 12/12L (API 31/32), detected Xiaomi, POCO and Redmi devices use the same overlay window width through compact, expanded, interactive and split states on both engines; tests check width and x/y invariants for representative states and reply. Four existing frame-by-frame Compose single/split transitions (Persian and English) also run on API 31 in Robolectric. Other OEMs and Android versions retain normal behavior.
+- The window height still changes after the collapse transition. The larger transparent window width also makes the touch-capturing area wider in compact mode. On affected devices the permissions screen explains this and suggests the W2 engine below the status bar if there is interference. This may not eliminate all touch conflicts.
+- Home has a new bilingual quick-access grid for music, alerts, appearance, activities, settings and permissions. Automated checks do not substitute for testing layouts and navigation on the user's handset.
+- No physical device was connected to ADB. Robolectric cannot reproduce MIUI WindowManager, SurfaceFlinger, touch dispatch, display cutouts or real hardware. The horizontal-window fix is a mitigation for a suspected OEM relayout issue, not a confirmed diagnosis or verified solution. Test actual expansion/collapse in single and split states, status-bar taps/swipes, cutout alignment and notifications on POCO X3 Pro Android 12.

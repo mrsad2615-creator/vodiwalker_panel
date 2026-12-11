@@ -124,3 +124,12 @@ done
 cd "$DYNOVA/testing"
 # the stdlib must be on the *runtime* classpath too, not only at compile time
 "$JAVA_HOME/bin/java" -cp "$STDLIB:$CP:$WORK/tests/tests.jar" org.junit.Runner "${CLASSES[@]}"
+
+# ---- 5. checks on the hand-written JavaScript ----------------------------------------------
+# The preview and the effects lab are second implementations of rules that also exist in
+# Kotlin. They are only worth having if they cannot drift, so they are checked here rather
+# than trusted.
+cd "$ROOT"
+if command -v node >/dev/null 2>&1; then
+  node tools/jvm-tests/check-compact-chrome.mjs | tail -3
+fi

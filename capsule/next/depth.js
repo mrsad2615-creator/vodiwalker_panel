@@ -33,6 +33,7 @@
 import { INK, TYPE } from './tokens.js';
 
 const n = (v) => (Math.round(v * 100) / 100).toString();
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /* ---- the one light ----------------------------------------------------------------------
    A direction, not a position: (x, y) in [-1, 1] where (-0.35, -1) is above and slightly to
@@ -121,6 +122,17 @@ export function defs(g, o = {}) {
       <stop offset="1" stop-color="transparent"/>
     </radialGradient>
 
+    <!-- the illumination the material lights itself with, from WWDC25's Liquid Glass:
+         "the material illuminates from within… starting right under your fingertips, the
+         glow spreads throughout the element". It is a radial source at the point of contact
+         and it is what separates a surface that *reacts* from a surface that is *lit*. -->
+    <radialGradient id="${key}-lit" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="rgba(255,255,255,0.30)"/>
+      <stop offset="0.34" stop-color="rgba(255,255,255,0.11)"/>
+      <stop offset="0.72" stop-color="rgba(255,255,255,0.025)"/>
+      <stop offset="1" stop-color="transparent"/>
+    </radialGradient>
+
     <clipPath id="${key}-shellclip">
       <rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(g.R_OUTER)}"/>
     </clipPath>
@@ -148,11 +160,57 @@ export function keyFor(g) {
  *
  * Drawn first, before anything can sit on it.
  */
-export function panel(g) {
+export function panel(g, o = {}) {
   const key = keyFor(g);
   const r = g.R_OUTER;
   return `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-body)"/>`
-    + `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-spec)"/>`;
+    + `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-spec)"/>`
+    + litFrom(g, o);
+}
+
+/**
+ * The illumination, as its own pass so it can be driven by anything.
+ *
+ * Apple's description is precise enough to implement: the glow starts under the point of
+ * contact, spreads *throughout* the element, and spills onto nearby glass. That is a radial
+ * source with a wide falloff, drawn in screen space over the panel and clipped to the shell —
+ * not a highlight that tracks an edge, and not a shadow.
+ *
+ * `o.litAt` is `{ x, y, intensity }` in capsule coordinates. With no source there is no pass,
+ * so a capsule nobody is touching costs nothing.
+ *
+ * @returns {string} an empty string when nothing is illuminating the surface
+ */
+export function litFrom(g, o = {}) {
+  const src = o.litAt;
+  if (!src) return '';
+  const amount = clamp01(Number(src.intensity) || 0);
+  if (amount <= 0.005) return '';
+  const key = keyFor(g);
+  const w = Math.max(1, g.W);
+  const h = Math.max(1, g.H);
+  // the gradient is drawn in objectBoundingBox space, so the source is normalised to the shell
+  const cx = clamp01((Number(src.x) || 0) / w);
+  const cy = clamp01((Number(src.y) || 0) / h);
+  // a touch in the middle of a 250 dp capsule should not look like a touch at its end: the
+  // radius is in *height* units, the way the Fresnel band is, so it stays circular on a surface
+  // six times wider than it is tall
+  const r = Math.max(0.35, Math.min(1.6, (w / h) * 0.22));
+  // Apple's own phrasing is "a form of feedback", and a 30 % white pool across half the shell
+  // is a highlight, not feedback. The first pass was measured on a render and halved: a touch
+  // should be *seen*, not read as a change of material.
+  return `<g clip-path="url(#${key}-shellclip)" pointer-events="none">`
+    + `<radialGradient id="${key}-litlive" gradientUnits="objectBoundingBox"`
+    + ` cx="${cx.toFixed(3)}" cy="${cy.toFixed(3)}" r="${r.toFixed(3)}"`
+    + ` fx="${cx.toFixed(3)}" fy="${cy.toFixed(3)}">`
+    + `<stop offset="0" stop-color="rgba(255,255,255,${(0.13 * amount).toFixed(3)})"/>`
+    + `<stop offset="0.30" stop-color="rgba(255,255,255,${(0.048 * amount).toFixed(3)})"/>`
+    + `<stop offset="0.66" stop-color="rgba(255,255,255,${(0.012 * amount).toFixed(3)})"/>`
+    + `<stop offset="1" stop-color="transparent"/>`
+    + `</radialGradient>`
+    + `<rect x="0" y="0" width="${n(w)}" height="${n(h)}" rx="${n(g.R_OUTER)}"`
+    + ` fill="url(#${key}-litlive)"/>`
+    + `</g>`;
 }
 
 /* ---- the lens -----------------------------------------------------------------------------
@@ -327,12 +385,21 @@ export function sweepIntensity(pos) {
    weight so the capsule escalates rather than shouts:
 
      · the rim (thinnest, always present)
-     · the reading's ink (strongest, read first)
-     · the instrument's own indicator (context, read last)
+     · the instrument's own indicator (context, read second)
+     · …and *not* the reading's ink
+
+   That last line is a correction, and it was measured. Red at #FF453A sits at APCA Lc 36 on
+   black; the reading is 16 px at weight 650 and needs Lc 60. So the old cascade made the one
+   numeral a person must read in an emergency the least legible numeral on the surface — the
+   colour was competing with the information it was meant to promote.
+
+   White reaches Lc 90 on the same background. The urgent reading is now the *brightest* thing
+   in the capsule and its urgency is carried by the ring, the halo and the mark, which only
+   need Lc 30 because they are not text. Colour is the signal. Brightness is the information.
    ------------------------------------------------------------------------------------------ */
 
 export function toneInk(tone, o = {}) {
-  if (tone === 'CRITICAL') return INK.CRITICAL;
+  // a numeral is never tinted; see the note above and INK_ROLE in tokens.js
   if (o.expressive && tone === 'CAUTION') return INK.CAUTION;
   if (o.expressive && tone === 'AFFIRM') return INK.AFFIRM;
   return INK.HEADLINE;
@@ -340,6 +407,8 @@ export function toneInk(tone, o = {}) {
 
 /** The cascade above, as multipliers on the base alpha of each layer. */
 export function toneCascade(tone) {
-  if (tone === 'CRITICAL') return { rim: 1, ink: 1, instrument: 0.85 };
+  // `ink` stays 0 by design: the reading is the one element that must never lose contrast to
+  // a hue. Everything else may carry the tone.
+  if (tone === 'CRITICAL') return { rim: 1, ink: 0, instrument: 0.85 };
   return { rim: 0, ink: 0, instrument: 0 };
 }

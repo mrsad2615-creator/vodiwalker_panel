@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DYNOVA · capsule — live specimens</title>
 <style>
+/* ---- the two surfaces ------------------------------------------------------------------- */
+.surf{display:grid;grid-template-columns:1fr 1fr;gap:26px;max-width:900px;margin-bottom:22px;align-items:start}
+@media (max-width:760px){.surf{grid-template-columns:1fr}}
+.surf-block .stage{background:#0b0b0d;border:.5px solid rgba(255,255,255,.07);border-radius:14px;padding:18px;min-height:86px;display:flex;justify-content:center}
+.surf-chips{display:flex;flex-wrap:wrap;gap:10px;background:#0b0b0d;border:.5px solid rgba(255,255,255,.07);border-radius:14px;padding:18px;min-height:86px;align-content:flex-start}
+.surf-note{margin-top:9px;font:500 10.5px/1.7 ui-monospace,monospace;color:#5c646f}
+
+/* ---- illumination ----------------------------------------------------------------------- */
+.lit-bench{display:grid;grid-template-columns:290px 1fr;gap:26px;align-items:center;max-width:900px;margin-bottom:22px}
+@media (max-width:700px){.lit-bench{grid-template-columns:1fr}}
+.lit-bench .stage{background:#0b0b0d;border:.5px solid rgba(255,255,255,.07);border-radius:14px;padding:22px 20px;cursor:crosshair;touch-action:none}
+.lit-read{font:500 11px/1.8 ui-monospace,monospace;color:#8f98a5;margin-top:10px}
+.lit-read b{color:#e8ebf0}
+
 /* ---- the arbitration bench ------------------------------------------------------------- */
 .intel{display:grid;grid-template-columns:minmax(300px,360px) 1fr;gap:28px;align-items:start;max-width:900px;margin-bottom:10px}
 @media (max-width:760px){.intel{grid-template-columns:1fr}}
@@ -152,6 +166,30 @@ rather than by taste. The readout shows the live numbers.</p>
   </div>
 </div>
 
+<h2>Two surfaces — the capsule and the chip</h2>
+<div class="surf">
+  <div class="surf-block">
+    <div class="tag">THE CAPSULE · 250 × 36 dp</div>
+    <div class="stage" id="surfCapsule"></div>
+    <div class="surf-note" id="surfCapsuleNote"></div>
+  </div>
+  <div class="surf-block">
+    <div class="tag">THE CHIP · 96 × 28 dp · Android's text rule</div>
+    <div class="surf-chips" id="surfChips"></div>
+    <div class="surf-note" id="surfChipNote"></div>
+  </div>
+</div>
+
+<h2>Illumination — light from the point of contact</h2>
+<div class="lit-bench">
+  <div class="stage" id="litStage" style="width:250px"></div>
+  <div class="lit-side">
+    <div class="tag">drag across the capsule</div>
+    <div class="lit-read" id="litRead">no source · the material is unlit</div>
+    <div class="hint" style="margin-top:8px">WWDC25: “the material illuminates from within — starting right under your fingertips, the glow spreads throughout the element.”</div>
+  </div>
+</div>
+
 <h2>Arbitration — eight live things, one capsule</h2>
 <div class="intel">
   <div class="intel-stage">
@@ -176,6 +214,7 @@ rather than by taste. The readout shows the live numbers.</p>
 import { capsule } from './next/layout.js';
 import { ambientPhase, wantsFrame, ambientPeriod } from './next/instruments.js';
 import { decide, urgency, mayInterrupt } from './next/arbiter.js';
+import { chipSvg, chipContent, CHIP, chipTextWidth } from './next/chip.js';
 import { budget, breath, phase as phaseOf } from './next/motion.js';
 
 const NOW0 = Date.now();
@@ -441,6 +480,100 @@ for (let i = 0; i < 6; i++) {
   if (svg) { svg.setAttribute('width', '250'); svg.setAttribute('height', '36'); }
   strip.append(stage);
 }
+
+/* ---- the two surfaces -------------------------------------------------------------------
+   The capsule and the chip are not the same design at two sizes; they answer different
+   questions with different budgets. Showing them side by side is the only honest way to say
+   that: a 250 × 36 capsule can carry a reading and a mark, a 96 × 28 chip can carry one word.
+   ---------------------------------------------------------------------------------------- */
+
+const surfNow = Date.now();
+const SURF_ACTS = [
+  ['timer 15 min', { type:'Timer', mode:'COUNTDOWN', label:'Focus', totalDurationMs:900000,
+    remainingAtAnchorMs:900000, anchorMs:surfNow, isRunning:true }],
+  ['battery 3%',   { type:'Battery', percentage:3, isCharging:false, isLowBattery:true }],
+];
+
+// the capsule, drawn at its real size and scaled for the page
+const capStage = document.getElementById('surfCapsule');
+const capNote = document.getElementById('surfCapsuleNote');
+{
+  const act = SURF_ACTS[0][1];
+  const built = capsule({ activity: act, width: 250, now: surfNow });
+  capStage.innerHTML = built.svg;
+  const svg = capStage.firstElementChild;
+  if (svg) { svg.setAttribute('width','250'); svg.setAttribute('height','36'); }
+  capNote.innerHTML = `reading <b>${built.facts.value}</b> · can carry a mark and a reading · `
+    + `ink Lc ${'≈104'} on black`;
+}
+
+// the chip, five of them, each with its own verdict
+const chipWrap = document.getElementById('surfChips');
+const chipNote = document.getElementById('surfChipNote');
+const CHIP_CASES = [
+  { type:'Timer', mode:'COUNTDOWN', totalDurationMs:300000, remainingAtAnchorMs:120000, anchorMs:surfNow, isRunning:true },
+  { type:'Timer', mode:'COUNTDOWN', totalDurationMs:300000, remainingAtAnchorMs:24000, anchorMs:surfNow, isRunning:true },
+  { type:'Call', callStatus:'INCOMING', callerLabel:'Aria' },
+  { type:'Battery', percentage:3 },
+  { type:'Connectivity', kind:'BLUETOOTH_CONNECTED', deviceName:'AirPods Pro' },
+];
+let modes = [];
+for (const act of CHIP_CASES) {
+  const c = chipContent(act, surfNow);
+  modes.push(c.mode);
+  const holder = document.createElement('div');
+  holder.style.cssText = 'display:flex;flex-direction:column;gap:4px;align-items:flex-start';
+  holder.innerHTML = chipSvg({ activity: act, now: surfNow, content: c });
+  const cap = document.createElement('span');
+  cap.style.cssText = 'font:500 9px ui-monospace,monospace;color:#4b525c';
+  cap.textContent = `${c.mode}${c.text ? ' · ' + c.text : ' · icon only'}`;
+  holder.append(cap);
+  chipWrap.append(holder);
+}
+chipNote.innerHTML = `text budget <b>${CHIP.TEXT_W} dp</b> of ${CHIP.MAX_W} · `
+  + `whole text, else more than half, else the icon alone`;
+
+/* ---- illumination ----------------------------------------------------------------------
+   The pointer is the light. It is the one effect that cannot be shown in a screenshot, so the
+   page lets you put your finger on it.
+   ---------------------------------------------------------------------------------------- */
+
+const litStage = document.getElementById('litStage');
+const litRead = document.getElementById('litRead');
+const LIT_ACT = { type:'Timer', mode:'COUNTDOWN', label:'Focus', totalDurationMs:900000,
+  remainingAtAnchorMs:540000, anchorMs:surfNow, isRunning:true };
+let litAt = null;
+
+function drawLit() {
+  const built = capsule({ activity: LIT_ACT, width: 250, now: Date.now(), litAt });
+  litStage.innerHTML = built.svg;
+  const svg = litStage.firstElementChild;
+  if (svg) { svg.setAttribute('width','250'); svg.setAttribute('height','36');
+    svg.style.display = 'block'; svg.style.margin = '0 auto'; }
+  litRead.innerHTML = litAt
+    ? `source <b>${Math.round(litAt.x)}, ${Math.round(litAt.y)}</b> · intensity <b>${litAt.intensity.toFixed(2)}</b>`
+    : 'no source · the material is unlit';
+}
+
+function litFromEvent(e) {
+  const r = litStage.querySelector('svg')?.getBoundingClientRect();
+  if (!r) return null;
+  // the stage is 250 dp wide and the capsule is 250 dp wide, so the mapping is the scale factor
+  const sx = 250 / r.width;
+  const sy = 36 / r.height;
+  const x = Math.max(0, Math.min(250, (e.clientX - r.left) * sx));
+  const y = Math.max(0, Math.min(36, (e.clientY - r.top) * sy));
+  // intensity peaks in the middle and falls off at the rim, the way a thumb does
+  const edge = Math.min(x, 250 - x) / 125;
+  return { x, y, intensity: 0.45 + 0.55 * Math.min(1, edge * 1.4) };
+}
+
+litStage.addEventListener('pointerdown', (e) => { litAt = litFromEvent(e); drawLit(); });
+litStage.addEventListener('pointermove', (e) => {
+  if (e.buttons || e.pointerType === 'touch') { litAt = litFromEvent(e); drawLit(); }
+});
+litStage.addEventListener('pointerleave', () => { litAt = null; drawLit(); });
+drawLit();
 
 /* ---- the arbitration bench --------------------------------------------------------------
    The one thing a screenshot cannot show: the capsule choosing. Every contender here is a

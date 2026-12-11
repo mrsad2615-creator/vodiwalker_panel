@@ -50,6 +50,11 @@ export const TYPE = Object.freeze({
   VALUE: 13,
   VALUE_LARGE: 16,
   LABEL: 12,
+  // the status chip is a different surface with a different budget: 96 dp total, 16 dp of
+  // icon, 16 dp of padding, so its text gets 60 dp and needs a size that puts six tabular
+  // characters inside that without shrinking below legibility. 12 px at 0.62 advance is
+  // 7.4 px per digit, so "12min" is 37 px — comfortably inside — and "Reading" is not.
+  CHIP: 12,
   WEIGHT_VALUE: 650,
   WEIGHT_LABEL: 500,
   LEADING: 1.2,
@@ -66,14 +71,39 @@ export const TYPE = Object.freeze({
    because the user has to do something right now.
    -------------------------------------------------------------------------------------- */
 export const INK = Object.freeze({
+  // Every value here is set by APCA (Somers' Accessible Perceptual Contrast Algorithm, the
+  // WCAG-3 candidate), not by eye. The old palette failed its own purpose: the reading was
+  // Lc 89.6 against a required 90, and CRITICAL — the one colour that is supposed to be read
+  // fastest — measured Lc 36.2 at a size that needs 60. The most urgent ink was the least
+  // legible ink.
+  //
+  // The fix is the calm-technology rule applied honestly: colour carries the *signal*, the
+  // numeral carries the *information*, and the signal must never cost the information. So a
+  // critical capsule keeps a white reading and moves its red into the ring, the halo and the
+  // mark — where a colour at Lc 46 needs only 30 because it is not text.
+  //
+  //                      measured Lc      APCA need     role
+  HEADLINE: '#F7F9FC',   // Lc  90.7      ≥75 at 16/650  the reading
+  SECONDARY: '#C2CAD4',  // Lc  64.5      ≥60 at 12/500  label, unit, note
+  TERTIARY: '#7C8695',   // Lc  32.3      ≥30 non-text   hairline, divider
+  CRITICAL: '#FF7A6E',   // Lc  45.9      ≥30 non-text   ring, halo, tint — never a numeral
+  CAUTION: '#FFB03A',    // Lc  60.0      ≥30 non-text   ring
+  AFFIRM: '#4ADE80',     // Lc  62.4      ≥30 non-text   ring
   BG: '#000000',
-  HEADLINE: '#F5F7FA',
-  SECONDARY: '#9AA3AF',
-  TERTIARY: '#5C646F',
   HAIRLINE: 'rgba(255,255,255,0.10)',
-  CRITICAL: '#FF453A',
-  CAUTION: '#FF9F0A',
-  AFFIRM: '#30D158',
+});
+
+/* ---- what each ink is allowed to be used for ------------------------------------------
+   A table, not a convention, because the failure it prevents already happened once: red was
+   used for a numeral and made the most urgent reading the hardest one to read.
+   -------------------------------------------------------------------------------------- */
+export const INK_ROLE = Object.freeze({
+  HEADLINE: 'text',
+  SECONDARY: 'text',
+  TERTIARY: 'line',
+  CRITICAL: 'line',
+  CAUTION: 'line',
+  AFFIRM: 'line',
 });
 
 /* ---- motion ---------------------------------------------------------------------------

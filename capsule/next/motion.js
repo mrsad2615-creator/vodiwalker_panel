@@ -85,13 +85,69 @@ export function stepSpring(state, target, params, dt) {
 }
 
 /** The named springs the capsule actually uses. One place, so the motion has a house style. */
+/* ---- Material 3 Expressive spring tokens ------------------------------------------------
+   Google's published motion physics, in two schemes and six tokens. The numbers are theirs,
+   not invented: stiffness k and damping ratio ζ with mass 1, and the settle time is Compose's
+   own estimate. Using them instead of tuned-by-feel constants is the difference between "feels
+   right on my device" and "is predictable on every device", which is exactly the claim the
+   Material team makes for the system.
+
+                  expressive        standard
+     fast-spatial   0.6 / 800        0.9 / 1400     settle 420 / 229 ms
+     fast-effects   1.0 / 3800       1.0 / 3800     settle 149 ms
+     default-spatial 0.8 / 380       0.9 / 700      settle 475 / 324 ms
+     default-effects 1.0 / 1600      1.0 / 1600     settle 230 ms
+     slow-spatial   0.8 / 200        0.9 / 300      settle 655 / 496 ms
+     slow-effects   1.0 / 800        1.0 / 800      settle 326 ms
+
+   The split that matters here: SPATIAL springs move things and may overshoot; EFFECT springs
+   change colour and opacity and never do, because a colour that overshoots its target flashes
+   the wrong shade for a few frames and reads as a glitch. The capsule used to apply this rule
+   by hand; now it uses Google's published values for it.
+   ---------------------------------------------------------------------------------------- */
+const m3spring = (dampingRatio, stiffness) => ({ stiffness, damping: dampingRatio, mass: 1 });
+
+export const M3 = Object.freeze({
+  EXPRESSIVE: Object.freeze({
+    FAST_SPATIAL: m3spring(0.6, 800),
+    FAST_EFFECTS: m3spring(1.0, 3800),
+    DEFAULT_SPATIAL: m3spring(0.8, 380),
+    DEFAULT_EFFECTS: m3spring(1.0, 1600),
+    SLOW_SPATIAL: m3spring(0.8, 200),
+    SLOW_EFFECTS: m3spring(1.0, 800),
+  }),
+  STANDARD: Object.freeze({
+    FAST_SPATIAL: m3spring(0.9, 1400),
+    FAST_EFFECTS: m3spring(1.0, 3800),
+    DEFAULT_SPATIAL: m3spring(0.9, 700),
+    DEFAULT_EFFECTS: m3spring(1.0, 1600),
+    SLOW_SPATIAL: m3spring(0.9, 300),
+    SLOW_EFFECTS: m3spring(1.0, 800),
+  }),
+});
+
+/**
+ * A Material spring, converted to the (`stiffness`, `damping`, `mass`) triple `stepSpring`
+ * integrates.
+ *
+ * Careful: an M3 token publishes ζ and k directly, in the *damped* form
+ * `m·x'' + 2ζ√(km)·x' + kx = 0`. So the damping coefficient is `2ζ√k`, not `ζ`. Reading ζ as
+ * the coefficient would make every spring roughly ten times too bouncy at these stiffnesses,
+ * which is the kind of bug that looks like "the animation feels a bit much" rather than a bug.
+ */
+export function m3Spring(token) {
+  const k = token.stiffness;
+  const zeta = token.damping;
+  return { stiffness: k, damping: 2 * zeta * Math.sqrt(k), mass: token.mass || 1 };
+}
+
 export const SPRING = Object.freeze({
-  /** a reading changed. Critically damped: a number must never bounce. */
-  VALUE: springFrom(1.0, 0.34),
-  /** an instrument's own indicator turned (a hand, a playhead). */
-  NEEDLE: springFrom(1.0, 0.42),
-  /** something arrived or left the capsule. */
-  SURFACE: springFrom(0.82, 0.36),
+  /** a reading changed. Effects spring: a number must never bounce. M3 default-effects. */
+  VALUE: m3Spring(M3.EXPRESSIVE.FAST_EFFECTS),
+  /** an instrument's own indicator turned (a hand, a playhead). Spatial, very little overshoot. */
+  NEEDLE: m3Spring(M3.EXPRESSIVE.FAST_SPATIAL),
+  /** something arrived or left the capsule. Spatial, the expressive bounce. */
+  SURFACE: m3Spring(M3.EXPRESSIVE.DEFAULT_SPATIAL),
   /** the camera well reacting to a critical state. */
   ALERT: springFrom(0.7, 0.45),
 });

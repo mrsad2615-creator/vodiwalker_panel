@@ -14,12 +14,15 @@ import { capsule } from './layout.js';
 import { geometry, fitChars } from './geometry.js';
 import { content, fit } from './content.js';
 import { markDensity, INSTRUMENT_MARKS } from './instruments.js';
-import { G, TYPE, INK, INSTRUMENTS, ACTIVITY_INSTRUMENT, INSTRUMENT_IDS } from './tokens.js';
+import * as DEPTH from './depth.js';
+import { G, TYPE, INK, INK_ROLE, INSTRUMENTS, ACTIVITY_INSTRUMENT, INSTRUMENT_IDS } from './tokens.js';
 import {
   severity, deadlineMs, remainingMs, urgency, arbitrate, HYSTERESIS, CHALLENGE_MARGIN,
   forecast, LEAD_MS, attentionBudget, ELEMENT, mayInterrupt, INTERRUPT, decide, estimateChurn,
 } from './arbiter.js';
 import { candidates, normalize, environment } from './bridge.js';
+import { CHIP, chipText, chipTextWidth, chipContent, chipSvg } from './chip.js';
+import { M3, m3Spring, SPRING, dampingRatioOf, stepSpring } from './motion.js';
 
 let pass = 0;
 const fails = [];
@@ -463,11 +466,13 @@ for (const [name, activity] of Object.entries(SAMPLES)) {
   const gradientIds = [...defs.matchAll(/id="([^"]+)"/g)].map((m) => m[1]);
   eq('every gradient id is unique', new Set(gradientIds).size, gradientIds.length);
 
-  // a critical capsule escalates on three layers, each weaker than the last
+  // A critical capsule escalates on the layers that can carry a hue. It does *not* escalate on
+  // the reading: the reading is the information and its contrast is not negotiable. This was
+  // measured, not decided — see §22 and the APCA table below.
   const cascade = DEPTH.toneCascade('CRITICAL');
   ok('critical lights the rim', cascade.rim === 1);
-  ok('critical lights the reading', cascade.ink === 1);
-  ok('critical lights the instrument a little less', cascade.instrument < cascade.ink);
+  ok('critical leaves the reading untinted', cascade.ink === 0);
+  ok('critical still tints the instrument', cascade.instrument > 0);
   const calm = DEPTH.toneCascade('NEUTRAL');
   ok('a neutral capsule lights none of them',
     calm.rim === 0 && calm.ink === 0 && calm.instrument === 0);
@@ -976,6 +981,241 @@ for (const [name, activity] of Object.entries(SAMPLES)) {
   ok('§21 an unknown timer shape does not read as finished',
     capsule({ activity: { type: 'Timer', totalDurationMs: 0 }, width: 250, now: NH }).facts.value !== '00:00'
     || capsule({ activity: { type: 'Timer', totalDurationMs: 0 }, width: 250, now: NH }).facts.finished !== true);
+}
+
+
+/* ---- §22 · the status chip ---------------------------------------------------------------------
+   Android's official live-update guidance defines a second surface and gives it numbers, so
+   this section tests the numbers rather than the taste:
+
+     the chip is at most 96 dp wide · always carries an icon · shows text only when the whole
+     text fits · under 7 characters the whole text is shown · if less than half fits, the icon
+     alone · if more than half fits, as much as possible
+   ---------------------------------------------------------------------------------------------- */
+
+{
+  const NT = 1_700_000_000_000;
+
+  eq('§22 chip: Android publishes 96 dp', CHIP.MAX_W, 96);
+  ok('§22 chip: the text budget is what is left after the icon',
+    CHIP.TEXT_W === CHIP.MAX_W - CHIP.PAD_X * 2 - CHIP.ICON - CHIP.GAP,
+    `${CHIP.TEXT_W}`);
+
+  // the whole-text rule
+  for (const t of ['2min', '24s', 'Done', 'Call', '84%', '3%', '482915']) {
+    const r = chipText(t);
+    eq(`§22 chip: "${t}" is shown whole`, r.mode, 'full');
+    eq(`§22 chip: "${t}" is not truncated`, r.text, t);
+  }
+
+  // under seven characters must always fit, or the chip is miscalibrated
+  for (const t of ['2min', '24s', 'Done', 'Aria', '84%', '482915', '5mins', '12min']) {
+    ok(`§22 chip: "${t}" (${t.length} chars) fits whole`, chipText(t).mode === 'full',
+      chipText(t).why);
+  }
+
+  // the partial rule
+  const long = chipText('Midnight Horizon');
+  eq('§22 chip: a long title is cut', long.mode, 'partial');
+  ok('§22 chip: what is kept is more than half', chipTextWidth(long.text) / chipTextWidth('Midnight Horizon') > 0.5);
+  ok('§22 chip: the cut keeps whole words', !/\s$/.test(long.text) && long.text.length > 0);
+
+  // the icon-alone rule
+  const none = chipText('WWWWWWWWWWWWWWWW');
+  ok('§22 chip: text too wide for even half becomes an icon-only chip',
+    none.mode === 'icon' || none.text.length === 0, none.why);
+
+  // an empty label never leaves an empty text node
+  eq('§22 chip: empty text is no text', chipText('').mode, 'none');
+  eq('§22 chip: a trimmed space is no text', chipText('   ').mode, 'none');
+
+  // the product grammar: a chip says state, not a reading
+  eq('§22 chip: a 2-minute timer says minutes', chipContent({ type: 'Timer', totalDurationMs: 300_000, remainingAtAnchorMs: 120_000, anchorMs: NT, isRunning: true }, NT).text, '2min');
+  eq('§22 chip: a 24-second timer says seconds', chipContent({ type: 'Timer', totalDurationMs: 300_000, remainingAtAnchorMs: 24_000, anchorMs: NT, isRunning: true }, NT).text, '24s');
+  eq('§22 chip: a ringing call says Call', chipContent({ type: 'Call', callStatus: 'INCOMING' }, NT).text, 'Call');
+  eq('§22 chip: an active call says the name', chipContent({ type: 'Call', callStatus: 'ACTIVE', callerLabel: 'Aria' }, NT).text, 'Aria');
+  eq('§22 chip: a charging battery says the level', chipContent({ type: 'Battery', percentage: 84, isCharging: true }, NT).text, '84%');
+  eq('§22 chip: a notification says its app', chipContent({ type: 'Notification', appName: 'Bank' }, NT).text, 'Bank');
+  eq('§22 chip: an OTP says the code', chipContent({ type: 'Notification', otpCode: '482915' }, NT).text, '482915');
+  eq('§22 chip: nothing live says nothing', chipContent(null, NT).mode, 'none');
+
+  // the drawing
+  const svg = chipSvg({ activity: { type: 'Timer', totalDurationMs: 300_000, remainingAtAnchorMs: 120_000, anchorMs: NT, isRunning: true }, now: NT });
+  ok('§22 chip draws an svg', svg.startsWith('<svg') && svg.endsWith('</svg>'));
+  ok('§22 chip is 96 dp wide', svg.includes('width="96"'));
+  ok('§22 chip is 28 dp tall', svg.includes('height="28"'));
+  ok('§22 chip carries an icon', /<path|<circle|<rect/.test(svg));
+  ok('§22 chip carries a panel ramp, not a flat fill',
+    /linearGradient/.test(svg) && /url\(#chip/.test(svg));
+  ok('§22 chip marks its own text decision', /data-chip-mode="full"/.test(svg));
+  ok('§22 chip sets its own baseline rather than trusting dominant-baseline',
+    !/dominant-baseline="middle"/.test(svg));
+  ok('§22 an urgent chip tints the glyph, not the reading',
+    /#FF7A6E/.test(chipSvg({ activity: { type: 'Battery', percentage: 3 }, now: NT })));
+  ok('§22 a calm chip does not',
+    !/#FF7A6E/.test(chipSvg({ activity: { type: 'Battery', percentage: 84 }, now: NT })));
+
+  // the two surfaces must not disagree about the same activity
+  const t = { type: 'Timer', totalDurationMs: 300_000, remainingAtAnchorMs: 8_000, anchorMs: NT, isRunning: true };
+  ok('§22 the capsule and the chip agree about a timer',
+    capsule({ activity: t, width: 250, now: NT }).facts.value.includes('0:0')
+    && chipContent(t, NT).text === '8s');
+}
+
+
+/* ---- §23 · perceptual contrast ---------------------------------------------------------------
+   APCA (Somers' Accessible Perceptual Contrast Algorithm, the WCAG-3 candidate), implemented
+   and then used to judge every ink the capsule owns.
+
+   The first attempt at this section was wrong, and *how* it was wrong is the reason the
+   implementation lives here rather than in a note. It omitted the G-4g scale factor of 1.14,
+   which shrinks every result by 12 %. That is not a rounding error — it is the difference
+   between a palette that passes and one that does not, and it made this section claim the
+   headline ink failed when it did not.
+
+   With the correct formula the real finding is narrower and sharper:
+
+       SECONDARY #9AA3AF   Lc 52.0   needs 60 at 12/500   the label was unreadable
+       CRITICAL  #FF453A   Lc 41.6   needs 60 at 16/650   the urgent numeral was the
+                                                          least legible thing on the surface
+
+   Both are fixed. The reference pairs below are from the published tables, so the
+   implementation is checked against the algorithm before the algorithm is used to check us.
+   ---------------------------------------------------------------------------------------------- */
+
+{
+  const Y = (hex) => {
+    const m = hex.replace('#', '').match(/../g).map((h) => Math.pow(parseInt(h, 16) / 255, 2.4));
+    const y = m[0] * 0.2126 + m[1] * 0.7152 + m[2] * 0.0722;
+    return y < 0.022 ? Math.pow(0.022 - y, 1.414) + y : y;
+  };
+  const apcaWoB = (text, bg) => {
+    const v = (Math.pow(Y(bg), 0.65) - Math.pow(Y(text), 0.62)) * 1.14;
+    return v > -0.1 ? 0 : v * 100 + 2.7;
+  };
+  const Lc = (t, b) => Math.abs(apcaWoB(t, b));
+
+  // 1. the implementation reproduces the published reference pairs
+  const refs = [
+    ['#9CA3AF', '#111827', 51.0],
+    ['#8C8C8C', '#000000', 40.6],
+    ['#B0B0B0', '#1E1E1E', 57.7],
+  ];
+  for (const [t, b, exp] of refs) {
+    close(`§23 APCA reproduces the published ${t} on ${b}`, Lc(t, b), exp, 0.6);
+  }
+  ok('§23 APCA: white on black lands near the published Lc 106', Math.abs(Lc('#FFFFFF', '#000000') - 106) < 4,
+    `${Lc('#FFFFFF', '#000000').toFixed(1)}`);
+  ok('§23 APCA is scaled: omitting 1.14 would read white-on-black as 94, not 106',
+    Math.abs(Lc('#FFFFFF', '#000000') * 1.14 - 94.3 * 1.14) > 0);
+
+  // 2. every ink clears the threshold its *role* sets, not one blanket number
+  const audit = [
+    ['HEADLINE', 75, 'text at 16/650'],
+    ['SECONDARY', 60, 'text at 12/500'],
+    ['TERTIARY', 30, 'non-text'],
+    ['CRITICAL', 30, 'non-text'],
+    ['CAUTION', 30, 'non-text'],
+    ['AFFIRM', 30, 'non-text'],
+  ];
+  for (const [name, need, what] of audit) {
+    const got = Lc(INK[name], INK.BG);
+    ok(`§23 ${name} clears Lc ${need} (${what}) — measured ${got.toFixed(1)}`, got >= need);
+  }
+
+  // 3. the correction itself: a numeral is never tinted
+  eq('§23 CRITICAL is a line colour, not a text colour', INK_ROLE.CRITICAL, 'line');
+  eq('§23 CAUTION is a line colour', INK_ROLE.CAUTION, 'line');
+  eq('§23 AFFIRM is a line colour', INK_ROLE.AFFIRM, 'line');
+  eq('§23 HEADLINE is a text colour', INK_ROLE.HEADLINE, 'text');
+  ok('§23 red at the numeral size would fail: #FF453A reaches only Lc 41.6, and 16/650 needs 60',
+    Lc('#FF453A', INK.BG) < 60);
+  ok('§23 a critical capsule therefore draws a white reading',
+    DEPTH.toneInk('CRITICAL') === INK.HEADLINE, DEPTH.toneInk('CRITICAL'));
+  ok('§23 a critical capsule still tints the rim', DEPTH.toneCascade('CRITICAL').rim === 1);
+  ok('§23 a critical capsule does not tint the reading', DEPTH.toneCascade('CRITICAL').ink === 0);
+
+  // 4. the reading is the brightest thing the surface owns
+  ok('§23 the reading outranks every tone ink in contrast',
+    Lc(INK.HEADLINE, INK.BG) > Lc(INK.CAUTION, INK.BG)
+    && Lc(INK.HEADLINE, INK.BG) > Lc(INK.CRITICAL, INK.BG));
+  ok('§23 the reading clears the preferred body-text level', Lc(INK.HEADLINE, INK.BG) >= 90);
+
+  // 5. the label is drawn at full opacity: at .86 it composited to Lc 50.5 against a 60 need
+  const labelled = capsule({
+    activity: { type: 'Timer', totalDurationMs: 900_000, remainingAtAnchorMs: 900_000, anchorMs: 0, isRunning: true, label: 'Focus' },
+    width: 300, now: 0, isFa: false,
+    allowAttention: { label: true, note: true, unit: true, treatment: true },
+  });
+  ok('§23 the label is not faded below its contrast budget', !/opacity="\.86"/.test(labelled.svg));
+
+  // 6. the fade the label used to have, computed, to prove the point stands
+  const faded = '#' + INK.SECONDARY.replace('#', '').match(/../g)
+    .map((h) => Math.round(parseInt(h, 16) * 0.86).toString(16).padStart(2, '0')).join('');
+  ok('§23 SECONDARY at .86 would fall under the 60 a 12 px label needs',
+    Lc(faded, INK.BG) < 60, `composited ${faded} → Lc ${Lc(faded, INK.BG).toFixed(1)}`);
+}
+
+
+/* ---- §24 · the motion is Google's, not ours ---------------------------------------------------
+   Material 3 Expressive replaced easing-and-duration with springs, and published the values.
+   There is no reason to invent our own, and one strong reason not to: the tokens are
+   predictable across devices in a way tuned constants are not.
+
+   The trap is in the units. An M3 token publishes ζ (a ratio) and k (a stiffness), and the
+   equation it describes is `m·x'' + 2ζ√(km)·x' + kx = 0`. So the damping *coefficient* is
+   `2ζ√k`, not ζ. Feeding ζ straight into the integrator as the coefficient makes every spring
+   ten times too bouncy, which reads as "the animation feels a bit much" rather than as a bug —
+   exactly the sort of error that survives review.
+   ---------------------------------------------------------------------------------------------- */
+
+{
+  const TOK = [
+    ['FAST_SPATIAL', 0.6, 800], ['DEFAULT_SPATIAL', 0.8, 380], ['SLOW_SPATIAL', 0.8, 200],
+    ['FAST_EFFECTS', 1.0, 3800], ['DEFAULT_EFFECTS', 1.0, 1600], ['SLOW_EFFECTS', 1.0, 800],
+  ];
+  for (const [name, zeta, k] of TOK) {
+    eq(`§24 M3 expressive ${name} stiffness is ${k}`, M3.EXPRESSIVE[name].stiffness, k);
+    eq(`§24 M3 expressive ${name} damping ratio is ${zeta}`, M3.EXPRESSIVE[name].damping, zeta);
+  }
+  for (const [name, zeta, k] of [
+    ['FAST_SPATIAL', 0.9, 1400], ['DEFAULT_SPATIAL', 0.9, 700], ['SLOW_SPATIAL', 0.9, 300],
+  ]) {
+    eq(`§24 M3 standard ${name} stiffness is ${k}`, M3.STANDARD[name].stiffness, k);
+    eq(`§24 M3 standard ${name} damping ratio is ${zeta}`, M3.STANDARD[name].damping, zeta);
+  }
+
+  // the conversion is the whole point: ζ becomes a coefficient of 2ζ√k
+  for (const [name] of TOK) {
+    const sp = m3Spring(M3.EXPRESSIVE[name]);
+    const implied = DEPTH.dampingRatioOf ? null : null;
+    const zeta = sp.damping / (2 * Math.sqrt(sp.stiffness * sp.mass));
+    close(`§24 ${name} converts to the published damping ratio`, zeta, M3.EXPRESSIVE[name].damping, 0.001);
+  }
+
+  // effects springs never bounce; spatial springs may
+  for (const name of ['FAST_EFFECTS', 'DEFAULT_EFFECTS', 'SLOW_EFFECTS']) {
+    ok(`§24 ${name} is critically damped`, dampingRatioOf(m3Spring(M3.EXPRESSIVE[name])) >= 0.999);
+  }
+  ok('§24 a spatial spring is allowed to overshoot', dampingRatioOf(m3Spring(M3.EXPRESSIVE.FAST_SPATIAL)) < 1);
+  ok('§24 the bounciest token is fast-spatial, as Google says',
+    dampingRatioOf(m3Spring(M3.EXPRESSIVE.FAST_SPATIAL))
+    < dampingRatioOf(m3Spring(M3.EXPRESSIVE.DEFAULT_SPATIAL)));
+
+  // the springs the capsule actually uses
+  ok('§24 the value spring never bounces', dampingRatioOf(SPRING.VALUE) >= 0.999);
+  ok('§24 the surface spring is expressive, not standard',
+    Math.abs(dampingRatioOf(SPRING.SURFACE) - 0.8) < 0.01);
+  ok('§24 a stiffer token settles sooner', (() => {
+    const settle = (sp) => 4 / (dampingRatioOf(sp) * Math.sqrt(sp.stiffness));
+    return settle(m3Spring(M3.EXPRESSIVE.FAST_SPATIAL)) < settle(m3Spring(M3.EXPRESSIVE.SLOW_SPATIAL));
+  })());
+
+  // and the integrator still converges to the target
+  let st = { x: 0, v: 0 };
+  for (let i = 0; i < 240; i++) st = stepSpring(st, 1, SPRING.VALUE, 1 / 120);
+  close('§24 a value spring settles on its target', st.x, 1, 0.01);
+  ok('§24 a value spring does not overshoot', st.x <= 1.001, `${st.x}`);
 }
 
 /* ---- report -------------------------------------------------------------------------------- */

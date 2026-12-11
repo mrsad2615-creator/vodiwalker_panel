@@ -21,7 +21,7 @@ const ENGINE_FILES = [
   // come before layout.js, which imports it as a namespace — leaving it out of this list is
   // what silently shipped a build whose OPTICS.rimLight was undefined.
   'tokens.js', 'motion.js', 'geometry.js', 'content.js', 'depth.js',
-  'instruments.js', 'optics.js', 'arbiter.js', 'bridge.js', 'layout.js',
+  'instruments.js', 'optics.js', 'arbiter.js', 'bridge.js', 'chip.js', 'layout.js',
 ];
 
 /** Turn an ES module into a block that declares its exports on one object. */

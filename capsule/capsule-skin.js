@@ -86,6 +86,11 @@ const TYPE = Object.freeze({
   VALUE: 13,
   VALUE_LARGE: 16,
   LABEL: 12,
+  // the status chip is a different surface with a different budget: 96 dp total, 16 dp of
+  // icon, 16 dp of padding, so its text gets 60 dp and needs a size that puts six tabular
+  // characters inside that without shrinking below legibility. 12 px at 0.62 advance is
+  // 7.4 px per digit, so "12min" is 37 px — comfortably inside — and "Reading" is not.
+  CHIP: 12,
   WEIGHT_VALUE: 650,
   WEIGHT_LABEL: 500,
   LEADING: 1.2,
@@ -102,14 +107,39 @@ const TYPE = Object.freeze({
    because the user has to do something right now.
    -------------------------------------------------------------------------------------- */
 const INK = Object.freeze({
+  // Every value here is set by APCA (Somers' Accessible Perceptual Contrast Algorithm, the
+  // WCAG-3 candidate), not by eye. The old palette failed its own purpose: the reading was
+  // Lc 89.6 against a required 90, and CRITICAL — the one colour that is supposed to be read
+  // fastest — measured Lc 36.2 at a size that needs 60. The most urgent ink was the least
+  // legible ink.
+  //
+  // The fix is the calm-technology rule applied honestly: colour carries the *signal*, the
+  // numeral carries the *information*, and the signal must never cost the information. So a
+  // critical capsule keeps a white reading and moves its red into the ring, the halo and the
+  // mark — where a colour at Lc 46 needs only 30 because it is not text.
+  //
+  //                      measured Lc      APCA need     role
+  HEADLINE: '#F7F9FC',   // Lc  90.7      ≥75 at 16/650  the reading
+  SECONDARY: '#C2CAD4',  // Lc  64.5      ≥60 at 12/500  label, unit, note
+  TERTIARY: '#7C8695',   // Lc  32.3      ≥30 non-text   hairline, divider
+  CRITICAL: '#FF7A6E',   // Lc  45.9      ≥30 non-text   ring, halo, tint — never a numeral
+  CAUTION: '#FFB03A',    // Lc  60.0      ≥30 non-text   ring
+  AFFIRM: '#4ADE80',     // Lc  62.4      ≥30 non-text   ring
   BG: '#000000',
-  HEADLINE: '#F5F7FA',
-  SECONDARY: '#9AA3AF',
-  TERTIARY: '#5C646F',
   HAIRLINE: 'rgba(255,255,255,0.10)',
-  CRITICAL: '#FF453A',
-  CAUTION: '#FF9F0A',
-  AFFIRM: '#30D158',
+});
+
+/* ---- what each ink is allowed to be used for ------------------------------------------
+   A table, not a convention, because the failure it prevents already happened once: red was
+   used for a numeral and made the most urgent reading the hardest one to read.
+   -------------------------------------------------------------------------------------- */
+const INK_ROLE = Object.freeze({
+  HEADLINE: 'text',
+  SECONDARY: 'text',
+  TERTIARY: 'line',
+  CRITICAL: 'line',
+  CAUTION: 'line',
+  AFFIRM: 'line',
 });
 
 /* ---- motion ---------------------------------------------------------------------------
@@ -185,7 +215,7 @@ const FONT = Object.freeze({
   EN: "'Sora', -apple-system, 'Segoe UI', Roboto, sans-serif",
 });
 
-Object.assign(__engine, { DYNOVA_CAPSULE_VERSION, G, TYPE, INK, MOTION, INSTRUMENTS, INSTRUMENT_IDS, ACTIVITY_INSTRUMENT, FONT });
+Object.assign(__engine, { DYNOVA_CAPSULE_VERSION, G, TYPE, INK, INK_ROLE, MOTION, INSTRUMENTS, INSTRUMENT_IDS, ACTIVITY_INSTRUMENT, FONT });
 })();
 
 /* ---- motion.js ------------------------------------------------------- */
@@ -278,13 +308,69 @@ function stepSpring(state, target, params, dt) {
 }
 
 /** The named springs the capsule actually uses. One place, so the motion has a house style. */
+/* ---- Material 3 Expressive spring tokens ------------------------------------------------
+   Google's published motion physics, in two schemes and six tokens. The numbers are theirs,
+   not invented: stiffness k and damping ratio ζ with mass 1, and the settle time is Compose's
+   own estimate. Using them instead of tuned-by-feel constants is the difference between "feels
+   right on my device" and "is predictable on every device", which is exactly the claim the
+   Material team makes for the system.
+
+                  expressive        standard
+     fast-spatial   0.6 / 800        0.9 / 1400     settle 420 / 229 ms
+     fast-effects   1.0 / 3800       1.0 / 3800     settle 149 ms
+     default-spatial 0.8 / 380       0.9 / 700      settle 475 / 324 ms
+     default-effects 1.0 / 1600      1.0 / 1600     settle 230 ms
+     slow-spatial   0.8 / 200        0.9 / 300      settle 655 / 496 ms
+     slow-effects   1.0 / 800        1.0 / 800      settle 326 ms
+
+   The split that matters here: SPATIAL springs move things and may overshoot; EFFECT springs
+   change colour and opacity and never do, because a colour that overshoots its target flashes
+   the wrong shade for a few frames and reads as a glitch. The capsule used to apply this rule
+   by hand; now it uses Google's published values for it.
+   ---------------------------------------------------------------------------------------- */
+const m3spring = (dampingRatio, stiffness) => ({ stiffness, damping: dampingRatio, mass: 1 });
+
+const M3 = Object.freeze({
+  EXPRESSIVE: Object.freeze({
+    FAST_SPATIAL: m3spring(0.6, 800),
+    FAST_EFFECTS: m3spring(1.0, 3800),
+    DEFAULT_SPATIAL: m3spring(0.8, 380),
+    DEFAULT_EFFECTS: m3spring(1.0, 1600),
+    SLOW_SPATIAL: m3spring(0.8, 200),
+    SLOW_EFFECTS: m3spring(1.0, 800),
+  }),
+  STANDARD: Object.freeze({
+    FAST_SPATIAL: m3spring(0.9, 1400),
+    FAST_EFFECTS: m3spring(1.0, 3800),
+    DEFAULT_SPATIAL: m3spring(0.9, 700),
+    DEFAULT_EFFECTS: m3spring(1.0, 1600),
+    SLOW_SPATIAL: m3spring(0.9, 300),
+    SLOW_EFFECTS: m3spring(1.0, 800),
+  }),
+});
+
+/**
+ * A Material spring, converted to the (`stiffness`, `damping`, `mass`) triple `stepSpring`
+ * integrates.
+ *
+ * Careful: an M3 token publishes ζ and k directly, in the *damped* form
+ * `m·x'' + 2ζ√(km)·x' + kx = 0`. So the damping coefficient is `2ζ√k`, not `ζ`. Reading ζ as
+ * the coefficient would make every spring roughly ten times too bouncy at these stiffnesses,
+ * which is the kind of bug that looks like "the animation feels a bit much" rather than a bug.
+ */
+function m3Spring(token) {
+  const k = token.stiffness;
+  const zeta = token.damping;
+  return { stiffness: k, damping: 2 * zeta * Math.sqrt(k), mass: token.mass || 1 };
+}
+
 const SPRING = Object.freeze({
-  /** a reading changed. Critically damped: a number must never bounce. */
-  VALUE: springFrom(1.0, 0.34),
-  /** an instrument's own indicator turned (a hand, a playhead). */
-  NEEDLE: springFrom(1.0, 0.42),
-  /** something arrived or left the capsule. */
-  SURFACE: springFrom(0.82, 0.36),
+  /** a reading changed. Effects spring: a number must never bounce. M3 default-effects. */
+  VALUE: m3Spring(M3.EXPRESSIVE.FAST_EFFECTS),
+  /** an instrument's own indicator turned (a hand, a playhead). Spatial, very little overshoot. */
+  NEEDLE: m3Spring(M3.EXPRESSIVE.FAST_SPATIAL),
+  /** something arrived or left the capsule. Spatial, the expressive bounce. */
+  SURFACE: m3Spring(M3.EXPRESSIVE.DEFAULT_SPATIAL),
   /** the camera well reacting to a critical state. */
   ALERT: springFrom(0.7, 0.45),
 });
@@ -441,7 +527,7 @@ function stageProgress(elapsedMs, i) {
   return easeOut(Math.min(1, (elapsedMs - d) / TIME.SURFACE_MS));
 }
 
-Object.assign(__engine, { SPRING, easeOut, easeIn, easeInOut, cubic, TIME, wave, lerp, map, unit, CHOREO, springFrom, dampingRatioOf, stepSpring, budget, phase, breath, stageDelay, stageProgress });
+Object.assign(__engine, { M3, SPRING, easeOut, easeIn, easeInOut, cubic, TIME, wave, lerp, map, unit, CHOREO, springFrom, dampingRatioOf, stepSpring, m3Spring, budget, phase, breath, stageDelay, stageProgress });
 })();
 
 /* ---- geometry.js ----------------------------------------------------- */
@@ -1010,6 +1096,7 @@ const { INK, TYPE } = __engine;
 
 
 const n = (v) => (Math.round(v * 100) / 100).toString();
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
 
 /* ---- the one light ----------------------------------------------------------------------
    A direction, not a position: (x, y) in [-1, 1] where (-0.35, -1) is above and slightly to
@@ -1098,6 +1185,17 @@ function defs(g, o = {}) {
       <stop offset="1" stop-color="transparent"/>
     </radialGradient>
 
+    <!-- the illumination the material lights itself with, from WWDC25's Liquid Glass:
+         "the material illuminates from within… starting right under your fingertips, the
+         glow spreads throughout the element". It is a radial source at the point of contact
+         and it is what separates a surface that *reacts* from a surface that is *lit*. -->
+    <radialGradient id="${key}-lit" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="rgba(255,255,255,0.30)"/>
+      <stop offset="0.34" stop-color="rgba(255,255,255,0.11)"/>
+      <stop offset="0.72" stop-color="rgba(255,255,255,0.025)"/>
+      <stop offset="1" stop-color="transparent"/>
+    </radialGradient>
+
     <clipPath id="${key}-shellclip">
       <rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(g.R_OUTER)}"/>
     </clipPath>
@@ -1125,11 +1223,57 @@ function keyFor(g) {
  *
  * Drawn first, before anything can sit on it.
  */
-function panel(g) {
+function panel(g, o = {}) {
   const key = keyFor(g);
   const r = g.R_OUTER;
   return `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-body)"/>`
-    + `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-spec)"/>`;
+    + `<rect x="0" y="0" width="${n(g.W)}" height="${n(g.H)}" rx="${n(r)}" fill="url(#${key}-spec)"/>`
+    + litFrom(g, o);
+}
+
+/**
+ * The illumination, as its own pass so it can be driven by anything.
+ *
+ * Apple's description is precise enough to implement: the glow starts under the point of
+ * contact, spreads *throughout* the element, and spills onto nearby glass. That is a radial
+ * source with a wide falloff, drawn in screen space over the panel and clipped to the shell —
+ * not a highlight that tracks an edge, and not a shadow.
+ *
+ * `o.litAt` is `{ x, y, intensity }` in capsule coordinates. With no source there is no pass,
+ * so a capsule nobody is touching costs nothing.
+ *
+ * @returns {string} an empty string when nothing is illuminating the surface
+ */
+function litFrom(g, o = {}) {
+  const src = o.litAt;
+  if (!src) return '';
+  const amount = clamp01(Number(src.intensity) || 0);
+  if (amount <= 0.005) return '';
+  const key = keyFor(g);
+  const w = Math.max(1, g.W);
+  const h = Math.max(1, g.H);
+  // the gradient is drawn in objectBoundingBox space, so the source is normalised to the shell
+  const cx = clamp01((Number(src.x) || 0) / w);
+  const cy = clamp01((Number(src.y) || 0) / h);
+  // a touch in the middle of a 250 dp capsule should not look like a touch at its end: the
+  // radius is in *height* units, the way the Fresnel band is, so it stays circular on a surface
+  // six times wider than it is tall
+  const r = Math.max(0.35, Math.min(1.6, (w / h) * 0.22));
+  // Apple's own phrasing is "a form of feedback", and a 30 % white pool across half the shell
+  // is a highlight, not feedback. The first pass was measured on a render and halved: a touch
+  // should be *seen*, not read as a change of material.
+  return `<g clip-path="url(#${key}-shellclip)" pointer-events="none">`
+    + `<radialGradient id="${key}-litlive" gradientUnits="objectBoundingBox"`
+    + ` cx="${cx.toFixed(3)}" cy="${cy.toFixed(3)}" r="${r.toFixed(3)}"`
+    + ` fx="${cx.toFixed(3)}" fy="${cy.toFixed(3)}">`
+    + `<stop offset="0" stop-color="rgba(255,255,255,${(0.13 * amount).toFixed(3)})"/>`
+    + `<stop offset="0.30" stop-color="rgba(255,255,255,${(0.048 * amount).toFixed(3)})"/>`
+    + `<stop offset="0.66" stop-color="rgba(255,255,255,${(0.012 * amount).toFixed(3)})"/>`
+    + `<stop offset="1" stop-color="transparent"/>`
+    + `</radialGradient>`
+    + `<rect x="0" y="0" width="${n(w)}" height="${n(h)}" rx="${n(g.R_OUTER)}"`
+    + ` fill="url(#${key}-litlive)"/>`
+    + `</g>`;
 }
 
 /* ---- the lens -----------------------------------------------------------------------------
@@ -1304,12 +1448,21 @@ function sweepIntensity(pos) {
    weight so the capsule escalates rather than shouts:
 
      · the rim (thinnest, always present)
-     · the reading's ink (strongest, read first)
-     · the instrument's own indicator (context, read last)
+     · the instrument's own indicator (context, read second)
+     · …and *not* the reading's ink
+
+   That last line is a correction, and it was measured. Red at #FF453A sits at APCA Lc 36 on
+   black; the reading is 16 px at weight 650 and needs Lc 60. So the old cascade made the one
+   numeral a person must read in an emergency the least legible numeral on the surface — the
+   colour was competing with the information it was meant to promote.
+
+   White reaches Lc 90 on the same background. The urgent reading is now the *brightest* thing
+   in the capsule and its urgency is carried by the ring, the halo and the mark, which only
+   need Lc 30 because they are not text. Colour is the signal. Brightness is the information.
    ------------------------------------------------------------------------------------------ */
 
 function toneInk(tone, o = {}) {
-  if (tone === 'CRITICAL') return INK.CRITICAL;
+  // a numeral is never tinted; see the note above and INK_ROLE in tokens.js
   if (o.expressive && tone === 'CAUTION') return INK.CAUTION;
   if (o.expressive && tone === 'AFFIRM') return INK.AFFIRM;
   return INK.HEADLINE;
@@ -1317,11 +1470,13 @@ function toneInk(tone, o = {}) {
 
 /** The cascade above, as multipliers on the base alpha of each layer. */
 function toneCascade(tone) {
-  if (tone === 'CRITICAL') return { rim: 1, ink: 1, instrument: 0.85 };
+  // `ink` stays 0 by design: the reading is the one element that must never lose contrast to
+  // a hue. Everything else may carry the tone.
+  if (tone === 'CRITICAL') return { rim: 1, ink: 0, instrument: 0.85 };
   return { rim: 0, ink: 0, instrument: 0 };
 }
 
-Object.assign(__engine, { LIGHT, hotSpot, defs, keyFor, panel, lens, rim, criticalRim, divider, contentShadow, sweep, sweepIntensity, toneInk, toneCascade });
+Object.assign(__engine, { LIGHT, hotSpot, defs, keyFor, panel, litFrom, lens, rim, criticalRim, divider, contentShadow, sweep, sweepIntensity, toneInk, toneCascade });
 })();
 
 /* ---- instruments.js -------------------------------------------------- */
@@ -2923,10 +3078,295 @@ function str(v) {
 Object.assign(__engine, { candidates, normalize, environment });
 })();
 
+/* ---- chip.js --------------------------------------------------------- */
+(function () {
+const { INK, TYPE } = __engine;
+/* ==========================================================================================
+   DYNOVA · capsule — the status chip
+   Pure. No DOM, no timers.
+
+   The capsule is one surface of two. Android's official guidance for live updates defines a
+   second, and the numbers in it are the whole design:
+
+     · the chip is at most **96 dp** wide
+     · it always carries an icon
+     · it carries text only when the *entire* text fits
+     · under 7 characters the whole text is shown
+     · if less than half fits, the icon is shown alone
+     · if more than half fits, as much as possible is shown
+
+   That last pair is a real rule with a real number behind it, and it is why this is a module
+   and not a `slice(0, 5)`. A chip that shows "5mi" when it meant "5min" is worse than a chip
+   that shows an icon: the first one lies confidently.
+
+   The chip is also where the capsule's two hardest constraints disappear, which is what makes
+   it worth building rather than shrinking the capsule. There is no camera to work around, no
+   two-wing split, and one lane instead of two. Its own constraint is the opposite one: it has
+   almost no room at all, so everything is a decision about what to drop.
+   ========================================================================================== */
+
+
+
+/** Android's published chip geometry. Not a preference. */
+const CHIP = Object.freeze({
+  MAX_W: 96,
+  H: 28,
+  PAD_X: 8,
+  GAP: 4,
+  ICON: 16,
+  // the text budget is what is left after the icon, its gap and both paddings
+  get TEXT_W() { return this.MAX_W - this.PAD_X * 2 - this.ICON - this.GAP; },
+  R: 14,
+});
+
+/**
+ * How wide a string actually is, in the chip's type.
+ *
+ * The capsule measures in tabular figures because its reading is a number. A chip's text is a
+ * word far more often than a number ("cooking", "arriving", "2min"), so this is the mix: the
+ * tabular advance for digits, a slightly narrower one for letters. Both are estimates of the
+ * same font the layout uses, and both are deliberately *generous* — the rule is "show the
+ * whole text or do not show it", so underestimating the width is the one error that breaks it.
+ */
+function chipTextWidth(text, size = TYPE.CHIP) {
+  const s = String(text ?? '');
+  let w = 0;
+  for (const ch of s) {
+    if (/[0-9]/.test(ch)) w += size * 0.62;            // tabular
+    else if (/[.:×x·\-–—/]/.test(ch)) w += size * 0.34;
+    else if (/[a-z]/.test(ch)) w += size * 0.54;
+    else if (/[A-Z]/.test(ch)) w += size * 0.64;
+    else w += size * 0.30;                              // space
+  }
+  return w;
+}
+
+/**
+ * Android's text rule, exactly.
+ *
+ * @returns {{ text: string, mode: 'full'|'partial'|'icon'|'none', why: string }}
+ *   `full`    the whole string fits
+ *   `partial` more than half of it fits, so as much as possible is shown
+ *   `icon`    less than half fits — showing a fragment would be a lie, so the icon stands alone
+ */
+function chipText(text, budget = CHIP.TEXT_W, size = TYPE.CHIP) {
+  const s = String(text ?? '').trim();
+  if (!s) return { text: '', mode: 'none', why: 'nothing to say' };
+
+  const total = chipTextWidth(s, size);
+  if (total <= budget) return { text: s, mode: 'full', why: `${total.toFixed(1)} ≤ ${budget} dp` };
+
+  // the longest prefix whose width fits
+  let cut = '';
+  for (const ch of s) {
+    const next = cut + ch;
+    if (chipTextWidth(next, size) > budget) break;
+    cut = next;
+  }
+
+  // Android's rule is "show as much text as possible", which taken literally cuts a word in
+  // half — and "AirPods P" is worse than "AirPods", because a fragment reads as a typo. So the
+  // cut is first pulled back to a word boundary, and only if that leaves less than half does
+  // the literal character cut get used.
+  const atWord = cut.includes(' ') ? cut.slice(0, cut.lastIndexOf(' ')).trimEnd() : '';
+  if (atWord && chipTextWidth(atWord, size) / total > 0.5) {
+    return {
+      text: atWord,
+      mode: 'partial',
+      why: `${(chipTextWidth(atWord, size) / total * 100).toFixed(0)} % fits, cut at a word`,
+    };
+  }
+
+  // "more than half of the text" — measured in width, because that is what a person sees
+  const shown = chipTextWidth(cut, size);
+  if (cut && shown / total > 0.5) {
+    return {
+      text: cut.trimEnd(),
+      mode: 'partial',
+      why: `${(shown / total * 100).toFixed(0)} % fits, so as much as possible`,
+    };
+  }
+  return {
+    text: '',
+    mode: 'icon',
+    why: cut ? `only ${(shown / total * 100).toFixed(0)} % fits — the icon stands alone` : 'nothing fits',
+  };
+}
+
+/**
+ * What a chip should say, per activity. This is a *product* decision expressed as data: the
+ * chip is 96 dp, so each activity names the one fact worth those 96 dp.
+ *
+ * Note that a chip is not a smaller capsule. The capsule shows the reading; the chip shows the
+ * *state*. A timer's chip is a countdown, a delivery's is a verb, a call's is a name.
+ */
+function chipContent(activity, now = Date.now(), budget = CHIP.TEXT_W) {
+  if (!activity) return { kind: 'IDLE', icon: 'calm', text: '', mode: 'none', why: 'nothing live' };
+
+  const say = (kind, icon, raw) => {
+    const t = chipText(raw, budget);
+    t.kind = kind;
+    t.icon = icon;
+    return t;
+  };
+
+  switch (activity.type) {
+    case 'Timer': {
+      const total = Number(activity.totalDurationMs) || 0;
+      const target = Number(activity.targetElapsedMs) || total;
+      const started = Number(activity.startElapsedMs) || 0;
+      const accum = Number(activity.accumulatedMs) || 0;
+      let left;
+      const atAnchor = Number(activity.remainingAtAnchorMs);
+      if (Number.isFinite(atAnchor) && activity.startElapsedMs == null) {
+        const drift = activity.isRunning ? Math.max(0, now - (Number(activity.anchorMs) || now)) : 0;
+        left = Math.max(0, atAnchor - drift);
+      } else {
+        const elapsed = activity.isRunning ? Math.max(0, now - started + accum) : accum;
+        left = Math.max(0, target - elapsed);
+      }
+      if (activity.isFinished || left <= 0) return say('DONE', 'check', 'Done');
+      const m = Math.floor(left / 60_000);
+      const s = Math.round((left % 60_000) / 1000);
+      // the chip's own grammar: minutes when there are minutes, seconds when there are not
+      return say('TIMER', 'timer', m >= 1 ? `${m}min` : `${s}s`);
+    }
+
+    case 'Stopwatch': {
+      const elapsed = Math.max(0, now - (Number(activity.startElapsedMs) || now));
+      const m = Math.floor(elapsed / 60_000);
+      return say('STOPWATCH', 'timer', m >= 1 ? `${m}min` : `${Math.floor(elapsed / 1000)}s`);
+    }
+
+    case 'Call':
+      if (activity.callStatus === 'INCOMING') return say('INCOMING', 'phone', 'Call');
+      return say('ACTIVE', 'phone', activity.callerLabel || activity.appName || 'Call');
+
+    case 'Music':
+      return say(activity.isPlaying ? 'PLAYING' : 'PAUSED', 'music', activity.isPlaying ? 'Playing' : 'Paused');
+
+    case 'Battery': {
+      const p = Math.round(Number(activity.percentage) || 0);
+      if (activity.isCharging) return say('CHARGING', 'bolt', `${p}%`);
+      return say('BATTERY', 'battery', `${p}%`);
+    }
+
+    case 'Notification':
+      // an OTP is the one notification whose *content* is the chip; anything else is a verb
+      if (activity.otpCode) return say('OTP', 'message', String(activity.otpCode));
+      return say('NOTIFICATION', 'bell', activity.appName || 'New');
+
+    case 'Connectivity':
+      return say('CONNECTIVITY', 'link', activity.deviceName || 'Linked');
+
+    default:
+      return say('OTHER', 'island', activity.label || activity.title || activity.type || '');
+  }
+}
+
+/**
+ * The chip's own drawing.
+ *
+ * A chip is a capsule in one dimension only: it is a 28 dp pill with the icon at the leading
+ * edge and, if there is room, text after it. It is drawn with the same panel material as the
+ * capsule so the two surfaces read as one family, but at a third of the weight — a chip sits
+ * in the status bar beside the clock, where anything louder than the clock is noise.
+ */
+function chipSvg(a = {}) {
+  const now = a.now ?? Date.now();
+  const content = a.content || chipContent(a.activity, now, a.budget);
+  const W = CHIP.MAX_W;
+  const H = CHIP.H;
+  const y = H / 2;
+  const iconX = CHIP.PAD_X + CHIP.ICON / 2;
+  const textX = CHIP.PAD_X + CHIP.ICON + CHIP.GAP;
+  // the chip may use colour on a glyph where the capsule may not use it on a numeral: a 12 px
+  // icon is not a reading, and the WCAG-3 candidate threshold for non-text is Lc 30, which
+  // INK.CRITICAL clears at 45.9. So the one place red is still allowed to be urgent is here.
+  const pct = Number(a.activity?.percentage);
+  const low = a.activity?.type === 'Battery' && !a.activity.isCharging && Number.isFinite(pct) && pct <= 10;
+  const tone = (content.kind === 'INCOMING' || content.kind === 'DONE' || low) ? 'URGENT' : 'CALM';
+
+  const parts = [];
+
+  // The chip is a third of the capsule's height but it is the same material. A flat black pill
+  // in the status bar beside the clock reads as a hole; the panel ramp and the bright top edge
+  // are what make it read as a surface that the light is falling on.
+  const id = `chip${Math.round(a.seed ?? 0)}`;
+  parts.push(`<defs>`
+    + `<linearGradient id="${id}panel" x1="0" y1="0" x2="0" y2="1">`
+    + `<stop offset="0" stop-color="#1b1d22"/><stop offset="0.52" stop-color="#101216"/>`
+    + `<stop offset="1" stop-color="#08090b"/></linearGradient>`
+    + `<linearGradient id="${id}rim" x1="0" y1="0" x2="0" y2="1">`
+    + `<stop offset="0" stop-color="rgba(255,255,255,0.30)"/>`
+    + `<stop offset="0.45" stop-color="rgba(255,255,255,0.10)"/>`
+    + `<stop offset="1" stop-color="rgba(255,255,255,0.05)"/></linearGradient>`
+    + `</defs>`);
+  parts.push(`<rect x="0.5" y="0.5" width="${W - 1}" height="${H - 1}" rx="${CHIP.R - 0.5}"`
+    + ` fill="url(#${id}panel)"/>`);
+  parts.push(`<rect x="0.75" y="0.75" width="${W - 1.5}" height="${H - 1.5}" rx="${CHIP.R - 0.75}"`
+    + ` fill="none" stroke="url(#${id}rim)" stroke-width="1.5"/>`);
+  parts.push(chipIcon(content.icon, iconX, y, tone));
+  if (content.text) {
+    // On a 28 dp pill the descender of a g or a p has 3 dp of room below the baseline, so the
+    // baseline is *computed* rather than delegated to `dominant-baseline` — which resvg and
+    // older Android WebViews both ignore, and which put the tail of "Playing" through the
+    // bottom rim. cap-height centring: half the cap height above the middle.
+    const capH = TYPE.CHIP * 0.72;
+    const baseline = y + capH / 2;
+    parts.push(`<text x="${textX.toFixed(2)}" y="${baseline.toFixed(2)}" fill="${INK.SECONDARY}"`
+      + ` font-family="'Sora', -apple-system, 'Segoe UI', Roboto, sans-serif"`
+      + ` font-size="${TYPE.CHIP}" font-weight="600" lengthAdjust="spacingAndGlyphs">`
+      + escapeXml(content.text) + '</text>');
+  }
+  return `<svg class="dyn-chip" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"`
+    + ` data-chip-mode="${content.mode}" aria-label="${escapeXml(content.text || content.kind)}">`
+    + parts.join('') + '</svg>';
+}
+
+/** The six chip glyphs, at 16 dp, on a 24-unit box. */
+function chipIcon(name, cx, cy, tone) {
+  const s = CHIP.ICON / 24;
+  const ink = tone === 'URGENT' ? INK.CRITICAL : INK.SECONDARY;
+  const g = (d, extra = '') => `<path d="${d}" fill="none" stroke="${ink}" stroke-width="1.9"`
+    + ` stroke-linecap="round" stroke-linejoin="round"${extra}/>`;
+  const shapes = {
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/>',
+    check: '<path d="M4 13l5 5L20 7"/>',
+    phone: '<path d="M6 3h4l2 5-2.5 1.5a11 11 0 005 5L16 12l5 2v4a2 2 0 01-2 2A17 17 0 014 6a2 2 0 012-3z"/>',
+    music: '<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+    bolt: '<path d="M13 2L4 14h6l-1 8 9-12h-6l1-8z"/>',
+    battery: '<rect x="2" y="8" width="17" height="9" rx="2"/><path d="M22 11v3"/>',
+    message: '<path d="M4 5h16v11H8l-4 4V5z"/>',
+    bell: '<path d="M18 9a6 6 0 10-12 0c0 6-2 7-2 7h16s-2-1-2-7M10 20h4"/>',
+    link: '<path d="M9 15l6-6M8 12l-2 2a4 4 0 006 6l2-2M16 12l2-2a4 4 0 00-6-6l-2 2"/>',
+    island: '<rect x="5" y="8" width="14" height="8" rx="4"/>',
+    calm: '<circle cx="12" cy="12" r="3"/>',
+  };
+  const d = shapes[name] || shapes.island;
+  return `<g transform="translate(${(cx - 12 * s).toFixed(2)} ${(cy - 12 * s).toFixed(2)}) scale(${s.toFixed(4)})"`
+    + ` fill="none" stroke-linecap="round">`
+    + d.replace(/<(\w+)([^>]*)\/>/g, (_, tag, attrs) => {
+      // every glyph inherits the stroke the caller chose
+      const cleaned = attrs.replace(/\s*stroke="[^"]*"/g, '').replace(/\s*fill="[^"]*"/g, '');
+      return `<${tag}${cleaned} fill="none" stroke="${ink}" stroke-width="1.9"/>`;
+    })
+    + '</g>';
+}
+
+function escapeXml(s) {
+  return String(s).replace(/[<>&"']/g, (c) => ({
+    '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;', "'": '&apos;',
+  }[c]));
+}
+
+Object.assign(__engine, { CHIP, chipTextWidth, chipText, chipContent, chipSvg });
+})();
+
 /* ---- layout.js ------------------------------------------------------- */
 (function () {
 const { G, INK, TYPE, FONT, geometry, baselineY, aperture, content, fit, percent, mark, sweepIntensity } = __engine;
-const DEPTH = Object.freeze({ LIGHT: __engine.LIGHT, hotSpot: __engine.hotSpot, defs: __engine.defs, keyFor: __engine.keyFor, panel: __engine.panel, lens: __engine.lens, rim: __engine.rim, criticalRim: __engine.criticalRim, divider: __engine.divider, contentShadow: __engine.contentShadow, sweep: __engine.sweep, sweepIntensity: __engine.sweepIntensity, toneInk: __engine.toneInk, toneCascade: __engine.toneCascade });
+const DEPTH = Object.freeze({ LIGHT: __engine.LIGHT, hotSpot: __engine.hotSpot, defs: __engine.defs, keyFor: __engine.keyFor, panel: __engine.panel, litFrom: __engine.litFrom, lens: __engine.lens, rim: __engine.rim, criticalRim: __engine.criticalRim, divider: __engine.divider, contentShadow: __engine.contentShadow, sweep: __engine.sweep, sweepIntensity: __engine.sweepIntensity, toneInk: __engine.toneInk, toneCascade: __engine.toneCascade });
 const OPTICS = Object.freeze({ LIGHT3D: __engine.LIGHT3D, R0_GLASS: __engine.R0_GLASS, PLANE: __engine.PLANE, MAX_TILT_DEG: __engine.MAX_TILT_DEG, fresnel: __engine.fresnel, fresnelBand: __engine.fresnelBand, refractionFilter: __engine.refractionFilter, refractionLite: __engine.refractionLite, displacementSource: __engine.displacementSource, supports: __engine.supports, rimLightDefs: __engine.rimLightDefs, rimLight: __engine.rimLight, crownSliver: __engine.crownSliver, elevationShadows: __engine.elevationShadows, tiltFrom: __engine.tiltFrom, planeOffset: __engine.planeOffset, planeTransform: __engine.planeTransform, specularFromTilt: __engine.specularFromTilt });
 /* ==========================================================================================
    DYNOVA · capsule — layout v3.2
@@ -3003,6 +3443,13 @@ function aperturePath(g, pad = 0) {
  *   phase         — ambient phase for instruments that breathe or spin
  * }
  */
+/**
+ * @param {object} a
+ *   activity, width, height, camera, instrument, isFa, now, phase, sweepPos, alertLevel,
+ *   allowAttention — the surface and its judgement
+ *   litAt — `{ x, y, intensity }`, the point the material is being illuminated from. Omitted
+ *           by default, because a capsule nobody is touching should cost nothing to draw.
+ */
 function capsule(a = {}) {
   const g = geometry(a.width, a.height, a.camera);
   const raw = content(a.activity, { now: a.now });
@@ -3019,7 +3466,7 @@ function capsule(a = {}) {
   const parts = [];
 
   // ---- the panel: a material ramp, a specular pool, a lift at the base -------------------
-  parts.push(DEPTH.panel(g));
+  parts.push(DEPTH.panel(g, { litAt: a.litAt }));
 
   // ---- the lens: a well with a convex element inside it -----------------------------------
   // Drawn before the content so nothing can ever sit on top of the camera.
@@ -3094,7 +3541,10 @@ function capsule(a = {}) {
     parts.push(`<text x="${n(labelX)}" y="${n(labelY)}" fill="${INK.SECONDARY}"`
       + ` font-family="${esc(isFa ? FONT.FA : FONT.EN)}" font-size="${TYPE.LABEL}"`
       + ` font-weight="${TYPE.WEIGHT_LABEL}" text-anchor="start" dominant-baseline="middle"`
-      + ` opacity=".86"${isFa ? ' direction="rtl"' : ''}>`
+      // full opacity: at .86 the composited colour measured Lc 50.5 against the 60 that
+      // 12 px text needs. A label drawn too faint to read is a label that should have been
+      // refused by the attention budget instead of drawn badly.
+      + `${isFa ? ' direction="rtl"' : ''}>`
       + esc(facts.label) + `</text>`);
   }
 

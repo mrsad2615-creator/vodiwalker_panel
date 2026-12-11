@@ -72,6 +72,7 @@ else
     "$TESTDIR/OtpCodeExtractorTests.kt"
     "$TESTDIR/PrivacyRedactionTests.kt"
     "$TESTDIR/SettingsSanitizeTests.kt"
+    "$TESTDIR/TimerStateMachineTests.kt"
   )
 fi
 

@@ -13,6 +13,7 @@ import android.os.Looper
 import androidx.core.util.AtomicFile
 import com.dynova.core.HapticEngine
 import com.dynova.core.IntentLauncherHelper
+import com.dynova.domain.engine.TimerStateMachine
 import com.dynova.domain.model.DiagnosticSeverity
 import com.dynova.domain.model.InstalledAppInfo
 import com.dynova.domain.model.IslandActivity
@@ -312,7 +313,8 @@ class TimerEngineImpl(
 ) : TimerEngineContract {
 
     companion object {
-        const val FINISHING_SOON_THRESHOLD_MS = 15_000L
+        /** Kept for source compatibility; the rule lives in [TimerStateMachine]. */
+        const val FINISHING_SOON_THRESHOLD_MS = TimerStateMachine.FINISHING_SOON_THRESHOLD_MS
     }
 
     private val _activeTimer = MutableStateFlow<IslandActivity.Timer?>(null)
@@ -366,28 +368,14 @@ class TimerEngineImpl(
 
     override fun startCountdown(durationMs: Long, label: String?) {
         userRevision.incrementAndGet()
-        val safeDuration = durationMs.coerceAtLeast(1_000L)
-        val now = clock.elapsedRealtime()
-        val target = now + safeDuration
-        val timer = IslandActivity.Timer(
-            timerId = "cd_$now",
-            mode = TimerMode.COUNTDOWN,
-            label = label?.takeIf { it.isNotBlank() },
-            totalDurationMs = safeDuration,
-            targetElapsedMs = target,
-            startElapsedMs = now,
-            accumulatedMs = safeDuration,
-            isRunning = true,
-            isFinished = false,
-            isFinishingSoon = safeDuration <= FINISHING_SOON_THRESHOLD_MS
-        )
+        val timer = TimerStateMachine.startCountdown(clock.elapsedRealtime(), durationMs, label)
         _activeTimer.value = timer
         scope.launch { settingsRepository?.incrementActivityCount() }
         diagnostics?.log(
             subsystem = "Timer",
             severity = DiagnosticSeverity.INFO,
-            messageEn = "Countdown started (${safeDuration / 1000}s)",
-            messageFa = "شمارش معکوس آغاز شد (${safeDuration / 1000} ثانیه)"
+            messageEn = "Countdown started (${timer.totalDurationMs / 1000}s)",
+            messageFa = "شمارش معکوس آغاز شد (${timer.totalDurationMs / 1000} ثانیه)"
         )
         scheduleCountdownTransitions(timer)
     }
@@ -395,19 +383,7 @@ class TimerEngineImpl(
     override fun startStopwatch(label: String?) {
         userRevision.incrementAndGet()
         transitionJob?.cancel()
-        val now = clock.elapsedRealtime()
-        _activeTimer.value = IslandActivity.Timer(
-            timerId = "sw_$now",
-            mode = TimerMode.STOPWATCH,
-            label = label?.takeIf { it.isNotBlank() },
-            totalDurationMs = 0L,
-            targetElapsedMs = 0L,
-            startElapsedMs = now,
-            accumulatedMs = 0L,
-            isRunning = true,
-            isFinished = false,
-            isFinishingSoon = false
-        )
+        _activeTimer.value = TimerStateMachine.startStopwatch(clock.elapsedRealtime(), label)
         scope.launch { settingsRepository?.incrementActivityCount() }
         diagnostics?.log(
             subsystem = "Timer",
@@ -420,85 +396,22 @@ class TimerEngineImpl(
     override fun pauseOrResume() {
         val current = _activeTimer.value ?: return
         userRevision.incrementAndGet()
-        if (current.isFinished) {
+        val next = TimerStateMachine.toggle(current, clock.elapsedRealtime())
+        if (next == null) {
+            // a finished countdown toggles to nothing
             stopAndClear()
             return
         }
-        val now = clock.elapsedRealtime()
-        when (current.mode) {
-            TimerMode.COUNTDOWN -> {
-                if (current.isRunning) {
-                    transitionJob?.cancel()
-                    val remaining = (current.targetElapsedMs - now).coerceAtLeast(0L)
-                    _activeTimer.value = current.copy(
-                        isRunning = false,
-                        accumulatedMs = remaining,
-                        targetElapsedMs = now + remaining,
-                        isFinishingSoon = remaining in 1L..FINISHING_SOON_THRESHOLD_MS
-                    )
-                } else {
-                    val remaining = current.accumulatedMs.coerceAtLeast(1_000L)
-                    val resumed = current.copy(
-                        isRunning = true,
-                        startElapsedMs = now,
-                        targetElapsedMs = now + remaining,
-                        isFinishingSoon = remaining <= FINISHING_SOON_THRESHOLD_MS
-                    )
-                    _activeTimer.value = resumed
-                    scheduleCountdownTransitions(resumed)
-                }
-            }
-            TimerMode.STOPWATCH -> {
-                if (current.isRunning) {
-                    val total = current.accumulatedMs + (now - current.startElapsedMs).coerceAtLeast(0L)
-                    _activeTimer.value = current.copy(
-                        isRunning = false,
-                        accumulatedMs = total
-                    )
-                } else {
-                    _activeTimer.value = current.copy(
-                        isRunning = true,
-                        startElapsedMs = now
-                    )
-                }
-            }
-        }
+        transitionJob?.cancel()
+        _activeTimer.value = next
+        if (next.mode == TimerMode.COUNTDOWN && next.isRunning) scheduleCountdownTransitions(next)
     }
 
     override fun addOneMinute() {
         val current = _activeTimer.value ?: return
         userRevision.incrementAndGet()
-        if (current.mode != TimerMode.COUNTDOWN) return
-        val now = clock.elapsedRealtime()
-        val extra = 60_000L
-        val updated = if (current.isFinished) {
-            current.copy(
-                totalDurationMs = current.totalDurationMs + extra,
-                targetElapsedMs = now + extra,
-                startElapsedMs = now,
-                accumulatedMs = extra,
-                isRunning = true,
-                isFinished = false,
-                isFinishingSoon = false
-            )
-        } else if (current.isRunning) {
-            val newTarget = current.targetElapsedMs + extra
-            val remaining = (newTarget - now).coerceAtLeast(0L)
-            current.copy(
-                totalDurationMs = current.totalDurationMs + extra,
-                targetElapsedMs = newTarget,
-                accumulatedMs = remaining,
-                isFinishingSoon = remaining <= FINISHING_SOON_THRESHOLD_MS
-            )
-        } else {
-            val newRem = current.accumulatedMs + extra
-            current.copy(
-                totalDurationMs = current.totalDurationMs + extra,
-                accumulatedMs = newRem,
-                targetElapsedMs = now + newRem,
-                isFinishingSoon = newRem <= FINISHING_SOON_THRESHOLD_MS
-            )
-        }
+        val updated = TimerStateMachine.addOneMinute(current, clock.elapsedRealtime())
+        if (updated === current) return
         _activeTimer.value = updated
         if (updated.isRunning) scheduleCountdownTransitions(updated)
     }
@@ -507,24 +420,7 @@ class TimerEngineImpl(
         val current = _activeTimer.value ?: return
         userRevision.incrementAndGet()
         transitionJob?.cancel()
-        val now = clock.elapsedRealtime()
-        _activeTimer.value = when (current.mode) {
-            TimerMode.COUNTDOWN -> current.copy(
-                targetElapsedMs = now + current.totalDurationMs,
-                startElapsedMs = now,
-                accumulatedMs = current.totalDurationMs,
-                isRunning = false,
-                isFinished = false,
-                isFinishingSoon = false
-            )
-            TimerMode.STOPWATCH -> current.copy(
-                startElapsedMs = now,
-                accumulatedMs = 0L,
-                isRunning = false,
-                isFinished = false,
-                isFinishingSoon = false
-            )
-        }
+        _activeTimer.value = TimerStateMachine.reset(current, clock.elapsedRealtime())
     }
 
     override fun stopAndClear() {
@@ -533,25 +429,8 @@ class TimerEngineImpl(
         _activeTimer.value = null
     }
 
-    fun computeDisplayMillis(timer: IslandActivity.Timer, nowElapsedMs: Long): Long {
-        return when (timer.mode) {
-            TimerMode.COUNTDOWN -> {
-                when {
-                    timer.isFinished -> 0L
-                    timer.isRunning -> (timer.targetElapsedMs - nowElapsedMs).coerceIn(0L, timer.totalDurationMs)
-                    else -> timer.accumulatedMs.coerceIn(0L, timer.totalDurationMs)
-                }
-            }
-            TimerMode.STOPWATCH -> {
-                if (timer.isRunning) {
-                    (timer.accumulatedMs + (nowElapsedMs - timer.startElapsedMs).coerceAtLeast(0L))
-                        .coerceAtLeast(0L)
-                } else {
-                    timer.accumulatedMs.coerceAtLeast(0L)
-                }
-            }
-        }
-    }
+    fun computeDisplayMillis(timer: IslandActivity.Timer, nowElapsedMs: Long): Long =
+        TimerStateMachine.displayMillis(timer, nowElapsedMs)
 
     private fun scheduleCountdownTransitions(timer: IslandActivity.Timer) {
         transitionJob?.cancel()
@@ -560,14 +439,8 @@ class TimerEngineImpl(
                 val snap = _activeTimer.value ?: return@launch
                 if (snap.timerId != timer.timerId || !snap.isRunning || snap.isFinished) return@launch
                 val now = clock.elapsedRealtime()
-                val remaining = snap.targetElapsedMs - now
-                if (remaining <= 0L) {
-                    _activeTimer.value = snap.copy(
-                        isRunning = false,
-                        isFinished = true,
-                        isFinishingSoon = true,
-                        accumulatedMs = 0L
-                    )
+                if (TimerStateMachine.hasElapsed(snap, now)) {
+                    _activeTimer.value = TimerStateMachine.complete(snap, now)
                     _timerCompletedToken.value = now
                     hapticEngine?.timerFinished()
                     settingsRepository?.incrementTimerCompletedCount()
@@ -579,15 +452,11 @@ class TimerEngineImpl(
                     )
                     return@launch
                 }
-                if (!snap.isFinishingSoon && remaining <= FINISHING_SOON_THRESHOLD_MS) {
+                if (!snap.isFinishingSoon && TimerStateMachine.isFinishingSoon(snap, now)) {
                     _activeTimer.value = snap.copy(isFinishingSoon = true)
                 }
-                val nextWake = if (remaining > FINISHING_SOON_THRESHOLD_MS) {
-                    (remaining - FINISHING_SOON_THRESHOLD_MS).coerceAtMost(5_000L)
-                } else {
-                    remaining.coerceAtMost(250L)
-                }
-                delay(nextWake.coerceAtLeast(50L))
+                val nextWake = TimerStateMachine.nextWakeDelayMs(snap, now) ?: return@launch
+                delay(nextWake)
             }
         }
     }

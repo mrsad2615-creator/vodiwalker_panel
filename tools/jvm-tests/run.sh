@@ -74,6 +74,7 @@ else
     "$TESTDIR/SettingsSanitizeTests.kt"
     "$TESTDIR/TimerStateMachineTests.kt"
     "$TESTDIR/TimerPresetsTests.kt"
+    "$TESTDIR/NotificationHistoryTests.kt"
   )
 fi
 

@@ -13,7 +13,9 @@ import android.os.Looper
 import androidx.core.util.AtomicFile
 import com.dynova.core.HapticEngine
 import com.dynova.core.IntentLauncherHelper
+import com.dynova.domain.engine.HistoryRetentionPolicy
 import com.dynova.domain.engine.TimerRepeat
+import com.dynova.domain.engine.HistoryRetentionPolicy
 import com.dynova.domain.engine.TimerRepeatPolicy
 import com.dynova.domain.engine.TimerStateMachine
 import com.dynova.domain.model.DiagnosticSeverity
@@ -100,14 +102,7 @@ class NotificationHistoryStore(
         mutex.withLock {
             ensureLoaded()
             flushPendingWrite()
-            val deduplicated = _items.value.filterNot { existing ->
-                existing.packageName == item.packageName &&
-                    existing.title == item.title &&
-                    existing.body == item.body &&
-                    kotlin.math.abs(existing.timestampMs - item.timestampMs) < 2_000L
-            }
-            val updated = (listOf(item) + deduplicated).take(maxEntries)
-            persistMutation(updated)
+            persistMutation(HistoryRetentionPolicy.record(_items.value, item, maxEntries))
         }
     }
 
@@ -115,8 +110,7 @@ class NotificationHistoryStore(
         mutex.withLock {
             ensureLoaded()
             flushPendingWrite()
-            val updated = _items.value.filterNot { it.id == id }
-            persistMutation(updated)
+            persistMutation(HistoryRetentionPolicy.delete(_items.value, id))
         }
     }
 
@@ -169,7 +163,7 @@ class NotificationHistoryStore(
                     )
                 }
             }
-            _items.value = result.take(maxEntries)
+            _items.value = HistoryRetentionPolicy.enforceCapacity(result, maxEntries)
         }
         loaded = true
         _status.value = HistoryStorageStatus.READY

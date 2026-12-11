@@ -165,39 +165,18 @@ fun parallaxOffset(pointerX: Float, pointerY: Float, depth: Float): IntOffset {
 }
 
 /**
- * Points on a circle, rotated about Y and tilted about X, projected to 2D.
- *
- * Kept as plain functions so the same geometry can be rendered in a preview tool and tested for
- * invariants (a full revolution returns to the start; nothing is drawn behind the camera).
+ * Kept only so older decks keep compiling: the projection itself lives in
+ * `com.hadaf.domain.psychometrics.math.Orbit3D`, where it is covered by unit tests. Two copies of a
+ * perspective divide is how a ring ends up drawn inside-out in one place and correct in another.
  */
+@Deprecated("Use Orbit3D from the psychometrics domain", ReplaceWith("Orbit3D"))
 object OrbitGeometry {
-
     data class Projected(val x: Float, val y: Float, val depth: Float, val scale: Float)
 
-    /**
-     * @param angleRad position on the ring, 0 at +X.
-     * @param spinRad rotation of the whole ring about Y.
-     * @param tiltRad tilt towards the viewer about X; 0.62 rad ≈ 35° gives a three-quarter plate.
-     * @param camera distance in ring radii; larger is flatter, 3.0 is a calm perspective.
-     */
     fun project(angleRad: Float, spinRad: Float, tiltRad: Float, camera: Float = 3.0f): Projected {
-        // Unit radius: the camera distance is expressed in ring radii, so the projection is
-        // independent of how many pixels the ring happens to be drawn at. Callers multiply by their
-        // own radius afterwards — mixing the two units is how a ring silently collapses to a line.
-        val x0 = cos(angleRad)
-        val z0 = sin(angleRad)
-        // Spin about Y.
-        val x1 = x0 * cos(spinRad) + z0 * sin(spinRad)
-        val z1 = -x0 * sin(spinRad) + z0 * cos(spinRad)
-        // Tilt about X.
-        val y2 = -z1 * sin(tiltRad)
-        val z2 = z1 * cos(tiltRad)
-        // Perspective divide; camera sits at +camera looking towards -z.
-        val denominator = (camera + z2).coerceAtLeast(0.05f)
-        val scale = camera / denominator
-        return Projected(x = x1 * scale, y = y2 * scale, depth = z2, scale = scale)
+        val p = com.hadaf.domain.psychometrics.math.Orbit3D.project(angleRad, spinRad, tiltRad, camera)
+        return Projected(p.x, p.y, p.depth, p.scale)
     }
 
-    /** Painter's order: far first, so near nodes overlap far ones. */
     fun sortedByDepth(points: List<Projected>): List<Projected> = points.sortedBy { it.scale }
 }

@@ -52,6 +52,7 @@ import com.hadaf.core.designsystem.components.PrecisionButton
 import com.hadaf.core.designsystem.components.ScientificMetricDisplay
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.components.StageInlinePath
+import com.hadaf.core.designsystem.components.StageOrbitDeck
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
@@ -239,6 +240,25 @@ private fun studioCapabilitiesSummary(lab: LaboratoryId): BilingualText = when (
     LaboratoryId.BRAIN -> BilingualText(
         "۸ پروتکل: ان‌بک دوگانه، مهار تداخل (استروپ/فلنکر/گو-نوگو)، سوئیچ قاعده، قیاس و حساب ذهنی",
         "8 Protocols: Dual N-Back, Inhibitory Control, Rule Switch, Syllogism & Arithmetic"
+    )
+}
+
+/**
+ * The gate badge beside the orbit heading. It is a separate composable because the same badge is
+ * reused by the laboratory screens, and because "Gate 3 of 6" must never be rendered with tabular
+ * digits in Persian — Persian readers parse ۳ of ۶ faster than Arabic-Indic tabular figures.
+ */
+@Composable
+private fun OrbitCaptionText(phase: BilingualText, accent: androidx.compose.ui.graphics.Color) {
+    val lang = NexusTheme.language
+    Text(
+        text = phase.resolve(lang),
+        style = NexusTheme.typography.metricTabularSmall,
+        color = accent,
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(accent.copy(alpha = 0.12f))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
     )
 }
 
@@ -495,6 +515,93 @@ fun HomeNexusHubScreen(
                         )
                     }
                 }
+            }
+        }
+
+        // 2b. THE 36-STAGE PATH, DRAWN AS AN ORBIT RATHER THAN A NUMBER
+        //
+        // The hero above answers "how am I doing". This answers "where am I going", which a percent
+        // cannot: a ring in depth carries phase, gate and position in one shape, and the near side of
+        // the orbit is always the part of the journey the person is standing on.
+        val orbitSlot = recommendedNextSlot
+        val orbitCleared = (orbitSlot?.clearedStages ?: 0).coerceIn(0, StageLadder.STAGE_COUNT)
+        val orbitAccent = colors.accentForLab(orbitSlot?.exerciseId?.laboratory ?: recommendedLab)
+        val orbitGate = (orbitCleared / 6 + 1).coerceIn(1, 6)
+        val orbitPhase = BilingualText(
+            "دروازه ${NexusFormat.int(orbitGate, AppLanguage.FA)} از ۶",
+            "Gate $orbitGate of 6"
+        )
+
+        item(key = "stage_orbit_path") {
+            SpatialPanel(
+                elevated = true,
+                cornerRadius = 24.dp,
+                accentRim = orbitAccent,
+                onClick = { onOpenLaboratory(orbitSlot?.exerciseId?.laboratory ?: recommendedLab) }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = BilingualText("مسیر ۳۶ مرحله‌ای", "Your 36-Stage Path").resolve(lang),
+                            style = NexusTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
+                        Text(
+                            text = orbitSlot?.exerciseId?.let {
+                                HadafScientificCatalog.protocolFor(it).name.resolve(lang)
+                            } ?: BilingualText(
+                                "پس از ثبت نخستین جلسه، مسیر اینجا باز می‌شود",
+                                "Your path appears after the first recorded session"
+                            ).resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.inkSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    OrbitCaptionText(phase = orbitPhase, accent = orbitAccent)
+                }
+
+                Spacer(modifier = Modifier.height(6.dp))
+
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StageOrbitDeck(
+                        stage = orbitCleared,
+                        totalStages = StageLadder.STAGE_COUNT,
+                        gateEvery = 6,
+                        phaseLabel = orbitPhase,
+                        accentColor = orbitAccent,
+                        diameter = 232.dp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    // Honest by construction: the ring reads cleared stages from the exercise table,
+                    // so a person who has never trained sees an untouched orbit and not a fake arc.
+                    text = if (orbitCleared == 0) {
+                        BilingualText(
+                            "هیچ مرحله‌ای هنوز پاک نشده؛ حلقه دست‌نخورده است",
+                            "No stage cleared yet — the ring is untouched"
+                        ).resolve(lang)
+                    } else {
+                        BilingualText(
+                            "مرحله باز: ${orbitSlot?.stageTitleFa.orEmpty()}",
+                            "Open stage: ${orbitSlot?.stageTitleEn.orEmpty()}"
+                        ).resolve(lang)
+                    },
+                    style = NexusTheme.typography.technicalMetadata,
+                    color = colors.inkMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 

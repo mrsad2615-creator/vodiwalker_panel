@@ -7,7 +7,7 @@ core/designsystem/motion/NexusMotionSpecs.kt — if the two ever disagree, one o
   ring point  (cos a, 0, sin a)
   spin about Y:  x1 = x0 cos s + z0 sin s ,  z1 = -x0 sin s + z0 cos s
   tilt about X:  y2 = -z1 sin t           ,  z2 =  z1 cos t
-  perspective:   scale = camera / (camera + z2)   ->  (x1 * scale, y2 * scale)
+  perspective:   scale = camera / (camera - z2)   ->  (x1 * scale, y2 * scale)
 
 Run: python3 tools/design-preview-gen/render_motion.py
 """
@@ -39,7 +39,8 @@ def project(angle, spin, radius=1.0, camera=CAMERA, tilt=TILT):
     z1 = -x0 * math.sin(spin) + z0 * math.cos(spin)
     y2 = -z1 * math.sin(tilt)
     z2 = z1 * math.cos(tilt)
-    scale = camera / max(0.05, camera + z2)
+    # Camera at +Z: a larger z2 is nearer the eye, so the denominator shrinks.
+    scale = camera / max(0.05, camera - z2)
     return x1 * scale * radius, y2 * scale * radius, scale
 
 
@@ -48,7 +49,7 @@ def frame(size, spin_deg, stage=STAGE, sweep=None):
     img = Image.new("RGB", (canvas, canvas), BG)
     d = ImageDraw.Draw(img)
     c = canvas / 2
-    radius = canvas * 0.30
+    radius = canvas * 0.355
     spin = math.radians(spin_deg)
 
     def blend(base, top, alpha):
@@ -109,20 +110,22 @@ def frame(size, spin_deg, stage=STAGE, sweep=None):
         if index % GATE_EVERY == 0:
             length = math.hypot(x, y) or 1.0
             ox, oy = x / length, y / length
-            inner = 7.0 * SS * depth
-            outer = 13.0 * SS * depth
+            inner = 8.0 * SS * depth
+            outer = 17.0 * SS * depth
             d.line([px + ox * inner, py + oy * inner, px + ox * outer, py + oy * outer],
-                   fill=blend(BG, SECOND, 0.92 * alpha), width=max(2, int(1.8 * SS)))
+                   fill=blend(BG, SECOND, 0.55 + 0.45 * alpha), width=max(2, int(2.0 * SS)))
 
     if sweep is not None:
-        for k in range(10):
-            a = sweep - k * 0.07
+        # A comet, not dust: sixteen points over a third of a radian, each already overlapping the
+        # last, so the tail reads as one continuous stroke that fades.
+        for k in range(16):
+            a = sweep - k * 0.021
             x, y, s = project(a, spin, radius)
-            alpha = 0.52 * (1 - k / 10)
-            r = max(1.0, (5.0 - k * 0.36) * SS * s * 0.55)
+            alpha = 0.62 * (1 - k / 16) ** 1.4
+            r = max(1.6, (6.2 - k * 0.30) * SS * s * 0.62)
             d.ellipse([c + x - r, c + y - r, c + x + r, c + y + r], fill=blend(BG, GOLD, alpha))
         hx, hy, hs = project(sweep, spin, radius)
-        r = 5.0 * SS * hs * 0.7
+        r = 6.4 * SS * hs * 0.7
         d.ellipse([c + hx - r, c + hy - r, c + hx + r, c + hy + r], fill=GOLD)
 
     return img.resize((size, size), Image.LANCZOS)

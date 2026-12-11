@@ -25,9 +25,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hadaf.core.designsystem.motion.MotionBudget
-import com.hadaf.core.designsystem.motion.OrbitGeometry
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.math.Orbit3D
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
 
@@ -44,11 +44,11 @@ import com.hadaf.domain.psychometrics.model.BilingualText
  * - **It spins at 14°/s, not 60°.** Slow enough to read as breathing, not as a spinner.
  * - **Nothing spins during a measurement.** [MotionBudget] zeroes the rotation; the ring is drawn at a
  *   fixed angle and stays there.
- * - **The current stage never hides.** Its node is drawn last, larger, with a halo, and is clamped to
- *   the front half of the orbit so it cannot disappear behind the ring.
+ * - **The current stage never hides.** Its node is drawn last and loneliest — no other node carries a
+ *   halo — so it stays findable even when the spin has carried it to the far side and shrunk it.
  * - **Gates are pegs, not ticks.** In depth, a taller mark survives perspective and foreshortening.
  *
- * Geometry lives in [OrbitGeometry] and is mirrored exactly by the preview renderer, so what a
+ * Geometry lives in [Orbit3D] and is mirrored exactly by the preview renderer, so what a
  * designer approves is what ships.
  */
 @Composable
@@ -105,7 +105,7 @@ fun StageOrbitDeck(
             val samples = 96
             for (index in 0..samples) {
                 val angle = (2.0 * Math.PI * index / samples).toFloat()
-                val projected = OrbitGeometry.project(angle, spinRad, tilt, camera)
+                val projected = Orbit3D.project(angle, spinRad, tilt, camera)
                 val point = Offset(center.x + projected.x * radius, center.y + projected.y * radius)
                 if (index == 0) track.moveTo(point.x, point.y) else track.lineTo(point.x, point.y)
             }
@@ -116,12 +116,12 @@ fun StageOrbitDeck(
             )
 
             // 2. Nodes and gate pegs, far to near.
-            data class Node(val projected: OrbitGeometry.Projected, val index: Int, val isGate: Boolean, val isCurrent: Boolean)
+            data class Node(val projected: Orbit3D.Projected, val index: Int, val isGate: Boolean, val isCurrent: Boolean)
 
             val nodes = (0 until totalStages).map { index ->
                 val angle = (2.0 * Math.PI * index / totalStages).toFloat()
                 Node(
-                    projected = OrbitGeometry.project(angle, spinRad, tilt, camera),
+                    projected = Orbit3D.project(angle, spinRad, tilt, camera),
                     index = index,
                     isGate = index % gateEvery == 0,
                     isCurrent = index == clamped
@@ -222,11 +222,11 @@ fun GateSweepDeck(
         val center = Offset(size.width / 2f, size.height / 2f)
         val tilt = 0.62f
         val spinRad = (progress * 2.0 * Math.PI).toFloat()
-        val head = OrbitGeometry.project(0f, spinRad, tilt, 3.0f)
+        val head = Orbit3D.project(0f, spinRad, tilt, 3.0f)
         // A trail of eight fading points behind the head.
         repeat(9) { index ->
             val angle = (-index * 0.06f)
-            val point = OrbitGeometry.project(angle, spinRad, tilt, 3.0f)
+            val point = Orbit3D.project(angle, spinRad, tilt, 3.0f)
             val alpha = (1f - index / 9f) * 0.55f
             drawCircle(
                 color = accentColor.copy(alpha = alpha),

@@ -528,13 +528,25 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         recheckSignal.trySend(Unit)
     }
 
-    /** Internet-capable network, validated or not (the tunnel often works while Android's own probe fails). */
-    private fun networkUp(): Boolean = try {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        val net = cm.activeNetwork ?: return false
-        cm.getNetworkCapabilities(net)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
-    } catch (_: Exception) {
-        true
+    /** Physical Internet underlay, not the VPN Network that carries the user's TUN traffic. */
+    @Suppress("DEPRECATION")
+    private fun networkUp(): Boolean {
+        return try {
+            val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            fun physicalInternet(network: android.net.Network): Boolean {
+                val caps = cm.getNetworkCapabilities(network) ?: return false
+                return caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)
+            }
+            val active = cm.activeNetwork
+            if (active?.let(::physicalInternet) == true) return true
+            val activeUnderlay = active?.let { cm.getLinkProperties(it)?.underlyingNetworks.orEmpty() }
+            activeUnderlay?.firstOrNull(::physicalInternet)?.let { return true }
+            cm.allNetworks.any(::physicalInternet)
+        } catch (e: Exception) {
+            LogRepository.w("[Scout] could not confirm a physical underlay ($e) -> waiting instead of probing through the VPN")
+            false
+        }
     }
 
     fun stop() {
@@ -971,8 +983,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }.getOrDefault(false)
             val parallel = when {
                 hot -> 1
-                busy || host.chainUp() -> LIVE_PARALLEL_BUSY
+                // Recovery is time-critical: race two tiny probes even while the user or Psiphon is active.
+                // Healthy background checks remain serial so they do not compete with the live route.
                 replaceable -> LIVE_PARALLEL
+                busy || host.chainUp() -> LIVE_PARALLEL_BUSY
                 optimizeSearch -> LIVE_PARALLEL
                 width <= LIVE_WIDTH_LIGHT -> 1
                 else -> LIVE_PARALLEL
@@ -1014,7 +1028,13 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 gate = gate,
                 measurementBudgetMs = measureBudgetMs,
                 callTimeoutSec = callTimeoutSec,
-                stopWhenUseful = { candidate -> replaceable && judge(candidate) },
+                stopWhenUseful = { candidate ->
+                    replaceable && judge(candidate) && LinkJudgement.decisiveRecoveryCandidate(
+                        candidate.latencyMs,
+                        candidate.kbps,
+                        candidate.score,
+                    )
+                },
             )
 
             // 4. Search: one wave; a faded link that nothing beat gets a second, wider wave (the first wave's cores

@@ -73,4 +73,12 @@ class LinkJudgementTest {
         assertFalse(LinkJudgement.candidateCanReplaceWeakLink(1_000, 900, 1_199))
         assertTrue(LinkJudgement.candidateCanReplaceWeakLink(1_000, 900, 1_200))
     }
+
+    @Test
+    fun onlyAnAlreadyStrongRouteMayEndTheRecoveryWaveEarly() {
+        assertTrue(LinkJudgement.decisiveRecoveryCandidate(500, 6_000, 0.70f))
+        assertFalse(LinkJudgement.decisiveRecoveryCandidate(1_000, 6_000, 0.70f))
+        assertFalse(LinkJudgement.decisiveRecoveryCandidate(500, 1_999, 0.70f))
+        assertFalse(LinkJudgement.decisiveRecoveryCandidate(500, 6_000, 0.619f))
+    }
 }

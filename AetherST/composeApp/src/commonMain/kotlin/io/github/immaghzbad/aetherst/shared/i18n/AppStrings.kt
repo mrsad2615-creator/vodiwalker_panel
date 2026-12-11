@@ -188,6 +188,7 @@ interface AppStrings {
     val LINK_NOTICE_REPLACED: String
     val LINK_NOTICE_BRIDGED: String
     val LINK_NOTICE_NONE_FOUND: String
+    val LINK_NOTICE_PSIPHON_RETRYING: String
     val LINK_NOTICE_EXIT_LOCAL: String
     val STATUS_SCOUT_SEARCHING: String
     val CONNECTED_IN: String

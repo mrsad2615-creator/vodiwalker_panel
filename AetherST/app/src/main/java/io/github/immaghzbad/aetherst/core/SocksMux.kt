@@ -33,7 +33,8 @@ import java.util.concurrent.atomic.AtomicLong
  *  - Chain up (Psiphon over the core): the mux speaks SOCKS5 on both sides and routes every
  *    flow by its destination. Iranian destinations (the system direct list: names and networks)
  *    keep going to the session core, which sends them out through the real interface; everything
- *    else goes to the chain's SOCKS port. Before this the engine was restarted onto Psiphon
+ *    else goes to the chain's SOCKS port. When the selected chain is unavailable, non-Iranian
+ *    flows fail closed rather than silently falling back to the core. Before this the engine was restarted onto Psiphon
  *    whenever the chain came up or went, which dropped every open flow, and the core's Iran rules
  *    never saw a packet — an Iranian site left through the Psiphon exit country (1.17.0:
  *    "Iranian sites do not work at all"). The engine now stays on this port for the whole
@@ -49,6 +50,8 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     /** Whether the direct link was alive when the chain was raised: then UDP (QUIC, VoIP, games) prefers the core,
      *  which has a relay of its own and the Iran split; a chain raised because direct is silent gets UDP first. */
     private val chainDirectAlive = AtomicBoolean(true)
+    /** Fail closed for non-Iranian flows while an explicitly selected Psiphon chain is unavailable. */
+    private val chainRequired = AtomicBoolean(false)
     /** Chain mode: primary (true) = every non-Iranian flow goes over the chain; side road (false) = everything goes
      *  over the core except the destinations the core keeps refusing, which the [roadMemory] sends over the chain. */
     private val chainPrimary = AtomicBoolean(true)
@@ -140,6 +143,12 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         chainDirectAlive.set(alive)
     }
 
+    /** Keeps an explicitly selected chain fail-closed when Psiphon is down; it never silently routes around it. */
+    fun setChainRequired(required: Boolean) {
+        chainRequired.set(required)
+        if (required) chainPrimary.set(true)
+    }
+
     /** Chain mode for the upstream set by [setChainUpstream]: primary for everything, or a side road (see [chainPrimary]). */
     fun setChainPrimary(primary: Boolean) {
         chainPrimary.set(primary)
@@ -175,7 +184,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     /**
      * The chain's SOCKS port (Psiphon). While it is set, new flows are routed by destination:
      * Iranian ones to the core, the rest to the chain; open flows are left where they are.
-     * 0 puts every new flow back on the core.
+     * 0 returns optional-chain flows to the core; a required chain stays fail-closed for non-Iranian traffic.
      */
     fun setChainUpstream(port: Int) {
         val before = chainPort.getAndSet(port)
@@ -220,7 +229,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
 
     private fun handle(client: Socket) {
         val chain = chainPort.get()
-        if (chain == 0 && !rescueCapable) pipe(client, upstreamPort.get()) else route(client, chain)
+        if (chain == 0 && !rescueCapable && !chainRequired.get()) pipe(client, upstreamPort.get()) else route(client, chain)
     }
 
     /** No chain: every byte is copied to the current core untouched. */
@@ -244,8 +253,8 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     /**
      * Chain up: the SOCKS5 exchange with the engine is terminated here so the destination is known,
      * the flow is sent to the core or the chain by that destination, and from there on the bytes
-     * are copied. A UDP associate is always forwarded to the chain (or to the core when the chain
-     * is down): its relay address is answered to the engine, which sends its datagrams there directly.
+     * are copied. A UDP associate uses the chain when required, otherwise the current first road; an unavailable
+     * required chain is rejected rather than falling back to the direct core.
      */
     private fun route(client: Socket, chain: Int) {
         val corePort = upstreamPort.get()
@@ -278,32 +287,38 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             val name = if (literal == null) address.host else null
             val local = literal != null && isLocalLiteral(literal)
             val iranian = command == CMD_CONNECT && (local || (classifier != null && classifier(name, literal)))
-            // UDP: the core has a relay of its own with the Iran split, so it goes first while the direct link is
-            // alive (QUIC, VoIP, games keep the faster road); a chain raised because direct was silent goes first
-            // instead. Whichever is tried first and refuses, the other gets the associate — a chain without a UDP
-            // relay must not leave every datagram with nothing.
-            val udpFirst = if (chainDirectAlive.get() || chain == 0) corePort else chain
-            // The rule: by destination while the chain is the primary road, the core for everything while the chain
-            // is a side road (or there is none). Then the memory has its say: a destination the rule's road refused
-            // lately goes to the other one first (per-destination routing and DNS — the name is handed to the road
-            // unresolved, so each road resolves it at its own exit). A refused CONNECT is tried once more on the
-            // other road at once.
+            // Fail closed for the non-Iranian flows that were explicitly assigned to Psiphon. A missing or dead
+            // Psiphon listener must not turn a selected chain into direct egress behind the user's back.
+            val requiredChainFlow = chainRequired.get() && !iranian
+            if (requiredChainFlow && chain <= 0) {
+                LogRepository.d("[Mux] selected Psiphon chain is unavailable -> rejecting a non-Iranian flow instead of routing it direct")
+                replyFailure(clientOut, REP_UNREACHABLE)
+                return
+            }
+            // UDP normally prefers the core while its direct underlay is alive; a required Psiphon selection is the
+            // exception: UDP also stays on Psiphon and is never silently sent over the direct path.
+            val udpFirst = if (requiredChainFlow) chain else if (chainDirectAlive.get() || chain == 0) corePort else chain
+            // The rule: by destination while the chain is primary, the core for the intentional local/Iran split, or
+            // the core while the chain is an optional side road. Route memory may not demote a required chain.
             val byRule = when {
                 command == CMD_UDP_ASSOCIATE -> udpFirst
                 iranian || chain == 0 -> corePort
+                requiredChainFlow -> chain
                 chainPrimary.get() -> chain
                 else -> corePort
             }
             val roads = listOfNotNull(corePort, chain.takeIf { it > 0 })
             val dest = if (command == CMD_CONNECT) roadMemory.key(name, literal) else null
-            val target = if (command == CMD_CONNECT) roadMemory.preferred(dest, byRule, roads, System.currentTimeMillis()) else byRule
+            val target = if (requiredChainFlow) chain
+                else if (command == CMD_CONNECT) roadMemory.preferred(dest, byRule, roads, System.currentTimeMillis())
+                else byRule
             var reply = negotiate(target, head, address, portBytes)
             var triedOther = false
             var lastRoad = target
             if (reply?.ok != true) {
                 reply?.let { dropUpstream(it.socket) }
                 if (command == CMD_CONNECT && dest != null) roadMemory.record(dest, target, ok = false)
-                val other = roads.firstOrNull { it != target }
+                val other = roads.firstOrNull { it != target }.takeUnless { requiredChainFlow }
                 if (other != null) {
                     triedOther = true
                     lastRoad = other
@@ -320,7 +335,9 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             }
             // Only a road's explicit "no" can ask for a side road (askForRescue): a road that did not answer at all
             // is a dead core — the heartbeat's and the agent's business, not a destination the core cannot reach.
-            if (!verdict.ok && command == CMD_CONNECT && dest != null) askForRescue(dest, roadMemory.consecutiveFails(dest, lastRoad))
+            if (!chainRequired.get() && !verdict.ok && command == CMD_CONNECT && dest != null) {
+                askForRescue(dest, roadMemory.consecutiveFails(dest, lastRoad))
+            }
             if (verdict.ok && command == CMD_CONNECT && dest != null) {
                 roadMemory.record(dest, lastRoad, ok = true)
                 if (triedOther && lastRoad == chain) {

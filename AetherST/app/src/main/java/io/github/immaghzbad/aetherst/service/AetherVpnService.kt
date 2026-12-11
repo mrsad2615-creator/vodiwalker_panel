@@ -89,6 +89,10 @@ class AetherVpnService : VpnService() {
     private var wasEverRunning = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var isNetworkCallbackRegistered = false
+    @Volatile private var boundUnderlyingNetwork: Network? = null
+    @Volatile private var hasAppliedUnderlyingBinding = false
+    @Volatile private var publishedUnderlyingNetwork: Network? = null
+    @Volatile private var hasPublishedUnderlyingNetwork = false
     private var autoReconnectJob: Job? = null
     private var lastNetworkLostTime: Long = 0L
     private val instanceId: Int = (instanceSeq.incrementAndGet()).toInt().also { liveInstance = it }
@@ -106,6 +110,7 @@ class AetherVpnService : VpnService() {
         const val ALERT_CHANNEL_ID = "aether_vpn_alerts"
         const val NOTIFICATION_ID = 1001
         const val ALERT_NOTIFICATION_ID = 1003
+        const val LINK_RECOVERY_NOTIFICATION_ID = 1004
 
         fun startVpn(context: Context): Boolean = runCatching {
             val intent = Intent(context, AetherVpnService::class.java).apply { action = ACTION_START }
@@ -154,8 +159,15 @@ class AetherVpnService : VpnService() {
             // What the app is doing about the link (searching after a fade, bridged over Psiphon directly) is told in
             // the VPN notification: the user is not in the app when the link dies (1.18.6 log: 88 s of dead link
             // before the user gave up, with nothing on screen saying a replacement was being searched).
-            Bridge.linkNotice.collect {
-                CrashGuard.guardSuspend("notification update (link notice)") { updateNotification() }
+            Bridge.linkNotice.collect { notice ->
+                CrashGuard.guardSuspend("notification update (link notice)") {
+                    if (notice.kind == LinkNoticeKind.SEARCHING || notice.kind == LinkNoticeKind.PSIPHON_RETRYING) {
+                        LinkRecoveryNotifier.show(this@AetherVpnService, notice)
+                    } else {
+                        LinkRecoveryNotifier.cancel(this@AetherVpnService)
+                    }
+                    updateNotification()
+                }
             }
         }
         scope.launch {
@@ -172,6 +184,7 @@ class AetherVpnService : VpnService() {
                 routingEngine?.clearCache()
             }
         }
+        refreshUnderlyingNetworkBinding("service created")
         registerNetworkMonitor()
     }
 
@@ -181,14 +194,23 @@ class AetherVpnService : VpnService() {
             val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onLost(network: Network) {
-                    scope.launch { handleNetworkLost() }
+                    scope.launch {
+                        refreshUnderlyingNetworkBinding("network lost: $network")
+                        handleNetworkLost()
+                    }
                 }
                 override fun onAvailable(network: Network) {
-                    scope.launch { handleNetworkAvailable() }
+                    scope.launch {
+                        refreshUnderlyingNetworkBinding("network available: $network")
+                        handleNetworkAvailable()
+                    }
                 }
                 override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
-                        scope.launch { handleNetworkAvailable() }
+                    scope.launch {
+                        refreshUnderlyingNetworkBinding("network capabilities changed: $network")
+                        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) {
+                            handleNetworkAvailable()
+                        }
                     }
                 }
             }
@@ -213,6 +235,81 @@ class AetherVpnService : VpnService() {
         }
         networkCallback = null
         isNetworkCallbackRegistered = false
+    }
+
+    /**
+     * Keep sockets created in this app process on Android's physical underlay, never on this service's VPN network.
+     * The app is excluded from its own TUN by applyAppRouting(), so this does not interrupt user traffic. Whether
+     * child native core processes inherit this binding is platform-dependent and still requires device verification.
+     */
+    @Suppress("DEPRECATION")
+    private fun refreshUnderlyingNetworkBinding(reason: String) {
+        runCatching {
+            val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
+            fun isPhysicalWithInternet(network: Network): Boolean {
+                val caps = cm.getNetworkCapabilities(network) ?: return false
+                return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            }
+            val active = cm.activeNetwork
+            val physicalNetworks = cm.allNetworks.filter(::isPhysicalWithInternet)
+            val activeUnderlying = active?.let { activeNetwork ->
+                runCatching {
+                    cm.getLinkProperties(activeNetwork)?.underlyingNetworks.orEmpty().firstOrNull(::isPhysicalWithInternet)
+                }.getOrNull()
+            }
+            val selected = active?.takeIf(::isPhysicalWithInternet)
+                ?: activeUnderlying
+                ?: physicalNetworks.firstOrNull { network ->
+                    cm.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+                }
+                ?: physicalNetworks.firstOrNull()
+
+            if (selected == boundUnderlyingNetwork && hasAppliedUnderlyingBinding) {
+                publishVpnUnderlyingNetwork(selected)
+                return@runCatching
+            }
+            if (selected == null) {
+                if (hasAppliedUnderlyingBinding && boundUnderlyingNetwork != null) {
+                    if (cm.bindProcessToNetwork(null)) {
+                        boundUnderlyingNetwork = null
+                        hasAppliedUnderlyingBinding = true
+                        LogRepository.w("[VpnService] no physical Internet network is available ($reason); cleared stale process binding")
+                    }
+                }
+                publishVpnUnderlyingNetwork(null)
+                return@runCatching
+            }
+
+            if (!cm.bindProcessToNetwork(selected)) {
+                LogRepository.w("[VpnService] could not bind core/probe sockets to physical underlay $selected ($reason)")
+                return@runCatching
+            }
+            boundUnderlyingNetwork = selected
+            hasAppliedUnderlyingBinding = true
+            publishVpnUnderlyingNetwork(selected)
+            val caps = cm.getNetworkCapabilities(selected)
+            val transport = when {
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true -> "Wi-Fi"
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true -> "cellular"
+                caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true -> "Ethernet"
+                else -> "physical"
+            }
+            LogRepository.i("[VpnService] core/scout sockets bound to physical $transport underlay $selected ($reason)")
+        }.onFailure {
+            LogRepository.w("[VpnService] physical underlay binding refresh failed ($reason): ${it.message}")
+        }
+    }
+
+    private fun publishVpnUnderlyingNetwork(network: Network?) {
+        if (vpnInterface == null || (hasPublishedUnderlyingNetwork && publishedUnderlyingNetwork == network)) return
+        val configured = runCatching { setUnderlyingNetworks(network?.let { arrayOf(it) }) }
+            .onFailure { LogRepository.w("[VpnService] could not publish VPN underlay $network: ${it.message}") }
+            .getOrDefault(false)
+        if (configured) {
+            publishedUnderlyingNetwork = network
+            hasPublishedUnderlyingNetwork = true
+        }
     }
 
     private fun handleNetworkLost() {
@@ -273,12 +370,16 @@ class AetherVpnService : VpnService() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun isNetworkValidated(): Boolean {
         return try {
             val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-            val net = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(net) ?: return false
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            cm.allNetworks.any { network ->
+                val caps = cm.getNetworkCapabilities(network) ?: return@any false
+                caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+                    caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+                    !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            }
         } catch (_: Exception) { false }
     }
 
@@ -888,6 +989,8 @@ class AetherVpnService : VpnService() {
             return@runCatching false
         }
         vpnInterface = descriptor
+        hasPublishedUnderlyingNetwork = false
+        refreshUnderlyingNetworkBinding("TUN established")
         if (activeAttemptId.get() != attemptId) {
             if (vpnInterface === descriptor) vpnInterface = null
             runCatching { descriptor.close() }
@@ -1593,6 +1696,7 @@ class AetherVpnService : VpnService() {
             LinkNoticeKind.REPLACED -> strings.LINK_NOTICE_REPLACED + (n.detail.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
             LinkNoticeKind.BRIDGED -> strings.LINK_NOTICE_BRIDGED
             LinkNoticeKind.NONE_FOUND -> strings.LINK_NOTICE_NONE_FOUND
+            LinkNoticeKind.PSIPHON_RETRYING -> strings.LINK_NOTICE_PSIPHON_RETRYING
             LinkNoticeKind.EXIT_LOCAL -> strings.LINK_NOTICE_EXIT_LOCAL
             LinkNoticeKind.NONE -> null
         }
@@ -1659,7 +1763,7 @@ class AetherVpnService : VpnService() {
             setShowBadge(false)
         }
         val alertChannel = NotificationChannel(ALERT_CHANNEL_ID, "AetherST Alerts", NotificationManager.IMPORTANCE_HIGH).apply {
-            description = "Notifications for unexpected disconnections"
+            description = "Notifications for route recovery and unexpected disconnections"
             enableVibration(true)
             enableLights(true)
             setShowBadge(true)
@@ -1678,6 +1782,7 @@ class AetherVpnService : VpnService() {
         val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         inForeground = false
         manager.cancel(NOTIFICATION_ID)
+        manager.cancel(LINK_RECOVERY_NOTIFICATION_ID)
         stopForeground(STOP_FOREGROUND_REMOVE)
         Bridge.tunActive.value = false
         // The service is gone, so the TUN is gone. A core that still reports a session would be a ghost (the dashboard
@@ -1694,6 +1799,13 @@ class AetherVpnService : VpnService() {
                 ConnectionController.markStoppedForUi() // drops "connecting" right away
                 runCatching { withTimeoutOrNull(12_000) { getController().stop() } }
             }
+        }
+        if (liveInstance == instanceId) {
+            runCatching { (getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager).bindProcessToNetwork(null) }
+            boundUnderlyingNetwork = null
+            hasAppliedUnderlyingBinding = false
+            hasPublishedUnderlyingNetwork = false
+            publishedUnderlyingNetwork = null
         }
         super.onDestroy()
     }

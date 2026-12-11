@@ -38,6 +38,11 @@ object LinkJudgement {
     const val USABLE_KBPS = 400
     const val MIN_REPLACEMENT_SPEED_FACTOR = 1.20f
 
+    /** A recovery probe this strong is decisive enough to end a concurrent wave early. */
+    const val DECISIVE_RECOVERY_MAX_RTT_MS = 1_000
+    const val DECISIVE_RECOVERY_MIN_KBPS = 2_000
+    const val DECISIVE_RECOVERY_SCORE = 0.62f
+
     /**
      * Seconds the heartbeat waits for one answer: three times the last RTT, within the bounds above
      * (1.5 s -> 4 s; 2.7 s -> 8 s; 4 s or more -> 12 s). A reply inside that window is slow, not silent.
@@ -80,4 +85,13 @@ object LinkJudgement {
         val current = currentKbps.coerceAtLeast(0)
         return candidateKbps >= USABLE_KBPS && candidateKbps.toFloat() >= current * MIN_REPLACEMENT_SPEED_FACTOR
     }
+
+    /**
+     * Degraded recovery compares the whole small wave unless a route is already clearly strong; this keeps a merely
+     * passable first responder from winning over a faster route that finishes moments later.
+     */
+    fun decisiveRecoveryCandidate(latencyMs: Int, kbps: Int, score: Float): Boolean =
+        latencyMs in 0 until DECISIVE_RECOVERY_MAX_RTT_MS &&
+            kbps >= DECISIVE_RECOVERY_MIN_KBPS &&
+            score >= DECISIVE_RECOVERY_SCORE
 }

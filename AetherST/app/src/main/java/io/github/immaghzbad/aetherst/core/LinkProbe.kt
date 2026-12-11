@@ -14,17 +14,20 @@ import java.util.concurrent.TimeUnit
 import java.util.Locale
 
 /**
- * Measures a link through its local SOCKS5 port: latency as the median of three small
- * HTTPS requests and throughput as a short download from Cloudflare's speed endpoint.
- * Both go through the tunnel (SOCKS with remote DNS), so the numbers are what the user gets.
+ * Measures a specific core through its local SOCKS5 port: latency as the median of three small
+ * HTTPS requests and throughput as a short download from Cloudflare's speed endpoint. Scout candidates
+ * have their own pinned core/listener (not the live TUN's user-facing mux); AetherVpnService binds the app
+ * process and publishes the VPN's physical underlay, while the app's UID is excluded from its own TUN. This
+ * pins in-process probe sockets to the selected underlay; whether the external native core inherits that process
+ * binding still needs on-device verification, so a passing probe alone does not prove its socket route.
  *
  * The throughput figure is the download's steady state, not its slow start: the clock and the
  * byte count both begin once TCP has been open for two round trips. On a 400 ms link a 1 MB
  * download spends its first second ramping up, and a figure taken over the whole download read
  * 2-3x lower than the link's real speed and moved by that much between runs of the same edge,
  * so the search ranked edges on noise. [measure] can also take a second sample on the same
- * connection for an edge that scored well enough to matter ([confirmAboveScore]); the better
- * of the two is reported.
+ * connection for an edge that scored well enough to matter ([confirmAboveScore]); the median of
+ * the successful samples is reported, so a single burst cannot promote a route that immediately fades.
  *
  * The clients are kept per port (a fresh OkHttp client costs a thread pool and a TLS setup every
  * time; the heartbeat alone used to build one every 10 s), and the download reuses the warm
@@ -173,6 +176,7 @@ object LinkProbe {
             var kbps = -1
             var steadySecs = 0.0
             var samplesTaken = 0
+            val throughputSamples = ArrayList<Int>(3)
             // A second download on the same warm connection, only for an edge that scored well enough to be a
             // contender: it starts with the connection already out of slow start, which is the honest figure.
             // The rest pay one download — on mobile data every edge's measurement is the user's megabytes.
@@ -190,14 +194,16 @@ object LinkProbe {
                         val again = download(c, bytes, best.toLong(), { ctx.isActive }, windowNs)
                         if (again != null) {
                             samplesTaken += 1
-                            if (again.kbps > kbps) kbps = again.kbps
+                            throughputSamples += again.kbps
+                            kbps = representativeKbps(throughputSamples)
                             steadySecs = maxOf(steadySecs, again.steadySecs)
                         }
                     }
                     continue
                 }
                 samplesTaken += 1
-                if (r.kbps > kbps) kbps = r.kbps
+                throughputSamples += r.kbps
+                kbps = representativeKbps(throughputSamples)
                 steadySecs = maxOf(steadySecs, r.steadySecs)
                 if (round > 0 || confirmAboveScore == null) break
                 // Not a contender, or already clearly fast: a second download would cost data for nothing.
@@ -209,7 +215,7 @@ object LinkProbe {
             } else {
                 LogRepository.i(
                     "[Scout] $tag via 127.0.0.1:$port -> latency=${best}ms (median of ${samples.size}, failed=$failures) " +
-                        "kbps=$kbps (steady ${STEADY_FMT.format(steadySecs)}s, ${if (samplesTaken > 1) "best of $samplesTaken" else "1 sample"})",
+                        "kbps=$kbps (steady ${STEADY_FMT.format(steadySecs)}s, ${if (samplesTaken > 1) "median of $samplesTaken" else "1 sample"})",
                 )
             }
             Result(best, kbps, true, failures, samples.size)
@@ -217,6 +223,15 @@ object LinkProbe {
             // Keep the client (pooled) but drop its idle connections: a probe port is gone in a moment.
             runCatching { c.connectionPool.evictAll() }
         }
+    }
+
+    /** A burst-resistant center estimate for the short steady-state download samples. */
+    internal fun representativeKbps(samples: List<Int>): Int {
+        val valid = samples.filter { it > 0 }.sorted()
+        if (valid.isEmpty()) return -1
+        val mid = valid.size / 2
+        return if (valid.size % 2 == 1) valid[mid]
+        else ((valid[mid - 1].toLong() + valid[mid].toLong()) / 2L).toInt()
     }
 
     private class Download(val kbps: Int, val steadySecs: Double)

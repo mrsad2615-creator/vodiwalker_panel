@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
+import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 
 /** Small, pure decisions shared by the connection lifecycle and its regression tests. */
 internal object ConnectionStartPolicy {
@@ -21,6 +22,19 @@ internal object ConnectionStartPolicy {
         chainActive: Boolean,
         stableHttpMux: Boolean,
     ): Boolean = connectionMode == ConnectionMode.TUNNEL && (!chainActive || stableHttpMux)
+
+    /** A selected-chain retry survives temporary reconnect/validation states, but not a stopped or failed session. */
+    fun shouldKeepSelectedChainRetry(status: ConnectionStatus): Boolean =
+        when (status) {
+            ConnectionStatus.STOPPED,
+            ConnectionStatus.STOPPING,
+            ConnectionStatus.ERROR,
+            ConnectionStatus.FAILED -> false
+            else -> true
+        }
+
+    /** Do not attempt to raise the chain until the live direct underlay is back in RUNNING. */
+    fun canAttemptSelectedChainRetry(status: ConnectionStatus): Boolean = status == ConnectionStatus.RUNNING
 
     /** Keep the configured endpoint before startup and after stop; use the allocated core port for a live session. */
     fun sessionSocksPort(configuredPort: Int, activeCorePort: Int, sessionLive: Boolean): Int =

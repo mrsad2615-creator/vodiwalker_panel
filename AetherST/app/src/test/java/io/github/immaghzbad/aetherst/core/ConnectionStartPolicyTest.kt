@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
+import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -29,6 +30,16 @@ class ConnectionStartPolicyTest {
         assertFalse(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = true, stableHttpMux = false))
         assertTrue(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = true, stableHttpMux = true))
         assertFalse(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.PROXY_ONLY, chainActive = false, stableHttpMux = true))
+    }
+
+    @Test
+    fun selectedPsiphonRetrySurvivesTransientReconnectButStopsWithTheSession() {
+        assertTrue(ConnectionStartPolicy.shouldKeepSelectedChainRetry(ConnectionStatus.RECONNECTING))
+        assertTrue(ConnectionStartPolicy.shouldKeepSelectedChainRetry(ConnectionStatus.VALIDATING))
+        assertTrue(ConnectionStartPolicy.canAttemptSelectedChainRetry(ConnectionStatus.RUNNING))
+        assertFalse(ConnectionStartPolicy.canAttemptSelectedChainRetry(ConnectionStatus.RECONNECTING))
+        assertFalse(ConnectionStartPolicy.shouldKeepSelectedChainRetry(ConnectionStatus.STOPPED))
+        assertFalse(ConnectionStartPolicy.shouldKeepSelectedChainRetry(ConnectionStatus.ERROR))
     }
 
     @Test

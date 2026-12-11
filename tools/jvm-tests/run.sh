@@ -89,6 +89,7 @@ else
     "$TESTDIR/IconGeometryTests.kt"
     "$TESTDIR/ColorSpacesTests.kt"
     "$TESTDIR/SpacingTests.kt"
+    "$TESTDIR/SurfacesTests.kt"
     "$TESTDIR/IslandEffectsTests.kt"
   )
 fi

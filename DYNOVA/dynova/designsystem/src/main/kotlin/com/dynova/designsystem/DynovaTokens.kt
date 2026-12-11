@@ -571,9 +571,9 @@ data class DynovaMotionConfig(
     /** A whole choreographed sequence for the standard screen change. */
     fun screenChangeSequence(): com.dynova.domain.engine.Orchestration.Sequence =
         com.dynova.domain.engine.Orchestration.screenChange(
-            outgoingMs = (durationFor(MotionKind.EXIT) * 0.6f).toInt().coerceAtLeast(60),
-            incomingMs = (durationFor(MotionKind.ENTER) * 0.8f).toInt().coerceAtLeast(140),
-            totalMs = durationFor(MotionKind.CHOREOGRAPHED)
+            outgoingMs = (durationFor(MotionIntent.EXIT) * 0.6f).toInt().coerceAtLeast(60),
+            incomingMs = (durationFor(MotionIntent.ENTER) * 0.8f).toInt().coerceAtLeast(140),
+            totalMs = durationFor(MotionIntent.CHOREOGRAPHED)
         )
 
     /**

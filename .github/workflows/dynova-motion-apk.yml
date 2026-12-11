@@ -30,7 +30,7 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' --max-workers=2 :app:assembleDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log" || {
             echo "::error::Pipeline exit codes: ${PIPESTATUS[*]}"
-            grep -E '^FAILURE:|^\* What went wrong:|^\* Where:|^[[:space:]]*> |^e: |^Caused by:|^Execution failed|^A problem occurred|^\s*\[.*Error' "$RUNNER_TEMP/build.log" | grep -vE "^[[:space:]]*> Task |^> Run with |^> Get more help" | head -n 8 | while IFS= read -r line; do echo "::error::$line"; done || true
+            python3 -c 'import os; p=os.environ["RUNNER_TEMP"]+"/build.log"; lines=open(p,errors="replace").readlines(); selected=[x.strip() for x in lines if x.startswith("e: ") or "Could not resolve" in x or "Could not GET" in x or "Execution failed for task" in x]; print("::error::"+"%0A".join(selected[:60]).replace("%", "%25").replace("%250A", "%0A"))' 
             exit 1
           }
       - name: Verify APK identity and signature

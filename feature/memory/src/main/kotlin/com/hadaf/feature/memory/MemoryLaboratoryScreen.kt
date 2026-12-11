@@ -43,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hadaf.core.designsystem.components.ArenaCountdownOverlay
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.core.designsystem.components.NexusActionButton
+import com.hadaf.core.designsystem.components.StageAdvanceBar
 import com.hadaf.core.designsystem.components.SessionQualityStrip
 import com.hadaf.core.designsystem.components.NexusSpecularCard
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
@@ -141,6 +142,7 @@ fun MemoryLaboratoryScreen(
                 state = state,
                 accent = accent,
                 onReplay = viewModel::replay,
+                onStartStage = viewModel::startOfferedStage,
                 onBriefing = viewModel::backToBriefing,
                 onDone = { viewModel.backToOverview(); onBack() }
             )
@@ -360,6 +362,7 @@ private fun MemoryTelemetry(
     accent: Color,
     onReplay: () -> Unit,
     onBriefing: () -> Unit,
+    onStartStage: (Int) -> Unit,
     onDone: () -> Unit
 ) {
     val colors = NexusTheme.colors
@@ -453,26 +456,28 @@ private fun MemoryTelemetry(
 
     state.lastQuality?.let { quality -> SessionQualityStrip(quality = quality, accentColor = accent) }
 
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        NexusActionButton(
-            text = BilingualText("تکرار", "Replay").resolve(lang),
-            accentColor = accent,
-            outlined = true,
-            modifier = Modifier.weight(1f),
-            onClick = onReplay
-        )
-        NexusActionButton(
-            text = BilingualText("مرحله‌ها", "Stages").resolve(lang),
-            accentColor = accent,
-            outlined = true,
-            modifier = Modifier.weight(1f),
-            onClick = onBriefing
-        )
-        NexusActionButton(
-            text = BilingualText("پایان", "Done").resolve(lang),
-            accentColor = accent,
-            modifier = Modifier.weight(1f),
-            onClick = onDone
-        )
-    }
+    // Memory reports a span, not a percentage, so the bar arithmetic above is the only thing the
+    // advance bar may quote — and this screen keeps its own stage sheet on the way out.
+    StageAdvanceBar(
+        stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
+        passed = state.lastStagePassed,
+        clearedStages = state.clearedStages,
+        accuracyPct = state.lastStageAccuracyPct,
+        barPct = state.lastStageBarPct,
+        accentColor = accent,
+        onStartStage = onStartStage,
+        onRepeat = onReplay,
+        onDone = onDone,
+        footer = {
+            Text(
+                text = BilingualText("مرحله‌ها", "Stages").resolve(lang),
+                style = NexusTheme.typography.captionLabel,
+                color = accent,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onBriefing)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
+            )
+        }
+    )
 }

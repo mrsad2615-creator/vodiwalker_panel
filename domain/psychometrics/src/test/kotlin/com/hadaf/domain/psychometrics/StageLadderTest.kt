@@ -260,4 +260,59 @@ class StageLadderTest {
             assertTrue(StageLadder.isGate(range.last))
         }
     }
+
+    // ── what the finish screen is allowed to offer ───────────────────────────────────────
+
+    @Test
+    fun aClearOffersTheStageItJustOpened() {
+        val offer = StageLadder.advanceOffer(stage = 7, passed = true, cleared = 7)
+        assertEquals(StageLadder.AdvanceAction.ADVANCE, offer.action)
+        assertEquals(8, offer.nextStage)
+        assertFalse(offer.isLocked)
+        // And that stage is genuinely runnable: the offer cannot name a locked stage.
+        assertTrue(StageLadder.isUnlocked(7, offer.runnableStage))
+    }
+
+    @Test
+    fun aMissOffersTheSameStageAndSaysTheWayIsClosed() {
+        val offer = StageLadder.advanceOffer(stage = 7, passed = false, cleared = 6)
+        assertEquals(StageLadder.AdvanceAction.REPEAT, offer.action)
+        assertEquals(7, offer.nextStage)
+        assertTrue(offer.isLocked)
+        assertTrue(StageLadder.isUnlocked(6, offer.runnableStage))
+    }
+
+    @Test
+    fun practiceMayNotSkipAheadOfWhatWasOpen() {
+        val offer = StageLadder.advanceOffer(stage = 3, passed = null, cleared = 6)
+        assertEquals(StageLadder.AdvanceAction.START_OPEN, offer.action)
+        // Practice on stage 3 does not hand out stage 4; the open stage is 7 and stays the offer.
+        assertEquals(7, offer.nextStage)
+        assertFalse(offer.isLocked)
+    }
+
+    @Test
+    fun aFinishedProtocolOnlyEverOffersMaintenance() {
+        val offer = StageLadder.advanceOffer(
+            stage = StageLadder.STAGE_COUNT,
+            passed = true,
+            cleared = StageLadder.STAGE_COUNT
+        )
+        assertEquals(StageLadder.AdvanceAction.MAINTENANCE, offer.action)
+        assertEquals(StageLadder.STAGE_COUNT, offer.nextStage)
+        assertTrue(StageLadder.isMaintenance(StageLadder.STAGE_COUNT))
+    }
+
+    @Test
+    fun theOfferNeverNamesAStageOutsideTheLadder() {
+        for (cleared in 0..StageLadder.STAGE_COUNT + 3) {
+            for (passed in listOf(true, false, null)) {
+                val offer = StageLadder.advanceOffer(stage = 9, passed = passed, cleared = cleared)
+                assertTrue(
+                    offer.runnableStage in 1..StageLadder.STAGE_COUNT,
+                    "cleared=$cleared passed=$passed gave ${offer.runnableStage}"
+                )
+            }
+        }
+    }
 }

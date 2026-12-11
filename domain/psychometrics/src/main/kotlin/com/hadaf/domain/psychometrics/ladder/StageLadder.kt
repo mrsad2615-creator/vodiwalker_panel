@@ -241,6 +241,67 @@ object StageLadder {
         return if (clamp(stage) == frontier(current)) (current + 1).coerceAtMost(STAGE_COUNT) else current
     }
 
+    // ── what the result screen offers next ───────────────────────────────────────────────
+
+    /**
+     * The three things a finished session can lead to.
+     *
+     * The point of putting this in the domain rather than in a composable is that five screens ask
+     * the same question — *what now?* — and five screens must not answer it five ways.
+     */
+    enum class AdvanceAction {
+        /** The open stage is ahead of the one just played: offer it. */
+        ADVANCE,
+
+        /** The bar was not reached: the same stage is the only honest next step. */
+        REPEAT,
+
+        /** Practice is over: the open stage has not been run yet. */
+        START_OPEN,
+
+        /** All [STAGE_COUNT] stages are cleared: everything from here is maintenance. */
+        MAINTENANCE
+    }
+
+    /**
+     * What to offer after a session.
+     *
+     * @param stage the stage that was actually played.
+     * @param passed `true` cleared, `false` fell short, `null` for practice (which moves nothing).
+     * @param cleared how many stages of this protocol stand cleared *after* the session.
+     */
+    data class AdvanceOffer(
+        val nextStage: Int,
+        val action: AdvanceAction,
+        val isLocked: Boolean
+    ) {
+        /** The stage to start if the offer is taken. */
+        val runnableStage: Int get() = nextStage
+    }
+
+    fun advanceOffer(stage: Int, passed: Boolean?, cleared: Int): AdvanceOffer {
+        val safeCleared = cleared.coerceIn(0, STAGE_COUNT)
+        val open = frontier(safeCleared)
+        return when {
+            safeCleared >= STAGE_COUNT -> AdvanceOffer(
+                nextStage = clamp(stage),
+                action = AdvanceAction.MAINTENANCE,
+                isLocked = false
+            )
+            // A practice run records a session but never unlocks anything, so it is offered the
+            // stage that was already open — never a stage it did not earn.
+            passed == null -> AdvanceOffer(open, AdvanceAction.START_OPEN, isLocked = false)
+            passed -> AdvanceOffer(open, AdvanceAction.ADVANCE, isLocked = false)
+            else -> AdvanceOffer(
+                nextStage = clamp(stage),
+                action = AdvanceAction.REPEAT,
+                // The way forward is not hidden, it is closed: the screen shows the next stage and
+                // the number of points that stand between this run and it.
+                isLocked = true
+            )
+        }
+    }
+
     // ── the one-sentence delta ───────────────────────────────────────────────────────────
 
     /**

@@ -202,6 +202,25 @@ class TypeLaboratoryViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Starts the stage the finish screen offered. The unlock is re-checked here rather than trusted
+     * from the button, so a stale screen cannot start a locked stage.
+     */
+    fun startOfferedStage(stage: Int, language: AppLanguage) {
+        val current = internalState.value
+        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
+        if (!StageLadder.isUnlocked(current.clearedStages, target)) return
+        internalState.update {
+            it.copy(
+                activeStage = target,
+                activeDifficulty = StageLadder.load(target),
+                lastStagePassed = null,
+                lastAdvancedToStage = null
+            )
+        }
+        launchDrill(current.selectedExercise, StageLadder.load(target), language, isPractice = false)
+    }
+
     fun startDrill(language: AppLanguage, isPractice: Boolean) {
         val current = internalState.value
         val load = if (isPractice) {
@@ -425,6 +444,7 @@ fun TypeLaboratoryScreen(
         TypeStageMode.POST_SESSION_TELEMETRY -> TypeTelemetryReport(
             state = state,
             onGovern = viewModel::governAdaptation,
+            onStartStage = { stage -> viewModel.startOfferedStage(stage, lang) },
             onReplay = { viewModel.startDrill(lang, isPractice = false) },
             onDone = viewModel::returnToOverview
         )
@@ -830,6 +850,7 @@ private fun TypeChronometricArena(
 private fun TypeTelemetryReport(
     state: TypeLabUiState,
     onGovern: (AdaptationUserAction) -> Unit,
+    onStartStage: (Int) -> Unit,
     onReplay: () -> Unit,
     onDone: () -> Unit
 ) {
@@ -906,22 +927,17 @@ private fun TypeTelemetryReport(
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NexusActionButton(
-                text = BilingualText("تکرار تمرین", "Play Again").resolve(lang),
-                outlined = true,
-                accentColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onReplay
-            )
-            NexusActionButton(
-                text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
-                leadingGlyph = NexusGlyph.CHECK,
-                accentColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onDone
-            )
-        }
+        StageAdvanceBar(
+            stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
+            passed = state.lastStagePassed,
+            clearedStages = state.clearedStages,
+            accuracyPct = state.lastStageAccuracyPct,
+            barPct = state.lastStageBarPct,
+            accentColor = accent,
+            onStartStage = onStartStage,
+            onRepeat = onReplay,
+            onDone = onDone
+        )
         Spacer(modifier = Modifier.height(32.dp))
     }
 }

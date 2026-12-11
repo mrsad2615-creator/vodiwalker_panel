@@ -65,6 +65,7 @@ import com.hadaf.core.designsystem.components.VisuospatialMark
 import com.hadaf.core.designsystem.components.flankerArrow
 import com.hadaf.core.designsystem.components.stopSignalSquare
 import com.hadaf.core.designsystem.components.visuospatialCodeFor
+import com.hadaf.core.designsystem.components.StageAdvanceBar
 import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
@@ -206,6 +207,22 @@ class BrainLaboratoryViewModel @Inject constructor(
             }
             prepareAndCountdown(exerciseId, position.dials.load, isPractice = false)
         }
+    }
+
+    /** Starts the stage the finish screen offered, re-checking the unlock against fresh state. */
+    fun startOfferedStage(stage: Int) {
+        val current = internalState.value
+        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
+        if (!StageLadder.isUnlocked(current.clearedStages, target)) return
+        internalState.update {
+            it.copy(
+                activeStage = target,
+                activeDifficulty = StageLadder.load(target),
+                lastStagePassed = null,
+                lastAdvancedToStage = null
+            )
+        }
+        prepareAndCountdown(current.selectedExercise, StageLadder.load(target), isPractice = false)
     }
 
     fun startArena(isPractice: Boolean) {
@@ -446,6 +463,7 @@ fun BrainLaboratoryScreen(
         BrainStageMode.POST_SESSION_TELEMETRY -> BrainTelemetryReport(
             state = state,
             onGovern = viewModel::governAdaptation,
+            onStartStage = viewModel::startOfferedStage,
             onReplay = { viewModel.startArena(isPractice = false) },
             onDone = viewModel::returnToOverview
         )
@@ -1431,6 +1449,7 @@ private fun BrainExecutiveArena(
 private fun BrainTelemetryReport(
     state: BrainLabUiState,
     onGovern: (AdaptationUserAction) -> Unit,
+    onStartStage: (Int) -> Unit,
     onReplay: () -> Unit,
     onDone: () -> Unit
 ) {
@@ -1516,22 +1535,17 @@ private fun BrainTelemetryReport(
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NexusActionButton(
-                text = BilingualText("تکرار تمرین", "Play Again").resolve(lang),
-                outlined = true,
-                accentColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onReplay
-            )
-            NexusActionButton(
-                text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
-                leadingGlyph = NexusGlyph.CHECK,
-                accentColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onDone
-            )
-        }
+        StageAdvanceBar(
+            stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
+            passed = state.lastStagePassed,
+            clearedStages = state.clearedStages,
+            accuracyPct = state.lastStageAccuracyPct,
+            barPct = state.lastStageBarPct,
+            accentColor = accent,
+            onStartStage = onStartStage,
+            onRepeat = onReplay,
+            onDone = onDone
+        )
         Spacer(modifier = Modifier.height(32.dp))
     }
 }

@@ -152,6 +152,21 @@ class MemoryLaboratoryViewModel @Inject constructor(
         }
     }
 
+    /** Starts the stage the finish screen offered, re-checking the unlock against fresh state. */
+    fun startOfferedStage(stage: Int) {
+        val current = internalState.value
+        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
+        if (!StageLadder.isUnlocked(current.clearedStages, target)) return
+        internalState.update {
+            it.copy(
+                activeStage = target,
+                activeDifficulty = StageLadder.load(target),
+                lastStagePassed = null
+            )
+        }
+        prepare(StageLadder.load(target), isPractice = false)
+    }
+
     fun startArena(isPractice: Boolean) {
         val current = internalState.value
         val load = if (isPractice) {

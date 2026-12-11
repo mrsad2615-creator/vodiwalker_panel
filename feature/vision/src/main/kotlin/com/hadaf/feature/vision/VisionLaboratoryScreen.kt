@@ -69,6 +69,7 @@ import com.hadaf.core.designsystem.components.SearchFieldItem
 import com.hadaf.core.designsystem.components.SearchFieldCaption
 import com.hadaf.core.designsystem.components.SearchFieldStage
 import com.hadaf.core.designsystem.components.VisionSearchFieldDeck
+import com.hadaf.core.designsystem.components.StageAdvanceBar
 import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
@@ -212,6 +213,28 @@ class VisionLaboratoryViewModel @Inject constructor(
                 lastAdvancedToStage = null
             )
         }
+    }
+
+    /**
+     * Starts the stage the finish screen offered.
+     *
+     * The offer comes from [StageLadder.advanceOffer]; this is the only place that acts on it, so a
+     * locked stage cannot be started by a stale button: the unlock is re-checked against the state
+     * that the database just returned, not against the copy the screen was drawn with.
+     */
+    fun startOfferedStage(stage: Int) {
+        val current = internalState.value
+        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
+        if (!StageLadder.isUnlocked(current.clearedStages, target)) return
+        internalState.update {
+            it.copy(
+                activeStage = target,
+                activeDifficulty = StageLadder.load(target),
+                lastStagePassed = null,
+                lastAdvancedToStage = null
+            )
+        }
+        prepareTrialsAndCountdown(current.selectedExercise, StageLadder.load(target), isPractice = false)
     }
 
     fun quickStartExercise(exerciseId: ExerciseId) {
@@ -468,6 +491,7 @@ fun VisionLaboratoryScreen(
         VisionStageMode.POST_SESSION_TELEMETRY -> VisionTelemetryReport(
             state = state,
             onGovern = viewModel::governAdaptation,
+            onStartStage = viewModel::startOfferedStage,
             onReplay = { viewModel.startArena(isPractice = false) },
             onDone = viewModel::returnToOverview
         )
@@ -1557,6 +1581,7 @@ private fun CorsiSequenceTrialView(
 private fun VisionTelemetryReport(
     state: VisionLabUiState,
     onGovern: (AdaptationUserAction) -> Unit,
+    onStartStage: (Int) -> Unit,
     onReplay: () -> Unit,
     onDone: () -> Unit
 ) {
@@ -1642,22 +1667,17 @@ private fun VisionTelemetryReport(
             )
         }
 
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NexusActionButton(
-                text = BilingualText("تکرار تمرین", "Play Again").resolve(lang),
-                outlined = true,
-                accentColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onReplay
-            )
-            NexusActionButton(
-                text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
-                leadingGlyph = NexusGlyph.CHECK,
-                accentColor = accent,
-                modifier = Modifier.weight(1f),
-                onClick = onDone
-            )
-        }
+        StageAdvanceBar(
+            stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
+            passed = state.lastStagePassed,
+            clearedStages = state.clearedStages,
+            accuracyPct = state.lastStageAccuracyPct,
+            barPct = state.lastStageBarPct,
+            accentColor = accent,
+            onStartStage = onStartStage,
+            onRepeat = onReplay,
+            onDone = onDone
+        )
         Spacer(modifier = Modifier.height(32.dp))
     }
 }

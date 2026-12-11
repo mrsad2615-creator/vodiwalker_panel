@@ -176,8 +176,8 @@ fun Modifier.dynovaPressable(
     val motion = DynovaTheme.motion
     val tick = LocalDynovaHapticTick.current
     val scale by animateFloatAsState(
-        targetValue = if (isPressed && enabled && !motion.batterySaverActive) DynovaMotion.PressScale else 1f,
-        animationSpec = if (motion.batterySaverActive) snap() else motion.pressSpring(),
+        targetValue = if (isPressed && enabled && !motion.batterySaverActive && !motion.animationsSuppressed) DynovaMotion.PressScale else 1f,
+        animationSpec = if (motion.batterySaverActive || motion.animationsSuppressed) snap() else motion.pressSpring(),
         label = "pressScale"
     )
     this
@@ -205,8 +205,8 @@ fun StaggeredEntrance(
 ) {
     val motion = DynovaTheme.motion
     val progress = remember { Animatable(0f) }
-    LaunchedEffect(motion.batterySaverActive) {
-        if (motion.batterySaverActive) { progress.snapTo(1f); return@LaunchedEffect }
+    LaunchedEffect(motion.batterySaverActive, motion.animationsSuppressed) {
+        if (motion.batterySaverActive || motion.animationsSuppressed) { progress.snapTo(1f); return@LaunchedEffect }
         val delayMs = (index.coerceIn(0, 8) * motion.staggerStepMs).toLong()
         if (delayMs > 0L) delay(delayMs)
         progress.animateTo(

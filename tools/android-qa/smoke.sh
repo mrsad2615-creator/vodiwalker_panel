@@ -20,6 +20,15 @@ if [[ -z "$pid" ]]; then
 fi
 adb shell uiautomator dump /sdcard/window.xml >/dev/null
 adb pull /sdcard/window.xml qa-output/android/home.xml >/dev/null
+python3 - <<'PYTEST'
+import xml.etree.ElementTree as ET
+root = ET.parse('qa-output/android/home.xml').getroot()
+labels = ' '.join((n.get('text', '') + ' ' + n.get('content-desc', '')) for n in root.iter())
+for fa, en in [('فعالیت', 'Activities'), ('تنظیمات', 'Settings'), ('دسترسی', 'Access'), ('عیب', 'Diagnostics')]:
+    if fa not in labels and en not in labels:
+        raise SystemExit(f'Missing accessible home shortcut: {en}')
+print('Home shortcuts are present in the accessibility tree')
+PYTEST
 adb exec-out screencap -p > qa-output/android/home.png
 # Exercise scrolling and the back/resume lifecycle on a clean emulator.
 adb shell input swipe 500 1700 500 650 450
@@ -35,6 +44,7 @@ if ! adb shell pidof "$package" >/dev/null; then
   exit 1
 fi
 adb shell dumpsys gfxinfo "$package" framestats > qa-output/android/gfxinfo.txt
+grep -E 'Total frames rendered:|Janky frames:|50th percentile:|90th percentile:|95th percentile:|99th percentile:' qa-output/android/gfxinfo.txt | head -n 6 || true
 adb logcat -d -v brief > qa-output/android/logcat.txt
 if grep -A 8 'FATAL EXCEPTION' qa-output/android/logcat.txt | grep -Fq "Process: $package"; then
   echo '::error::Fatal exception in app during smoke test'

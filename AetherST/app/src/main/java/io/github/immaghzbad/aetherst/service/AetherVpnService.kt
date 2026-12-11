@@ -253,13 +253,10 @@ class AetherVpnService : VpnService() {
             }
             val active = cm.activeNetwork
             val physicalNetworks = cm.allNetworks.filter(::isPhysicalWithInternet)
-            val activeUnderlying = active?.let { activeNetwork ->
-                runCatching {
-                    cm.getNetworkCapabilities(activeNetwork)?.underlyingNetworks.orEmpty().firstOrNull(::isPhysicalWithInternet)
-                }.getOrNull()
-            }
+            // Android does not expose a public getter for the VPN's underlying-network list. Keep the last
+            // successfully bound physical network while it remains usable, then choose a validated physical network.
             val selected = active?.takeIf(::isPhysicalWithInternet)
-                ?: activeUnderlying
+                ?: boundUnderlyingNetwork?.takeIf(::isPhysicalWithInternet)
                 ?: physicalNetworks.firstOrNull { network ->
                     cm.getNetworkCapabilities(network)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
                 }

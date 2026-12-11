@@ -540,8 +540,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
             val active = cm.activeNetwork
             if (active?.let(::physicalInternet) == true) return true
-            val activeUnderlay = active?.let { cm.getNetworkCapabilities(it)?.underlyingNetworks.orEmpty() }
-            activeUnderlay?.firstOrNull(::physicalInternet)?.let { return true }
+            // The public SDK cannot enumerate a VPN's underlying-network list; do not rely on an API-hidden property.
+            // A separately available physical Internet network is enough to let the process-bound probes proceed.
             cm.allNetworks.any(::physicalInternet)
         } catch (e: Exception) {
             LogRepository.w("[Scout] could not confirm a physical underlay ($e) -> waiting instead of probing through the VPN")

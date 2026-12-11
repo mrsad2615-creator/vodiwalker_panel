@@ -617,7 +617,7 @@ jobs:
             "$zipalign" -c -v 4 "$apk"
           done
 
-      - name: Enable and verify KVM for the clean Android emulator
+      - name: Set up KVM and report availability
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
@@ -626,8 +626,7 @@ jobs:
             echo "::notice title=KVM preflight::/dev/kvm is readable and writable by the runner"
           else
             details="$(ls -l /dev/kvm 2>&1 || true); runner=$(id)"
-            echo "::error title=KVM preflight failed::$details"
-            exit 1
+            echo "::warning title=KVM unavailable::$details; continuing with the emulator action's software fallback"
           fi
 
       - name: Install universal APK on a clean Android emulator

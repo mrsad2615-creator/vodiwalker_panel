@@ -6,3 +6,13 @@ velocity-out/
 __pycache__/
 *.pyc
 node_modules/
+
+# Capsule lab — scratch renders. The sheets that document a decision are committed
+# (sheet, marks, optics, labels, intelligence, timeline, preview); the ones that were
+# taken while chasing a single pixel are not.
+capsule/next/out/aptest.png
+capsule/next/out/rect.png
+capsule/next/out/music.png
+capsule/next/out/ringzoom.png
+capsule/next/out/timer.png
+capsule/next/out/sweep.png

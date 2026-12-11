@@ -61,36 +61,32 @@ class InMemoryDiagnosticsLogger(
     }
 }
 
+/**
+ * Every time string the island shows.
+ *
+ * The formatting rules moved to [com.dynova.domain.engine.TimeText] when they were tested:
+ * two of them were wrong and neither was observable from here. What stays behind is the
+ * Android-shaped surface the rest of the app already calls, delegating one-to-one, plus the
+ * wall-clock helpers that genuinely need a Calendar.
+ */
 object TimeFormatter {
 
-    const val UNKNOWN_DURATION_TEXT = "--:--"
+    const val UNKNOWN_DURATION_TEXT = com.dynova.domain.engine.TimeText.UNKNOWN
 
-    fun formatDuration(durationMs: Long?): String {
-        if (durationMs == null || durationMs < 0L) return UNKNOWN_DURATION_TEXT
-        val clampedSeconds = (durationMs.coerceAtLeast(0L) / 1_000L)
-        val hours = clampedSeconds / 3_600L
-        val minutes = (clampedSeconds % 3_600L) / 60L
-        val seconds = clampedSeconds % 60L
-        return if (hours > 0L) {
-            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-        } else {
-            String.format(Locale.US, "%02d:%02d", minutes, seconds)
-        }
-    }
+    fun formatDuration(durationMs: Long?): String =
+        com.dynova.domain.engine.TimeText.duration(durationMs)
 
-    fun formatRemaining(remainingMs: Long?): String {
-        if (remainingMs == null || remainingMs < 0L) return UNKNOWN_DURATION_TEXT
-        val safe = remainingMs.coerceAtLeast(0L)
-        return "-" + formatDuration(safe)
-    }
+    /**
+     * The remaining time, with a minus only when there is something left.
+     *
+     * `formatRemaining(0)` used to return `-00:00` — a minus sign with nothing to modify,
+     * which cost two characters of a 40 dp pill to say nothing at all.
+     */
+    fun formatRemaining(remainingMs: Long?): String =
+        com.dynova.domain.engine.TimeText.remaining(remainingMs)
 
-    fun formatStopwatch(elapsedMs: Long, includeTenths: Boolean = false): String {
-        val safe = elapsedMs.coerceAtLeast(0L)
-        val base = formatDuration(safe)
-        if (!includeTenths) return base
-        val tenths = (safe % 1_000L) / 100L
-        return String.format(Locale.US, "%s.%d", base, tenths)
-    }
+    fun formatStopwatch(elapsedMs: Long, includeTenths: Boolean = false): String =
+        com.dynova.domain.engine.TimeText.stopwatch(elapsedMs, includeTenths)
 
     fun formatClockTimestamp(epochMs: Long): String {
         val cal = java.util.Calendar.getInstance().apply { timeInMillis = epochMs }

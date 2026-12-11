@@ -80,6 +80,7 @@ else
     "$TESTDIR/GlassElevationTests.kt"
     "$TESTDIR/BatteryInsightTests.kt"
     "$TESTDIR/MultiSessionSelectorTests.kt"
+    "$TESTDIR/TimeTextTests.kt"
   )
 fi
 

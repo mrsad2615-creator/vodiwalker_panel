@@ -1043,20 +1043,13 @@ private fun SmallCapsuleContent(
     centerCameraGap: Dp,
     screenInteractive: Boolean
 ) {
-    // The value these glyphs sat in was previously every activity collapsed to a single
-    // text symbol — "♪" for playing, "Ⅱ" for paused, "●" for a call, "◷" for a timer, "•"
-    // otherwise. Those are not icons. They render at whatever the platform font decides,
-    // they are not in the icon set's visual language, and a screen reader announces some of
-    // them as the literal character. The symbol now comes from the icon set and the number
-    // only appears where there is a number to show, which is the whole point of the summary
-    // capsule: the important value, and an icon beside it.
     val value = when (activity) {
         is IslandActivity.Battery -> "${activity.percentage}%"
-        is IslandActivity.Connectivity -> activity.batteryPercent?.let { "$it%" }
-        is IslandActivity.Music -> null
-        is IslandActivity.Call -> null
-        is IslandActivity.Timer -> null
-        is IslandActivity.Notification -> null
+        is IslandActivity.Connectivity -> activity.batteryPercent?.let { "$it%" } ?: "•"
+        is IslandActivity.Music -> if (activity.isPlaying) "♪" else "Ⅱ"
+        is IslandActivity.Call -> "●"
+        is IslandActivity.Timer -> "◷"
+        is IslandActivity.Notification -> "•"
     }
     CompactWingFrame(
         centerCameraGap = centerCameraGap,
@@ -1070,32 +1063,6 @@ private fun SmallCapsuleContent(
         }
     )
 }
-
-/**
- * Resolves a compact tone to an actual colour, reading the theme rather than a constant.
- *
- * The compact pills previously named their colours directly — SignalAmber for a timer,
- * SignalCoral for a low battery, SignalViolet for a silent ringer — and those constants are
- * not part of any theme. On a greyscale palette the capsule still lit up amber and violet,
- * which is the "colour play" this function replaces: a tone now resolves through the
- * theme's own ink roles, and only a critical state may reach for a semantic colour at all.
- */
-@Composable
-private fun compactInk(tone: CompactChrome.Tone, policy: CompactChrome.Policy): Color {
-    val colors = DynovaTheme.colors
-    return when (CompactChrome.inkFor(tone, policy)) {
-        CompactChrome.InkRole.HEADLINE -> colors.textHeadline
-        CompactChrome.InkRole.SECONDARY -> colors.textSecondary
-        // The one place a semantic colour is allowed: the user must act now. Even here it is
-        // the theme's own alert colour rather than a hardcoded constant, so a theme that
-        // redefines its alert tone carries the capsule with it.
-        CompactChrome.InkRole.CRITICAL -> colors.textHighlight
-    }
-}
-
-/** The policy the current settings imply, resolved once per composition. */
-private fun compactPolicy(settings: DynovaSettings): CompactChrome.Policy =
-    CompactChrome.policyFor(settings.compactColorCoded)
 
 @Composable
 private fun CompactCapsuleContent(
@@ -1149,7 +1116,6 @@ private fun CompactCapsuleContent(
             CompactTimerPill(
                 compactHeight = compactHeight,
                 activity = activity,
-                settings = settings,
                 coordinator = coordinator,
                 screenInteractive = screenInteractive,
                 isFa = isFa,
@@ -1159,7 +1125,6 @@ private fun CompactCapsuleContent(
         is IslandActivity.Battery -> {
             CompactBatteryPill(
                 activity = activity,
-                settings = settings,
                 isFa = isFa,
                 centerCameraGap = centerCameraGap
             )
@@ -1261,26 +1226,13 @@ private fun CompactMusicPill(
 ) {
     val colors = DynovaTheme.colors
     val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
-    val policy = compactPolicy(settings)
-    // A spinning vinyl in the collapsed capsule is the definition of decoration: it spins
-    // whether or not the music is, it costs frames every second, and it tells the user
-    // nothing the artwork's presence does not already tell them. The policy decides, once,
-    // and the rest of this pill reads the same answer.
-    val motionAllowed = !DynovaTheme.motion.batterySaverActive && !settings.batterySaverMode
-    val animateLive = CompactChrome.shouldAnimate(
-        activity = CompactChrome.CompactActivity.MUSIC,
-        policy = policy,
-        moving = activity.isPlaying && screenInteractive,
-        motionAllowed = motionAllowed
-    )
+    val animateLive = activity.isPlaying && screenInteractive && !DynovaTheme.motion.batterySaverActive && !settings.batterySaverMode
     CompactWingFrame(
         centerCameraGap = centerCameraGap,
         centerLabel = activity.title ?: activity.appName,
         leading = {
             if (settings.showAlbumArtwork) {
-                if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO &&
-                    CompactChrome.allowsDecoration("vinyl", policy)
-                ) {
+                if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO) {
                     DynovaSpinningVinylDisc(
                         size = badgeSize,
                         isPlaying = activity.isPlaying && screenInteractive,
@@ -1309,19 +1261,16 @@ private fun CompactMusicPill(
                     )
                 }
             } else {
-                // Was the album palette's primary — extracted colour standing in for the
-                // activity's identity. The note already says "music"; the colour said nothing
-                // and changed with every track.
                 DynovaIcon(
                     imageVector = DynovaIcons.MusicNote,
                     contentDescription = null,
-                    tint = colors.textHeadline,
+                    tint = palette.primary,
                     size = 16.dp
                 )
             }
         },
         trailing = {
-            if (settings.waveformEnabled && CompactChrome.allowsDecoration("waveform", policy)) {
+            if (settings.waveformEnabled) {
                 DynovaMusicVisualizer(
                     isPlaying = activity.isPlaying && screenInteractive,
                     style = settings.musicVisualizerStyle,
@@ -1409,7 +1358,6 @@ private fun CompactCallPill(
 private fun CompactTimerPill(
     compactHeight: Dp,
     activity: IslandActivity.Timer,
-    settings: DynovaSettings,
     coordinator: IslandCoordinator,
     screenInteractive: Boolean,
     isFa: Boolean,
@@ -1431,36 +1379,21 @@ private fun CompactTimerPill(
     } else {
         ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
     }
-    // The ring used to be drawn unconditionally in a hardcoded amber. It repeats the number
-    // that sits beside it, so under the reporting policy it is simply absent and the icon
-    // states the activity on its own.
-    val policy = compactPolicy(settings)
-    val tone = CompactChrome.timerTone(finished = activity.isFinished, running = activity.isRunning)
-    val ink = compactInk(tone, policy)
     CompactWingFrame(
         centerCameraGap = centerCameraGap,
         centerLabel = activity.label,
         leading = {
-            if (CompactChrome.showsProgressDecoration(policy)) {
-                DynovaRadialProgressRing(
-                    progress = if (activity.isFinished) 1f else timerFraction,
-                    color = ink,
-                    size = badgeSize,
-                    strokeWidth = 2.4.dp
-                ) {
-                    DynovaIcon(
-                        imageVector = DynovaIcons.Timer,
-                        contentDescription = null,
-                        tint = ink,
-                        size = 12.dp
-                    )
-                }
-            } else {
+            DynovaRadialProgressRing(
+                progress = if (activity.isFinished) 1f else timerFraction,
+                color = SignalAmber,
+                size = badgeSize,
+                strokeWidth = 2.4.dp
+            ) {
                 DynovaIcon(
                     imageVector = DynovaIcons.Timer,
                     contentDescription = null,
-                    tint = ink,
-                    size = 14.dp
+                    tint = SignalAmber,
+                    size = 12.dp
                 )
             }
         },
@@ -1468,7 +1401,7 @@ private fun CompactTimerPill(
             DynovaText(
                 text = label,
                 style = DynovaTheme.typography.labelTabular,
-                color = ink,
+                color = SignalAmber,
                 maxLines = 1
             )
         }
@@ -1478,16 +1411,11 @@ private fun CompactTimerPill(
 @Composable
 private fun CompactBatteryPill(
     activity: IslandActivity.Battery,
-    settings: DynovaSettings,
     isFa: Boolean,
     centerCameraGap: Dp
 ) {
     val colors = DynovaTheme.colors
-    val policy = compactPolicy(settings)
-    val toneState = CompactChrome.batteryTone(activity.percentage, activity.isCharging)
-    val tone = compactInk(toneState, policy)
-    // The second line of the readout: only a number that demands action may be tinted.
-    val toneIsCritical = CompactChrome.allowsColour(toneState, policy)
+    val tone = if (activity.isLowBattery && !activity.isCharging) SignalCoral else SignalEmerald
     // One source of truth with the expanded card: the old inline chain had its own 20 W
     // threshold and disagreed with the card about the same charging session.
     val leftText = remember(activity, isFa) {
@@ -1512,7 +1440,7 @@ private fun CompactBatteryPill(
                 DynovaText(
                     text = "${activity.percentage}%",
                     style = DynovaTheme.typography.labelTabular,
-                    color = if (toneIsCritical) tone else colors.textHeadline,
+                    color = tone,
                     maxLines = 1
                 )
                 DynovaIcon(
@@ -1521,8 +1449,7 @@ private fun CompactBatteryPill(
                     } else {
                         DynovaIcons.Battery
                     },
-                    contentDescription = null,
-                    tint = if (toneIsCritical) tone else colors.textHeadline,
+                    contentDescription = null, tint = tone,
                     size = 15.dp
                 )
             }
@@ -1534,19 +1461,12 @@ private fun CompactBatteryPill(
 private fun CompactConnectivityPill(
     compactHeight: Dp,
     activity: IslandActivity.Connectivity,
-    settings: DynovaSettings,
     isFa: Boolean,
     centerCameraGap: Dp
 ) {
     val colors = DynovaTheme.colors
     val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
-    val policy = compactPolicy(settings)
-    // The pill used to take a colourless stand-in for a ringer state: coral for silent,
-    // violet for do-not-disturb, ice for everything else. All three are the same statement —
-    // "your phone will not make a sound" — and all three now resolve to theme ink, with the
-    // icon doing the distinguishing.
-    val (icon, _, shortTag) = connectivityVisuals(activity, isFa)
-    val tint = colors.textHeadline
+    val (icon, tint, shortTag) = connectivityVisuals(activity, isFa)
     if (activity.kind == ConnectivityEventKind.VOLUME_CHANGED) {
         val volPct = (activity.batteryPercent ?: 0).coerceIn(0, 100)
         val animVol by animateFloatAsState(
@@ -1566,13 +1486,13 @@ private fun CompactConnectivityPill(
                         modifier = Modifier
                             .size(badgeSize)
                             .clip(CircleShape)
-                            .background(if (volPct == 0) colors.textHighlight.copy(alpha = 0.22f) else tint.copy(alpha = 0.18f)),
+                            .background(if (volPct == 0) SignalCoral.copy(alpha = 0.22f) else tint.copy(alpha = 0.18f)),
                         contentAlignment = Alignment.Center
                     ) {
                         DynovaIcon(
                             imageVector = if (volPct == 0) DynovaIcons.Silent else icon,
                             contentDescription = null,
-                            tint = if (volPct == 0) colors.textHighlight else tint,
+                            tint = if (volPct == 0) SignalCoral else tint,
                             size = 14.dp
                         )
                     }
@@ -1589,12 +1509,9 @@ private fun CompactConnectivityPill(
                                     .fillMaxWidth(animVol.coerceIn(0f, 1f))
                                     .fillMaxHeight()
                                     .clip(CircleShape)
-                                    // Was a violet-to-ice gradient. A gradient is not a
-                                    // report: the bar already says "this loud" by its length,
-                                    // and the colour added a second, unreadable statement. It
-                                    // now uses the theme's own headline ink at the same alpha
-                                    // the track behind it uses, one step brighter.
-                                    .background(colors.textHeadline.copy(alpha = 0.72f))
+                                    .background(
+                                        Brush.horizontalGradient(listOf(SignalIce, SignalViolet))
+                                    )
                             )
                         }
                     }
@@ -1604,7 +1521,7 @@ private fun CompactConnectivityPill(
                 DynovaText(
                     text = if (volPct == 0) (if (isFa) "قطع" else "Mute") else "$volPct%",
                     style = DynovaTheme.typography.captionTabular,
-                    color = if (volPct == 0) colors.textHighlight else colors.textHeadline,
+                    color = if (volPct == 0) SignalCoral else colors.textHeadline,
                     maxLines = 1
                 )
             }
@@ -1619,17 +1536,22 @@ private fun CompactConnectivityPill(
                         .size(badgeSize)
                         .clip(CircleShape)
                         .background(
-                            // A solid coral or violet disc for a silent ringer read as an
-                            // alert; silence is a state, not an alarm. Every connectivity
-                            // event now uses the same tinted disc, and only the icon differs.
-                            tint.copy(alpha = 0.18f)
+                            when (activity.kind) {
+                                ConnectivityEventKind.RINGER_SILENT -> SignalCoral
+                                ConnectivityEventKind.DND_ON -> SignalViolet
+                                else -> tint.copy(alpha = 0.18f)
+                            }
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     DynovaIcon(
                         imageVector = icon,
                         contentDescription = null,
-                        tint = tint,
+                        tint = when (activity.kind) {
+                            ConnectivityEventKind.RINGER_SILENT,
+                            ConnectivityEventKind.DND_ON -> Color.White
+                            else -> tint
+                        },
                         size = 14.dp
                     )
                 }
@@ -1637,12 +1559,16 @@ private fun CompactConnectivityPill(
             trailing = {
                 val pct = activity.batteryPercent
                 if (pct != null) {
-                    BluetoothBatteryRingBadge(percent = pct, color = colors.textHeadline)
+                    BluetoothBatteryRingBadge(percent = pct, color = SignalEmerald)
                 } else {
                     DynovaText(
                         text = shortTag,
                         style = DynovaTheme.typography.caption,
-                        color = colors.textHeadline,
+                        color = when (activity.kind) {
+                            ConnectivityEventKind.RINGER_SILENT -> SignalCoral
+                            ConnectivityEventKind.DND_ON -> SignalViolet
+                            else -> colors.textHeadline
+                        },
                         maxLines = 1
                     )
                 }
@@ -1666,11 +1592,6 @@ private fun CompactNotificationPill(
     centerCameraGap: Dp
 ) {
     val colors = DynovaTheme.colors
-    // A notification has no consequence of its own — it is information, not an instruction —
-    // so it resolves to the neutral ink unless the policy asks for more.
-    val policy = compactPolicy(settings)
-    val policyInk = compactInk(CompactChrome.Tone.NEUTRAL, policy)
-    val decorated = CompactChrome.showsProgressDecoration(policy)
     val badgeSize = (compactHeight - 12.dp).coerceIn(20.dp, 30.dp)
     val otp = activity.otpCode?.takeIf { !activity.isContentRedacted }
     val isOtpCopied = otp != null && copiedOtp == otp
@@ -1714,10 +1635,8 @@ private fun CompactNotificationPill(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(
-                                // copied state reads from the theme's highlight ink; the
-                                // default is the plain surface tint
-                                if (isOtpCopied) colors.textHighlight.copy(alpha = 0.22f)
-                                else colors.textHeadline.copy(alpha = 0.12f)
+                                if (isOtpCopied) SignalEmerald.copy(alpha = 0.22f)
+                                else SignalIce.copy(alpha = 0.18f)
                             )
                             .dynovaPressable(
                                 onClick = { coordinator.onCopyOtpCode(activity.notificationKey, otp) }
@@ -1728,14 +1647,13 @@ private fun CompactNotificationPill(
                     ) {
                         DynovaIcon(
                             imageVector = if (isOtpCopied) DynovaIcons.Check else DynovaIcons.Copy,
-                            contentDescription = null,
-                            tint = if (isOtpCopied) colors.textHighlight else policyInk,
+                            contentDescription = null, tint = if (isOtpCopied) SignalEmerald else SignalIce,
                             size = 11.dp
                         )
                         DynovaText(
                             text = otp,
                             style = DynovaTheme.typography.captionTabular,
-                            color = if (isOtpCopied) colors.textHighlight else policyInk,
+                            color = if (isOtpCopied) SignalEmerald else SignalIce,
                             maxLines = 1
                         )
                     }
@@ -1766,14 +1684,14 @@ private fun CompactNotificationPill(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(colors.textHeadline.copy(alpha = 0.12f))
+                            .background(SignalViolet.copy(alpha = 0.22f))
                             .padding(horizontal = 6.dp, vertical = 2.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         DynovaText(
                             text = "$totalNotificationCount",
                             style = DynovaTheme.typography.captionTabular,
-                            color = policyInk,
+                            color = SignalViolet,
                             maxLines = 1
                         )
                     }
@@ -1785,46 +1703,33 @@ private fun CompactNotificationPill(
                     )
                     val remFrac = ((activity.alertUntilElapsedMs - nowTick).toFloat() /
                         activity.alertDurationMs.toFloat()).coerceIn(0.05f, 1f)
-                    // The countdown arc is decoration: it repeats the alert's own timeout,
-                    // which the user cannot act on. It survives only under the expressive
-                    // policy.
-                    if (decorated) {
-                        DynovaRadialProgressRing(
-                            progress = remFrac,
-                            color = policyInk,
-                            size = 20.dp,
-                            strokeWidth = 2.dp
-                        ) {
-                            if (activity.canInlineReply) {
-                                DynovaIcon(
-                                    imageVector = DynovaIcons.Reply,
-                                    contentDescription = null,
-                                    tint = policyInk,
-                                    size = 10.dp
-                                )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(4.5.dp)
-                                        .clip(CircleShape)
-                                        .background(policyInk)
-                                )
-                            }
+                    DynovaRadialProgressRing(
+                        progress = remFrac,
+                        color = if (activity.canInlineReply) SignalViolet else SignalIce,
+                        size = 20.dp,
+                        strokeWidth = 2.dp
+                    ) {
+                        if (activity.canInlineReply) {
+                            DynovaIcon(
+                                imageVector = DynovaIcons.Reply,
+                                contentDescription = null,
+                                tint = colors.textHeadline,
+                                size = 10.dp
+                            )
+                        } else {
+                            Box(
+                                modifier = Modifier
+                                    .size(4.5.dp)
+                                    .clip(CircleShape)
+                                    .background(SignalIce)
+                            )
                         }
-                    } else {
-                        // the plain state dot: present, quiet, and true under any theme
-                        Box(
-                            modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(policyInk.copy(alpha = 0.6f))
-                        )
                     }
                 }
                 activity.canInlineReply -> {
                     DynovaIcon(
                         imageVector = DynovaIcons.Reply,
-                        contentDescription = null, tint = policyInk,
+                        contentDescription = null, tint = SignalViolet,
                         size = 14.dp
                     )
                 }
@@ -1833,7 +1738,7 @@ private fun CompactNotificationPill(
                         modifier = Modifier
                             .size(7.dp)
                             .clip(CircleShape)
-                            .background(policyInk.copy(alpha = 0.6f))
+                            .background(SignalIce)
                     )
                 }
             }
@@ -1911,18 +1816,14 @@ private fun SecondaryDropletGlyph(
                 )
             }
         }
-        // A summary capsule reports; it does not decorate. Every branch resolves to the
-        // theme's headline ink so the glyph states the activity and nothing else. Previously
-        // calls and batteries were drawn in a hardcoded emerald and notifications in a
-        // hardcoded ice — colour that carried no information, since the glyph already did.
-        is IslandActivity.Timer -> DynovaIcon(imageVector = DynovaIcons.Timer, contentDescription = null, tint = DynovaTheme.colors.textHeadline, size = 16.dp)
-        is IslandActivity.Call -> DynovaIcon(imageVector = DynovaIcons.Phone, contentDescription = null, tint = DynovaTheme.colors.textHeadline, size = 16.dp)
-        is IslandActivity.Battery -> DynovaIcon(imageVector = if (activity.isCharging) DynovaIcons.Bolt else DynovaIcons.Battery, contentDescription = null, tint = DynovaTheme.colors.textHeadline, size = 16.dp)
+        is IslandActivity.Timer -> DynovaIcon(imageVector = DynovaIcons.Timer, contentDescription = null, tint = SignalAmber, size = 16.dp)
+        is IslandActivity.Call -> DynovaIcon(imageVector = DynovaIcons.Phone, contentDescription = null, tint = SignalEmerald, size = 16.dp)
+        is IslandActivity.Battery -> DynovaIcon(imageVector = if (activity.isCharging) DynovaIcons.Bolt else DynovaIcons.Battery, contentDescription = null, tint = SignalEmerald, size = 16.dp)
         is IslandActivity.Connectivity -> {
-            val (icon, _, _) = connectivityVisuals(activity, isFa = false)
-            DynovaIcon(imageVector = icon, contentDescription = null, tint = DynovaTheme.colors.textHeadline, size = 16.dp)
+            val (icon, tint, _) = connectivityVisuals(activity, isFa = false)
+            DynovaIcon(imageVector = icon, contentDescription = null, tint = tint, size = 16.dp)
         }
-        is IslandActivity.Notification -> DynovaIcon(imageVector = DynovaIcons.Bell, contentDescription = null, tint = DynovaTheme.colors.textHeadline, size = 16.dp)
+        is IslandActivity.Notification -> DynovaIcon(imageVector = DynovaIcons.Bell, contentDescription = null, tint = SignalIce, size = 16.dp)
     }
 }
 

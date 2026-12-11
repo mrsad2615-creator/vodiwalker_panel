@@ -385,22 +385,6 @@ data class DynovaSettings(
     val showPlayerBadge: Boolean = true,
     val rotateArtworkSubtly: Boolean = false,
     val waveformEnabled: Boolean = true,
-
-    /**
-     * Whether the compact capsule may use colour and decoration.
-     *
-     * Off by default, which is the opposite of what the code did before this setting
-     * existed: the collapsed capsule was drawing hardcoded signal colours — amber for a
-     * timer, coral for a low battery, violet for a silent ringer — and a violet-to-ice
-     * gradient for a volume bar. None of those colours came from the theme, so on a
-     * greyscale theme the capsule still lit up, and none of them carried information the
-     * icon and the number did not already carry.
-     *
-     * The capsule is the most-seen surface in the product. It now reports by default and
-     * decorates only when asked: this switch is that asking. See CompactChrome for the
-     * rule table.
-     */
-    val compactColorCoded: Boolean = false,
     val headphoneAnimationEnabled: Boolean = true,
     val sessionSwitchHysteresisMs: Long = 2500L,
 

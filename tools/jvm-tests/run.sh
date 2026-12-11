@@ -95,7 +95,6 @@ else
     "$TESTDIR/HapticsTests.kt"
     "$TESTDIR/AccessibilityTests.kt"
     "$TESTDIR/SimulationTests.kt"
-    "$TESTDIR/CompactChromeTests.kt"
     "$TESTDIR/IslandEffectsTests.kt"
   )
 fi

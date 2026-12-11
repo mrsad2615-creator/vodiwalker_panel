@@ -51,7 +51,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** Saved best link applied at the start of this session (null = normal connect). */
     @Volatile private var scoutStartOverride: ConnectionScout.SavedBest? = null
     /** True while the core is being swapped under a live tunnel; core events are ignored meanwhile. */
-    @Volatile private var coreSwitching = false
+    private val coreSwitching = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val engineSwitchSequence = AtomicLong(0)
+    private val engineSwitchAcks = java.util.concurrent.ConcurrentHashMap<Long, CompletableDeferred<Boolean>>()
     /** Keeps a WireGuard session fed while the phone is idle, so the core never mistakes silence for a dead tunnel. */
     private var heartbeatJob: Job? = null
     /** Other links the search measured (strongest first): the next ones to try when the chosen link goes silent. */
@@ -273,6 +275,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         /** True while the mux routes the engine's flows (the engine then stays on the user port for the whole session). */
         fun chainViaMux(): Boolean = INSTANCE?.chainViaMux() == true
 
+        /** Completes a request/ack handoff from the VPN service for an engine retarget without a SOCKS mux. */
+        fun reportEngineSwitchResult(requestId: Long, success: Boolean) {
+            if (requestId <= 0L) return
+            INSTANCE?.engineSwitchAcks?.remove(requestId)?.complete(success)
+        }
+
         /** The direct session core may use a measured probe port when the configured local port is already occupied. */
         fun sessionSocksPort(configuredPort: Int): Int {
             val controller = INSTANCE ?: return configuredPort
@@ -284,7 +292,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 ConnectionStatus.RECONNECTING -> true
                 else -> false
             }
-            return ConnectionStartPolicy.sessionSocksPort(configuredPort, controller.activeCorePort, sessionLive)
+            val enginePort = controller.mux?.takeIf { it.isActive }?.listenPort ?: controller.activeCorePort
+            return ConnectionStartPolicy.sessionSocksPort(configuredPort, enginePort, sessionLive)
         }
 
         /** Where the engine's flows went since the mux came up (direct core / chain / UDP), for the log. */
@@ -530,26 +539,53 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 } catch (e: Exception) {
                     // Dispose even if the mux bound before a later setup step failed; never leak its listening socket.
                     runCatching { m.stop() }
-                    // Port taken by something else: fall back to the plain layout for this session. The core runner
-                    // performs its own bindability check before spawning, so it cannot hammer the same occupied port.
-                    LogRepository.w("[Controller] Mux could not bind $bindHost:$userPort (${e.localizedMessage}) -> in-place switching only")
-                    activeCorePort = userPort
+                    // The configured engine port is occupied too, so falling back to it would guarantee a failed
+                    // core start. Pick a bindable session slot and retarget the private TUN engine after validation.
+                    LogRepository.w("[Controller] Mux could not bind $bindHost:$userPort (${e.localizedMessage}) -> looking for a free direct core port")
+                    val canRetargetEngine = ConnectionStartPolicy.canAdoptMeasuredCoreWithoutMux(config.connectionMode)
+                    val reusableWarmPort = corePort.takeIf { canRetargetEngine && connectAdopted && warmCoreAlive() && runner.port() == it }
+                    if (connectAdopted && reusableWarmPort == null) {
+                        runCatching { runner.stop() }
+                        connectAdopted = false
+                    }
+                    activeCorePort = reusableWarmPort ?: if (canRetargetEngine) {
+                        findFreeSessionCorePort(userPort, sessionCoreCfg) ?: userPort
+                    } else {
+                        userPort
+                    }
+                    when {
+                        reusableWarmPort != null -> LogRepository.i("[Controller] keeping the live warm core on $bindHost:$activeCorePort as the direct fallback")
+                        activeCorePort != userPort -> LogRepository.i("[Controller] direct fallback core selected on $bindHost:$activeCorePort; the VPN engine will be switched after validation")
+                        else -> LogRepository.w("[Controller] no alternative direct core port is currently bindable")
+                    }
                 }
-                if (mux != null && muxHttpPort > 0) {
+                if (muxHttpPort > 0) {
+                    // The HTTP mux has an independent port and must survive even when the configured SOCKS mux port
+                    // is owned by another process. Without it, a live Psiphon chain stays pinned to a retiring core.
                     runCatching { httpMux?.stop() }
                     httpMux = null
-                    val hm = SocksMux(bindHost, muxHttpPort)
+                    var hm: SocksMux? = null
+                    var selectedHttpPort = muxHttpPort
                     try {
-                        if (!waitForPortFree(bindHost, muxHttpPort, 3_000L)) {
-                            throw java.net.BindException("HTTP mux port $muxHttpPort is still occupied")
+                        selectedHttpPort = findBindableChainHttpPort(bindHost, userPort, muxHttpPort)
+                            ?: throw java.net.BindException("no free HTTP mux port near configured port $muxHttpPort")
+                        if (selectedHttpPort != muxHttpPort) {
+                            LogRepository.w("[Controller] configured HTTP mux port $muxHttpPort is unavailable -> using free local port $selectedHttpPort")
+                            effectiveConfig = effectiveConfig.copy(httpPort = selectedHttpPort.toString())
                         }
-                        hm.start(corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
-                        httpMux = hm
-                        LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:$muxHttpPort -> core http ${corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET}")
+                        val candidateMux = SocksMux(bindHost, selectedHttpPort)
+                        hm = candidateMux
+                        if (!waitForPortFree(bindHost, selectedHttpPort, 3_000L)) {
+                            throw java.net.BindException("HTTP mux port $selectedHttpPort is still occupied")
+                        }
+                        val initialHttpUpstream = activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET
+                        candidateMux.start(initialHttpUpstream)
+                        httpMux = candidateMux
+                        LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:$selectedHttpPort -> core http $initialHttpUpstream")
                     } catch (e: Exception) {
-                        runCatching { hm.stop() }
-                        LogRepository.w("[Controller] HTTP mux could not bind $bindHost:$muxHttpPort (${e.localizedMessage}) -> the cores expose their HTTP proxies directly")
-                        effectiveConfig = effectiveConfig.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString())
+                        runCatching { hm?.stop() }
+                        LogRepository.w("[Controller] HTTP mux could not bind $bindHost:$selectedHttpPort (${e.localizedMessage}) -> the cores expose their HTTP proxies directly")
+                        effectiveConfig = effectiveConfig.copy(httpPort = (activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString())
                     }
                 }
             } else {
@@ -577,6 +613,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 scout = newScout()
             }
             scoutSessionConfig = effectiveConfig
+            publishSessionSocksEndpoint(effectiveConfig)
             val bindAddress = "$bindHost:$activeCorePort"
             if (bindHost != "127.0.0.1") {
                 LogRepository.w("[Controller] SOCKS5 listener bound to $bindAddress - not loopback, anyone who can reach this address can use the tunnel")
@@ -1952,6 +1989,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     private suspend fun finishCoreStart(config: AetherConfig, attemptId: Long): Boolean {
         if (torChaining) return true
+        if (httpMux?.isActive == true) {
+            val coreHttpPort = runner.httpPort().takeIf { it in 1..65_535 }
+                ?: (activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+            httpMux?.setUpstream(coreHttpPort)
+        }
+        publishSessionSocksEndpoint(config)
+        val configuredPort = config.socksPort.toIntOrNull() ?: 1819
+        if (mux?.isActive != true && activeCorePort != configuredPort &&
+            ConnectionStartPolicy.canAdoptMeasuredCoreWithoutMux(config.connectionMode)) {
+            val host = config.socksHost.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+            if (!switchEngineRouteAndAwait(host, activeCorePort, attemptId)) {
+                throw IllegalStateException("VPN engine could not switch to the validated core on port $activeCorePort")
+            }
+            LogRepository.i("[Controller] TUN engine confirmed on the active core port $activeCorePort")
+        }
         publishCoreActive(activeCorePort, attemptId)
         // Remember the exact live route (including a GOOL outer hop, transport, and proxy path) for Turbo's next warm core.
         val proven = ScoutRoutePlanner.currentCandidate(config, runner.currentEdge)
@@ -2010,14 +2062,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             fun hbTimeoutSec(): Int = LinkJudgement.heartbeatTimeoutSec(hbRttMs)
             while (isActive) {
                 delay(HEARTBEAT_MS)
-                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || coreSwitching) continue
+                if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || coreSwitching.get()) continue
                 val port = activeCorePort
                 val rtt = runCatching {
                     LinkProbe.ping(port, "heartbeat", hbTimeoutSec(), retryOnFailure = false)
                 }.getOrDefault(-1)
                 // The next watchdog tick reuses a fresh connection if this one failed. Avoid a second full timeout
                 // (and a third, nested retry) here: it used to keep recovery asleep for 30–60 s on silent links.
-                if (coreSwitching || port != activeCorePort) {
+                if (coreSwitching.get() || port != activeCorePort) {
                     if (port != activeCorePort) LogRepository.i("[Heartbeat] the link moved from $port to $activeCorePort under the probe -> the next tick asks the new core")
                     misses = 0
                     slowReplies = 0
@@ -2039,10 +2091,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         ensureRecoveryScout()
                         // The runner-up of the last search is still up: the tunnel moves to it at once, with no
                         // search and no gap; the re-check below refills the standby in the background.
-                        if (!coreSwitching) {
+                        if (!coreSwitching.get()) {
                             scout?.takeWarmStandby()?.let { live ->
                                 LogRepository.w("[Heartbeat] the link is silent -> moving to the warm standby ${live.candidate.label} ${live.candidate.endpoint} (port ${live.port})")
-                                scope.launch { if (coreSwitching) runCatching { live.runner.release() } else runCatching { scoutSwitchTo(live.candidate, live) } }
+                                scope.launch { if (coreSwitching.get()) runCatching { live.runner.release() } else runCatching { scoutSwitchTo(live.candidate, live) } }
                             }
                         }
                         scout?.requestRecheck(silent = true)
@@ -2077,7 +2129,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private suspend fun lookupTunnelExitCountry(config: AetherConfig, attemptId: Long): String? {
         if (activeAttemptId.get() != attemptId) return null
         return try {
-            val proxyPort = config.socksPort.toIntOrNull() ?: 1819
+            val proxyPort = activeCorePort.takeIf { it in 1..65_535 } ?: (config.socksPort.toIntOrNull() ?: 1819)
             val exit = IpInfoRepository.fetchExitCountry("127.0.0.1", proxyPort, useProxy = true)
             if (activeAttemptId.get() != attemptId) return null
             exit?.countryCode?.trim()?.uppercase()?.takeIf { it.isNotEmpty() }
@@ -2774,6 +2826,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return if (wanted in taken) userPort + 3 else wanted
     }
 
+    /** Prefer the configured HTTP entry port, but keep the chain-switch mux on a genuinely free socket. */
+    private suspend fun findBindableChainHttpPort(bindHost: String, userPort: Int, preferred: Int): Int? {
+        val probeOffsets = (0 until ConnectionScout.PROBE_PORT_COUNT).map { 10 + it }
+        val structurallyReserved = setOf(userPort, userPort + 1, userPort + 2) +
+            probeOffsets.map { userPort + it } +
+            (listOf(1, 2) + probeOffsets).map { userPort + it + ConnectionScout.PROBE_HTTP_PORT_OFFSET }
+        val owned = busyCorePorts() + (scout?.reservedPorts() ?: emptySet())
+        val candidates = (listOf(preferred) +
+            ((userPort + 3)..(userPort + 9)).toList() +
+            ((userPort + 200)..(userPort + 220)).toList() +
+            (28_000..28_031).toList()).distinct()
+        for (port in candidates) {
+            if (port !in 1..65_535 || port in structurallyReserved || port in owned) continue
+            if (LocalPortAvailability.awaitBindable(bindHost, listOf(port), timeoutMs = 0L)) return port
+        }
+        return null
+    }
+
     private fun onConfigChangedWhileRunning(newCfg: AetherConfig) {
         if (_status.value != ConnectionStatus.RUNNING) return
         val live = scout
@@ -2900,9 +2970,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * Moves the live tunnel onto [candidate]. With the mux armed the new core is either [live] — the search's
      * own core, already validated on that edge a moment ago — or started on the other port and verified; then
      * the mux (and the chain's HTTP mux) flip and the old core is retired once the flows opened before the
-     * switch have drained — no flow is dropped, Psiphon is never restarted. Without the mux (mode enabled
-     * mid-session) the core is restarted in place on the same port; the status stays RUNNING throughout.
-     * With [live] given, this function owns it: adopted on success, released on every other path.
+     * switch have drained — no flow is dropped, Psiphon is never restarted. Without a SOCKS mux a live core is
+     * staged on its own port and the TUN is retargeted only after it validates; an active chain requires a stable
+     * HTTP mux. With [live] given, this function owns it: adopted on success, released on every other path.
      */
     private suspend fun scoutSwitchTo(candidate: ScoutCandidate, live: ConnectionScout.LiveCore?): Boolean {
         val sessionCfg = scoutSessionConfig ?: AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
@@ -2917,28 +2987,50 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val userPort = sessionCfg.socksPort.toIntOrNull() ?: 1819
         val switchAttemptId = activeAttemptId.get()
         val oldRunner = runner
-        val m = mux
+        val m = mux?.takeIf { it.isActive }
+        val hm = httpMux?.takeIf { it.isActive }
+        val chainWasUp = chainTunnelsUp()
+        val directTunnelSwitchAllowed = ConnectionStartPolicy.canSwitchWithoutSocksMux(
+            sessionCfg.connectionMode,
+            chainActive = chainWasUp,
+            stableHttpMux = hm != null,
+        )
         if (switchAttemptId == 0L || activeAttemptId.get() != switchAttemptId || _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED) {
             live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
             LogRepository.i("[Scout] switch ${candidate.endpoint} ignored: the session is no longer active")
             return false
         }
+        if (chainWasUp && hm == null) {
+            live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
+            LogRepository.w("[Scout] keeping the current core: no stable HTTP mux can carry Psiphon's upstream across this switch")
+            return false
+        }
+        if (m == null && !directTunnelSwitchAllowed) {
+            live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
+            LogRepository.w("[Scout] keeping the current core: this connection mode has no safe direct TUN handoff")
+            return false
+        }
         // One switch at a time: the heartbeat's move to the warm standby and the agent's own switch may both want
         // the tunnel in the same second (both saw the same silence); two interleaved moves could leave the mux on
         // one core and the session bookkeeping on another. The second one simply does not happen.
-        if (coreSwitching) {
+        if (coreSwitching.get()) {
             live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
             LogRepository.i("[Scout] another switch is already in progress -> ${candidate.endpoint} not switched to now")
             return false
         }
-        if (!ScoutRoutePlanner.canSwitchLive(sessionCfg, candidate, makeBeforeBreakAvailable = m != null)) {
+        val makeBeforeBreakAvailable = m != null || hm != null || directTunnelSwitchAllowed
+        if (!ScoutRoutePlanner.canSwitchLive(sessionCfg, candidate, makeBeforeBreakAvailable = makeBeforeBreakAvailable)) {
             live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
             LogRepository.w("[Scout] live route switch to ${target.protocol} needs the make-before-break mux when the protocol changes -> keeping ${sessionCfg.protocol}")
             return false
         }
-        coreSwitching = true
+        if (!coreSwitching.compareAndSet(false, true)) {
+            live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
+            LogRepository.i("[Scout] another switch won the handoff race -> ${candidate.endpoint} not switched to now")
+            return false
+        }
         try {
-            if (m != null) {
+            if (m != null || hm != null || directTunnelSwitchAllowed) {
                 val newPort: Int
                 val newRunner: AetherProcessRunner
                 val targetCfg: AetherConfig
@@ -2968,7 +3060,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (measured != null) {
                     newPort = measured.port
                     newRunner = measured.runner
-                    targetCfg = target.copy(httpPort = measured.httpPort.toString())
+                    targetCfg = if (target.httpProxyEnabled) target.copy(httpPort = measured.httpPort.toString()) else target
                 } else {
                     newPort = findFreeSessionCorePort(userPort, target) ?: run {
                         LogRepository.w("[Scout] no free core SOCKS/HTTP port for a make-before-break switch -> keeping the current route")
@@ -2994,16 +3086,32 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 var retireStandbyDeadline = 0L
                 val retired = oldRunner
+                val oldHttpPort = retired.httpPort().takeIf { it in 1..65_535 }
+                    ?: (oldPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+                val newHttpPort = newRunner.httpPort().takeIf { it in 1..65_535 }
+                    ?: targetCfg.httpPort.toIntOrNull()?.takeIf { it in 1..65_535 }
+                    ?: (newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+                val needsEngineSwitch = m == null && !chainWasUp
+                val engineHost = sessionCfg.socksHost.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+                if (needsEngineSwitch && !switchEngineRouteAndAwait(engineHost, newPort, switchAttemptId)) {
+                    if (newRunner !== oldRunner) {
+                        runCatching { newRunner.release() }
+                        LinkProbe.forgetPort(newPort)
+                    }
+                    LogRepository.w("[Scout] candidate core is healthy on $newPort, but the VPN engine did not confirm the handoff -> keeping the old core")
+                    return false
+                }
                 val committed = mutex.withLock {
-                    if (activeAttemptId.get() != switchAttemptId || mux !== m ||
+                    if (activeAttemptId.get() != switchAttemptId || mux?.takeIf { it.isActive } !== m ||
+                        httpMux?.takeIf { it.isActive } !== hm ||
                         _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED
                     ) {
                         false
                     } else {
                         // Serialize the route handoff with start()/stop(): otherwise a teardown could release the
                         // old runner while this switch publishes a new one after the session had already stopped.
-                        m.setUpstream(newPort)
-                        httpMux?.setUpstream(newPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+                        m?.setUpstream(newPort)
+                        if (targetCfg.httpProxyEnabled) hm?.setUpstream(newHttpPort)
                         activeCorePort = newPort
                         scoutSessionConfig = targetCfg
                         runner = newRunner
@@ -3022,13 +3130,20 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                 }
                 if (!committed) {
+                    if (needsEngineSwitch && activeAttemptId.get() == switchAttemptId &&
+                        mux?.takeIf { it.isActive } === m && httpMux?.takeIf { it.isActive } === hm &&
+                        _status.value != ConnectionStatus.STOPPING && _status.value != ConnectionStatus.STOPPED
+                    ) {
+                        runCatching { switchEngineRouteAndAwait(engineHost, oldPort, switchAttemptId) }
+                    }
                     if (newRunner !== runner) {
                         runCatching { newRunner.release() }
                         LinkProbe.forgetPort(newPort)
                     }
-                    LogRepository.i("[Scout] switch to ${candidate.endpoint} discarded: the session ended or mux changed while the core was starting")
+                    LogRepository.i("[Scout] switch to ${candidate.endpoint} discarded: the session ended or a mux changed while the core was starting")
                     return false
                 }
+                publishSessionSocksEndpoint(targetCfg)
                 scope.launch {
                     // The replaced core lives on until the flows opened before the switch are done (a download, a
                     // video stream), so they finish instead of being cut — but never longer than RETIRE_MAX_MS. The
@@ -3038,8 +3153,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     val startedAt = System.currentTimeMillis()
                     while (true) {
                         val now = System.currentTimeMillis()
-                        val flowsBusy = now < retireStandbyDeadline || m.flowsOn(oldPort) > 0
-                        val chainBusy = chainTunnelsUp() && (httpMux?.flowsOn(oldPort + ConnectionScout.PROBE_HTTP_PORT_OFFSET) ?: 0) > 0
+                        val flowsBusy = now < retireStandbyDeadline || (m?.flowsOn(oldPort) ?: 0) > 0
+                        val chainBusy = chainTunnelsUp() && (hm?.flowsOn(oldHttpPort) ?: 0) > 0
                         if (flowsBusy && now - startedAt < RETIRE_MAX_MS) {
                             delay(2_000)
                             continue
@@ -3077,64 +3192,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     val waited = (System.currentTimeMillis() - startedAt) / 1000
                     LogRepository.i("[Scout] previous core on port $oldPort retired after ${waited}s (the flows opened before the switch have drained)")
                 }
-                LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort without a gap")
+                val handoff = when {
+                    m != null -> "SOCKS mux handoff"
+                    chainWasUp -> "stable HTTP-mux handoff"
+                    else -> "confirmed TUN retarget"
+                }
+                LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort via $handoff; the old core drains before release")
                 return true
             }
-            // No mux: the engine dials the core's port itself, so a measured core cannot be adopted here.
-            live?.let { runCatching { it.runner.release() } }
-            oldRunner.stop()
-            waitForPortFree(bindHost, oldPort, 1500)
-            val newRunner = AetherProcessRunner(appContext)
-            val broughtUp = try {
-                bringUp(newRunner, target, "$bindHost:$oldPort")
-            } catch (e: CancellationException) {
-                runCatching { newRunner.release() }
-                throw e
-            }
-            if (broughtUp) {
-                val committed = mutex.withLock {
-                    if (activeAttemptId.get() != switchAttemptId || _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED) {
-                        false
-                    } else {
-                        scoutSessionConfig = target
-                        runner = newRunner
-                        newRunner.promoteToSession()
-                        attachRunner(newRunner)
-                        lastProvenEdge = ConnectionScout.SavedBest(candidate.protocol, candidate.endpoint, candidate.transport, candidate.label, candidate.path)
-                        true
-                    }
-                }
-                if (committed) {
-                    LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} (in-place restart on port $oldPort)")
-                    return true
-                }
-                if (newRunner !== runner) {
-                    runCatching { newRunner.release() }
-                    LinkProbe.forgetPort(oldPort)
-                }
-                LogRepository.i("[Scout] in-place switch to ${candidate.endpoint} discarded: the session ended while the core was starting")
-                return false
-            }
-            runCatching { newRunner.release() }
-            waitForPortFree(bindHost, oldPort, 1500)
-            val back = AetherProcessRunner(appContext)
-            val ok = try {
-                bringUp(back, sessionCfg, "$bindHost:$oldPort")
-            } catch (e: CancellationException) {
-                runCatching { back.release() }
-                throw e
-            }
-            val restored = mutex.withLock {
-                if (activeAttemptId.get() != switchAttemptId || _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED) {
-                    false
-                } else {
-                    runner = back
-                    attachRunner(back)
-                    true
-                }
-            }
-            if (!restored) runCatching { back.release() }
-            LogRepository.i("[Scout] rolled back to the previous link (${if (restored && ok) "ok" else "core not validating yet; its own reconnect takes over"})")
+            // All supported no-mux paths must use a staged core and an acknowledged engine handoff above.
+            // Never stop the working core first and hope its SOCKS/HTTP listeners have both disappeared in time.
+            live?.let { runCatching { it.runner.release() }; LinkProbe.forgetPort(it.port) }
+            LogRepository.w("[Scout] refusing an unsafe break-before-make route switch; the existing core remains active")
             return false
         } catch (e: CancellationException) {
             // The switch is owned by the scout job. If stop/cancel wins before the handoff, its measured core is
@@ -3145,7 +3214,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             throw e
         } finally {
-            coreSwitching = false
+            coreSwitching.set(false)
         }
     }
 
@@ -3157,31 +3226,70 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * Fallback of the agent's escalation ladder after a failed switch: flip the mux back to the replaced link
-     * while it is still warm. True when the tunnel runs on it again.
+     * Fallback of the agent's escalation ladder after a failed switch: route back to the replaced, still-warm core.
+     * A direct TUN is retargeted with an acknowledgement; a chained session needs its stable HTTP mux.
      */
     suspend fun scoutFallbackToStandby(): Boolean {
         val p = standbyPort
-        val m = mux
-        if (p <= 0 || m == null || System.currentTimeMillis() > standbyUntil || p == activeCorePort) return false
+        val m = mux?.takeIf { it.isActive }
+        val hm = httpMux?.takeIf { it.isActive }
+        val chainWasUp = chainTunnelsUp()
+        val attemptId = activeAttemptId.get()
+        if (p <= 0 || System.currentTimeMillis() > standbyUntil || p == activeCorePort || coreSwitching.get()) return false
+        if (chainWasUp && hm == null) return false
+        if (m == null && !ConnectionStartPolicy.canSwitchWithoutSocksMux(
+                scoutSessionConfig?.connectionMode ?: return false,
+                chainActive = chainWasUp,
+                stableHttpMux = hm != null,
+            )
+        ) return false
         if (LinkProbe.ping(p, "standby", 5) < 0) {
             LogRepository.w("[Scout] standby link on port $p no longer answers -> not used")
             return false
         }
         val retired = retiredRunner ?: return false
+        if (retired.port() != p) return false
         val failed = runner
-        m.setUpstream(p)
-        httpMux?.setUpstream(p + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
-        activeCorePort = p
-        runner = retired
-        retiredRunner = null
-        scoutSessionConfig = standbyConfig
-        attachRunner(retired)
-        runCatching { failed.release() }
-        standbyPort = 0
-        standbyConfig = null
-        LogRepository.i("[Scout] tunnel flipped back to the previous link on port $p (hot standby, no handshake)")
-        return true
+        if (!coreSwitching.compareAndSet(false, true)) return false
+        try {
+            val directHost = scoutSessionConfig?.socksHost?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+            if (m == null && !chainWasUp && !switchEngineRouteAndAwait(directHost, p, attemptId)) {
+                LogRepository.w("[Scout] standby core is alive on $p, but the VPN engine did not confirm the fallback")
+                return false
+            }
+            val restored = mutex.withLock {
+                if (activeAttemptId.get() != attemptId || runner !== failed || retiredRunner !== retired ||
+                    mux?.takeIf { it.isActive } !== m || httpMux?.takeIf { it.isActive } !== hm ||
+                    _status.value == ConnectionStatus.STOPPING || _status.value == ConnectionStatus.STOPPED
+                ) return@withLock false
+                m?.setUpstream(p)
+                val httpPort = retired.httpPort().takeIf { it in 1..65_535 } ?: (p + ConnectionScout.PROBE_HTTP_PORT_OFFSET)
+                if (scoutSessionConfig?.httpProxyEnabled == true) hm?.setUpstream(httpPort)
+                activeCorePort = p
+                runner = retired
+                retiredRunner = null
+                scoutSessionConfig = standbyConfig
+                attachRunner(retired)
+                true
+            }
+            if (!restored) {
+                if (m == null && !chainWasUp && activeAttemptId.get() == attemptId &&
+                    _status.value != ConnectionStatus.STOPPING && _status.value != ConnectionStatus.STOPPED
+                ) {
+                    val currentPort = failed.port()
+                    runCatching { switchEngineRouteAndAwait(directHost, currentPort, attemptId) }
+                }
+                return false
+            }
+            publishSessionSocksEndpoint(scoutSessionConfig)
+            runCatching { failed.release() }
+            standbyPort = 0
+            standbyConfig = null
+            LogRepository.i("[Scout] tunnel flipped back to the previous link on port $p (hot standby, no handshake)")
+            return true
+        } finally {
+            coreSwitching.set(false)
+        }
     }
 
     /** Drops the hot standby (the agent is satisfied with the new link). */
@@ -3459,7 +3567,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         runCatching { PsiphonController.stop() }
         val cfg = runCatching { AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig() }.getOrNull()
         val host = cfg?.socksHost?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
-        val port = cfg?.socksPort?.toIntOrNull() ?: 1819
+        val configuredPort = cfg?.socksPort?.toIntOrNull() ?: 1819
+        val port = activeCorePort.takeIf { it in 1..65_535 } ?: configuredPort
         pointEngineAt(host, port, chain = false)
         LogRepository.i("[Controller] Psiphon chain released: engine back on the direct link $host:$port")
     }
@@ -3485,6 +3594,40 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             appContext.startService(intent)
         } catch (_: Exception) {}
+    }
+
+    /** Retarget the live TUN and wait for the VPN service to confirm it before retiring the old core. */
+    private suspend fun switchEngineRouteAndAwait(host: String, port: Int, attemptId: Long): Boolean {
+        if (activeAttemptId.get() != attemptId || port !in 1..65_535) return false
+        val requestId = engineSwitchSequence.incrementAndGet()
+        val ack = CompletableDeferred<Boolean>()
+        engineSwitchAcks[requestId] = ack
+        return try {
+            val intent = Intent().setClassName(appContext.packageName, "io.github.immaghzbad.aetherst.service.AetherVpnService").apply {
+                action = "io.github.immaghzbad.aetherst.SWITCH_HEV"
+                putExtra("host", host)
+                putExtra("port", port)
+                putExtra("requestId", requestId)
+            }
+            appContext.startService(intent)
+            val switched = withTimeoutOrNull(8.seconds) { ack.await() } == true
+            switched && activeAttemptId.get() == attemptId
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogRepository.w("[Controller] VPN engine switch to $host:$port could not be confirmed (${e.localizedMessage})")
+            false
+        } finally {
+            engineSwitchAcks.remove(requestId)
+        }
+    }
+
+    private fun publishSessionSocksEndpoint(config: AetherConfig? = scoutSessionConfig) {
+        val cfg = config ?: return
+        val port = mux?.takeIf { it.isActive }?.listenPort ?: activeCorePort
+        if (port !in 1..65_535) return
+        Bridge.sessionSocksHost.value = cfg.socksHost.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+        Bridge.sessionSocksPort.value = port
     }
 
     /** True while the mux routes the engine's flows: the engine then stays on the user port for the whole session. */
@@ -3662,13 +3805,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         runner = live.runner
         live.runner.promoteToSession()
         activeCorePort = live.port
-        mux?.setUpstream(live.port)
-        httpMux?.setUpstream(live.httpPort)
+        mux?.takeIf { it.isActive }?.setUpstream(live.port)
+        httpMux?.takeIf { it.isActive }?.setUpstream(live.httpPort)
         attachRunner(runner)
-        if (mux?.isActive != true) {
-            val engineHost = scoutSessionConfig?.socksHost?.takeIf { it.isNotBlank() } ?: "127.0.0.1"
-            pointEngineAt(engineHost, live.port, chain = false)
-        }
+        publishSessionSocksEndpoint(scoutSessionConfig)
         LogRepository.i("[Controller] Adopting the measured core: ${live.candidate.endpoint} answered in ${rtt}ms -> session on 127.0.0.1:${live.port} (http ${live.httpPort}), no second handshake")
         notifyStatusChanged(appContext, ConnectionStatus.DATAPLANE_VALIDATED)
         notifyStatusChanged(appContext, ConnectionStatus.SOCKS_READY)
@@ -3818,7 +3958,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainEgressSamples.clear()
         chainEgressCheckJob?.cancel()
         earlyPsiphon = false
-        coreSwitching = false
+        coreSwitching.set(false)
         val runnersToRelease = HashSet<AetherProcessRunner>()
         retiredRunner?.let { runnersToRelease += it }
         runnersToRelease.addAll(drainingRunners)
@@ -3838,6 +3978,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         linkRecoveryGoodStreak.set(0)
         synchronized(muxRefusals) { muxRefusals.clear() }
         Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
+        Bridge.sessionSocksHost.value = null
+        Bridge.sessionSocksPort.value = null
         scoutSessionConfig = null
         LinkProbe.forgetPort(activeCorePort)
         runner.stop()
@@ -3868,7 +4010,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 return@update current
             }
-            if (coreSwitching) return@update current
+            if (coreSwitching.get()) return@update current
             if (psiphonChaining || torChaining) return@update current
             if (current == ConnectionStatus.STOPPING && coreStatus != ConnectionStatus.STOPPED) {
                 return@update current

@@ -156,6 +156,17 @@ class HevTun2SocksEngine {
             .onFailure { LogRepository.w("[Hev] Stop request failed: ${it.localizedMessage}") }
     }
 
+    /** Requests native shutdown and waits for the event loop to release its descriptor before another engine starts. */
+    suspend fun stopAndAwait(timeoutMs: Long = 3_000L): Boolean {
+        requestStop()
+        val job = engineJob ?: return !active.get()
+        val joined = withTimeoutOrNull(timeoutMs.milliseconds) {
+            job.join()
+            true
+        } ?: false
+        return joined && !active.get()
+    }
+
     fun pause() {
         if (!active.get()) return
         if (_state.value != State.RUNNING && _state.value != State.STARTING) return

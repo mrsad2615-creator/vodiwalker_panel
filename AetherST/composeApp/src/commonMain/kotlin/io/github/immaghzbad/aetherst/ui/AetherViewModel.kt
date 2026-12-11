@@ -700,6 +700,13 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
         }
     }
 
+    private fun currentCoreSocksEndpoint(cfg: AetherConfig): Pair<String, Int> {
+        val host = Bridge.sessionSocksHost.value?.takeIf { it.isNotBlank() } ?: cfg.socksHost
+        val port = Bridge.sessionSocksPort.value?.takeIf { it in 1..65_535 }
+            ?: (cfg.socksPort.toIntOrNull() ?: 1819)
+        return host to port
+    }
+
     private suspend fun fetchPublicIp() {
         val cfg = config.value
         if (cfg.isTorActive() && ActiveProxyProvider.torProxyUrl.isNullOrEmpty()) {
@@ -723,8 +730,9 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                 waited += 2_000
             }
             if (!Bridge.psiphonConnected.value) {
-                LogRepository.i("Psiphon has no tunnel yet -> the exit lookup goes through the user port", "IpWhois")
-                IpInfoRepository.fetchIpInfo(cfg.socksHost, cfg.socksPort.toIntOrNull() ?: 1819, useProxy = true, provider = cfg.ipInfoProvider)
+                val (coreHost, corePort) = currentCoreSocksEndpoint(cfg)
+                LogRepository.i("Psiphon has no tunnel yet -> the exit lookup goes through the active core port $corePort", "IpWhois")
+                IpInfoRepository.fetchIpInfo(coreHost, corePort, useProxy = true, provider = cfg.ipInfoProvider)
                 return
             }
             val port = parts.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..65_535 }
@@ -744,7 +752,8 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
             val port = parts.getOrNull(1)?.toIntOrNull() ?: 3081
             IpInfoRepository.fetchIpInfo(host, port, useProxy = true, provider = cfg.ipInfoProvider)
         } else {
-            IpInfoRepository.fetchIpInfo(cfg.socksHost, cfg.socksPort.toIntOrNull() ?: 1819, useProxy = true, provider = cfg.ipInfoProvider)
+            val (coreHost, corePort) = currentCoreSocksEndpoint(cfg)
+            IpInfoRepository.fetchIpInfo(coreHost, corePort, useProxy = true, provider = cfg.ipInfoProvider)
         }
     }
 
@@ -767,7 +776,8 @@ class AetherViewModel(platformContext: PlatformContext) : ViewModel() {
                     val parts = body.split(":", limit = 2)
                     PingRepository.runPing(parts.first(), parts.getOrNull(1)?.toIntOrNull() ?: 3081, useProxy = true, pingUrl = cfg.pingUrl)
                 } else {
-                    PingRepository.runPing(cfg.socksHost, cfg.socksPort.toIntOrNull() ?: 1819, useProxy = true, pingUrl = cfg.pingUrl)
+                    val (coreHost, corePort) = currentCoreSocksEndpoint(cfg)
+                    PingRepository.runPing(coreHost, corePort, useProxy = true, pingUrl = cfg.pingUrl)
                 }
             } else {
                 PingRepository.reset()

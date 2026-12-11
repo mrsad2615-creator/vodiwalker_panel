@@ -46,6 +46,9 @@ object Bridge : BridgeContract {
     val psiphonConnected = MutableStateFlow(false)
     /** Actual loopback SOCKS port selected by Psiphon; null until its listener callback confirms a port. */
     val psiphonProxyPort = MutableStateFlow<Int?>(null)
+    /** Local SOCKS endpoint for the active core (or its mux), not merely the user's configured port. */
+    val sessionSocksHost = MutableStateFlow<String?>(null)
+    val sessionSocksPort = MutableStateFlow<Int?>(null)
     /** True while Psiphon runs as a side road: only the destinations the core keeps refusing go over it. */
     val rescueChainActive = MutableStateFlow(false)
     /** Progress of a two-layer connect, shown while connecting: 0 none, 1 Psiphon road, 2 Cloudflare tunnel through it. */

@@ -61,6 +61,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
 
     private val lock = Any()
     private var process: Process? = null
+    @Volatile
     private var runnerJob: Job? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val currentAttemptId = AtomicLong(0)
@@ -105,11 +106,11 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     @Volatile
     private var bindFailureDetail: String? = null
 
-    /** The port this core listens on (0 before its first start): the probe pool must never land on it. */
-    fun port(): Int = corePortTag.toIntOrNull() ?: 0
+    /** The port this live runner owns (0 before start or after stop): the probe pool must never land on it. */
+    fun port(): Int = if (runnerJob?.isActive == true) corePortTag.toIntOrNull() ?: 0 else 0
 
-    /** HTTP proxy port for this core, also reserved while the core is live. */
-    fun httpPort(): Int = coreHttpPortTag.toIntOrNull() ?: 0
+    /** HTTP proxy port for this live runner, also reserved while the core is live. */
+    fun httpPort(): Int = if (runnerJob?.isActive == true) coreHttpPortTag.toIntOrNull() ?: 0 else 0
 
     /**
      * Waits (probe cores only) while another core is provisioning the WARP identity, so one identity is created
@@ -144,10 +145,12 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     }
 
     fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: suspend () -> String = { "" }) {
-        corePortTag = bindAddress.substringAfterLast(':').toIntOrNull()?.toString() ?: ""
-        coreHttpPortTag = config.httpPort.toIntOrNull()?.takeIf { config.httpProxyEnabled && it in 1..65_535 }?.toString() ?: ""
         synchronized(lock) {
+            // Keep ownership tags aligned with the process that actually starts. Updating them before this guard
+            // made an already-live runner claim a new port it never bound, hiding the real listener from allocators.
             if (runnerJob?.isActive == true) return
+            corePortTag = bindAddress.substringAfterLast(':').toIntOrNull()?.toString() ?: ""
+            coreHttpPortTag = config.httpPort.toIntOrNull()?.takeIf { config.httpProxyEnabled && it in 1..65_535 }?.toString() ?: ""
             currentEdge = null
             pinnedPeerFailures.set(0)
             pinnedPeer = config.wgPeer.ifBlank { config.peer }

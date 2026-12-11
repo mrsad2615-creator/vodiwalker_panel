@@ -24,6 +24,14 @@ class ConnectionStartPolicyTest {
     }
 
     @Test
+    fun directTunnelCanSwitchWithoutMuxButAnActiveChainNeedsAStableHttpMux() {
+        assertTrue(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = false, stableHttpMux = false))
+        assertFalse(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = true, stableHttpMux = false))
+        assertTrue(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = true, stableHttpMux = true))
+        assertFalse(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.PROXY_ONLY, chainActive = false, stableHttpMux = true))
+    }
+
+    @Test
     fun liveTunnelUsesTheAdoptedCorePortButStartupAndStoppedSessionsKeepTheConfiguredPort() {
         assertEquals(1_829, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = true))
         assertEquals(1_819, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = false))

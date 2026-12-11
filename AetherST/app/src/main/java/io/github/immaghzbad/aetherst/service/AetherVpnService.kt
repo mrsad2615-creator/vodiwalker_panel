@@ -77,6 +77,7 @@ class AetherVpnService : VpnService() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val scope = CrashGuard.ownedScope()
     private val stateMutex = Mutex()
+    private val engineSwitchMutex = Mutex()
     private val activeAttemptId = AtomicLong(0)
     private val commandCounter = AtomicLong(0)
     private var startupJob: Job? = null
@@ -344,10 +345,22 @@ class AetherVpnService : VpnService() {
                 showInitialNotification()
                 val host = intent.getStringExtra("host") ?: "127.0.0.1"
                 val port = intent.getIntExtra("port", Bridge.psiphonProxyPort.value ?: 0)
+                val requestId = intent.getLongExtra("requestId", 0L)
                 if (port in 1..65_535) {
-                    scope.launch { switchHevInternal(host, port) }
+                    scope.launch {
+                        val switched = try {
+                            engineSwitchMutex.withLock { switchHevInternal(host, port) }
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            LogRepository.e("[VpnService] Engine switch to $host:$port failed: ${e.localizedMessage}")
+                            false
+                        }
+                        ConnectionController.reportEngineSwitchResult(requestId, switched)
+                    }
                 } else {
                     LogRepository.e("[VpnService] Ignoring SWITCH_HEV without a valid SDK-confirmed SOCKS port")
+                    ConnectionController.reportEngineSwitchResult(requestId, false)
                 }
             }
             else -> {
@@ -1131,57 +1144,83 @@ class AetherVpnService : VpnService() {
         }
     }
 
-    private suspend fun switchHevInternal(host: String, port: Int) {
+    private suspend fun switchHevInternal(host: String, port: Int): Boolean {
         val target = "$host:$port"
         if (ConnectionController.chainViaMux() && !Bridge.lastResortActive.value) {
             LogRepository.i("[VpnService] chain change to $target goes through the mux (per-flow routing); the engine keeps its upstream")
-            return
+            return true
         }
         if (activeTunnelEngine == TunnelEngine.SOCKS_TUN_BRIDGE) {
-            if (lastBridgeUpstream == target) return
-            if (socksBridge == null || vpnInterface == null) return
+            if (lastBridgeUpstream == target) return true
+            val bridge = socksBridge ?: return false
+            if (vpnInterface == null) return false
             LogRepository.i("[VpnService] Switching SocksTunBridge to $target")
-            socksBridge?.updateUpstream(host, port)
+            bridge.updateUpstream(host, port)
             lastBridgeUpstream = target
             DnsMap.clear()
             routingEngine?.clearCache()
             if (ActiveProxyProvider.torProxyUrl != null && target == ActiveProxyProvider.torProxyUrl?.substringAfter("socks5://")) {
                 LogRepository.i("[VpnService] VPN tunnel active via $target")
             }
-            return
+            return true
         }
-        if (lastHevUpstream == target) return
-        if (hevEngine == null || vpnInterface == null) return
+        if (lastHevUpstream == target) return true
+        val oldEngine = hevEngine ?: return false
+        val serviceAttempt = activeAttemptId.get()
+        val serviceCommand = commandCounter.get()
+        if (serviceAttempt == 0L || vpnInterface == null) return false
         LogRepository.i("[VpnService] Switching HEV to $target")
         stopStatsJob()
-        val switchDescriptor: android.os.ParcelFileDescriptor?
-        var switchCfg: io.github.immaghzbad.aetherst.shared.model.AetherConfig? = null
-        var switchHevSettings: HevEngineSettings? = null
-        stateMutex.withLock {
-            hevEngine?.requestStop()
-            switchDescriptor = vpnInterface
-            if (switchDescriptor != null) {
-                val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
-                switchCfg = cfg
-                switchHevSettings = HevEngineSettings(
-                    logLevel = cfg.hevLogLevel,
-                    connectTimeoutMs = cfg.hevConnectTimeoutMs,
-                    readWriteTimeoutMs = cfg.hevReadWriteTimeoutMs,
-                    maxSessionCount = cfg.hevMaxSessionCount,
-                    mapdnsCacheSize = cfg.hevMapdnsCacheSize
-                )
+        val descriptor = stateMutex.withLock {
+            if (hevEngine !== oldEngine || vpnInterface == null || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand) {
+                null
+            } else {
+                oldEngine.requestStop()
+                vpnInterface
+            }
+        } ?: return false
+        if (!oldEngine.stopAndAwait()) {
+            LogRepository.e("[VpnService] Previous HEV event loop did not stop; refusing to start another native engine")
+            return false
+        }
+        if (vpnInterface !== descriptor || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand) {
+            LogRepository.i("[VpnService] Engine switch to $target was superseded while the previous engine stopped")
+            return false
+        }
+        val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this@AetherVpnService))).config.value
+        val previousEndpoint = lastHevUpstream
+        val hevSettings = HevEngineSettings(
+            logLevel = cfg.hevLogLevel,
+            connectTimeoutMs = cfg.hevConnectTimeoutMs,
+            readWriteTimeoutMs = cfg.hevReadWriteTimeoutMs,
+            maxSessionCount = cfg.hevMaxSessionCount,
+            mapdnsCacheSize = cfg.hevMapdnsCacheSize
+        )
+        val newEngine = HevTun2SocksEngine()
+        val mayStartNew = stateMutex.withLock {
+            if (vpnInterface !== descriptor || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand ||
+                activeTunnelEngine != TunnelEngine.HEV_TUN2SOCKS || hevEngine !== oldEngine
+            ) {
+                false
+            } else {
+                hevEngine = newEngine
+                true
             }
         }
-        val descriptor = switchDescriptor ?: return
-        val cfg = switchCfg ?: return
-        val hevSettings = switchHevSettings ?: return
-        delay(400.milliseconds)
-        val newEngine = HevTun2SocksEngine()
-        val ok = newEngine.start(descriptor, host, port, cfg.mtu.coerceIn(576, 9000), activeAttemptId.get(), hevSettings, cfg.hevUdpMode)
-        stateMutex.withLock {
-            if (ok) {
-                hevEngine = newEngine
-                lastHevUpstream = target
+        if (!mayStartNew) return false
+        val started = newEngine.start(descriptor, host, port, cfg.mtu.coerceIn(576, 9000), serviceAttempt, hevSettings, cfg.hevUdpMode)
+        if (started) {
+            val committed = stateMutex.withLock {
+                if (vpnInterface !== descriptor || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand ||
+                    activeTunnelEngine != TunnelEngine.HEV_TUN2SOCKS || hevEngine !== newEngine
+                ) {
+                    false
+                } else {
+                    lastHevUpstream = target
+                    true
+                }
+            }
+            if (committed) {
                 LogRepository.i("[VpnService] HEV switched to $target mtu=${cfg.mtu}")
                 DnsMap.clear()
                 routingEngine?.clearCache()
@@ -1194,10 +1233,76 @@ class AetherVpnService : VpnService() {
                         LogRepository.e("[VpnService] Tor switch verify failed on $target reply=$torVerify")
                     }
                 }
+                return true
+            }
+            newEngine.requestStop()
+        } else {
+            newEngine.requestStop()
+        }
+        if (!newEngine.stopAndAwait()) {
+            LogRepository.e("[VpnService] Failed HEV event loop did not stop; refusing to overlap it with a rollback engine")
+            return false
+        }
+        val mayRollback = stateMutex.withLock {
+            if (vpnInterface !== descriptor || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand ||
+                activeTunnelEngine != TunnelEngine.HEV_TUN2SOCKS || hevEngine !== newEngine
+            ) {
+                false
             } else {
-                LogRepository.e("[VpnService] HEV switch to $target failed")
+                true
             }
         }
+        if (!mayRollback) {
+            LogRepository.i("[VpnService] HEV switch to $target was superseded; not restoring onto a stale TUN")
+            return false
+        }
+        LogRepository.e("[VpnService] HEV switch to $target failed; restoring the previous upstream before returning")
+        val oldSeparator = previousEndpoint?.lastIndexOf(':') ?: -1
+        val previousHost = if (oldSeparator > 0) previousEndpoint!!.substring(0, oldSeparator) else cfg.socksHost
+        val previousPort = if (oldSeparator > 0) previousEndpoint!!.substring(oldSeparator + 1).toIntOrNull() else null
+        val rollbackPort = previousPort?.takeIf { it in 1..65_535 }
+            ?: ConnectionController.sessionSocksPort(cfg.socksPort.toIntOrNull() ?: 1819)
+        val rollback = HevTun2SocksEngine()
+        val mayStartRollback = stateMutex.withLock {
+            if (vpnInterface !== descriptor || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand ||
+                activeTunnelEngine != TunnelEngine.HEV_TUN2SOCKS || hevEngine !== newEngine
+            ) {
+                false
+            } else {
+                hevEngine = rollback
+                true
+            }
+        }
+        if (!mayStartRollback) return false
+        val rollbackStarted = rollback.start(
+            descriptor,
+            previousHost,
+            rollbackPort,
+            cfg.mtu.coerceIn(576, 9000),
+            serviceAttempt,
+            hevSettings,
+            cfg.hevUdpMode,
+        )
+        val restored = rollbackStarted && stateMutex.withLock {
+            if (vpnInterface !== descriptor || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand ||
+                activeTunnelEngine != TunnelEngine.HEV_TUN2SOCKS || hevEngine !== rollback
+            ) {
+                false
+            } else {
+                lastHevUpstream = "$previousHost:$rollbackPort"
+                true
+            }
+        }
+        if (restored) {
+            LogRepository.w("[VpnService] Previous HEV upstream restored to $previousHost:$rollbackPort")
+            DnsMap.clear()
+            routingEngine?.clearCache()
+            if (statsJob == null) startStatsJob()
+        } else {
+            rollback.stopAndAwait()
+            LogRepository.e("[VpnService] Could not restore the previous HEV engine")
+        }
+        return false
     }
 
     /**

@@ -30,7 +30,7 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' --max-workers=2 :app:assembleDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log" || {
             echo "::error::Pipeline exit codes: ${PIPESTATUS[*]}"
-            grep -E '^FAILURE:|^\* What went wrong:|^\* Where:|^[[:space:]]*> |^e: |^Caused by:|^Execution failed|^A problem occurred|^\s*\[.*Error' "$RUNNER_TEMP/build.log" | head -n 30 | while IFS= read -r line; do echo "::error::$line"; done || true
+            grep -E '^FAILURE:|^\* What went wrong:|^\* Where:|^[[:space:]]*> |^e: |^Caused by:|^Execution failed|^A problem occurred|^\s*\[.*Error' "$RUNNER_TEMP/build.log" | grep -vE "^[[:space:]]*> Task |^> Run with |^> Get more help" | head -n 8 | while IFS= read -r line; do echo "::error::$line"; done || true
             exit 1
           }
       - name: Verify APK identity and signature

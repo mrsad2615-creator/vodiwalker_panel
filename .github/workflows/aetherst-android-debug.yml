@@ -578,7 +578,7 @@ jobs:
   verify-apk-install:
     name: Verify existing APK artifact on a clean Android emulator
     if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_apk_run_id != '' }}
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       actions: read
@@ -628,7 +628,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
-          arch: arm64-v8a
+          arch: x86_64
           target: google_apis
           emulator-boot-timeout: 600
           disable-animations: true

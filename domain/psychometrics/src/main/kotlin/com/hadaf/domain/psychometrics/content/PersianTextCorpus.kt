@@ -275,9 +275,13 @@ object PersianTextCorpus {
         )
     )
 
-    fun all(): List<Passage> = passages
+    /** Both banks: the original six and the second passage per level. */
+    private val everything: List<Passage> = (passages + PersianTextCorpusPartTwo.passages)
+        .sortedWith(compareBy({ it.level }, { it.id }))
 
-    fun byLevel(level: Int): List<Passage> = passages.filter { it.level == level }
+    fun all(): List<Passage> = everything
+
+    fun byLevel(level: Int): List<Passage> = everything.filter { it.level == level }
 
     /**
      * The passage for a stage: level grows with the stage inside the six-step phase, and the type
@@ -288,15 +292,16 @@ object PersianTextCorpus {
         val level = ((clamped - 1) % 6) + 1
         val phase = (clamped - 1) / 6
         val candidates = byLevel(level)
-        return candidates[phase % candidates.size]
+        // Level × phase picks one of the two texts per level, then rotates as the path repeats.
+        return candidates[(phase + clamped / 12) % candidates.size]
     }
 
     /** Texts whose questions include at least one inferential item — the harder scoring path. */
-    fun inferential(): List<Passage> = passages.filter { p -> p.questions.any { it.demand == Demand.INFERENTIAL } }
+    fun inferential(): List<Passage> = everything.filter { p -> p.questions.any { it.demand == Demand.INFERENTIAL } }
 
     fun validate(): List<String> {
         val problems = mutableListOf<String>()
-        passages.forEach { passage ->
+        everything.forEach { passage ->
             passage.questions.forEachIndexed { index, question ->
                 if (question.correctIndex !in question.optionsFa.indices) {
                     problems += "${passage.id}: question $index has an out-of-range answer key"
@@ -312,7 +317,8 @@ object PersianTextCorpus {
             if (passage.questions.isEmpty()) problems += "${passage.id}: no questions"
             if (passage.bodyFa.isBlank()) problems += "${passage.id}: empty body"
         }
-        if (passages.map { it.id }.toSet().size != passages.size) problems += "duplicate passage id"
+        val ids = everything.map { it.id }
+        if (ids.toSet().size != ids.size) problems += "duplicate passage id"
         return problems
     }
 }

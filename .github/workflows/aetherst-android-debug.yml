@@ -583,6 +583,8 @@ jobs:
       actions: read
       contents: read
     steps:
+      - uses: actions/checkout@v5
+
       - name: Set up JDK 17
         uses: actions/setup-java@v5
         with:
@@ -630,6 +632,7 @@ jobs:
           profile: Pixel_2
           emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -no-snapshot
           disable-animations: true
+          working-directory: ${{ github.workspace }}
           # The action runs each non-empty script line in a separate shell. Keep stateful
           # install logic in one checked-in helper so variables and error handling persist.
           script: bash .github/scripts/verify-apk-install.sh

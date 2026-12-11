@@ -86,6 +86,22 @@ fun <T> SpatialDeck3D(
     // separately, so a drag and a programmatic jump cannot disagree about where the deck is.
     val yawState = remember { Animatable(-focusIndex * spreadDegrees) }
     var dragging by remember { mutableStateOf(false) }
+
+    // Entrance: the cards arrive on the ladder from SpatialStage3D, which fans out and then stops
+    // promising new arrivals at 420 ms. A 36-card deck and a 5-card deck therefore finish at the same
+    // time — a queue that grew with the item count would make a long deck feel slow, not rich.
+    val entranceOffsets = remember(items.size) {
+        SpatialStage3D.ladder(count = items.size, stepMs = 40, capMs = 420)
+    }
+    val entrance = remember { Animatable(if (budget.durationFactor == 0f) 1f else 0f) }
+    LaunchedEffect(items.size, budget.durationFactor) {
+        if (budget.durationFactor == 0f) {
+            entrance.snapTo(1f)
+        } else {
+            val span = (entranceOffsets.lastOrNull() ?: 0) + 200
+            entrance.animateTo(1f, tween(durationMillis = (span * budget.durationFactor).toInt(), easing = NexusMotion.enter))
+        }
+    }
     val mid = (items.size - 1) * 0.5f
 
     // Follow the caller when the focus changes from outside (a tap on a card, a keyboard step).
@@ -172,7 +188,13 @@ fun <T> SpatialDeck3D(
                         scaleY = pose.scale * focusScale
                         rotationY = pose.rotationYDeg
                         rotationX = pose.rotationXDeg
-                        alpha = pose.alpha
+                        // Entrance is opacity only: it must never move a card that has already been
+                        // measured by the eye, and it must never touch layout.
+                        val entranceAlpha = pose.index.let { index ->
+                            val start = entranceOffsets.getOrNull(index) ?: 0
+                            ((entrance.value * 620f - start) / 200f).coerceIn(0f, 1f)
+                        }
+                        alpha = pose.alpha * entranceAlpha
                         cameraDistance = 14f * density.density * cardHeight.value
                     }
             ) {

@@ -19,10 +19,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -73,6 +76,18 @@ fun SpatialShowcaseScreen(
     val labs = LaboratoryId.entries
     var focus by remember { mutableIntStateOf(0) }
 
+    // The stage runs itself, which is the point of a stage — but only while the person is not driving.
+    // Any touch hands control back, and nothing advances at all when MotionBudget has turned ambient
+    // motion off. Apple's HIG is right that a carousel which keeps moving while you read is hostile;
+    // it is not hostile when the thing on screen is a demonstration of motion and stops the instant
+    // you touch it.
+    var touring by remember { mutableStateOf(true) }
+    LaunchedEffect(touring, budget.ambientAllowed, focus) {
+        if (!touring || !budget.ambientAllowed || labs.isEmpty()) return@LaunchedEffect
+        delay(AUTO_TOUR_DWELL_MS)
+        focus = (focus + 1) % labs.size
+    }
+
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
@@ -98,7 +113,7 @@ fun SpatialShowcaseScreen(
                     Text("‹", style = NexusTheme.typography.titleLarge, color = colors.inkPrimary)
                 }
                 Spacer(Modifier.width(12.dp))
-                Column {
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (lang == AppLanguage.FA) "صحنه" else "THE STAGE",
                         style = NexusTheme.typography.titleLarge,
@@ -112,6 +127,11 @@ fun SpatialShowcaseScreen(
                         }
                     )
                 }
+                TourChip(
+                    touring = touring && budget.ambientAllowed,
+                    enabled = budget.ambientAllowed,
+                    onToggle = { touring = !touring }
+                )
             }
         }
 
@@ -141,7 +161,11 @@ fun SpatialShowcaseScreen(
                 SpatialDeck3D(
                     items = labs,
                     focusIndex = focus,
-                    onFocusChange = { focus = it },
+                    onFocusChange = {
+                        // A hand on the deck is a decision; the tour yields to it.
+                        touring = false
+                        focus = it
+                    },
                     accentColor = colors.prestigeGold,
                     cardHeight = 196.dp,
                     card = { index, lab, focusWeight ->
@@ -361,6 +385,41 @@ private fun durationMsFor(family: SpatialStage3D.TravelFamily): Int = when (fami
     SpatialStage3D.TravelFamily.FADE -> NexusMotion.large
 }
 
+@Composable
+private fun TourChip(touring: Boolean, enabled: Boolean, onToggle: () -> Unit) {
+    val colors = NexusTheme.colors
+    val lang = NexusTheme.language
+    val label = when {
+        !enabled -> if (lang == AppLanguage.FA) "خودکار خاموش" else "AUTO OFF"
+        touring -> if (lang == AppLanguage.FA) "توقف" else "PAUSE"
+        else -> if (lang == AppLanguage.FA) "پخش" else "PLAY"
+    }
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (touring) colors.luminousHighlight.copy(alpha = 0.16f) else colors.surfaceMatte)
+            .border(1.dp, if (touring) colors.luminousHighlight else colors.metallicBorder, RoundedCornerShape(10.dp))
+            .clickable(enabled = enabled, onClick = onToggle)
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = label,
+            style = NexusTheme.typography.technicalMetadata,
+            color = if (enabled) (if (touring) colors.luminousHighlight else colors.inkSecondary) else colors.inkMuted
+        )
+    }
+}
+
 /** Demonstration values, named so that no reader can mistake them for a result. */
 private const val DEMO_READINESS = 0.68f
 private const val DEMO_SESSIONS = 12
+
+/**
+ * How long the stage dwells on a card before moving on.
+ *
+ * 3.6 s is deliberately above Nielsen's 1–2 s "attention" band and well below the point where a
+ * moving carousel becomes something to fight: long enough to read a card's label, short enough that
+ * the screen does not look frozen. It is also not a period anyone could mistake for a measurement —
+ * nothing is being timed here, and the deck says so.
+ */
+private const val AUTO_TOUR_DWELL_MS = 3_600L

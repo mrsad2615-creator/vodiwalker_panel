@@ -74,6 +74,22 @@ A wireframe globe with one arc of light along the equator.
 - **Behind the limb the arc dims to 0.34 but never disappears.** The value must stay readable at every
   spin angle — that is the difference between an instrument and a decoration.
 
+## 4b. It runs itself, and yields
+
+The stage advances one card every **3.6 s** while nobody is touching it, and stops the moment a hand
+lands on the deck (`onFocusChange` sets `touring = false`). The chip in the header says `PAUSE` /
+`PLAY`, and reads `AUTO OFF` when `MotionBudget.ambientAllowed` is false.
+
+An auto-advancing carousel is normally hostile — Apple's HIG is right about that — and the exception is
+narrow: this screen's content is not information the reader must act on, the movement *is* the thing
+being demonstrated, and the first touch ends it. The same component on a results screen would not get
+this permission, and `SpatialDeck3D` itself has no auto-advance at all; the tour lives in the screen.
+
+The deck's entrance also uses the tested ladder (`SpatialStage3D.ladder`): each card fades in 40 ms
+after the one before, and the last card starts no later than 420 ms. A 36-card deck and a 5-card deck
+therefore finish together — a queue that grew with item count would read as slow, not rich. Entrance is
+opacity only, so nothing moves after it has been placed.
+
 ## 5. What the stage refuses to claim
 
 - The orb's value (`0.68`) and session count (`12`) are **named constants with "DEMO" in the name**, and

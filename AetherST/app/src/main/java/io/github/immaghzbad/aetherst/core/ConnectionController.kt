@@ -560,33 +560,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                 }
                 if (muxHttpPort > 0) {
-                    // The HTTP mux has an independent port and must survive even when the configured SOCKS mux port
-                    // is owned by another process. Without it, a live Psiphon chain stays pinned to a retiring core.
-                    runCatching { httpMux?.stop() }
-                    httpMux = null
-                    var hm: SocksMux? = null
-                    var selectedHttpPort = muxHttpPort
-                    try {
-                        selectedHttpPort = findBindableChainHttpPort(bindHost, userPort, muxHttpPort)
-                            ?: throw java.net.BindException("no free HTTP mux port near configured port $muxHttpPort")
-                        if (selectedHttpPort != muxHttpPort) {
-                            LogRepository.w("[Controller] configured HTTP mux port $muxHttpPort is unavailable -> using free local port $selectedHttpPort")
-                            effectiveConfig = effectiveConfig.copy(httpPort = selectedHttpPort.toString())
-                        }
-                        val candidateMux = SocksMux(bindHost, selectedHttpPort)
-                        hm = candidateMux
-                        if (!waitForPortFree(bindHost, selectedHttpPort, 3_000L)) {
-                            throw java.net.BindException("HTTP mux port $selectedHttpPort is still occupied")
-                        }
-                        val initialHttpUpstream = activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET
-                        candidateMux.start(initialHttpUpstream)
-                        httpMux = candidateMux
-                        LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:$selectedHttpPort -> core http $initialHttpUpstream")
-                    } catch (e: Exception) {
-                        runCatching { hm?.stop() }
-                        LogRepository.w("[Controller] HTTP mux could not bind $bindHost:$selectedHttpPort (${e.localizedMessage}) -> the cores expose their HTTP proxies directly")
-                        effectiveConfig = effectiveConfig.copy(httpPort = (activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString())
-                    }
+                    effectiveConfig = armHttpMux(bindHost, userPort, muxHttpPort, effectiveConfig)
                 }
             } else {
                 runCatching { mux?.stop() }
@@ -2824,6 +2798,42 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             (listOf(1, 2) + (0 until ConnectionScout.PROBE_PORT_COUNT).map { 10 + it })
                 .map { userPort + it + ConnectionScout.PROBE_HTTP_PORT_OFFSET }
         return if (wanted in taken) userPort + 3 else wanted
+    }
+
+    /** Start the chain's independent HTTP entry mux, moving it to a free local port if the configured one is taken. */
+    private suspend fun armHttpMux(
+        bindHost: String,
+        userPort: Int,
+        preferredPort: Int,
+        config: AetherConfig,
+    ): AetherConfig {
+        runCatching { httpMux?.stop() }
+        httpMux = null
+        var candidateMux: SocksMux? = null
+        var selectedPort = preferredPort
+        var effectiveConfig = config
+        try {
+            selectedPort = findBindableChainHttpPort(bindHost, userPort, preferredPort)
+                ?: throw java.net.BindException("no free HTTP mux port near configured port $preferredPort")
+            if (selectedPort != preferredPort) {
+                LogRepository.w("[Controller] configured HTTP mux port $preferredPort is unavailable -> using free local port $selectedPort")
+                effectiveConfig = effectiveConfig.copy(httpPort = selectedPort.toString())
+            }
+            val newMux = SocksMux(bindHost, selectedPort)
+            candidateMux = newMux
+            if (!waitForPortFree(bindHost, selectedPort, 3_000L)) {
+                throw java.net.BindException("HTTP mux port $selectedPort is still occupied")
+            }
+            val initialHttpUpstream = activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET
+            newMux.start(initialHttpUpstream)
+            httpMux = newMux
+            LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:$selectedPort -> core http $initialHttpUpstream")
+        } catch (e: Exception) {
+            runCatching { candidateMux?.stop() }
+            LogRepository.w("[Controller] HTTP mux could not bind $bindHost:$selectedPort (${e.localizedMessage}) -> the cores expose their HTTP proxies directly")
+            effectiveConfig = effectiveConfig.copy(httpPort = (activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString())
+        }
+        return effectiveConfig
     }
 
     /** Prefer the configured HTTP entry port, but keep the chain-switch mux on a genuinely free socket. */

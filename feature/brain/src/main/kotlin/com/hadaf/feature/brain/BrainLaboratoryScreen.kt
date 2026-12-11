@@ -467,6 +467,7 @@ fun BrainLaboratoryScreen(
         )
         BrainStageMode.ACTIVE_ARENA -> BrainExecutiveArena(
             exerciseId = state.selectedExercise,
+            isScored = !state.isPracticeMode,
             trials = state.trials,
             feedback = feedback,
             onAbort = viewModel::returnToOverview,
@@ -554,6 +555,8 @@ private fun BrainExecutiveArena(
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
     onComplete: (startedEpochMs: Long, durationNanos: Long, observations: List<RawTrialObservation>) -> Unit
+    /** Whether this run will be recorded as a measurement. */
+    isScored: Boolean = true
 ) {
     if (trials.isEmpty()) return
     val colors = NexusTheme.colors
@@ -725,6 +728,7 @@ private fun BrainExecutiveArena(
                 accentColor = accent,
                 onAbort = onAbort,
                 progressFraction = (index + 1).toFloat() / trials.size.toFloat()
+                isScored = isScored
             )
             ArenaFeedbackBanner(
                 lastWasCorrect = lastFeedback,

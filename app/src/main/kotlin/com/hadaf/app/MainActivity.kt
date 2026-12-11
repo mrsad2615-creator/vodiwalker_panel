@@ -340,7 +340,20 @@ fun HadafRootApp(
                                     onOpenAssessment = { navController.navigate(AssessmentRoute) },
                                     onOpenLibrary = { navController.navigate(LibraryRoute) },
                                     onOpenSettings = { navController.navigate(SettingsRoute) },
-                                    onOpenShowcase = { navController.navigate(ShowcaseRoute) }
+                                    onOpenShowcase = { navController.navigate(ShowcaseRoute) },
+                                    // The today-card names a protocol, so it opens that protocol and
+                                    // not merely its laboratory: a suggestion that lands one screen
+                                    // short of its promise is the same as a wrong suggestion.
+                                    onLaunchProtocol = { ex ->
+                                        val id = ex.id
+                                        when (ex.laboratory) {
+                                            LaboratoryId.VISION -> navController.navigate(VisionRoute(protocolId = id))
+                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute(protocolId = id))
+                                            LaboratoryId.READ -> navController.navigate(ReadRoute(protocolId = id))
+                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute(protocolId = id))
+                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute(protocolId = id))
+                                        }
+                                    }
                                 )
                             }
                             composable<VisionRoute> { entry ->

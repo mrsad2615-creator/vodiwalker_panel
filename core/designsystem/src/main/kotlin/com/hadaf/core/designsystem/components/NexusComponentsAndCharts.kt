@@ -1732,7 +1732,15 @@ fun ArenaPrecisionHeader(
     progressLabel: String,
     accentColor: Color,
     onAbort: () -> Unit,
-    progressFraction: Float? = null
+    progressFraction: Float? = null,
+    /**
+     * Whether the run on screen is scored.
+     *
+     * Null means "this caller did not say", and then nothing is printed — an unlabelled run is
+     * better than a run mislabelled as scored. When the caller does say, the chip says it in words,
+     * because a person is entitled to know whether what they are doing will count before they do it.
+     */
+    isScored: Boolean? = null
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
@@ -1801,6 +1809,31 @@ fun ArenaPrecisionHeader(
                     modifier = Modifier.size(18.dp)
                 )
             }
+        }
+
+        if (isScored != null) {
+            val chipAccent = if (isScored) colors.verifiedMint else colors.prestigeGold
+            Text(
+                text = if (isScored) {
+                    BilingualText(
+                        "جلسهٔ سنجیده — در سوابق، آهنگ هفته و امتیاز شمرده می‌شود",
+                        "Scored run — counts in your record, the week's pace and XP"
+                    ).resolve(lang)
+                } else {
+                    BilingualText(
+                        "تمرین آزاد — سنجیده نمی‌شود و صفر امتیاز دارد",
+                        "Practice — not scored, and pays zero XP"
+                    ).resolve(lang)
+                },
+                style = NexusTheme.typography.technicalMetadata,
+                color = chipAccent,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(chipAccent.copy(alpha = 0.18f))
+                    .padding(horizontal = 9.dp, vertical = 4.dp)
+            )
         }
 
         if (progressFraction != null) {

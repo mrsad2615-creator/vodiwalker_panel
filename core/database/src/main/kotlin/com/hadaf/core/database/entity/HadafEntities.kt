@@ -807,8 +807,51 @@ data class UserPreference(
     val hapticsEnabled: Boolean,
     @ColumnInfo(name = "custom_typing_corpus")
     val customTypingCorpus: String,
+    /** Local reminder, off until the person turns it on themselves. */
+    @ColumnInfo(name = "reminder_enabled")
+    val reminderEnabled: Boolean = false,
+    @ColumnInfo(name = "reminder_from_hour")
+    val reminderFromHour: Int = 19,
+    @ColumnInfo(name = "reminder_to_hour")
+    val reminderToHour: Int = 21,
+    /** Bits 0..6 = ISO weekdays 1..7; Monday–Friday by default. */
+    @ColumnInfo(name = "reminder_weekdays_mask")
+    val reminderWeekdaysMask: Int = 0b0011111,
+    /** Opt-in flag for the local instrumentation log — never uploaded, never required. */
+    @ColumnInfo(name = "ux_events_enabled")
+    val uxEventsEnabled: Boolean = true,
     @ColumnInfo(name = "updated_at_epoch_ms")
     val updatedAtEpochMs: Long
+)
+
+// 20. UxEvent — local-only measurement of each surface, so a section can be judged instead of guessed.
+@Entity(
+    tableName = "ux_events",
+    indices = [
+        Index(value = ["section", "epoch_day"]),
+        Index(value = ["event_name", "created_at_epoch_ms"]),
+        Index(value = ["created_at_epoch_ms"])
+    ]
+)
+data class UxEvent(
+    @PrimaryKey
+    @ColumnInfo(name = "event_id")
+    val eventId: String,
+    @ColumnInfo(name = "profile_id")
+    val profileId: String,
+    /** One of [com.hadaf.domain.psychometrics.goal.UxEventName]. */
+    @ColumnInfo(name = "event_name")
+    val eventName: String,
+    /** Home, Arena, Analytics, Library, Settings, Journey, Onboarding. */
+    @ColumnInfo(name = "section")
+    val section: String,
+    @ColumnInfo(name = "epoch_day")
+    val epochDay: Long,
+    /** A count, a duration or an accuracy — whatever the event measures, never a guess. */
+    @ColumnInfo(name = "numeric_value")
+    val numericValue: Double? = null,
+    @ColumnInfo(name = "created_at_epoch_ms")
+    val createdAtEpochMs: Long
 )
 
 // 19. BackupMetadata

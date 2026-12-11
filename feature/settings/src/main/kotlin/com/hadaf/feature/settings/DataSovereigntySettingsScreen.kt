@@ -207,6 +207,23 @@ class DataSovereigntyViewModel @Inject constructor(
         viewModelScope.launch { repository.updateFontScale(scale) }
     }
 
+    /**
+     * The reminder is opt-in and stays inside the local database; nothing is scheduled until the
+     * switch says so, and nothing about it ever leaves the device.
+     */
+    fun setReminder(enabled: Boolean, fromHour: Int, toHour: Int, weekdaysMask: Int) {
+        viewModelScope.launch {
+            // An end before the start would be a window of negative length, so it is corrected
+            // rather than silently accepted and then fired at the wrong hour.
+            val end = if (toHour > fromHour) toHour else (fromHour + 2).coerceAtMost(23)
+            repository.updateReminderSettings(enabled, fromHour, end, weekdaysMask)
+        }
+    }
+
+    fun setUxEvents(enabled: Boolean) {
+        viewModelScope.launch { repository.updateUxEventsEnabled(enabled) }
+    }
+
     fun updateAudioAndHaptics(sfxVolume: Float, ambientVolume: Float, hapticsEnabled: Boolean) {
         viewModelScope.launch {
             repository.updateAudioAndHaptics(
@@ -578,6 +595,164 @@ fun DataSovereigntySettingsScreen(
             }
         }
 
+        // Reminders: approved by the owner, and therefore built to be ignorable.
+        item(key = "reminder_panel") {
+            val reminderOn = pref?.reminderEnabled == true
+            var fromHour by remember(pref?.reminderFromHour) { mutableStateOf(pref?.reminderFromHour ?: 19) }
+            var toHour by remember(pref?.reminderToHour) { mutableStateOf(pref?.reminderToHour ?: 21) }
+            var mask by remember(pref?.reminderWeekdaysMask) { mutableStateOf(pref?.reminderWeekdaysMask ?: 0b0011111) }
+
+            SpatialPanel(elevated = false, accentRim = colors.luminousHighlight) {
+                Text(
+                    text = BilingualText("یادآور محلی", "Local Reminder").resolve(lang),
+                    style = NexusTheme.typography.titleLarge,
+                    color = colors.inkPrimary
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = BilingualText(
+                        "فقط روی همین دستگاه ساخته می‌شود. برنامه هیچ دسترسی شبکه‌ای ندارد، پس یادآور هم نمی‌تواند از جایی بیرون بیاید.",
+                        "Built on this device only. The app holds no network permission, so the reminder cannot come from anywhere else either."
+                    ).resolve(lang),
+                    style = NexusTheme.typography.technicalMetadata,
+                    color = colors.inkMuted
+                )
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                ContextualControlPanel(
+                    title = BilingualText("وضعیت یادآور", "Reminder").resolve(lang),
+                    options = listOf(
+                        true to BilingualText("روشن", "On").resolve(lang),
+                        false to BilingualText("خاموش", "Off").resolve(lang)
+                    ),
+                    selected = reminderOn,
+                    accentColor = colors.luminousHighlight,
+                    onSelect = { enabled -> viewModel.setReminder(enabled, fromHour, toHour, mask) }
+                )
+
+                if (reminderOn) {
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    CustomSlider(
+                        label = BilingualText("از ساعت", "From hour").resolve(lang),
+                        value = fromHour.toFloat(),
+                        valueRange = 0f..23f,
+                        steps = 22,
+                        formattedValue = hourLabel(fromHour, lang),
+                        accentColor = colors.luminousHighlight,
+                        onValueChange = { value -> fromHour = value.roundToInt().coerceIn(0, 23) }
+                    )
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    CustomSlider(
+                        label = BilingualText("تا ساعت", "To hour").resolve(lang),
+                        value = toHour.toFloat(),
+                        valueRange = 0f..23f,
+                        steps = 22,
+                        formattedValue = hourLabel(toHour, lang),
+                        accentColor = colors.prestigeGold,
+                        onValueChange = { value -> toHour = value.roundToInt().coerceIn(0, 23) }
+                    )
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Text(
+                        text = BilingualText("روزهای هفته", "Weekdays").resolve(lang),
+                        style = NexusTheme.typography.captionLabel,
+                        color = colors.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            1 to BilingualText("د", "M"),
+                            2 to BilingualText("س", "T"),
+                            3 to BilingualText("چ", "W"),
+                            4 to BilingualText("پ", "T"),
+                            5 to BilingualText("ج", "F"),
+                            6 to BilingualText("ش", "S"),
+                            7 to BilingualText("ی", "S")
+                        ).forEach { (iso, label) ->
+                            val bit = 1 shl (iso - 1)
+                            val active = mask and bit != 0
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(
+                                        if (active) colors.luminousHighlight.copy(alpha = 0.20f)
+                                        else colors.inkMuted.copy(alpha = 0.10f)
+                                    )
+                                    .border(
+                                        1.dp,
+                                        if (active) colors.luminousHighlight.copy(alpha = 0.65f)
+                                        else colors.inkMuted.copy(alpha = 0.25f),
+                                        RoundedCornerShape(12.dp)
+                                    )
+                                    .clickable(role = Role.Switch) {
+                                        mask = mask xor bit
+                                        viewModel.setReminder(true, fromHour, toHour, mask)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label.resolve(lang),
+                                    style = NexusTheme.typography.metricTabularSmall,
+                                    color = if (active) colors.inkPrimary else colors.inkMuted
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    PrecisionButton(
+                        text = BilingualText("ثبت این پنجره", "Save this window").resolve(lang),
+                        accentColor = colors.luminousHighlight,
+                        onClick = { viewModel.setReminder(true, fromHour, toHour, mask) }
+                    )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = BilingualText(
+                            "در روز استراحت، پس از انجام تمرین آن روز، و در هفته‌ای که هدفش کامل شده باشد، یادآور خاموش می‌ماند. حداکثر ۶ یادآور در هفته.",
+                            "It stays quiet on a rest day, after that day's session, and once the week's target is met. Six reminders a week at most."
+                        ).resolve(lang),
+                        style = NexusTheme.typography.technicalMetadata,
+                        color = colors.inkMuted
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                ContextualControlPanel(
+                    title = BilingualText("ثبت سنجه‌های محلی هر بخش", "Local per-section measurement log").resolve(lang),
+                    options = listOf(
+                        true to BilingualText("روشن", "On").resolve(lang),
+                        false to BilingualText("خاموش", "Off").resolve(lang)
+                    ),
+                    selected = pref?.uxEventsEnabled != false,
+                    accentColor = colors.verifiedMint,
+                    onSelect = viewModel::setUxEvents
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = BilingualText(
+                        "فقط شمارش و زمان‌های همین برنامه، روی همین دستگاه. هیچ متنی از تو و هیچ چیز از صفحه‌ات ثبت نمی‌شود و هیچ‌جا فرستاده نمی‌شود.",
+                        "Only counts and timings from this app, on this device. No text of yours and nothing on screen is recorded, and nothing is sent anywhere."
+                    ).resolve(lang),
+                    style = NexusTheme.typography.technicalMetadata,
+                    color = colors.inkMuted
+                )
+            }
+        }
+
         item(key = "encrypted_vault_panel") {
             SpatialPanel(elevated = true, accentRim = colors.luminousHighlight) {
                 Text(
@@ -855,4 +1030,19 @@ fun DataSovereigntySettingsScreen(
         },
         onDismiss = { showFactoryWipeDialog = false }
     )
+}
+
+/**
+ * An hour as a clock label in the reader's own digits.
+ *
+ * Persian readers expect ۱۹:۰۰ rather than 19:00; a bare ASCII hour inside a Persian paragraph is
+ * read as part of the surrounding number, which is exactly the ambiguity a reminder can least afford.
+ */
+private fun hourLabel(hour: Int, language: AppLanguage): String {
+    val digits = if (language == AppLanguage.FA) {
+        com.hadaf.domain.psychometrics.ladder.StageLadder.faDigits(hour).padStart(2, '۰')
+    } else {
+        hour.toString().padStart(2, '0')
+    }
+    return "$digits:00"
 }

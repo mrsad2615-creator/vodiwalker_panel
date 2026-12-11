@@ -56,6 +56,9 @@ import com.hadaf.core.designsystem.components.StageOrbitDeck
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
+import com.hadaf.domain.psychometrics.goal.GoalCopy
+import com.hadaf.domain.psychometrics.goal.GoalEngine
+import com.hadaf.domain.psychometrics.goal.Momentum
 import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
@@ -105,7 +108,34 @@ data class HomeNexusUiState(
     val labMeanScores: Map<LaboratoryId, Double> = emptyMap(),
     val dailyProtocolSlots: List<DailyProtocolSlotUi> = emptyList(),
     val recentSessions: List<RecentSessionDigestUi> = emptyList(),
-    val unlockedMilestonesCount: Int = 0
+    val unlockedMilestonesCount: Int = 0,
+    /** The one thing home is for: what to do now, with the reason it was chosen printed beside it. */
+    val todayAction: TodayActionUi? = null,
+    /** The week's pace, already reduced to a sentence plus the numbers behind it. */
+    val weekPace: BilingualText? = null,
+    val weekProgress: GoalEngine.WeekProgress? = null,
+    val momentum: MomentumUi? = null
+)
+
+/** The today-card's contents. Nothing here is invented: every field comes from the ledger. */
+@Immutable
+data class TodayActionUi(
+    val exerciseId: ExerciseId,
+    val laboratory: LaboratoryId,
+    val stage: Int,
+    val minutes: Int,
+    val protocolName: BilingualText,
+    val reason: BilingualText
+)
+
+/** XP, level, badges and the personal league — one strip, no decoration that is not a number. */
+@Immutable
+data class MomentumUi(
+    val totalXp: Int,
+    val levelLine: BilingualText,
+    val badges: List<BilingualText>,
+    val leagueLine: BilingualText,
+    val leagueComparable: Boolean
 )
 
 sealed interface HomeNexusIntent {
@@ -173,6 +203,108 @@ class HomeNexusViewModel @Inject constructor(
             )
         }
 
+        // ── the goal loop, assembled from rows the database already holds ──────────────────
+        val nowDay = System.currentTimeMillis() / 86_400_000L
+        val isoToday = GoalEngine.isoDayOfWeek(nowDay)
+        val restDayNames = mapOf(
+            1 to "MONDAY", 2 to "TUESDAY", 3 to "WEDNESDAY", 4 to "THURSDAY",
+            5 to "FRIDAY", 6 to "SATURDAY", 7 to "SUNDAY"
+        )
+        val restDays = planRelation?.plan?.restDaysMask.orEmpty()
+            .mapNotNull { label -> restDayNames.entries.firstOrNull { it.value == label.uppercase() }?.key }
+            .toSet()
+        val goalLab = planRelation?.plan?.goalFocusLab ?: profile?.primaryFocusLab ?: LaboratoryId.VISION
+        val goal = GoalEngine.Goal(
+            focusLab = goalLab,
+            daysPerWeek = planRelation?.plan?.targetDaysPerWeek ?: 5,
+            restDays = restDays
+        )
+        val weekStart = GoalEngine.weekStart(nowDay)
+        val weekSessions = sessions.filter { it.session.completedAtEpochMs / 86_400_000L >= weekStart }
+        val weekDone = weekSessions.size
+        val weekScored = weekSessions.count { !it.session.isPractice }
+        val progress = GoalEngine.progress(nowDay, weekDone, weekScored, goal)
+
+        val planToday = planRelation?.items.orEmpty()
+            .filter { it.dayOfWeek == isoToday && !it.completedThisCycle }
+            .associateBy { it.exerciseId }
+        val lastRunDay = sessions
+            .groupBy { it.session.exerciseId }
+            .mapValues { (_, rels) -> (rels.maxOfOrNull { it.session.completedAtEpochMs } ?: 0L) / 86_400_000L }
+        val scoredByExercise = sessions.filter { !it.session.isPractice }.groupBy { it.session.exerciseId }
+        val candidates = exerciseRows.mapNotNull { row ->
+            val ex = ExerciseId.fromId(row.exerciseId) ?: return@mapNotNull null
+            val scored = scoredByExercise[row.exerciseId].orEmpty()
+            val mean = scored.mapNotNull { it.metric?.accuracy }.takeIf { it.isNotEmpty() }?.average()
+            GoalEngine.Candidate(
+                exerciseId = ex,
+                laboratory = ex.laboratory,
+                openStage = StageLadder.frontier(row.clearedStages),
+                daysSinceLastRun = lastRunDay[row.exerciseId]?.let { (nowDay - it).toInt() },
+                meanAccuracyPct = mean?.let { it * 100.0 },
+                scoredSessions = scored.size,
+                targetMinutes = planToday[row.exerciseId]?.targetMinutes
+                    ?: planRelation?.items.orEmpty().firstOrNull { it.exerciseId == row.exerciseId }?.targetMinutes
+                    ?: 4,
+                onPlan = planToday.containsKey(row.exerciseId)
+            )
+        }
+        val lastPlayed = sessions.firstOrNull()
+            ?.session?.exerciseId?.let { ExerciseId.fromId(it) }
+        val action = GoalEngine.nextBestAction(candidates, goalLab, lastPlayed)
+        val todayAction = action?.let {
+            val name = HadafScientificCatalog.protocolFor(it.exerciseId).name
+            val chosen = candidates.firstOrNull { candidate -> candidate.exerciseId == it.exerciseId }
+            TodayActionUi(
+                exerciseId = it.exerciseId,
+                laboratory = it.laboratory,
+                stage = it.stage,
+                minutes = it.minutes,
+                protocolName = name,
+                reason = GoalCopy.actionReason(
+                    action = it,
+                    laboratory = it.laboratory,
+                    daysSinceLastRun = chosen?.daysSinceLastRun,
+                    meanAccuracyPct = chosen?.meanAccuracyPct,
+                    scoredSessions = chosen?.scoredSessions ?: 0
+                )
+            )
+        }
+
+        val totalCleared = exerciseRows.sumOf { it.clearedStages.coerceIn(0, StageLadder.STAGE_COUNT) }
+        val gatesCleared = exerciseRows.sumOf { (it.clearedStages.coerceIn(0, StageLadder.STAGE_COUNT)) / StageLadder.STEPS_PER_PHASE }
+        val scoredAll = sessions.count { !it.session.isPractice }
+        val totalXp = scoredAll * Momentum.XP_SCORED_SESSION +
+            totalCleared * Momentum.XP_STAGE_CLEAR +
+            gatesCleared * Momentum.XP_GATE_CLEAR
+        val scoredByWeek = sessions
+            .filter { !it.session.isPractice }
+            .groupBy { GoalEngine.weekStart(it.session.completedAtEpochMs / 86_400_000L) }
+        val weeksOnPlan = scoredByWeek.count { (start, rels) ->
+            rels.size >= GoalEngine.possibleSessionsInWeek(start, goal)
+        }
+        val badges = Momentum.badges(
+            scoredSessions = scoredAll,
+            clearedStagesMax = exerciseRows.maxOfOrNull { it.clearedStages } ?: 0,
+            gatesCleared = gatesCleared,
+            weeksOnPlan = weeksOnPlan
+        )
+        // Only scored-session XP can be dated, so only it enters the weekly league. Stage and gate
+        // bonuses are lifetime totals; putting them into a week would require guessing their date.
+        val league = Momentum.personalLeague(
+            thisWeekXp = weekScored * Momentum.XP_SCORED_SESSION,
+            previousWeeksXp = scoredByWeek
+                .filterKeys { it < weekStart }
+                .values.map { rels -> rels.size * Momentum.XP_SCORED_SESSION }
+        )
+        val momentumUi = MomentumUi(
+            totalXp = totalXp,
+            levelLine = GoalCopy.levelLine(Momentum.levelFor(totalXp)),
+            badges = badges.map { GoalCopy.badgeTitle(it) },
+            leagueLine = GoalCopy.league(league),
+            leagueComparable = league.isComparable
+        )
+
         HomeNexusUiState(
             observerName = profile?.displayName.orEmpty(),
             primaryFocusLab = profile?.primaryFocusLab ?: LaboratoryId.VISION,
@@ -185,7 +317,11 @@ class HomeNexusViewModel @Inject constructor(
             labMeanScores = labMeans,
             dailyProtocolSlots = slots,
             recentSessions = recent,
-            unlockedMilestonesCount = milestones.count { it.unlockedAtEpochMs != null }
+            unlockedMilestonesCount = milestones.count { it.unlockedAtEpochMs != null },
+            todayAction = todayAction,
+            weekPace = GoalCopy.weekPace(progress),
+            weekProgress = progress,
+            momentum = momentumUi
         )
     }.stateIn(
         scope = viewModelScope,
@@ -273,6 +409,8 @@ fun HomeNexusHubScreen(
     onOpenLibrary: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenShowcase: () -> Unit = {},
+    /** Opens one named protocol, which is what the today-card promises. */
+    onLaunchProtocol: (ExerciseId) -> Unit = { ex -> onOpenLaboratory(ex.laboratory) },
     viewModel: HomeNexusViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -414,6 +552,89 @@ fun HomeNexusHubScreen(
             }
         }
 
+        // 1b. THE TODAY CARD — the one thing the owner asked home to do.
+        //
+        // It sits above every telemetry panel on purpose: "how am I doing" is the second question,
+        // "what do I do now to reach my goal" is the first, and the card answers it with the reason
+        // printed underneath rather than hidden in a model.
+        item(key = "today_card") {
+            val action = state.todayAction
+            val accent = action?.let { colors.accentForLab(it.laboratory) } ?: colors.prestigeGold
+            SpatialPanel(elevated = true, accentRim = accent, cornerRadius = 26.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = BilingualText("امروز، همین حالا", "Today, right now").resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = accent
+                        )
+                        Text(
+                            text = action?.let {
+                                BilingualText(
+                                    "مرحله ${NexusFormat.int(it.stage, AppLanguage.FA)} از ${NexusFormat.int(StageLadder.STAGE_COUNT, AppLanguage.FA)}",
+                                    "Stage ${it.stage} of ${StageLadder.STAGE_COUNT}"
+                                ).resolve(lang)
+                            } ?: BilingualText("بدون پیشنهاد", "No suggestion yet").resolve(lang),
+                            style = NexusTheme.typography.technicalMetadata,
+                            color = colors.inkMuted
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Text(
+                        text = action?.protocolName?.resolve(lang)
+                            ?: BilingualText(
+                                "هنوز جلسه‌ای ثبت نشده؛ با یک پروتکل کوتاه شروع کن",
+                                "No session recorded yet — start with a short protocol"
+                            ).resolve(lang),
+                        style = NexusTheme.typography.editorialDisplay,
+                        color = colors.inkPrimary,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = BilingualText(
+                            "۶۰ ثانیه تا شروع · کل جلسه حدود ${NexusFormat.int(action?.minutes ?: 4, AppLanguage.FA)} دقیقه",
+                            "60 seconds to start · about ${action?.minutes ?: 4} minutes total"
+                        ).resolve(lang),
+                        style = NexusTheme.typography.technicalMetadata,
+                        color = colors.inkSecondary
+                    )
+
+                    if (action != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        // The reason is not a tooltip. If it cannot be read at a glance, the
+                        // recommendation is not defensible and should not be shown.
+                        Text(
+                            text = BilingualText(
+                                "چرا این یکی؟ ${action.reason.fa}",
+                                "Why this one? ${action.reason.en}"
+                            ).resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.inkSecondary,
+                            maxLines = 4,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PrecisionButton(
+                            text = BilingualText("شروع همین پروتکل", "Start this protocol").resolve(lang),
+                            leadingGlyph = NexusGlyph.PLAY,
+                            accentColor = accent,
+                            onClick = { onLaunchProtocol(action.exerciseId) }
+                        )
+                    }
+                }
+            }
+        }
+
         // 2. ASYMMETRIC HERO TELEMETRY & RECOMMENDED NEXT PROTOCOL MODULE
         item(key = "hero_readiness_bento") {
             SpatialPanel(elevated = true, accentRim = colors.prestigeGold, cornerRadius = 24.dp) {
@@ -517,6 +738,153 @@ fun HomeNexusHubScreen(
                             leadingGlyph = NexusGlyph.PLAY,
                             accentColor = recAccent,
                             onClick = { onOpenLaboratory(recommendedLab) }
+                        )
+                    }
+                }
+            }
+        }
+
+        // 2a. THE WEEK AND THE MOMENTUM — one card, two questions, no confetti.
+        item(key = "week_and_momentum") {
+            val progress = state.weekProgress
+            val momentum = state.momentum
+            SpatialPanel(elevated = false, accentRim = colors.luminousHighlight, cornerRadius = 24.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = BilingualText("این هفته", "This week").resolve(lang),
+                        style = NexusTheme.typography.captionLabel,
+                        color = colors.luminousHighlight
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = state.weekPace?.resolve(lang)
+                            ?: BilingualText(
+                                "برای سنجش آهنگ هفته، به برنامهٔ فعال نیاز است.",
+                                "Measuring the week's pace needs an active plan."
+                            ).resolve(lang),
+                        style = NexusTheme.typography.bodyMedium,
+                        color = colors.inkPrimary
+                    )
+
+                    if (progress != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        // Segments rather than a percentage bar: five discrete chances to train,
+                        // each one visibly taken or open. A smooth bar would imply a continuum.
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            repeat(progress.targetSessions.coerceIn(1, GoalEngine.MAX_TARGET_SESSIONS)) { index ->
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(
+                                            if (index < progress.doneSessions) colors.luminousHighlight
+                                            else colors.luminousHighlight.copy(alpha = 0.18f)
+                                        )
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = BilingualText(
+                                "${NexusFormat.int(progress.doneSessions, AppLanguage.FA)} از ${NexusFormat.int(progress.targetSessions, AppLanguage.FA)} · ${NexusFormat.int(progress.scoredSessions, AppLanguage.FA)} جلسهٔ سنجیده",
+                                "${progress.doneSessions} of ${progress.targetSessions} · ${progress.scoredSessions} scored"
+                            ).resolve(lang),
+                            style = NexusTheme.typography.metricTabularSmall,
+                            color = colors.inkMuted
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = (
+                                if (progress.status == GoalEngine.Status.UNMEASURABLE ||
+                                    progress.status == GoalEngine.Status.NOT_STARTED
+                                ) {
+                                    GoalCopy.scoredGateNote()
+                                } else {
+                                    BilingualText(
+                                        "پیشرفت فقط از جلسه‌های ثبت‌شده ساخته می‌شود.",
+                                        "Progress is built only from recorded sessions."
+                                    )
+                                }
+                                ).resolve(lang),
+                            style = NexusTheme.typography.technicalMetadata,
+                            color = colors.inkMuted
+                        )
+                    }
+
+                    if (momentum != null) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = momentum.levelLine.resolve(lang),
+                                style = NexusTheme.typography.metricTabularSmall,
+                                color = colors.prestigeGold
+                            )
+                            Text(
+                                text = BilingualText(
+                                    "${NexusFormat.int(momentum.totalXp, AppLanguage.FA)} امتیاز",
+                                    "${momentum.totalXp} XP"
+                                ).resolve(lang),
+                                style = NexusTheme.typography.metricTabularSmall,
+                                color = colors.inkSecondary
+                            )
+                        }
+                        if (momentum.badges.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                momentum.badges.take(3).forEach { badge ->
+                                    Text(
+                                        text = badge.resolve(lang),
+                                        style = NexusTheme.typography.technicalMetadata,
+                                        color = colors.inkSecondary,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(colors.prestigeGold.copy(alpha = 0.16f))
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    )
+                                }
+                                if (momentum.badges.size > 3) {
+                                    Text(
+                                        text = BilingualText(
+                                            "+${NexusFormat.int(momentum.badges.size - 3, AppLanguage.FA)}",
+                                            "+${momentum.badges.size - 3}"
+                                        ).resolve(lang),
+                                        style = NexusTheme.typography.technicalMetadata,
+                                        color = colors.inkMuted,
+                                        modifier = Modifier.padding(vertical = 4.dp)
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = momentum.leagueLine.resolve(lang),
+                            style = NexusTheme.typography.bodySmall,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = GoalCopy.leagueFooter().resolve(lang),
+                            style = NexusTheme.typography.technicalMetadata,
+                            color = colors.inkMuted
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = GoalCopy.practicePaysNothing().resolve(lang),
+                            style = NexusTheme.typography.technicalMetadata,
+                            color = colors.inkMuted
                         )
                     }
                 }

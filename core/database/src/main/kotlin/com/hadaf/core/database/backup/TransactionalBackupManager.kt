@@ -137,6 +137,12 @@ class TransactionalBackupManager(
                         put("ambientDroneVolume", pref.ambientDroneVolume.toDouble())
                         put("hapticsEnabled", pref.hapticsEnabled)
                         put("customTypingCorpus", pref.customTypingCorpus)
+                        // v4 settings travel with the backup; the measurement log deliberately does not.
+                        put("reminderEnabled", pref.reminderEnabled)
+                        put("reminderFromHour", pref.reminderFromHour)
+                        put("reminderToHour", pref.reminderToHour)
+                        put("reminderWeekdaysMask", pref.reminderWeekdaysMask)
+                        put("uxEventsEnabled", pref.uxEventsEnabled)
                         put("updatedAtEpochMs", pref.updatedAtEpochMs)
                     })
                 }
@@ -492,6 +498,11 @@ class TransactionalBackupManager(
                 ambientDroneVolume = o.getDouble("ambientDroneVolume").toFloat(),
                 hapticsEnabled = o.getBoolean("hapticsEnabled"),
                 customTypingCorpus = o.optString("customTypingCorpus", ""),
+                reminderEnabled = o.optBoolean("reminderEnabled", false),
+                reminderFromHour = o.optInt("reminderFromHour", 19),
+                reminderToHour = o.optInt("reminderToHour", 21),
+                reminderWeekdaysMask = o.optInt("reminderWeekdaysMask", 0b0011111),
+                uxEventsEnabled = o.optBoolean("uxEventsEnabled", true),
                 updatedAtEpochMs = o.getLong("updatedAtEpochMs")
             )
         }

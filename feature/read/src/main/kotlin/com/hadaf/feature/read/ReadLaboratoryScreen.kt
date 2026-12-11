@@ -445,6 +445,7 @@ fun ReadLaboratoryScreen(
             if (spec != null) {
                 ReadChronometricArena(
                     sessionSpec = spec,
+                    isScored = !state.isPracticeMode,
                     feedback = feedback,
                     onAbort = viewModel::returnToOverview,
                     onComplete = { startMs, readNs, qOutcomes, recallText ->
@@ -532,6 +533,8 @@ private fun ReadChronometricArena(
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
     onComplete: (startedEpochMs: Long, readingDurationNanos: Long, questionOutcomes: List<Boolean>, recallText: String) -> Unit
+    /** Whether this run will be recorded as a measurement. */
+    isScored: Boolean = true
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
@@ -1046,6 +1049,7 @@ private fun ReadTelemetryReport(
                 advancedToStage = state.lastAdvancedToStage,
                 clearedStages = state.clearedStages,
                 accentColor = accent
+                isScored = isScored
             )
         }
 

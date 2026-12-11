@@ -150,7 +150,8 @@ fun MemoryLaboratoryScreen(
                 onAnswer = viewModel::recordAnswer,
                 onFinish = { startedAt, duration, onset ->
                     viewModel.completeArena(startedAt, duration, onset)
-                }
+                },
+                onAbort = viewModel::backToBriefing
             )
 
             MemoryStageMode.TELEMETRY -> MemoryTelemetry(

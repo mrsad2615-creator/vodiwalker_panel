@@ -27,6 +27,7 @@ import com.hadaf.core.database.entity.TrainingPlanItem
 import com.hadaf.core.database.entity.TrialEvent
 import com.hadaf.core.database.entity.UserPreference
 import com.hadaf.core.database.entity.UserProfile
+import com.hadaf.core.database.entity.UxEvent
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.LaboratoryId
@@ -370,4 +371,33 @@ interface AssessmentAndPlannerDao {
 
     @Query("DELETE FROM user_profiles")
     suspend fun wipeAllUserProfilesCascade()
+
+    // ── local measurement log ───────────────────────────────────────────────────────────────
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertUxEvent(event: UxEvent)
+
+    @Query("SELECT COUNT(*) FROM ux_events WHERE profile_id = :profileId AND event_name = :eventName AND epoch_day = :epochDay")
+    suspend fun countUxEventsOnDay(profileId: String, eventName: String, epochDay: Long): Int
+
+    @Query(
+        "SELECT COUNT(*) FROM ux_events WHERE profile_id = :profileId AND event_name = :eventName " +
+            "AND created_at_epoch_ms >= :fromEpochMs"
+    )
+    suspend fun countUxEventsSince(profileId: String, eventName: String, fromEpochMs: Long): Int
+
+    @Query(
+        "SELECT AVG(numeric_value) FROM ux_events WHERE profile_id = :profileId AND event_name = :eventName " +
+            "AND numeric_value IS NOT NULL AND created_at_epoch_ms >= :fromEpochMs"
+    )
+    suspend fun averageUxValueSince(profileId: String, eventName: String, fromEpochMs: Long): Double?
+
+    @Query("SELECT * FROM ux_events WHERE profile_id = :profileId ORDER BY created_at_epoch_ms DESC LIMIT :limit")
+    suspend fun recentUxEvents(profileId: String, limit: Int): List<UxEvent>
+
+    @Query("SELECT * FROM ux_events")
+    suspend fun getAllUxEventsRaw(): List<UxEvent>
+
+    @Query("DELETE FROM ux_events WHERE created_at_epoch_ms < :cutoffEpochMs")
+    suspend fun pruneUxEventsBefore(cutoffEpochMs: Long): Int
 }

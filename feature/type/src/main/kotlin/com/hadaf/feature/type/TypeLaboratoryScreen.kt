@@ -447,6 +447,7 @@ fun TypeLaboratoryScreen(
             if (drill != null) {
                 TypeChronometricArena(
                     drill = drill,
+                    isScored = !state.isPracticeMode,
                     feedback = feedback,
                     onAbort = viewModel::returnToOverview,
                     onComplete = { startMs, durNs, typed, ks ->
@@ -565,6 +566,8 @@ private fun TypeChronometricArena(
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
     onComplete: (startedEpochMs: Long, durationNanos: Long, typedText: String, List<KeystrokeEventRecord>) -> Unit
+    /** Whether this run will be recorded as a measurement. */
+    isScored: Boolean = true
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
@@ -738,6 +741,7 @@ private fun TypeChronometricArena(
                 text = "${BilingualText("سرعت:", "Speed:").resolve(lang)} ${NexusFormat.wpm(liveWpm, lang)}",
                 style = NexusTheme.typography.metricTabularSmall,
                 color = accent
+                isScored = isScored
             )
             Text(
                 text = "${BilingualText("دقت:", "Accuracy:").resolve(lang)} ${NexusFormat.percent(liveAcc, lang)}",

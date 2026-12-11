@@ -294,6 +294,29 @@ class HadafRepository @Inject constructor(
         it.copy(customTypingCorpus = corpusText)
     }
 
+    /**
+     * The reminder the person chose: on or off, which hours, which weekdays.
+     *
+     * The window is kept inside one day (0..23) because the notification is scheduled locally from
+     * a plain hour, and a window that wrapped midnight would need a second alarm for no benefit.
+     * Turning it on is never implied: [enabled] is only ever what the switch said.
+     */
+    suspend fun updateReminderSettings(
+        enabled: Boolean,
+        fromHour: Int,
+        toHour: Int,
+        weekdaysMask: Int
+    ) = mutatePreference {
+        it.copy(
+            reminderEnabled = enabled,
+            reminderFromHour = fromHour.coerceIn(0, 23),
+            reminderToHour = toHour.coerceIn(0, 23),
+            reminderWeekdaysMask = weekdaysMask and 0b1111111
+        )
+    }
+
+    suspend fun updateUxEventsEnabled(enabled: Boolean) = mutatePreference { it.copy(uxEventsEnabled = enabled) }
+
     private suspend fun mutatePreference(transform: (UserPreference) -> UserPreference) =
         withContext(Dispatchers.IO) {
             HadafDatabaseSeeder.ensureSeeded(database)

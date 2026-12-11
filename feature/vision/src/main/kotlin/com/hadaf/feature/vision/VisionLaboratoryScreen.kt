@@ -495,6 +495,7 @@ fun VisionLaboratoryScreen(
         )
         VisionStageMode.ACTIVE_ARENA -> VisionChronometricArena(
             exerciseId = state.selectedExercise,
+            isScored = !state.isPracticeMode,
             trials = state.activeTrials,
             feedback = feedback,
             onAbort = viewModel::returnToOverview,
@@ -687,6 +688,9 @@ private fun VisionChronometricArena(
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
     onComplete: (startedEpochMs: Long, durationNanos: Long, List<RawTrialObservation>) -> Unit
+    /** Whether this run will be recorded as a measurement. */
+    /** Whether this run will be recorded as a measurement. */
+    isScored: Boolean = true
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
@@ -761,7 +765,9 @@ private fun VisionChronometricArena(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ArenaPrecisionHeader(
-            labTitle = LaboratoryId.VISION.title.resolve(lang),
+            labTitle = LaboratoryId.VISION.title.resolve(lang,
+            isScored = isScored
+        )
             exerciseName = spec.name.resolve(lang),
             progressLabel = "${NexusFormat.int(currentIndex + 1, lang)} / ${NexusFormat.int(trials.size, lang)}",
             accentColor = accent,

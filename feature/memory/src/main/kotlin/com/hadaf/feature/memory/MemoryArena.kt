@@ -38,6 +38,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.core.designsystem.components.MemoryFieldDeck
+import com.hadaf.core.designsystem.components.NexusGlyph
+import com.hadaf.core.designsystem.components.NexusVectorIcon
 import com.hadaf.core.designsystem.components.MemoryNode
 import com.hadaf.core.designsystem.components.MemoryNodeState
 import com.hadaf.core.designsystem.components.SequenceRibbonDeck
@@ -66,7 +68,14 @@ fun MemoryArena(
     state: MemoryLabUiState,
     accent: Color,
     onAnswer: (Int, Boolean, Long?, String) -> Unit,
-    onFinish: (Long, Long, Long) -> Unit
+    onFinish: (Long, Long, Long) -> Unit,
+    /**
+     * Leaving mid-trial has to be possible and visible.
+     *
+     * The other four laboratories put a 48 dp stop in their HUD; memory used to rely on the system
+     * back gesture, which is not a stop control — it is an accident waiting to be discovered.
+     */
+    onAbort: () -> Unit = {}
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
@@ -110,7 +119,48 @@ fun MemoryArena(
                 style = NexusTheme.typography.captionLabel,
                 color = accent
             )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(colors.surfaceRecessed)
+                    .border(1.dp, colors.errorCrimson.copy(alpha = 0.45f), CircleShape)
+                    .clickable(role = Role.Button, onClick = onAbort)
+                    .semantics {
+                        contentDescription = BilingualText(
+                            "توقف و خروج از تمرین",
+                            "Stop and leave the exercise"
+                        ).resolve(lang)
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                NexusVectorIcon(glyph = NexusGlyph.CLOSE, tint = colors.errorCrimson, modifier = Modifier.size(18.dp))
+            }
         }
+
+        // Whether this run is a measurement, printed where the run happens rather than afterwards.
+        Text(
+            text = if (state.isPracticeMode) {
+                BilingualText(
+                    "تمرین آزاد — سنجیده نمی‌شود و صفر امتیاز دارد",
+                    "Practice — not scored, and pays zero XP"
+                ).resolve(lang)
+            } else {
+                BilingualText(
+                    "جلسهٔ سنجیده — در سوابق، آهنگ هفته و امتیاز شمرده می‌شود",
+                    "Scored run — counts in your record, the week's pace and XP"
+                ).resolve(lang)
+            },
+            style = NexusTheme.typography.technicalMetadata,
+            color = if (state.isPracticeMode) colors.prestigeGold else colors.verifiedMint,
+            maxLines = 2,
+            modifier = Modifier
+                .clip(RoundedCornerShape(9.dp))
+                .background(
+                    (if (state.isPracticeMode) colors.prestigeGold else colors.verifiedMint).copy(alpha = 0.18f)
+                )
+                .padding(horizontal = 9.dp, vertical = 4.dp)
+        )
         Box(
             modifier = Modifier
                 .fillMaxWidth()

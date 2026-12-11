@@ -147,6 +147,28 @@ object BatteryInsightPolicy {
         return current.percentage > previous.percentage
     }
 
+    /**
+     * The short label for the compact pill.
+     *
+     * This is the third place the same decision was written: the compact pill had its own
+     * eight-line chain with its own 20 W threshold, and it disagreed with the expanded
+     * card — a 15 W charger showed a bare "Charging" in the pill and a watt estimate in
+     * the card for the same second of the same charge. One function, both call sites.
+     */
+    fun compactLabel(
+        current: IslandActivity.Battery,
+        previous: IslandActivity.Battery?,
+        isPersian: Boolean
+    ): String = when (face(current, previous)) {
+        BatteryFace.FULL -> if (isPersian) "کامل" else "Full"
+        BatteryFace.CHARGING -> watts(current)?.let { "${it}W" }
+            ?: if (isPersian) "شارژ" else "Charging"
+        BatteryFace.CONNECTED_NOT_CHARGING -> if (isPersian) "متصل" else "Connected"
+        BatteryFace.LOW -> if (isPersian) "کم" else "Low"
+        BatteryFace.JUST_UNPLUGGED -> if (isPersian) "قطع شارژ" else "Unplugged"
+        BatteryFace.ON_BATTERY -> if (isPersian) "باتری" else "Battery"
+    }
+
     /** True when the card should turn coral rather than emerald. */
     fun isWarningFace(face: BatteryFace): Boolean =
         face == BatteryFace.LOW || face == BatteryFace.JUST_UNPLUGGED

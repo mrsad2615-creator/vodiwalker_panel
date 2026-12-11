@@ -336,4 +336,59 @@ class BatteryInsightTests {
     fun stayingInsideAThermalBandDoesNotWakeIt() {
         assertFalse(P.shouldSurface(battery(50, temp = 355), battery(50, temp = 350)))
     }
+
+    // ---------------------------------------------------------------- the compact pill
+
+    @Test
+    fun thePillAndTheCardAgreeAboutWatts() {
+        // the shipped pill had its own 20 W threshold, so a 15 W charger showed a bare
+        // "Charging" in the pill and a wattage in the card for the same second
+        val fast = battery(50, charging = true, watts = 25f)
+        assertTrue("25 W is shown", P.compactLabel(fast, null, false).endsWith("W"))
+        val slow = battery(50, charging = true, watts = 15f)
+        assertTrue("15 W is shown too", P.compactLabel(slow, null, false).endsWith("W"))
+    }
+
+    @Test
+    fun thePillFallsBackToChargingWithoutAWattReading() {
+        assertEquals("Charging", P.compactLabel(battery(50, charging = true), null, false))
+        assertEquals("شارژ", P.compactLabel(battery(50, charging = true), null, true))
+    }
+
+    @Test
+    fun thePillSaysConnectedWhenItCannotBeSure() {
+        val previous = battery(50)
+        val now = battery(50, charging = true, plug = PlugType.WIRELESS)
+        assertEquals("Connected", P.compactLabel(now, previous, false))
+    }
+
+    @Test
+    fun thePillIsShort() {
+        // it sits beside the camera cutout; anything longer is clipped mid-word
+        val faces = listOf(
+            battery(100, charging = true, full = true),
+            battery(50, charging = true, watts = 45f),
+            battery(50, charging = true),
+            battery(10),
+            battery(80)
+        )
+        for (b in faces) {
+            for (fa in listOf(true, false)) {
+                val label = P.compactLabel(b, null, fa)
+                assertTrue("'$label' is too long for the pill", label.length <= 10)
+            }
+        }
+    }
+
+    @Test
+    fun thePillUsesEveryFaceAtLeastOnce() {
+        val seen = setOf(
+            P.compactLabel(battery(100, charging = true, full = true), null, false),
+            P.compactLabel(battery(50, charging = true), null, false),
+            P.compactLabel(battery(50, charging = true, plug = PlugType.WIRELESS), battery(50), false),
+            P.compactLabel(battery(10), null, false),
+            P.compactLabel(battery(80), null, false)
+        )
+        assertEquals("no two faces share a label", 5, seen.size)
+    }
 }

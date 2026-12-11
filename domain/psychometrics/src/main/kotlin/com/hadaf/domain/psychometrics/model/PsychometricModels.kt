@@ -237,7 +237,7 @@ enum class StimulusSeedDomain(val domainSalt: Long) {
 
 /**
  * Exhaustive enumeration of all 31 mandatory playable exercises across the 4 laboratories:
- * 7 VISION + 9 TYPE + 7 READ + 11 BRAIN + 8 MEMORY = 42 exercises.
+ * 7 VISION + 9 TYPE + 10 READ + 11 BRAIN + 8 MEMORY = 45 exercises.
  */
 enum class ExerciseId(
     val id: String,
@@ -553,6 +553,29 @@ enum class ExerciseId(
         orderInLab = 11,
         defaultEvidenceTier = EvidenceTier.E2,
         primaryMetricLabel = BilingualText("نگهداشت توجه در بلوک طولانی", "Sustained Vigilance")
+    ),
+
+    // --- LAB 3 (continued): three READ protocols added in v5.5 ---
+    READ_PREDICTION_CLOZE(
+        id = "read_prediction_cloze",
+        laboratory = LaboratoryId.READ,
+        orderInLab = 8,
+        defaultEvidenceTier = EvidenceTier.E2,
+        primaryMetricLabel = BilingualText("دقت پیش‌بینی واژه", "Word Prediction Accuracy")
+    ),
+    READ_ARGUMENT_MAPPING(
+        id = "read_argument_mapping",
+        laboratory = LaboratoryId.READ,
+        orderInLab = 9,
+        defaultEvidenceTier = EvidenceTier.E2,
+        primaryMetricLabel = BilingualText("دقت نقشهٔ استدلال", "Argument Map Accuracy")
+    ),
+    READ_SPEED_COMPREHENSION(
+        id = "read_speed_comprehension",
+        laboratory = LaboratoryId.READ,
+        orderInLab = 10,
+        defaultEvidenceTier = EvidenceTier.E1,
+        primaryMetricLabel = BilingualText("نرخ مؤثر با سقف سرعت", "Effective Rate Under a Speed Cap")
     );
 
     companion object {

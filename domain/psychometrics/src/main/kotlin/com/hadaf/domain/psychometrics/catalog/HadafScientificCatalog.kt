@@ -1254,6 +1254,75 @@ object HadafScientificCatalog {
             referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
         ),
         ExerciseProtocolSpec(
+            exerciseId = ExerciseId.READ_PREDICTION_CLOZE,
+            name = BilingualText("پیش‌بینی واژه", "Prediction Cloze"),
+            tagline = BilingualText("واژهٔ حذف‌شده را از بافت حدس بزن؛ بافت، نه حافظه", "Fill the missing word from context: no recall, only prediction"),
+            cognitiveMechanism = BilingualText(
+                "بازخوانی پیش‌بینانه: مغز واژهٔ بعدی را پیش از دیدن آن فعال می‌کند؛ دقت پیش‌بینی شاخصی از خودکارشدگی خواندن است (Rayner, 2016).",
+                "Predictive reading: the next word is activated before it is seen; prediction accuracy indexes reading automaticity (Rayner, 2016)."
+            ),
+            instructions = listOf(
+                BilingualText("یک واژه در هر جمله حذف شده است.", "One word is missing from each sentence."),
+                BilingualText("گزینه‌ای را انتخاب کنید که با بافت می‌خواند.", "Choose the option that fits the context."),
+                BilingualText("سرعت خواندن سنجیده می‌شود، اما پاسخ سریع بدون دقت امتیاز ندارد.", "Reading speed is timed, but speed without accuracy earns nothing.")
+            ),
+            limitationSummary = BilingualText(
+                "دقت پیش‌بینی به دانش واژگان وابسته است؛ سنجش خودکارشدگی خواندن است نه هوش کلامی، و مرز انتقال همین است.",
+                "Prediction accuracy depends on vocabulary knowledge; it indexes reading automaticity, not verbal intelligence, and that boundary is the transfer limit."
+            ),
+            targetAccuracyThreshold = 0.75,
+            defaultTrialCount = 12,
+            stimulusDurationMsAtLevel1 = 8000L,
+            minStimulusDurationMs = 4000L,
+            referenceIds = listOf("REF_RAYNER_2016", "REF_KINTSCH_1998")
+        ),
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.READ_ARGUMENT_MAPPING,
+            name = BilingualText("نقشهٔ استدلال", "Argument Mapping"),
+            tagline = BilingualText("کدام جمله ادعاست و کدام شاهد؟ رابطه را مشخص کنید", "Which sentence claims, which supports? Name the relation"),
+            cognitiveMechanism = BilingualText(
+                "ساخت مدل موقعیتی: بازنمایی رابطهٔ ادعا–شاهد، جدا از یادآوری محتوا (Kintsch, 1998).",
+                "Situation-model construction: representing claim–evidence relations separately from recalling content (Kintsch, 1998)."
+            ),
+            instructions = listOf(
+                BilingualText("متن را بخوانید و ادعا و شاهدها را جدا کنید.", "Read the passage and separate the claim from its evidence."),
+                BilingualText("برای هر جفت، رابطه را انتخاب کنید: پشتیبان، رقیب، یا بی‌ربط.", "For each pair, choose the relation: supporting, competing, or unrelated."),
+                BilingualText("اشتباه رایج، یکی گرفتن تکرار با پشتیبانی است.", "The common error is confusing restatement with support.")
+            ),
+            limitationSummary = BilingualText(
+                "این پروتکل استدلال صوری را نمی‌سنجد، فقط بازنمایی متن را؛ فردی با استدلال قوی و خواندن ضعیف پایین می‌آید.",
+                "This measures text representation, not formal reasoning: a strong reasoner with weak reading scores low here."
+            ),
+            targetAccuracyThreshold = 0.72,
+            defaultTrialCount = 10,
+            stimulusDurationMsAtLevel1 = 20000L,
+            minStimulusDurationMs = 12000L,
+            referenceIds = listOf("REF_KINTSCH_1998", "REF_RAYNER_2016")
+        ),
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.READ_SPEED_COMPREHENSION,
+            name = BilingualText("سرعت زیر سقف", "Speed Under a Cap"),
+            tagline = BilingualText("سقف زمان خواندن؛ نرخ مؤثر = سرعت × درک", "A reading-time cap; effective rate = speed × comprehension"),
+            cognitiveMechanism = BilingualText(
+                "معاوضهٔ سرعت–درک با سقف زمانی: نرخ مؤثر، نه واژه بر دقیقهٔ خالی (Rayner et al., 2016).",
+                "Speed–comprehension trade-off under a time cap: effective rate, not bare words per minute (Rayner et al., 2016)."
+            ),
+            instructions = listOf(
+                BilingualText("متن با سقف زمانی نمایش داده می‌شود.", "The passage is shown with a time cap."),
+                BilingualText("پس از پایان سقف، فقط به سؤال‌ها پاسخ دهید.", "When the cap ends, only the questions remain."),
+                BilingualText("پریدن از متن برای رسیدن به سؤال، نرخ مؤثر را پایین می‌آورد.", "Skipping the text to reach the questions lowers the effective rate.")
+            ),
+            limitationSummary = BilingualText(
+                "سقف زمانی مهارت خواندن را می‌سنجد، نه علاقه یا دانش زمینه‌ای؛ و برای خوانندهٔ کند اما دقیق، تنبیه‌کننده است — گزارش همین را می‌نویسد.",
+                "The cap measures reading skill, not interest or background knowledge, and it penalises a slow but accurate reader — the report says so."
+            ),
+            targetAccuracyThreshold = 0.70,
+            defaultTrialCount = 8,
+            stimulusDurationMsAtLevel1 = 45000L,
+            minStimulusDurationMs = 20000L,
+            referenceIds = listOf("REF_RAYNER_2016", "REF_KINTSCH_1998")
+        ),
+        ExerciseProtocolSpec(
             exerciseId = ExerciseId.BRAIN_NBACK_UPDATING,
             name = BilingualText("به‌روزرسانی زیر فریب", "Updating Under Lures"),
             tagline = BilingualText("n-back با آیتم‌های فریب که شبیه تطابق‌اند و نیستند", "An n-back whose lures look like matches and are not"),
@@ -1334,7 +1403,7 @@ object HadafScientificCatalog {
     )
 
     /**
-     * Outcome-specific evidence register mapping every single one of the 42 exercises to
+     * Outcome-specific evidence register mapping every single one of the 45 exercises to
      * peer-reviewed evidence tiers (E1–E4) and explicit transfer-scope boundaries.
      */
     val outcomeEvidenceRecords: List<OutcomeEvidenceSpec> = exerciseProtocols.flatMap { spec ->

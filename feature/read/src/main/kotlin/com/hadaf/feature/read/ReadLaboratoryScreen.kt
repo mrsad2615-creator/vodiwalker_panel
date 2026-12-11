@@ -337,6 +337,18 @@ private fun readQuickRule(exerciseId: ExerciseId): BilingualText = when (exercis
         "سرعت حرکت متن را در حین مطالعه با دکمه‌های + و − مطابق توانت تنظیم کن.",
         "Adjust live pacing speed with + and − while keeping full comprehension."
     )
+    ExerciseId.READ_PREDICTION_CLOZE -> BilingualText(
+        "واژهٔ حذف‌شده را از بافت جمله حدس بزن؛ سرعت مهم است، اما حدس سریع بی‌دقت امتیاز ندارد.",
+        "Infer the missing word from the sentence's context; speed matters, but a fast careless guess earns nothing."
+    )
+    ExerciseId.READ_ARGUMENT_MAPPING -> BilingualText(
+        "ادعا را از شاهد جدا کن و رابطه را بگو: پشتیبان، رقیب، یا بی‌ربط. تکرارِ ادعا پشتیبانی نیست.",
+        "Separate the claim from its evidence and name the relation: supporting, competing, or unrelated. Restatement is not support."
+    )
+    ExerciseId.READ_SPEED_COMPREHENSION -> BilingualText(
+        "متن با سقف زمانی نمایش داده می‌شود؛ نرخ مؤثر از سرعت × درک می‌آید، نه از پریدن روی سؤال‌ها.",
+        "The passage runs under a time cap; the effective rate comes from speed × comprehension, not from skipping to the questions."
+    )
     else -> BilingualText(
         "سنجش ماندگاری مطالب در حافظه پس از مطالعه متمرکز.",
         "Test lasting retention of key ideas and relationships."

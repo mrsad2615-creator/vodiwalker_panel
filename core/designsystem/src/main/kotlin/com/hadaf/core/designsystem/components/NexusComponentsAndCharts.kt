@@ -595,7 +595,7 @@ fun NexusSpecularCard(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && onClick != null) 0.985f else 1.0f,
-        animationSpec = NexusMotion.responsiveTactileSpring(NexusTheme.isReducedMotion),
+        animationSpec = NexusSprings.responsiveTactileSpring(NexusTheme.isReducedMotion),
         label = "cardSpringScale"
     )
 
@@ -675,7 +675,7 @@ fun NexusActionButton(
     val isPressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (isPressed && enabled) 0.97f else 1.0f,
-        animationSpec = NexusMotion.responsiveTactileSpring(NexusTheme.isReducedMotion),
+        animationSpec = NexusSprings.responsiveTactileSpring(NexusTheme.isReducedMotion),
         label = "btnSpring"
     )
     val shape = RoundedCornerShape(15.dp)
@@ -1311,7 +1311,7 @@ fun NexusFloatingNavigationBar(
             val activeAccent = colors.prestigeGold
             val itemScale by animateFloatAsState(
                 targetValue = if (selected) 1.03f else 1.0f,
-                animationSpec = NexusMotion.responsiveTactileSpring(NexusTheme.isReducedMotion),
+                animationSpec = NexusSprings.responsiveTactileSpring(NexusTheme.isReducedMotion),
                 label = "navItemScale"
             )
             Column(
@@ -1705,7 +1705,7 @@ fun ArenaPrecisionHeader(
     val lang = NexusTheme.language
     val animProgress by animateFloatAsState(
         targetValue = (progressFraction ?: 0f).coerceIn(0f, 1f),
-        animationSpec = NexusMotion.criticallyDampedSpring(NexusTheme.isReducedMotion),
+        animationSpec = NexusSprings.criticallyDampedSpring(NexusTheme.isReducedMotion),
         label = "arenaHudProgress"
     )
 

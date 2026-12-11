@@ -79,6 +79,7 @@ import com.hadaf.feature.assessment.StandardizedAssessmentScreen
 import com.hadaf.feature.brain.BrainLaboratoryScreen
 import com.hadaf.feature.memory.MemoryLaboratoryScreen
 import com.hadaf.feature.home.HomeNexusHubScreen
+import com.hadaf.feature.home.SpatialShowcaseScreen
 import com.hadaf.feature.library.ScientificLibraryAndPlannerScreen
 import com.hadaf.feature.read.ReadLaboratoryScreen
 import com.hadaf.feature.settings.DataSovereigntySettingsScreen
@@ -104,6 +105,7 @@ import javax.inject.Inject
 @Serializable object AssessmentRoute
 @Serializable object LibraryRoute
 @Serializable object SettingsRoute
+@Serializable object ShowcaseRoute
 
 @Immutable
 data class RootShellUiState(
@@ -328,7 +330,8 @@ fun HadafRootApp(
                                     },
                                     onOpenAssessment = { navController.navigate(AssessmentRoute) },
                                     onOpenLibrary = { navController.navigate(LibraryRoute) },
-                                    onOpenSettings = { navController.navigate(SettingsRoute) }
+                                    onOpenSettings = { navController.navigate(SettingsRoute) },
+                                    onOpenShowcase = { navController.navigate(ShowcaseRoute) }
                                 )
                             }
                             composable<VisionRoute> {
@@ -370,6 +373,20 @@ fun HadafRootApp(
                                 )
                             }
                             composable<SettingsRoute> { DataSovereigntySettingsScreen() }
+                            composable<ShowcaseRoute> {
+                                SpatialShowcaseScreen(
+                                    onBack = { navController.popBackStack() },
+                                    onOpenLaboratory = { lab ->
+                                        when (lab) {
+                                            LaboratoryId.VISION -> navController.navigate(VisionRoute)
+                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute)
+                                            LaboratoryId.READ -> navController.navigate(ReadRoute)
+                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
+                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute)
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }

@@ -272,6 +272,7 @@ fun HomeNexusHubScreen(
     onOpenAssessment: () -> Unit,
     onOpenLibrary: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenShowcase: () -> Unit = {},
     viewModel: HomeNexusViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -606,6 +607,61 @@ fun HomeNexusHubScreen(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
+            }
+        }
+
+        // 2b. THE STAGE — the one screen that exists to demonstrate depth rather than to report
+        item(key = "stage_showcase_entry") {
+            SpatialPanel(
+                elevated = false,
+                cornerRadius = 24.dp,
+                accentRim = colors.luminousHighlight,
+                onClick = onOpenShowcase
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = BilingualText("صحنهٔ سه‌بعدی", "The Stage").resolve(lang),
+                            style = NexusTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(3.dp))
+                        Text(
+                            text = BilingualText(
+                                "یک کرهٔ ساخته‌شده از داده، یک دستهٔ کارت روی کمان، و جدولی که می‌گوید کدام حرکت کجا درست است.",
+                                "An orb built from data, a deck of cards on an arc, and the table that decides which motion is correct where."
+                            ).resolve(lang),
+                            style = NexusTheme.typography.technicalMetadata,
+                            color = colors.inkMuted,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    // Three cards on an arc, as a motif: size and alpha both fall off with distance,
+                    // which is the same rule the real deck obeys.
+                    Box(modifier = Modifier.size(width = 74.dp, height = 52.dp)) {
+                        listOf(
+                            Triple(6.dp, 0.34f, 34.dp),
+                            Triple(16.dp, 0.62f, 44.dp),
+                            Triple(28.dp, 1f, 54.dp)
+                        ).forEach { (offset, alpha, height) ->
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.CenterStart)
+                                    .padding(start = offset)
+                                    .size(width = 30.dp, height = height)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(colors.luminousHighlight.copy(alpha = 0.14f * alpha))
+                                    .border(1.dp, colors.luminousHighlight.copy(alpha = 0.55f * alpha), RoundedCornerShape(8.dp))
+                            )
+                        }
+                    }
+                }
             }
         }
 

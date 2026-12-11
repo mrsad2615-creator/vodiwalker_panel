@@ -417,7 +417,14 @@ fun buildNexusTypography(language: AppLanguage): NexusTypographyTokens {
     )
 }
 
-object NexusMotion {
+/**
+ * Spring and tween specs.
+ *
+ * Named [NexusSprings] because [NexusMotion] in `NexusDesignTokens.kt` already holds the duration
+ * constants; two objects with one name in one package was a collision waiting for a compiler that
+ * checks harder than the ladder does.
+ */
+object NexusSprings {
     fun <T> criticallyDampedSpring(reducedMotion: Boolean = false): FiniteAnimationSpec<T> =
         if (reducedMotion) snap() else spring(
             dampingRatio = Spring.DampingRatioNoBouncy,

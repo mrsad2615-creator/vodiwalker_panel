@@ -296,7 +296,7 @@ fun SpatialPanel(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && onClick != null) 0.985f else 1f,
-        animationSpec = NexusMotion.responsiveTactileSpring(NexusTheme.isReducedMotion),
+        animationSpec = NexusSprings.responsiveTactileSpring(NexusTheme.isReducedMotion),
         label = "spatialPanelScale"
     )
 
@@ -388,7 +388,7 @@ fun DynamicLightingSurface(
     val colors = NexusTheme.colors
     val glowAlpha by animateFloatAsState(
         targetValue = if (isIlluminated) 1f else 0f,
-        animationSpec = NexusMotion.cinematicTween(240, NexusTheme.isReducedMotion),
+        animationSpec = NexusSprings.cinematicTween(240, NexusTheme.isReducedMotion),
         label = "dynamicSurfaceLight"
     )
     val shape = RoundedCornerShape(cornerRadius)
@@ -451,7 +451,7 @@ fun PrecisionButton(
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed && enabled) 0.97f else 1f,
-        animationSpec = NexusMotion.responsiveTactileSpring(NexusTheme.isReducedMotion),
+        animationSpec = NexusSprings.responsiveTactileSpring(NexusTheme.isReducedMotion),
         label = "precisionBtnScale"
     )
     val shape = RoundedCornerShape(14.dp)
@@ -661,7 +661,7 @@ fun MotionProgressIndicator(
     val clamped = progress.coerceIn(0f, 1f)
     val animated by animateFloatAsState(
         targetValue = clamped,
-        animationSpec = NexusMotion.criticallyDampedSpring(NexusTheme.isReducedMotion),
+        animationSpec = NexusSprings.criticallyDampedSpring(NexusTheme.isReducedMotion),
         label = "motionProgress"
     )
     Canvas(
@@ -2062,7 +2062,7 @@ fun <T> CinematicNavigationBar(
                 val labelStr = item.label.resolve(lang)
                 val pillScale by animateFloatAsState(
                     targetValue = if (selected) 1.0f else 0.95f,
-                    animationSpec = NexusMotion.responsiveTactileSpring(NexusTheme.isReducedMotion),
+                    animationSpec = NexusSprings.responsiveTactileSpring(NexusTheme.isReducedMotion),
                     label = "navItemScale"
                 )
                 val glyph = when (item.iconKind) {

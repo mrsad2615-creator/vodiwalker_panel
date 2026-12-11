@@ -100,12 +100,19 @@ object SpatialStage3D {
      *   card can be emphasised before the spin has finished — the emphasis leads, the position
      *   follows, which is what makes the transition feel intentional rather than mechanical.
      */
+    /**
+     * A long lens, on purpose. At a short camera distance (3.4, the orb's value) the outer cards of a
+     * five-card arc are almost entirely swallowed by their inner neighbours: the neighbour is 40%
+     * nearer, so it is 40% wider, and the pitch is barely wider still. Backing the camera off to ~7.6
+     * keeps enough size difference to read as depth while letting every card keep a visible edge —
+     * "there are five of these" has to be legible before it is physical.
+     */
     fun arcPoses(
         count: Int,
         yawDeg: Float,
-        spreadDeg: Float = 34f,
+        spreadDeg: Float = 30f,
         radius: Float = 1.15f,
-        camera: Float = 3.4f,
+        camera: Float = 7.6f,
         focusIndex: Int = 0,
         tiltDeg: Float = 4.5f
     ): List<Pose> {

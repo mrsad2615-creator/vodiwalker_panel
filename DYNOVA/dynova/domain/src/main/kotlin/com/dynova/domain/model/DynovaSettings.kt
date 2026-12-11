@@ -4,7 +4,28 @@ enum class DynovaThemeMode {
     OBSIDIAN_CHROME,
     CRYSTAL_WHITE,
     PRISMATIC_MONO,
-    NOIR_GLASS
+    NOIR_GLASS,
+
+    // Expressive themes. The four above are all greyscale by design — that is the house
+    // style, and it is also the only thing the product could ever be. These are the rest of
+    // the range: a coal fire, cold daylight, pale rose, and deep saturated blue. Each is a
+    // complete colour set rather than a tint, and each is audited for contrast rather than
+    // eyeballed; see ExpressiveThemes and ContrastAudit.
+    EMBER,
+    GLACIER,
+    SAKURA,
+    COBALT
+}
+
+/**
+ * Whether a theme is light or dark, which decides shadow direction and status-bar icons.
+ *
+ * Derived from the theme rather than stored beside it: a theme whose background is pale
+ * cannot be dark, so keeping the two facts separate is how they end up contradicting.
+ */
+enum class ThemeFamily {
+    LIGHT,
+    DARK
 }
 
 enum class AppLanguage(val tag: String) {

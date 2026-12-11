@@ -83,6 +83,7 @@ else
     "$TESTDIR/TimeTextTests.kt"
     "$TESTDIR/SpringPhysicsTests.kt"
     "$TESTDIR/TypeRampTests.kt"
+    "$TESTDIR/ContrastAuditTests.kt"
     "$TESTDIR/IslandEffectsTests.kt"
   )
 fi

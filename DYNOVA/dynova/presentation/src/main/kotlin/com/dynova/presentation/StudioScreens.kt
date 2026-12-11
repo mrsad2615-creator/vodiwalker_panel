@@ -65,6 +65,9 @@ import com.dynova.domain.model.OverlayEngineMode
 import com.dynova.domain.model.StatusBarPlacement
 import com.dynova.domain.model.PriorityCategory
 import com.dynova.domain.model.QuickActionType
+import com.dynova.domain.engine.TimerPresets
+import com.dynova.domain.engine.TimerRepeat
+import com.dynova.domain.engine.TimerRepeatPolicy
 import com.dynova.domain.model.TimerMode
 import com.dynova.overlay.OverlayGeometryEngine
 import com.dynova.overlay.DynovaOverlayRuntime
@@ -98,6 +101,11 @@ internal fun ActivitiesScreen(
 
     var timerTab by remember { mutableIntStateOf(0) } // 0 = Countdown, 1 = Stopwatch
     var customMinutes by remember { mutableIntStateOf(5) }
+    // Presets start at the built-in four and converge on this person's timers as they use
+    // them. Kept in the screen rather than the settings store until the store has a list
+    // colour that survives the DataStore round trip.
+    var timerPresets by remember { mutableStateOf(TimerPresets.defaults()) }
+    var repeatMode by remember { mutableStateOf(TimerRepeat.NONE) }
     var selectedVisual by remember { mutableStateOf(ActivityVisualCategory.MUSIC) }
     var showActivityTools by remember { mutableStateOf(false) }
 
@@ -308,6 +316,47 @@ internal fun ActivitiesScreen(
                                     )
                                 }
                             }
+                            Spacer(Modifier.height(DynovaSpacing.Space12))
+                            DynovaSectionHeader(
+                                title = if (isFa) "تایمرهای همیشگی" else "YOUR TIMERS"
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)
+                            ) {
+                                TimerPresets.forDisplay(timerPresets).forEach { preset ->
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    ) {
+                                        GlassChip(
+                                            label = preset.label,
+                                            selected = false,
+                                            onClick = {
+                                                timerPresets = TimerPresets.promote(timerPresets, preset.id)
+                                                coord.timerEngine.repeatMode = repeatMode
+                                                coord.timerEngine.startCountdown(preset.durationMs, preset.label)
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        Spacer(Modifier.height(DynovaSpacing.Space4))
+                                        DynovaText(
+                                            text = preset.durationText,
+                                            style = DynovaTheme.typography.caption,
+                                            color = colors.textSecondary
+                                        )
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(DynovaSpacing.Space12))
+                            RepeatToggle(
+                                repeatMode = repeatMode,
+                                isFa = isFa,
+                                onChanged = {
+                                    repeatMode = it
+                                    coord.timerEngine.repeatMode = it
+                                }
+                            )
                             Spacer(Modifier.height(DynovaSpacing.Space12))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1576,3 +1625,43 @@ internal fun DiagnosticsScreen(
 
 private fun boolLabel(value: Boolean, isFa: Boolean): String =
     if (value) (if (isFa) "ON" else "ACTIVE") else (if (isFa) "OFF" else "IDLE")
+
+/**
+ * The repeat switch, with the sentence that explains it.
+ *
+ * A bare "Repeat" toggle is ambiguous — repeat what, how often, and does it stop? The
+ * caption underneath says the consequence in the user's own language, because the whole
+ * risk of this feature is a timer that quietly never stops.
+ */
+@Composable
+private fun RepeatToggle(
+    repeatMode: TimerRepeat,
+    isFa: Boolean,
+    onChanged: (TimerRepeat) -> Unit
+) {
+    val colors = DynovaTheme.colors
+    Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+        DynovaSegmentedControl(
+            options = listOf(
+                if (isFa) "یک‌بار" else "Once",
+                if (isFa) "تکرار خودکار" else "Repeat"
+            ),
+            selectedIndex = if (repeatMode == TimerRepeat.AUTO_RESTART) 1 else 0,
+            onSelect = { index ->
+                onChanged(if (index == 1) TimerRepeat.AUTO_RESTART else TimerRepeat.NONE)
+            }
+        )
+        DynovaText(
+            text = when {
+                repeatMode == TimerRepeat.NONE ->
+                    if (isFa) "تایمر پس از پایان متوقف می‌شود."
+                    else "The timer stops when it finishes."
+                else ->
+                    if (isFa) "همان مدت دوباره از نو شروع می‌شود، حداکثر ${TimerRepeatPolicy.MAX_AUTO_RESTARTS} بار."
+                    else "The same duration starts again, up to ${TimerRepeatPolicy.MAX_AUTO_RESTARTS} times."
+            },
+            style = DynovaTheme.typography.caption,
+            color = colors.textSecondary
+        )
+    }
+}

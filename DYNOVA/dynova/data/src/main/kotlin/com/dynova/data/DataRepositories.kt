@@ -13,6 +13,8 @@ import android.os.Looper
 import androidx.core.util.AtomicFile
 import com.dynova.core.HapticEngine
 import com.dynova.core.IntentLauncherHelper
+import com.dynova.domain.engine.TimerRepeat
+import com.dynova.domain.engine.TimerRepeatPolicy
 import com.dynova.domain.engine.TimerStateMachine
 import com.dynova.domain.model.DiagnosticSeverity
 import com.dynova.domain.model.InstalledAppInfo
@@ -326,6 +328,10 @@ class TimerEngineImpl(
     private var transitionJob: Job? = null
     private val userRevision = AtomicLong(0L)
 
+    /** How a finished countdown continues. Set by the studio; defaults to a single run. */
+    @Volatile
+    var repeatMode: TimerRepeat = TimerRepeat.NONE
+
     init {
         checkpointStore?.let { store ->
             scope.launch {
@@ -440,7 +446,8 @@ class TimerEngineImpl(
                 if (snap.timerId != timer.timerId || !snap.isRunning || snap.isFinished) return@launch
                 val now = clock.elapsedRealtime()
                 if (TimerStateMachine.hasElapsed(snap, now)) {
-                    _activeTimer.value = TimerStateMachine.complete(snap, now)
+                    val finished = TimerStateMachine.complete(snap, now)
+                    _activeTimer.value = finished
                     _timerCompletedToken.value = now
                     hapticEngine?.timerFinished()
                     settingsRepository?.incrementTimerCompletedCount()
@@ -450,6 +457,11 @@ class TimerEngineImpl(
                         messageEn = "Countdown completed",
                         messageFa = "زمان تایمر به پایان رسید"
                     )
+                    val next = TimerRepeatPolicy.nextAfter(finished, repeatMode, now)
+                    if (next != null) {
+                        _activeTimer.value = next
+                        scheduleCountdownTransitions(next)
+                    }
                     return@launch
                 }
                 if (!snap.isFinishingSoon && TimerStateMachine.isFinishingSoon(snap, now)) {

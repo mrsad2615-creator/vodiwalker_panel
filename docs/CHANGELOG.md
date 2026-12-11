@@ -1,5 +1,13 @@
 # HADAF Changelog (ASD-STE100)
 
+## v5.3.0 — Content as an Instrument, and Three BRAIN Protocols
+
+- **Persian lexical bank** — 150 entries carrying syllables, frequency band and concreteness; every sampler constrained and deterministic per seed.
+- **Graded reading corpus** — 18 original passages, three per level, across three genres; questions tagged literal/bridging/inferential and scored by demand; effective reading rate = speed × weighted comprehension; the path alternates texts so none repeats back to back.
+- **Sentence bank** — filler stream, intention cues with placement rules, matched inhibition pairs, and grammatical completions; prospective index = hits − false alarms.
+- **Three BRAIN protocols** — updating under lures, rule shifting with a badge that changes mid-run, and sustained vigilance where the second-half drop is the measurement. Catalogue 42, ladder follows.
+- **Five decision modules** — planner, governor, calibration policy, adaptive bank, person fit, longitudinal trend (see `MEASUREMENT_SPECIFICATION.md` §10).
+
 ## v5.2.0 — A Fifth Laboratory, and a Measurement Layer That Can Disagree With the Score
 
 ### MEMORY (`:domain:psychometrics`, `:feature:memory`)

@@ -46,6 +46,11 @@ Container network egress rules permit `github.com` and `pypi.org` / `registry.np
 | `CalibrationPolicyTest` | 6 tests — refusal thresholds, shrinkage weights, merge description | **PASS** |
 | `TrainingPlannerTest` | 7 tests — intervals, priority, no repeats per day, rest days, balance | **PASS** |
 | `LongitudinalTrendTest` | 8 tests — trend vs noise, plateau, change point, required sessions, bands | **PASS** |
+| `AdaptiveItemBankTest` | 8 tests — information order, adaptation, stopping rules, exposure, balance | **PASS** |
+| `PersonFitTest` | 7 tests — infit/outfit bands, Guttman errors, caution index, z cap | **PASS** |
+| `PersianLexicalBankTest` | 8 tests — uniqueness, matched lists, partner constraint, deterministic sampling | **PASS** |
+| `PersianTextCorpusTest` | 7 tests — validity, three texts per level, weighted scoring, path rotation | **PASS** |
+| `PersianSentenceBankTest` | 6 tests — cue placement, clamping, discrimination index, clause mean | **PASS** |
 | `PsychometricsSuiteTest` | `verifySignalDetectionTheoryHautusAndOutliers` (`d'`, `beta`, `<100ms`, `>3 MAD`) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyPersianOrthographyZwnjAndTypingEngine` (`U+200C`, `ي/ك -> ی/ک`, WPM) | **PASS** |
 | `PsychometricsSuiteTest` | `verifyReadingOrpAndAntiSkimmingGuardrail` (RTL/LTR ORP, `<60%` invalidation) | **PASS** |

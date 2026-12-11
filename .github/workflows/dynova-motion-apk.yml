@@ -28,7 +28,8 @@ jobs:
       - name: Assemble installable debug APK
         run: |
           set -o pipefail
-          ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' --max-workers=4 :app:assembleDebug 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+          ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' --max-workers=2 :app:assembleDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+            echo "::error::Pipeline exit codes: ${PIPESTATUS[*]}"
             tail -n 35 "$RUNNER_TEMP/build.log" | while IFS= read -r line; do echo "::error::$line"; done
             exit 1
           }

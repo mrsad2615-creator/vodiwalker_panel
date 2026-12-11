@@ -77,6 +77,7 @@ else
     "$TESTDIR/NotificationHistoryTests.kt"
     "$TESTDIR/IslandDragPolicyTests.kt"
     "$TESTDIR/GestureIntentTests.kt"
+    "$TESTDIR/GlassElevationTests.kt"
   )
 fi
 

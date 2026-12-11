@@ -276,6 +276,14 @@ object DynovaColorSchemes {
 /**
  * 5-Level Elevation & Depth System (Section 2.5).
  */
+/**
+ * The five glass elevations.
+ *
+ * The numbers are a copy of [com.dynova.domain.engine.GlassElevationLadder], which is
+ * where they are validated: this enum cannot be tested without Android, and three of its
+ * values were non-monotonic for as long as that was true. The ladder's test asserts that
+ * these two stay equal, so an edit here that is not mirrored there fails the build.
+ */
 enum class GlassElevationLevel(
     val levelIndex: Int,
     val opacityDelta: Float,
@@ -308,7 +316,7 @@ enum class GlassElevationLevel(
     ),
     Level1(
         levelIndex = 1,
-        opacityDelta = 0.0f,
+        opacityDelta = 0.02f
         blurMultiplier = 0.85f,
         borderStartAlpha = 0.16f,
         borderEndAlpha = 0.07f,
@@ -323,10 +331,10 @@ enum class GlassElevationLevel(
     ),
     Level2(
         levelIndex = 2,
-        opacityDelta = 0.02f,
+        opacityDelta = 0.03f
         blurMultiplier = 0.95f,
-        borderStartAlpha = 0.22f,
-        borderEndAlpha = 0.10f,
+        borderStartAlpha = 0.20f
+        borderEndAlpha = 0.09f
         specularScale = 1.0f,
         innerGlowAlpha = 0.055f,
         ambientShadowOffsetYDp = 8f,
@@ -340,8 +348,8 @@ enum class GlassElevationLevel(
         levelIndex = 3,
         opacityDelta = 0.04f,
         blurMultiplier = 1.05f,
-        borderStartAlpha = 0.20f,
-        borderEndAlpha = 0.09f,
+        borderStartAlpha = 0.22f
+        borderEndAlpha = 0.10f
         specularScale = 1.08f,
         innerGlowAlpha = 0.055f,
         ambientShadowOffsetYDp = 10f,
@@ -356,7 +364,7 @@ enum class GlassElevationLevel(
         opacityDelta = 0.05f,
         blurMultiplier = 1.15f,
         borderStartAlpha = 0.24f,
-        borderEndAlpha = 0.10f,
+        borderEndAlpha = 0.12f
         specularScale = 1.18f,
         innerGlowAlpha = 0.06f,
         ambientShadowOffsetYDp = 12f,

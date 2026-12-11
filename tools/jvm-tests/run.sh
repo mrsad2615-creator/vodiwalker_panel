@@ -71,6 +71,7 @@ else
     "$TESTDIR/PlaybackPositionCalculatorTests.kt"
     "$TESTDIR/OtpCodeExtractorTests.kt"
     "$TESTDIR/PrivacyRedactionTests.kt"
+    "$TESTDIR/SettingsSanitizeTests.kt"
   )
 fi
 

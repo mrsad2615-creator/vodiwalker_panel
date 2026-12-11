@@ -49,6 +49,9 @@ import com.hadaf.core.designsystem.components.CustomDialog
 import com.hadaf.core.designsystem.components.CustomSlider
 import com.hadaf.core.designsystem.components.LaboratoryHeader
 import com.hadaf.core.designsystem.components.PrecisionButton
+import com.hadaf.core.designsystem.components.MotionShowcaseDeck
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
@@ -636,6 +639,50 @@ fun DataSovereigntySettingsScreen(
                         style = NexusTheme.typography.technicalMetadata,
                         color = colors.inkSecondary
                     )
+                }
+            }
+        }
+
+        // DESIGN AUDIT
+        //
+        // A deliberately plain screen that shows the motion vocabulary in one place: entrance beats,
+        // the tilt-on-drag card, the gate sweep. It lives in settings because it is a tool for
+        // checking the system, not part of anyone's training — and it is collapsed by default so it
+        // never competes with the settings a person actually came here to change.
+        item(key = "design_audit_panel") {
+            Spacer(modifier = Modifier.height(6.dp))
+            SpatialPanel(elevated = false, accentRim = colors.inkMuted.copy(alpha = 0.4f)) {
+                var auditOpen by remember { mutableStateOf(false) }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { auditOpen = !auditOpen },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = BilingualText("بازبینی طراحی", "Design Audit").resolve(lang),
+                        style = NexusTheme.typography.titleMedium,
+                        color = colors.inkPrimary
+                    )
+                    Text(
+                        text = if (auditOpen) "−" else "+",
+                        style = NexusTheme.typography.titleLarge,
+                        color = colors.prestigeGold
+                    )
+                }
+                if (auditOpen) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = BilingualText(
+                            "واژگان حرکت: ورود ۰/۷۰/۱۳۰/۲۰۰ میلی‌ثانیه، چرخش حداکثر ۶ درجه، جاروی دروازه ۹۰۰ میلی‌ثانیه. در حالت اندازه‌گیری همهٔ این‌ها صفر می‌شوند.",
+                            "Motion vocabulary: 0/70/130/200 ms entrance beats, tilt capped at 6°, gate sweep 900 ms. Every one of them collapses to zero during a measurement."
+                        ).resolve(lang),
+                        style = NexusTheme.typography.technicalMetadata,
+                        color = colors.inkSecondary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    MotionShowcaseDeck(stage = 14)
                 }
             }
         }

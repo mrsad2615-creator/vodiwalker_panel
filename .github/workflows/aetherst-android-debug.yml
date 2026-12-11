@@ -344,19 +344,10 @@ jobs:
           path: AetherST/app/build/roborazzi-screens
         continue-on-error: true
 
-      - name: Run link-health, route-scout, process and Psiphon lifecycle unit tests
+      - name: Run all app unit and Robolectric tests
         run: |
           chmod +x gradlew
-          ./gradlew :app:testDebugUnitTest \
-            --tests "io.github.immaghzbad.aetherst.core.LinkJudgementTest" \
-            --tests "io.github.immaghzbad.aetherst.core.LinkIntelligenceTest" \
-            --tests "io.github.immaghzbad.aetherst.core.ScoutRoutePlannerTest" \
-            --tests "io.github.immaghzbad.aetherst.core.PsiphonTunnelStateTest" \
-            --tests "io.github.immaghzbad.aetherst.core.PsiphonPortPolicyTest" \
-            --tests "io.github.immaghzbad.aetherst.core.LocalPortAvailabilityTest" \
-            --tests "io.github.immaghzbad.aetherst.core.ConnectionStartPolicyTest" \
-            --tests "io.github.immaghzbad.aetherst.core.ProcessLifecycleGateTest" \
-            --no-daemon --stacktrace
+          ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace
 
       # The measurements. Each tool writes its report; none of them stops the job — the score below decides.
       - name: Measure (detekt, Android Lint, Compose compiler report)

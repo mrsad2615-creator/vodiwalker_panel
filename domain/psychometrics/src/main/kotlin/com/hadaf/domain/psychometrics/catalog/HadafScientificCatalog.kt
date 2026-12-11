@@ -1252,11 +1252,89 @@ object HadafScientificCatalog {
             stimulusDurationMsAtLevel1 = 1500L,
             minStimulusDurationMs = 1000L,
             referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
+        ),
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.BRAIN_NBACK_UPDATING,
+            name = BilingualText("به‌روزرسانی زیر فریب", "Updating Under Lures"),
+            tagline = BilingualText("n-back با آیتم‌های فریب که شبیه تطابق‌اند و نیستند", "An n-back whose lures look like matches and are not"),
+            cognitiveMechanism = BilingualText(
+                "به‌روزرسانی فعالِ محتوای حافظهٔ کاری، جدا از تشخیص سادهٔ تکرار: نیمی از آیتم‌های بحرانی فریب‌اند (Redick & Lindsey, 2013).",
+                "Active updating of working-memory content rather than simple repetition detection: half of the critical trials are lures (Redick & Lindsey, 2013)."
+            ),
+            instructions = listOf(
+                BilingualText("هر محرک را با n قدم قبل مقایسه کنید.", "Compare each stimulus with the one n steps back."),
+                BilingualText("شباهت ظاهری تطابق نیست؛ فقط جایگاه و نماد دقیقاً یکی باشند.", "Looking similar is not a match: position and symbol must both be identical."),
+                BilingualText("خطا در فریب‌ها جدا از خطای ساده شمرده می‌شود.", "Lure errors are counted apart from ordinary errors.")
+            ),
+            limitationSummary = BilingualText(
+                "آزمون به ظرفیت حافظهٔ کاری حساس است و به هوش سیال تعمیم داده نمی‌شود؛ انتقال آموزش d≈0.2 و ناهمگون است.",
+                "Sensitive to working-memory capacity, not transferable to fluid intelligence: training transfer averages d≈0.2 and is heterogeneous."
+            ),
+            targetAccuracyThreshold = 0.75,
+            defaultTrialCount = 24,
+            stimulusDurationMsAtLevel1 = 2600L,
+            minStimulusDurationMs = 1200L,
+            referenceIds = listOf(
+                "Redick, T. S., & Lindsey, D. R. B. (2013). Psychological Bulletin, 139(6), 1322-1334.",
+                "Roediger, H. L., & Karpicke, J. D. (2006). Psychological Science, 17(3), 249-255."
+            )
+        ),
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.BRAIN_RULE_SHIFTING,
+            name = BilingualText("تغییر قاعده", "Rule Shifting"),
+            tagline = BilingualText("همان محرک، قاعدهٔ تازه: هزینهٔ تغییر اندازه‌گیری می‌شود", "Same stimulus, new rule: the shift cost is the measurement"),
+            cognitiveMechanism = BilingualText(
+                "هزینهٔ تغییر وظیفه از تفاوت زمان واکنش در شرایط تغییر و تکرار به‌دست می‌آید (Monsell, 2003).",
+                "Task-set reconfiguration cost measured as the reaction-time difference between shift and repeat trials (Monsell, 2003)."
+            ),
+            instructions = listOf(
+                BilingualText("قاعدهٔ فعال بالای صفحه نوشته می‌شود.", "The active rule is shown above the stimulus."),
+                BilingualText("اگر قاعده عوض شود، پاسخ را بر اساس قاعدهٔ تازه بدهید.", "When the rule changes, answer by the new one."),
+                BilingualText("سرعت مهم است، اما دقت اولویت دارد.", "Speed matters, but accuracy is primary.")
+            ),
+            limitationSummary = BilingualText(
+                "هزینهٔ تغییر در یک جلسه با خطای زیادی اندازه‌گیری می‌شود؛ گزارش آن را فقط وقتی می‌خواند که تعداد شرط‌های تغییر کافی باشد.",
+                "Shift cost is noisy in a single session; the report reads it only when enough shift trials exist."
+            ),
+            targetAccuracyThreshold = 0.78,
+            defaultTrialCount = 32,
+            stimulusDurationMsAtLevel1 = 2400L,
+            minStimulusDurationMs = 1100L,
+            referenceIds = listOf(
+                "Monsell, S. (2003). Task switching. Trends in Cognitive Sciences, 7(3), 134-140.",
+                "Kiesel, A., et al. (2010). Psychological Bulletin, 136(5), 849-874."
+            )
+        ),
+        ExerciseProtocolSpec(
+            exerciseId = ExerciseId.BRAIN_VIGILANCE_SUSTAINED,
+            name = BilingualText("نگهداشت توجه", "Sustained Vigilance"),
+            tagline = BilingualText("بلوک طولانی با هدف‌های نادر: افت توجه دیده می‌شود", "A long block with rare targets: the vigilance decrement is visible"),
+            cognitiveMechanism = BilingualText(
+                "توجه پایدار در تکلیف پاسخ‌نوگو با هدف‌های نادر؛ افت عملکرد در نیمهٔ دوم بلوک، شاخص اصلی است (Robertson et al., 1997).",
+                "Sustained attention in a go/no-go task with rare targets; the drop in the second half of the block is the index (Robertson et al., 1997)."
+            ),
+            instructions = listOf(
+                BilingualText("محرک‌ها پشت سر هم می‌آیند و بیشترشان پاسخ دارند.", "Stimuli arrive continuously and most require a response."),
+                BilingualText("فقط وقتی هدف نادر آمد، پاسخ را نگه دارید.", "Withhold only when the rare target appears."),
+                BilingualText("دقت نیمهٔ اول و دوم جدا گزارش می‌شود.", "First-half and second-half accuracy are reported separately.")
+            ),
+            limitationSummary = BilingualText(
+                "افت توجه می‌تواند از خستگی جسمی یا خواب ناکافی بیاید و آزمون علت آن را تعیین نمی‌کند.",
+                "A decrement can come from physical fatigue or short sleep; the test does not identify the cause."
+            ),
+            targetAccuracyThreshold = 0.80,
+            defaultTrialCount = 40,
+            stimulusDurationMsAtLevel1 = 2000L,
+            minStimulusDurationMs = 900L,
+            referenceIds = listOf(
+                "Robertson, I. H., Manly, T., Andrade, J., Baddeley, B. T., & Yiend, J. (1997). Neuropsychologia, 35(6), 747-758.",
+                "Eriksen, B. A., & Eriksen, C. W. (1974). Perception & Psychophysics, 16(1), 143-149."
+            )
         )
     )
 
     /**
-     * Outcome-specific evidence register mapping every single one of the 39 exercises to
+     * Outcome-specific evidence register mapping every single one of the 42 exercises to
      * peer-reviewed evidence tiers (E1–E4) and explicit transfer-scope boundaries.
      */
     val outcomeEvidenceRecords: List<OutcomeEvidenceSpec> = exerciseProtocols.flatMap { spec ->

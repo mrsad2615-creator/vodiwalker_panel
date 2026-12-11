@@ -351,6 +351,18 @@ private fun brainQuickRule(exerciseId: ExerciseId): BilingualText = when (exerci
         "عبارت ریاضی چندمرحله‌ای را ذهنی حساب کن و پاسخ دقیق را انتخاب کن.",
         "Compute the multi-step expression mentally and tap the exact result."
     )
+    ExerciseId.BRAIN_NBACK_UPDATING -> BilingualText(
+        "هر کارت را با کارت n قدم قبل بسنج؛ شباهت ظاهری تطابق نیست، جایگاه و نماد باید یکی باشند.",
+        "Compare each card with the one n steps back; similar is not a match — position and symbol must both agree."
+    )
+    ExerciseId.BRAIN_RULE_SHIFTING -> BilingualText(
+        "قاعده ممکن است وسط کار عوض شود؛ همیشه به برچسب قاعده بالای کارت نگاه کن.",
+        "The rule can change mid-run; always read the rule badge above the card."
+    )
+    ExerciseId.BRAIN_VIGILANCE_SUSTAINED -> BilingualText(
+        "بیشتر کارت‌ها پاسخ دارند؛ فقط وقتی هدف نادر آمد دست نگه دار. خستگی نیمهٔ دوم خودش داده است.",
+        "Most cards need a response; withhold only on the rare target. Second-half fatigue is itself a result."
+    )
     else -> BilingualText(
         "فقط وقتی نماد «◈» همراه با یک عدد «زوج» ظاهر شد دکمه هدف را بزن!",
         "Tap Target ONLY when shape '◈' appears together with an EVEN number."

@@ -237,7 +237,7 @@ enum class StimulusSeedDomain(val domainSalt: Long) {
 
 /**
  * Exhaustive enumeration of all 31 mandatory playable exercises across the 4 laboratories:
- * 7 VISION + 9 TYPE + 7 READ + 8 BRAIN = 31 exercises.
+ * 7 VISION + 9 TYPE + 7 READ + 11 BRAIN + 8 MEMORY = 42 exercises.
  */
 enum class ExerciseId(
     val id: String,
@@ -530,6 +530,29 @@ enum class ExerciseId(
         orderInLab = 8,
         defaultEvidenceTier = EvidenceTier.E2,
         primaryMetricLabel = BilingualText("دقت به‌روزرسانی", "Updating Accuracy (%)")
+    ),
+
+    // --- LAB 4 (continued): three BRAIN protocols added in v5.3 ---
+    BRAIN_NBACK_UPDATING(
+        id = "brain_nback_updating",
+        laboratory = LaboratoryId.BRAIN,
+        orderInLab = 9,
+        defaultEvidenceTier = EvidenceTier.E1,
+        primaryMetricLabel = BilingualText("به‌روزرسانی زیر فشار فریب", "Updating Under Lure Pressure")
+    ),
+    BRAIN_RULE_SHIFTING(
+        id = "brain_rule_shifting",
+        laboratory = LaboratoryId.BRAIN,
+        orderInLab = 10,
+        defaultEvidenceTier = EvidenceTier.E1,
+        primaryMetricLabel = BilingualText("هزینهٔ تغییر قاعده (ms)", "Rule Shift Cost (ms)")
+    ),
+    BRAIN_VIGILANCE_SUSTAINED(
+        id = "brain_vigilance_sustained",
+        laboratory = LaboratoryId.BRAIN,
+        orderInLab = 11,
+        defaultEvidenceTier = EvidenceTier.E2,
+        primaryMetricLabel = BilingualText("نگهداشت توجه در بلوک طولانی", "Sustained Vigilance")
     );
 
     companion object {

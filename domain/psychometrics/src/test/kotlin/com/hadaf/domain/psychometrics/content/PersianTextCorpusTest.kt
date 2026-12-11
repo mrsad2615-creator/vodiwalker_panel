@@ -56,9 +56,9 @@ class PersianTextCorpusTest {
     @Test
     fun thereAreTwoTextsPerLevelAndThePathAlternatesBetweenThem() {
         (1..6).forEach { level ->
-            assertEquals(2, PersianTextCorpus.byLevel(level).size, "level $level needs two texts")
+            assertEquals(3, PersianTextCorpus.byLevel(level).size, "level $level needs three texts")
         }
-        assertEquals(12, PersianTextCorpus.all().size)
+        assertEquals(18, PersianTextCorpus.all().size)
         // Across a 36-stage phase the same text must not be read twice in a row.
         val ids = (1..36).map { PersianTextCorpus.forStage(it).id }
         assertTrue(ids.zipWithNext().all { (a, b) -> a != b }, "the path repeated a text back to back")

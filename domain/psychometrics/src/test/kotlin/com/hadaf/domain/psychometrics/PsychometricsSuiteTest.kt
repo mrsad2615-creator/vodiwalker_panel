@@ -32,14 +32,14 @@ import kotlin.test.assertTrue
 class PsychometricsSuiteTest {
 
     @Test
-    fun verifyComplete39ExercisesAndScientificRegistry() {
-        assertEquals(39, ExerciseId.entries.size)
+    fun verifyComplete42ExercisesAndScientificRegistry() {
+        assertEquals(42, ExerciseId.entries.size)
         assertEquals(7, ExerciseId.byLaboratory(LaboratoryId.VISION).size)
         assertEquals(9, ExerciseId.byLaboratory(LaboratoryId.TYPE).size)
         assertEquals(7, ExerciseId.byLaboratory(LaboratoryId.READ).size)
-        assertEquals(8, ExerciseId.byLaboratory(LaboratoryId.BRAIN).size)
+        assertEquals(11, ExerciseId.byLaboratory(LaboratoryId.BRAIN).size)
         assertEquals(8, ExerciseId.byLaboratory(LaboratoryId.MEMORY).size)
-        assertEquals(39, HadafScientificCatalog.exerciseProtocols.size)
+        assertEquals(42, HadafScientificCatalog.exerciseProtocols.size)
         assertTrue(HadafScientificCatalog.scientificReferences.size >= 20)
         HadafScientificCatalog.scientificReferences.forEach { ref ->
             assertTrue(ref.doi.startsWith("10."), "Invalid DOI on ${ref.refId}: ${ref.doi}")

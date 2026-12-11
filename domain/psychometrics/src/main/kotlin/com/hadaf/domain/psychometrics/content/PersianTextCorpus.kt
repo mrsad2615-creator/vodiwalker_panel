@@ -276,7 +276,7 @@ object PersianTextCorpus {
     )
 
     /** Both banks: the original six and the second passage per level. */
-    private val everything: List<Passage> = (passages + PersianTextCorpusPartTwo.passages)
+    private val everything: List<Passage> = (passages + PersianTextCorpusPartTwo.passages + PersianTextCorpusPartThree.passages)
         .sortedWith(compareBy({ it.level }, { it.id }))
 
     fun all(): List<Passage> = everything

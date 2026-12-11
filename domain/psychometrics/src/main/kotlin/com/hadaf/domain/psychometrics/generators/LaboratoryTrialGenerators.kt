@@ -1128,6 +1128,93 @@ object LaboratoryTrialGenerators {
                 }
             }
 
+            ExerciseId.BRAIN_NBACK_UPDATING -> {
+                val glyphs = listOf("◈", "▲", "●", "■", "◆")
+                val dur = max(protocol.minStimulusDurationMs, protocol.stimulusDurationMsAtLevel1 - (level - 1) * 130L)
+                val n = if (level >= 6) 3 else 2
+                // Lures share either the symbol or the position with the n-back item, never both:
+                // a similar-looking non-match is the whole point of the protocol.
+                var previousSymbol = glyphs[0]
+                var previousPosition = 4
+                List(count) { idx ->
+                    val position = rng.nextInt(0, 9)
+                    val symbol = glyphs[rng.nextInt(glyphs.size)]
+                    val isSpatialMatch = idx >= n && position == previousPosition
+                    val isSymbolMatch = idx >= n && symbol == previousSymbol
+                    val lure = idx >= n && (isSpatialMatch != isSymbolMatch) && rng.nextFloat() < 0.35f
+                    val usePosition = if (lure && isSpatialMatch) {
+                        rng.nextInt(0, 9).takeIf { it != previousPosition } ?: ((previousPosition + 1) % 9)
+                    } else {
+                        position
+                    }
+                    val useSymbol = if (lure && isSymbolMatch) {
+                        glyphs.first { it != previousSymbol }
+                    } else {
+                        symbol
+                    }
+                    val spatial = (usePosition == previousPosition)
+                    val symbolic = (useSymbol == previousSymbol)
+                    previousSymbol = useSymbol
+                    previousPosition = usePosition
+                    BrainTrialSpec.DualNBackStep(
+                        trialIndex = idx,
+                        presentationDurationMs = dur,
+                        nLevel = n,
+                        gridPosition = usePosition,
+                        symbolGlyph = useSymbol,
+                        isSpatialMatch = idx >= n && spatial,
+                        isSymbolMatch = idx >= n && symbolic
+                    )
+                }
+            }
+
+            ExerciseId.BRAIN_RULE_SHIFTING -> {
+                val digits = listOf(1, 2, 3, 4, 6, 7, 8, 9)
+                val dur = max(protocol.minStimulusDurationMs, protocol.stimulusDurationMsAtLevel1 - (level - 1) * 120L)
+                val shiftEvery = (5 - level / 3).coerceAtLeast(2)
+                var previousRule = SwitchingRule.PARITY
+                List(count) { idx ->
+                    val shifted = idx > 0 && idx % shiftEvery == 0
+                    val rule = if (shifted) {
+                        if (previousRule == SwitchingRule.PARITY) SwitchingRule.MAGNITUDE else SwitchingRule.PARITY
+                    } else {
+                        previousRule
+                    }
+                    previousRule = rule
+                    val digit = digits[rng.nextInt(digits.size)]
+                    val expectedLeft = when (rule) {
+                        SwitchingRule.PARITY -> digit % 2 == 0
+                        SwitchingRule.MAGNITUDE -> digit < 5
+                    }
+                    BrainTrialSpec.TaskSwitchingTrial(
+                        trialIndex = idx,
+                        presentationDurationMs = dur,
+                        activeRule = rule,
+                        conditionTag = if (shifted) "SWITCH" else "REPEAT",
+                        digitValue = digit,
+                        expectedLeftChoice = expectedLeft
+                    )
+                }
+            }
+
+            ExerciseId.BRAIN_VIGILANCE_SUSTAINED -> {
+                val dur = max(protocol.minStimulusDurationMs, protocol.stimulusDurationMsAtLevel1 - (level - 1) * 110L)
+                val targetShare = (0.22 - level * 0.012).coerceIn(0.08, 0.20)
+                List(count) { idx ->
+                    val isNoGo = rng.nextFloat() < targetShare
+                    val arrow = if (rng.nextBoolean()) "«" else "»"
+                    val flankerNoise = if (rng.nextFloat() < 0.5f) "‹‹‹" else "›››"
+                    BrainTrialSpec.InhibitoryFlankerTrial(
+                        trialIndex = idx,
+                        presentationDurationMs = dur,
+                        stimulusString = "$flankerNoise $arrow $flankerNoise",
+                        isCongruent = !isNoGo,
+                        isNoGoStopTrial = isNoGo,
+                        expectedDirectionLeft = if (isNoGo) null else arrow == "«"
+                    )
+                }
+            }
+
             else -> emptyList()
         }
     }

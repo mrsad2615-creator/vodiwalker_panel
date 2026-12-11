@@ -20,6 +20,7 @@ import com.dynova.domain.model.focusActiveAt
 import com.dynova.domain.model.activeMovieDurationMinutes
 import com.dynova.domain.model.isTimerModeEnabled
 import com.dynova.domain.model.GestureAction
+import com.dynova.domain.engine.IslandDragPolicy
 import com.dynova.domain.engine.IslandTimingPolicy
 import com.dynova.domain.model.IslandActivity
 import com.dynova.domain.model.IslandDisplayState
@@ -629,20 +630,19 @@ class IslandCoordinator(
         if (!settingsRepository.settings.value.allowDragToMove) return
         scope.launch {
             settingsRepository.update { s ->
-                s.copy(
-                    offsetXDp = (s.offsetXDp + dxDp).coerceIn(-140, 140),
-                    offsetYDp = (s.offsetYDp + dyDp).coerceIn(-32, 120)
+                val moved = IslandDragPolicy.applyDelta(
+                    IslandDragPolicy.Offset(s.offsetXDp, s.offsetYDp), dxDp, dyDp
                 )
+                s.copy(offsetXDp = moved.xDp, offsetYDp = moved.yDp)
             }
         }
     }
 
     fun updateCapsuleOffset(newOffsetXDp: Float, newOffsetYDp: Float) {
         if (!settingsRepository.settings.value.allowDragToMove) return
-        val xInt = round(newOffsetXDp).toInt().coerceIn(-140, 140)
-        val yInt = round(newOffsetYDp).toInt().coerceIn(-32, 120)
+        val target = IslandDragPolicy.sanitizeAbsolute(newOffsetXDp, newOffsetYDp)
         scope.launch {
-            settingsRepository.update { s -> s.copy(offsetXDp = xInt, offsetYDp = yInt) }
+            settingsRepository.update { s -> s.copy(offsetXDp = target.xDp, offsetYDp = target.yDp) }
         }
     }
 

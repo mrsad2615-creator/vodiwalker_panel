@@ -75,6 +75,7 @@ else
     "$TESTDIR/TimerStateMachineTests.kt"
     "$TESTDIR/TimerPresetsTests.kt"
     "$TESTDIR/NotificationHistoryTests.kt"
+    "$TESTDIR/IslandDragPolicyTests.kt"
   )
 fi
 

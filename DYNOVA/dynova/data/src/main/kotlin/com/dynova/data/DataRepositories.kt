@@ -15,7 +15,6 @@ import com.dynova.core.HapticEngine
 import com.dynova.core.IntentLauncherHelper
 import com.dynova.domain.engine.HistoryRetentionPolicy
 import com.dynova.domain.engine.TimerRepeat
-import com.dynova.domain.engine.HistoryRetentionPolicy
 import com.dynova.domain.engine.TimerRepeatPolicy
 import com.dynova.domain.engine.TimerStateMachine
 import com.dynova.domain.model.DiagnosticSeverity

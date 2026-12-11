@@ -105,6 +105,7 @@ interface NotificationEngineContract {
 }
 
 interface TimerEngineContract {
+    var repeatMode: com.dynova.domain.engine.TimerRepeat
     val activeTimer: StateFlow<IslandActivity.Timer?>
     val timerCompletedToken: StateFlow<Long>
 

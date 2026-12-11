@@ -323,7 +323,7 @@ class TimerEngineImpl(
 
     /** How a finished countdown continues. Set by the studio; defaults to a single run. */
     @Volatile
-    var repeatMode: TimerRepeat = TimerRepeat.NONE
+    override var repeatMode: TimerRepeat = TimerRepeat.NONE
 
     init {
         checkpointStore?.let { store ->

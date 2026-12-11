@@ -658,6 +658,7 @@ class DynovaV3MultiEngineAndPixelTests {
             override fun requestListenerRebind() {}
         }
         val timerEngine = object : TimerEngineContract {
+            override var repeatMode = com.dynova.domain.engine.TimerRepeat.NONE
             override val activeTimer = MutableStateFlow<IslandActivity.Timer?>(null)
             override val timerCompletedToken = MutableStateFlow(0L)
             override fun startCountdown(durationMs: Long, label: String?) {}

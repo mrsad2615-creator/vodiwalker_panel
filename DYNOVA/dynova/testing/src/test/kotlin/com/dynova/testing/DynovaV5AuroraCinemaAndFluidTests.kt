@@ -572,6 +572,7 @@ class DynovaV5AuroraCinemaAndFluidTests {
             override fun requestListenerRebind() {}
         }
         val timer = object : TimerEngineContract {
+            override var repeatMode = com.dynova.domain.engine.TimerRepeat.NONE
             override val activeTimer = MutableStateFlow<IslandActivity.Timer?>(null)
             override val timerCompletedToken = MutableStateFlow(0L)
             override fun startCountdown(durationMs: Long, label: String?) {}

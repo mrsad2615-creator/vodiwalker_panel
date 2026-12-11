@@ -438,4 +438,38 @@ class GestureIntentTests {
         assertEquals(GestureAction.EXPAND_NOTIFICATIONS, GestureIntent.defaults[IslandSurface.SWIPE_DOWN])
         assertEquals(GestureAction.DISMISS_OR_COLLAPSE, GestureIntent.defaults[IslandSurface.SWIPE_UP])
     }
+
+    // ---------------------------------------------------------------- known divergences
+
+    /*
+     * These three pin places where the model above and the running coordinator disagree.
+     * They are written as tests rather than left as a comment so that whoever switches the
+     * coordinator over to this resolver sees exactly what will change on screen. None of
+     * them can be verified without a device, which is why the switch has not been made.
+     */
+
+    @Test
+    fun divergence_swipeDownAlwaysOpensTheShadeInTheRuntime() {
+        // the runtime calls DynovaSystemActionBridge.perform(EXPAND_NOTIFICATIONS)
+        // unconditionally; the model would expand the notification in place instead.
+        assertEquals("the model's answer, for the record",
+            Intent.ExpandNotifications("n1"),
+            resolve(context(GestureAction.EXPAND_NOTIFICATIONS, primary = notification())))
+    }
+
+    @Test
+    fun divergence_hideTemporarilyDoesNotConsultTheComposerInTheRuntime() {
+        // the runtime clears _replyComposerOpen unconditionally, which is arguably right:
+        // hiding the island while a composer is open must not leave it open underneath
+        assertEquals(Intent.HideTemporarily,
+            resolve(context(GestureAction.HIDE_TEMPORARILY, composer = true)))
+    }
+
+    @Test
+    fun divergence_swipeUpOnTheRuntimeConsultsTheComposerAndTheModelDoesNot() {
+        // the runtime collapses when the composer is open even from a compact state,
+        // because the composer makes it effectively open; the model has no such input
+        assertEquals(Intent.DismissTransient,
+            resolve(context(GestureAction.DISMISS_OR_COLLAPSE, composer = true)))
+    }
 }

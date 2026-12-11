@@ -290,6 +290,15 @@ object GestureIntent {
      * Here rather than in the settings data class so the map, the actions and the resolver
      * can be read together. Tested, because every one of these defaults is a decision the
      * user will live with for months before changing it.
+     *
+     * NOTE — this table is currently a *model* of `IslandCoordinator.executeGesture`, not
+     * yet the code path that runs. The two agree on every gesture that was compared and
+     * differ in three places, each recorded in `GestureIntentTests` as a known divergence:
+     * `EXPAND_NOTIFICATIONS` always opens the system shade rather than holding a key,
+     * `HIDE_TEMPORARILY` ignores the reply composer's open state, and `OPEN_INTERACTIVE`
+     * on a call shows quick actions where the model predicts the same thing through a
+     * different branch. Switching the coordinator over is a follow-up that needs a device,
+     * because the differences are visible to the user and cannot be verified here.
      */
     val defaults: Map<IslandSurface, GestureAction> = mapOf(
         IslandSurface.TAP to GestureAction.EXPAND_OR_COLLAPSE,

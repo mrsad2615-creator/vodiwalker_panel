@@ -1,3 +1,11 @@
+## v13.3 — Memory Trials Draw Their Own Space (2026-12-01)
+
+1. **`MemoryFieldDeck` is now interactive.** It takes `onNodeTap` and resolves a tap to the nearest node using the same geometry that drew the field, so a four-pixel miss still lands on the node the person aimed at.
+2. **Sequence trial** runs on the full 5×5 field instead of a row of equally sized boxes: the target cell carries the field's single glow (`PROBED`), the rest stay quiet, and the search space is real rather than implied.
+3. **Span trial** gained a `SequenceRibbonDeck` above the token stage — a span is ordered, so it is drawn as time with a moving head, not as a row of dots.
+4. **Free recall** gained a `RecallRailDeck` that counts only what has been typed, never what is correct: the app does not know yet.
+5. Three previously unshipped decks (`MemoryFieldDeck`, `SequenceRibbonDeck`, `RecallRailDeck`) are now in product screens, and `FieldCaption` labels each one in both languages.
+
 ## v13.2 — The Report Page: A Claim Only Where The Archive Can Back It (2026-12-01)
 
 ### Engine (`:domain:psychometrics`)

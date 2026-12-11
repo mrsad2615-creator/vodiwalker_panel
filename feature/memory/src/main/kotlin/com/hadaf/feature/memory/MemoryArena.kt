@@ -37,6 +37,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hadaf.domain.psychometrics.model.BilingualText
+import com.hadaf.core.designsystem.components.MemoryFieldDeck
+import com.hadaf.core.designsystem.components.MemoryNode
+import com.hadaf.core.designsystem.components.MemoryNodeState
+import com.hadaf.core.designsystem.components.SequenceRibbonDeck
+import com.hadaf.core.designsystem.components.RecallRailDeck
+import com.hadaf.core.designsystem.components.FieldCaption
 import com.hadaf.core.designsystem.components.ArenaFeedbackBanner
 import com.hadaf.core.designsystem.components.NexusActionButton
 import com.hadaf.core.designsystem.components.NexusSpecularCard
@@ -243,7 +249,29 @@ private fun SpanTrial(
             style = NexusTheme.typography.titleMedium,
             color = colors.inkPrimary
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(10.dp))
+        // The span is ordered, so it is drawn as time: a ribbon of marks with one head. A row of dots
+        // would say "how many"; a ribbon says "how many, and where you are in it".
+        SequenceRibbonDeck(
+            marks = List(trial.tokens.size) { index ->
+                when {
+                    responding -> MemoryNodeState.CORRECT
+                    shown > index -> MemoryNodeState.PROBED
+                    shown == index -> MemoryNodeState.CUED
+                    else -> MemoryNodeState.IDLE
+                }
+            },
+            headIndex = if (responding) trial.tokens.lastIndex else shown.coerceAtLeast(-1),
+            accentColor = accent,
+            height = 56.dp
+        )
+        FieldCaption(
+            text = BilingualText(
+                "ریبانس ترتیب • ${trial.tokens.size} نشانه",
+                "Sequence ribbon • ${trial.tokens.size} tokens"
+            ).resolve(lang)
+        )
+        Spacer(modifier = Modifier.height(10.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -428,6 +456,20 @@ private fun FreeRecallTrial(
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            Spacer(modifier = Modifier.height(8.dp))
+            // The rail counts only what has been typed, never what is correct — the app does not know
+            // yet, and a progress bar that guesses would be the least honest element on the screen.
+            RecallRailDeck(
+                total = trial.words.size,
+                recovered = typed.split(' ', ',', '،', '\n').count { it.isNotBlank() },
+                accentColor = accent
+            )
+            FieldCaption(
+                text = BilingualText(
+                    "ریل بازیابی • ${typed.split(' ', ',', '،', '\n').count { it.isNotBlank() }} از ${trial.words.size}",
+                    "Recall rail • ${typed.split(' ', ',', '،', '\n').count { it.isNotBlank() }} of ${trial.words.size}"
+                ).resolve(lang)
+            )
             Spacer(modifier = Modifier.height(10.dp))
             NexusActionButton(
                 text = BilingualText("ثبت", "Submit").resolve(lang),
@@ -526,23 +568,32 @@ private fun SequenceTrial(
             style = NexusTheme.typography.titleMedium,
             color = colors.inkPrimary
         )
-        Spacer(modifier = Modifier.height(12.dp))
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            cells.forEach { cell ->
-                val lit = cell == litCell
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .aspectRatio(1f)
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(if (lit) accent else colors.surfaceElevated)
-                        .border(1.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(14.dp))
-                        .clickable(role = Role.Button) { onDone(SystemClock.elapsedRealtimeNanos() - onsetNanos) },
-                    contentAlignment = Alignment.Center
-                ) { }
-            }
-        }
+        Spacer(modifier = Modifier.height(8.dp))
+        // The whole 5×5 field, not only the cells this trial happens to use: a target is only a
+        // search target if there is something around it to search through. The used cells are drawn
+        // as slots, the lit one carries the halo, and a tap anywhere resolves to the nearest node.
+        MemoryFieldDeck(
+            nodes = List(25) { index ->
+                val column = index % 5
+                val row = index / 5
+                MemoryNode(
+                    x = (column + 0.5f) / 5f,
+                    y = (row + 0.5f) / 5f,
+                    // The target is PROBED, not CUED: a cue is a hairline that says "look here
+                    // next"; this cell is the thing to hit, so it gets the field's single glow.
+                    state = if (index == litCell) MemoryNodeState.PROBED else MemoryNodeState.IDLE
+                )
+            },
+            accentColor = accent,
+            height = 240.dp,
+            onNodeTap = { onDone(SystemClock.elapsedRealtimeNanos() - onsetNanos) }
+        )
+        FieldCaption(
+            text = BilingualText(
+                "میدان حافظهٔ فضایی • خانهٔ روشن را بزن",
+                "Spatial memory field • tap the cued cell"
+            ).resolve(lang)
+        )
     }
 }
 

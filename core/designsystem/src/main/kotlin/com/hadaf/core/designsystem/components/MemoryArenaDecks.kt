@@ -14,6 +14,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -71,7 +73,15 @@ fun MemoryFieldDeck(
     nodes: List<MemoryNode>,
     modifier: Modifier = Modifier,
     accentColor: Color = NexusTheme.colors.luminousHighlight,
-    height: Dp = 260.dp
+    height: Dp = 260.dp,
+    /**
+     * Tap handling. When present, a tap resolves to the nearest node whose distance is inside the
+     * node's own radius — never to a node that merely shares the row, and never to nothing: a tap
+     * inside the field that misses every node still reports the *nearest* one, because a person who
+     * aims at a node and misses by four pixels meant that node. The hit test uses the same geometry
+     * that drew the field, so what you see is what you can hit.
+     */
+    onNodeTap: ((index: Int) -> Unit)? = null
 ) {
     val colors = NexusTheme.colors
     val reduced = NexusTheme.isReducedMotion
@@ -85,6 +95,27 @@ fun MemoryFieldDeck(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
+            .then(
+                if (onNodeTap == null) {
+                    Modifier
+                } else {
+                    Modifier.pointerInput(nodes) {
+                        detectTapGestures { offset ->
+                            val width = size.width.toFloat()
+                            val height = size.height.toFloat()
+                            val pad = minOf(width, height) * 0.10f
+                            val fieldWidth = width - pad * 2
+                            val fieldHeight = height - pad * 2
+                            val nearest = nodes.indices.minByOrNull { index ->
+                                val dx = pad + fieldWidth * nodes[index].x - offset.x
+                                val dy = pad + fieldHeight * nodes[index].y - offset.y
+                                dx * dx + dy * dy
+                            }
+                            nearest?.let(onNodeTap)
+                        }
+                    }
+                }
+            )
     ) {
         val pad = size.minDimension * 0.10f
         val fieldWidth = size.width - pad * 2

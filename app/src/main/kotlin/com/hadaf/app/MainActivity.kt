@@ -54,6 +54,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.hadaf.core.database.entity.UserPreference
 import com.hadaf.core.database.entity.UserProfile
 import com.hadaf.core.database.repository.HadafRepository
@@ -96,11 +97,19 @@ import kotlinx.serialization.Serializable
 import javax.inject.Inject
 
 @Serializable object HomeRoute
-@Serializable object VisionRoute
-@Serializable object TypeRoute
-@Serializable object ReadRoute
-@Serializable object BrainRoute
-@Serializable object MemoryRoute
+
+/**
+ * The laboratory routes carry one optional field: the protocol the caller wants opened.
+ *
+ * The path map knows which protocol it is drawing, so it hands the laboratory that intent instead of
+ * an empty room. It is a *string*, not an enum, because a navigation argument is data from outside
+ * the type system; the laboratory resolves it against [ExerciseId] and ignores an unknown value.
+ */
+@Serializable data class VisionRoute(val protocolId: String? = null)
+@Serializable data class TypeRoute(val protocolId: String? = null)
+@Serializable data class ReadRoute(val protocolId: String? = null)
+@Serializable data class BrainRoute(val protocolId: String? = null)
+@Serializable data class MemoryRoute(val protocolId: String? = null)
 @Serializable object AnalyticsRoute
 @Serializable object AssessmentRoute
 @Serializable object LibraryRoute
@@ -321,11 +330,11 @@ fun HadafRootApp(
                                 HomeNexusHubScreen(
                                     onOpenLaboratory = { lab ->
                                         when (lab) {
-                                            LaboratoryId.VISION -> navController.navigate(VisionRoute)
-                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute)
-                                            LaboratoryId.READ -> navController.navigate(ReadRoute)
-                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
-                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute)
+                                            LaboratoryId.VISION -> navController.navigate(VisionRoute())
+                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute())
+                                            LaboratoryId.READ -> navController.navigate(ReadRoute())
+                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute())
+                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute())
                                         }
                                     },
                                     onOpenAssessment = { navController.navigate(AssessmentRoute) },
@@ -334,20 +343,40 @@ fun HadafRootApp(
                                     onOpenShowcase = { navController.navigate(ShowcaseRoute) }
                                 )
                             }
-                            composable<VisionRoute> {
-                                VisionLaboratoryScreen(onBack = { navController.popBackStack() })
+                            composable<VisionRoute> { entry ->
+                                val args = entry.toRoute<VisionRoute>()
+                                VisionLaboratoryScreen(
+                                    onBack = { navController.popBackStack() },
+                                    protocolId = args.protocolId
+                                )
                             }
-                            composable<TypeRoute> {
-                                TypeLaboratoryScreen(onBack = { navController.popBackStack() })
+                            composable<TypeRoute> { entry ->
+                                val args = entry.toRoute<TypeRoute>()
+                                TypeLaboratoryScreen(
+                                    onBack = { navController.popBackStack() },
+                                    protocolId = args.protocolId
+                                )
                             }
-                            composable<ReadRoute> {
-                                ReadLaboratoryScreen(onBack = { navController.popBackStack() })
+                            composable<ReadRoute> { entry ->
+                                val args = entry.toRoute<ReadRoute>()
+                                ReadLaboratoryScreen(
+                                    onBack = { navController.popBackStack() },
+                                    protocolId = args.protocolId
+                                )
                             }
-                            composable<BrainRoute> {
-                                BrainLaboratoryScreen(onBack = { navController.popBackStack() })
+                            composable<BrainRoute> { entry ->
+                                val args = entry.toRoute<BrainRoute>()
+                                BrainLaboratoryScreen(
+                                    onBack = { navController.popBackStack() },
+                                    protocolId = args.protocolId
+                                )
                             }
-                            composable<MemoryRoute> {
-                                MemoryLaboratoryScreen(onBack = { navController.popBackStack() })
+                            composable<MemoryRoute> { entry ->
+                                val args = entry.toRoute<MemoryRoute>()
+                                MemoryLaboratoryScreen(
+                                    onBack = { navController.popBackStack() },
+                                    protocolId = args.protocolId
+                                )
                             }
                             composable<AnalyticsRoute> {
                                 PerformanceCenterScreen(
@@ -361,13 +390,22 @@ fun HadafRootApp(
                             }
                             composable<LibraryRoute> {
                                 ScientificLibraryAndPlannerScreen(
+                                    onLaunchProtocol = { exercise ->
+                                        when (exercise.laboratory) {
+                                            LaboratoryId.VISION -> navController.navigate(VisionRoute(exercise.id))
+                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute(exercise.id))
+                                            LaboratoryId.READ -> navController.navigate(ReadRoute(exercise.id))
+                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute(exercise.id))
+                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute(exercise.id))
+                                        }
+                                    },
                                     onLaunchProtocolLab = { lab ->
                                         when (lab) {
-                                            LaboratoryId.VISION -> navController.navigate(VisionRoute)
-                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute)
-                                            LaboratoryId.READ -> navController.navigate(ReadRoute)
-                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
-                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute)
+                                            LaboratoryId.VISION -> navController.navigate(VisionRoute())
+                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute())
+                                            LaboratoryId.READ -> navController.navigate(ReadRoute())
+                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute())
+                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute())
                                         }
                                     }
                                 )
@@ -378,11 +416,11 @@ fun HadafRootApp(
                                     onBack = { navController.popBackStack() },
                                     onOpenLaboratory = { lab ->
                                         when (lab) {
-                                            LaboratoryId.VISION -> navController.navigate(VisionRoute)
-                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute)
-                                            LaboratoryId.READ -> navController.navigate(ReadRoute)
-                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute)
-                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute)
+                                            LaboratoryId.VISION -> navController.navigate(VisionRoute())
+                                            LaboratoryId.TYPE -> navController.navigate(TypeRoute())
+                                            LaboratoryId.READ -> navController.navigate(ReadRoute())
+                                            LaboratoryId.BRAIN -> navController.navigate(BrainRoute())
+                                            LaboratoryId.MEMORY -> navController.navigate(MemoryRoute())
                                         }
                                     }
                                 )

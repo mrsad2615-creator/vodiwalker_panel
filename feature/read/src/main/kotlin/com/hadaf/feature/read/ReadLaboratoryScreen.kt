@@ -375,9 +375,24 @@ private fun readQuickRule(exerciseId: ExerciseId): BilingualText = when (exercis
 @Composable
 fun ReadLaboratoryScreen(
     onBack: () -> Unit = {},
+    /**
+     * Protocol the caller wants opened, from the navigation route.
+     *
+     * It is a string because a route argument is data from outside the type system. An unknown id is
+     * ignored rather than defaulted: opening a laboratory on a protocol that no longer exists would
+     * be a silent lie about which path is being walked.
+     */
+    protocolId: String? = null,
     viewModel: ReadLaboratoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+
+    androidx.compose.runtime.LaunchedEffect(protocolId) {
+        val target = protocolId
+            ?.let { id -> ExerciseId.entries.firstOrNull { it.id == id } }
+            ?: return@LaunchedEffect
+        viewModel.selectExercise(target)
+    }
     val lang = NexusTheme.language
     val context = LocalContext.current
     val feedback = remember(context) { SynestheticFeedbackController(context) }

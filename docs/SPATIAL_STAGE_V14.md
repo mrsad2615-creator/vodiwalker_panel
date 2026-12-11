@@ -90,6 +90,15 @@ after the one before, and the last card starts no later than 420 ms. A 36-card d
 therefore finish together — a queue that grew with item count would read as slow, not rich. Entrance is
 opacity only, so nothing moves after it has been placed.
 
+## 4c. The deck answers keys, not only thumbs
+
+`SpatialDeck3D` takes focus, moves one card per ← / → or D-pad press, and **stops at both ends** — the
+boundary rule is `SpatialStage3D.stepFocus`, tested, because a deck that wraps tells a keyboard user
+they are back at the start when they have gone past the end, and one that runs off the end silently
+swallows the key. Enter, Numpad Enter and a D-pad centre press activate the focused card through the
+optional `onActivate` callback; on the stage screen that opens the laboratory. A key press is not a
+pointer event, so the drag gesture and the key path do not fight.
+
 ## 5. What the stage refuses to claim
 
 - The orb's value (`0.68`) and session count (`12`) are **named constants with "DEMO" in the name**, and

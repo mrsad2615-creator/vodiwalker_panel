@@ -5,6 +5,7 @@
 English labels only: Pillow cannot shape Persian on this box, and a preview with broken Persian would
 be worse evidence than no preview. The bilingual strings live in `StageAdvanceBar.kt`.
 """
+import math
 import os
 
 from PIL import Image, ImageDraw, ImageFont
@@ -28,6 +29,10 @@ TOTAL_STAGES = 36
 STEPS_PER_PHASE = 6
 
 PHASES = ["Foundation", "Consolidation", "Acceleration", "Integration", "Mastery", "Verification"]
+
+
+def px(v):
+    return int(round(v * SS))
 
 
 def font(size, bold=False):
@@ -145,6 +150,66 @@ def draw_state(d, box, kind):
            done, font=font(9), fill=MUTED)
 
 
+
+def chip(d, x, y, text, selected, accent=GOLD):
+    f = font(9, selected)
+    tw = d.textlength(text, font=f)
+    box = [px(x), px(y), px(x + tw / SS + 20), px(y + 26)]
+    if selected:
+        d.rounded_rectangle(box, radius=px(13), fill=tuple(int(c * 0.20) for c in accent),
+                            outline=accent, width=SS)
+        colour = accent
+    else:
+        d.rounded_rectangle(box, radius=px(13), outline=BORDER, width=SS)
+        colour = SECOND
+    d.text((px(x + 10), px(y + 8)), text, font=f, fill=colour)
+    return x + tw / SS + 26
+
+
+def draw_path_map(d, box):
+    """The path map's one action: start the stage that is actually open."""
+    left, top, right, bottom = box
+    d.rounded_rectangle([px(left), px(top), px(right), px(bottom)], radius=px(18),
+                        fill=RECESS, outline=BORDER, width=SS)
+
+    d.text((px(left + 18), px(top + 14)), "Path Map", font=font(12, True), fill=INK)
+    d.text((px(left + 18), px(top + 34)),
+           "The map already knew which protocol it was drawing — now it hands that to the laboratory.",
+           font=font(8.5), fill=MUTED)
+
+    x = chip(d, left + 18, top + 54, "Vision", True)
+    for name in ["Type", "Read", "Brain", "Memory"]:
+        x = chip(d, x, top + 54, name, False)
+
+    x = chip(d, left + 18, top + 88, "Visual search", True, accent=TEAL)
+    x = chip(d, x, top + 88, "Peripheral flash", False, accent=TEAL)
+    x = chip(d, x, top + 88, "Object tracking", False, accent=TEAL)
+
+    # the start panel
+    py = top + 124
+    d.rounded_rectangle([px(left + 18), px(py), px(right - 18), px(py + 96)],
+                        radius=px(16), fill=PANEL, outline=GOLD, width=SS)
+    d.text((px(left + 32), px(py + 12)), "Open stage", font=font(9), fill=GOLD)
+    d.text((px(left + 32), px(py + 28)), "Consolidation 2", font=font(15, True), fill=INK)
+    d.text((px(left + 32), px(py + 52)), "Visual search · pass bar 75%", font=font(9), fill=SECOND)
+
+    bx, by = right - 18 - 92, py + 12
+    d.rounded_rectangle([px(bx), px(by), px(bx + 92), px(by + 34)], radius=px(10), fill=GOLD)
+    d.text((px(bx + 30), px(by + 11)), "Start", font=font(10, True), fill=(22, 19, 14))
+
+    # a hint of the ring and the ladder beneath
+    cx, cy, r = (left + right) / 2, py + 200, 62
+    d.ellipse([px(cx - r), px(cy - r), px(cx + r), px(cy + r)], outline=BORDER, width=SS)
+    for i in range(36):
+        angle = -math.pi / 2 + i * 2 * math.pi / 36
+        inner, outer = r - 5, r
+        col = MINT if i < 7 else (GOLD if i == 7 else BORDER)
+        d.line([px(cx + inner * math.cos(angle)), px(cy + inner * math.sin(angle)),
+                px(cx + outer * math.cos(angle)), px(cy + outer * math.sin(angle))], fill=col, width=SS)
+    d.text((px(cx - 22), px(cy - 6)), "7 / 36", font=font(11, True), fill=INK)
+    d.text((px(cx - 30), px(cy + 14)), "stages cleared", font=font(8), fill=MUTED)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     w, h = 760, 900
@@ -159,6 +224,17 @@ def main():
     draw_state(d, (24, 610, w - 24, 874), "maintenance")
     img.resize((w, h), Image.LANCZOS).save(os.path.join(OUT, "stage-advance.png"))
     print("wrote", os.path.join(OUT, "stage-advance.png"))
+
+    w2, h2 = 760, 560
+    map_img = Image.new("RGB", (w2 * SS, h2 * SS), BG)
+    md = ImageDraw.Draw(map_img)
+    md.text((px(24), px(16)), "Path map: one action, the stage that is open", font=font(14, True), fill=INK)
+    md.text((px(24), px(40)),
+            "The protocol the map is drawing is passed to the laboratory, so nobody re-picks it.",
+            font=font(9), fill=MUTED)
+    draw_path_map(md, (24, 62, w2 - 24, 540))
+    map_img.resize((w2, h2), Image.LANCZOS).save(os.path.join(OUT, "path-map-start.png"))
+    print("wrote", os.path.join(OUT, "path-map-start.png"))
 
 
 if __name__ == "__main__":

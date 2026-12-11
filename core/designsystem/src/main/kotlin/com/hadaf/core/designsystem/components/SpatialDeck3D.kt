@@ -3,6 +3,7 @@ package com.hadaf.core.designsystem.components
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -19,10 +20,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
@@ -75,6 +83,8 @@ fun <T> SpatialDeck3D(
     measurementRunning: Boolean = false,
     cardHeight: Dp = 172.dp,
     spreadDegrees: Float = 30f,
+    /** Called when the focused card is activated by keyboard (Enter / D-pad centre). */
+    onActivate: ((Int) -> Unit)? = null,
     card: @Composable (index: Int, item: T, focusWeight: Float) -> Unit
 ) {
     if (items.isEmpty()) return
@@ -86,6 +96,16 @@ fun <T> SpatialDeck3D(
     // separately, so a drag and a programmatic jump cannot disagree about where the deck is.
     val yawState = remember { Animatable(-focusIndex * spreadDegrees) }
     var dragging by remember { mutableStateOf(false) }
+    val deckFocus = remember { FocusRequester() }
+
+    // A deck that only answers to a finger is a deck half the people who need it cannot use. The arrow
+    // keys and the D-pad move one card and stop at the ends (SpatialStage3D.stepFocus, tested);
+    // Enter / D-pad centre activates the focused card. Focus is requested once, not on every frame,
+    // and the drag gesture still works because a key press is not a pointer event.
+    LaunchedEffect(Unit) {
+        runCatching { deckFocus.requestFocus() }
+        Unit
+    }
 
     // Entrance: the cards arrive on the ladder from SpatialStage3D, which fans out and then stops
     // promising new arrivals at 420 ms. A 36-card deck and a 5-card deck therefore finish at the same
@@ -121,20 +141,39 @@ fun <T> SpatialDeck3D(
         modifier = modifier
             .fillMaxWidth()
             .height(cardHeight)
+            .focusRequester(deckFocus)
+            .onKeyEvent { event ->
+                if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
+                val delta = when (event.key) {
+                    Key.DirectionLeft -> -1
+                    Key.DirectionRight -> 1
+                    else -> 0
+                }
+                if (delta != 0) {
+                    if (!SpatialStage3D.focusMoves(focusIndex, delta, items.size)) return@onKeyEvent true
+                    onFocusChange(SpatialStage3D.stepFocus(focusIndex, delta, items.size))
+                    return@onKeyEvent true
+                }
+                val activate = event.key == Key.Enter || event.key == Key.DirectionCenter ||
+                    event.key == Key.NumPadEnter
+                if (activate && onActivate != null) {
+                    onActivate.invoke(focusIndex.coerceIn(0, items.lastIndex))
+                    return@onKeyEvent true
+                }
+                false
+            }
+            .focusable()
             .pointerInput(items.size, budget.durationFactor) {
                 val tracker = VelocityTracker()
-                var accumulatedYaw = 0f
                 detectDragGestures(
                     onDragStart = {
                         dragging = true
-                        accumulatedYaw = 0f
                         tracker.resetTracking()
                     },
                     onDrag = { change, dragAmount ->
                         change.consume()
                         tracker.addPosition(change.uptimeMillis, change.position)
                         val perPixel = spreadDegrees / (size.width * 0.58f)
-                        accumulatedYaw += dragAmount.x * perPixel
                         // While the finger is down the deck is glued to it: snap, not animate.
                         scope.launch { yawState.snapTo(yawState.value + dragAmount.x * perPixel) }
                     },

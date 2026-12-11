@@ -129,6 +129,14 @@ class LibraryPlannerViewModel @Inject constructor(
 @Composable
 fun ScientificLibraryAndPlannerScreen(
     onLaunchProtocolLab: (LaboratoryId) -> Unit = {},
+    /**
+     * Opens a laboratory **on a named protocol**.
+     *
+     * The path map knows which protocol it is drawing; making the person re-pick it inside the
+     * laboratory was the last place where the map's knowledge was thrown away. The laboratory still
+     * decides the stage — it reads the ladder itself — so this carries an intent, not a claim.
+     */
+    onLaunchProtocol: (ExerciseId) -> Unit = {},
     viewModel: LibraryPlannerViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -361,6 +369,55 @@ fun ScientificLibraryAndPlannerScreen(
                                 accentColor = accentPath,
                                 onSelect = { exercise -> mapExercise = exercise }
                             )
+                        }
+                    }
+
+                    item(key = "path_map_start") {
+                        // The map's one action: start the stage that is actually open. It sits above
+                        // the ring because it is the only thing on this tab that changes state.
+                        SpatialPanel(elevated = true, accentRim = accentPath, cornerRadius = 20.dp) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = if (cleared >= StageLadder.STAGE_COUNT) {
+                                            BilingualText("مسیر کامل شد", "Path complete").resolve(lang)
+                                        } else {
+                                            BilingualText("مرحلهٔ باز", "Open stage").resolve(lang)
+                                        },
+                                        style = NexusTheme.typography.captionLabel,
+                                        color = accentPath
+                                    )
+                                    Text(
+                                        text = StageLadder.stageName(openStage, lang, cleared),
+                                        style = NexusTheme.typography.titleLarge,
+                                        color = colors.inkPrimary
+                                    )
+                                    Text(
+                                        text = BilingualText(
+                                            "${HadafScientificCatalog.protocolFor(shownExercise).name.resolve(lang)} • عبور از ${StageLadder.passBar(openStage)}٪",
+                                            "${HadafScientificCatalog.protocolFor(shownExercise).name.resolve(lang)} • pass bar ${StageLadder.passBar(openStage)}%"
+                                        ).resolve(lang),
+                                        style = NexusTheme.typography.technicalMetadata,
+                                        color = colors.inkSecondary,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(10.dp))
+                                PrecisionButton(
+                                    text = if (cleared >= StageLadder.STAGE_COUNT) {
+                                        BilingualText("نگهداشت", "Maintain").resolve(lang)
+                                    } else {
+                                        BilingualText("شروع", "Start").resolve(lang)
+                                    },
+                                    accentColor = accentPath,
+                                    onClick = { onLaunchProtocol(shownExercise) }
+                                )
+                            }
                         }
                     }
 

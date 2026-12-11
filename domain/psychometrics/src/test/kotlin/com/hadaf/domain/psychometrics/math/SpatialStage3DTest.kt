@@ -160,4 +160,22 @@ class SpatialStage3DTest {
         assertEquals(SpatialStage3D.TravelFamily.FADE, stage.focusTravel(0, 9).family)
         assertEquals(-1, stage.focusTravel(5, 2).direction)
     }
+
+    @Test
+    fun aKeyboardCannotWalkOffEitherEndOfTheDeck() {
+        assertEquals(0, stage.stepFocus(0, -1, 5))
+        assertEquals(4, stage.stepFocus(4, 1, 5))
+        assertEquals(1, stage.stepFocus(2, -1, 5))
+        assertEquals(3, stage.stepFocus(2, 1, 5))
+        assertEquals(0, stage.stepFocus(0, 0, 5))
+        assertEquals(0, stage.stepFocus(3, 0, 0))
+    }
+
+    @Test
+    fun pressingAKeyAtTheEndIsReportedAsNoMovement() {
+        assertFalse(stage.focusMoves(4, 1, 5))
+        assertFalse(stage.focusMoves(0, -1, 5))
+        assertTrue(stage.focusMoves(0, 1, 5))
+        assertFalse(stage.focusMoves(2, 0, 5))
+    }
 }

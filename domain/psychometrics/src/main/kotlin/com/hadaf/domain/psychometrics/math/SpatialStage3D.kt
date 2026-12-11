@@ -44,6 +44,22 @@ object SpatialStage3D {
     const val DEGREES_PER_RADIAN: Float = 57.29578f
 
     /**
+     * Move the focus one card, without wrapping and without leaving the deck.
+     *
+     * A deck that wraps from the last card to the first tells a keyboard user they have arrived back
+     * at the beginning when they have in fact gone past the end; a deck that runs off the end silently
+     * swallows the key. Both are worse than a key that simply does nothing at the end.
+     */
+    fun stepFocus(current: Int, delta: Int, count: Int): Int {
+        if (count <= 0) return 0
+        return (current + delta).coerceIn(0, count - 1)
+    }
+
+    /** True when the card a key press would land on is a different card from the current one. */
+    fun focusMoves(current: Int, delta: Int, count: Int): Boolean =
+        count > 0 && stepFocus(current, delta, count) != current.coerceIn(0, count - 1)
+
+    /**
      * Apple's HIG names 0.2 Hz (one oscillation per five seconds) as the frequency people are most
      * sensitive to. A "breathing" glow slower than this is fine; one inside the band is not.
      */

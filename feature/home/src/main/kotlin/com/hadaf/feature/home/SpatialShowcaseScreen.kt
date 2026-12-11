@@ -152,9 +152,9 @@ fun SpatialShowcaseScreen(
             Column {
                 DeckCaption(
                     if (lang == AppLanguage.FA) {
-                        "پنج آزمایشگاه — بکشید یا روی کارت بزنید"
+                        "پنج آزمایشگاه — بکشید، ← → را بزنید، یا روی کارت بزنید"
                     } else {
-                        "Five laboratories — drag the deck, or tap a card"
+                        "Five laboratories — drag, press ← →, or tap a card"
                     }
                 )
                 Spacer(Modifier.height(8.dp))
@@ -168,6 +168,9 @@ fun SpatialShowcaseScreen(
                     },
                     accentColor = colors.prestigeGold,
                     cardHeight = 196.dp,
+                    // Enter (or a D-pad centre press) opens the focused laboratory, so the deck is
+                    // usable with a keyboard and with a TV remote — not only with a thumb.
+                    onActivate = { index -> labs.getOrNull(index)?.let(onOpenLaboratory) },
                     card = { index, lab, focusWeight ->
                         LabStageCard(
                             lab = lab,

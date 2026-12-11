@@ -1,3 +1,9 @@
+## v15.1 — The map hands over the protocol, and the deck takes keys (2026-12-01)
+
+1. **The path map's knowledge was being thrown away.** It draws one protocol's 36 stages, knows exactly which stage is open — and then launched a laboratory with no protocol at all, so the person re-picked from the overview. The five laboratory routes now carry an optional `protocolId`, the map's new start panel names the open stage and its bar, and the laboratory resolves the id against `ExerciseId` and opens that protocol's briefing. An unknown id is ignored rather than defaulted: opening a laboratory on a protocol that no longer exists would be a silent lie about which path is being walked.
+2. **`SpatialDeck3D` is no longer thumb-only.** ← / → and the D-pad move one card and stop at both ends (`SpatialStage3D.stepFocus`, tested — a wrapping deck lies about the boundary); Enter, Numpad Enter and a D-pad centre press activate the focused card via `onActivate`, which on the stage opens the laboratory. Keys and drag coexist because a key press is not a pointer event.
+3. **Two new domain tests** for `stepFocus` / `focusMoves` (281 total), and `design-previews/v15.0/path-map-start.png` for the map's new action.
+
 ## v15.0 — "What now?" finally has an answer: the next stage (2026-12-01)
 
 1. **The finish screen used to end the ladder.** Every laboratory — vision, type, read, brain, memory — showed «مرحله پاک شد» and then offered exactly two things: play the same stage again, or leave. The stage that had just been *unlocked* was named in the card above and then unreachable without walking back to the path map. `StageAdvanceBar` now ends every session with the next stage by name, its pass bar, the one-sentence `StageLadder.delta` explaining why it is harder, a 36-stage progress bar with the six gates ticked, and one primary button that starts it.

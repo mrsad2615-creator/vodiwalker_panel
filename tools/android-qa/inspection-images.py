@@ -17,4 +17,6 @@ for label, path in (
     buffer = io.BytesIO()
     image.save(buffer, "JPEG", quality=35, optimize=True)
     encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
-    print(f"::notice::{label}_CAPTURE={encoded}")
+    chunks = [encoded[i:i + 3000] for i in range(0, len(encoded), 3000)]
+    for index, chunk in enumerate(chunks):
+        print(f"::notice::{label}_CAPTURE_{index:02d}_OF_{len(chunks):02d}={chunk}")

@@ -30,6 +30,39 @@ for fa, en in [('فعالیت', 'Activities'), ('تنظیمات', 'Settings'), (
 print('Home shortcuts are present in the accessibility tree')
 PYTEST
 adb exec-out screencap -p > qa-output/android/home.png
+# Open the actual settings screen through its accessible Home shortcut.
+coords=$(python3 - <<'PYTEST'
+import re, xml.etree.ElementTree as ET
+root = ET.parse('qa-output/android/home.xml').getroot()
+for node in root.iter():
+    label = node.get('content-desc', '') or node.get('text', '')
+    if label.strip() in ('تنظیمات', 'Settings'):
+        bounds = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
+        if bounds:
+            x1, y1, x2, y2 = map(int, bounds.groups())
+            if x2 > x1 and y2 > y1:
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                break
+else:
+    raise SystemExit('Settings shortcut bounds not found')
+PYTEST
+)
+adb shell input tap $coords
+sleep 4
+adb shell uiautomator dump /sdcard/settings.xml >/dev/null
+adb pull /sdcard/settings.xml qa-output/android/settings.xml >/dev/null
+python3 - <<'PYTEST'
+import xml.etree.ElementTree as ET
+root = ET.parse('qa-output/android/settings.xml').getroot()
+labels = ' '.join((n.get('text', '') + ' ' + n.get('content-desc', '')) for n in root.iter())
+for fa, en in [('تم', 'Theme'), ('صدا', 'Sound'), ('زبان', 'Language')]:
+    if fa not in labels and en not in labels:
+        raise SystemExit(f'Missing live settings summary: {en}')
+print('Settings summary and navigation checks passed')
+PYTEST
+adb exec-out screencap -p > qa-output/android/settings.png
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 # Exercise scrolling and the back/resume lifecycle on a clean emulator.
 adb shell input swipe 500 1700 500 650 450
 sleep 3

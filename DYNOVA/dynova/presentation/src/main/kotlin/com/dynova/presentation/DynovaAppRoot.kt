@@ -370,7 +370,7 @@ private fun ScreenRouter(
             DynovaScreen.LUNA_STUDIO -> LunaStudioScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.DASHBOARD) })
             DynovaScreen.DASHBOARD -> SimpleHomeScreen(deps = deps, bottomInset = bottomInset,
                 onNavigate = onNavigate, onToggleMaster = onToggleMaster)
-            DynovaScreen.SETTINGS -> SimpleSettingsScreen(bottomInset = bottomInset, onNavigate = onNavigate)
+            DynovaScreen.SETTINGS -> SimpleSettingsScreen(deps = deps, bottomInset = bottomInset, onNavigate = onNavigate)
             DynovaScreen.APPEARANCE -> AppearanceScreen(
                 deps = deps,
                 bottomInset = bottomInset

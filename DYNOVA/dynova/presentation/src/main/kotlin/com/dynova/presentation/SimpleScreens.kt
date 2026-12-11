@@ -281,10 +281,47 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
 }
 
 @Composable
-internal fun SimpleSettingsScreen(bottomInset: Dp, onNavigate: (DynovaScreen) -> Unit) {
+internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, onNavigate: (DynovaScreen) -> Unit) {
     val fa = DynovaTheme.isPersian
+    val colors = DynovaTheme.colors
+    val settings by deps.coordinator.settingsRepository.settings.collectAsState()
+    val volume by deps.coordinator.mediaVolumePercent.collectAsState()
+    val attachedEngine by DynovaOverlayRuntime.activeEngine.collectAsState()
+    val active = settings.islandEnabled && !settings.temporarilyHidden && !settings.movieModeActive() &&
+        attachedEngine != ActiveOverlayEngine.NONE
     DynovaPageColumn(title = if (fa) "تنظیمات" else "Settings",
         subtitle = if (fa) "هر بخش در جای خودش" else "Everything in its place", bottomInset = bottomInset) {
+        item(key = "settings_summary") {
+            GlassHeroCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlassIconBubble(icon = DynovaIcons.Island, active = active, size = 44.dp)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        DynovaText(if (fa) "جزیرهٔ پویا" else "Dynamic island",
+                            style = DynovaTheme.typography.title, color = colors.textHeadline)
+                        DynovaText(if (active) {
+                            if (fa) "پنجرهٔ جزیره متصل است" else "Island window attached"
+                        } else {
+                            if (fa) "پنجرهٔ جزیره متصل نیست" else "Island window not attached"
+                        }, style = DynovaTheme.typography.label,
+                            color = if (active) DynovaIslandSignals.Emerald else colors.textSecondary, maxLines = 2)
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    listOf(
+                        (if (fa) "تم" else "Theme") to settings.themeMode.name.replace('_', ' '),
+                        (if (fa) "صدا" else "Sound") to "$volume%",
+                        (if (fa) "زبان" else "Language") to if (fa) "FA" else "EN"
+                    ).forEach { (label, value) ->
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            DynovaText(label, style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                            DynovaText(value, style = DynovaTheme.typography.label, color = colors.textHeadline, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
         item(key = "settings_sections") {
             GlassCard {
                 DynovaSettingRow(icon = DynovaIcons.Island, title = if (fa) "جزیرهٔ تیتانیوم" else "Titanium Island",

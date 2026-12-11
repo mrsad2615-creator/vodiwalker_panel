@@ -51,7 +51,16 @@ object SearchFieldGeometry {
         val id: Int,
         val lateral: Float,
         val depth: Float,
-        val kind: Kind = Kind.DISTRACTOR
+        val kind: Kind = Kind.DISTRACTOR,
+        /**
+         * A break in the marker's outline.
+         *
+         * It exists so a *conjunction* level can be authored — "the plain diamond among notched
+         * diamonds and plain rings" — without adding a second marker shape. A shape singleton pops
+         * out and measures almost nothing; shape-plus-notch forces a serial scan, which is the
+         * condition the search-slope literature is actually about.
+         */
+        val notched: Boolean = false
     )
 
     /**
@@ -67,7 +76,8 @@ object SearchFieldGeometry {
         val depth: Float,
         val scale: Float,
         val occluded: Boolean,
-        val eccentricityDegrees: Float
+        val eccentricityDegrees: Float,
+        val notched: Boolean = false
     ) {
         /** The on-screen radius of a marker of field radius [fieldRadius], for hit testing. */
         fun screenRadius(fieldRadius: Float): Float = fieldRadius * scale
@@ -100,7 +110,8 @@ object SearchFieldGeometry {
                 depth = projected.depth,
                 scale = projected.scale,
                 occluded = false,
-                eccentricityDegrees = eccentricityDegrees(projected.x, projected.y, fovDegrees)
+                eccentricityDegrees = eccentricityDegrees(projected.x, projected.y, fovDegrees),
+                notched = target.notched
             )
         }
 
@@ -166,10 +177,25 @@ object SearchFieldGeometry {
      * Occluded markers are excluded — an item whose centre is hidden cannot be a fixation target.
      */
     fun scanLength(placed: List<Placed>): Float {
-        val remaining = farToNear(placed).filterNot { it.occluded }.toMutableList()
+        val order = scanOrder(placed)
         var cursorX = 0f
         var cursorY = 0f
         var total = 0f
+        order.forEach { id ->
+            val marker = placed.first { it.id == id }
+            total += hypot(marker.screenX - cursorX, marker.screenY - cursorY)
+            cursorX = marker.screenX
+            cursorY = marker.screenY
+        }
+        return total
+    }
+
+    /** The greedy visit order behind [scanLength], so a renderer can show the route it priced. */
+    fun scanOrder(placed: List<Placed>): List<Int> {
+        val remaining = farToNear(placed).filterNot { it.occluded }.toMutableList()
+        val order = ArrayList<Int>(remaining.size)
+        var cursorX = 0f
+        var cursorY = 0f
         while (remaining.isNotEmpty()) {
             var bestIndex = 0
             var bestDistance = Float.MAX_VALUE
@@ -181,11 +207,11 @@ object SearchFieldGeometry {
                 }
             }
             val marker = remaining.removeAt(bestIndex)
-            total += bestDistance
+            order += marker.id
             cursorX = marker.screenX
             cursorY = marker.screenY
         }
-        return total
+        return order
     }
 
     /** How many markers share a neighbourhood of [radiusDegrees] of visual angle with each marker. */
@@ -245,7 +271,8 @@ object SearchFieldGeometry {
         seed: Long,
         margin: Float = 0.08f,
         minDepth: Float = 0.05f,
-        maxDepth: Float = 0.92f
+        maxDepth: Float = 0.92f,
+        notchedShare: Float = 0f
     ): List<Target> {
         if (count <= 0) return emptyList()
         val golden = 0.7548776662466927f
@@ -260,7 +287,10 @@ object SearchFieldGeometry {
                 id = index,
                 lateral = (u * 2f - 1f) * (1f - margin),
                 depth = minDepth + v * (maxDepth - minDepth),
-                kind = Kind.DISTRACTOR
+                kind = Kind.DISTRACTOR,
+                // Deterministic: the same seed must produce the same notch pattern, or a stored trial
+                // cannot be reconstructed from its data.
+                notched = notchedShare > 0f && frac(u * 7.31f + v * 3.17f) < notchedShare
             )
         }
     }

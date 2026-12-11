@@ -66,7 +66,9 @@ import com.hadaf.core.designsystem.components.dashedAperture
 import com.hadaf.core.designsystem.components.fieldChrome
 import com.hadaf.core.designsystem.components.gaborPatch
 import com.hadaf.core.designsystem.components.SearchFieldItem
+import com.hadaf.core.designsystem.components.SearchFieldCaption
 import com.hadaf.core.designsystem.components.SearchFieldStage
+import com.hadaf.core.designsystem.components.VisionSearchFieldDeck
 import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
@@ -87,6 +89,7 @@ import com.hadaf.domain.psychometrics.generators.VisionTrialSpec
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.ladder.StageLadder
+import com.hadaf.domain.psychometrics.math.SearchFieldGeometry
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.RawTrialObservation
@@ -529,8 +532,113 @@ private fun VisionBriefingContent(
         onDifficultyChange = onDifficultyChange,
         onBack = onBack,
         onStartPractice = onStartPractice,
-        onStartFullSession = onStartFullSession
+        onStartFullSession = onStartFullSession,
+        extraConfigurationContent = {
+            // Only the two search protocols get the field sample, and both get the *same* sample:
+            // a briefing that shows a different layout from the one the trial generates teaches
+            // the wrong search. The sample is solved on purpose — it is an instruction, not a trial.
+            if (exerciseId == ExerciseId.VISION_VISUAL_SEARCH || exerciseId == ExerciseId.VISION_CONJUNCTION_SEARCH) {
+                VisionSearchSampleCard(
+                    conjunction = exerciseId == ExerciseId.VISION_CONJUNCTION_SEARCH
+                )
+            }
+        }
     )
+}
+
+/**
+ * A solved sample of the search field, shown inside the briefing.
+ *
+ * Why a sample at all: "find the diamond among rings" is a sentence a person can read and still get
+ * wrong. One solved field is worth four lines of instruction, and it is honest — the sample is
+ * labelled as a sample, the target is revealed, and the layout comes from the same seeded generator
+ * the trial uses, so nothing here is hand-drawn decoration.
+ *
+ * The rung distinction is real: the feature level is a plain diamond among plain rings (findable by
+ * shape alone), the conjunction level is a plain diamond among *notched* rings and notched diamonds,
+ * where neither "diamond" nor "plain" is enough on its own. That is the manipulation the search-slope
+ * literature is about, and the briefing should not blur it.
+ */
+@Composable
+private fun VisionSearchSampleCard(conjunction: Boolean) {
+    val colors = NexusTheme.colors
+    val lang = NexusTheme.language
+    val accent = colors.accentForLab(LaboratoryId.VISION)
+
+    val placed = remember(conjunction) {
+        val distractors = SearchFieldGeometry.scatter(
+            count = if (conjunction) 13 else 14,
+            seed = if (conjunction) 90210L else 4242L,
+            notchedShare = if (conjunction) 0.55f else 0f
+        )
+        val target = SearchFieldGeometry.placeTargetAmong(
+            distractors = distractors,
+            seed = if (conjunction) 17L else 23L,
+            minScreenSeparation = 0.16f
+        )
+        SearchFieldGeometry.place(distractors + listOfNotNull(target))
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.surfaceRecessed)
+            .border(1.dp, colors.metallicBorder, RoundedCornerShape(18.dp))
+            .padding(12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = BilingualText("نمونهٔ چیدمان (با پاسخ)", "Sample Layout (Answer Shown)").resolve(lang),
+                style = NexusTheme.typography.titleMedium,
+                color = colors.inkPrimary
+            )
+            Text(
+                text = if (conjunction) {
+                    BilingualText("پیوندی", "Conjunction").resolve(lang)
+                } else {
+                    BilingualText("ویژگی‌محور", "Feature").resolve(lang)
+                },
+                style = NexusTheme.typography.metricTabularSmall,
+                color = accent
+            )
+        }
+
+        VisionSearchFieldDeck(
+            placed = placed,
+            accentColor = accent,
+            revealAnswer = true,
+            showGrid = true,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
+        Text(
+            text = if (conjunction) {
+                BilingualText(
+                    "هدف: لوزیِ بدون شکاف. مزاحم‌ها هم لوزیِ شکاف‌دار هستند و هم حلقهٔ شکاف‌دار؛ هیچ‌کدام به‌تنهایی کافی نیست.",
+                    "Target: the plain diamond. Distractors are notched diamonds and notched rings — neither cue alone is enough."
+                ).resolve(lang)
+            } else {
+                BilingualText(
+                    "هدف: لوزی. مزاحم‌ها همه حلقه‌اند؛ شکل به‌تنهایی پاسخ را می‌دهد.",
+                    "Target: the diamond. Every distractor is a ring, so shape alone answers it."
+                ).resolve(lang)
+            },
+            style = NexusTheme.typography.captionLabel,
+            color = colors.inkSecondary,
+            modifier = Modifier.padding(top = 8.dp)
+        )
+
+        SearchFieldCaption(
+            summary = SearchFieldGeometry.summarise(placed),
+            accentColor = accent,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+    }
 }
 
 @Composable

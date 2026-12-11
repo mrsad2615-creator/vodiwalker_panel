@@ -1,3 +1,21 @@
+## v13.1 — Ground-Plane Search Field & Tested Orbit Geometry (2026-12-01)
+
+### Engine (`:domain:psychometrics`)
+1. `Orbit3D` now owns the projection the decks draw, with eight invariant tests. The depth sign was inverted everywhere: `scale = c/(c + z2)` made the *front* of the ring the small side, so the orbit was drawn inside-out in every preview since v13.0.
+2. New `SearchFieldGeometry`: projects an array onto the same ground plane, decides occlusion by centre coverage (0.85 of the nearer marker's radius), converts screen distance into degrees of visual angle, prices a greedy scan route over the *visible* markers only, and scatters reproducible fields from a seed (`scatter`, `placeTargetAmong`, `tiltForVerticalBudget`).
+3. Marker `notched` flag, so a conjunction level is authorable without a second marker shape.
+
+### Design system (`:core:designsystem`)
+1. `VisionSearchFieldDeck` / `SearchTrialSurface` / `SearchFieldCaption`: a shape-and-notch search field with a shared ground grid, horizon haze, painter's ordering by depth, and a solved-sample mode. Rule enforced in code: shape is the task, colour is only the answer.
+2. `SearchFieldStage` rebuilt on the plane: oriented bars keep their orientation and colour, gain depth-based size, stroke and occlusion, and are dimmed (not deleted) when hidden.
+3. Home screen: the recommended protocol's 36-stage path is now an orbit with a gate badge and an honest untouched state.
+
+### Verification
+1. Gate: **250 / 250** passing (was 222).
+2. Ledger: **35,799 / 100,000** Kotlin lines (35.8%), 3,666 tests.
+3. Previews: `design-previews/v13.1/{search-field,search-field-reveal,search-field-solved,search-bars}.png`, regenerated from `tools/design-preview-gen/render_search_field.py`.
+4. Honest gaps: no Compose compiler here, so screens are syntax-checked only; the notch is not discriminable on the far row and the generator must not place notched distractors deeper than depth 0.85; no data/sync layer yet.
+
 # HADAF Changelog (ASD-STE100)
 
 ## v5.4.0 — Reading the Shape of a Session

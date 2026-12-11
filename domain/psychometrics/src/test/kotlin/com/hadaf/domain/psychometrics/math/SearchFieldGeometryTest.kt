@@ -84,7 +84,7 @@ class SearchFieldGeometryTest {
                 SearchFieldGeometry.Target(1, lateral = 0.8f, depth = 0.5f)
             )
         )
-        val foveal = field.foveal(placed, withinDegrees = 8f)
+        val foveal = field.foveal(placed, withinDegrees = 12f)
         assertEquals(listOf(0), foveal.map { it.id })
     }
 
@@ -109,6 +109,23 @@ class SearchFieldGeometryTest {
         val single = field.scanLength(one)
         assertTrue(single > 0f)
         assertTrue(field.scanLength(two) >= single)
+    }
+
+    @Test
+    fun theScanOrderSkipsHiddenMarkersAndVisitsEveryoneElseOnce() {
+        val placed = field.place(
+            listOf(
+                SearchFieldGeometry.Target(0, 0f, 0.20f),
+                SearchFieldGeometry.Target(1, 0f, 0.22f),
+                SearchFieldGeometry.Target(2, 0.6f, 0.40f),
+                SearchFieldGeometry.Target(3, -0.7f, 0.80f)
+            )
+        )
+        val order = field.scanOrder(placed)
+        // The route is greedy from the gaze point, so its order depends on the projection — but its
+        // contents may not: everyone visible exactly once, the hidden marker never.
+        assertEquals(setOf(0, 2, 3), order.toSet())
+        assertEquals(order.size, order.toSet().size)
     }
 
     @Test
@@ -139,6 +156,24 @@ class SearchFieldGeometryTest {
             assertTrue(abs(target.lateral) <= 0.9201f, "lateral ${target.lateral} out of bounds")
             assertTrue(target.depth in 0.05f..0.9201f, "depth ${target.depth} out of bounds")
         }
+    }
+
+    @Test
+    fun theNotchPatternIsReproducibleAndCarriesThroughProjection() {
+        val first = field.scatter(count = 18, seed = 31L, notchedShare = 0.5f)
+        val second = field.scatter(count = 18, seed = 31L, notchedShare = 0.5f)
+        assertEquals(first, second)
+        assertTrue(first.any { it.notched })
+        assertTrue(first.any { !it.notched })
+
+        val placed = field.place(first)
+        assertEquals(first.map { it.notched }, placed.map { it.notched })
+    }
+
+    @Test
+    fun aFieldWithoutANotchShareHasNoNotches() {
+        val plain = field.scatter(count = 20, seed = 7L)
+        assertTrue(plain.none { it.notched })
     }
 
     @Test

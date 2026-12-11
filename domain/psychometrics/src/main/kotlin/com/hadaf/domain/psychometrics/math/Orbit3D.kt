@@ -69,11 +69,13 @@ object Orbit3D {
         z: Float,
         tiltRad: Float = 0.62f,
         camera: Float = 3.0f,
-        groundOffset: Float = 0.55f
+        groundOffset: Float = 0.9f
     ): Projected {
         val zClamped = z.coerceIn(0f, 0.92f)
         // Depth 0 is at the viewer and depth 1 near the horizon; the camera distance is fixed, so the
         // scale is a plain reciprocal and the vertical position shrinks towards the horizon line.
+        // The offset is how much of the frame the plane claims vertically: 0.55 gives a distant
+        // strip of ground, 0.9 gives a floor a display can actually be laid out on.
         val scale = camera / (camera + zClamped * camera)
         val tiltFactor = 0.65f + 0.35f * cos(tiltRad)
         return Projected(

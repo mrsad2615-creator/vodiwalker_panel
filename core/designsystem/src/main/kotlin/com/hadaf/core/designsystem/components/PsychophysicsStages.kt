@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,6 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.math.SearchFieldGeometry
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import kotlin.math.PI
 import kotlin.math.cos
@@ -83,11 +85,21 @@ data class SearchFieldItem(
 )
 
 /**
- * A search field that looks like a search field.
+ * A search field laid out on a ground plane.
  *
- * The bar length grows with the item's distance from fixation, which is what keeps peripheral
- * items findable without moving them closer to the centre — the field stays honest about
- * eccentricity while staying legible on a phone.
+ * The previous version scattered bars on a flat rectangle: every item had the same size, the same
+ * clarity and the same cost regardless of where it sat, so the display said nothing about distance
+ * and the "field" was a poster. This version projects the same items onto a receding plane with the
+ * shared [Orbit3D.projectFloor] geometry, which buys three honest cues at once — size, vertical
+ * position, and occlusion (a nearer bar can hide a further one, and the hidden item is dimmed and
+ * reported, not silently deleted).
+ *
+ * Two deliberate limits:
+ * - The bar length gets a mild eccentricity boost (18 % at the field edge). That is a legibility
+ *   aid for a phone screen, not a psychophysical claim, and it is small enough that it cannot carry
+ *   the task on its own.
+ * - Orientation and colour are preserved exactly as the generator authored them. Depth changes how
+ *   large and how dim an item is, never what it is.
  */
 @Composable
 fun SearchFieldStage(
@@ -97,10 +109,26 @@ fun SearchFieldStage(
     modifier: Modifier = Modifier,
     height: Dp = 300.dp,
     language: AppLanguage = NexusTheme.language,
-    description: String? = null
+    description: String? = null,
+    measurementRunning: Boolean = false
 ) {
     val colors = NexusTheme.colors
     val fallback = if (language == AppLanguage.FA) "میدان جست‌وجوی دیداری" else "Visual search field"
+    // Bar half-length in field units; the projection scales it, so a far bar is a far bar.
+    val barHalfField = 0.075f
+
+    val placed = remember(items) {
+        val targets = items.map { item ->
+            SearchFieldGeometry.Target(
+                id = item.index,
+                lateral = (item.normalizedX - 0.5f) * 2f,
+                depth = (1f - item.normalizedY).coerceIn(0.03f, 0.92f)
+            )
+        }
+        SearchFieldGeometry.place(targets, fieldRadius = barHalfField)
+            .associateBy { it.id }
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -111,25 +139,33 @@ fun SearchFieldStage(
             .semantics { contentDescription = description ?: fallback }
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
-            drawInstrumentFrame(accentColor)
-            drawPlacementLattice()
-            drawFixation(colors.inkMuted)
+            val horizon = Offset(size.width / 2f, size.height * 0.20f)
+            val unit = size.width * 0.425f
+            searchGroundPlane(horizon = horizon, unit = unit, gridColor = colors.inkMuted)
 
-            val minSide = size.minDimension
-            items.forEach { item ->
-                val px = item.normalizedX * size.width
-                val py = item.normalizedY * size.height
-                val eccentricity = hypot(px - size.width / 2f, py - size.height / 2f) / (minSide / 2f)
-                val halfLength = minSide * 0.036f + minSide * 0.018f * eccentricity.coerceIn(0f, 1.6f)
+            // Far first, so a nearer bar covers a further one and the depth order is legible.
+            val ordered = items.sortedByDescending { placed[it.index]?.depth ?: 0f }
+            ordered.forEach { item ->
+                val marker = placed[item.index] ?: return@forEach
+                val center = Offset(
+                    horizon.x + marker.screenX * unit,
+                    horizon.y + marker.screenY * unit
+                )
+                val eccentricity = (marker.eccentricityDegrees / 31f).coerceIn(0f, 1f)
+                val halfLength = barHalfField * unit * marker.scale * (1f + 0.18f * eccentricity)
                 val tint = if (item.colorVariant == 0) accentColor else secondaryColor
+                val depthAlpha = ((marker.scale - 0.52f) / 0.65f).coerceIn(0.45f, 1f)
+                val alpha = if (marker.occluded) depthAlpha * 0.30f else depthAlpha
                 drawSearchBar(
-                    center = Offset(px, py),
+                    center = center,
                     orientationDeg = item.orientationDeg,
                     halfLength = halfLength,
-                    color = tint,
-                    strokeWidth = minSide * 0.017f
+                    color = tint.copy(alpha = alpha),
+                    strokeWidth = (barHalfField * 0.34f * unit * marker.scale).coerceAtLeast(1.2f)
                 )
             }
+
+            horizonHaze(horizon = horizon, color = accentColor)
         }
 
         SetSizeChip(
@@ -140,25 +176,14 @@ fun SearchFieldStage(
                 .padding(top = 10.dp)
         )
 
-        if (language == AppLanguage.FA) {
-            Text(
-                text = "نقطهٔ تثبیت",
-                style = NexusTheme.typography.technicalMetadata,
-                color = colors.inkMuted.copy(alpha = 0.55f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp)
-            )
-        } else {
-            Text(
-                text = "fixation",
-                style = NexusTheme.typography.technicalMetadata,
-                color = colors.inkMuted.copy(alpha = 0.55f),
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 8.dp)
-            )
-        }
+        Text(
+            text = if (language == AppLanguage.FA) "نقطهٔ تثبیت" else "fixation",
+            style = NexusTheme.typography.technicalMetadata,
+            color = colors.inkMuted.copy(alpha = 0.55f),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 8.dp)
+        )
     }
 }
 

@@ -92,6 +92,7 @@ else
     "$TESTDIR/SurfacesTests.kt"
     "$TESTDIR/MotionGesturesTests.kt"
     "$TESTDIR/DepthTests.kt"
+    "$TESTDIR/HapticsTests.kt"
     "$TESTDIR/IslandEffectsTests.kt"
   )
 fi

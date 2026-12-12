@@ -1,7 +1,12 @@
 package com.dynova.presentation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
@@ -9,6 +14,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.*
@@ -28,6 +35,41 @@ internal fun LegacyAdditionsScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     }
     DynovaPageColumn(title = if (fa) "امکانات جزیرهٔ قبلی" else "Original island additions",
         subtitle = if (fa) "امکانات تازه بدون حذف طرح و تنظیمات قبلی" else "Additions without removing the original design", bottomInset = bottomInset, onBack = onBack) {
+        item(key = "compatibility_summary") {
+            val flags = listOf(value.movieButtonInPanel, value.metallicRim, value.notificationAppIcon,
+                value.fullNotificationBody, value.smallLight || value.largeLight,
+                value.smallMotion || value.largeMotion, value.countdownEnabled)
+            val enabledCount = flags.count { it }
+            val fraction = enabledCount.toFloat() / flags.size
+            val colors = DynovaTheme.colors
+            GlassHeroCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlassIconBubble(icon = DynovaIcons.Layers, size = 38.dp, accent = DynovaPreviewAccents.Alert)
+                    Column(Modifier.weight(1f)) {
+                        DynovaText(if (fa) "بستهٔ سازگاری" else "Compatibility bundle",
+                            style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                        DynovaText(if (fa) "$enabledCount / ${flags.size} گروه روشن" else "$enabledCount / ${flags.size} groups enabled",
+                            style = DynovaTheme.typography.title, color = colors.textHeadline)
+                    }
+                    DynovaRadialProgressRing(progress = fraction, color = DynovaPreviewAccents.Alert, size = 52.dp, strokeWidth = 4.dp) {
+                        DynovaText("${(fraction * 100).roundToInt()}%", style = DynovaTheme.typography.labelTabular,
+                            color = colors.textHeadline, maxLines = 1)
+                    }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    flags.forEach { on ->
+                        Box(Modifier.weight(1f).height(3.dp).clip(CircleShape)
+                            .background(if (on) DynovaPreviewAccents.Alert else colors.textSecondary.copy(alpha = .15f)))
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+                DynovaText(if (fa) "شمارش بر اساس تنظیمات ذخیره‌شده است؛ نور و حرکت وقتی حداقل یکی از حالت‌ها روشن باشد شمرده می‌شوند."
+                    else "Counts saved settings; lighting and motion count when at least one mode is enabled.",
+                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
+            }
+        }
         item(key = "additions") {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 DynovaSectionHeader(title = if (fa) "گزینه‌های قابل انتخاب" else "OPTIONAL FEATURES")

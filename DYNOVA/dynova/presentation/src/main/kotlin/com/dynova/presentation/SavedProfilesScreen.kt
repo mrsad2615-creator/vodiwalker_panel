@@ -2,6 +2,7 @@ package com.dynova.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -13,9 +14,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaIcons
+import com.dynova.designsystem.DynovaPreviewAccents
+import com.dynova.designsystem.GlassHeroCard
+import com.dynova.designsystem.GlassIconBubble
 import com.dynova.designsystem.DynovaModalSheet
 import com.dynova.designsystem.DynovaSectionHeader
 import com.dynova.designsystem.DynovaText
@@ -32,6 +37,7 @@ import kotlinx.coroutines.launch
 internal fun SavedProfilesScreen(deps: DynovaAppDependencies, bottomInset: Dp, onBack: () -> Unit) {
     val repo = deps.coordinator.settingsRepository
     val profiles by repo.savedProfiles.collectAsState()
+    val settings by repo.settings.collectAsState()
     val status by repo.profileStorageStatus.collectAsState()
     val scope = rememberCoroutineScope()
     val fa = DynovaTheme.isPersian
@@ -53,7 +59,20 @@ internal fun SavedProfilesScreen(deps: DynovaAppDependencies, bottomInset: Dp, o
     DynovaPageColumn(title = if (fa) "نمایه‌های جزیره" else "Island profiles",
         subtitle = if (fa) "سبک‌های شخصی، آماده برای استفاده" else "Your saved island styles", bottomInset = bottomInset, onBack = onBack) {
         item(key = "profile_description") {
-            GlassCard {
+            GlassHeroCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    GlassIconBubble(icon = DynovaIcons.Layers, size = 38.dp, accent = DynovaPreviewAccents.Rose)
+                    Column(Modifier.weight(1f)) {
+                        DynovaText(if (fa) "نمایه‌های ذخیره‌شده" else "Saved profiles",
+                            style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                        DynovaText("${profiles.size} " + if (fa) "نمایه" else if (profiles.size == 1) "profile" else "profiles",
+                            style = DynovaTheme.typography.titleLarge, color = colors.textHeadline)
+                    }
+                    DynovaText(settings.themeMode.name.replace('_', ' '), style = DynovaTheme.typography.caption,
+                        color = colors.textSecondary, maxLines = 1, modifier = Modifier.weight(.6f, fill = false))
+                }
+                Spacer(Modifier.height(12.dp))
                 DynovaText(if (fa) "از تنظیمات فعلی ظاهر، موقعیت، جلوه‌ها، ژست‌ها و حالت جزیره یک نمایه بسازید. این نمایه بکاپ کامل نیست؛ تاریخچه، مجوزها و فیلتر برنامه‌ها را شامل نمی‌شود. زمان فعال حالت فیلم تغییر نمی‌کند."
                     else "Save current appearance, position, effects, gestures and island mode. Profiles are not full backups: history, permissions and app filters are not included. Active movie deadlines are preserved.",
                     style = DynovaTheme.typography.body, color = colors.textSecondary)
@@ -73,7 +92,14 @@ internal fun SavedProfilesScreen(deps: DynovaAppDependencies, bottomInset: Dp, o
                 when {
                     status == ProfileStorageStatus.LOADING -> DynovaText(if (fa) "در حال بارگذاری…" else "Loading…", style = DynovaTheme.typography.body, color = colors.textSecondary)
                     status == ProfileStorageStatus.ERROR -> DynovaText(if (fa) "خواندن نمایه‌ها ناموفق بود؛ دادهٔ موجود حفظ شده است." else "Profiles could not be read; existing data has been retained.", style = DynovaTheme.typography.body, color = colors.textSecondary)
-                    profiles.isEmpty() -> DynovaText(if (fa) "هنوز نمایه‌ای ذخیره نشده است." else "No saved profiles yet.", style = DynovaTheme.typography.body, color = colors.textSecondary)
+                    profiles.isEmpty() -> GlassCard {
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            GlassIconBubble(icon = DynovaIcons.Plus, size = 44.dp, accent = DynovaPreviewAccents.Rose)
+                            DynovaText(if (fa) "هنوز نمایه‌ای ذخیره نشده است." else "No saved profiles yet.",
+                                style = DynovaTheme.typography.body, color = colors.textSecondary)
+                        }
+                    }
                     else -> profiles.forEach { profile ->
                         GlassCard {
                             DynovaText(profile.name, style = DynovaTheme.typography.title, color = colors.textHeadline)

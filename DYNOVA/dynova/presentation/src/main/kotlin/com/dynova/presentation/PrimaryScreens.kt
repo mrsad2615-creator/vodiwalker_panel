@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.core.IntentLauncherHelper
@@ -49,6 +51,7 @@ import com.dynova.designsystem.DynovaModalSheet
 import com.dynova.designsystem.DynovaMusicSeekBar
 import com.dynova.designsystem.DynovaMusicVisualizer
 import com.dynova.designsystem.DynovaPalette
+import com.dynova.designsystem.DynovaPreviewAccents
 import com.dynova.designsystem.DynovaRadius
 import com.dynova.designsystem.DynovaSectionHeader
 import com.dynova.designsystem.DynovaSegmentedControl
@@ -651,34 +654,36 @@ internal fun AppearanceScreen(
         item(key = "themes") {
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(title = if (isFa) "تم‌های اختصاصی DYNOVA" else "SIGNATURE THEMES")
-                ThemePreviewCard(
-                    mode = DynovaThemeMode.NOIR_GLASS,
-                    title = "NOIR GLASS",
-                    subtitle = if (isFa) "مشکی لطیف، شیشهٔ ظریف و پس‌زمینهٔ محافظ برای جزیره" else "Soft black glass with an opaque island backdrop",
-                    selected = settings.themeMode == DynovaThemeMode.NOIR_GLASS,
-                    onClick = { scope.launch { repo.update { it.copy(themeMode = DynovaThemeMode.NOIR_GLASS) } } }
-                )
-                ThemePreviewCard(
-                    mode = DynovaThemeMode.OBSIDIAN_CHROME,
-                    title = "OBSIDIAN CHROME",
-                    subtitle = if (isFa) "مشکی ابسیدین، شیشه دودی، لبه کرومی و درخشش نقره‌ای" else "Deep black obsidian, smoked glass & specular chrome rim",
-                    selected = settings.themeMode == DynovaThemeMode.OBSIDIAN_CHROME,
-                    onClick = { scope.launch { repo.update { it.copy(themeMode = DynovaThemeMode.OBSIDIAN_CHROME) } } }
-                )
-                ThemePreviewCard(
-                    mode = DynovaThemeMode.CRYSTAL_WHITE,
-                    title = "CRYSTAL WHITE",
-                    subtitle = if (isFa) "شیشه کریستالی روشن، سفید صدفی، انعکاس نقره‌ای و تایپوگرافی مشکی" else "Luminous pearl crystal, silver edge contour & obsidian ink",
-                    selected = settings.themeMode == DynovaThemeMode.CRYSTAL_WHITE,
-                    onClick = { scope.launch { repo.update { it.copy(themeMode = DynovaThemeMode.CRYSTAL_WHITE) } } }
-                )
-                ThemePreviewCard(
-                    mode = DynovaThemeMode.PRISMATIC_MONO,
-                    title = "PRISMATIC MONO",
-                    subtitle = if (isFa) "شکست نور منشوری سفید و نقره‌ای چندتوقف بدون هیچ رنگ اشباع" else "Multi-stop achromatic light dispersion across carbon glass",
-                    selected = settings.themeMode == DynovaThemeMode.PRISMATIC_MONO,
-                    onClick = { scope.launch { repo.update { it.copy(themeMode = DynovaThemeMode.PRISMATIC_MONO) } } }
-                )
+                GlassCard {
+                    ThemePreviewCard(
+                        mode = DynovaThemeMode.NOIR_GLASS,
+                        title = "NOIR GLASS",
+                        subtitle = if (isFa) "مشکی لطیف، شیشهٔ ظریف و پس‌زمینهٔ محافظ برای جزیره" else "Soft black glass with an opaque island backdrop",
+                        selected = settings.themeMode == DynovaThemeMode.NOIR_GLASS,
+                        onClick = { scope.launch { repo.update { it.copy(themeMode = DynovaThemeMode.NOIR_GLASS) } } }
+                    )
+                    ThemePreviewCard(
+                        mode = DynovaThemeMode.OBSIDIAN_CHROME,
+                        title = "OBSIDIAN CHROME",
+                        subtitle = if (isFa) "مشکی ابسیدین، شیشه دودی، لبه کرومی و درخشش نقره‌ای" else "Deep black obsidian, smoked glass & specular chrome rim",
+                        selected = settings.themeMode == DynovaThemeMode.OBSIDIAN_CHROME,
+                        onClick = { scope.launch { repo.update { it.copy(themeMode = DynovaThemeMode.OBSIDIAN_CHROME) } } }
+                    )
+                    ThemePreviewCard(
+                        mode = DynovaThemeMode.CRYSTAL_WHITE,
+                        title = "CRYSTAL WHITE",
+                        subtitle = if (isFa) "شیشه کریستالی روشن، سفید صدفی، انعکاس نقره‌ای و تایپوگرافی مشکی" else "Luminous pearl crystal, silver edge contour & obsidian ink",
+                        selected = settings.themeMode == DynovaThemeMode.CRYSTAL_WHITE,
+                        onClick = { scope.launch { repo.update { it.copy(themeMode = DynovaThemeMode.CRYSTAL_WHITE) } } }
+                    )
+                    ThemePreviewCard(
+                        mode = DynovaThemeMode.PRISMATIC_MONO,
+                        title = "PRISMATIC MONO",
+                        subtitle = if (isFa) "شکست نور منشوری سفید و نقره‌ای چندتوقف بدون هیچ رنگ اشباع" else "Multi-stop achromatic light dispersion across carbon glass",
+                        selected = settings.themeMode == DynovaThemeMode.PRISMATIC_MONO,
+                        onClick = { scope.launch { repo.update { it.copy(themeMode = DynovaThemeMode.PRISMATIC_MONO) } } }
+                    )
+                }
             }
         }
 
@@ -935,71 +940,43 @@ private fun ThemePreviewCard(
 ) {
     val scheme = DynovaColorSchemes.forMode(mode)
     val colors = DynovaTheme.colors
-    GlassCard(
-        level = if (selected) GlassElevationLevel.Level2 else GlassElevationLevel.Level1,
-        onClick = onClick
+    val accent = DynovaPreviewAccents.Music
+    val rowShape = RoundedCornerShape(15.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth()
+            .semantics { this.selected = selected }
+            .dynovaPressable(onClick = onClick)
+            .clip(rowShape)
+            .background(if (selected) accent.copy(alpha = if (colors.isLight) .07f else .09f) else Color.Transparent)
+            .border(DynovaSpacing.GlassBorderWidth,
+                if (selected) accent.copy(alpha = .34f) else Color.Transparent, rowShape)
+            .padding(9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)
+        Box(
+            modifier = Modifier.size(52.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(listOf(scheme.surfaceElevated, scheme.surfaceBase, scheme.background)))
+                .border(DynovaSpacing.SpecularLineThickness,
+                    colors.borderStrong.copy(alpha = if (selected) .5f else .26f), RoundedCornerShape(16.dp)),
+            contentAlignment = Alignment.Center
         ) {
-            // Live miniature layered glass swatch representing exact theme palette
-            Box(
-                modifier = Modifier
-                    .width(64.dp)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(DynovaRadius.Button))
-                    .background(
-                        if (mode == DynovaThemeMode.PRISMATIC_MONO) {
-                            Brush.linearGradient(
-                                listOf(DynovaPalette.Gunmetal, DynovaPalette.Obsidian, DynovaPalette.ChromeSilver.copy(alpha = 0.45f))
-                            )
-                        } else {
-                            Brush.verticalGradient(listOf(scheme.background, scheme.surfaceBase))
-                        }
-                    )
-                    .border(
-                        width = DynovaSpacing.SpecularLineThickness,
-                        color = colors.borderStrong.copy(alpha = if (selected) 0.55f else 0.22f),
-                        shape = RoundedCornerShape(DynovaRadius.Button)
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Box(
-                    modifier = Modifier
-                        .width(36.dp)
-                        .height(12.dp)
-                        .clip(CircleShape)
-                        .background(scheme.textHeadline)
-                )
+            Box(Modifier.width(24.dp).height(9.dp).clip(CircleShape).background(scheme.capsuleBase)
+                .border(DynovaSpacing.SpecularLineThickness, scheme.borderStrong.copy(alpha = .35f), CircleShape),
+                contentAlignment = Alignment.Center) {
+                Box(Modifier.width(9.dp).height(3.dp).clip(CircleShape).background(accent.copy(alpha = .85f)))
             }
-
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)
-            ) {
-                DynovaText(
-                    text = title,
-                    style = DynovaTheme.typography.title,
-                    color = colors.textHeadline
-                )
-                DynovaText(
-                    text = subtitle,
-                    style = DynovaTheme.typography.label,
-                    color = colors.textSecondary,
-                    maxLines = 2
-                )
-            }
-
-            if (selected) {
-                GlassIconBubble(
-                    icon = DynovaIcons.Check,
-                    active = true,
-                    size = DynovaSpacing.Space32,
-                    iconSize = DynovaSpacing.IconSizeSmall
-                )
-            }
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+            DynovaText(title, style = DynovaTheme.typography.body, color = colors.textHeadline, maxLines = 1)
+            DynovaText(subtitle, style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 3)
+        }
+        Box(Modifier.size(22.dp).clip(CircleShape)
+            .background(if (selected) accent else Color.Transparent)
+            .border(DynovaSpacing.GlassBorderWidth, if (selected) accent else colors.borderStrong.copy(alpha = .2f), CircleShape),
+            contentAlignment = Alignment.Center) {
+            if (selected) DynovaIcon(DynovaIcons.Check, contentDescription = null, size = 12.dp, tint = DynovaPalette.AbsoluteBlack)
         }
     }
 }

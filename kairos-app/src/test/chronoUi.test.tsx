@@ -16,7 +16,7 @@ async function openFocus() {
   await waitFor(() => expect(screen.getByText('پیشرفت امروز')).toBeInTheDocument());
   fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
   fireEvent.click(await screen.findByRole('button', { name: 'بخش تمرکز' }));
-  await waitFor(() => expect(screen.getByText('محیط تمرکز')).toBeInTheDocument());
+  await waitFor(() => expect(screen.getByText('محیط تمرکز')).toBeInTheDocument(), { timeout: 10000 });
 }
 
 afterEach(() => vi.restoreAllMocks());

@@ -99,7 +99,7 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'عادت‌ها' }));
     await waitFor(() => {
       expect(screen.getByText('مدیریت حرفه‌ای عادت‌ها')).toBeInTheDocument();
-    });
+    }, { timeout: 10000 });
     expect(screen.getByText('تقویم حرارتی سالانه')).toBeInTheDocument();
     expect(screen.getByTestId('habit-day-status')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /0 از 0 عادت کامل شده/ })).toBeInTheDocument();

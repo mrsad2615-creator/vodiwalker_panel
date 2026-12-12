@@ -30,6 +30,7 @@ import com.hadaf.core.database.entity.TrialEvent
 import com.hadaf.core.database.entity.UserPreference
 import com.hadaf.core.database.entity.UserProfile
 import com.hadaf.core.database.entity.UxEvent
+import com.hadaf.core.database.entity.XpAward
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.ExerciseId
@@ -61,7 +62,8 @@ import com.hadaf.domain.psychometrics.reading.ReadingPsychometricsEngine
         ReadingQuestion::class,
         UserPreference::class,
         BackupMetadata::class,
-        UxEvent::class
+        UxEvent::class,
+        XpAward::class
     ],
     version = HadafDatabase.SCHEMA_VERSION,
     exportSchema = true
@@ -75,7 +77,7 @@ abstract class HadafDatabase : RoomDatabase() {
     abstract fun assessmentAndPlannerDao(): AssessmentAndPlannerDao
 
     companion object {
-        const val SCHEMA_VERSION = 4
+        const val SCHEMA_VERSION = 5
         const val DATABASE_NAME = "hadaf_nexus_vault.db"
         const val DEFAULT_PROFILE_ID = "profile_local_primary"
         const val DEFAULT_PREF_ID = "pref_local_primary"
@@ -187,8 +189,76 @@ object HadafMigrations {
         }
     }
 
+    /**
+     * v4 → v5: momentum becomes a ledger instead of a formula.
+     *
+     * The backfill is deliberate and conservative: one row per scored session at the base rate, one
+     * row per cleared stage, one row per closed gate. Frontier bonuses cannot be reconstructed — the
+     * database never recorded which stage was open at the time — so they are not invented; an upgrade
+     * starts the ledger slightly lower than a lifetime total computed from rules would have been, and
+     * that is the honest direction to be wrong in.
+     */
+    val MIGRATION_4_5 = object : Migration(4, 5) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `xp_awards` (
+                    `award_id` TEXT NOT NULL,
+                    `profile_id` TEXT NOT NULL,
+                    `exercise_id` TEXT NOT NULL,
+                    `stage` INTEGER NOT NULL,
+                    `kind` TEXT NOT NULL,
+                    `xp` INTEGER NOT NULL,
+                    `epoch_day` INTEGER NOT NULL,
+                    `created_at_epoch_ms` INTEGER NOT NULL,
+                    PRIMARY KEY(`award_id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_xp_awards_profile_id_epoch_day` ON `xp_awards` (`profile_id`, `epoch_day`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_xp_awards_kind` ON `xp_awards` (`kind`)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS `index_xp_awards_created_at_epoch_ms` ON `xp_awards` (`created_at_epoch_ms`)")
+
+            // Backfill: scored sessions at the published base rate.
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO `xp_awards`
+                    (`award_id`, `profile_id`, `exercise_id`, `stage`, `kind`, `xp`, `epoch_day`, `created_at_epoch_ms`)
+                SELECT 'xp_backfill_' || `session_id`, `profile_id`, `exercise_id`, 0,
+                       'SCORED_SESSION', 20, `completed_at_epoch_ms` / 86400000, `completed_at_epoch_ms`
+                FROM `exercise_sessions`
+                WHERE `is_practice` = 0
+                """.trimIndent()
+            )
+            // Backfill: cleared stages and closed gates, dated at the upgrade moment because the
+            // clearing moment was never stored.
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO `xp_awards`
+                    (`award_id`, `profile_id`, `exercise_id`, `stage`, `kind`, `xp`, `epoch_day`, `created_at_epoch_ms`)
+                SELECT 'xp_backfill_stage_' || `exercise_id`, 'profile_local_primary', `exercise_id`,
+                       `cleared_stages`, 'STAGE_BACKFILL', `cleared_stages` * 30,
+                       CAST(strftime('%s','now') / 86400 AS INTEGER), CAST(strftime('%s','now') AS INTEGER) * 1000
+                FROM `exercise_definitions`
+                WHERE `cleared_stages` > 0
+                """.trimIndent()
+            )
+            db.execSQL(
+                """
+                INSERT OR IGNORE INTO `xp_awards`
+                    (`award_id`, `profile_id`, `exercise_id`, `stage`, `kind`, `xp`, `epoch_day`, `created_at_epoch_ms`)
+                SELECT 'xp_backfill_gate_' || `exercise_id`, 'profile_local_primary', `exercise_id`,
+                       `cleared_stages`, 'GATE_BACKFILL', (`cleared_stages` / 6) * 60,
+                       CAST(strftime('%s','now') / 86400 AS INTEGER), CAST(strftime('%s','now') AS INTEGER) * 1000
+                FROM `exercise_definitions`
+                WHERE `cleared_stages` >= 6
+                """.trimIndent()
+            )
+        }
+    }
+
     /** Every migration the database knows, in order. */
-    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    val ALL: Array<Migration> = arrayOf(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
 }
 
 /**

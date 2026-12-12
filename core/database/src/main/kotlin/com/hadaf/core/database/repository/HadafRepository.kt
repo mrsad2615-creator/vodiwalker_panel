@@ -38,6 +38,8 @@ import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.core.database.analytics.UxRecorder
 import com.hadaf.domain.psychometrics.goal.GoalEngine
+import com.hadaf.core.database.entity.XpAward
+import com.hadaf.domain.psychometrics.goal.Momentum
 import com.hadaf.domain.psychometrics.goal.ReminderPolicy
 import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.domain.psychometrics.model.LaboratoryId
@@ -179,7 +181,9 @@ class HadafRepository @Inject constructor(
     suspend fun recordStageOutcome(
         exerciseId: ExerciseId,
         stage: Int,
-        passed: Boolean
+        passed: Boolean,
+        /** The committed session, so a retried call cannot pay twice. */
+        sessionId: String? = null
     ): LadderPosition = withContext(Dispatchers.IO) {
         val definition = database.catalogDao().getExerciseById(exerciseId.id)
             ?: return@withContext LadderPosition(
@@ -198,6 +202,17 @@ class HadafRepository @Inject constructor(
             currentStage = nextStage,
             engineLoad = StageLadder.load(nextStage)
         )
+        // Momentum is paid here, once, from the same function that prints the receipt: the run was on
+        // the open stage (atFrontier), and a passed stage is a cleared stage. Practice never reaches
+        // this method, which is why practice cannot pay anything — a structural fact, not a check.
+        payMomentum(
+            sessionId = sessionId,
+            exerciseId = exerciseId,
+            stage = stage,
+            passed = passed,
+            atEpochMs = System.currentTimeMillis()
+        )
+
         LadderPosition(
             exerciseId = exerciseId,
             clearedStages = cleared,
@@ -206,6 +221,50 @@ class HadafRepository @Inject constructor(
             isMaintenance = StageLadder.isMaintenance(cleared)
         )
     }
+
+    /**
+     * Write one row per event the receipt names.
+     *
+     * Rows, not a total: a total recomputed from rules rewrites the past every time a rule changes,
+     * and the league would then compare this week against a history that never happened.
+     */
+    private suspend fun payMomentum(
+        sessionId: String?,
+        exerciseId: ExerciseId,
+        stage: Int,
+        passed: Boolean,
+        atEpochMs: Long
+    ) {
+        val receipt = Momentum.receiptFor(
+            scored = true,
+            atFrontier = true,
+            clearedStage = passed,
+            clearedStageNumber = if (passed) stage else null
+        )
+        if (receipt.total <= 0) return
+        val day = atEpochMs / 86_400_000L
+        val token = sessionId ?: "np_${atEpochMs}_${exerciseId.id}_$stage"
+        val rows = receipt.lines.map { line ->
+            XpAward(
+                awardId = "xp_${token}_${line.event.name}",
+                profileId = HadafDatabase.DEFAULT_PROFILE_ID,
+                exerciseId = exerciseId.id,
+                stage = if (line.event == Momentum.Receipt.Event.SCORED_SESSION) 0 else stage,
+                kind = line.event.name,
+                xp = line.xp,
+                epochDay = day,
+                createdAtEpochMs = atEpochMs
+            )
+        }
+        database.profileDao().insertXpAwards(rows)
+    }
+
+    /** Lifetime XP, read from the ledger rather than recomputed. */
+    suspend fun totalXp(): Int = database.profileDao().totalXp(HadafDatabase.DEFAULT_PROFILE_ID)
+
+    /** The ledger since a day, newest last, for the league and the strip. */
+    suspend fun xpAwardsSince(epochDay: Long): List<XpAward> =
+        database.profileDao().xpAwardsSince(HadafDatabase.DEFAULT_PROFILE_ID, epochDay)
 
     /**
      * Lifts a row written before the ladder existed onto stage 1 … 36 without losing the user's

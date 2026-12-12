@@ -93,4 +93,40 @@ class MomentumTest {
         assertEquals(0, Momentum.levelFor(Momentum.XP_PER_LEVEL).intoLevelXp)
         assertEquals(Momentum.XP_PER_LEVEL, Momentum.levelFor(-50).remainingXp)
     }
+
+    @Test
+    fun theLedgerGroupsIntoIsoWeeks() {
+        // 2026-12-01 is a Tuesday (epoch day 20_788); the previous Monday is 20_787.
+        val awards = listOf(
+            20_787L to 20,
+            20_788L to 30,
+            20_780L to 20, // the week before
+            20_774L to 50  // two weeks before
+        )
+        val weeks = Momentum.weeklyTotals(awards)
+        // Keys are the Monday of each ISO week, computed by the engine rather than typed here: a test
+        // that hard-codes a calendar is a test of my arithmetic, not of the code's.
+        assertEquals(50, weeks[GoalEngine.weekStart(20_787L)])
+        assertEquals(20, weeks[GoalEngine.weekStart(20_780L)])
+        assertEquals(50, weeks[GoalEngine.weekStart(20_774L)])
+        assertEquals(3, weeks.size)
+    }
+
+    @Test
+    fun thisWeekIsSeparatedFromTheHistoryNewestFirst() {
+        val awards = listOf(
+            20_788L to 20,
+            20_780L to 20,
+            20_774L to 50
+        )
+        val (thisWeek, history) = Momentum.thisWeekAndHistory(awards, 20_788L)
+        assertEquals(20, thisWeek)
+        assertEquals(listOf(20, 50), history)
+    }
+
+    @Test
+    fun aQuietWeekIsAbsentRatherThanZero() {
+        val weeks = Momentum.weeklyTotals(listOf(20_760L to 20))
+        assertFalse(weeks.containsKey(20_787L))
+    }
 }

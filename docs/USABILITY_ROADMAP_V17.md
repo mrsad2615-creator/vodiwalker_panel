@@ -63,8 +63,9 @@ described as quiet, not as failure (tested: no guilt words in either language).
    open stage +8 · stage cleared +30 · gate +60 — total`, generated from the same call that pays it.
 3. ~~Reminder delivery~~ — shipped in v16.2: one alarm, one notification, re-armed, re-checked.
 4. ~~Assessment loop~~ — shipped in v16.3, including its measurement.
-5. **Badge audit after four weeks**: Hamari's finding is that badges decay into noise. If a badge has
-   not been looked at in four weeks, it gets removed rather than defended.
+5. **Badge audit after four weeks**: Hamari's finding is that badges decay into noise. The strip now
+   shows the newest three rather than the first three, so an old badge has to keep earning its place
+   against newer ones; a badge that has not been *earned* by anyone in four weeks still gets deleted.
 6. ~~Onboarding measurement~~ — shipped in v16.3: seen and finished are both recorded, so the funnel
    has data from the next first-run onward.
 7. **A shortcut for the fourth-minute stop**: the early-stop elapsed time will say whether protocols

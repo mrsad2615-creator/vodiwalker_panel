@@ -106,6 +106,25 @@ object Momentum {
         return Receipt(scored = true, lines = lines, total = awardFor(scored, atFrontier, clearedStage, clearedStageNumber))
     }
 
+    /**
+     * Group an award ledger into weeks, keyed by the ISO week's Monday.
+     *
+     * The ledger is the only place XP has a date, so this is where "this week" and "your median week"
+     * come from. It is a pure function of `(epochDay, xp)` pairs precisely so it can be tested without
+     * a database, and so the same grouping serves the league, the strip and any future report.
+     */
+    fun weeklyTotals(awards: List<Pair<Long, Int>>): Map<Long, Int> =
+        awards.groupBy { (epochDay, _) -> GoalEngine.weekStart(epochDay) }
+            .mapValues { (_, rows) -> rows.sumOf { (_, xp) -> xp.coerceAtLeast(0) } }
+
+    /** This week's total and the totals of the weeks before it, newest first. */
+    fun thisWeekAndHistory(awards: List<Pair<Long, Int>>, todayEpochDay: Long): Pair<Int, List<Int>> {
+        val weeks = weeklyTotals(awards)
+        val thisWeek = GoalEngine.weekStart(todayEpochDay)
+        val past = weeks.filterKeys { it < thisWeek }.toSortedMap(compareByDescending { it }).values.toList()
+        return (weeks[thisWeek] ?: 0) to past
+    }
+
     // ── levels ─────────────────────────────────────────────────────────────────────────────
 
     /** XP per level. Fixed, so two people never have different-sized levels for the same work. */

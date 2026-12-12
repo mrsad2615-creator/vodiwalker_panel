@@ -294,9 +294,14 @@ class HomeNexusViewModel @Inject constructor(
         val totalCleared = exerciseRows.sumOf { it.clearedStages.coerceIn(0, StageLadder.STAGE_COUNT) }
         val gatesCleared = exerciseRows.sumOf { (it.clearedStages.coerceIn(0, StageLadder.STAGE_COUNT)) / StageLadder.STEPS_PER_PHASE }
         val scoredAll = sessions.count { !it.session.isPractice }
-        val totalXp = scoredAll * Momentum.XP_SCORED_SESSION +
-            totalCleared * Momentum.XP_STAGE_CLEAR +
-            gatesCleared * Momentum.XP_GATE_CLEAR
+        // XP is read from the append-only award ledger, never recomputed from current counts: a rule
+        // change must not rewrite what last month actually paid.
+        val awards = repository.xpAwardsSince(nowDay - 8 * 7L)
+        val totalXp = repository.totalXp()
+        val (thisWeekXp, previousWeeksXp) = Momentum.thisWeekAndHistory(
+            awards = awards.map { it.epochDay to it.xp },
+            todayEpochDay = nowDay
+        )
         val scoredByWeek = sessions
             .filter { !it.session.isPractice }
             .groupBy { GoalEngine.weekStart(it.session.completedAtEpochMs / 86_400_000L) }
@@ -309,13 +314,11 @@ class HomeNexusViewModel @Inject constructor(
             gatesCleared = gatesCleared,
             weeksOnPlan = weeksOnPlan
         )
-        // Only scored-session XP can be dated, so only it enters the weekly league. Stage and gate
-        // bonuses are lifetime totals; putting them into a week would require guessing their date.
+        // Every award now carries its own day, so the league compares complete weeks — session,
+        // stage and gate lines alike — instead of only the part that happened to be datable.
         val league = Momentum.personalLeague(
-            thisWeekXp = weekScored * Momentum.XP_SCORED_SESSION,
-            previousWeeksXp = scoredByWeek
-                .filterKeys { it < weekStart }
-                .values.map { rels -> rels.size * Momentum.XP_SCORED_SESSION }
+            thisWeekXp = thisWeekXp,
+            previousWeeksXp = previousWeeksXp
         )
         val momentumUi = MomentumUi(
             totalXp = totalXp,
@@ -991,7 +994,10 @@ fun HomeNexusHubScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                momentum.badges.take(3).forEach { badge ->
+                                // Milestones are ordered easiest-first, so the tail is the most
+                                // recently earned: a strip of the oldest badges describes a beginner
+                                // forever.
+                                momentum.badges.takeLast(3).forEach { badge ->
                                     Text(
                                         text = badge.resolve(lang),
                                         style = NexusTheme.typography.technicalMetadata,

@@ -271,7 +271,8 @@ class MemoryLaboratoryViewModel @Inject constructor(
                 repository.recordStageOutcome(
                     exerciseId = current.selectedExercise,
                     stage = current.activeStage,
-                    passed = passed
+                    passed = passed,
+                    sessionId = outcome.sessionId
                 )
             }
             internalState.update {

@@ -1,3 +1,14 @@
+## v16.5 — Momentum becomes a ledger, so no week can rewrite itself (2026-12-01)
+
+The last known simplification in the goal loop is gone. XP used to be recomputed on every home render from current counts (sessions × 20 + cleared × 30 + gates × 60), which meant a rule change would silently rewrite every past week, and the league compared this week against a history that had never been paid.
+
+1. **`xp_awards` (schema v5) is an append-only ledger.** One row per paid event — `SCORED_SESSION`, `FRONTIER`, `STAGE_CLEARED`, `GATE_CLEARED` — each carrying its own epoch day, the stage, and the session token in the primary key. `recordStageOutcome` pays it from `Momentum.receiptFor`, the same function the post-session bar prints, so the receipt and the payment cannot diverge. A retried commit cannot pay twice, because the award id is derived from the session and the event.
+2. **The league now compares complete weeks.** `Momentum.weeklyTotals` / `thisWeekAndHistory` group the ledger by ISO week, so stage and gate bonuses are dated rather than assumed; home reads `repository.totalXp()` and the awards of the last eight weeks instead of multiplying counts. Three new domain tests: the grouping, this-week-versus-history ordering, and the fact that a quiet week is absent rather than zero.
+3. **`MIGRATION_4_5` backfills conservatively.** One row per scored session at the base rate, one per cleared stage, one per closed gate — and **no frontier bonuses**, because the database never recorded which stage was open at the time and inventing them would be fabricating history. An upgraded install starts slightly lower than the old formula and is honest about it; the comment says why.
+4. **Practice still cannot pay, structurally.** Practice runs never reach `recordStageOutcome`, so there is no flag to forget and no branch to regress.
+5. **The badge strip shows the newest three.** Milestones are ordered easiest-first, so `takeLast(3)` is the recent history; `take(3)` had been quietly describing a beginner forever.
+6. Tests 335/335 (3 new), `android-check` 0 failures.
+
 ## v16.4 — The card obeys the plan, and the log reads its own early stops (2026-12-01)
 
 1. **Home no longer suggests training on a rest day.** The today-card had one job and got it wrong twice: it prescribed a protocol on a day the person's own plan had set aside for rest, and it kept prescribing one after the week's target was met. It now has four honest states in a fixed order — **baseline due** (calibrate first), **rest day** («استراحت بخشی از پروتکل است، نه وقفه‌ای در آن», with practice offered as an option that pays nothing), **week complete** (anything more is optional and the target does not move), and only then the ranked suggestion with its reason. A suggestion that ignores its own plan teaches a person that the plan is decoration.

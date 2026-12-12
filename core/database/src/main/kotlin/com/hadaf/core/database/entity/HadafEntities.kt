@@ -882,3 +882,38 @@ data class BackupMetadata(
     @ColumnInfo(name = "created_at_epoch_ms")
     val createdAtEpochMs: Long
 )
+
+// 21. XpAward — momentum as an append-only ledger, never as a recomputed total.
+//
+// A total that is recomputed from rules will change the day a rule changes, and every past week then
+// silently rewrites itself. One row per paid event keeps the history fixed: the league reads the same
+// rows it wrote, and a receipt can always be reconstructed from what was actually paid.
+@Entity(
+    tableName = "xp_awards",
+    indices = [
+        Index(value = ["profile_id", "epoch_day"]),
+        Index(value = ["kind"]),
+        Index(value = ["created_at_epoch_ms"])
+    ]
+)
+data class XpAward(
+    @PrimaryKey
+    @ColumnInfo(name = "award_id")
+    val awardId: String,
+    @ColumnInfo(name = "profile_id")
+    val profileId: String,
+    @ColumnInfo(name = "exercise_id")
+    val exerciseId: String,
+    /** The stage the run was on; 0 for the session line itself and for backfilled rows. */
+    @ColumnInfo(name = "stage")
+    val stage: Int,
+    /** One of [com.hadaf.domain.psychometrics.goal.Momentum.Receipt.Event]. */
+    @ColumnInfo(name = "kind")
+    val kind: String,
+    @ColumnInfo(name = "xp")
+    val xp: Int,
+    @ColumnInfo(name = "epoch_day")
+    val epochDay: Long,
+    @ColumnInfo(name = "created_at_epoch_ms")
+    val createdAtEpochMs: Long
+)

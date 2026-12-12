@@ -28,6 +28,7 @@ import com.hadaf.core.database.entity.TrialEvent
 import com.hadaf.core.database.entity.UserPreference
 import com.hadaf.core.database.entity.UserProfile
 import com.hadaf.core.database.entity.UxEvent
+import com.hadaf.core.database.entity.XpAward
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.LaboratoryId
@@ -403,4 +404,18 @@ interface AssessmentAndPlannerDao {
 
     @Query("DELETE FROM ux_events WHERE created_at_epoch_ms < :cutoffEpochMs")
     suspend fun pruneUxEventsBefore(cutoffEpochMs: Long): Int
+
+    // ── momentum ledger ────────────────────────────────────────────────────────────────────
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertXpAwards(awards: List<XpAward>)
+
+    @Query("SELECT COALESCE(SUM(xp), 0) FROM xp_awards WHERE profile_id = :profileId")
+    suspend fun totalXp(profileId: String): Int
+
+    @Query("SELECT * FROM xp_awards WHERE profile_id = :profileId AND epoch_day >= :fromEpochDay ORDER BY epoch_day ASC")
+    suspend fun xpAwardsSince(profileId: String, fromEpochDay: Long): List<XpAward>
+
+    @Query("SELECT * FROM xp_awards")
+    suspend fun getAllXpAwardsRaw(): List<XpAward>
 }

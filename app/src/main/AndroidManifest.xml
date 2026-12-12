@@ -11,6 +11,12 @@
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!--
+      A reboot clears every armed alarm. This permission only lets the app hear the reboot so it can
+      re-arm the same local reminder it had; nothing is read from the network or from other apps.
+    -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
     <application
         android:name=".HadafApplication"
         android:allowBackup="false"
@@ -39,6 +45,17 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.hadaf.core.database.reminder.FIRE" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Re-arms the reminder after a reboot or an app update: alarms do not survive either. -->
+        <receiver
+            android:name="com.hadaf.core.database.reminder.BootReminderReceiver"
+            android:exported="true"
+            android:directBootAware="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 

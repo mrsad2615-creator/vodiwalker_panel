@@ -14,10 +14,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
-import dagger.hilt.EntryPoint
-import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
-import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,13 +36,6 @@ import kotlinx.coroutines.launch
  *    answered; without the re-arm, the reminder works exactly once.
  */
 class ReminderReceiver : BroadcastReceiver() {
-
-    @EntryPoint
-    @InstallIn(SingletonComponent::class)
-    interface ReminderEntryPoint {
-        fun decisionSource(): ReminderDecisionSource
-        fun scheduler(): ReminderScheduler
-    }
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != ACTION_FIRE) return

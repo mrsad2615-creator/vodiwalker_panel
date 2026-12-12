@@ -1,3 +1,12 @@
+## v16.6 — A restore no longer resets the ladder or the XP, and a reboot no longer kills the reminder (2026-12-01)
+
+Two silent data losses and one silent feature failure, all found by reading the code rather than by a failing test.
+
+1. **Backups now carry the ladder position and the momentum ledger.** The encrypted vault restored sessions, metrics, plans and achievements — but *not* `clearedStages` / `currentStage`, and not the new XP rows. A successful restore therefore reset 36 stages of progress per protocol and set momentum back to zero, while reporting success. Both are now exported (`stageProgress`, `xpAwards`) and applied inside the same transaction, ladder first so the ledger and the sessions are restored against the same cleared count.
+2. **The reminder survives a reboot.** `AlarmManager` alarms do not persist across a restart; the app re-armed on launch but nothing re-armed if the app was not opened for days. `BootReminderReceiver` (with `RECEIVE_BOOT_COMPLETED` and no other new permission) re-asks the policy on `BOOT_COMPLETED` and on `MY_PACKAGE_REPLACED`, so an update cannot silently stop the reminder either. It schedules nothing new: a rest day or a finished week still arms nothing.
+3. **One entry point instead of two.** `ReminderEntryPoint` moved into its own file and is shared by the fire receiver and the boot receiver, so the graph has one door rather than a copy per component.
+4. Tests 335/335, `android-check` 0 failures.
+
 ## v16.5 — Momentum becomes a ledger, so no week can rewrite itself (2026-12-01)
 
 The last known simplification in the goal loop is gone. XP used to be recomputed on every home render from current counts (sessions × 20 + cleared × 30 + gates × 60), which meant a rule change would silently rewrite every past week, and the league compared this week against a history that had never been paid.

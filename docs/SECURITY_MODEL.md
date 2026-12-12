@@ -29,3 +29,18 @@ Follow this cryptographic pipeline for all exported `.hvlt` backup files:
 
 1. `previewEncryptedVault` decrypts and verifies the `AES-GCM` authentication tag and `SHA-256` payload hash in memory before touching SQLite.
 2. `restoreEncryptedVaultTransactionally` executes inside Room `withTransaction { ... }`. If any constraint or write error occurs, SQLite rolls back the entire transaction so existing user data is never partially overwritten.
+
+## Permissions, v16.6
+
+The app declares exactly four permissions and none of them can reach the network:
+
+| Permission | Why | What it cannot do |
+| --- | --- | --- |
+| `VIBRATE` | haptic confirmation of a response | nothing else |
+| `POST_NOTIFICATIONS` | show the local reminder the person asked for | cannot read other notifications |
+| `RECEIVE_BOOT_COMPLETED` | re-arm that reminder after a restart | cannot start anything at boot besides its own alarm |
+| *(none)* `INTERNET`, `ACCESS_NETWORK_STATE` | **intentionally absent** | the app has no socket, no HTTP client and no account |
+
+`AirGapSecurityAuditor.auditInstalledContext` asserts the absence of the two network permissions at
+startup and refuses to run if either appears. That check is the reason the reminder had to be local,
+and it is the reason a "personal league" is the only league this product can honestly offer.

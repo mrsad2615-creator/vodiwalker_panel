@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.core.TimeFormatter
@@ -148,6 +149,13 @@ internal fun ActivitiesScreen(
                 ActivityVisualCategory.RINGER -> if (isFa) "زنگ" else "Ringer"
                 ActivityVisualCategory.FLASHLIGHT -> if (isFa) "چراغ‌قوه" else "Flashlight"
             }
+            fun accent(category: ActivityVisualCategory): Color = when (category) {
+                ActivityVisualCategory.MUSIC, ActivityVisualCategory.DND -> Color(0xFFA477FF)
+                ActivityVisualCategory.CALL, ActivityVisualCategory.BATTERY -> Color(0xFF20E878)
+                ActivityVisualCategory.NOTIFICATION, ActivityVisualCategory.TIMER, ActivityVisualCategory.FLASHLIGHT -> Color(0xFFFFB82E)
+                ActivityVisualCategory.CONNECTIVITY, ActivityVisualCategory.VOLUME -> Color(0xFF61D8FF)
+                ActivityVisualCategory.RINGER -> Color(0xFFFF6EC7)
+            }
             val preview = when(selectedVisual) {
                 ActivityVisualCategory.MUSIC -> TestScenario.MUSIC
                 ActivityVisualCategory.CALL -> TestScenario.INCOMING_CALL
@@ -164,7 +172,8 @@ internal fun ActivitiesScreen(
                 DynovaSectionHeader(title = if (isFa) "شخصی‌سازی مستقل فعالیت‌ها" else "INDIVIDUAL ACTIVITY STYLES")
                 GlassCard {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                        categories.forEach { cat -> GlassChip(label = label(cat), selected = selectedVisual == cat, onClick = { selectedVisual = cat }) }
+                        categories.forEach { cat -> GlassChip(label = label(cat), selected = selectedVisual == cat,
+                            accent = accent(cat), onClick = { selectedVisual = cat }) }
                     }
                     Spacer(Modifier.height(DynovaSpacing.Space12))
                     DynovaText(if (isFa) "ظاهر و حرکت ${label(selectedVisual)} برای خود فعالیت ذخیره می‌شود؛ پنل هر فعالیت محتوای مخصوص خود را دارد. برای نور، کلید اصلی نور را روشن کنید."
@@ -191,7 +200,7 @@ internal fun ActivitiesScreen(
                                 ActivityVisualCategory.RINGER -> DynovaIcons.Silent
                                 ActivityVisualCategory.FLASHLIGHT -> DynovaIcons.Flashlight
                             }
-                            GlassIconBubble(icon = activityIcon, active = profile.lightEnabled, size = 38.dp)
+                            GlassIconBubble(icon = activityIcon, active = profile.lightEnabled, size = 38.dp, accent = accent(selectedVisual))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 DynovaText(label(selectedVisual), style = DynovaTheme.typography.title,
                                     color = colors.textHeadline, maxLines = 1)
@@ -202,7 +211,7 @@ internal fun ActivitiesScreen(
                                         else { if (isFa) "ساکن" else "Still" }),
                                     style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
                             }
-                            DynovaRadialProgressRing(progress = profile.intensity, color = colors.iconActive,
+                            DynovaRadialProgressRing(progress = profile.intensity, color = if (colors.isLight) colors.iconActive else accent(selectedVisual),
                                 size = 48.dp, strokeWidth = 4.dp) {
                                 DynovaText("${(profile.intensity * 100).roundToInt()}%",
                                     style = DynovaTheme.typography.labelTabular, color = colors.textHeadline, maxLines = 1)

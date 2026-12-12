@@ -238,13 +238,17 @@ fun GlassIconBubble(
     active: Boolean = false,
     size: Dp = DynovaSpacing.IconBubbleSize,
     iconSize: Dp = DynovaSpacing.IconSizeStandard,
-    contentDescription: String? = null
+    contentDescription: String? = null,
+    accent: Color? = null
 ) {
     val colors = DynovaTheme.colors
-    val fill = if (active) colors.bubbleActiveFill else colors.bubbleFill
+    // Preview accents are optional; neutral callers and light-theme contrast remain unchanged.
+    val tint = accent?.takeUnless { colors.isLight }
+    val fill = tint?.copy(alpha = 0.18f) ?: if (active) colors.bubbleActiveFill else colors.bubbleFill
     val borderAlpha = if (active) 0.28f else 0.14f
     val bubbleShape = if (colors.mode == DynovaThemeMode.NOIR_GLASS) RoundedCornerShape(12.dp) else CircleShape
     val iconColor = when {
+        tint != null -> tint
         active && colors.isLight -> colors.textInverse
         active -> colors.iconActive
         else -> colors.iconInactive
@@ -257,8 +261,8 @@ fun GlassIconBubble(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        fill.copy(alpha = 0.96f),
-                        fill.copy(alpha = 0.82f)
+                        if (tint != null) fill else fill.copy(alpha = 0.96f),
+                        if (tint != null) tint.copy(alpha = 0.08f) else fill.copy(alpha = 0.82f)
                     )
                 )
             )
@@ -409,12 +413,14 @@ fun GlassChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    accent: Color? = null
 ) {
     val colors = DynovaTheme.colors
     val shape = RoundedCornerShape(DynovaRadius.Chip)
-    val bg = if (selected) colors.controlTrackOn else colors.bubbleFill.copy(alpha = 0.88f)
-    val fg = if (selected) colors.textInverse else colors.textSecondary
+    val tint = accent?.takeIf { selected && !colors.isLight }
+    val bg = tint?.copy(alpha = 0.18f) ?: if (selected) colors.controlTrackOn else colors.bubbleFill.copy(alpha = 0.88f)
+    val fg = tint ?: if (selected) colors.textInverse else colors.textSecondary
     val tick = LocalDynovaHapticTick.current
 
     Row(
@@ -425,7 +431,7 @@ fun GlassChip(
             .background(bg)
             .border(
                 width = DynovaSpacing.GlassBorderWidth,
-                color = colors.borderStrong.copy(alpha = if (selected) 0.32f else 0.14f),
+                color = tint?.copy(alpha = 0.45f) ?: colors.borderStrong.copy(alpha = if (selected) 0.32f else 0.14f),
                 shape = shape
             )
             .padding(horizontal = DynovaSpacing.Space12, vertical = DynovaSpacing.Space8),
@@ -745,6 +751,7 @@ fun DynovaSettingRow(
     subtitle: String? = null,
     active: Boolean = false,
     onClick: (() -> Unit)? = null,
+    accent: Color? = null,
     trailing: @Composable () -> Unit = {}
 ) {
     val colors = DynovaTheme.colors
@@ -759,7 +766,7 @@ fun DynovaSettingRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)
     ) {
-        GlassIconBubble(icon = icon, active = active)
+        GlassIconBubble(icon = icon, active = active, accent = accent)
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)

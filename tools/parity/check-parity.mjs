@@ -350,6 +350,41 @@ function analyseScreen (screen, sources) {
  * wrapper's direct definition is not counted twice.
  */
 function countRendered (body, component) {
+  // A control written once inside a loop over a literal range renders once per iteration:
+  // `(0..1).forEach { DynovaSegmentedControl(...) }` is two segmented controls on screen. Counting
+  // the call site alone under-reports, which produced a false "regression" when a screen moved
+  // from two hand-written rows to one loop.
+  const rangeBlocks = []
+  const rangeLoop = /(?:\((\d+)\s*\.\.\s*(\d+)\)|\((\d+)\s+until\s+(\d+)\)|for\s*\(\s*\w+\s+in\s+(\d+)\s*\.\.\s*(\d+)\s*\))/g
+  let rangeMatch
+  while ((rangeMatch = rangeLoop.exec(body))) {
+    const from = Number(rangeMatch[1] ?? rangeMatch[3] ?? rangeMatch[5])
+    const to = Number(rangeMatch[2] ?? rangeMatch[4] ?? rangeMatch[6])
+    const iterations = Math.abs(to - from) + 1
+    if (iterations < 2 || iterations > 24) continue
+    const open = body.indexOf('{', rangeMatch.index)
+    if (open < 0) continue
+    let depth = 0
+    let end = open
+    for (; end < body.length; end++) {
+      if (body[end] === '{') depth++
+      else if (body[end] === '}') { depth--; if (depth === 0) break }
+    }
+    rangeBlocks.push({ start: rangeMatch.index, end: end + 1, iterations,
+      inner: body.slice(open, end) })
+  }
+  // Count the loop bodies separately, then blank them so the outer pass does not see them again.
+  let loopTotal = 0
+  let masked = body
+  for (const block of rangeBlocks.sort((a, b) => b.start - a.start)) {
+    loopTotal += countPlain(block.inner, component) * block.iterations
+    masked = masked.slice(0, block.start) + ' '.repeat(block.end - block.start) + masked.slice(block.end)
+  }
+  return loopTotal + countPlain(masked, component)
+}
+
+/** The original single-pass counter, with no loop awareness. */
+function countPlain (body, component) {
   let total = 0
   let rest = body
   const wrapper = /@Composable\s+fun\s+(\w+)\s*\(/g

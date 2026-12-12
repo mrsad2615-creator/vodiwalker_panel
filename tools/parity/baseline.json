@@ -31,7 +31,7 @@
    }
   },
   "MUSIC": {
-   "labelsMatched": 77,
+   "labelsMatched": 94,
    "controls": {
     "DynovaSettingRow": 18,
     "DynovaToggle": 13,
@@ -61,7 +61,7 @@
    }
   },
   "CUSTOMIZATION": {
-   "labelsMatched": 55,
+   "labelsMatched": 58,
    "controls": {
     "DynovaSettingRow": 8,
     "DynovaToggle": 6,
@@ -71,12 +71,12 @@
    }
   },
   "TITANIUM": {
-   "labelsMatched": 69,
+   "labelsMatched": 73,
    "controls": {
     "DynovaSettingRow": 19,
-    "DynovaToggle": 19,
+    "DynovaToggle": 15,
     "DynovaSlider": 8,
-    "DynovaSegmentedControl": 11,
+    "DynovaSegmentedControl": 8,
     "DynovaSectionHeader": 5
    }
   },
@@ -101,7 +101,7 @@
    }
   },
   "PERMISSIONS": {
-   "labelsMatched": 23,
+   "labelsMatched": 24,
    "controls": {
     "DynovaSettingRow": 0,
     "DynovaToggle": 0,
@@ -111,7 +111,7 @@
    }
   },
   "DIAGNOSTICS": {
-   "labelsMatched": 31,
+   "labelsMatched": 34,
    "controls": {
     "DynovaSettingRow": 0,
     "DynovaToggle": 0,

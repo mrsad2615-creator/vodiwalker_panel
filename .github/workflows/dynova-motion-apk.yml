@@ -1,0 +1,50 @@
+name: DYNOVA Motion APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [arena/ad705d32-vodiwalker-panel]
+    paths:
+      - 'DYNOVA/**'
+      - '.github/workflows/dynova-motion-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: DYNOVA/dynova
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Assemble installable debug APK
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' --max-workers=2 :app:assembleDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/build.log" || {
+            echo "::error::Pipeline exit codes: ${PIPESTATUS[*]}"
+            python3 -c 'import os; p=os.environ["RUNNER_TEMP"]+"/build.log"; lines=open(p,errors="replace").readlines(); selected=[x.strip() for x in lines if x.startswith("e: ") or "Could not resolve" in x or "Could not GET" in x or "Execution failed for task" in x]; print("::error::"+"%0A".join(selected[:60]).replace("%", "%25").replace("%250A", "%0A"))' 
+            exit 1
+          }
+      - name: Verify APK identity and signature
+        run: |
+          set -euo pipefail
+          APK=app/build/outputs/apk/debug/app-debug.apk
+          TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$TOOLS/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.dynova.island.motion202612c' versionCode='648'" "$RUNNER_TEMP/badging.txt"
+          "$TOOLS/apksigner" verify --verbose "$APK"
+          sha256sum "$APK"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dynova-motion-apk
+          path: DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

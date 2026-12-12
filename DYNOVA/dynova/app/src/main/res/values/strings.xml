@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DYNOVA</string>
+    <string name="notification_listener_label">DYNOVA Island &amp; Music Engine</string>
+    <string name="accessibility_overlay_label">DYNOVA Super Status-Bar Engine</string>
+    <string name="accessibility_overlay_summary">Renders Dynamic Island cleanly above Clock &amp; Wi-Fi (never reads screen)</string>
+    <string name="accessibility_overlay_description">Enables DYNOVA Engine W1 to render the monochrome Liquid Glass Dynamic Island capsule cleanly over the top status bar (Clock, Wi-Fi, Battery, and punch-hole camera) without any text showing through.\n\n100% Privacy-Locked:\n• Never reads screen text, messages, or passwords (canRetrieveWindowContent = false)\n• Never monitors keystrokes or gestures\n• Zero internet permission — runs completely offline on your device</string>
+
+    <style name="Theme.Dynova" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

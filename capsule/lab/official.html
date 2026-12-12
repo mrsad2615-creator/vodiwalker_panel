@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>DYNOVA · capsule family · graphite</title>
+<style>
+  @font-face{font-family:Estedad;src:local("Estedad");font-weight:400 700;font-display:swap}
+  :root{
+    /* GRAPHITE — a neutral machined shell. No activity owns a hue; activity owns a
+       luminance and a mark. Values are sampled off the specimen's own neutral shells
+       (its card borders and inset plates), then extended into a metal ramp. */
+    --shell-1:#2A2E35;   /* crown, catching the light */
+    --shell-2:#171A1F;   /* body                     */
+    --shell-3:#0D0F13;   /* floor                    */
+    --metal-1:#F2F5F8;   /* the specular lip         */
+    --metal-2:#C9D2DC;
+    --metal-3:#8E99A6;   /* engraved secondary type  */
+    --metal-4:#5C6672;   /* the recessed well        */
+    --hole:#040507;
+    --ink:#F7FAFC;
+    --ink-dim:#93A0AE;
+    --ink-faint:#5F6B79;
+    --hair:rgba(255,255,255,.10);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#08090B;font-family:Estedad,system-ui,sans-serif;color:#E8EDF2;
+    padding:54px 46px 70px}
+  .eyebrow{font-size:10.5px;letter-spacing:.26em;color:#414B57;margin-bottom:16px}
+  h1{font-size:31px;font-weight:700;letter-spacing:-.015em;line-height:1.18;margin-bottom:16px}
+  h1 em{font-style:normal;color:#C9D2DC}
+  .lede{font-size:13px;line-height:1.85;color:#7C8899;max-width:660px}
+  .lede b{color:#C4CFDB;font-weight:600}
+
+  /* ============================ THE SHELL ============================
+     One light source, top-leading edge. A machined bezel: bright lip on the crown,
+     a body that falls to a floor, a pooled shadow at the base, and a hairline of
+     reflected light along the bottom to describe the cylinder. */
+  .cap{
+    position:relative;border-radius:999px;overflow:hidden;isolation:isolate;
+    background:
+      radial-gradient(118% 200% at 20% -64%, rgba(226,236,246,.34), rgba(226,236,246,0) 58%),
+      radial-gradient(88% 150% at 50% 132%, rgba(0,0,0,.62), rgba(0,0,0,0) 62%),
+      linear-gradient(179deg, var(--shell-1) 0%, var(--shell-2) 44%, var(--shell-3) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(248,252,255,.62),      /* crown lip   */
+      inset 0 -1px 0 rgba(255,255,255,.07),     /* reflected floor */
+      inset 0 0 0 .6px rgba(255,255,255,.055),  /* bezel hairline  */
+      0 4px 14px rgba(0,0,0,.66),
+      0 1px 2px rgba(0,0,0,.8);
+  }
+  /* the leading-edge bloom, neutral: light, not colour */
+  .cap::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1;
+    background:radial-gradient(58% 150% at 3% -18%, rgba(240,247,255,.13), rgba(240,247,255,0) 62%);
+  }
+  /* the sensor — a true machined hole, deeper than the shell, with a lit rim on top
+     and a shadow inside, exactly like a drilled aperture */
+  .sensor{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);z-index:2;
+    border-radius:999px;background:#05070A;
+    box-shadow:
+      inset 0 1.5px 2.5px rgba(0,0,0,.95),
+      inset 0 -.5px 0 rgba(255,255,255,.10),
+      0 1px 0 rgba(255,255,255,.10);
+  }
+
+  /* ============================ CONTENT LANES ============================
+     Two flex lanes, one on each side of the sensor. Nothing is positioned by a magic
+     offset, so two pieces of content can never land on the same pixels — which is what
+     happened when every element was absolute with its own `right` value. */
+  .lane{position:absolute;top:50%;transform:translateY(-50%);z-index:3;
+    display:flex;align-items:center;min-width:0;height:17px}
+  .cap.s36 .lane{height:14px}
+  /* the mark lane may not cross the sensor: its width is the gap between the shell's inner
+     edge and the camera, minus a 3px safety margin */
+  /* both edges pinned: `right` is the sensor's near edge plus a margin, so the budget is a
+     real constraint rather than a suggestion */
+  .lane.mark{left:13px;right:calc(50% + 19px);direction:ltr}
+  .lane.type{right:11px;left:calc(50% + 19px);flex-direction:row;gap:7px;direction:rtl;
+    justify-content:flex-start;overflow:hidden}
+  .cap.s36 .lane.mark{left:11px;right:calc(50% + 19px)}
+  .cap.s36 .lane.type{right:9px;left:calc(50% + 19px);gap:5px}
+
+  /* engraved caption: letterspaced, uppercase, quiet. this is the "official" voice */
+
+
+  /* ---- type: sized by the lane, never positioned by an offset ---- */
+  .value{font-weight:650;color:var(--ink);font-variant-numeric:tabular-nums;
+    letter-spacing:.005em;line-height:1;white-space:nowrap;flex:0 0 auto}
+  .label{font-weight:550;color:var(--ink-dim);line-height:1;white-space:nowrap;
+    letter-spacing:.01em;flex:0 0 auto;direction:rtl}
+  .kicker{font-weight:600;color:var(--ink-faint);line-height:1;
+    letter-spacing:.14em;text-transform:uppercase;direction:ltr;flex:0 0 auto}
+
+  /* per-size type scale: the only thing a height change should touch */
+  .cap.s44 .value{font-size:12.5px}
+  .cap.s44 .label{font-size:9px}
+  .cap.s44 .kicker{font-size:7.5px}
+  .cap.s36 .value{font-size:11.5px}
+  .cap.s36 .label{font-size:8.5px}
+  .cap.s36 .kicker{font-size:6.5px}
+
+  /* ---- the rail: one base rule, and it is a flex row ---- */
+  .rail{position:absolute;left:0;right:0;top:0;bottom:0;
+    display:flex;align-items:center;direction:ltr}
+
+  /* ============================ METER · cell rail ============================
+     The cells are machined pockets, not lights. A full cell is a bright metal plug
+     seated in its pocket; a partial cell carries a level line. */
+  .cells{display:flex;align-items:center;direction:ltr}
+  .cell{position:relative;flex:0 0 auto;overflow:hidden;
+    background:linear-gradient(180deg, rgba(0,0,0,.72), rgba(0,0,0,.40));
+    box-shadow:inset 0 1.2px 2px rgba(0,0,0,.85), inset 0 -1px 0 rgba(255,255,255,.09)}
+  .cell .plug{position:absolute;left:0;right:0;bottom:0;
+    background:linear-gradient(180deg, #5E6875 0%, #9DA9B6 36%, #CBD5DF 68%, #E3EBF2 100%);
+    box-shadow:inset 0 -.5px 0 rgba(0,0,0,.30), inset .5px 0 0 rgba(255,255,255,.35)}
+  .cell .lvl{position:absolute;left:0;right:0;height:1px;
+    background:#FFFFFF;box-shadow:0 0 3px rgba(255,255,255,.9), 0 0 7px rgba(210,225,240,.5)}
+  .cell .lip{position:absolute;left:.5px;right:.5px;top:.5px;height:1px;
+    background:linear-gradient(90deg, rgba(255,255,255,.20), rgba(255,255,255,.95) 30%,
+      rgba(255,255,255,.85) 70%, rgba(255,255,255,.20))}
+
+  /* ============================ METER · dial ============================
+     Timer tick dial: engraved graduations, a machined track, and a single white hand.
+     No colour. The arc is metal. */
+  .dial{position:relative;display:block;flex:0 0 auto}
+
+  /* ============================ METER · fader ============================
+     Volume: a recessed channel with a knurled thumb. */
+  /* Explicit edges, not the `inset` shorthand. In this engine `inset:0` on a nested
+     absolutely-positioned box resolved 10 px wider than left:0;right:0 in the same box —
+     measured, not assumed. The longhand form is the one that agrees with the lane. */
+  .fader{position:absolute;left:0;right:0;top:0;bottom:0;direction:ltr}
+  /* there is deliberately no .cap.<kind> .fader rule: the lane owns the width */
+  .fader .chan{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);height:3.5px;
+    border-radius:2px;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,.45));
+    box-shadow:inset 0 .5px 1.5px rgba(0,0,0,.9), 0 .5px 0 rgba(255,255,255,.08)}
+  .fader .fill{position:absolute;left:0;top:50%;transform:translateY(-50%);height:3.5px;
+    border-radius:2px;background:linear-gradient(90deg,var(--metal-4),var(--metal-2))}
+  .fader .thumb{position:absolute;top:50%;transform:translate(-50%,-50%);
+    border-radius:999px;background:linear-gradient(180deg,#FFFFFF,var(--metal-2) 46%,var(--metal-4));
+    box-shadow:0 .5px 2px rgba(0,0,0,.75),inset 0 .5px 0 rgba(255,255,255,.95)}
+  .fader .tick{position:absolute;top:50%;width:1px;background:rgba(255,255,255,.22)}
+
+  /* ============================ INDICATORS ============================ */
+  .dot{position:absolute;border-radius:50%}
+  .dot.lit{background:radial-gradient(circle at 38% 30%, #FFFFFF, var(--metal-2) 55%, var(--metal-4));
+    box-shadow:0 0 4px rgba(255,255,255,.55), inset 0 -.4px 0 rgba(0,0,0,.5)}
+  .dot.off{background:#0B0D11;box-shadow:inset 0 1px 1.4px rgba(0,0,0,.9),
+    inset 0 -.5px 0 rgba(255,255,255,.12)}
+
+  /* ============================ SIZES ============================
+     One geometry system: the 44 dp shell is the reference; 36 dp is the same
+     system with its rails compressed. */
+  .cap.s44{width:236px;height:44px}
+  .cap.s44 .sensor{width:32px;height:32px}
+  .cap.s36{width:204px;height:36px}
+  .cap.s36 .sensor{width:32px;height:32px}
+
+  /* --- charging --- */
+  .cap.charge .rail{left:15px;height:17px}
+  .cap.charge .cell{width:13px;height:17px;border-radius:3px}
+  .cap.charge .cell + .cell{margin-left:3.4px}
+  .cap.s36.charge .rail{left:13px;height:14px}
+  .cap.s36.charge .cell{width:10.5px;height:14px;border-radius:2.4px}
+  .cap.s36.charge .cell + .cell{margin-left:3px}
+
+  /* --- timer --- */
+  .cap.timer .dial{left:12px}
+  .cap.s36.timer .dial{left:9px}
+
+  /* --- volume --- */
+
+  /* --- music --- */
+  .cap.music .rail{left:15px;gap:8px}
+  .cap.music .cover{position:relative;border-radius:4px;flex:0 0 auto;
+    background:linear-gradient(145deg,#7A8593,var(--shell-2) 72%);
+    box-shadow:inset 0 .7px 0 rgba(255,255,255,.85),0 1px 2px rgba(0,0,0,.65)}
+  .cap.music .cover::after{content:"";position:absolute;left:50%;top:50%;
+    width:46%;height:46%;transform:translate(-50%,-50%);border-radius:50%;
+    background:radial-gradient(circle at 40% 34%,#FFFFFF,#8E99A6 58%,#2A2E35);
+    box-shadow:inset 0 -.4px 0 rgba(0,0,0,.5)}
+  .cap.music .bargroup{display:flex;align-items:center;gap:1.4px;direction:ltr}
+  .cap.music .bar{width:1.6px;border-radius:1px;background:rgba(255,255,255,.30)}
+  .cap.music .bar.on{background:linear-gradient(180deg,#FFFFFF,var(--metal-2))}
+  .cap.s36.music .rail{left:13px;gap:6px}
+  .cap.s36.music .cover{width:14px;height:14px;border-radius:3px}
+  .cap.s36.music .bargroup{gap:1.1px}
+  .cap.s36.music .bar{width:1.4px}
+
+  /* --- alert --- */
+  .cap.alert .badge{position:absolute;left:15px;top:50%;transform:translateY(-50%);
+    width:17px;height:17px;border-radius:5px;display:flex;align-items:center;
+    justify-content:center;font-size:10px;font-weight:700;color:#0A0C10;direction:ltr;
+    background:linear-gradient(180deg,#FFFFFF,var(--metal-2) 60%,var(--metal-3));
+    box-shadow:inset 0 .6px 0 rgba(255,255,255,.9),0 1.5px 3px rgba(0,0,0,.7),z-index:4}
+  .cap.s36.alert .badge{left:13px;width:14px;height:14px;border-radius:4px;font-size:8.5px}
+
+  /* --- idle --- */
+  .cap.idle .dot{left:19px;top:50%;transform:translateY(-50%);width:9px;height:9px}
+  .cap.s36.idle .dot{left:16px;width:8px;height:8px}
+
+  /* ============================ PAGE FURNITURE ============================ */
+  .band{margin-top:46px}
+  .band > .hd{display:flex;align-items:baseline;gap:16px;margin-bottom:24px;
+    padding-bottom:14px;border-bottom:1px solid #14181E}
+  .band > .hd h2{font-size:13px;font-weight:650;letter-spacing:.1em;color:#96A3B2}
+  .band > .hd span{font-size:11px;color:#414B57}
+  .grid{display:flex;flex-direction:column;gap:20px}
+  .slot{display:flex;align-items:center;gap:26px}
+  .slot .tag{width:96px;font-size:9.5px;letter-spacing:.17em;color:#414B57;
+    text-transform:uppercase;text-align:right;direction:ltr;flex:0 0 auto}
+  .zoom{margin-top:30px;padding:28px 30px;border-radius:12px;border:1px solid #14181E;
+    background:#0A0C10;overflow-x:auto}
+  .zoom .zt{font-size:9.5px;letter-spacing:.19em;color:#414B57;margin-bottom:22px}
+  .zoom .stack{display:flex;flex-direction:column;gap:26px}
+  .zoom .box{position:relative}
+  .zoom .box .cap{position:absolute;left:0;top:0;transform-origin:left top}
+  .rules{margin-top:44px;display:flex;gap:20px;flex-wrap:wrap}
+  .rule{flex:1 1 220px;padding:20px 22px;border-radius:10px;background:#0B0D11;
+    border:1px solid #14181E}
+  .rule h3{font-size:10.5px;letter-spacing:.15em;color:#8A97A6;margin-bottom:10px;font-weight:650}
+  .rule p{font-size:11.5px;line-height:1.8;color:#5D6875}
+  .rule p b{color:#B9C5D2;font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="eyebrow">DYNOVA · COMPACT CAPSULE FAMILY · GRAPHITE</div>
+<h1>The same instrument, machined in metal.</h1>
+<p class="lede">
+  Colour is gone as identity. What remains is <b>luminance, depth and engraving</b> — the
+  vocabulary of a machined faceplate rather than a lit ornament. Every activity still gets
+  its own reading, and none of them is a jewel.
+</p>
+
+<div class="band">
+  <div class="hd"><h2>44 DP · REFERENCE GEOMETRY</h2><span>236 × 44 · sensor 32</span></div>
+  <div class="grid" id="row44"></div>
+</div>
+
+<div class="band">
+  <div class="hd"><h2>36 DP · SHIPPED GEOMETRY</h2><span>204 × 36 · sensor 32</span></div>
+  <div class="grid" id="row36"></div>
+</div>
+
+<div class="zoom">
+  <div class="zt">4:1 · METAL, LIPS AND POCKETS</div>
+  <div class="stack" id="stack"></div>
+</div>
+
+<div class="rules">
+  <div class="rule">
+    <h3>ONE LIGHT</h3>
+    <p>A bright crown lip, a body that falls to a floor, a pooled shadow beneath, and a
+      hairline of <b>reflected light</b> along the bottom edge to describe the cylinder.</p>
+  </div>
+  <div class="rule">
+    <h3>NO ACTIVITY HUE</h3>
+    <p>Nothing here is green, amber or violet. Identity is carried by <b>the mark</b> —
+      a gear, a dial, a knurled thumb — and by luminance, not wavelength.</p>
+  </div>
+  <div class="rule">
+    <h3>ENGRAVED, NOT PAINTED</h3>
+    <p>Secondary type is letterspaced and quiet, set in the metal. <b>It reads as a legend
+      on a device</b>, not as a label on a card.</p>
+  </div>
+  <div class="rule">
+    <h3>THE READING IS A SURFACE</h3>
+    <p>A partial cell still carries a 1 px level line, so the number is a <b>measurement</b>,
+      not a count of lamps.</p>
+  </div>
+</div>
+
+<script>
+/* ---------------------------------------------------------------------------
+   One builder per activity. Every shell is the same; only the rail changes.
+   --------------------------------------------------------------------------- */
+
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+function dial(size, frac) {
+  /* An engraved dial: 60 graduations (every 5th longer), a machined track, a metal arc
+     and one hand. Built with SVG so the ticks are true geometry, not a repeating-gradient
+     approximation that moirés at small sizes. */
+  const r = size / 2;
+  const cx = r, cy = r;
+  const tickOuter = r - 1;
+  const svg = document.createElementNS(SVGNS, 'svg');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('viewBox', `0 0 ${size} ${size}`);
+
+  const ticks = 60;
+  for (let i = 0; i < ticks; i++) {
+    const major = i % 5 === 0;
+    const len = major ? size * 0.11 : size * 0.055;
+    const a = (i / ticks) * Math.PI * 2 - Math.PI / 2;
+    const x1 = cx + Math.cos(a) * (tickOuter - len);
+    const y1 = cy + Math.sin(a) * (tickOuter - len);
+    const x2 = cx + Math.cos(a) * tickOuter;
+    const y2 = cy + Math.sin(a) * tickOuter;
+    const line = document.createElementNS(SVGNS, 'line');
+    line.setAttribute('x1', x1.toFixed(2)); line.setAttribute('y1', y1.toFixed(2));
+    line.setAttribute('x2', x2.toFixed(2)); line.setAttribute('y2', y2.toFixed(2));
+    line.setAttribute('stroke', major ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.22)');
+    line.setAttribute('stroke-width', major ? '1.1' : '0.7');
+    line.setAttribute('stroke-linecap', 'round');
+    svg.appendChild(line);
+  }
+
+  const trackR = r - size * 0.20;
+  const track = document.createElementNS(SVGNS, 'circle');
+  track.setAttribute('cx', cx); track.setAttribute('cy', cy);
+  track.setAttribute('r', trackR);
+  track.setAttribute('fill', 'none');
+  track.setAttribute('stroke', 'rgba(0,0,0,.62)');
+  track.setAttribute('stroke-width', Math.max(2.4, size * 0.10));
+  track.setAttribute('stroke-linecap', 'round');
+  svg.appendChild(track);
+
+  const c = 2 * Math.PI * trackR;
+  const arc = document.createElementNS(SVGNS, 'circle');
+  arc.setAttribute('cx', cx); arc.setAttribute('cy', cy);
+  arc.setAttribute('r', trackR);
+  arc.setAttribute('fill', 'none');
+  arc.setAttribute('stroke', 'url(#arcgrad)');
+  arc.setAttribute('stroke-width', Math.max(2.4, size * 0.10));
+  arc.setAttribute('stroke-linecap', 'round');
+  arc.setAttribute('stroke-dasharray', `${(c * frac).toFixed(2)} ${c.toFixed(2)}`);
+  arc.setAttribute('transform', `rotate(-90 ${cx} ${cy})`);
+  svg.appendChild(arc);
+
+  const defs = document.createElementNS(SVGNS, 'defs');
+  const lg = document.createElementNS(SVGNS, 'linearGradient');
+  lg.setAttribute('id', 'arcgrad');
+  lg.setAttribute('x1', '0'); lg.setAttribute('y1', '0');
+  lg.setAttribute('x2', '1'); lg.setAttribute('y2', '1');
+  [['0%', '#5C6672'], ['46%', '#FFFFFF'], ['100%', '#8E99A6']].forEach(([o, c]) => {
+    const st = document.createElementNS(SVGNS, 'stop');
+    st.setAttribute('offset', o); st.setAttribute('stop-color', c);
+    lg.appendChild(st);
+  });
+  defs.appendChild(lg);
+  svg.insertBefore(defs, svg.firstChild);
+
+  /* the hand: a machined needle from the hub to the arc, with a lit edge */
+  const a = frac * Math.PI * 2 - Math.PI / 2;
+  const hub = Math.max(1.6, size * 0.055);
+  const hand = document.createElementNS(SVGNS, 'line');
+  hand.setAttribute('x1', cx); hand.setAttribute('y1', cy);
+  hand.setAttribute('x2', cx + Math.cos(a) * (trackR - size * 0.06));
+  hand.setAttribute('y2', cy + Math.sin(a) * (trackR - size * 0.06));
+  hand.setAttribute('stroke', '#FFFFFF');
+  hand.setAttribute('stroke-width', Math.max(1.2, size * 0.035));
+  hand.setAttribute('stroke-linecap', 'round');
+  hand.setAttribute('opacity', '.95');
+  svg.appendChild(hand);
+
+  const hubEl = document.createElementNS(SVGNS, 'circle');
+  hubEl.setAttribute('cx', cx); hubEl.setAttribute('cy', cy);
+  hubEl.setAttribute('r', hub);
+  hubEl.setAttribute('fill', '#0D0F13');
+  hubEl.setAttribute('stroke', 'rgba(255,255,255,.7)');
+  hubEl.setAttribute('stroke-width', '1');
+  svg.appendChild(hubEl);
+
+  return svg;
+}
+
+function bars(n, lit, w, h) {
+  const g = document.createElement('div');
+  g.className = 'bargroup';
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('div');
+    b.className = 'bar' + (i < lit ? ' on' : '');
+    // a graduated envelope: taller in the middle, so the run reads as a signal
+    const t = Math.abs(i / (n - 1) - 0.5) * 2;
+    b.style.height = `${(h * (0.42 + 0.58 * (1 - t))).toFixed(2)}px`;
+    g.appendChild(b);
+  }
+  return g;
+}
+
+function lane(cls) {
+  const d = document.createElement('div');
+  d.className = `lane ${cls}`;
+  return d;
+}
+function span(cls, text) {
+  const e = document.createElement('span');
+  e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+/* One shell, two lanes. The mark lane is left of the sensor, the type lane is right of it.
+   Neither can reach the other because the sensor is a hole between two flex containers. */
+function shell(kind, size, opts) {
+  const cap = document.createElement('div');
+  cap.className = `cap ${kind} s${size}`;
+  cap.dataset.kind = kind;
+
+  const sensor = document.createElement('div');
+  sensor.className = 'sensor';
+  cap.appendChild(sensor);
+
+  const mark = lane('mark');
+  const type = lane('type');
+  cap.append(mark, type);
+
+  const big = size === 44;
+
+  if (kind === 'charge') {
+    const rail = document.createElement('div');
+    rail.className = 'rail';
+    rail.style.height = big ? '17px' : '14px';
+    mark.appendChild(rail);
+    type.appendChild(span('label', 'شارژ'));
+    type.appendChild(span('value', `${opts.pct}%`));
+  }
+
+  if (kind === 'timer') {
+    // the dial IS the timer, so there is no "TIMER" caption restating it
+    mark.appendChild(dial(big ? 26 : 22, opts.frac));
+    type.appendChild(span('value', opts.time));
+  }
+
+  if (kind === 'volume') {
+    const f = document.createElement('div');
+    f.className = 'fader';
+    // explicit, from the geometry system: the rail must fill the mark lane's budget
+    // no explicit width: the mark lane owns the budget
+
+    mark.appendChild(f);
+    type.appendChild(span('value', `${opts.pct}%`));
+  }
+
+  if (kind === 'music') {
+    const cover = document.createElement('div');
+    cover.className = 'cover';
+    cover.style.width = big ? '17px' : '14px';
+    cover.style.height = big ? '17px' : '14px';
+    mark.appendChild(cover);
+
+    const group = bars(big ? 10 : 8, Math.round(opts.pct / 100 * (big ? 10 : 8)),
+                       big ? 1.6 : 1.4, big ? 12 : 10);
+    group.style.marginLeft = big ? '7px' : '5px';
+    mark.appendChild(group);
+
+    type.appendChild(span('value', opts.time));
+  }
+
+  if (kind === 'alert') {
+    const badge = document.createElement('div');
+    badge.className = 'badge';
+    badge.style.width = big ? '17px' : '14px';
+    badge.style.height = big ? '17px' : '14px';
+    badge.style.fontSize = big ? '10px' : '8.5px';
+    badge.textContent = opts.count;
+    mark.appendChild(badge);
+
+    // the app name is the reading; the count is already in the badge, so it is not repeated
+    type.appendChild(span('label', opts.app));
+  }
+
+  if (kind === 'idle') {
+    const d = document.createElement('div');
+    d.className = 'dot off';
+    d.style.width = big ? '9px' : '8px';
+    d.style.height = big ? '9px' : '8px';
+    mark.appendChild(d);
+    type.appendChild(span('value', opts.clock));
+  }
+
+  return cap;
+}
+
+/* ---- populate: the charge rail (needs measurement, so it runs after layout) ---- */
+function fillCells(cap, pct, n) {
+  /* idempotent — the caller runs this before and after the shell is in the document */
+  const rail = cap.querySelector('.rail');
+  if (!rail) return;
+  rail.replaceChildren();
+  const cells = [];
+  const fill = (pct / 100) * n;
+  for (let i = 0; i < n; i++) {
+    const amount = Math.max(0, Math.min(1, fill - i));
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.fill = amount.toFixed(3);
+    if (amount > 0) {
+      const plug = document.createElement('div');
+      plug.className = 'plug';
+      plug.style.top = `${((1 - amount) * 100).toFixed(2)}%`;
+      cell.appendChild(plug);
+      if (amount < 1) {
+        const lvl = document.createElement('div');
+        lvl.className = 'lvl';
+        lvl.style.top = `${((1 - amount) * 100).toFixed(2)}%`;
+        cell.appendChild(lvl);
+      }
+    }
+    cells.push(cell);
+  }
+  rail.append(...cells);
+}
+
+/* ---- populate: the fader ---- */
+function fillFader(cap, pct) {
+  const f = cap.querySelector('.fader');
+  if (!f) return;
+
+  /* Idempotent: this runs once before the shell is in the document and once after, and it
+     must produce the same thing both times. The measurement comes from the LANE, because
+     the fader's own box is not resolved until layout has happened. */
+  f.replaceChildren();
+  const w = f.offsetWidth || f.parentElement.offsetWidth;
+  const h = f.offsetHeight || f.parentElement.offsetHeight || 17;
+  if (!w) return;                       // no layout yet — the second pass will handle it
+
+  const chan = document.createElement('div');
+  chan.className = 'chan';
+  f.appendChild(chan);
+
+  const inset = Math.round(h * 0.21);   // the thumb's radius, so nothing leaves the lane
+
+  const fill = document.createElement('div');
+  fill.className = 'fill';
+  fill.style.left = `${inset}px`;
+  fill.style.width = `${((w - inset * 2) * pct / 100).toFixed(1)}px`;
+  f.appendChild(fill);
+
+  // graduations: 11 marks, the reported one taller
+  for (let i = 0; i <= 10; i++) {
+    const t = document.createElement('div');
+    t.className = 'tick';
+    const major = i % 5 === 0;
+    t.style.left = `${(inset + (w - inset * 2) * i / 10).toFixed(1)}px`;
+    t.style.height = `${major ? 5 : 3}px`;
+    t.style.top = `${(h / 2 - (major ? 10 : 8)).toFixed(1)}px`;
+    t.style.transform = 'translateY(-50%)';
+    t.style.opacity = major ? '.42' : '.24';
+    f.appendChild(t);
+  }
+
+  const thumb = document.createElement('div');
+  thumb.className = 'thumb';
+  thumb.style.left = `${(inset + (w - inset * 2) * pct / 100).toFixed(1)}px`;
+  thumb.style.width = `${Math.round(h * 0.42)}px`;
+  thumb.style.height = `${h}px`;
+  f.appendChild(thumb);
+}
+
+/* ---- populate: the music rail ---- */
+function fillMusic(cap, pct) {
+  /* idempotent: the caller may run this before AND after the shell is in the document,
+     so every pass starts from a clean rail instead of appending a second set of bars */
+  let rail = cap.querySelector('.rail');
+  if (!rail) return;
+  rail.replaceChildren();
+  cap.querySelectorAll('.title').forEach((t) => t.remove());
+  const size = cap.classList.contains('s44') ? 44 : 36;
+
+  const cover = document.createElement('div');
+  cover.className = 'cover';
+  rail.appendChild(cover);
+
+  const group = bars(11, Math.round(pct / 100 * 11), size === 44 ? 1.6 : 1.4, size === 44 ? 13 : 11);
+  rail.appendChild(group);
+
+  const title = document.createElement('span');
+  title.className = 'title';
+  title.textContent = 'Midnight Hz';
+  // the title lives in the gap between the rail and the value, so it can never
+  // run under the camera or the number
+  const railRight = rail.getBoundingClientRect().right - cap.getBoundingClientRect().left;
+  title.style.left = `${railRight + 6}px`;
+  cap.appendChild(title);
+}
+
+/* ---- build both rows ---- */
+const SPECS = [
+  ['charge', (c) => fillCells(c, 84, 4)],
+  ['timer', null],
+  ['volume', (c) => fillFader(c, 62)],
+  ['music', (c) => fillMusic(c, 58)],
+  ['alert', null],
+  ['idle', null],
+];
+
+const OPT = {
+  charge: { pct: 84 },
+  timer: { frac: 0.72, time: '04:01' },
+  volume: { pct: 62 },
+  music: { time: '02:34', pct: 58 },
+  alert: { count: 2, app: 'تلگرام' },
+  idle: { clock: '22:43' },
+};
+
+[44, 36].forEach((size) => {
+  const host = document.getElementById(`row${size}`);
+  SPECS.forEach(([kind, fill]) => {
+    const slot = document.createElement('div');
+    slot.className = 'slot';
+
+    const tag = document.createElement('div');
+    tag.className = 'tag';
+    tag.textContent = kind;
+
+    const cap = shell(kind, size, OPT[kind]);
+    slot.append(tag, cap);
+    host.appendChild(slot);
+  });
+});
+
+/* layout-dependent fills, after the shells are in the document */
+document.querySelectorAll('.cap.charge').forEach((c) => fillCells(c, 84, 4));
+document.querySelectorAll('.cap.volume').forEach((c) => fillFader(c, 62));
+document.querySelectorAll('.cap.music').forEach((c) => fillMusic(c, 58));
+
+/* the 4:1 stack */
+const stack = document.getElementById('stack');
+[['charge', 236, 44], ['timer', 236, 44], ['volume', 236, 44]].forEach(([kind, w, h]) => {
+  const src = document.querySelector(`.cap.${kind}.s44`);
+  if (!src) return;
+  const z = src.cloneNode(true);
+  z.style.transform = 'scale(4)';
+  const box = document.createElement('div');
+  box.className = 'box';
+  box.style.width = `${w * 4}px`;
+  box.style.height = `${h * 4}px`;
+  box.appendChild(z);
+  stack.appendChild(box);
+});
+</script>
+</body>
+</html>

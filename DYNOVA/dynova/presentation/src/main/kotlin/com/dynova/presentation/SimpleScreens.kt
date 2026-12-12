@@ -1,6 +1,8 @@
 package com.dynova.presentation
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -97,9 +100,30 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     (if (settings.islandEnabled) .30f else 0f) +
                     (if (permission.accessibilityOverlayConnected) .15f else 0f) +
                     (if (permission.notificationListenerConnected) .10f else 0f)
+                // Reference (dynova-preview.html, PrimaryScreens::DashboardScreen / SimpleScreens::SimpleHomeScreen)
+                // leads with a live dot + "island is live/off", then the hero title, then the concrete
+                // window state. The previous order buried the headline under the technical status line.
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                Modifier
+                                    .size(7.dp)
+                                    .background(
+                                        color = if (windowVisible) DynovaIslandSignals.Emerald else DynovaIslandSignals.Coral,
+                                        shape = CircleShape
+                                    )
+                            )
+                            DynovaText(if (windowVisible) {
+                                if (fa) "جزیره زنده است" else "Island is live"
+                            } else {
+                                if (fa) "جزیره خاموش است" else "Island is off"
+                            }, style = DynovaTheme.typography.caption,
+                                color = if (windowVisible) DynovaIslandSignals.Emerald else DynovaIslandSignals.Coral,
+                                maxLines = 1)
+                        }
                         DynovaText(if (windowVisible) {
                             if (fa) "پنجرهٔ جزیره متصل است" else "Island window attached"
                         } else {
@@ -133,16 +157,17 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 Spacer(Modifier.height(DynovaSpacing.Space12))
                 DynovaSectionHeader(title = if (fa) "دسترسی سریع" else "QUICK ACCESS")
                 Spacer(Modifier.height(DynovaSpacing.Space8))
+                // Reference parity (dynova-preview.html DashboardScreen): the hero carries exactly four
+                // premium quick actions — Activities, Settings, Permissions, Diagnostics — in one row, and
+                // they are single-select targets rather than a scrolling grid of six.
                 val shortcuts = listOf(
-                    Triple(DynovaIcons.MusicNote, if (fa) "موسیقی" else "Music", DynovaScreen.MUSIC),
-                    Triple(DynovaIcons.Bell, if (fa) "اعلان‌ها" else "Alerts", DynovaScreen.NOTIFICATIONS),
-                    Triple(DynovaIcons.Appearance, if (fa) "ظاهر" else "Appearance", DynovaScreen.APPEARANCE),
                     Triple(DynovaIcons.Layers, if (fa) "فعالیت‌ها" else "Activities", DynovaScreen.ACTIVITIES),
                     Triple(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings", DynovaScreen.SETTINGS),
-                    Triple(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Permissions", DynovaScreen.PERMISSIONS)
+                    Triple(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Permissions", DynovaScreen.PERMISSIONS),
+                    Triple(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics", DynovaScreen.DIAGNOSTICS)
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    shortcuts.chunked(3).forEach { row ->
+                    shortcuts.chunked(4).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                             row.forEach { (icon, label, screen) ->
                                 Column(horizontalAlignment = Alignment.CenterHorizontally,
@@ -374,27 +399,46 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     GlassIconBubble(icon = DynovaIcons.Island, active = active, size = 44.dp, accent = DynovaPreviewAccents.Music)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         DynovaText(if (fa) "جزیرهٔ پویا" else "Dynamic island",
                             style = DynovaTheme.typography.title, color = colors.textHeadline)
-                        DynovaText(if (active) {
-                            if (fa) "پنجرهٔ جزیره متصل است" else "Island window attached"
-                        } else {
-                            if (fa) "پنجرهٔ جزیره متصل نیست" else "Island window not attached"
-                        }, style = DynovaTheme.typography.label,
-                            color = if (active) DynovaIslandSignals.Emerald else colors.textSecondary, maxLines = 2)
+                        // Reference parity: a live dot plus one sentence of state, not a second headline.
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                Modifier
+                                    .size(6.dp)
+                                    .background(
+                                        color = if (active) DynovaIslandSignals.Emerald else DynovaIslandSignals.Coral,
+                                        shape = CircleShape
+                                    )
+                            )
+                            DynovaText(if (active) {
+                                if (fa) "فعال — آمادهٔ نمایش" else "Live — ready"
+                            } else {
+                                if (fa) "خاموش" else "Off"
+                            }, style = DynovaTheme.typography.label,
+                                color = if (active) DynovaIslandSignals.Emerald else colors.textSecondary, maxLines = 1)
+                        }
                     }
                 }
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(
-                        (if (fa) "تم" else "Theme") to settings.themeMode.name.replace('_', ' '),
+                        (if (fa) "تم" else "Theme") to when (settings.themeMode) {
+                            DynovaThemeMode.NOIR_GLASS -> "NOIR GLASS"
+                            DynovaThemeMode.OBSIDIAN_CHROME -> "OBSIDIAN CHROME"
+                            DynovaThemeMode.CRYSTAL_WHITE -> "CRYSTAL WHITE"
+                            DynovaThemeMode.PRISMATIC_MONO -> "PRISMATIC MONO"
+                        },
                         (if (fa) "صدا" else "Sound") to "$volume%",
-                        (if (fa) "زبان" else "Language") to if (fa) "FA" else "EN"
-                    ).forEach { (label, value) ->
+                        (if (fa) "زبان" else "Lang") to if (fa) "FA" else "EN"
+                    ).forEachIndexed { index, (label, value) ->
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             DynovaText(label, style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
-                            DynovaText(value, style = DynovaTheme.typography.label, color = colors.textHeadline, maxLines = 1)
+                            // Theme value follows the accent used by the active theme row, as in the preview.
+                            DynovaText(value, style = DynovaTheme.typography.label,
+                                color = if (index == 0) DynovaPreviewAccents.Music else colors.textHeadline, maxLines = 1)
                         }
                     }
                 }

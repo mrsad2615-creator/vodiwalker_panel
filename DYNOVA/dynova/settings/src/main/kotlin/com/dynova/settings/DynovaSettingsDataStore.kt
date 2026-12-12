@@ -106,6 +106,8 @@ class DynovaSettingsDataStore(
         val SHOW_CLOCK_IDLE = booleanPreferencesKey("show_clock_idle_v3")
         val AUTO_COLLAPSE_EXP_SEC = intPreferencesKey("auto_collapse_exp_sec_v6")
         val PAUSED_MUSIC_TIMEOUT_SEC = intPreferencesKey("paused_music_timeout_sec_v6")
+        val COMPANION_STAGE_FX = booleanPreferencesKey("companion_stage_fx_v1")
+        val COMPANION_INTENSITY = floatPreferencesKey("companion_intensity_v1")
         val COMPANION_ENABLED = booleanPreferencesKey("companion_enabled_v1")
         val MUSIC_WING_MODE = intPreferencesKey("music_wing_mode_v1")
         val MUSIC_EQ_ENABLED = booleanPreferencesKey("music_eq_enabled_v1")
@@ -391,6 +393,7 @@ class DynovaSettingsDataStore(
         offsetYDp = offsetYDp.coerceIn(-32, 120),
         autoCollapseExpandedSeconds = if (autoCollapseExpandedSeconds <= 0) 0 else autoCollapseExpandedSeconds.coerceIn(4, 20),
         pausedMusicTimeoutSeconds = if (pausedMusicTimeoutSeconds <= 0) 0 else pausedMusicTimeoutSeconds.coerceIn(10, 600),
+        companionIntensity = (if (companionIntensity.isFinite()) companionIntensity else 1f).coerceIn(.4f, 1.4f),
         musicWingMode = musicWingMode.coerceIn(0, 2),
         musicEqGains = MusicEqualizer.normalizeGains(musicEqGains),
         musicSpatialDistance = (if (musicSpatialDistance.isFinite()) musicSpatialDistance else 0f).coerceIn(0f, 1f),
@@ -413,6 +416,8 @@ class DynovaSettingsDataStore(
             showClockWhenIdle = this[Keys.SHOW_CLOCK_IDLE] ?: defaults.showClockWhenIdle,
             autoCollapseExpandedSeconds = this[Keys.AUTO_COLLAPSE_EXP_SEC] ?: defaults.autoCollapseExpandedSeconds,
             pausedMusicTimeoutSeconds = this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] ?: defaults.pausedMusicTimeoutSeconds,
+            companionStageFx = this[Keys.COMPANION_STAGE_FX] ?: defaults.companionStageFx,
+            companionIntensity = (this[Keys.COMPANION_INTENSITY] ?: defaults.companionIntensity).let { if (it.isFinite()) it.coerceIn(.4f, 1.4f) else 1f },
             companionEnabled = this[Keys.COMPANION_ENABLED] ?: defaults.companionEnabled,
             musicWingMode = (this[Keys.MUSIC_WING_MODE] ?: defaults.musicWingMode).coerceIn(0, 2),
             musicEqEnabled = this[Keys.MUSIC_EQ_ENABLED] ?: defaults.musicEqEnabled,
@@ -530,6 +535,8 @@ class DynovaSettingsDataStore(
         this[Keys.SHOW_CLOCK_IDLE] = s.showClockWhenIdle
         this[Keys.AUTO_COLLAPSE_EXP_SEC] = s.autoCollapseExpandedSeconds
         this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] = s.pausedMusicTimeoutSeconds
+        this[Keys.COMPANION_STAGE_FX] = s.companionStageFx
+        this[Keys.COMPANION_INTENSITY] = s.companionIntensity
         this[Keys.COMPANION_ENABLED] = s.companionEnabled
         this[Keys.MUSIC_WING_MODE] = s.musicWingMode.coerceIn(0, 2)
         this[Keys.MUSIC_EQ_ENABLED] = s.musicEqEnabled
@@ -810,6 +817,8 @@ class DynovaSettingsDataStore(
             put("showClockWhenIdle", s.showClockWhenIdle)
             put("autoCollapseExpandedSeconds", s.autoCollapseExpandedSeconds)
             put("pausedMusicTimeoutSeconds", s.pausedMusicTimeoutSeconds)
+            put("companionStageFx", s.companionStageFx)
+            put("companionIntensity", s.companionIntensity.toDouble())
             put("companionEnabled", s.companionEnabled)
             put("musicWingMode", s.musicWingMode)
             put("musicEqEnabled", s.musicEqEnabled)
@@ -912,6 +921,8 @@ class DynovaSettingsDataStore(
                 showClockWhenIdle = json.optBoolean("showClockWhenIdle", cur.showClockWhenIdle),
                 autoCollapseExpandedSeconds = json.optInt("autoCollapseExpandedSeconds", cur.autoCollapseExpandedSeconds),
                 pausedMusicTimeoutSeconds = json.optInt("pausedMusicTimeoutSeconds", cur.pausedMusicTimeoutSeconds),
+                companionStageFx = json.optBoolean("companionStageFx", cur.companionStageFx),
+                companionIntensity = json.optDouble("companionIntensity", cur.companionIntensity.toDouble()).toFloat(),
                 companionEnabled = json.optBoolean("companionEnabled", cur.companionEnabled),
                 musicWingMode = json.optInt("musicWingMode", cur.musicWingMode).coerceIn(0, 2),
                 musicEqEnabled = json.optBoolean("musicEqEnabled", cur.musicEqEnabled),

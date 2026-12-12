@@ -1,6 +1,7 @@
 package com.dynova.presentation
 
 import android.net.Uri
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
@@ -95,6 +96,10 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
     }
     val inputPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
+            // OpenDocument grants can be persisted so a restored selection remains readable.
+            // Some document providers only offer a transient grant; export still works while held.
+            try { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            catch (_: SecurityException) { /* The current transient grant may still be valid. */ }
             selectedInput = uri.toString()
             status = if (fa) "فایل انتخاب شد؛ محل ذخیرهٔ خروجی را تعیین کنید." else "File selected; choose where to save the output."
         }

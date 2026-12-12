@@ -319,6 +319,8 @@ data class DynovaSettings(
     val showClockWhenIdle: Boolean = false,
     val autoCollapseExpandedSeconds: Int = 8,  // Auto-tucks untouched expanded card (0=Off, 5..15s)
     val companionEnabled: Boolean = true,
+    val companionStageFx: Boolean = true,
+    val companionIntensity: Float = 1f,
     // 0: companion, 1: visualizer, 2: artwork
     val musicWingMode: Int = 0,
     val musicEqEnabled: Boolean = true,

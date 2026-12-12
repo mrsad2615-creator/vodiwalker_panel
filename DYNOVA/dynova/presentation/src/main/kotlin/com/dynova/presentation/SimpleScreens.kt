@@ -292,7 +292,8 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 Spacer(Modifier.height(8.dp))
                 PixelCompanionStage(
                     playing = companionDemo || presentation.allActiveActivities.any { it is com.dynova.domain.model.IslandActivity.Music && it.isPlaying },
-                    screenOn = screenOn, batterySaver = settings.batterySaverMode, height = 200.dp)
+                    screenOn = screenOn, batterySaver = settings.batterySaverMode, height = 200.dp,
+                    stageFx = settings.companionStageFx, intensity = settings.companionIntensity)
                 Spacer(Modifier.height(8.dp))
                 DynovaText(if (fa) "با پخش موسیقی حرکت می‌کند؛ حرکت با ضرب واقعی صدا همگام نیست." else "Moves while music plays; motion is not synchronized to the audio beat.",
                     style = DynovaTheme.typography.caption, color = colors.textSecondary)

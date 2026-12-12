@@ -1054,7 +1054,9 @@ internal fun MusicSettingsScreen(
                         }) })
                     if (settings.companionEnabled) {
                         PixelCompanionStage(playing = music?.isPlaying == true, screenOn = screenOn,
-                            batterySaver = settings.batterySaverMode, height = 204.dp)
+                            batterySaver = settings.batterySaverMode, height = 204.dp,
+                            stageFx = settings.companionStageFx, intensity = settings.companionIntensity,
+                            accent = music?.accentColorArgb?.let { Color(it) } ?: Color(0xFFFF729F))
                         Spacer(Modifier.height(8.dp))
                     }
                     DynovaText(if (isFa) "بال کپسول موسیقی" else "Music capsule wing",
@@ -1063,6 +1065,17 @@ internal fun MusicSettingsScreen(
                     DynovaSegmentedControl(options = if (isFa) listOf("همراه", "اکولایزر", "کاور") else listOf("Companion", "Equalizer", "Artwork"),
                         selectedIndex = settings.musicWingMode.coerceIn(0, 2),
                         onSelect = { index -> scope.launch { repo.update { it.copy(musicWingMode = index) } } })
+                    Spacer(Modifier.height(8.dp))
+                    DynovaSettingRow(icon = DynovaIcons.Aurora,
+                        title = if (isFa) "نور صحنه و ذرات" else "Stage lighting and particles",
+                        active = settings.companionStageFx,
+                        trailing = { DynovaToggle(settings.companionStageFx, { enabled ->
+                            scope.launch { repo.update { it.copy(companionStageFx = enabled) } }
+                        }) })
+                    DynovaSlider(title = if (isFa) "شدت رقص" else "Dance intensity",
+                        value = settings.companionIntensity, valueRange = .4f..1.4f,
+                        valueText = "${(settings.companionIntensity * 100).roundToInt()}%",
+                        onValueChange = { value -> scope.launch { repo.update { it.copy(companionIntensity = value) } } })
                     Spacer(Modifier.height(8.dp))
                     DynovaText(if (isFa) "حرکت تزئینی با وضعیت پخش فعال می‌شود و تحلیل ضرب صدا نیست." else "Decorative motion follows playback state; it does not analyze the beat.",
                         style = DynovaTheme.typography.caption, color = colors.textSecondary)

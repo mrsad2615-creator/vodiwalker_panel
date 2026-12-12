@@ -36,14 +36,13 @@ import com.dynova.designsystem.GlassCard
 import com.dynova.designsystem.GlassChip
 import com.dynova.domain.engine.MusicEqualizer
 import com.dynova.domain.engine.MusicLoudness
-import com.dynova.domain.engine.PcmWaveEqualizer
+import com.dynova.media.WavMasteringExport
 import com.dynova.domain.model.DynovaSettings
 import com.dynova.domain.repository.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 
 /** EQ controls from the preview. Offline WAV export is explicitly scoped to a selected file;
  * MediaController cannot access the PCM of unrelated music apps. */
@@ -70,20 +69,8 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                     status = null
                     try {
                         val clipped = withContext(Dispatchers.IO) {
-                            val bytes = resolver.openInputStream(source)?.use { input ->
-                                val output = ByteArrayOutputStream()
-                                val chunk = ByteArray(8192)
-                                while (true) {
-                                    val count = input.read(chunk)
-                                    if (count < 0) break
-                                    require(output.size().toLong() + count <= PcmWaveEqualizer.MAX_BYTES) { "File too large" }
-                                    output.write(chunk, 0, count)
-                                }
-                                output.toByteArray()
-                            } ?: error("Cannot open input")
-                            val processed = PcmWaveEqualizer.process(bytes, appliedGains,
-                                normalize = settings.musicLoudnessNormalize, loudnessTarget = settings.musicLoudnessTarget)
-                            resolver.openOutputStream(target, "wt")?.use { it.write(processed.bytes) } ?: error("Cannot open output")
+                            val processed = WavMasteringExport.export(resolver, source, target, appliedGains,
+                                settings.musicLoudnessNormalize, settings.musicLoudnessTarget)
                             processed.clippedSamples
                         }
                         status = if (clipped > 0) {
@@ -92,9 +79,12 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                         } else if (fa) "فایل پردازش‌شده ذخیره شد." else "Processed file saved."
                     } catch (e: CancellationException) {
                         throw e
+                    } catch (_: IllegalArgumentException) {
+                        status = if (fa) "فرمت پشتیبانی نمی‌شود. فایل WAV شانزده‌بیتی تک‌کاناله یا استریو تا ۱۶ مگابایت انتخاب کنید."
+                        else "Unsupported format. Choose mono or stereo PCM16 WAV up to 16 MB."
                     } catch (_: Exception) {
-                        status = if (fa) "پردازش ناموفق بود. فایل WAV شانزده‌بیتی تک‌کاناله یا استریو تا ۱۶ مگابایت انتخاب کنید."
-                        else "Could not process file. Choose mono or stereo PCM16 WAV up to 16 MB."
+                        status = if (fa) "خواندن یا ذخیرهٔ فایل ناموفق بود؛ دسترسی و فضای ذخیره‌سازی را بررسی کنید."
+                        else "Could not read or save the file; check access and available storage."
                     } finally {
                         working = false
                     }

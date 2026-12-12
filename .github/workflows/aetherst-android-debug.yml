@@ -74,7 +74,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle (dependency cache)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Accept Android SDK licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
@@ -101,7 +101,7 @@ jobs:
           fi
 
       - name: Upload debug APKs
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: AetherST-debug-apks
           path: |
@@ -191,7 +191,7 @@ jobs:
       actions: read
     steps:
       - name: Download the selected build's APK artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: AetherST-debug-apks
           run-id: ${{ inputs.publish_apk_run_id }}
@@ -292,13 +292,13 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle (dependency cache)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Accept Android SDK licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Layout audit from the screenshots job
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: AetherST-ui-screenshots
           path: AetherST/app/build/roborazzi-screens
@@ -385,7 +385,7 @@ jobs:
 
       - name: Upload quality report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: AetherST-quality
           path: |
@@ -417,7 +417,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Setup Gradle (dependency cache)
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Accept Android SDK licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
@@ -531,7 +531,7 @@ jobs:
 
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: AetherST-ui-screenshots
           path: |
@@ -553,7 +553,7 @@ jobs:
         uses: actions/checkout@v5
 
       - name: Download APKs built and tested in this run
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: AetherST-debug-apks
           path: dist/input
@@ -610,7 +610,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Download the selected run's APK artifact
-        uses: actions/download-artifact@v6
+        uses: actions/download-artifact@v8
         with:
           name: AetherST-debug-apks
           run-id: ${{ inputs.publish_apk_run_id }}

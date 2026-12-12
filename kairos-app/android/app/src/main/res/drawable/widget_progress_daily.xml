@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle"><corners android:radius="99dp"/>
+            <gradient android:angle="90" android:startColor="#55444444" android:endColor="#402A2A2A"/>
+            <stroke android:width="1dp" android:color="#46B8B8B8"/>
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <scale android:scaleWidth="100%" android:scaleHeight="100%" android:scaleGravity="left" android:useLevel="true">
+            <layer-list>
+                <item>
+                    <shape android:shape="rectangle"><corners android:radius="99dp"/>
+                        <gradient android:angle="0" android:startColor="#FFCDCDCD" android:centerColor="#FFC0C0C0" android:endColor="#FFD6D6D6"/>
+                    </shape>
+                </item>
+                <item android:height="1dp" android:left="3dp" android:right="3dp" android:gravity="top">
+                    <shape android:shape="rectangle"><solid android:color="#BFFFFFFF"/><corners android:radius="1dp"/></shape>
+                </item>
+            </layer-list>
+        </scale>
+    </item>
+</layer-list>

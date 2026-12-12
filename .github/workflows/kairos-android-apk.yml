@@ -1,0 +1,168 @@
+name: Build KAIROS Android APK
+
+# Android release publishing is manual only. Source pushes must not create a
+# public APK until signing-key custody and continuity are resolved.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kairos-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  VERSION: '3.20.0'
+  TAG: 'kairos-v3.20.0'
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7.0.1
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: kairos-app/package-lock.json
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Test widget timer arithmetic
+        working-directory: kairos-app
+        run: |
+          mkdir -p /tmp/kairos-chrono-tests
+          javac -encoding UTF-8 -d /tmp/kairos-chrono-tests android/app/src/main/java/app/kairos/productivity/ChronoMirrorMath.java android/test/ChronoMirrorMathTest.java android/app/src/main/java/app/kairos/productivity/ChronoMirrorPreferences.java android/test/ChronoMirrorPreferencesTest.java android/app/src/main/java/app/kairos/productivity/DndPolicy.java android/test/DndPolicyTest.java android/app/src/main/java/app/kairos/productivity/WidgetPolicy.java android/test/WidgetPolicyTest.java
+          java -cp /tmp/kairos-chrono-tests app.kairos.productivity.ChronoMirrorMathTest
+          java -cp /tmp/kairos-chrono-tests app.kairos.productivity.ChronoMirrorPreferencesTest
+          java -cp /tmp/kairos-chrono-tests app.kairos.productivity.DndPolicyTest
+          java -cp /tmp/kairos-chrono-tests app.kairos.productivity.WidgetPolicyTest
+
+      - name: Setup Android SDK
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+
+      # The signing identity comes from android/signing/kairos.p12, committed on
+      # purpose (see app/build.gradle). A cached ~/.android/debug.keystore was not
+      # enough: when the cache was evicted the runner generated a new key, the
+      # signature changed, Android refused the update and the launcher shortcut
+      # was left dead. This step only proves the file is present and readable.
+      - name: Verify signing identity
+        working-directory: kairos-app
+        run: |
+          test -f android/signing/kairos.p12 || { echo "signing keystore missing"; exit 1; }
+          echo "keystore: $(wc -c < android/signing/kairos.p12) bytes"
+
+      # Split into four steps on purpose: when one fails, the failing step's name
+      # is the diagnosis. A single combined step only says "quality gates failed".
+      - name: Install dependencies
+        working-directory: kairos-app
+        run: npm ci --no-audit --no-fund
+
+      - name: Typecheck
+        working-directory: kairos-app
+        run: npm run typecheck
+
+      - name: Lint
+        working-directory: kairos-app
+        run: npm run lint
+
+      - name: Tests
+        working-directory: kairos-app
+        run: npm test
+
+      - name: Build web bundle and sync Capacitor
+        working-directory: kairos-app
+        env:
+          KAIROS_BUILD_SHA: ${{ github.sha }}
+          KAIROS_BUILD_NUMBER: ${{ github.run_number }}
+          KAIROS_BUILD_TIME: ${{ github.event.head_commit.timestamp || '' }}
+        run: |
+          npm run build
+          npx cap sync android
+
+      # Every build gets its own file name (version + build number + short sha)
+      # so the download URL is never the same twice — no stale browser or CDN
+      # cache handing back an older APK, and the name on the phone tells you
+      # exactly which build you installed.
+      - name: Assemble APK
+        working-directory: kairos-app/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          SHORT_SHA="${GITHUB_SHA::7}"
+          BUILD_FILE="KAIROS-${VERSION}-b${GITHUB_RUN_NUMBER}-${SHORT_SHA}"
+          mkdir -p ../artifacts
+          python3 - <<'PYCODE'
+          import zipfile
+          with zipfile.ZipFile('app/build/outputs/apk/debug/app-debug.apk') as apk:
+              bad = [name for name in apk.namelist() if name.lower().endswith('.gguf') or 'kairos_local_model' in name.lower() or '/local_model/' in name.lower()]
+              if bad: raise SystemExit(f'Model assets/runtime must not be packaged: {bad}')
+          PYCODE
+          APK_SIZE=$(stat -c%s app/build/outputs/apk/debug/app-debug.apk)
+          echo "APK size: ${APK_SIZE} bytes (limit: 400000000 bytes)"
+          if [ "$APK_SIZE" -gt 400000000 ]; then echo "APK exceeds 400 MB limit" >&2; exit 1; fi
+          cp app/build/outputs/apk/debug/app-debug.apk "../artifacts/${BUILD_FILE}.apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "../artifacts/KAIROS-v${VERSION}.apk"
+          ls -lh ../artifacts/
+          echo "BUILD_FILE=${BUILD_FILE}" >> "$GITHUB_ENV"
+          {
+            echo "### KAIROS ${VERSION} · build ${GITHUB_RUN_NUMBER} · ${SHORT_SHA}"
+            echo ""
+            echo '```'
+            sha256sum "../artifacts/${BUILD_FILE}.apk"
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "../artifacts/${BUILD_FILE}.apk" | head -4 || true
+            unzip -l "../artifacts/${BUILD_FILE}.apk" | tail -3 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: KAIROS-${{ env.VERSION }}-b${{ github.run_number }}
+          path: kairos-app/artifacts/*.apk
+          if-no-files-found: error
+
+      # One release per build (tag = kairos-v<version>-b<run>). The create path is
+      # the reliable one, and it gives every build an immutable, unique URL — no
+      # overwriting a shared asset, no stale download.
+      - name: Publish to GitHub Release
+        # Also publish the active Arena branch so its newest installable APK has
+        # a one-click public download while the work is being reviewed.
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/arena/33c8480b-vodiwalker-panel'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BUILD_TAG="kairos-v${VERSION}-b${GITHUB_RUN_NUMBER}"
+          REPO="$GITHUB_REPOSITORY"
+          UNIQUE="kairos-app/artifacts/${BUILD_FILE}.apk"
+          STABLE="kairos-app/artifacts/KAIROS-v${VERSION}.apk"
+          ls -lh kairos-app/artifacts/
+          if gh release view "$BUILD_TAG" --repo "$REPO" > /dev/null 2>&1; then
+            echo "release $BUILD_TAG exists → uploading"
+            gh release upload "$BUILD_TAG" "$UNIQUE" --clobber --repo "$REPO"
+            gh release upload "$BUILD_TAG" "$STABLE" --clobber --repo "$REPO"
+          else
+            echo "creating release $BUILD_TAG"
+            gh release create "$BUILD_TAG" "$UNIQUE" "$STABLE" \
+              --repo "$REPO" \
+              --target "$GITHUB_SHA" \
+              --title "KAIROS ${VERSION} · build ${GITHUB_RUN_NUMBER}" \
+              --notes "نسخهٔ ${VERSION} — بیلد ${GITHUB_RUN_NUMBER} (${GITHUB_SHA::7}). فایل نام‌گذاری‌شده با شمارهٔ بیلد یکتاست؛ KAIROS-v${VERSION}.apk همان بیلد با نام ثابت است."
+          fi
+          {
+            echo ""
+            echo "**دانلود:** https://github.com/$REPO/releases/download/$BUILD_TAG/${BUILD_FILE}.apk"
+            echo ""
+            echo "**لینک ثابت:** https://github.com/$REPO/releases/download/$BUILD_TAG/KAIROS-v${VERSION}.apk"
+          } >> "$GITHUB_STEP_SUMMARY"

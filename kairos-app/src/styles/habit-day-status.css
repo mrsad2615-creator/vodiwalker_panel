@@ -1,0 +1,38 @@
+/* Selected-day habit profile — one editorial visualization instead of generic repeated bars. */
+.habit-day-status{position:relative;isolation:isolate;overflow:hidden;padding:16px;border:1px solid color-mix(in srgb,var(--accent-fg) 21%,var(--border));background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--accent-fg) 10%,transparent),transparent 46%),linear-gradient(145deg,color-mix(in srgb,var(--surface-2) 70%,transparent),var(--surface-1) 72%);box-shadow:inset 0 1px rgba(255,255,255,.05),0 16px 36px -32px var(--accent-fg);animation:habit-profile-enter .46s cubic-bezier(.2,.75,.25,1) both}
+.habit-day-status__header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--border)}
+.habit-day-status__eyebrow{display:block;color:var(--accent-fg);font:700 .52rem/1.3 var(--font-numeric);letter-spacing:.15em}
+.habit-day-status__header h2{margin:3px 0 0;color:var(--text);font-family:var(--font-persian);font-size:.88rem;font-weight:850;line-height:1.7}
+.habit-day-status__header p{margin:1px 0 0;color:var(--text-3);font-family:var(--font-persian);font-size:.62rem;line-height:1.65}
+.habit-day-status__total{display:flex;flex:none;align-items:baseline;gap:4px;padding:7px 10px;border:1px solid color-mix(in srgb,var(--accent-fg) 20%,var(--border));border-radius:12px;background:color-mix(in srgb,var(--surface-1) 80%,transparent);color:var(--text);font:700 .91rem/1 var(--font-numeric)}
+.habit-day-status__total small{color:var(--text-3);font:500 .62rem var(--font-persian)}
+.habit-day-status__body{display:grid;grid-template-columns:116px minmax(0,1fr);align-items:center;gap:14px;padding-top:14px}
+.habit-day-status__ring-wrap{position:relative;display:grid;width:112px;height:112px;place-items:center}
+.habit-day-status__ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible;transform:rotate(-90deg)}
+.habit-day-status__track,.habit-day-status__segment{fill:none;stroke-width:7.5}
+.habit-day-status__track{stroke:color-mix(in srgb,var(--text) 8%,transparent)}
+.habit-day-status__segment{stroke-linecap:round;stroke-dasharray:var(--segment-length) 282.74px;filter:drop-shadow(0 1px 3px color-mix(in srgb,currentColor 20%,transparent));animation:habit-ring-reveal .72s cubic-bezier(.2,.75,.25,1) var(--segment-delay) both;}
+.habit-day-status__ring-center{position:relative;display:flex;width:77px;height:77px;flex-direction:column;align-items:center;justify-content:center;border:1px solid color-mix(in srgb,var(--accent-fg) 15%,var(--border));border-radius:50%;background:radial-gradient(circle at 38% 28%,color-mix(in srgb,var(--accent-fg) 10%,var(--surface-2)),var(--surface-1) 72%);box-shadow:inset 0 1px rgba(255,255,255,.055),0 8px 22px -18px var(--accent-fg)}
+.habit-day-status__ring-center strong{display:flex;align-items:baseline;color:var(--text);font:800 1.18rem/1 var(--font-numeric);font-variant-numeric:tabular-nums}
+.habit-day-status__ring-center strong small{margin-inline-start:2px;color:var(--accent-fg);font-size:.58rem}
+.habit-day-status__ring-center>span{margin-top:5px;color:var(--text-3);font-family:var(--font-persian);font-size:.55rem}
+.habit-day-status__rows{display:grid;gap:7px;min-width:0}
+.habit-day-status__row{display:grid;grid-template-columns:30px minmax(0,1fr) 23px;align-items:center;gap:8px;min-height:42px;opacity:0;animation:habit-status-row-in .38s cubic-bezier(.2,.75,.25,1) var(--row-delay) both}
+.habit-day-status__icon{display:grid;width:28px;height:28px;place-items:center;border:1px solid color-mix(in srgb,currentColor 16%,var(--border));border-radius:10px}
+.habit-day-status__icon svg{width:14px;height:14px;stroke-width:2}
+.habit-day-status__row-main{min-width:0}
+.habit-day-status__row-copy{display:flex;align-items:baseline;justify-content:space-between;gap:5px;margin-bottom:4px}
+.habit-day-status__row-copy>span{overflow:hidden;color:var(--text);font-family:var(--font-persian);font-size:.65rem;font-weight:750;text-overflow:ellipsis;white-space:nowrap}
+.habit-day-status__row-copy small{overflow:hidden;color:var(--text-3);font-family:var(--font-persian);font-size:.49rem;text-overflow:ellipsis;white-space:nowrap}
+.habit-day-status__bar{height:4px;overflow:hidden;border-radius:99px;background:color-mix(in srgb,var(--text) 7%,transparent)}
+.habit-day-status__bar>span{display:block;height:100%;min-width:0;border-radius:inherit;box-shadow:0 0 10px -3px currentColor;animation:habit-status-bar-grow .7s cubic-bezier(.2,.75,.25,1) var(--row-delay) both;transition:width .55s cubic-bezier(.2,.75,.25,1)}
+.habit-day-status__count{color:var(--text-2);font:700 .72rem var(--font-numeric);text-align:end}
+.habit-day-status__empty{margin:11px 0 0;padding:9px 10px;border:1px dashed var(--border-strong);border-radius:11px;color:var(--text-3);font-family:var(--font-persian);font-size:.64rem;text-align:center}
+@keyframes habit-profile-enter{from{opacity:.55;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes habit-status-row-in{from{opacity:0;transform:translateX(7px)}to{opacity:1;transform:translateX(0)}}
+@keyframes habit-ring-reveal{from{stroke-dasharray:0 282.74px;stroke-dashoffset:0}to{stroke-dasharray:var(--segment-length) 282.74px;stroke-dashoffset:var(--segment-offset)}}
+@keyframes habit-status-bar-grow{from{width:0}to{width:var(--status-width)}}
+@media(max-width:390px){.habit-day-status{padding:13px}.habit-day-status__body{grid-template-columns:92px minmax(0,1fr);gap:10px}.habit-day-status__ring-wrap{width:90px;height:90px}.habit-day-status__ring-center{width:64px;height:64px}.habit-day-status__ring-center strong{font-size:1.02rem}.habit-day-status__rows{gap:5px}.habit-day-status__row{grid-template-columns:26px minmax(0,1fr) 18px;gap:6px;min-height:39px}.habit-day-status__icon{width:25px;height:25px;border-radius:9px}.habit-day-status__row-copy small{display:none}.habit-day-status__row-copy{margin-bottom:3px}}
+@media(max-width:330px){.habit-day-status__body{grid-template-columns:78px minmax(0,1fr);gap:7px}.habit-day-status__ring-wrap{width:77px;height:77px}.habit-day-status__ring-center{width:55px;height:55px}.habit-day-status__row-copy>span{font-size:.6rem}}
+:root[data-motion="standard"] .habit-day-status,:root[data-motion="standard"] .habit-day-status__segment,:root[data-motion="standard"] .habit-day-status__row,:root[data-motion="standard"] .habit-day-status__bar>span{animation:none!important;transition-duration:120ms!important;opacity:1}
+@media(prefers-reduced-motion:reduce){.habit-day-status,.habit-day-status__segment,.habit-day-status__row,.habit-day-status__bar>span{animation:none!important;transition:none!important;opacity:1}}

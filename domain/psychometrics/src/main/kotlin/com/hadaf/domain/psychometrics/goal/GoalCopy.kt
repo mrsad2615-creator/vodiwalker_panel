@@ -145,6 +145,38 @@ object GoalCopy {
         "Free practice pays zero XP — by definition, not by tuning."
     )
 
+    /** The receipt, written out. Practice is named as practice, not as a run that paid nothing. */
+    fun receipt(receipt: Momentum.Receipt): BilingualText {
+        if (!receipt.scored) {
+            return BilingualText(
+                "تمرین آزاد: صفر امتیاز — به تعریف. آنچه در این جلسه دیدی، سنجیده نمی‌شود.",
+                "Practice: zero XP — by definition. What you saw in this run is not a measurement."
+            )
+        }
+        val parts = receipt.lines.joinToString(" · ") { line ->
+            val label = when (line.event) {
+                Momentum.Receipt.Event.SCORED_SESSION -> "جلسهٔ سنجیده"
+                Momentum.Receipt.Event.FRONTIER -> "مرحلهٔ باز"
+                Momentum.Receipt.Event.STAGE_CLEARED -> "مرحلهٔ پاک‌شده"
+                Momentum.Receipt.Event.GATE_CLEARED -> "دروازه"
+            }
+            "$label +${fa(line.xp)}"
+        }
+        val partsEn = receipt.lines.joinToString(" · ") { line ->
+            val label = when (line.event) {
+                Momentum.Receipt.Event.SCORED_SESSION -> "scored session"
+                Momentum.Receipt.Event.FRONTIER -> "open stage"
+                Momentum.Receipt.Event.STAGE_CLEARED -> "stage cleared"
+                Momentum.Receipt.Event.GATE_CLEARED -> "gate"
+            }
+            "$label +${line.xp}"
+        }
+        return BilingualText(
+            "امتیاز این جلسه: $parts — جمع ${fa(receipt.total)}",
+            "XP this session: $parts — total ${receipt.total}"
+        )
+    }
+
     fun league(league: Momentum.PersonalLeague): BilingualText = when (league.band) {
         Momentum.LeagueBand.BASELINE -> BilingualText(
             "لیگ شخصی پس از ${fa(Momentum.MIN_WEEKS_FOR_LEAGUE)} هفتهٔ ثبت‌شده باز می‌شود" +

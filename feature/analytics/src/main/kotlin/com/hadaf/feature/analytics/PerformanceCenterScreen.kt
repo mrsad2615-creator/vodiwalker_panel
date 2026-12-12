@@ -19,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -42,7 +43,12 @@ import com.hadaf.core.designsystem.components.ScientificMetricDisplay
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.core.database.analytics.UxReporter
+import com.hadaf.core.database.analytics.UxReporter
+import com.hadaf.domain.psychometrics.goal.GoalEngine
 import com.hadaf.domain.psychometrics.archive.ProfileSnapshot
+import com.hadaf.domain.psychometrics.goal.UxInstrumentation
+import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.reporting.ProgressNarrative
 import com.hadaf.domain.psychometrics.reporting.SessionReport
@@ -51,10 +57,13 @@ import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import javax.inject.Inject
 
@@ -77,8 +86,23 @@ private const val MILLIS_PER_DAY = 86_400_000L
 
 @HiltViewModel
 class AnalyticsViewModel @Inject constructor(
-    repository: HadafRepository
+    repository: HadafRepository,
+    private val uxReporter: UxReporter
 ) : ViewModel() {
+
+    /**
+     * The section read-out, collected separately from the archive: the local log is a diagnostic and
+     * must never be able to hold up a report that reads the measurement ledger.
+     */
+    private val _readings = MutableStateFlow<List<UxReporter.Reading>>(emptyList())
+    val readings: StateFlow<List<UxReporter.Reading>> = _readings
+
+    init {
+        viewModelScope.launch {
+            repository.ux().record(UxInstrumentation.Event.ANALYTICS_OPENED)
+            _readings.value = uxReporter.report()
+        }
+    }
 
     val uiState: StateFlow<AnalyticsUiState> = combine(
         repository.observeAllCompletedSessions(),
@@ -138,6 +162,7 @@ fun PerformanceCenterScreen(
     viewModel: AnalyticsViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val readings by viewModel.readings.collectAsStateWithLifecycle()
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
     var selectedLab by remember { mutableStateOf<LaboratoryId?>(null) }
@@ -251,6 +276,69 @@ fun PerformanceCenterScreen(
         }
 
         // 1. HEADER
+        // v16.1: every section, with the number that judges it and the n behind that number.
+        item(key = "section_readings") {
+            SpatialPanel(elevated = false, accentRim = colors.luminousHighlight, cornerRadius = 22.dp) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = BilingualText("سنجهٔ بخش‌ها", "Section measurements").resolve(lang),
+                        style = NexusTheme.typography.titleMedium,
+                        color = colors.inkPrimary
+                    )
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = BilingualText(
+                            "هر بخش یک عدد دارد، با تعداد مشاهده‌های پشتش. زیر ${NexusFormat.int(GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND, AppLanguage.FA)} مشاهده حکمی داده نمی‌شود.",
+                            "Each section has one number, with the observations behind it. Below ${GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND} observations no verdict is given."
+                        ).resolve(lang),
+                        style = NexusTheme.typography.technicalMetadata,
+                        color = colors.inkMuted
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    readings.forEach { reading ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 5.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = sectionName(reading.section).resolve(lang),
+                                    style = NexusTheme.typography.captionLabel,
+                                    color = colors.inkPrimary
+                                )
+                                Text(
+                                    text = measureName(reading.measure).resolve(lang),
+                                    style = NexusTheme.typography.technicalMetadata,
+                                    color = colors.inkMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = readingText(reading, lang),
+                                style = NexusTheme.typography.metricTabularSmall,
+                                color = if (reading.claimable) colors.luminousHighlight else colors.inkMuted
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = BilingualText(
+                            "این لاگ فقط روی همین دستگاه است و هر وقت بخواهی در تنظیمات خاموش می‌شود.",
+                            "This log lives on this device only, and the switch in settings turns it off."
+                        ).resolve(lang),
+                        style = NexusTheme.typography.technicalMetadata,
+                        color = colors.inkMuted
+                    )
+                }
+            }
+        }
+
         item(key = "analytics_header") {
             LaboratoryHeader(
                 laboratoryId = selectedLab,
@@ -497,4 +585,57 @@ fun PerformanceCenterScreen(
             Spacer(modifier = Modifier.height(84.dp))
         }
     }
+}
+
+/** A section's name, in the reader's language. */
+private fun sectionName(section: UxInstrumentation.Section): BilingualText = when (section) {
+    UxInstrumentation.Section.ONBOARDING -> BilingualText("شروع", "Onboarding")
+    UxInstrumentation.Section.HOME -> BilingualText("خانه", "Home")
+    UxInstrumentation.Section.ARENA -> BilingualText("آزمایشگاه", "Arena")
+    UxInstrumentation.Section.JOURNEY -> BilingualText("مسیر ۳۶ مرحله", "Journey")
+    UxInstrumentation.Section.ANALYTICS -> BilingualText("تحلیل", "Analytics")
+    UxInstrumentation.Section.LIBRARY -> BilingualText("کتابخانه", "Library")
+    UxInstrumentation.Section.SETTINGS -> BilingualText("تنظیمات", "Settings")
+}
+
+/** What the number means. Named after the question, not after the data type. */
+private fun measureName(measure: UxReporter.Reading.Measure): BilingualText = when (measure) {
+    UxReporter.Reading.Measure.TIME_TO_FIRST_TRIAL_MEDIAN_MS ->
+        BilingualText("میانهٔ ثانیه از دیدن خانه تا اولین آزمون", "median seconds home → first trial")
+    UxReporter.Reading.Measure.SESSION_COMPLETION_RATIO ->
+        BilingualText("نسبت جلسه‌های کامل‌شده به شروع‌شده", "finished ÷ started")
+    UxReporter.Reading.Measure.SESSIONS_STARTED ->
+        BilingualText("جلسه‌های شروع‌شده", "sessions started")
+    UxReporter.Reading.Measure.OPENS ->
+        BilingualText("بازشدن در ۲۸ روز", "opens in 28 days")
+    UxReporter.Reading.Measure.REMINDERS_FIRED ->
+        BilingualText("یادآورهای رسیده", "reminders delivered")
+}
+
+/**
+ * The value, or a dash, always with its n.
+ *
+ * A dash is printed rather than a zero because "nobody opened this" and "this took 0 ms" are
+ * different facts, and the second one would be a fabrication.
+ */
+private fun readingText(reading: UxReporter.Reading, language: AppLanguage): String {
+    val n = NexusFormat.int(reading.n, language)
+    val value = reading.value
+    if (value == null) {
+        return BilingualText("— ($n)", "— ($n)").resolve(language)
+    }
+    val shown = when (reading.measure) {
+        UxReporter.Reading.Measure.TIME_TO_FIRST_TRIAL_MEDIAN_MS ->
+            BilingualText(
+                "${NexusFormat.decimal(value / 1000.0, 1, AppLanguage.FA)} ثانیه ($n)",
+                "${NexusFormat.decimal(value / 1000.0, 1, language)} s ($n)"
+            ).resolve(language)
+        UxReporter.Reading.Measure.SESSION_COMPLETION_RATIO ->
+            BilingualText(
+                "${NexusFormat.percent(value, AppLanguage.FA)} ($n)",
+                "${NexusFormat.percent(value, language)} ($n)"
+            ).resolve(language)
+        else -> "$n"
+    }
+    return if (reading.claimable) shown else BilingualText("$shown · کم", "$shown · too few").resolve(language)
 }

@@ -21,6 +21,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.goal.GoalCopy
+import com.hadaf.domain.psychometrics.goal.Momentum
 import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.AppLanguage
 
@@ -64,6 +66,14 @@ fun StageAdvanceBar(
     val colors = NexusTheme.colors
     val isFa = language == AppLanguage.FA
     val offer = StageLadder.advanceOffer(stage = stage, passed = passed, cleared = clearedStages)
+    // A practice run reports passed = null by contract (it can never clear a stage), which is exactly
+    // the signal the receipt needs: nothing scored, nothing paid.
+    val receipt = Momentum.receiptFor(
+        scored = passed != null,
+        atFrontier = true,
+        clearedStage = passed == true,
+        clearedStageNumber = if (passed == true) stage else null
+    )
     val targetName = StageLadder.stageName(offer.nextStage, language, clearedStages)
     val targetBar = StageLadder.passBar(offer.nextStage)
     val deficit = (barPct - accuracyPct).coerceAtLeast(1)
@@ -114,6 +124,17 @@ fun StageAdvanceBar(
                     text = targetName,
                     style = NexusTheme.typography.titleMedium,
                     color = if (canAdvance) colors.inkPrimary else colors.inkSecondary
+                )
+                // v16.1: the XP receipt. Every number the app pays is printed with the event that
+                // paid it, so the only explanation available to the reader is the true one.
+                Text(
+                    text = GoalCopy.receipt(receipt).resolve(language),
+                    style = NexusTheme.typography.technicalMetadata,
+                    color = if (receipt.scored) accentColor else colors.inkMuted,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(9.dp))
+                        .background((if (receipt.scored) accentColor else colors.inkMuted).copy(alpha = 0.14f))
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
                 )
                 // Progress along the path: cleared stages out of 36, as a bar and as a fraction.
                 StagePathBar(

@@ -59,6 +59,7 @@ import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.goal.GoalCopy
 import com.hadaf.domain.psychometrics.goal.GoalEngine
 import com.hadaf.domain.psychometrics.goal.Momentum
+import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
@@ -142,6 +143,8 @@ sealed interface HomeNexusIntent {
     data object ToggleLanguage : HomeNexusIntent
     data object ToggleTheme : HomeNexusIntent
     data class TogglePlanItem(val itemId: String, val completed: Boolean) : HomeNexusIntent
+    /** The today-card was used: the one event that says home's suggestion actually works. */
+    data class TodayActionTapped(val exerciseId: ExerciseId) : HomeNexusIntent
 }
 
 @HiltViewModel
@@ -329,6 +332,11 @@ class HomeNexusViewModel @Inject constructor(
         initialValue = HomeNexusUiState()
     )
 
+    init {
+        // Home's own measurement: the number it is judged on starts counting the moment it is seen.
+        viewModelScope.launch { repository.ux().onHomeShown() }
+    }
+
     fun dispatch(intent: HomeNexusIntent, currentLanguage: AppLanguage, currentDark: Boolean) {
         viewModelScope.launch {
             when (intent) {
@@ -341,6 +349,9 @@ class HomeNexusViewModel @Inject constructor(
                 }
                 is HomeNexusIntent.TogglePlanItem -> {
                     repository.toggleTrainingPlanItemCompleted(intent.itemId, intent.completed)
+                }
+                is HomeNexusIntent.TodayActionTapped -> {
+                    repository.ux().record(UxInstrumentation.Event.TODAY_ACTION_TAPPED, 1.0)
                 }
             }
         }
@@ -628,7 +639,10 @@ fun HomeNexusHubScreen(
                             text = BilingualText("شروع همین پروتکل", "Start this protocol").resolve(lang),
                             leadingGlyph = NexusGlyph.PLAY,
                             accentColor = accent,
-                            onClick = { onLaunchProtocol(action.exerciseId) }
+                            onClick = {
+                                viewModel.dispatch(HomeNexusIntent.TodayActionTapped(action.exerciseId), lang, false)
+                                onLaunchProtocol(action.exerciseId)
+                            }
                         )
                     }
                 }

@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +42,7 @@ import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.core.database.dao.TrainingPlanWithItemsRelation
 import com.hadaf.core.database.entity.Achievement
 import com.hadaf.core.database.repository.HadafRepository
+import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.core.designsystem.components.AdaptiveBottomSheet
 import com.hadaf.core.designsystem.components.AnimatedAchievement
 import com.hadaf.core.designsystem.components.ContextualControlPanel
@@ -114,6 +116,27 @@ class LibraryPlannerViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = LibraryPlannerUiState()
     )
+
+    /**
+     * The library's own measurement: was a protocol opened after a search, or after browsing?
+     *
+     * That single ratio is the only honest way to tell a library from a poster — and it is recorded
+     * at the moment of the open, so it cannot be inflated by a search that found nothing.
+     */
+    fun noteProtocolOpened(afterSearch: Boolean, queryLength: Int) {
+        viewModelScope.launch {
+            repository.ux().record(UxInstrumentation.Event.LIBRARY_SEARCHED, queryLength.toDouble())
+            repository.ux().record(
+                UxInstrumentation.Event.LIBRARY_PROTOCOL_OPENED,
+                numericValue = if (afterSearch) 1.0 else 0.0
+            )
+        }
+    }
+
+    /** The path map is a different surface from the library list, so it gets its own count. */
+    fun noteJourneyOpened() {
+        viewModelScope.launch { repository.ux().record(UxInstrumentation.Event.JOURNEY_OPENED) }
+    }
 
     fun rebuildWeeklyPlan(focusLab: LaboratoryId, daysPerWeek: Int) {
         viewModelScope.launch {
@@ -318,6 +341,7 @@ fun ScientificLibraryAndPlannerScreen(
             }
 
             QuestHubTab.PATH_MAP -> {
+                LaunchedEffect(Unit) { viewModel.noteJourneyOpened() }
                 // Which protocol's path is on the map. Default: the focus laboratory's furthest-
                 // cleared protocol, because that is the path a person is actually walking; if
                 // nothing is cleared, the laboratory's first protocol, so the map is never blank.
@@ -415,7 +439,10 @@ fun ScientificLibraryAndPlannerScreen(
                                         BilingualText("شروع", "Start").resolve(lang)
                                     },
                                     accentColor = accentPath,
-                                    onClick = { onLaunchProtocol(shownExercise) }
+                                    onClick = {
+                                        viewModel.noteJourneyOpened()
+                                        onLaunchProtocol(shownExercise)
+                                    }
                                 )
                             }
                         }
@@ -718,7 +745,13 @@ fun ScientificLibraryAndPlannerScreen(
                     SpatialPanel(
                         elevated = false,
                         accentRim = labAccent.copy(alpha = 0.42f),
-                        onClick = { inspectedProtocol = spec }
+                        onClick = {
+                            inspectedProtocol = spec
+                            viewModel.noteProtocolOpened(
+                                afterSearch = searchQuery.isNotBlank(),
+                                queryLength = searchQuery.trim().length
+                            )
+                        }
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),

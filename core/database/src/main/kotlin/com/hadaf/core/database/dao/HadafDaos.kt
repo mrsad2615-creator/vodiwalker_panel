@@ -354,6 +354,9 @@ interface AssessmentAndPlannerDao {
     @Query("SELECT * FROM training_plans")
     suspend fun getAllPlansRaw(): List<TrainingPlan>
 
+    @Query("SELECT * FROM training_plans WHERE is_active = 1 LIMIT 1")
+    suspend fun getActiveTrainingPlanRaw(): TrainingPlan?
+
     @Query("SELECT * FROM training_plan_items")
     suspend fun getAllPlanItemsRaw(): List<TrainingPlanItem>
 

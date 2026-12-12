@@ -32,12 +32,12 @@ the read-out needs a week of data), or **open** (known gap, named, not hidden).
 | --- | --- | --- |
 | **Home** | median time home → first trial; sessions started from the today-card | **shipped** — `TodayCard` prints the chosen protocol, its stage, its length, a 60-second promise and the reason; week pace, XP, badges and the personal league sit directly under it. |
 | **Arena** | completion rate; practice vs scored split; early stops | **shipped** — the HUD prints «جلسهٔ سنجیده» or «تمرین آزاد … صفر امتیاز» *before* the run, and the memory arena now has the 48 dp stop the other four already had. |
-| **Journey (36-stage path)** | taps per open | **instrumented** — events exist; no read-out screen yet. |
-| **Analytics** | opens per week; which report version was seen | **instrumented** — the balance radar was already fixed in v16.0 (N-ary, hollow nulls). |
+| **Journey (36-stage path)** | taps per open | **shipped** — `journey_opened` fires when the map tab opens and when its start button launches the named protocol; the analytics reading prints the count with its n. |
+| **Analytics** | opens per week; which report version was seen | **shipped** — plus the new «سنجهٔ بخشها» card, which is the read-out for every section: one number, its n, and "too few" below six. |
 | **Assessment** | completion of the baseline | **open** — the baseline still has no reminder of its own; deliberately behind the weekly loop, which is the owner's stated priority. |
-| **Library / planner** | search-to-open; zero-result searches | **instrumented**. |
+| **Library / planner** | search-to-open; zero-result searches | **shipped** — every protocol open records whether it followed a search, and how long the query was. |
 | **Settings** | opened → changed; reminder on/off and window edits | **shipped** — reminder panel (hours, weekdays, off by default), measurement-log switch, both local. |
-| **Reminder delivery** | sessions after a fire vs days without | **instrumented** — `ReminderPolicy` decides the next allowed moment (one a day, six a week, never on a rest day, never in a finished week, never during a trial); the delivery events are wired. |
+| **Reminder delivery** | sessions after a fire vs days without | **shipped** — `AlarmManager` arms exactly one local alarm; the receiver re-asks the policy at fire time, posts at most one notification, records the delivery only if it was really posted, and re-arms. The settings screen prints the next allowed moment or the reason there is none. |
 
 ## Why the reminder is arithmetic rather than an alarm
 
@@ -58,13 +58,15 @@ described as quiet, not as failure (tested: no guilt words in either language).
 
 ## Ordered next steps (v17)
 
-1. **Read-out for the instrumented sections**: one screen that prints each section's number with its
-   n, refusing to draw a trend below six observations — the same gate the rest of the app uses.
-2. **Assessment reminder**: the baseline is the only surface with no loop back into it.
-3. **Stage-level XP receipt**: the post-session screen should print exactly which XP was paid and why
-   (`20 + 8 + 30` with labels), so no number in the product is unexplained.
-4. **Badge audit after four weeks**: Hamari's finding is that badges decay into noise. If a badge has
+1. ~~Read-out for the sections~~ — shipped in v16.2 as the analytics «سنجهٔ بخشها» card.
+2. ~~XP receipt per session~~ — shipped in v16.2: the post-session bar prints `scored session +20 ·
+   open stage +8 · stage cleared +30 · gate +60 — total`, generated from the same call that pays it.
+3. ~~Reminder delivery~~ — shipped in v16.2: one alarm, one notification, re-armed, re-checked.
+4. **Assessment loop**: the baseline is the only surface with no route back into it.
+5. **Badge audit after four weeks**: Hamari's finding is that badges decay into noise. If a badge has
    not been looked at in four weeks, it gets removed rather than defended.
+6. **Onboarding measurement**: `onboarding_step` / `onboarding_finished` are declared but nothing emits
+   them yet — the funnel has no data until that is wired.
 
 ## Explicit non-goals
 

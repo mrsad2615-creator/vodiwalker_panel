@@ -36,6 +36,10 @@ import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.CircadianWindow
 import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
+import com.hadaf.core.database.analytics.UxRecorder
+import com.hadaf.domain.psychometrics.goal.GoalEngine
+import com.hadaf.domain.psychometrics.goal.ReminderPolicy
+import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.OutlierFlag
 import com.hadaf.domain.psychometrics.model.RawTrialObservation
@@ -69,7 +73,8 @@ data class CommittedSessionOutcome(
 @Singleton
 class HadafRepository @Inject constructor(
     private val database: HadafDatabase,
-    private val backupManager: TransactionalBackupManager
+    private val backupManager: TransactionalBackupManager,
+    private val uxRecorder: UxRecorder
 ) {
     suspend fun ensureInitialized() = withContext(Dispatchers.IO) {
         HadafDatabaseSeeder.ensureSeeded(database)
@@ -317,6 +322,76 @@ class HadafRepository @Inject constructor(
 
     suspend fun updateUxEventsEnabled(enabled: Boolean) = mutatePreference { it.copy(uxEventsEnabled = enabled) }
 
+    // ── the reminder, as data rather than as an alarm ─────────────────────────────────────
+
+    /**
+     * Everything [ReminderPolicy] needs, read from rows that already exist.
+     *
+     * The reminder is deliberately decided here and nowhere else: a second implementation of "should
+     * we remind?" on the scheduling side would drift from this one within a release, and the copy in
+     * the settings screen would then describe a rule the alarm does not obey.
+     */
+    suspend fun reminderContext(
+        nowEpochMs: Long,
+        window: ReminderPolicy.Window,
+        weekdaysMask: Int,
+        measurementRunning: Boolean
+    ): ReminderPolicy.Context {
+        val nowDay = nowEpochMs / 86_400_000L
+        val weekStart = GoalEngine.weekStart(nowDay)
+        val plan = database.assessmentAndPlannerDao().getActiveTrainingPlanRaw()
+        val restNames = mapOf(
+            "MONDAY" to 1, "TUESDAY" to 2, "WEDNESDAY" to 3, "THURSDAY" to 4,
+            "FRIDAY" to 5, "SATURDAY" to 6, "SUNDAY" to 7
+        )
+        val restDays = plan?.restDaysMask.orEmpty().mapNotNull { restNames[it.uppercase()] }.toSet()
+        // Practice sessions count as training here on purpose: a person who practised today does
+        // not need to be reminded to practise, whatever the ledger says about measurement.
+        val weekSessions = database.sessionDao().getAllSessionsRaw()
+            .filter { it.completedAtEpochMs / 86_400_000L >= weekStart }
+        val trainedToday = weekSessions.any { it.completedAtEpochMs / 86_400_000L == nowDay }
+        val target = plan?.targetDaysPerWeek?.coerceIn(1, GoalEngine.MAX_TARGET_SESSIONS) ?: 5
+
+        val chosenWeekdays = (1..7).filter { iso -> weekdaysMask and (1 shl (iso - 1)) != 0 }.toSet()
+        val remindersSent = database.profileDao().countUxEventsSince(
+            profileId = HadafDatabase.DEFAULT_PROFILE_ID,
+            eventName = UxInstrumentation.Event.REMINDER_FIRED.wireName,
+            fromEpochMs = weekStart * 86_400_000L
+        )
+
+        return ReminderPolicy.Context(
+            todayEpochDay = nowDay,
+            currentHour = java.time.Instant.ofEpochMilli(nowEpochMs)
+                .atZone(java.time.ZoneId.systemDefault()).hour,
+            window = window,
+            restDays = restDays,
+            reminderWeekdays = chosenWeekdays,
+            trainedToday = trainedToday,
+            sessionsThisWeek = weekSessions.size,
+            targetThisWeek = target,
+            remindersSentThisWeek = remindersSent,
+            measurementRunning = measurementRunning
+        )
+    }
+
+    /**
+     * One line of the local measurement log.
+     *
+     * Sessions are recorded here rather than in five view models: the commit path is the only place
+     * that knows a session actually reached the database, and an event written before the row exists
+     * would describe an intention rather than a fact.
+     */
+    private suspend fun recordSessionEvent(
+        event: UxInstrumentation.Event,
+        isPractice: Boolean,
+        atEpochMs: Long
+    ) {
+        uxRecorder.record(event, if (isPractice) 1.0 else 0.0, atEpochMs)
+    }
+
+    /** Exposed for the screens that own an event no repository path can see (home, settings, library). */
+    fun ux(): UxRecorder = uxRecorder
+
     private suspend fun mutatePreference(transform: (UserPreference) -> UserPreference) =
         withContext(Dispatchers.IO) {
             HadafDatabaseSeeder.ensureSeeded(database)
@@ -440,6 +515,13 @@ class HadafRepository @Inject constructor(
             }
             refreshEmpiricalAchievementsLocked(now)
         }
+
+        recordSessionEvent(
+            event = if (isPractice) UxInstrumentation.Event.SESSION_AS_PRACTICE
+            else UxInstrumentation.Event.SESSION_FINISHED,
+            isPractice = isPractice,
+            atEpochMs = now
+        )
 
         CommittedSessionOutcome(
             sessionId = sessionId,
@@ -566,6 +648,13 @@ class HadafRepository @Inject constructor(
             }
             refreshEmpiricalAchievementsLocked(now)
         }
+
+        recordSessionEvent(
+            event = if (isPractice) UxInstrumentation.Event.SESSION_AS_PRACTICE
+            else UxInstrumentation.Event.SESSION_FINISHED,
+            isPractice = isPractice,
+            atEpochMs = now
+        )
 
         CommittedSessionOutcome(
             sessionId = sessionId,
@@ -694,6 +783,13 @@ class HadafRepository @Inject constructor(
             }
             refreshEmpiricalAchievementsLocked(now)
         }
+
+        recordSessionEvent(
+            event = if (isPractice) UxInstrumentation.Event.SESSION_AS_PRACTICE
+            else UxInstrumentation.Event.SESSION_FINISHED,
+            isPractice = isPractice,
+            atEpochMs = now
+        )
 
         CommittedSessionOutcome(
             sessionId = sessionId,

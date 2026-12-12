@@ -45,6 +45,8 @@ object ReminderPolicy {
         val currentHour: Int,
         val window: Window,
         val restDays: Set<Int>,
+        /** ISO weekdays the person chose for reminders; empty means "any day the plan allows". */
+        val reminderWeekdays: Set<Int> = emptySet(),
         val trainedToday: Boolean,
         val sessionsThisWeek: Int,
         val targetThisWeek: Int,
@@ -56,29 +58,34 @@ object ReminderPolicy {
     /**
      * The next moment a reminder may fire, or `null` when nothing should fire this week.
      *
-     * Scans forward day by day, so a rest day or a finished week is skipped rather than suppressed
-     * silently — the caller can show the returned date, which is far more useful than a boolean.
+     * Scans forward day by day, so a rest day, an unchosen weekday or a finished week is skipped rather
+     * than suppressed silently — the caller can show the returned date, which is far more useful than
+     * a boolean. The weekly cap is checked up front: one reminder per eligible day can never exceed
+     * six, so the cap only has to stop a week that has already used its allowance.
      */
     fun next(context: Context): NextReminder? {
         if (context.measurementRunning) return null
         if (context.sessionsThisWeek >= context.targetThisWeek) return null
         if (context.remindersSentThisWeek >= MAX_PER_WEEK) return null
 
-        var day = context.todayEpochDay
-        var budget = context.remindersSentThisWeek
-        while (day < context.todayEpochDay + 7) {
-            val sameDay = day == context.todayEpochDay
-            val alreadyPastWindow = sameDay && context.currentHour >= context.window.endHour
-            val restDay = GoalEngine.isoDayOfWeek(day) in context.restDays
-            val doneToday = sameDay && context.trainedToday
-            if (!restDay && !alreadyPastWindow && !doneToday && budget < MAX_PER_WEEK) {
-                return NextReminder(epochDay = day, hour = context.window.fireHour)
-            }
-            if (!restDay && !doneToday) budget++
-            day++
+        for (offset in 0 until 7) {
+            val day = context.todayEpochDay + offset
+            val iso = GoalEngine.isoDayOfWeek(day)
+            if (iso in context.restDays) continue
+            if (context.reminderWeekdays.isNotEmpty() && iso !in context.reminderWeekdays) continue
+            // Only today can already be past its own window.
+            if (offset == 0 && context.currentHour >= context.window.endHour) continue
+            if (offset == 0 && context.trainedToday) continue
+            return NextReminder(epochDay = day, hour = context.window.fireHour)
         }
         return null
     }
+
+    /** The days in the coming week on which a reminder is even possible, for the settings caption. */
+    fun eligibleWeekdays(context: Context): List<Int> =
+        (0 until 7).map { GoalEngine.isoDayOfWeek(context.todayEpochDay + it) }
+            .filter { it !in context.restDays }
+            .filter { context.reminderWeekdays.isEmpty() || it in context.reminderWeekdays }
 
     /** True when the app should say nothing at all, for screens that want a one-line answer. */
     fun shouldStayQuiet(context: Context): Boolean = next(context) == null

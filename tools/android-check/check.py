@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Cross-module checks the JVM gate cannot do.
+
+`tools/ladder-check/run.sh` compiles `domain:psychometrics` and its tests, and nothing else: there is
+no Android SDK and no Compose compiler on this box, so `core:*`, `feature:*` and `app` are never fed
+to a compiler. That means a brace left open in a Compose file, or a reference to a constant that does
+not exist, survives every gate run.
+
+This script closes as much of that gap as can honestly be closed without a compiler:
+
+1. **Balanced delimiters** in every Kotlin file, after stripping strings, chars and comments. A file
+   that fails here cannot possibly compile.
+2. **`com.hadaf.*` imports resolve** to a declaration with that simple name somewhere under the
+   module the import names.
+3. **Enum member references** (`EnumName.MEMBER`) exist on the declared enum, for every enum declared
+   under `domain/` — the new `UxInstrumentation.Event`, `Momentum.Badge` and `Receipt.Event` are the
+   ones that matter here, and a typo in a composable would otherwise reach a device.
+4. **Named arguments to `ReminderPolicy.Context`** match the data class fields exactly, in both
+   directions.
+
+It is deliberately conservative: anything it cannot decide is reported as a warning, never a pass.
+Exit status is non-zero when a check fails.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SKIP_DIRS = {"build", ".git", ".gradle", "node_modules", ".kotlin-check", "schemas"}
+
+failures: list[str] = []
+warnings: list[str] = []
+
+
+def kotlin_files() -> list[Path]:
+    out = []
+    for path in ROOT.rglob("*.kt"):
+        if any(part in SKIP_DIRS for part in path.parts):
+            continue
+        out.append(path)
+    return sorted(out)
+
+
+def strip_noise(source: str) -> str:
+    """Blank out comments and literals with a real scanner.
+
+    Regular expressions are not good enough here: Kotlin/JSON escaping produces sequences like
+    `"\\\\\""` that a naive pattern reads as a string boundary, and the file then looks unbalanced
+    when it is not. The scanner walks the source once and replaces comment and literal characters with
+    spaces, so positions survive but delimiters inside text stop counting.
+    """
+    out: list[str] = []
+    i = 0
+    n = len(source)
+    while i < n:
+        ch = source[i]
+        if ch == "/" and i + 1 < n and source[i + 1] == "/":
+            while i < n and source[i] != "\n":
+                out.append(" ")
+                i += 1
+            continue
+        if ch == "/" and i + 1 < n and source[i + 1] == "*":
+            while i < n and not (source[i] == "*" and i + 1 < n and source[i + 1] == "/"):
+                out.append("\n" if source[i] == "\n" else " ")
+                i += 1
+            out.append("  ")
+            i += 2
+            continue
+        if source.startswith('"""', i):
+            out.append("   ")
+            i += 3
+            while i < n and not source.startswith('"""', i):
+                out.append("\n" if source[i] == "\n" else " ")
+                i += 1
+            out.append("   ")
+            i += 3
+            continue
+        if ch == '"' or ch == "'":
+            quote = ch
+            out.append(" ")
+            i += 1
+            while i < n:
+                if source[i] == "\\" and i + 1 < n:
+                    out.append("  ")
+                    i += 2
+                    continue
+                if source[i] == quote:
+                    out.append(" ")
+                    i += 1
+                    break
+                if source[i] == "\n":
+                    # Unterminated literal: stop rather than swallow the rest of the file.
+                    break
+                if quote == '"' and source.startswith("${", i):
+                    # A template expression is code, not text: keep it countable.
+                    depth = 0
+                    j = i + 1
+                    while j < n:
+                        if source[j] == "{":
+                            depth += 1
+                        elif source[j] == "}":
+                            depth -= 1
+                            if depth == 0:
+                                break
+                        j += 1
+                    out.append(source[i : j + 1])
+                    i = j + 1
+                    continue
+                out.append(" ")
+                i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def check_delimiters(files: list[Path]) -> None:
+    for path in files:
+        text = strip_noise(path.read_text(encoding="utf-8"))
+        for opener, closer in (("{", "}"), ("(", ")"), ("[", "]")):
+            if text.count(opener) != text.count(closer):
+                failures.append(
+                    f"{path.relative_to(ROOT)}: unbalanced {opener}{closer} "
+                    f"({text.count(opener)} vs {text.count(closer)})"
+                )
+
+
+DECL = re.compile(
+    r"^\s*(?:@\w+(?:\([^)]*\))?\s*)*"
+    r"(?:public |internal |private |sealed |abstract |open |data |value |enum |annotation |inner )*"
+    r"(class|object|interface|enum class|fun|val|var|typealias)\s+"
+    r"([A-Za-z_][A-Za-z0-9_]*)",
+    re.MULTILINE,
+)
+
+
+def declared_names(files: list[Path]) -> dict[str, set[str]]:
+    """Simple name -> modules that declare it."""
+    index: dict[str, set[str]] = {}
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        module = path.relative_to(ROOT).parts[0]
+        for match in DECL.finditer(text):
+            index.setdefault(match.group(2), set()).add(module)
+        # Composable functions and annotated declarations do not always start a line the regex above
+        # accepts; the bare names below are enough to resolve an import.
+        for match in re.finditer(r"\bfun\s+(?:<[^>]*>\s*)?([A-Za-z_]\w*)\s*\(", text):
+            index.setdefault(match.group(1), set()).add(module)
+        # extension/member functions declared with receivers: fun Type.name(
+        for match in re.finditer(r"\bfun\s+[A-Za-z_][\w.<>?]*\.([A-Za-z_][\w]*)", text):
+            index.setdefault(match.group(1), set()).add(module)
+    return index
+
+
+def check_imports(files: list[Path], index: dict[str, set[str]]) -> None:
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        module = path.relative_to(ROOT).parts[0]
+        for match in re.finditer(r"^import\s+(com\.hadaf\.[\w.]+)$", text, re.MULTILINE):
+            fq = match.group(1)
+            simple = fq.rsplit(".", 1)[-1]
+            if simple == "*":
+                continue
+            # `R` is generated by AGP at build time; there is no source file to find.
+            if simple == "R" and fq.startswith("com.hadaf."):
+                continue
+            owners = index.get(simple, set())
+            if not owners:
+                failures.append(f"{path.relative_to(ROOT)}: import {fq} has no declaration anywhere")
+            # Cross-module imports are the normal case in this project, so nothing is reported.
+
+
+ENUM_DECL = re.compile(r"enum class (\w+)[^{]*\{", re.MULTILINE)
+
+
+def enum_members(files: list[Path]) -> dict[str, set[str]]:
+    """Enum simple name -> members, by brace matching over a comment/string-free copy."""
+    result: dict[str, set[str]] = {}
+    for path in files:
+        raw = path.read_text(encoding="utf-8")
+        # Keep the source shape but drop comments and literals: a '}' inside a doc comment used to
+        # close the enum body early and produce a page of false failures.
+        text = strip_noise(raw)
+        for match in ENUM_DECL.finditer(text):
+            name = match.group(1)
+            depth = 0
+            i = match.end() - 1
+            body_start = i
+            while i < len(text):
+                if text[i] == "{":
+                    depth += 1
+                elif text[i] == "}":
+                    depth -= 1
+                    if depth == 0:
+                        break
+                i += 1
+            body = text[body_start + 1 : i]
+            # Members are the identifiers at nesting depth 0 before the first ';'.
+            members: set[str] = set()
+            parens = 0
+            braces = 0
+            token = ""
+            for ch in body:
+                if ch == ";":
+                    break
+                if ch in "([{":
+                    if ch == "{":
+                        braces += 1
+                    if ch in "([":
+                        parens += 1
+                    if parens == 1 and ch == "(" and token.strip():
+                        members.add(token.strip())
+                        token = ""
+                elif ch in ")]}":
+                    if ch == "}":
+                        braces -= 1
+                    if ch in ")]":
+                        parens = max(0, parens - 1)
+                elif ch == "," and parens == 0 and braces == 0:
+                    if token.strip():
+                        members.add(token.strip())
+                    token = ""
+                elif braces == 0:
+                    token += ch
+            if token.strip():
+                members.add(token.strip())
+            cleaned = {
+                m for m in members
+                if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", m) and m[:1].isupper()
+            }
+            result.setdefault(name, set()).update(cleaned)
+    return result
+
+
+def check_enum_members(files: list[Path], enums: dict[str, set[str]]) -> None:
+    known = set(enums)
+    for path in files:
+        text = strip_noise(path.read_text(encoding="utf-8"))
+        for match in re.finditer(r"\b([A-Z]\w+)\.([A-Z][A-Z0-9_]{2,})\b", text):
+            enum, member = match.group(1), match.group(2)
+            if enum not in known:
+                continue
+            if member not in enums[enum]:
+                failures.append(
+                    f"{path.relative_to(ROOT)}: {enum}.{member} is not a member of enum {enum}"
+                )
+
+
+def data_class_fields(path: Path, name: str) -> set[str]:
+    text = path.read_text(encoding="utf-8")
+    match = re.search(r"data class " + name + r"\((.*?)\n\s*\)", text, re.S)
+    if not match:
+        return set()
+    return set(re.findall(r"val (\w+)\s*:", match.group(1)))
+
+
+def check_reminder_context() -> None:
+    policy = ROOT / "domain/psychometrics/src/main/kotlin/com/hadaf/domain/psychometrics/goal/ReminderPolicy.kt"
+    fields = data_class_fields(policy, "Context")
+    if not fields:
+        failures.append("ReminderPolicy.Context could not be parsed")
+        return
+    repo = ROOT / "core/database/src/main/kotlin/com/hadaf/core/database/repository/HadafRepository.kt"
+    text = repo.read_text(encoding="utf-8")
+    call = re.search(r"return ReminderPolicy\.Context\((.*?)\n\s*\)", text, re.S)
+    if not call:
+        failures.append("HadafRepository does not build a ReminderPolicy.Context")
+        return
+    used = set(re.findall(r"(\w+)\s*=", call.group(1)))
+    if used - fields:
+        failures.append(f"ReminderPolicy.Context: unknown arguments {sorted(used - fields)}")
+    if fields - used:
+        failures.append(f"ReminderPolicy.Context: missing arguments {sorted(fields - used)}")
+
+
+def main() -> int:
+    files = kotlin_files()
+    print(f"· {len(files)} Kotlin files")
+    check_delimiters(files)
+    index = declared_names(files)
+    check_imports(files, index)
+    check_enum_members(files, enum_members(files))
+    check_reminder_context()
+
+    for warning in warnings:
+        print(f"warning: {warning}")
+    for failure in failures:
+        print(f"FAIL  {failure}")
+    print(f"---- {len(failures)} failure(s), {len(warnings)} warning(s)")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

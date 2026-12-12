@@ -287,6 +287,9 @@ class VisionLaboratoryViewModel @Inject constructor(
     fun enterActiveArenaAfterCountdown() {
         internalState.update { it.copy(stage = VisionStageMode.ACTIVE_ARENA) }
     }
+        // v16.1: the first trial of the visit is the moment home is judged on. Recorded here because
+        // this is the only place that knows the countdown truly finished and the arena is on screen.
+        viewModelScope.launch { repository.ux().beginSession() }
 
     fun completeSession(
         startedEpochMs: Long,

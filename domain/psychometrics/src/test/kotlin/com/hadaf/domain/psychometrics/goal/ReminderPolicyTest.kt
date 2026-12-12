@@ -19,12 +19,14 @@ class ReminderPolicyTest {
         target: Int = 4,
         sent: Int = 0,
         measurementRunning: Boolean = false,
-        restDays: Set<Int> = setOf(5)
+        restDays: Set<Int> = setOf(5),
+        chosenWeekdays: Set<Int> = emptySet()
     ) = ReminderPolicy.Context(
         todayEpochDay = day,
         currentHour = hour,
         window = evening,
         restDays = restDays,
+        reminderWeekdays = chosenWeekdays,
         trainedToday = trainedToday,
         sessionsThisWeek = sessionsThisWeek,
         targetThisWeek = target,
@@ -75,5 +77,31 @@ class ReminderPolicyTest {
     fun aWindowThatWrapsMidnightIsAllowed() {
         assertTrue(ReminderPolicy.Window(startHour = 22, endHour = 2).wrapsMidnight)
         assertEquals(22, ReminderPolicy.Window(startHour = 22, endHour = 2).fireHour)
+    }
+
+    @Test
+    fun onlyTheChosenWeekdaysAreEligible() {
+        // Tuesday is 2; the person chose Monday and Thursday only.
+        val next = ReminderPolicy.next(context(chosenWeekdays = setOf(1, 4)))
+        assertNotNull(next)
+        assertEquals(4, GoalEngine.isoDayOfWeek(next.epochDay))
+    }
+
+    @Test
+    fun aDayThatIsBothChosenAndRestIsNotEligible() {
+        // Friday is chosen for reminders and also declared rest. Rest wins: the plan is the stronger
+        // statement of intent, so the reminder moves to the next chosen day that is not rest.
+        val next = ReminderPolicy.next(context(chosenWeekdays = setOf(1, 5), restDays = setOf(5)))
+        assertNotNull(next)
+        assertEquals(1, GoalEngine.isoDayOfWeek(next.epochDay))
+        assertEquals(tuesday + 6, next.epochDay)
+    }
+
+    @Test
+    fun theEligibleListIsWhatASettingsCaptionCanPrint() {
+        val days = ReminderPolicy.eligibleWeekdays(
+            context(restDays = setOf(5), chosenWeekdays = setOf(1, 2, 3, 4, 6))
+        )
+        assertEquals(listOf(1, 2, 3, 4, 6), days.distinct().sorted())
     }
 }

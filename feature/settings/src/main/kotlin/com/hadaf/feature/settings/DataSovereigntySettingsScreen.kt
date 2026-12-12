@@ -1,7 +1,10 @@
 package com.hadaf.feature.settings
 
+import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
+import androidx.core.content.ContextCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -46,7 +49,10 @@ import kotlinx.coroutines.flow.first
 import android.content.ClipData
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
+import com.hadaf.core.database.reminder.ReminderDecisionSource
+import com.hadaf.core.database.reminder.ReminderScheduler
 import com.hadaf.core.database.repository.HadafRepository
+import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.core.designsystem.components.AnimatedStatusIndicator
 import com.hadaf.core.designsystem.components.ContextualControlPanel
 import com.hadaf.core.designsystem.components.CustomDialog
@@ -76,6 +82,21 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 import kotlin.math.roundToInt
 
+/**
+ * What the settings screen may say about the next reminder.
+ *
+ * A quiet reminder is described with its reason, because "nothing scheduled" and "quiet because you
+ * already trained today" are different sentences, and only one of them is reassuring.
+ */
+@Immutable
+data class ReminderDecisionView(
+    val armed: Boolean,
+    val hour: Int?,
+    /** ISO weekday 1..7, or null when nothing is armed. */
+    val dayOfWeek: Int?,
+    val quietReason: String?
+)
+
 @Immutable
 data class SettingsUiState(
     val profile: UserProfile? = null,
@@ -93,7 +114,8 @@ data class SettingsUiState(
 @HiltViewModel
 class DataSovereigntyViewModel @Inject constructor(
     @ApplicationContext private val appContext: Context,
-    private val repository: HadafRepository
+    private val repository: HadafRepository,
+    private val reminderScheduler: ReminderScheduler
 ) : ViewModel() {
 
     private data class TransientVaultStatus(
@@ -217,6 +239,40 @@ class DataSovereigntyViewModel @Inject constructor(
             // rather than silently accepted and then fired at the wrong hour.
             val end = if (toHour > fromHour) toHour else (fromHour + 2).coerceAtMost(23)
             repository.updateReminderSettings(enabled, fromHour, end, weekdaysMask)
+            repository.ux().record(
+                UxInstrumentation.Event.REMINDER_TOGGLED,
+                numericValue = if (enabled) 1.0 else 0.0
+            )
+            repository.ux().record(
+                UxInstrumentation.Event.REMINDER_WINDOW_CHANGED,
+                numericValue = end.toDouble()
+            )
+            // The alarm is a consequence of the setting, not a parallel truth: it is re-armed (or
+            // cancelled) only after the row is written, so what the switch says is what the clock does.
+            if (enabled) reminderScheduler.reschedule() else reminderScheduler.cancel()
+        }
+    }
+
+    /** The next moment a reminder may fire, for the settings caption. */
+    val reminderView: MutableStateFlow<ReminderDecisionView?> = MutableStateFlow(null)
+
+    init {
+        viewModelScope.launch {
+            repository.ux().record(UxInstrumentation.Event.SETTINGS_OPENED)
+            refreshReminderPlan()
+        }
+    }
+
+    fun refreshReminderPlan() {
+        viewModelScope.launch {
+            val decision = runCatching { reminderScheduler.reschedule() }.getOrNull() ?: return@launch
+            val at = decision.triggerAtEpochMs
+            reminderView.value = ReminderDecisionView(
+                armed = at != null,
+                hour = decision.hour,
+                dayOfWeek = decision.dayEpochDay?.let { ReminderDecisionSource.isoDayOfWeek(it) },
+                quietReason = decision.staysQuietBecause?.name
+            )
         }
     }
 
@@ -338,6 +394,28 @@ fun DataSovereigntySettingsScreen(
     var passphrase by remember { mutableStateOf("") }
     var pendingExportBytes by remember { mutableStateOf<ByteArray?>(null) }
     var showFactoryWipeDialog by remember { mutableStateOf(false) }
+
+    // Android 13+ needs an explicit permission for a notification, and it is asked for at the moment
+    // the person turns the reminder on — never at launch, where it would be a demand without context.
+    var notificationPermissionGranted by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationPermissionGranted = granted
+        // If it was refused, the switch goes back to off: a reminder that cannot be delivered is
+        // not "on", and pretending otherwise would be the exact kind of lie this app refuses.
+        if (granted) {
+            viewModel.setReminder(true, pref?.reminderFromHour ?: 19, pref?.reminderToHour ?: 21, pref?.reminderWeekdaysMask ?: 0b0011111)
+        } else {
+            viewModel.setReminder(false, pref?.reminderFromHour ?: 19, pref?.reminderToHour ?: 21, pref?.reminderWeekdaysMask ?: 0b0011111)
+        }
+    }
 
     val createDocumentLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -628,8 +706,27 @@ fun DataSovereigntySettingsScreen(
                     ),
                     selected = reminderOn,
                     accentColor = colors.luminousHighlight,
-                    onSelect = { enabled -> viewModel.setReminder(enabled, fromHour, toHour, mask) }
+                    onSelect = { enabled ->
+                        if (enabled && !notificationPermissionGranted &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        ) {
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            viewModel.setReminder(enabled, fromHour, toHour, mask)
+                            viewModel.refreshReminderPlan()
+                        }
+                    }
                 )
+
+                val reminderState = viewModel.reminderView.collectAsStateWithLifecycle().value
+                if (reminderOn && reminderState != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = reminderCaption(reminderState, lang),
+                        style = NexusTheme.typography.technicalMetadata,
+                        color = colors.inkSecondary
+                    )
+                }
 
                 if (reminderOn) {
                     Spacer(modifier = Modifier.height(10.dp))
@@ -1045,4 +1142,52 @@ private fun hourLabel(hour: Int, language: AppLanguage): String {
         hour.toString().padStart(2, '0')
     }
     return "$digits:00"
+}
+
+/**
+ * What the settings screen is allowed to say about the next reminder.
+ *
+ * "Nothing scheduled" alone is a gap in the interface; the reason is the useful half of the sentence,
+ * and it is the same reason the policy used, printed rather than paraphrased.
+ */
+private fun reminderCaption(state: ReminderDecisionView, language: AppLanguage): String {
+    val hours = state.hour?.let { hourLabel(it, language) }.orEmpty()
+    val day = state.dayOfWeek?.let { iso ->
+        val names = listOf(
+            BilingualText("دوشنبه", "Monday"),
+            BilingualText("سه‌شنبه", "Tuesday"),
+            BilingualText("چهارشنبه", "Wednesday"),
+            BilingualText("پنجشنبه", "Thursday"),
+            BilingualText("جمعه", "Friday"),
+            BilingualText("شنبه", "Saturday"),
+            BilingualText("یکشنبه", "Sunday")
+        )
+        names[(iso - 1).coerceIn(0, 6)]
+    }
+    return if (state.armed && day != null) {
+        BilingualText(
+            "یادآور بعدی: ${day.fa} ساعت $hours — محلی، روی همین دستگاه.",
+            "Next reminder: ${day.en} at $hours — local, on this device."
+        ).resolve(language)
+    } else {
+        val why = when (state.quietReason) {
+            "WEEK_COMPLETE" -> BilingualText(
+                "این هفته هدفش کامل شده؛ یادآوری لازم نیست.",
+                "This week's target is met, so no reminder is needed."
+            )
+            "NO_ALLOWED_DAY" -> BilingualText(
+                "در روزهای انتخابی تو پنجرهٔ مجاز نزدیک نیست.",
+                "No allowed window is near in the days you chose."
+            )
+            "MEASUREMENT_RUNNING" -> BilingualText(
+                "حین سنجش، یادآور خاموش است.",
+                "While a measurement runs, reminders stay off."
+            )
+            else -> BilingualText(
+                "یادآور خاموش است.",
+                "Reminders are off."
+            )
+        }
+        why.resolve(language)
+    }
 }

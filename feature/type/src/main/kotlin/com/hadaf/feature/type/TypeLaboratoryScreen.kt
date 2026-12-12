@@ -255,6 +255,8 @@ class TypeLaboratoryViewModel @Inject constructor(
                 activeDrillSpec = drill
             )
         }
+        // The first trial of the visit is the moment home is judged on.
+        viewModelScope.launch { repository.ux().beginSession() }
     }
 
     fun finishDrill(

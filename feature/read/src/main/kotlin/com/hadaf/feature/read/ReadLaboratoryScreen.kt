@@ -246,6 +246,8 @@ class ReadLaboratoryViewModel @Inject constructor(
                 activeSessionSpec = sessionSpec
             )
         }
+        // The first trial of the visit is the moment home is judged on.
+        viewModelScope.launch { repository.ux().beginSession() }
     }
 
     fun finishReadingSession(

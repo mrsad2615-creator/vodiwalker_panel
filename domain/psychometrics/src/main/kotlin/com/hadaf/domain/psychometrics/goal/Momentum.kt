@@ -70,6 +70,42 @@ object Momentum {
             (if (gate) XP_GATE_CLEAR else 0)
     }
 
+    /**
+     * The receipt for one finished session: which events paid, and how much each one paid.
+     *
+     * Printed rather than merely added, because an unexplained total invites the reader to invent an
+     * explanation — and the invented one is always "higher accuracy would have paid more", which is
+     * exactly the belief this design exists to prevent.
+     */
+    data class Receipt(
+        val scored: Boolean,
+        val lines: List<Line>,
+        val total: Int
+    ) {
+        data class Line(val event: Event, val xp: Int)
+
+        enum class Event { SCORED_SESSION, FRONTIER, STAGE_CLEARED, GATE_CLEARED }
+    }
+
+    fun receiptFor(
+        scored: Boolean,
+        atFrontier: Boolean,
+        clearedStage: Boolean,
+        clearedStageNumber: Int?
+    ): Receipt {
+        if (!scored) return Receipt(scored = false, lines = emptyList(), total = XP_PRACTICE)
+        val lines = mutableListOf(Receipt.Line(Receipt.Event.SCORED_SESSION, XP_SCORED_SESSION))
+        if (atFrontier) lines += Receipt.Line(Receipt.Event.FRONTIER, XP_FRONTIER_BONUS)
+        if (clearedStage) {
+            lines += Receipt.Line(Receipt.Event.STAGE_CLEARED, XP_STAGE_CLEAR)
+            if (clearedStageNumber != null && StageLadder.isGate(clearedStageNumber)) {
+                lines += Receipt.Line(Receipt.Event.GATE_CLEARED, XP_GATE_CLEAR)
+            }
+        }
+        // The receipt and the award are the same arithmetic; the test asserts they cannot disagree.
+        return Receipt(scored = true, lines = lines, total = awardFor(scored, atFrontier, clearedStage, clearedStageNumber))
+    }
+
     // ── levels ─────────────────────────────────────────────────────────────────────────────
 
     /** XP per level. Fixed, so two people never have different-sized levels for the same work. */

@@ -46,10 +46,27 @@ this app. A log fine enough to reconstruct a session is surveillance wearing a l
 
 ## Status
 
-Shipped in v16.1: the table, the vocabulary, the DAO aggregates, the on/off switch in settings, and
-the reminder-delivery events. Not yet shipped: the read-out screens that consume `averageUxValueSince`
-/ `countUxEventsSince` — the data is collected from the first launch of v16.1 onwards, and the
-roadmap reads it once a full week exists.
+**v16.1** shipped the table, the vocabulary, the DAO aggregates, the on/off switch, and the schema.
+
+**v16.2** turned the plumbing into measurements that actually exist:
+
+- `UxRecorder` (`core/database/analytics/`) is the only writer, and it refuses to write when the
+  switch is off.
+- Emissions now exist for every section: `home_shown` / `today_action_tapped` (home), `session_started`
+  at the end of every countdown, `session_finished` / `session_as_practice` on the single commit path
+  shared by all five laboratories, `journey_opened` / `library_searched` / `library_protocol_opened`
+  (path map + library, with the search length as the value), `analytics_opened` / `settings_opened`,
+  `reminder_toggled` / `reminder_window_changed`, and `reminder_fired` **only when a notification was
+  really posted**.
+- `time_to_first_trial` is measured in-process: home records the moment it is shown, the first arena
+  of that visit records the delta. If the process restarted, the measurement is skipped rather than
+  invented.
+- `UxReporter` reads the log back as one number per section and the analytics screen prints each one
+  with its `n`, refusing a verdict below six observations.
+
+Everything above is verified by `tools/android-check/run.sh` (symbols, enums, delimiters, named
+arguments) — not by a compiler, because there is no Android SDK on this box. That limitation is the
+reason the checker exists, and it is stated here rather than hidden.
 
 **Honesty note:** with no server and one local profile, every number in this document is a
 *self-measurement*. It can tell a single person whether their own week got easier to start. It cannot

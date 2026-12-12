@@ -29,6 +29,21 @@ describe('habit editor confirmation flow', () => {
     expect(await screen.findByText('عادت جدید ساخته شد')).toBeInTheDocument();
   });
 
+  it('hides the action dock while scrolling down and restores it when scrolling up', async () => {
+    render(<AppProvider><HabitHarness /></AppProvider>);
+    const dock = await screen.findByRole('button', { name: 'تأیید و افزودن عادت' }).then((button) => button.parentElement!);
+    const scrollArea = dock.closest('.luxury-glass-sheet')?.querySelector<HTMLElement>('.overflow-y-auto');
+    expect(scrollArea).not.toBeNull();
+    Object.defineProperty(scrollArea, 'scrollTop', { configurable: true, writable: true, value: 80 });
+    fireEvent.scroll(scrollArea!);
+    await waitFor(() => expect(dock).toHaveAttribute('data-visible', 'false'));
+    expect(screen.queryByRole('button', { name: 'تأیید و افزودن عادت' })).not.toBeInTheDocument();
+    Object.defineProperty(scrollArea, 'scrollTop', { configurable: true, writable: true, value: 32 });
+    fireEvent.scroll(scrollArea!);
+    await waitFor(() => expect(dock).toHaveAttribute('data-visible', 'true'));
+    expect(screen.getByRole('button', { name: 'تأیید و افزودن عادت' })).toBeInTheDocument();
+  });
+
   it('keeps the form open and explains when the required name is missing', async () => {
     render(<AppProvider><HabitHarness /></AppProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'تأیید و افزودن عادت' }));

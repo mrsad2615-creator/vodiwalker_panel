@@ -32,13 +32,19 @@ import type { AssistantHistoryEntry, NavTab } from '@/types/domain';
 const EMPTY_SNAPSHOT: AssistantSnapshot = { tasks: [], habits: [], habitLogs: [], goals: [], projects: [], stages: [], sessions: [], lastChange: null, lastBatch: null };
 const CINEMATIC_VIEWS = ['full', 'portrait', 'face-soft', 'profile', 'back', 'details'] as const;
 const PRIVATE_GALLERY_PAGE_SIZE = 36;
-const PRIVATE_GALLERY_DECRYPT_CONCURRENCY = 4;
+const PRIVATE_GALLERY_DECRYPT_CONCURRENCY = 6;
 
-async function mapSettledInBatches<T, R>(items: T[], concurrency: number, work: (item: T) => Promise<R>) {
+async function mapSettledInBatches<T, R>(
+  items: T[],
+  concurrency: number,
+  work: (item: T) => Promise<R>,
+  onBatch?: (results: PromiseSettledResult<R>[]) => void,
+) {
   const results: PromiseSettledResult<R>[] = [];
   for (let index = 0; index < items.length; index += concurrency) {
-    const batch = items.slice(index, index + concurrency);
-    results.push(...await Promise.allSettled(batch.map(work)));
+    const batchResults = await Promise.allSettled(items.slice(index, index + concurrency).map(work));
+    results.push(...batchResults);
+    onBatch?.(batchResults);
   }
   return results;
 }
@@ -178,6 +184,11 @@ export function CommandCenter() {
           galleryUrlsRef.current[row.id] = url;
           return [row.id, url] as const;
         } finally { delete pendingGalleryDecodeRef.current[row.id]; }
+      }, (batchResults) => {
+        if (!active) return;
+        const ready = batchResults.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+        setGalleryUrls(Object.fromEntries([...Object.entries(galleryUrlsRef.current), ...ready]));
+        if (batchResults.some((result) => result.status === 'rejected')) setGalleryError('بخشی از پیش‌نمایش‌ها رمزگشایی نشد؛ عکس‌ها همچنان به‌صورت رمزگذاری‌شده امن هستند.');
       });
       if (!active) return;
       const ready = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
@@ -597,7 +608,7 @@ export function CommandCenter() {
             {galleryImportProgress && <p role="status" className="companion-studio__note">رمزگذاری {galleryImportProgress.done.toLocaleString('fa-IR')} از {galleryImportProgress.total.toLocaleString('fa-IR')} عکس…</p>}
             {galleryError && <p role="alert" className="companion-studio__note">{galleryError}</p>}
             <div className="companion-studio__face-strip" aria-label="عکس‌های خصوصی">
-              {visibleUserGallery.map((row) => <figure key={row.id}><button type="button" aria-pressed={selectedGalleryId === row.id} onClick={() => void setGalleryDefault(row)}><img src={galleryUrls[row.id]} alt="" loading="lazy" /><span>{row.isFeatured ? 'عکس پیش‌فرض' : 'انتخاب به‌عنوان پیش‌فرض'}</span></button><button type="button" aria-label="پنهان‌کردن عکس" onClick={() => void toggleGalleryHidden(row)}>پنهان‌کردن</button></figure>)}
+              {visibleUserGallery.map((row) => <figure key={row.id}><button type="button" aria-pressed={selectedGalleryId === row.id} onClick={() => void setGalleryDefault(row)}>{galleryUrls[row.id] ? <img src={galleryUrls[row.id]} alt="" loading="lazy" decoding="async" /> : <span className="companion-studio__preview-placeholder" role="status">{galleryPageLoading ? 'در حال رمزگشایی…' : 'پیش‌نمایش در دسترس نیست'}</span>}<span>{row.isFeatured ? 'عکس پیش‌فرض' : 'انتخاب به‌عنوان پیش‌فرض'}</span></button><button type="button" aria-label="پنهان‌کردن عکس" onClick={() => void toggleGalleryHidden(row)}>پنهان‌کردن</button></figure>)}
               {userGallery.some((row) => row.isHidden) && <details><summary>عکس‌های پنهان این صفحه ({userGallery.filter((row) => row.isHidden).length})</summary>{userGallery.filter((row) => row.isHidden).map((row) => <button key={row.id} type="button" onClick={() => void toggleGalleryHidden(row)}>نمایش عکس</button>)}</details>}
             </div>
             {galleryCount > PRIVATE_GALLERY_PAGE_SIZE && <nav className="flex items-center justify-between gap-3" aria-label="صفحه‌های گالری خصوصی">

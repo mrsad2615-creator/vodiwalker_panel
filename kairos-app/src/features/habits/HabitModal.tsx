@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Trash2 } from '@/components/ui/icons';
 import type {
   Habit,
@@ -38,6 +38,25 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
   const [targetValue, setTargetValue] = useState(30);
   const [unit, setUnit] = useState('دقیقه');
   const [reminderTime, setReminderTime] = useState<string | null>(null);
+  const [actionDockVisible, setActionDockVisible] = useState(true);
+  const actionDockRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setActionDockVisible(true);
+    const scrollArea = actionDockRef.current?.closest('.luxury-glass-sheet')?.querySelector<HTMLElement>('.overflow-y-auto');
+    if (!scrollArea) return;
+    let previousTop = scrollArea.scrollTop;
+    const handleScroll = () => {
+      const currentTop = scrollArea.scrollTop;
+      const delta = currentTop - previousTop;
+      if (currentTop <= 8) setActionDockVisible(true);
+      else if (Math.abs(delta) >= 6) setActionDockVisible(delta < 0);
+      previousTop = currentTop;
+    };
+    scrollArea.addEventListener('scroll', handleScroll, { passive: true });
+    return () => scrollArea.removeEventListener('scroll', handleScroll);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -350,7 +369,7 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
             </div>
           )}
         </div>
-        <div className="habit-modal__action-dock flex items-center gap-2.5">
+        <div ref={actionDockRef} className="habit-modal__action-dock flex items-center gap-2.5" data-visible={actionDockVisible} aria-hidden={!actionDockVisible} inert={!actionDockVisible}>
           {habit && (
             <ConfirmDeleteButton label="حذف عادت" description={`عادت «${habit.name}» و همهٔ ثبت‌های روزانهٔ آن حذف می‌شوند و بازگردانی ندارند. پشتیبان‌های قبلی باقی می‌مانند. ادامه می‌دهید؟`} onConfirm={handleDelete}
               onError={() => pushToast({ title: 'حذف انجام نشد', description: 'عادت ممکن است تغییر کرده باشد؛ آن را دوباره بررسی کنید.', tone: 'warning' })}

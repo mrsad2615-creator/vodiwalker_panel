@@ -16,8 +16,14 @@
  *                  the reference count. Fewer means a section was dropped.
  *
  * Ceilings in tools/parity/baseline.json record what the port has actually reached. They
- * may only move DOWN by hand when a real gap is closed; the gate fails if any screen gets
- * worse than its recorded ceiling. That makes regressions visible instead of silent.
+ * only move UP as gaps are closed; the gate fails if any screen gets worse than its recorded
+ * ceiling, and `--update` refuses to write a number that fell unless the change is explicitly
+ * declared as a measurement fix. That makes regressions visible instead of silent.
+ *
+ * The label matcher understands Kotlin string interpolation: a literal such as
+ * `"پیش‌نمایش ${label(x)}"` matches the reference line "پیش‌نمایش موسیقی". Placeholders are
+ * length-bounded and a literal that is nothing but placeholders is not used as a pattern, so
+ * this cannot degrade into matching arbitrary text.
  *
  * WHAT IT DOES NOT PROVE
  *   Colour, spacing, typography, animation, or that a control is wired to real behaviour.
@@ -27,6 +33,8 @@
  *   node tools/parity/check-parity.mjs            # check
  *   node tools/parity/check-parity.mjs --json     # machine-readable, for CI
  *   node tools/parity/check-parity.mjs --update   # rewrite ceilings from current state
+ *   ... --update --accept-regression              # ... after a deliberate change to the
+ *                                                 #     MEASUREMENT (not to the app)
  */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -311,7 +319,17 @@ function lens (r) {
   return { labelsMatched: r.matched, controls: r.android }
 }
 
+// `--update` rewrites the ceilings from the current state, and that is exactly when a regression
+// is easiest to hide: a number that fell would simply become the new floor. So a regression is
+// reported but refuses to write until it is acknowledged with --accept-regression, which is for
+// deliberate corrections to the *measurement itself*, not for real losses of functionality.
 if (update) {
+  if (failures.length && !process.argv.includes('--accept-regression')) {
+    console.log('\nrefusing to update: the numbers fell below the recorded ceilings.')
+    for (const f of failures) console.log(`  ${f}`)
+    console.log('\nIf the measurement changed (not the app), re-run with --accept-regression.')
+    process.exit(1)
+  }
   for (const r of results) baseline.screens[r.screen] = lens(r)
   fs.writeFileSync(baselinePath, JSON.stringify(baseline, null, 1) + '\n')
   console.log(`baseline updated: ${results.length} screens`)

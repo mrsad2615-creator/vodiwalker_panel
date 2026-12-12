@@ -25,7 +25,7 @@ describe('daily plan sheet', () => {
     const preview = await screen.findByRole('region', { name: 'پیش‌نمایش برنامه' });
     expect(within(preview).getByText('گزارش')).toBeVisible();
     expect((await db.tasks.get(task.id))?.plannedStartTime).toBeUndefined();
-    fireEvent.click(within(preview).getByRole('button', { name: 'تأیید و ثبت زمان‌ها' }));
+    fireEvent.click(screen.getByRole('button', { name: 'تأیید و ثبت زمان‌ها' }));
     await waitFor(() => expect(applied).toHaveBeenCalledWith(1));
     expect((await db.tasks.get(task.id))?.plannedStartTime).toBe('10:00');
   });

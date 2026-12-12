@@ -85,7 +85,7 @@ describe('projects room', () => {
     fireEvent.click(screen.getByRole('button', { name: 'پروژه جدید' }));
     const dialog = await screen.findByRole('dialog');
     fireEvent.change(within(dialog).getByLabelText('نام پروژه'), { target: { value: 'کتاب' } });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'ساختن' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'ساخت پروژه' }));
 
     await waitFor(async () => {
       expect(await db.projects.count()).toBe(1);
@@ -185,7 +185,7 @@ describe('home intelligence', () => {
     const preview = await within(dialog).findByRole('region', { name: 'پیش‌نمایش برنامه' });
     expect((await db.tasks.get('tsk-plan-1'))?.dueTime).toBeNull();
     expect((await db.tasks.get('tsk-plan-1'))?.plannedStartTime).toBeUndefined();
-    fireEvent.click(within(preview).getByRole('button', { name: 'تأیید و ثبت زمان‌ها' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'تأیید و ثبت زمان‌ها' }));
 
     await waitFor(async () => {
       const task = await db.tasks.get('tsk-plan-1');

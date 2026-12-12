@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dynova.designsystem.DynovaDivider
 import com.dynova.designsystem.DynovaIcon
 import com.dynova.designsystem.DynovaIcons
 import com.dynova.designsystem.DynovaModalSheet
@@ -50,6 +51,17 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
     // that opens a chooser; this screen used to inline four segmented rows per gesture, which is
     // 16 controls the preview does not have and is hard to scan on a phone.
     var editingGesture by remember { mutableStateOf<Int?>(null) }
+    // Hoisted out of the card so the gesture action sheet, which lives outside it, can list the
+    // same options the rows are bound to.
+    val gestureActions = remember {
+        listOf(
+            GestureAction.OPEN_INTERACTIVE, GestureAction.EXPAND_OR_COLLAPSE,
+            GestureAction.OPEN_SOURCE_APP, GestureAction.MEDIA_PLAY_PAUSE, GestureAction.MEDIA_NEXT,
+            GestureAction.MEDIA_PREVIOUS, GestureAction.SWITCH_ACTIVITY, GestureAction.SHOW_QUICK_ACTIONS,
+            GestureAction.EXPAND_NOTIFICATIONS, GestureAction.DISMISS_OR_COLLAPSE,
+            GestureAction.HIDE_TEMPORARILY, GestureAction.NONE
+        )
+    }
     fun change(block: (TitaniumIslandSettings) -> TitaniumIslandSettings) {
         scope.launch { repo.update { current -> current.copy(titanium = block(current.titanium).sanitized()) } }
     }
@@ -210,13 +222,6 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                     Spacer(Modifier.height(12.dp))
                     // One row per gesture, exactly as the preview presents it: the row shows the
                     // action currently bound and opens a chooser on tap.
-                    val gestureActions = listOf(
-                        GestureAction.OPEN_INTERACTIVE, GestureAction.EXPAND_OR_COLLAPSE,
-                        GestureAction.OPEN_SOURCE_APP, GestureAction.MEDIA_PLAY_PAUSE, GestureAction.MEDIA_NEXT,
-                        GestureAction.MEDIA_PREVIOUS, GestureAction.SWITCH_ACTIVITY, GestureAction.SHOW_QUICK_ACTIONS,
-                        GestureAction.EXPAND_NOTIFICATIONS, GestureAction.DISMISS_OR_COLLAPSE,
-                        GestureAction.HIDE_TEMPORARILY, GestureAction.NONE
-                    )
                     @Composable fun gestureRow(title: String, index: Int, bound: GestureAction) {
                         DynovaSettingRow(
                             icon = DynovaIcons.Sliders,

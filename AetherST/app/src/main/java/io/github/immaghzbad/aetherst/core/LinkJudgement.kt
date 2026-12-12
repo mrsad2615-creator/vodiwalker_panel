@@ -26,9 +26,9 @@ object LinkJudgement {
     const val LOW_TRAFFIC_STREAK_REQUIRED = 2
     const val LOW_TRAFFIC_RECHECK_COOLDOWN_MS = 5 * 60_000L
 
-    /** Retry a failed degraded-link search soon, then back off gently instead of leaving the link alone for minutes. */
+    /** Retry a failed degraded-link search soon, then back off gently without waiting more than a minute. */
     const val FADED_RETRY_BASE_SEC = 20
-    const val FADED_RETRY_CAP_SEC = 120
+    const val FADED_RETRY_CAP_SEC = 60
 
     /** At or above this RTT, the path is considered too slow for the user's interactive tunnel. */
     const val WEAK_RTT_MS = 1_500
@@ -63,6 +63,20 @@ object LinkJudgement {
     fun replaceable(silent: Boolean, searchAuthorized: Boolean, linkMeasuredWeak: Boolean): Boolean =
         silent || (searchAuthorized && linkMeasuredWeak)
 
+    /**
+     * A Psiphon bridge is a last-resort route change, not an automatic consequence of every weak measurement.
+     * It requires the explicitly selected Psiphon chain, dual-layer recovery, and last-resort permission; a
+     * still-answering weak core additionally needs smart-chain egress. The controller rechecks the selected provider and recovery toggles.
+     */
+    fun shouldAttemptConfiguredPsiphonFallback(
+        silent: Boolean,
+        replaceable: Boolean,
+        selectedPsiphonChain: Boolean,
+        dualLayerEnabled: Boolean,
+        smartChainEgress: Boolean,
+        lastResortFallback: Boolean,
+    ): Boolean = selectedPsiphonChain && dualLayerEnabled && lastResortFallback && replaceable && (silent || smartChainEgress)
+
     fun slowRttRequiresSearch(consecutiveSlowReplies: Int): Boolean =
         consecutiveSlowReplies >= SLOW_RTT_STREAK_REQUIRED
 
@@ -72,7 +86,7 @@ object LinkJudgement {
     fun slowUserDownloadRequiresSearch(consecutiveSlowSamples: Int): Boolean =
         consecutiveSlowSamples >= LOW_TRAFFIC_STREAK_REQUIRED
 
-    /** 20, 40, 80, then at most 120 seconds: quicker recovery retries without an aggressive retry storm. */
+    /** 20, 40, then at most 60 seconds: quicker recovery retries without an aggressive retry storm. */
     fun fadedRetrySeconds(retries: Int): Int =
         (FADED_RETRY_BASE_SEC shl (retries - 1).coerceIn(0, 4)).coerceAtMost(FADED_RETRY_CAP_SEC)
 

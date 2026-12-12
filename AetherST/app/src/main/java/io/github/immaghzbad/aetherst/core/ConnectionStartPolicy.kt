@@ -42,6 +42,13 @@ internal object ConnectionStartPolicy {
             status == ConnectionStatus.SOCKS_READY ||
             status == ConnectionStatus.RUNNING
 
+    /** A live recovery bridge requires the selected provider, enabled dual-layer recovery, and last-resort permission. */
+    fun mayStartSelectedPsiphonBridge(
+        selectedPsiphonChain: Boolean,
+        dualLayerEnabled: Boolean,
+        lastResortFallbackEnabled: Boolean,
+    ): Boolean = selectedPsiphonChain && dualLayerEnabled && lastResortFallbackEnabled
+
     /** Keep the configured endpoint before startup and after stop; use the allocated core port for a live session. */
     fun sessionSocksPort(configuredPort: Int, activeCorePort: Int, sessionLive: Boolean): Int =
         if (sessionLive && activeCorePort in 1..65_535) activeCorePort else configuredPort

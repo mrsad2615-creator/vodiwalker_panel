@@ -25,6 +25,13 @@ internal object LocalPortAvailability {
         }.getOrDefault(false)
     }
 
+    /** Every local listener a session core needs before it can start accepting traffic. */
+    fun requiredCoreListenerPorts(socksPort: Int, httpProxyEnabled: Boolean, httpProxyPort: Int): List<Int> =
+        buildList {
+            add(socksPort)
+            if (httpProxyEnabled) add(httpProxyPort)
+        }.distinct()
+
     suspend fun awaitBindable(
         host: String,
         ports: Collection<Int>,

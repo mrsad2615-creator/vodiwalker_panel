@@ -10,6 +10,7 @@ import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
 import io.github.immaghzbad.aetherst.shared.model.AetherScanMode
+import io.github.immaghzbad.aetherst.shared.model.ChainProvider
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
@@ -101,8 +102,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         fun userDownloadBps(): Long = 0L
 
         /**
-         * Best effort: puts the Psiphon chain back in front of the core for this session (direct link dead,
-         * nothing direct answered the search). False when the chain cannot be raised; never throws.
+         * Best effort: restores the explicitly selected Psiphon chain when the direct path is silent or confirmed
+         * unusably weak and no measured direct candidate was selected. False when unavailable; never throws.
          */
         suspend fun chainFallback(): Boolean = false
 
@@ -566,10 +567,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     private suspend fun watch(config: AetherConfig, initial: SearchResult) {
         val intervalSec = config.bestConnectionIntervalMin.coerceIn(30, 60) * 60
         val userPort = host.userPort()
-        // The link is measured where it is: the session core itself. The user port is the mux, and with the chain up
-        // the mux sends the test traffic over Psiphon — the agent then judged the WireGuard link by the chain's
-        // numbers (1.17.1: 201 ms / 12 Mb/s when locked on, "slow, 1041 ms / 1160 kb/s" a minute later) and
-        // searched and switched on every check. The chain's own worth is ChainEgress's question, not the agent's.
+        // The agent deliberately probes the session core's SOCKS port, not the user-facing mux: with a Psiphon
+        // chain the mux measures Psiphon egress, which cannot tell whether the direct WireGuard/GOOL underlay is
+        // alive. Chain egress and direct-underlay health are separate signals; the flow summary reports which roads
+        // actually carried application traffic.
         fun linkPort(): Int = host.activeCorePort().takeIf { it > 0 } ?: userPort
         val metered = isMetered()
 
@@ -909,6 +910,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             reason = why ?: if (asked) "heartbeat" else if (weak) "slow" else "scheduled"
             searches += 1
             cooldownUntil = System.currentTimeMillis() + AGENT_COOLDOWN_MS
+            // A failed search reports NONE_FOUND. When its bounded retry starts, make that transition visible again;
+            // keep BRIDGED intact because it also tells the user which configured backup is carrying traffic.
+            if ((silent || weak) && Bridge.linkNotice.value.kind == LinkNoticeKind.NONE_FOUND) {
+                Bridge.linkNotice.value = LinkNotice(
+                    LinkNoticeKind.SEARCHING,
+                    active?.endpoint ?: host.activeEdge()?.endpoint.orEmpty(),
+                    System.currentTimeMillis(),
+                )
+            }
             val whyLog = if (whyDetail.isNotEmpty()) "$why ($whyDetail)" else reason
             LogRepository.i(
                 "[Agent] re-search: $whyLog (live rtt=${if (liveRtt >= 0) "${liveRtt}ms" else "—"}, user ${if (busy) "downloading" else "idle"}, " +
@@ -964,6 +974,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // silent by the agent's count - the notice said "speed drop, looking for a stronger road" and nothing moved.
             val liveWeak = LinkJudgement.weak(now.latencyMs, now.kbps)
             val replaceable = LinkJudgement.replaceable(silent, asked || weakRetry || scheduled, liveWeak)
+            val selectedPsiphonChain = cfg.psiphonEnabled && !cfg.psiphonOnly && cfg.chainProvider == ChainProvider.PSIPHON
+            val shouldTryPsiphonFallback = LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
+                silent = silent,
+                replaceable = replaceable,
+                selectedPsiphonChain = selectedPsiphonChain,
+                dualLayerEnabled = cfg.dualLayer,
+                smartChainEgress = cfg.smartChainEgress,
+                lastResortFallback = cfg.lastResortFallback,
+            )
             val faded = fadedNow || liveWeak
             weak = faded
             if (liveWeak && signal < 0) signal = LinkIntelligence.SIGNAL_SLOW
@@ -1095,22 +1114,40 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     else "[Agent] re-search: the link in use (${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms) still answers -> keeping it " +
                         "(a faster edge only becomes the warm standby: ${warmStandby?.candidate?.endpoint ?: "none"}); next look in ${nextLookSec}s",
                 )
-                // A silent direct link that no direct edge replaced: the chain (the user's own setting, released earlier
-                // because direct was faster) goes back in front of the core — the agent's one move across layers, and
-                // only when the direct road is blocked.
-                if (silent && ranked.isEmpty() && host.chainFallback()) {
+                // A fallback may only restore the explicitly selected Psiphon path. A silent core can use the
+                // emergency switch when enabled; moving away from an answering-but-weak core additionally requires
+                // smart-chain egress. The controller checks dual-layer and last-resort settings again before acting.
+                if (replaceable && selectedPsiphonChain && !shouldTryPsiphonFallback) {
+                    val reason = when {
+                        !cfg.dualLayer -> "dual-layer recovery is disabled (strict mode)"
+                        !cfg.lastResortFallback -> "automatic last-resort fallback is disabled"
+                        !silent && !cfg.smartChainEgress -> "smart-chain egress is disabled for a weak-but-answering path"
+                        else -> "the configured Psiphon chain is not eligible"
+                    }
+                    LogRepository.i("[Agent] Psiphon direct fallback not started: $reason")
+                }
+                if (shouldTryPsiphonFallback && host.chainFallback()) {
                     reason = "chain"
-                    LogRepository.i("[Agent] direct link silent, no direct edge answered -> Psiphon chain raised again for this session")
+                    LogRepository.i("[Agent] no measured direct route can replace the silent/weak path -> the configured Psiphon chain was raised for this session")
                 } else if (silent) {
-                    Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE_FOUND, activeNow.endpoint, System.currentTimeMillis())
+                    if (Bridge.linkNotice.value.kind != LinkNoticeKind.BRIDGED &&
+                        Bridge.linkNotice.value.kind != LinkNoticeKind.PSIPHON_RETRYING
+                    ) {
+                        Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE_FOUND, activeNow.endpoint, System.currentTimeMillis())
+                    }
                 } else if (replaceable) {
-                    // The heartbeat saw the link stall and nothing measured better: said so, instead of a "searching"
-                    // notice that ended on the next small answer with nothing having happened.
-                    Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE_FOUND, activeNow.endpoint, System.currentTimeMillis())
+                    // The heartbeat saw the link stall and nothing measured better: say so instead of leaving a
+                    // "searching" notice after the attempt ends. Keep an active backup/retry notice if one is carrying
+                    // the user meanwhile.
+                    if (Bridge.linkNotice.value.kind != LinkNoticeKind.BRIDGED &&
+                        Bridge.linkNotice.value.kind != LinkNoticeKind.PSIPHON_RETRYING
+                    ) {
+                        Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE_FOUND, activeNow.endpoint, System.currentTimeMillis())
+                    }
                     LogRepository.i("[Agent] the link in use is weak and no measured edge is better -> the user is told; next look in ${nextLookSec}s")
                 }
                 if (signal >= 0) tuning.outcome(signal, switched = false)
-                // Still faded after a search that replaced nothing: the next one is wider (or the chain, if direct is dead).
+                // Still faded after a search that replaced nothing: the next one is wider, with only the configured chain as backup.
                 if (faded) level = min(level + 1, 2) else fadedRetries = 0
                 // The link as it measures now is the new reference: a further drop — or a weak absolute score — is what
                 // flags the next check, so one bad stretch does not turn every later check into a double search.

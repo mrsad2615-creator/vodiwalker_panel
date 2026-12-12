@@ -14,6 +14,61 @@ import java.util.concurrent.TimeUnit
 
 class SocksMuxTest {
     @Test
+    fun closeFlowsOnRetiredUpstreamResetsOldConnectionsButKeepsNewRouteUsable() {
+        val oldCore = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val newCore = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val muxPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val mux = SocksMux("127.0.0.1", muxPort)
+        var oldClient: Socket? = null
+        var newClient: Socket? = null
+        var oldCoreFlow: Socket? = null
+        var newCoreFlow: Socket? = null
+
+        try {
+            mux.start(oldCore.localPort)
+            oldClient = Socket().apply {
+                soTimeout = 2_000
+                connect(InetSocketAddress("127.0.0.1", muxPort), 2_000)
+            }
+            oldCoreFlow = oldCore.accept().apply { soTimeout = 2_000 }
+            val oldFlowDeadline = System.currentTimeMillis() + 2_000
+            while (mux.flowsOn(oldCore.localPort) == 0 && System.currentTimeMillis() < oldFlowDeadline) Thread.yield()
+            assertEquals(1, mux.flowsOn(oldCore.localPort))
+
+            mux.setUpstream(newCore.localPort)
+            newClient = Socket().apply {
+                soTimeout = 2_000
+                connect(InetSocketAddress("127.0.0.1", muxPort), 2_000)
+            }
+            newCoreFlow = newCore.accept().apply { soTimeout = 2_000 }
+            val newFlowDeadline = System.currentTimeMillis() + 2_000
+            while (mux.flowsOn(newCore.localPort) == 0 && System.currentTimeMillis() < newFlowDeadline) Thread.yield()
+            assertEquals(1, mux.flowsOn(newCore.localPort))
+
+            val oldClientSocket = checkNotNull(oldClient)
+            val newClientSocket = checkNotNull(newClient)
+            val oldCoreSocket = checkNotNull(oldCoreFlow)
+            val newCoreSocket = checkNotNull(newCoreFlow)
+            assertEquals(1, mux.closeFlowsOn(oldCore.localPort))
+            assertEquals(-1, oldClientSocket.getInputStream().read())
+            assertEquals(-1, oldCoreSocket.getInputStream().read())
+
+            newClientSocket.getOutputStream().write(0x42)
+            newClientSocket.getOutputStream().flush()
+            assertEquals(0x42, newCoreSocket.getInputStream().read())
+            assertEquals(0, mux.flowsOn(oldCore.localPort))
+        } finally {
+            mux.stop()
+            runCatching { oldClient?.close() }
+            runCatching { newClient?.close() }
+            runCatching { oldCoreFlow?.close() }
+            runCatching { newCoreFlow?.close() }
+            runCatching { oldCore.close() }
+            runCatching { newCore.close() }
+        }
+    }
+
+    @Test
     fun requiredChainRejectsNonIranianConnectInsteadOfFallingBackToDirectCore() {
         val directCore = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         val directConnectionObserved = CountDownLatch(1)

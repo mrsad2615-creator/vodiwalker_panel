@@ -12,17 +12,27 @@ import io.github.immaghzbad.aetherst.platform.PlatformContext
 import io.github.immaghzbad.aetherst.platform.getSettings
 import io.github.immaghzbad.aetherst.shared.data.AetherConfigRepository
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
+import io.github.immaghzbad.aetherst.shared.i18n.formatLinkNotice
 import io.github.immaghzbad.aetherst.shared.i18n.getEffectiveStrings
+import io.github.immaghzbad.aetherst.shared.model.ChainProvider
 import io.github.immaghzbad.aetherst.shared.model.LinkNotice
+import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import io.github.immaghzbad.aetherst.shared.model.LinkNoticeKind
 
-/** Posts a heads-up synchronously, so a route handoff cannot outrun the user's pre-switch notice. */
+/** Posts localized recovery stages, so searching, no-route/backup, and a successful handoff stay distinct. */
 internal object LinkRecoveryNotifier {
     private val lock = Any()
     private var lastPostedAt = 0L
+    private val recoveryKinds = setOf(
+        LinkNoticeKind.SEARCHING,
+        LinkNoticeKind.NONE_FOUND,
+        LinkNoticeKind.BRIDGED,
+        LinkNoticeKind.PSIPHON_RETRYING,
+        LinkNoticeKind.REPLACED,
+    )
 
     fun show(context: Context, notice: LinkNotice) {
-        if (notice.kind != LinkNoticeKind.SEARCHING && notice.kind != LinkNoticeKind.PSIPHON_RETRYING) return
+        if (notice.kind !in recoveryKinds) return
         if (!notice.isCurrent()) return
         val appContext = context.applicationContext
         val text = noticeText(appContext, notice) ?: return
@@ -55,11 +65,19 @@ internal object LinkRecoveryNotifier {
                     .setContentIntent(openApp)
                     .setCategory(NotificationCompat.CATEGORY_STATUS)
                     .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setTimeoutAfter(
+                        if (notice.kind == LinkNoticeKind.NONE_FOUND || notice.kind == LinkNoticeKind.REPLACED) {
+                            2 * 60_000L
+                        } else {
+                            0L
+                        },
+                    )
+                    .setOnlyAlertOnce(true)
                     .setColor(0xFFFF9F0A.toInt())
                     .build()
                 manager.notify(AetherVpnService.LINK_RECOVERY_NOTIFICATION_ID, notification)
                 lastPostedAt = notice.at
-                LogRepository.i("[VpnService] pre-handoff recovery alert posted (${notice.kind})")
+                LogRepository.i("[VpnService] recovery status notification posted (${notice.kind})")
             } catch (e: Exception) {
                 LogRepository.w("[VpnService] route-recovery alert could not be sent: ${e.message}")
             }
@@ -78,10 +96,9 @@ internal object LinkRecoveryNotifier {
             AetherConfigRepository.getInstance(getSettings(PlatformContext(context))).config.value
         }.getOrNull() ?: return null
         val strings = getEffectiveStrings(config.appLanguage)
-        return when (notice.kind) {
-            LinkNoticeKind.SEARCHING -> strings.LINK_NOTICE_SEARCHING
-            LinkNoticeKind.PSIPHON_RETRYING -> strings.LINK_NOTICE_PSIPHON_RETRYING
-            else -> null
-        }
+        val psiphonLayerActive = config.psiphonEnabled && !config.psiphonOnly &&
+            config.chainProvider == ChainProvider.PSIPHON &&
+            Bridge.dualLayerActive.value && Bridge.psiphonConnected.value
+        return formatLinkNotice(notice, strings, psiphonLayerActive)
     }
 }

@@ -585,10 +585,11 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             // not an atomic reservation, so scout slots remain unique until each runner has claimed its port.
             val bindHost = bindAddress.substringBeforeLast(':').removeSurrounding("[", "]")
             val socksPort = corePortTag.toIntOrNull() ?: 0
-            val portsToCheck = listOfNotNull(
-                socksPort.takeIf { it in 1..65_535 },
-                coreHttpPortTag.toIntOrNull()?.takeIf { it in 1..65_535 },
-            ).distinct()
+            val portsToCheck = LocalPortAvailability.requiredCoreListenerPorts(
+                socksPort = socksPort,
+                httpProxyEnabled = config.httpProxyEnabled,
+                httpProxyPort = coreHttpPortTag.toIntOrNull() ?: 0,
+            )
             if (!LocalPortAvailability.awaitBindable(bindHost, portsToCheck, PORT_BIND_WAIT_MS)) {
                 val blocked = LocalPortAvailability.unavailablePorts(bindHost, portsToCheck).ifEmpty { portsToCheck }
                 val blockedDescription = blocked.joinToString { port ->
@@ -1001,7 +1002,8 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         /** The core's own announcement of the endpoint it settled on, e.g. "[+] using cloudflare edge 188.114.98.1:1701". */
         const val EDGE_MARK = "using cloudflare edge "
         const val PORT_RELEASE_WAIT_MS = 400L
-        const val PORT_BIND_WAIT_MS = 3_000L
+        /** A killed core may release one of its paired SOCKS/HTTP listeners later than the old 3 s preflight. */
+        const val PORT_BIND_WAIT_MS = 8_000L
     }
 }
 

@@ -45,11 +45,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.immaghzbad.aetherst.shared.i18n.AppStrings
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
+import io.github.immaghzbad.aetherst.shared.i18n.formatLinkNotice
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
 import io.github.immaghzbad.aetherst.shared.model.LinkNotice
-import io.github.immaghzbad.aetherst.shared.model.LinkNoticeKind
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 
@@ -640,18 +640,11 @@ fun CompactSegmented(options: List<String>, selectedIndex: Int, onSelect: (Int) 
 }
 
 /** The link event (Bridge.linkNotice) in words while it is current; null when there is nothing to say. */
-fun linkNoticeText(n: LinkNotice, strings: AppStrings): String? {
-    if (!n.isCurrent()) return null
-    return when (n.kind) {
-        LinkNoticeKind.SEARCHING -> strings.LINK_NOTICE_SEARCHING
-        LinkNoticeKind.REPLACED -> strings.LINK_NOTICE_REPLACED + (n.detail.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
-        LinkNoticeKind.BRIDGED -> strings.LINK_NOTICE_BRIDGED
-        LinkNoticeKind.NONE_FOUND -> strings.LINK_NOTICE_NONE_FOUND
-        LinkNoticeKind.PSIPHON_RETRYING -> strings.LINK_NOTICE_PSIPHON_RETRYING
-        LinkNoticeKind.EXIT_LOCAL -> strings.LINK_NOTICE_EXIT_LOCAL
-        LinkNoticeKind.NONE -> null
-    }
-}
+fun linkNoticeText(
+    n: LinkNotice,
+    strings: AppStrings,
+    psiphonLayerActive: Boolean = false,
+): String? = formatLinkNotice(n, strings, psiphonLayerActive)
 
 /** The agent's reason code (ScoutState.agentReason) in words; null when there is nothing to say. */
 fun agentReasonText(code: String, strings: AppStrings): String? = when (code) {

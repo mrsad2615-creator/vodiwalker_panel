@@ -1234,6 +1234,9 @@ fun IosStatusHeroCard(
     val dualPhase = Bridge.dualLayerPhase.collectAsState().value
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
+    // Direct-underlay notices must not hide a separately confirmed, explicitly selected Psiphon egress path.
+    val psiphonLayerActive = dualLayer && config.psiphonEnabled && !config.psiphonOnly &&
+        config.chainProvider == ChainProvider.PSIPHON && Bridge.psiphonConnected.collectAsState().value
     // The chain is up but the direct link carries the session (the chain was clearly slower): said as it is.
     val chainStandby = Bridge.chainStandby.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     // Per-destination side road: Psiphon carries only the sites the core keeps refusing (everything else stays direct).
@@ -1246,7 +1249,9 @@ fun IosStatusHeroCard(
     val tunActive = Bridge.tunActive.collectAsState().value
     val chainReleased = chainReleasedRatio > 0f && connectionStatus == ConnectionStatus.RUNNING
     // The link event of the moment (searching after a fade, bridged over Psiphon directly, a new link) is the status line while it is current.
-    val linkNotice = Bridge.linkNotice.collectAsState().value.let { linkNoticeText(it, strings) }
+    val linkNotice = Bridge.linkNotice.collectAsState().value.let {
+        linkNoticeText(it, strings, psiphonLayerActive = psiphonLayerActive)
+    }
     val statusText = when (connectionStatus) {
         // TUNNEL mode: the core alone is not a VPN — "connected" needs the interface up (Bridge.tunActive).
         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> when {

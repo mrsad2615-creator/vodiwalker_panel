@@ -75,6 +75,8 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     private val upstreams: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
     /** Core port of every open flow, so a retired core is stopped only once its last flow is gone. */
     private val flowPorts = ConcurrentHashMap<Socket, Int>()
+    /** Client socket paired with each upstream, allowing a handoff to reset both ends of an old flow. */
+    private val flowClients = ConcurrentHashMap<Socket, Socket>()
 
     @Volatile
     private var server: ServerSocket? = null
@@ -89,6 +91,32 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
 
     /** Flows still open on the core listening on [port]. */
     fun flowsOn(port: Int): Int = flowPorts.values.count { it == port }
+
+    /**
+     * Closes the existing client/upstream pairs pinned to [port]. The mux's current upstream is unchanged, so new
+     * flows reconnect over the replacement route. Used after a successful handoff, once apps have had a brief chance
+     * to notice the new path.
+     */
+    fun closeFlowsOn(port: Int): Int {
+        if (port <= 0) return 0
+        val candidates = flowPorts.entries.filter { it.value == port }.map { it.key }
+        var closed = 0
+        for (upstream in candidates) {
+            if (!flowPorts.remove(upstream, port)) continue
+            val client = flowClients.remove(upstream)
+            upstreams.remove(upstream)
+            runCatching { upstream.close() }
+            if (client != null) {
+                clients.remove(client)
+                runCatching { client.close() }
+            }
+            closed++
+        }
+        if (closed > 0) {
+            LogRepository.i("[Mux] closed $closed existing flow(s) on retired upstream 127.0.0.1:$port; new flows use 127.0.0.1:${upstreamPort.get()}")
+        }
+        return closed
+    }
 
     fun start(initialUpstreamPort: Int) {
         upstreamPort.set(initialUpstreamPort)
@@ -207,6 +235,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         clients.clear()
         upstreams.clear()
         flowPorts.clear()
+        flowClients.clear()
         pool?.shutdownNow()
         pool = null
         LogRepository.i("[Mux] stopped")
@@ -217,6 +246,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         if (upstream != null) {
             upstreams.remove(upstream)
             flowPorts.remove(upstream)
+            flowClients.remove(upstream)
             runCatching { upstream.close() }
         }
         runCatching { client.close() }
@@ -234,7 +264,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
 
     /** No chain: every byte is copied to the current core untouched. */
     private fun pipe(client: Socket, port: Int) {
-        val upstream = connectUpstream(port)
+        val upstream = connectUpstream(port, client)
         if (upstream == null) {
             forget(client, null)
             return
@@ -312,7 +342,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             val target = if (requiredChainFlow) chain
                 else if (command == CMD_CONNECT) roadMemory.preferred(dest, byRule, roads, System.currentTimeMillis())
                 else byRule
-            var reply = negotiate(target, head, address, portBytes)
+            var reply = negotiate(target, head, address, portBytes, client)
             var triedOther = false
             var lastRoad = target
             if (reply?.ok != true) {
@@ -322,7 +352,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
                 if (other != null) {
                     triedOther = true
                     lastRoad = other
-                    reply = negotiate(other, head, address, portBytes)
+                    reply = negotiate(other, head, address, portBytes, client)
                     if (reply?.ok != true) {
                         reply?.let { dropUpstream(it.socket) }
                         if (command == CMD_CONNECT && dest != null) roadMemory.record(dest, other, ok = false)
@@ -438,8 +468,8 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     }
 
     /** Greets the proxy on [port] and relays the engine's request to it; null when the proxy cannot be reached. */
-    private fun negotiate(port: Int, head: ByteArray, address: WireAddress, portBytes: ByteArray): Verdict? {
-        val up = connectUpstream(port) ?: return null
+    private fun negotiate(port: Int, head: ByteArray, address: WireAddress, portBytes: ByteArray, client: Socket): Verdict? {
+        val up = connectUpstream(port, client) ?: return null
         try {
             val upIn = DataInputStream(up.getInputStream())
             val upOut = up.getOutputStream()
@@ -468,10 +498,11 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     private fun dropUpstream(up: Socket) {
         upstreams.remove(up)
         flowPorts.remove(up)
+        flowClients.remove(up)
         runCatching { up.close() }
     }
 
-    private fun connectUpstream(port: Int): Socket? {
+    private fun connectUpstream(port: Int, client: Socket): Socket? {
         val upstream = Socket()
         try {
             upstream.tcpNoDelay = true
@@ -481,6 +512,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             return null
         }
         upstreams.add(upstream)
+        flowClients[upstream] = client
         flowPorts[upstream] = port
         return upstream
     }

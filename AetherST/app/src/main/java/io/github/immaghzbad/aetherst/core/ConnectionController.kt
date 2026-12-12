@@ -89,7 +89,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private val linkRecoveryGoodStreak = AtomicInteger(0)
     /** The mux's "the core refused this destination" events of the last [MUX_REFUSAL_WINDOW_MS]: time to destination. */
     private val muxRefusals = ArrayList<Pair<Long, String>>()
-    /** True while Psiphon runs WITHOUT the upstream because the direct link is dead (it carries the foreign destinations). */
+    /** True while Psiphon runs WITHOUT the direct underlay because that route is not usable. */
     @Volatile private var chainOnDirectBridge = false
     private var chainRestoreJob: Job? = null
     /** The direct core's exit country as the last measurement saw it (the geo rule's fallback when its own lookup fails). */
@@ -211,10 +211,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         const val MUX_REFUSAL_WINDOW_MS: Long = 20_000L
         /** After a link died and Psiphon went up directly: the new link must answer this long before Psiphon rides on it again. */
         const val CHAIN_RESTORE_DELAY_MS: Long = 20_000L
-        /** A replaced core serves the flows opened before the switch for at most this long. */
+        /** Give existing app and chain flows a short chance to notice a successful handoff before resetting them. */
+        const val HANDOFF_FLOW_GRACE_MS: Long = 10_000L
+        /** Hard upper bound for an old core's drain/standby retirement window. */
         const val RETIRE_MAX_MS: Long = 10 * 60_000L
-        /** The chain's tunnels ride through the old core's HTTP proxy: they are given far longer than a download to
-         * close on their own, because cutting them is what made Psiphon reconnect after every switch (1.17.1). */
+        /** Fallback bound for old chain tunnels; normal handoffs reset those flows after [HANDOFF_FLOW_GRACE_MS]. */
         const val CHAIN_RETIRE_MAX_MS: Long = 30 * 60_000L
         /** How long the replaced link stays a hot standby (the agent's first fallback on a failed switch). */
         const val STANDBY_MS: Long = 10 * 60_000L
@@ -486,12 +487,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                     LogRepository.i("[Controller] Pre-warmed core is stale ($staleReason) -> restarting")
                     runCatching { runner.stop() }
-                    // The mux below binds the user port; a warm core raised on it (plain layout) must be gone first,
-                    // or the mux gives up and the whole session loses make-before-break switching (1.18.1 log:
-                    // "Mux could not bind 127.0.0.1:1819 ... -> in-place switching only" after "port 1819 is still held").
-                    val warmHost = if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"
-                    if (!waitForPortFree(warmHost, preWarmBindPort, 4_000L)) {
-                        LogRepository.w("[Controller] port $preWarmBindPort is still held after the stale warm core was stopped -> something else owns it")
+                    // The stale core owns a SOCKS/HTTP pair. Waiting only on SOCKS missed the exact failure seen in
+                    // the device report: HTTP 1920 stayed bound after the core was stopped, so the next warm start
+                    // failed its 3 s preflight. Check both listeners using the old core's bind interface.
+                    val warmHost = if (warm.shareHotspot) "0.0.0.0" else "127.0.0.1"
+                    if (!waitForCorePortsFree(warmHost, preWarmBindPort, warm, 4_000L)) {
+                        LogRepository.w("[Controller] one or more stale warm-core listeners are still held after stop")
                     }
                 }
             }
@@ -1596,7 +1597,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      */
     private fun applyChainExitGeoRule(attemptId: Long, port: Int) {
         val cfg = scoutSessionConfig ?: liveConfig()
-        if (!cfg.smartChainEgress || !cfg.psiphonEnabled || cfg.psiphonOnly) return
+        if (!cfg.smartChainEgress || !selectedPsiphonChain(cfg)) return
         if (!chainViaMux() || mux?.isChainPrimary() == true) return
         scope.launch {
             val exit = IpInfoRepository.fetchExitCountry("127.0.0.1", port, useProxy = true)
@@ -1620,7 +1621,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     private fun evaluateChainEgress(attemptId: Long, r: FastestResult) {
         val cfg = scoutSessionConfig ?: liveConfig()
-        if (!cfg.smartChainEgress || !cfg.psiphonEnabled || cfg.psiphonOnly) return
+        if (!cfg.smartChainEgress || !selectedPsiphonChain(cfg)) return
         if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) return
 
         // A chain the user selected always stays the primary road. If any earlier session state left the mux on
@@ -2067,13 +2068,43 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took $took ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
     }
 
+    /** The route a user flow can currently take; heartbeat health below measures only the direct core route. */
+    private fun effectivePathDescription(config: AetherConfig): String = when {
+        config.chainProvider == ChainProvider.TOR && config.torEnabled -> if (TorController.isConnected()) {
+            "configured Tor egress is connected"
+        } else {
+            "configured Tor egress is unavailable; the direct core is only its underlay"
+        }
+        Bridge.lastResortActive.value -> if (PsiphonController.isConnected()) {
+            "Psiphon-only last-resort egress is connected"
+        } else {
+            "Psiphon-only last-resort is reconnecting; the direct core is stopped"
+        }
+        chainOnDirectBridge -> if (PsiphonController.isConnected()) {
+            "Psiphon-direct bridge is connected; the core still handles Iranian destinations"
+        } else {
+            "Psiphon-direct bridge is reconnecting; the core still handles Iranian destinations"
+        }
+        Bridge.rescueChainActive.value -> if (PsiphonController.isConnected()) {
+            "Psiphon side road is connected for refused destinations"
+        } else {
+            "Psiphon side road is unavailable; the core remains the primary route"
+        }
+        selectedPsiphonChain(config) -> when {
+            !Bridge.dualLayerActive.value -> "selected Psiphon chain is not confirmed; the direct core remains its configured underlay"
+            !PsiphonController.isConnected() -> "selected Psiphon chain is reconnecting over the direct core route"
+            chainViaMux() -> "selected Psiphon chain is connected; the mux routes each destination by policy"
+            else -> "selected Psiphon chain is connected; the engine routes through Psiphon"
+        }
+        else -> "direct core egress only; no selected Psiphon path is confirmed"
+    }
+
     /**
-     * WireGuard only: one tiny HTTPS request through the core every [HEARTBEAT_MS] while the session runs. The
-     * core declares a tunnel dead after 30 s without data from the edge; on an idle phone its own DNS health
-     * probes are the only traffic, and WARP egress answers those unreliably — this keeps a working tunnel
-     * from being torn down, and leaves a dead one to the core's own (now slower) detection. One missed request is
-     * only a signal to recheck on the next bounded tick; a link silent for
-     * [HEARTBEAT_SILENT_MISSES] bounded heartbeat ticks, or answering at >=1.5 s twice in a row, is handed to the scout.
+     * WireGuard only: one tiny HTTPS request through the direct core every [HEARTBEAT_MS] while the session runs.
+     * The core declares a tunnel dead after 30 s without data from the edge; on an idle phone its own DNS health
+     * probes are the only traffic, and WARP egress answers those unreliably — this keeps a working underlay
+     * from being torn down. These probes do not prove whether a separate Psiphon egress is serving app traffic.
+     * One miss asks for another bounded check; sustained silence or two slow replies is handed to the scout.
      */
     private fun startHeartbeat(attemptId: Long, config: AetherConfig) {
         heartbeatJob?.cancel()
@@ -2107,7 +2138,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     slowReplies = 0
                     hbRttMs = (hbRttMs * 2).coerceAtMost(HEARTBEAT_MAX_RTT_MS)
                     misses++
-                    LogRepository.w("[Heartbeat] no answer through 127.0.0.1:$port ($misses in a row)")
+                    LogRepository.w("[Heartbeat] no answer from direct core underlay 127.0.0.1:$port ($misses in a row); effective path: ${effectivePathDescription(config)}")
                     if (misses >= HEARTBEAT_SILENT_MISSES) {
                         LogRepository.e("[Heartbeat] the link has been silent for $misses probes -> asking for a new search now")
                         SocksGate.setReady(SocksReadiness.NOT_READY)
@@ -2132,7 +2163,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     misses = 0
                     if (rtt >= HEARTBEAT_SLOW_RTT_MS) {
                         slowReplies++
-                        LogRepository.w("[Heartbeat] slow answer (rtt ${rtt}ms, $slowReplies in a row): link is alive but degraded")
+                        LogRepository.w("[Heartbeat] direct core underlay is alive but degraded (rtt ${rtt}ms, $slowReplies in a row); effective path: ${effectivePathDescription(config)}")
                         val now = System.currentTimeMillis()
                         if (LinkJudgement.slowRttRequiresSearch(slowReplies) &&
                             (lastSlowSearchAt == 0L || now - lastSlowSearchAt >= LinkJudgement.SLOW_RECHECK_COOLDOWN_MS)) {
@@ -2323,7 +2354,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     delay(800.milliseconds)
                 }
             }
-            if (rtt < 0) throw IllegalStateException("data plane silent through 127.0.0.1:$proxyPort after the handshake ($tries HTTP probes unanswered)")
+            if (rtt < 0) throw IllegalStateException("direct core data plane silent through 127.0.0.1:$proxyPort after the handshake ($tries HTTP probes unanswered)")
             LogRepository.i("[Controller] Data plane confirmed through 127.0.0.1:$proxyPort (HTTP round-trip ${rtt}ms)")
         }
         notifyStatusChanged(appContext, ConnectionStatus.SOCKS_READY)
@@ -2430,10 +2461,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val warmPort = preWarmBindPort
             val warmHost = if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"
             preWarmStartJob = scope.launch {
-                // The core released a moment ago may still hold the port; wait for it to become bindable.
-                if (!waitForPortFree(warmHost, warmPort, 5_000L) &&
+                // Both listeners must be free before the warm core starts. Checking only SOCKS let a recently stopped
+                // core's HTTP proxy (for example 1920) fail later inside the runner's shorter startup preflight.
+                if (!waitForCorePortsFree(warmHost, warmPort, warmCfg, 5_000L) &&
                     preWarmGeneration.get() == generation && preWarmConfig === warmCfg) {
-                    LogRepository.w("[Controller] port $warmPort is still held -> no warm core raised this time")
+                    LogRepository.w("[Controller] warm-core SOCKS/HTTP listener pair is still held -> skipping this warm start")
                     cancelPreWarm()
                     return@launch
                 }
@@ -2627,15 +2659,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * The direct link is dead and no measured edge answered: Psiphon is restarted WITHOUT the upstream — its own
-     * tunnels to its servers, not through the dead core — and carries every foreign destination until a measured
-     * link takes over. The TUN, the engine and the mux stay as they are; Iranian destinations keep the core road
-     * (the mux tries the chain for them after one refusal). Never throws.
+     * The direct path is silent or confirmed unusably weak and no measured edge can replace it: Psiphon is restarted
+     * WITHOUT the upstream — its own tunnels to its servers, not through the weak core — and carries every foreign
+     * destination until a measured link takes over. The TUN, engine and mux stay as they are; Iranian destinations
+     * keep the core road (the mux tries the chain for them after one refusal). Never throws.
      */
     private suspend fun bridgeOverPsiphonDirect(cfg: AetherConfig, attemptId: Long): Boolean {
         if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return false
         if (Bridge.lastResortActive.value || chainOnDirectBridge) return false
-        LogRepository.w("[Controller] the direct link is dead and no measured edge answered -> Psiphon is restarted without the upstream and carries the foreign destinations until a measured link takes over")
+        LogRepository.w("[Controller] the direct path is silent/too weak and no measured route can replace it -> Psiphon is restarted without the upstream until a measured link takes over")
         return try {
             psiphonStartMutex.withLock {
                 runCatching { PsiphonController.stop() }
@@ -3010,6 +3042,25 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return available
     }
 
+    /** Waits for the complete local listener pair, reporting whether SOCKS or HTTP is still owned. */
+    private suspend fun waitForCorePortsFree(host: String, socksPort: Int, config: AetherConfig, maxMs: Long): Boolean {
+        val httpPort = config.httpPort.toIntOrNull() ?: 0
+        val ports = LocalPortAvailability.requiredCoreListenerPorts(socksPort, config.httpProxyEnabled, httpPort)
+        val available = LocalPortAvailability.awaitBindable(host, ports, maxMs)
+        if (!available) {
+            val blocked = LocalPortAvailability.unavailablePorts(host, ports).ifEmpty { ports }
+            val description = blocked.joinToString { port ->
+                when {
+                    port == socksPort -> "SOCKS $port"
+                    config.httpProxyEnabled && port == httpPort -> "HTTP $port"
+                    else -> "listener $port"
+                }
+            }
+            LogRepository.w("[Controller] core listener(s) $description on $host remain occupied after ${maxMs}ms")
+        }
+        return available
+    }
+
     /** Brings a core up on [bind] and waits for its data-plane verdict. */
     private suspend fun bringUp(r: AetherProcessRunner, cfg: AetherConfig, bind: String): Boolean {
         r.start(cfg, bind, onCodeRequired = {}, inputProvider = { "" })
@@ -3220,12 +3271,24 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 publishSessionSocksEndpoint(targetCfg)
                 scope.launch {
-                    // The replaced core lives on until the flows opened before the switch are done (a download, a
-                    // video stream), so they finish instead of being cut — but never longer than RETIRE_MAX_MS. The
-                    // chain's tunnels through the old core's HTTP proxy get their own, far longer bound: Psiphon keeps
-                    // them for minutes, and cutting them was what made it reconnect (and the agent see "silent") after
-                    // every switch.
+                    // New flows already use the measured core. Give old app/chain flows a brief handoff window, then
+                    // close both socket ends so applications can reconnect over the new route. The old core itself
+                    // remains available as a hot standby; this does not change the configured egress or chain.
                     val startedAt = System.currentTimeMillis()
+                    delay(HANDOFF_FLOW_GRACE_MS)
+                    val muxesStillCurrent = activeAttemptId.get() == switchAttemptId &&
+                        mux?.takeIf { it.isActive } === m &&
+                        httpMux?.takeIf { it.isActive } === hm &&
+                        _status.value != ConnectionStatus.STOPPING && _status.value != ConnectionStatus.STOPPED
+                    if (muxesStillCurrent) {
+                        val directFlowsClosed = m?.takeIf { it.currentUpstreamPort() != oldPort }?.closeFlowsOn(oldPort) ?: 0
+                        val chainFlowsClosed = if (targetCfg.httpProxyEnabled) {
+                            hm?.takeIf { it.currentUpstreamPort() != oldHttpPort }?.closeFlowsOn(oldHttpPort) ?: 0
+                        } else 0
+                        if (directFlowsClosed + chainFlowsClosed > 0) {
+                            LogRepository.i("[Scout] handoff flow reset: $directFlowsClosed old core flow(s), $chainFlowsClosed old HTTP-chain flow(s) after ${HANDOFF_FLOW_GRACE_MS / 1000}s; apps can reconnect on the new route")
+                        }
+                    }
                     while (true) {
                         val now = System.currentTimeMillis()
                         val flowsBusy = now < retireStandbyDeadline || (m?.flowsOn(oldPort) ?: 0) > 0
@@ -3447,18 +3510,25 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * The agent's last move for a direct link that went silent and that no direct edge replaced: if the user's
-     * configured Psiphon chain is not currently active, raise it again over the live core route. The TUN stays up;
-     * this recovery path is for an actual link failure, never a speed comparison. Once per session; never throws.
+     * The agent's last move when the direct path is silent or confirmed unusably weak and no measured direct route
+     * replaced it: restore only the user's explicitly selected Psiphon chain as a direct bridge. The TUN stays up;
+     * this recovery path is never used for a healthy-route speed comparison. Once per session; never throws.
      */
     private suspend fun chainFallbackForAgent(): Boolean {
         val attemptId = activeAttemptId.get()
         val cfg = scoutSessionConfig ?: liveConfig()
-        if (chainFallbackDone || !cfg.psiphonEnabled || cfg.psiphonOnly || !cfg.smartChainEgress || !cfg.dualLayer) return false
+        // Recovery may restore only the explicitly selected Psiphon chain. A merely enabled/available Psiphon (or
+        // another selected provider such as Tor) is not permission to change the user's egress behind their back.
+        if (chainFallbackDone || !ConnectionStartPolicy.mayStartSelectedPsiphonBridge(
+                selectedPsiphonChain = selectedPsiphonChain(cfg),
+                dualLayerEnabled = cfg.dualLayer,
+                lastResortFallbackEnabled = cfg.lastResortFallback,
+            )
+        ) return false
         if (_status.value != ConnectionStatus.RUNNING || activeAttemptId.get() != attemptId) return false
         if (Bridge.lastResortActive.value) return false
-        // 1.18.7: the direct link is silent — a chain raised OVER it is as dead as it is. Psiphon goes up without
-        // the upstream instead and carries the foreign destinations until a measured link takes over.
+        // A chain raised over a silent/too-weak underlay is not a useful fallback. Psiphon goes up without that
+        // upstream instead and carries foreign destinations until a measured direct route takes over.
         if (!bridgeOverPsiphonDirect(cfg, attemptId)) return false
         chainFallbackDone = true
         Bridge.chainAutoReleasedRatio.value = 0f

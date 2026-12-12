@@ -4,11 +4,11 @@ package io.github.immaghzbad.aetherst.shared.model
 enum class LinkNoticeKind {
     /** Nothing to say: the link is as it was. */
     NONE,
-    /** The link went silent or stayed slow: a measured replacement is being searched (the edge in use was set aside). */
+    /** The direct core route went silent or stayed slow: a measured compatible replacement is being searched. */
     SEARCHING,
     /** The search ended on a new link that carries traffic. */
     REPLACED,
-    /** The direct link is dead and nothing direct answered: Psiphon runs without the upstream meanwhile. */
+    /** No usable direct route is available: the configured Psiphon chain runs without that underlay meanwhile. */
     BRIDGED,
     /** The search found no link that carries traffic; the next one follows. */
     NONE_FOUND,

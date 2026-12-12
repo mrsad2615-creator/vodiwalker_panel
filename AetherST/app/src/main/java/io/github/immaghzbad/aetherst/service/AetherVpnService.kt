@@ -161,10 +161,13 @@ class AetherVpnService : VpnService() {
             // before the user gave up, with nothing on screen saying a replacement was being searched).
             Bridge.linkNotice.collect { notice ->
                 CrashGuard.guardSuspend("notification update (link notice)") {
-                    if (notice.kind == LinkNoticeKind.SEARCHING || notice.kind == LinkNoticeKind.PSIPHON_RETRYING) {
-                        LinkRecoveryNotifier.show(this@AetherVpnService, notice)
-                    } else {
-                        LinkRecoveryNotifier.cancel(this@AetherVpnService)
+                    when (notice.kind) {
+                        LinkNoticeKind.SEARCHING,
+                        LinkNoticeKind.NONE_FOUND,
+                        LinkNoticeKind.BRIDGED,
+                        LinkNoticeKind.PSIPHON_RETRYING,
+                        LinkNoticeKind.REPLACED -> LinkRecoveryNotifier.show(this@AetherVpnService, notice)
+                        else -> LinkRecoveryNotifier.cancel(this@AetherVpnService)
                     }
                     updateNotification()
                 }

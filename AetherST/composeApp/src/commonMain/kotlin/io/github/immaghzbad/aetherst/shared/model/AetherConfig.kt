@@ -278,7 +278,11 @@ data class AetherConfig(
     val bestConnectionEnabled: Boolean = false,
     /** Minutes between optional scheduled background re-searches while best-connection mode is on (30 or 60). */
     val bestConnectionIntervalMin: Int = 30,
-    /** Last-resort fallback: when the configured direct core route cannot come up, Psiphon may bring the tunnel up automatically. */
+    /**
+     * Last-resort fallback: Psiphon may establish a tunnel when the configured core route cannot come up. During
+     * live recovery, a direct bridge requires an explicitly selected Psiphon chain plus enabled dual-layer and
+     * last-resort settings; a weak-but-answering underlay additionally requires smart-chain egress.
+     */
     val lastResortFallback: Boolean = true,
     /**
      * Two-layer link (v7): the Cloudflare tunnel (WireGuard/GOOL/MASQUE) dials through Psiphon, so the outer
@@ -287,9 +291,9 @@ data class AetherConfig(
      */
     val dualLayer: Boolean = true,
     /**
-     * Smart chain egress (Psiphon chain on): when the chain measures several times slower than the active direct
-     * core route — twice in a row — the chain is released for this session and the engine goes back
-     * to the direct link without dropping the TUN. The chain settings stay as they are (the next connect tries it again).
+     * Smart chain egress for an explicitly selected Psiphon chain: enables chain-specific exit-geography routing and
+     * egress diagnostics. It does not demote the selected chain on speed alone; weak-underlay recovery may use a
+     * direct Psiphon bridge only when this policy and [lastResortFallback] allow it.
      */
     val smartChainEgress: Boolean = true,
 ) {

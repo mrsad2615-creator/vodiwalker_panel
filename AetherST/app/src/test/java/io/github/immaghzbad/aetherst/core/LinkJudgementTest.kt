@@ -47,13 +47,13 @@ class LinkJudgementTest {
     }
 
     @Test
-    fun failedRecoverySearchesRetrySoonThenBackOffWithABound() {
+    fun failedRecoverySearchesRetrySoonThenBackOffToAtMostOneMinute() {
         assertEquals(20, LinkJudgement.fadedRetrySeconds(0))
         assertEquals(20, LinkJudgement.fadedRetrySeconds(1))
         assertEquals(40, LinkJudgement.fadedRetrySeconds(2))
-        assertEquals(80, LinkJudgement.fadedRetrySeconds(3))
-        assertEquals(120, LinkJudgement.fadedRetrySeconds(4))
-        assertEquals(120, LinkJudgement.fadedRetrySeconds(8))
+        assertEquals(60, LinkJudgement.fadedRetrySeconds(3))
+        assertEquals(60, LinkJudgement.fadedRetrySeconds(4))
+        assertEquals(60, LinkJudgement.fadedRetrySeconds(8))
     }
 
     @Test
@@ -62,6 +62,80 @@ class LinkJudgementTest {
         assertTrue(LinkJudgement.replaceable(silent = false, searchAuthorized = true, linkMeasuredWeak = true))
         assertFalse(LinkJudgement.replaceable(silent = false, searchAuthorized = false, linkMeasuredWeak = true))
         assertFalse(LinkJudgement.replaceable(silent = false, searchAuthorized = true, linkMeasuredWeak = false))
+    }
+
+    @Test
+    fun selectedPsiphonFallbackHonorsLayerRecoverySettingsAndTheConfiguredProvider() {
+        assertTrue(
+            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
+                silent = true,
+                replaceable = true,
+                selectedPsiphonChain = true,
+                dualLayerEnabled = true,
+                smartChainEgress = false,
+                lastResortFallback = true,
+            ),
+        )
+        assertTrue(
+            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
+                silent = false,
+                replaceable = true,
+                selectedPsiphonChain = true,
+                dualLayerEnabled = true,
+                smartChainEgress = true,
+                lastResortFallback = true,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
+                silent = true,
+                replaceable = true,
+                selectedPsiphonChain = true,
+                dualLayerEnabled = false,
+                smartChainEgress = true,
+                lastResortFallback = true,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
+                silent = false,
+                replaceable = true,
+                selectedPsiphonChain = true,
+                dualLayerEnabled = true,
+                smartChainEgress = false,
+                lastResortFallback = true,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
+                silent = true,
+                replaceable = true,
+                selectedPsiphonChain = true,
+                dualLayerEnabled = true,
+                smartChainEgress = true,
+                lastResortFallback = false,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
+                silent = true,
+                replaceable = true,
+                selectedPsiphonChain = false,
+                dualLayerEnabled = true,
+                smartChainEgress = true,
+                lastResortFallback = true,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
+                silent = false,
+                replaceable = false,
+                selectedPsiphonChain = true,
+                dualLayerEnabled = true,
+                smartChainEgress = true,
+                lastResortFallback = true,
+            ),
+        )
     }
 
     @Test

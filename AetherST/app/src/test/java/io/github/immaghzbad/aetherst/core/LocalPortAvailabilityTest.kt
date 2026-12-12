@@ -27,6 +27,18 @@ class LocalPortAvailabilityTest {
     }
 
     @Test
+    fun sessionCorePreflightIncludesItsHttpListenerOnlyWhenEnabled() {
+        assertEquals(
+            listOf(1_820, 1_920),
+            LocalPortAvailability.requiredCoreListenerPorts(1_820, httpProxyEnabled = true, httpProxyPort = 1_920),
+        )
+        assertEquals(
+            listOf(1_820),
+            LocalPortAvailability.requiredCoreListenerPorts(1_820, httpProxyEnabled = false, httpProxyPort = 1_920),
+        )
+    }
+
+    @Test
     fun excludesAProbePortWhenItsHttpCompanionIsOccupied() = runBlocking {
         var httpServer: ServerSocket? = null
         var socksPort = 0

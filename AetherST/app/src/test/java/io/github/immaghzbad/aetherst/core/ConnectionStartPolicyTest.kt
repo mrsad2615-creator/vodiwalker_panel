@@ -58,4 +58,12 @@ class ConnectionStartPolicyTest {
         assertEquals(1_819, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = false))
         assertEquals(1_819, ConnectionStartPolicy.sessionSocksPort(1_819, 0, sessionLive = true))
     }
+
+    @Test
+    fun psiphonBridgeRequiresAnExplicitChainDualLayerAndEnabledLastResortFallback() {
+        assertTrue(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(true, true, true))
+        assertFalse(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(false, true, true))
+        assertFalse(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(true, false, true))
+        assertFalse(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(true, true, false))
+    }
 }

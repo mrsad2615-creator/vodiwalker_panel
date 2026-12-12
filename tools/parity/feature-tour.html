@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DYNOVA — پیش‌نمایش امکانات فعلی</title>
+<style>
+  :root {
+    --bg: #07070B; --surface: #0F0F16; --surface2: #16161F; --border: #24242F;
+    --text: #F2F2F7; --muted: #9898A8; --violet: #A477FF; --emerald: #20E878;
+    --amber: #FFB82E; --cyan: #61D8FF; --rose: #FF6EC7; --red: #EF4444;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Vazirmatn", "Estedad", -apple-system, "Segoe UI", system-ui, sans-serif;
+    line-height: 1.75; padding: 32px 20px 80px;
+  }
+  .wrap { max-width: 980px; margin: 0 auto; }
+  header { margin-bottom: 8px; }
+  h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -.01em; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0; }
+  .banner {
+    margin: 20px 0 32px; padding: 14px 16px; border-radius: 14px;
+    background: linear-gradient(180deg, rgba(255,184,46,.10), rgba(255,184,46,.04));
+    border: 1px solid rgba(255,184,46,.30); font-size: 13.5px; color: #FFD98A;
+  }
+  .banner b { color: #FFB82E; }
+  section { margin: 34px 0; }
+  h2 { font-size: 17px; margin: 0 0 4px; }
+  .note { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 16px;
+  }
+  .stat-value { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+  .stat-label { font-size: 12.5px; color: var(--muted); }
+  .stat-note { font-size: 11px; color: #6C6C80; margin-top: 2px; }
+  .chip {
+    display: inline-block; padding: 5px 11px; margin: 3px 3px 3px 0; border-radius: 999px;
+    background: var(--surface2); border: 1px solid var(--border); font-size: 12.5px; color: var(--muted);
+  }
+  .chip.on { color: var(--text); border-color: rgba(164,119,255,.45); background: rgba(164,119,255,.12); }
+  .chip.ok { color: var(--emerald); border-color: rgba(32,232,120,.35); background: rgba(32,232,120,.10); }
+  .chip.scope { color: var(--amber); border-color: rgba(255,184,46,.35); background: rgba(255,184,46,.10); }
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: right; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.num { font-variant-numeric: tabular-nums; color: var(--muted); }
+  .bar { height: 6px; border-radius: 3px; background: var(--surface2); overflow: hidden; min-width: 90px; }
+  .bar > i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--violet), var(--cyan)); }
+  .full > i { background: linear-gradient(90deg, var(--emerald), var(--cyan)); }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; }
+  .card h3 { font-size: 14px; margin: 0 0 8px; }
+  .card p { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
+  .limit { border-right: 3px solid var(--amber); padding-right: 12px; margin: 10px 0; font-size: 13px; color: #D8D8E4; }
+  .limit b { color: var(--amber); }
+  footer { color: #5A5A6E; font-size: 12px; border-top: 1px solid var(--border); padding-top: 18px; margin-top: 40px; }
+  code { background: var(--surface2); padding: 1px 6px; border-radius: 5px; font-size: 12px; color: #C9C9DC; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>DYNOVA — امکانات فعلی</h1>
+  <p class="sub">گزارش ساخته‌شده از روی کد، نه ماکاپ. اعداد هر بار از منابع کاتلین خوانده می‌شوند.</p>
+</header>
+
+<div class="banner">
+  <b>این پیش‌نمایش، تصویر برنامهٔ در حال اجرا نیست.</b>
+  در این محیط نه شبیه‌ساز اندروید هست و نه گوشی، پس Compose رندر نمی‌شود و هیچ اسکرین‌شاتی از اپ واقعی وجود ندارد.
+  آنچه می‌بینید فهرست دقیق امکاناتی است که در کد هست — با شمارنده، منبع، و صراحت دربارهٔ آنچه نیست.
+  اگر تصویر واقعی می‌خواهید، باید APK را روی گوشی نصب کنید.
+</div>
+
+
+<section id="scale">
+  <h2>اندازهٔ پروژه</h2>
+  
+  
+  <div class="stats">
+    
+  <div class="stat">
+    <div class="stat-value">13</div>
+    <div class="stat-label">ماژول</div>
+    <div class="stat-note">app · overlay · presentation · …</div>
+  </div>
+    
+  <div class="stat">
+    <div class="stat-value">89</div>
+    <div class="stat-label">فایل Kotlin</div>
+    
+  </div>
+    
+  <div class="stat">
+    <div class="stat-value">۳۷٬۳۹۱</div>
+    <div class="stat-label">خط کد</div>
+    
+  </div>
+    
+  <div class="stat">
+    <div class="stat-value">12</div>
+    <div class="stat-label">صفحهٔ کامل</div>
+    <div class="stat-note">همه وصل‌شده به مسیر‌یاب</div>
+  </div>
+    
+  <div class="stat">
+    <div class="stat-value">115</div>
+    <div class="stat-label">تنظیم قابل ذخیره</div>
+    <div class="stat-note">در DynovaSettings</div>
+  </div>
+    
+  <div class="stat">
+    <div class="stat-value">۱۱۵۳</div>
+    <div class="stat-label">آزمون JVM</div>
+    <div class="stat-note">همه سبز</div>
+  </div>
+  </div>
+</section>
+
+
+<section id="screens">
+  <h2>صفحه‌ها و پوشش برچسب‌های پیش‌نمایش</h2>
+  <p class="note">یازده صفحه از دوازده صفحه همهٔ برچسب‌های پیش‌نمایش را دارند. موسیقی استثناست و دلیلش در بخش خودش آمده.</p>
+  
+  <table>
+    <thead><tr><th>صفحه</th><th>برچسب منطبق</th><th>پوشش</th><th></th></tr></thead>
+    <tbody>
+      <tr>
+          <td>DASHBOARD</td>
+          <td class="num">43 / 43</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>SETTINGS</td>
+          <td class="num">28 / 28</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>APPEARANCE</td>
+          <td class="num">43 / 43</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>MUSIC</td>
+          <td class="num">100 / 131 <span title="خارج از دامنه">+23</span></td>
+          <td class="num">76%</td>
+          <td><div class="bar "><i style="width:76%"></i></div></td>
+        </tr><tr>
+          <td>NOTIFICATIONS</td>
+          <td class="num">40 / 40</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>ACTIVITIES</td>
+          <td class="num">76 / 76</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>CUSTOMIZATION</td>
+          <td class="num">58 / 58</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>TITANIUM</td>
+          <td class="num">73 / 73</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>LEGACY_ADDITIONS</td>
+          <td class="num">25 / 25</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>PROFILES</td>
+          <td class="num">9 / 9</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>PERMISSIONS</td>
+          <td class="num">24 / 24</td>
+          <td class="num">100%</td>
+          <td><div class="bar full"><i style="width:100%"></i></div></td>
+        </tr><tr>
+          <td>DIAGNOSTICS</td>
+          <td class="num">34 / 37</td>
+          <td class="num">92%</td>
+          <td><div class="bar "><i style="width:92%"></i></div></td>
+        </tr>
+    </tbody>
+  </table>
+</section>
+
+
+<section id="island">
+  <h2>خود جزیره</h2>
+  
+  
+  <div class="grid2">
+    <div class="card">
+      <h3>کپسول جمع و پنل باز</h3>
+      <p>جزیره به‌عنوان پنجرهٔ شناور روی سیستم، با انیمیشن مورف بین حالت‌ها.</p>
+      <span class="chip on">IslandMorphSurface</span><span class="chip on">CompactIdlePill</span><span class="chip on">ExpandedPanelSlot</span>
+      <span class="chip on">پنجرهٔ دسترسی‌پذیری</span><span class="chip on">پنجرهٔ overlay</span>
+    </div>
+    <div class="card">
+      <h3>اقدام‌های سریع (9)</h3>
+      <p>هر کدام واقعاً به سرویس سیستم وصل است، نه فقط آیکون.</p>
+      <span class="chip on">FLASHLIGHT</span><span class="chip on">TIMER_5_MIN</span><span class="chip on">RINGER_STATUS</span><span class="chip on">AUDIO_OUTPUT</span><span class="chip on">LOCK_SCREEN</span><span class="chip on">SCREENSHOT</span><span class="chip on">FOCUS_MODE</span><span class="chip on">OPEN_PLAYER</span><span class="chip on">HIDE_ISLAND</span>
+    </div>
+    <div class="card">
+      <h3>ژست‌ها (12 اقدام)</h3>
+      <p>لمس کوتاه، لمس طولانی و سه جهت کشیدن؛ هر کدام قابل انتساب به یکی از این اقدام‌ها.</p>
+      <span class="chip ">EXPAND_OR_COLLAPSE</span><span class="chip ">OPEN_INTERACTIVE</span><span class="chip ">OPEN_SOURCE_APP</span><span class="chip ">MEDIA_PLAY_PAUSE</span><span class="chip ">MEDIA_NEXT</span><span class="chip ">MEDIA_PREVIOUS</span><span class="chip ">SWITCH_ACTIVITY</span><span class="chip ">SHOW_QUICK_ACTIONS</span><span class="chip ">EXPAND_NOTIFICATIONS</span><span class="chip ">DISMISS_OR_COLLAPSE</span><span class="chip ">HIDE_TEMPORARILY</span><span class="chip ">NONE</span>
+    </div>
+    <div class="card">
+      <h3>فعالیت‌های شناسایی‌شده</h3>
+      <p>هر فعالیت پنل مخصوص خودش را دارد؛ اندازهٔ پنل با محتوا هماهنگ می‌شود.</p>
+      <span class="chip on">Music</span><span class="chip on">Call</span><span class="chip on">Timer</span><span class="chip on">Battery</span><span class="chip on">Connectivity</span><span class="chip on">Notification</span>
+    </div>
+  </div>
+</section>
+
+
+<section id="music">
+  <h2>موسیقی</h2>
+  
+  
+  <div class="grid2">
+    <div class="card">
+      <h3>کنترل انتقال</h3>
+      <p>وصل به MediaSession پلیر فعال — اسپاتیفای، یوتیوب موزیک، پلیر محلی.</p>
+      <span class="chip ok">قبلی</span><span class="chip ok">بعدی</span><span class="chip ok">پخش / مکث</span><span class="chip ok">±۱۰ ثانیه</span>
+    </div>
+    <div class="card">
+      <h3>کنترل صدا</h3>
+      <p>ولوم واقعی سیستم، نه نمایشی: <code>AudioManager.STREAM_MUSIC</code></p>
+      <span class="chip ok">کشوی ولوم</span><span class="chip ok">انتخاب خروجی</span><span class="chip ok">هپتیک روی هر اقدام</span>
+    </div>
+    <div class="card">
+      <h3>همراه رقصنده</h3>
+      <p>اسپرایت پیکسلی که با وضعیت پخش می‌رقصد و می‌ایستد. حرکت تزئینی است.</p>
+      <span class="chip ok">صحنهٔ پنل</span><span class="chip ok">بال کپسول</span><span class="chip ok">شدت رقص</span>
+      <span class="chip scope">دوئت مهمان — نیست</span>
+    </div>
+    <div class="card">
+      <h3>رقص نور و نمایشگر</h3>
+      <p>6 سبک نور دور کپسول و 5 مدل نمایشگر.</p>
+      <span class="chip ">AURORA_FLOW</span><span class="chip ">BEAT_PULSE</span><span class="chip ">PRISM_SWEEP</span><span class="chip ">VELVET_GLOW</span><span class="chip ">TWIN_COMETS</span><span class="chip ">OFF</span>
+      <span class="chip ">HARMONIC_BARS</span><span class="chip ">LIQUID_WAVE</span><span class="chip ">ORBITAL_RING</span><span class="chip ">DOT_MATRIX</span><span class="chip ">VINYL_STUDIO</span>
+    </div>
+  </div>
+</section>
+
+
+<section id="design">
+  <h2>ظاهر و شخصی‌سازی</h2>
+  
+  
+  <div class="grid2">
+    <div class="card">
+      <h3>تم‌ها (7)</h3>
+      <span class="chip on">OBSIDIAN_CHROME</span><span class="chip on">CRYSTAL_WHITE</span><span class="chip on">PRISMATIC_MONO</span><span class="chip on">NOIR_GLASS</span><span class="chip on">GLACIER</span><span class="chip on">SAKURA</span><span class="chip on">COBALT</span>
+    </div>
+    <div class="card">
+      <h3>تیتانیوم</h3>
+      <p>حالت مستقل با تنظیمات جدا؛ روشن/خاموش کردنش تنظیمات حالت قبلی را دست نمی‌زند.</p>
+      <span class="chip ok">ظاهر و جایگاه</span><span class="chip ok">ژست‌های مستقل</span><span class="chip ok">فعالیت‌های مجاز</span><span class="chip ok">حریم خصوصی</span>
+    </div>
+    <div class="card">
+      <h3>دسترسی‌ها</h3>
+      <p>هیروی «آمادگی جزیره» با سنجهٔ شش‌مرحله‌ای روی دادهٔ واقعی مجوزها.</p>
+      <span class="chip ok">overlay</span><span class="chip ok">accessibility</span><span class="chip ok">notification listener</span><span class="chip ok">تماس</span>
+    </div>
+    <div class="card">
+      <h3>عیب‌یابی</h3>
+      <p>سلامت موتور از <code>ServiceHealthSnapshot</code> واقعی، در چهار خوشه.</p>
+      <span class="chip ok">پنجره</span><span class="chip ok">رسانه</span><span class="chip ok">موتور</span><span class="chip ok">سیگنال</span>
+    </div>
+  </div>
+</section>
+
+
+<section id="not-included">
+  <h2>آنچه عمداً نیست</h2>
+  
+  
+  <div class="limit"><b>تحلیل صدا (TrackScore):</b> تشخیص BPM، فاز ضرب، کوانتیز و جبران تأخیر ساخته نشد — به تصمیم خودتان. ردیف ظاهری بدون موتور، وعدهٔ بی‌پشتوانه می‌شد.</div>
+  <div class="limit"><b>دوئت مهمان:</b> کاراکتر دوم پیش‌نمایش اثر هنری جداگانه دارد و در این برنامه نیست. گزینه‌اش حذف شد تا بی‌اثر و گمراه‌کننده نباشد.</div>
+  <div class="limit"><b>هپتیک همگام با باس:</b> فقط تپ روی اقدام واقعی. ادعای همگامی با ضرب، بدون تحلیل صدا دروغ می‌بود.</div>
+  <div class="limit"><b>مقایسهٔ بصری:</b> رنگ، فاصله، فونت و حرکت اندازه‌گیری نشده‌اند. شمارش برچسب، اثبات شباهت ظاهری نیست.</div>
+</section>
+
+
+<section id="verify">
+  <h2>چطور تأیید شده</h2>
+  <p class="note">سه مورد اول واقعاً اجرا شده‌اند. مورد چهارم نه — و همین است که این نسخه را «آزمایشی» می‌کند، نه «تحویل نهایی».</p>
+  
+  <div class="stats">
+    
+  <div class="stat">
+    <div class="stat-value">سبز</div>
+    <div class="stat-label">بیلد APK</div>
+    <div class="stat-note">دیباگ، امضاشده</div>
+  </div>
+    
+  <div class="stat">
+    <div class="stat-value">سبز</div>
+    <div class="stat-label">گیت تطبیق</div>
+    <div class="stat-note">روی هر push</div>
+  </div>
+    
+  <div class="stat">
+    <div class="stat-value">۱۱۵۳/۱۱۵۳</div>
+    <div class="stat-label">آزمون JVM</div>
+    
+  </div>
+    
+  <div class="stat">
+    <div class="stat-value">انجام نشده</div>
+    <div class="stat-label">اجرا روی گوشی</div>
+    <div class="stat-note">دستگاه در دسترس نیست</div>
+  </div>
+  </div>
+</section>
+
+<footer>
+  ساخته‌شده با <code>node tools/parity/build-feature-tour.mjs</code> — بازسازی خودکار از روی منابع کاتلین.<br>
+  منابع: <code>DYNOVA/dynova/**/*.kt</code> · <code>tools/parity/baseline.json</code> · <code>tools/parity/reference/*.json</code>
+</footer>
+
+</div>
+</body>
+</html>

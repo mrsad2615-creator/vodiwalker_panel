@@ -90,6 +90,15 @@ object DynovaIslandSignals {
     val NeutralMuted = Color(0xFFA1A1AA)
 }
 
+/** Accent tokens used by the approved interactive preview, not the black capsule surface. */
+object DynovaPreviewAccents {
+    val Music = Color(0xFFA477FF)
+    val Call = Color(0xFF20E878)
+    val Alert = Color(0xFFFFB82E)
+    val Privacy = Color(0xFF61D8FF)
+    val Rose = Color(0xFFFF6EC7)
+}
+
 @Immutable
 data class DynovaColorScheme(
     val mode: DynovaThemeMode,

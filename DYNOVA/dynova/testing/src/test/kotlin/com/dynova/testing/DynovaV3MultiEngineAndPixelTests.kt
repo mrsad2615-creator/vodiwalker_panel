@@ -16,6 +16,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -508,6 +510,7 @@ class DynovaV3MultiEngineAndPixelTests {
         // 2. Navigate via the simplified Settings hub
         composeRule.onNodeWithTag("navigation_SETTINGS").performClick()
         composeRule.waitForIdle()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
         composeRule.onNodeWithText("جایگاه و ژست‌ها").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("موتورها و شخصی‌سازی کپسول").assertIsDisplayed()
@@ -518,7 +521,8 @@ class DynovaV3MultiEngineAndPixelTests {
         // 3. Return to the settings hub, then open the music controls.
         composeRule.onNodeWithTag("navigation_SETTINGS").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("موسیقی").performClick()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(3)
+        composeRule.onNodeWithText("موسیقی").performScrollTo().performClick()
         composeRule.waitForIdle()
         saveViewPng(requireNotNull(rootView).rootView, File(outDir, "04_music_triple_engine_fa_rtl.png"))
 

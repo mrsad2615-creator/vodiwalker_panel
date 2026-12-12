@@ -24,7 +24,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.core.TimeFormatter
@@ -38,6 +37,7 @@ import com.dynova.domain.model.IslandMotionStyle
 import com.dynova.domain.model.profileFor
 import com.dynova.overlay.TestScenario
 import com.dynova.designsystem.DynovaDivider
+import com.dynova.designsystem.DynovaPreviewAccents
 import com.dynova.designsystem.DynovaRadialProgressRing
 import com.dynova.designsystem.DynovaEmptyState
 import com.dynova.designsystem.DynovaIcon
@@ -149,12 +149,12 @@ internal fun ActivitiesScreen(
                 ActivityVisualCategory.RINGER -> if (isFa) "زنگ" else "Ringer"
                 ActivityVisualCategory.FLASHLIGHT -> if (isFa) "چراغ‌قوه" else "Flashlight"
             }
-            fun accent(category: ActivityVisualCategory): Color = when (category) {
-                ActivityVisualCategory.MUSIC, ActivityVisualCategory.DND -> Color(0xFFA477FF)
-                ActivityVisualCategory.CALL, ActivityVisualCategory.BATTERY -> Color(0xFF20E878)
-                ActivityVisualCategory.NOTIFICATION, ActivityVisualCategory.TIMER, ActivityVisualCategory.FLASHLIGHT -> Color(0xFFFFB82E)
-                ActivityVisualCategory.CONNECTIVITY, ActivityVisualCategory.VOLUME -> Color(0xFF61D8FF)
-                ActivityVisualCategory.RINGER -> Color(0xFFFF6EC7)
+            fun accent(category: ActivityVisualCategory) = when (category) {
+                ActivityVisualCategory.MUSIC, ActivityVisualCategory.DND -> DynovaPreviewAccents.Music
+                ActivityVisualCategory.CALL, ActivityVisualCategory.BATTERY -> DynovaPreviewAccents.Call
+                ActivityVisualCategory.NOTIFICATION, ActivityVisualCategory.TIMER, ActivityVisualCategory.FLASHLIGHT -> DynovaPreviewAccents.Alert
+                ActivityVisualCategory.CONNECTIVITY, ActivityVisualCategory.VOLUME -> DynovaPreviewAccents.Privacy
+                ActivityVisualCategory.RINGER -> DynovaPreviewAccents.Rose
             }
             val preview = when(selectedVisual) {
                 ActivityVisualCategory.MUSIC -> TestScenario.MUSIC

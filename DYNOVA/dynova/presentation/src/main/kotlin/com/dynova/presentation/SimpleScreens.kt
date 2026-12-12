@@ -16,11 +16,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaDivider
+import com.dynova.designsystem.DynovaPreviewAccents
 import com.dynova.designsystem.DynovaRadialProgressRing
 import com.dynova.designsystem.DynovaIslandSignals
 import com.dynova.designsystem.GlassIconBubble
@@ -296,7 +296,7 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
             GlassHeroCard {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    GlassIconBubble(icon = DynovaIcons.Island, active = active, size = 44.dp, accent = Color(0xFFA477FF))
+                    GlassIconBubble(icon = DynovaIcons.Island, active = active, size = 44.dp, accent = DynovaPreviewAccents.Music)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         DynovaText(if (fa) "جزیرهٔ پویا" else "Dynamic island",
                             style = DynovaTheme.typography.title, color = colors.textHeadline)
@@ -327,15 +327,15 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
                 DynovaSectionHeader(title = if (fa) "جزیره" else "ISLAND")
                 GlassCard {
-                DynovaSettingRow(icon = DynovaIcons.Island, accent = Color(0xFFA477FF), title = if (fa) "جزیرهٔ تیتانیوم" else "Titanium Island",
+                DynovaSettingRow(icon = DynovaIcons.Island, accent = DynovaPreviewAccents.Music, title = if (fa) "جزیرهٔ تیتانیوم" else "Titanium Island",
                     subtitle = if (fa) "حالت مستقل و تنظیمات اختصاصی" else "Independent mode & controls",
                     onClick = { onNavigate(DynovaScreen.TITANIUM) })
                 DynovaDivider()
-                DynovaSettingRow(icon = DynovaIcons.Layers, accent = Color(0xFF61D8FF), title = if (fa) "امکانات تازهٔ جزیرهٔ قبلی" else "Original island additions",
+                DynovaSettingRow(icon = DynovaIcons.Layers, accent = DynovaPreviewAccents.Privacy, title = if (fa) "امکانات تازهٔ جزیرهٔ قبلی" else "Original island additions",
                     subtitle = if (fa) "پنل جمع‌وجور و گزینه‌های تیتانیوم" else "Compact panel and Titanium-inspired options",
                     onClick = { onNavigate(DynovaScreen.LEGACY_ADDITIONS) })
                 DynovaDivider()
-                DynovaSettingRow(icon = DynovaIcons.Layers, accent = Color(0xFFFF6EC7), title = if (fa) "نمایه‌های ذخیره‌شده" else "Saved island profiles",
+                DynovaSettingRow(icon = DynovaIcons.Layers, accent = DynovaPreviewAccents.Rose, title = if (fa) "نمایه‌های ذخیره‌شده" else "Saved island profiles",
                     subtitle = if (fa) "ذخیره و بازیابی شخصی‌سازی جزیره" else "Save and restore island customization",
                     onClick = { onNavigate(DynovaScreen.PROFILES) })
                 }
@@ -345,13 +345,13 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
                 DynovaSectionHeader(title = if (fa) "ظاهر و صدا" else "LOOK & SOUND")
                 GlassCard {
-                DynovaSettingRow(icon = DynovaIcons.Appearance, accent = Color(0xFFFF6EC7), title = if (fa) "ظاهر و زبان" else "Appearance & language",
+                DynovaSettingRow(icon = DynovaIcons.Appearance, accent = DynovaPreviewAccents.Rose, title = if (fa) "ظاهر و زبان" else "Appearance & language",
                     subtitle = if (fa) "تم، شیشه و زبان برنامه" else "Theme, glass and language", onClick = { onNavigate(DynovaScreen.APPEARANCE) })
                 DynovaDivider()
-                DynovaSettingRow(icon = DynovaIcons.MusicNote, accent = Color(0xFFA477FF), title = if (fa) "موسیقی" else "Music",
+                DynovaSettingRow(icon = DynovaIcons.MusicNote, accent = DynovaPreviewAccents.Music, title = if (fa) "موسیقی" else "Music",
                     subtitle = if (fa) "پخش‌کننده و جلوه‌ها" else "Player and effects", onClick = { onNavigate(DynovaScreen.MUSIC) })
                 DynovaDivider()
-                DynovaSettingRow(icon = DynovaIcons.Bell, accent = Color(0xFFFFB82E), title = if (fa) "اعلان‌ها" else "Notifications",
+                DynovaSettingRow(icon = DynovaIcons.Bell, accent = DynovaPreviewAccents.Alert, title = if (fa) "اعلان‌ها" else "Notifications",
                     subtitle = if (fa) "حریم خصوصی، برنامه‌ها و پاسخ" else "Privacy, apps and replies", onClick = { onNavigate(DynovaScreen.NOTIFICATIONS) })
                 }
             }
@@ -360,13 +360,13 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
                 DynovaSectionHeader(title = if (fa) "حریم و کنترل" else "PRIVACY & CONTROL")
                 GlassCard {
-                DynovaSettingRow(icon = DynovaIcons.Move, accent = Color(0xFF61D8FF), title = if (fa) "جایگاه و ژست‌ها" else "Position & gestures",
+                DynovaSettingRow(icon = DynovaIcons.Move, accent = DynovaPreviewAccents.Privacy, title = if (fa) "جایگاه و ژست‌ها" else "Position & gestures",
                     subtitle = if (fa) "تنظیمات پیشرفتهٔ جزیره" else "Advanced island controls", onClick = { onNavigate(DynovaScreen.CUSTOMIZATION) })
                 DynovaDivider()
-                DynovaSettingRow(icon = DynovaIcons.Shield, accent = Color(0xFF61D8FF), title = if (fa) "دسترسی‌ها" else "Permissions",
+                DynovaSettingRow(icon = DynovaIcons.Shield, accent = DynovaPreviewAccents.Privacy, title = if (fa) "دسترسی‌ها" else "Permissions",
                     subtitle = if (fa) "نمایش، اعلان‌ها و تماس" else "Display, notifications and calls", onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
                 DynovaDivider()
-                DynovaSettingRow(icon = DynovaIcons.TestLab, accent = Color(0xFF20E878), title = if (fa) "عیب‌یابی" else "Diagnostics",
+                DynovaSettingRow(icon = DynovaIcons.TestLab, accent = DynovaPreviewAccents.Call, title = if (fa) "عیب‌یابی" else "Diagnostics",
                     subtitle = if (fa) "وضعیت سرویس و راهنما" else "Service status and help", onClick = { onNavigate(DynovaScreen.DIAGNOSTICS) })
                 }
             }

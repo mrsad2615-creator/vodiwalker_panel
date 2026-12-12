@@ -816,6 +816,54 @@ internal fun CustomizationScreen(
                 )
             }
         ) {
+            // Reference parity (dynova-preview.html StudioScreens::CustomizationScreen): the screen opens
+            // with a gesture map — every configured gesture with the action actually bound to it.
+            item(key = "gesture_map") {
+                val slots = listOf(
+                    Triple(if (isFa) "لمس کوتاه" else "Short tap", DynovaIcons.Move, settings.shortTapAction),
+                    Triple(if (isFa) "لمس طولانی" else "Long press", DynovaIcons.Lock, settings.longPressAction),
+                    Triple(if (isFa) "کشیدن به چپ" else "Swipe left", DynovaIcons.ChevronLeft, settings.swipeLeftAction),
+                    Triple(if (isFa) "کشیدن به راست" else "Swipe right", DynovaIcons.ChevronRight, settings.swipeRightAction),
+                    Triple(if (isFa) "کشیدن به بالا" else "Swipe up", DynovaIcons.ChevronUp, settings.swipeUpAction)
+                )
+                val mapped = slots.count { (_, _, action) -> action != GestureAction.NONE }
+                val fraction = mapped.toFloat() / slots.size
+                GlassHeroCard {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+                            DynovaText(if (isFa) "نقشهٔ ژست‌ها" else "Gesture map",
+                                style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                            DynovaText("$mapped / ${slots.size} ${if (isFa) "ژست فعال" else "gestures bound"}",
+                                style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 1)
+                        }
+                        DynovaRadialProgressRing(progress = fraction, color = DynovaPreviewAccents.Privacy,
+                            size = 62.dp, strokeWidth = 4.dp) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                DynovaText("${(fraction * 100).roundToInt()}", style = DynovaTheme.typography.labelTabular,
+                                    color = colors.textHeadline, maxLines = 1)
+                                DynovaText("%", style = DynovaTheme.typography.caption,
+                                    color = colors.textSecondary, maxLines = 1)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(DynovaSpacing.Space12))
+                    slots.forEachIndexed { index, (gesture, icon, action) ->
+                        if (index > 0) DynovaDivider()
+                        Row(Modifier.fillMaxWidth().padding(vertical = DynovaSpacing.Space8),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                            DynovaIcon(imageVector = icon, contentDescription = null, size = 13.dp,
+                                tint = colors.iconInactive)
+                            DynovaText(gesture, style = DynovaTheme.typography.label, color = colors.textSecondary,
+                                modifier = Modifier.weight(1f), maxLines = 1)
+                            DynovaText(gestureActionLabel(action, isFa), style = DynovaTheme.typography.label,
+                                color = if (action == GestureAction.NONE) colors.textSecondary else colors.textHeadline,
+                                maxLines = 1)
+                        }
+                    }
+                }
+            }
             // Multi-Engine Window & Status Bar Studio (v4.0)
             item(key = "multi_engine_selector") {
                 Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {

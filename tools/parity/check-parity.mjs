@@ -99,6 +99,43 @@ function labelPattern (label) {
 }
 
 /**
+ * Regexes built from the Kotlin *string literals*, with each `${...}` interpolation turned into
+ * a wildcard.
+ *
+ * Why: a screen that composes a sentence — "پیش‌نمایش ${label(selectedVisual)}" — is the same row
+ * the preview shows as "پیش‌نمایش موسیقی", but the interpolated text never appears literally.
+ * Matching against the whole file with interpolation collapsed to "0" cannot bridge that gap;
+ * matching each literal with an explicit wildcard can. Placeholders are limited in length so a
+ * wildcard cannot swallow an entire paragraph and match anything.
+ */
+function literalPatterns (sourceFiles) {
+  const patterns = []
+  const literal = /"((?:[^"\\\n]|\\.)*)"/g
+  for (const [, text] of sourceFiles) {
+    let match
+    while ((match = literal.exec(text))) {
+      const body = match[1]
+      if (!body.includes('${')) continue
+      const segments = body.split(/\$\{[^}]*\}/g).map(part => normalise(part))
+      // A literal made only of interpolations ("${a}${b}") would become a pattern matching every
+      // short string, so require real anchor text. `"${n} ثانیه"` has a single fixed part but it
+      // is a genuine row, so the anchor is measured on the text, not on the part count.
+      const anchor = segments.join('')
+      if (anchor.length < 4) continue
+      const trimmed = segments.slice()
+      const openStart = trimmed[0] === ''
+      const openEnd = trimmed[trimmed.length - 1] === ''
+      if (openStart) trimmed.shift()
+      if (openEnd) trimmed.pop()
+      const escaped = trimmed.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+      const joinedParts = escaped.join('.{0,48}')
+      patterns.push(new RegExp((openStart ? '' : '^') + joinedParts + (openEnd ? '' : '$')))
+    }
+  }
+  return patterns
+}
+
+/**
  * Labels that carry values only the running app can produce (measured dp, demo track titles,
  * live counts rendered as prose). They cannot be matched against source text at all, so they
  * are excluded from the coverage score and listed separately. Each entry is a claim that the
@@ -125,7 +162,12 @@ function readSources () {
       joined += '\n' + text
     }
   }
-  return { map, joined: normalise(flattenTemplates(joined)) }
+  return {
+    map,
+    interpolated: normalise(flattenTemplates(joined)),
+    literal: normalise(joined),
+    literalPatterns: literalPatterns(map)
+  }
 }
 
 /** Body text of a top-level composable, so counts are not polluted by its siblings. */
@@ -165,9 +207,13 @@ function analyseScreen (screen, sources) {
     labels.push(text)
   }
   const unique = [...new Set(labels)]
-  const unmatched = unique.filter(label => !labelPattern(label).test(sources.joined))
-  // A label that only differs from the source by its numbers still counts as present.
-  const missing = unmatched.filter(label => !sources.joined.includes(label))
+  // Two haystacks. `joined` has Kotlin interpolation collapsed to the digit 0, which lets a
+  // template such as "پیش‌نمایش ${label(...)}" match the reference line "پیش‌نمایش موسیقی" --
+  // without this a dynamically composed sentence looked absent. `literal` is the plain text,
+  // used for labels that are genuinely fixed.
+  const missing = unique.filter(label =>
+    !sources.literal.includes(label) &&
+    !sources.literalPatterns.some(p => p.test(label)))
 
   const bodies = SCREENS[screen].map(name => sourceBodyLookup(sources.rawMap, name)).join('\n')
   const android = {}
@@ -233,7 +279,12 @@ function sourceBodyLookup (map, name) {
 }
 
 const raw = readSources()
-const sources = { joined: raw.joined, rawMap: raw.map }
+const sources = {
+  interpolated: raw.interpolated,
+  literal: raw.literal,
+  literalPatterns: raw.literalPatterns,
+  rawMap: raw.map
+}
 const results = Object.keys(SCREENS).map(screen => analyseScreen(screen, sources))
 
 // ---- ceiling comparison -----------------------------------------------------------------

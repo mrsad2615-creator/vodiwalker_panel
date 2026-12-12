@@ -31,7 +31,7 @@
    }
   },
   "MUSIC": {
-   "labelsMatched": 80,
+   "labelsMatched": 77,
    "controls": {
     "DynovaSettingRow": 18,
     "DynovaToggle": 13,
@@ -51,7 +51,7 @@
    }
   },
   "ACTIVITIES": {
-   "labelsMatched": 72,
+   "labelsMatched": 74,
    "controls": {
     "DynovaSettingRow": 12,
     "DynovaToggle": 12,
@@ -111,7 +111,7 @@
    }
   },
   "DIAGNOSTICS": {
-   "labelsMatched": 32,
+   "labelsMatched": 30,
    "controls": {
     "DynovaSettingRow": 0,
     "DynovaToggle": 0,

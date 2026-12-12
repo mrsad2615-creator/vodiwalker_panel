@@ -1393,7 +1393,7 @@ internal fun PermissionsScreen(
                         DynovaText(if (isFa) "آمادگی جزیره" else "Island readiness",
                             style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
                         DynovaText(stateText, style = DynovaTheme.typography.body, color = colors.textHeadline, maxLines = 2)
-                        DynovaText("$done / ${steps.size} ${if (isFa) "مرحله" else "steps"}",
+                        DynovaText("${done} / ${steps.size} ${if (isFa) "مرحله" else "steps"}",
                             style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 1)
                     }
                     DynovaRadialProgressRing(

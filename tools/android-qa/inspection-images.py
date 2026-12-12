@@ -5,6 +5,7 @@ They are supplementary to the full-size, downloadable test artifacts.
 """
 import base64
 import io
+import sys
 from pathlib import Path
 from PIL import Image
 
@@ -16,6 +17,8 @@ for label, path in (
     ("NATIVE_ACTIVITIES", Path("qa-output/android/activities.png")),
     ("PREVIEW_ACTIVITIES", Path("qa-output/preview/activities.png")),
 ):
+    if len(sys.argv) > 1 and label not in sys.argv[1:]:
+        continue
     image = Image.open(path).convert("RGB")
     image.thumbnail((200, 450), Image.Resampling.LANCZOS)
     buffer = io.BytesIO()

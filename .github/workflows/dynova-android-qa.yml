@@ -100,4 +100,8 @@ jobs:
       - name: Generate small inspection images
         run: |
           python -m pip install pillow
-          python tools/android-qa/inspection-images.py
+          python tools/android-qa/inspection-images.py NATIVE PREVIEW
+      - name: Inspect settings captures
+        run: python tools/android-qa/inspection-images.py NATIVE_SETTINGS PREVIEW_SETTINGS
+      - name: Inspect activity captures
+        run: python tools/android-qa/inspection-images.py NATIVE_ACTIVITIES PREVIEW_ACTIVITIES

@@ -124,19 +124,27 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     }
                 }
                 Spacer(Modifier.height(DynovaSpacing.Space12))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    val shortcuts = listOf(
-                        Triple(DynovaIcons.Layers, if (fa) "فعالیت‌ها" else "Activities", DynovaScreen.ACTIVITIES),
-                        Triple(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings", DynovaScreen.SETTINGS),
-                        Triple(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Access", DynovaScreen.PERMISSIONS),
-                        Triple(DynovaIcons.Diagnostics, if (fa) "عیب‌یابی" else "Diagnostics", DynovaScreen.DIAGNOSTICS)
-                    )
-                    shortcuts.forEach { (icon, label, screen) ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier.weight(1f).dynovaPressable { onNavigate(screen) }) {
-                            GlassIconBubble(icon = icon, contentDescription = label)
-                            DynovaText(label, style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                DynovaSectionHeader(title = if (fa) "دسترسی سریع" else "QUICK ACCESS")
+                Spacer(Modifier.height(DynovaSpacing.Space8))
+                val shortcuts = listOf(
+                    Triple(DynovaIcons.MusicNote, if (fa) "موسیقی" else "Music", DynovaScreen.MUSIC),
+                    Triple(DynovaIcons.Bell, if (fa) "اعلان‌ها" else "Alerts", DynovaScreen.NOTIFICATIONS),
+                    Triple(DynovaIcons.Appearance, if (fa) "ظاهر" else "Appearance", DynovaScreen.APPEARANCE),
+                    Triple(DynovaIcons.Layers, if (fa) "فعالیت‌ها" else "Activities", DynovaScreen.ACTIVITIES),
+                    Triple(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings", DynovaScreen.SETTINGS),
+                    Triple(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Permissions", DynovaScreen.PERMISSIONS)
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    shortcuts.chunked(3).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                            row.forEach { (icon, label, screen) ->
+                                Column(horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    modifier = Modifier.weight(1f).dynovaPressable { onNavigate(screen) }) {
+                                    GlassIconBubble(icon = icon, contentDescription = label)
+                                    DynovaText(label, style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }

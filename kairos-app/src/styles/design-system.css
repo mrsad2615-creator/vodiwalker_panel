@@ -1872,3 +1872,6 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
 @media(forced-colors:active){.habit-constellation,.habit-constellation__sun,.habit-constellation__readout{border:1px solid CanvasText;box-shadow:none}.habit-constellation__orbit,.habit-constellation__star-core{display:none}.habit-constellation__star{border:1px solid CanvasText;opacity:1}}
 .habit-constellation__star-label{opacity:0;transition:opacity .18s ease;}.habit-constellation__star:hover .habit-constellation__star-label,.habit-constellation__star[data-selected="true"] .habit-constellation__star-label,.habit-constellation__star:focus-visible .habit-constellation__star-label{opacity:1;}.habit-constellation__star{animation-fill-mode:both;}.habit-constellation__readout>button{white-space:nowrap;}
 @media(prefers-reduced-motion:reduce){.habit-constellation__star-label{transition:none}}
+
+/* Opaque, shadowed action dock stays above long-form habit fields while scrolling. */
+.habit-modal__action-dock{position:sticky;inset-block-end:0;z-index:30;margin:0 -1.25rem -1rem;padding:1.25rem 1.25rem calc(1rem + var(--safe-bottom));border-top:1px solid var(--border-strong);background:linear-gradient(180deg,transparent 0%,var(--surface-1) 22%,var(--surface-1) 100%);box-shadow:0 -18px 34px -16px rgba(0,0,0,.9);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);}

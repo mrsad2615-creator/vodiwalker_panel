@@ -350,7 +350,7 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
             </div>
           )}
         </div>
-        <div className="sticky bottom-0 z-20 -mx-5 flex items-center gap-2.5 border-t border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--surface-1)_97%,transparent)] px-5 py-3 shadow-[0_-8px_24px_-20px_rgba(0,0,0,.8)] backdrop-blur-xl">
+        <div className="habit-modal__action-dock flex items-center gap-2.5">
           {habit && (
             <ConfirmDeleteButton label="حذف عادت" description={`عادت «${habit.name}» و همهٔ ثبت‌های روزانهٔ آن حذف می‌شوند و بازگردانی ندارند. پشتیبان‌های قبلی باقی می‌مانند. ادامه می‌دهید؟`} onConfirm={handleDelete}
               onError={() => pushToast({ title: 'حذف انجام نشد', description: 'عادت ممکن است تغییر کرده باشد؛ آن را دوباره بررسی کنید.', tone: 'warning' })}

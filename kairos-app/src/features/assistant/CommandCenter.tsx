@@ -31,6 +31,17 @@ import type { AssistantHistoryEntry, NavTab } from '@/types/domain';
 
 const EMPTY_SNAPSHOT: AssistantSnapshot = { tasks: [], habits: [], habitLogs: [], goals: [], projects: [], stages: [], sessions: [], lastChange: null, lastBatch: null };
 const CINEMATIC_VIEWS = ['full', 'portrait', 'face-soft', 'profile', 'back', 'details'] as const;
+const PRIVATE_GALLERY_PAGE_SIZE = 36;
+const PRIVATE_GALLERY_DECRYPT_CONCURRENCY = 4;
+
+async function mapSettledInBatches<T, R>(items: T[], concurrency: number, work: (item: T) => Promise<R>) {
+  const results: PromiseSettledResult<R>[] = [];
+  for (let index = 0; index < items.length; index += concurrency) {
+    const batch = items.slice(index, index + concurrency);
+    results.push(...await Promise.allSettled(batch.map(work)));
+  }
+  return results;
+}
 
 const CHANGE_LABELS = {
   'task.complete': 'تکمیل وظیفه', 'task.today': 'انتقال موعد به امروز', 'task.tomorrow': 'انتقال موعد به فردا',
@@ -45,16 +56,31 @@ export function CommandCenter() {
   const [modelRevealed, setModelRevealed] = useState(false);
   const [activationHolding, setActivationHolding] = useState(false);
   const [userGallery, setUserGallery] = useState<CompanionMediaRecord[]>([]);
+  const [galleryCount, setGalleryCount] = useState(0);
+  const [galleryPage, setGalleryPage] = useState(0);
   const [galleryReady, setGalleryReady] = useState(false);
-  const [selectedGalleryId, setSelectedGalleryId] = useState<string | null>(null);
+  const [galleryPageLoading, setGalleryPageLoading] = useState(false);
+  const [galleryImportProgress, setGalleryImportProgress] = useState<{ done: number; total: number } | null>(null);
+  const [galleryImportBusy, setGalleryImportBusy] = useState(false);
+  const [selectedGalleryId, setSelectedGalleryId] = useState<string | null>(() => {
+    try { return localStorage.getItem('kairos_private_gallery_featured'); } catch { return null; }
+  });
+  const [featuredGalleryPhoto, setFeaturedGalleryPhoto] = useState<CompanionMediaRecord | null>(null);
   const [galleryUrls, setGalleryUrls] = useState<Record<string, string>>({});
   const galleryUrlsRef = useRef<Record<string, string>>({});
   const pendingGalleryDecodeRef = useRef<Record<string, Promise<string>>>({});
   const [galleryError, setGalleryError] = useState('');
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const visibleUserGallery = userGallery.filter((row) => !row.isHidden);
-  const hasCustomGallery = userGallery.length > 0;
-  const featuredUserPhoto = visibleUserGallery.find((row) => row.id === selectedGalleryId) ?? visibleUserGallery.find((row) => row.isFeatured) ?? visibleUserGallery[0];
+  const hasCustomGallery = galleryCount > 0;
+  const featuredUserPhoto = featuredGalleryPhoto && !featuredGalleryPhoto.isHidden
+    ? featuredGalleryPhoto
+    : visibleUserGallery.find((row) => row.id === selectedGalleryId) ?? visibleUserGallery.find((row) => row.isFeatured) ?? visibleUserGallery[0];
+  const galleryPageCount = Math.max(1, Math.ceil(galleryCount / PRIVATE_GALLERY_PAGE_SIZE));
+  const featuredGalleryIndex = featuredUserPhoto ? visibleUserGallery.findIndex((row) => row.id === featuredUserPhoto.id) : -1;
+  const featuredGalleryPosition = featuredUserPhoto && featuredGalleryIndex >= 0
+    ? `${(galleryPage * PRIVATE_GALLERY_PAGE_SIZE + featuredGalleryIndex + 1).toLocaleString('fa-IR')} / ${galleryCount.toLocaleString('fa-IR')}`
+    : `${galleryCount.toLocaleString('fa-IR')} عکس`;
   const activationHoldTimer = useRef<number | null>(null);
   const companionViews = {
     full: { label: 'تمام‌قد', src: '/companions/kai/full.webp' },
@@ -111,43 +137,56 @@ export function CommandCenter() {
   const { activeTab, setActiveTab, pushToast, focus } = useApp();
   useEffect(() => {
     let active = true;
-    void db.companionMedia.toArray().then(async (rows) => {
+    setGalleryPageLoading(true);
+    void Promise.all([
+      db.companionMedia.count(),
+      db.companionMedia.orderBy('createdAt').reverse().offset(galleryPage * PRIVATE_GALLERY_PAGE_SIZE).limit(PRIVATE_GALLERY_PAGE_SIZE).toArray(),
+    ]).then(async ([count, rows]) => {
       if (!active) return;
+      setGalleryCount(count);
       setUserGallery(rows);
       setGalleryReady(true);
       if (!modelRevealed) return;
-      const visibleRows = rows.filter((row) => !row.isHidden);
-      const alreadyDecoded = visibleRows.flatMap((row) => galleryUrlsRef.current[row.id] ? [[row.id, galleryUrlsRef.current[row.id]] as const] : []);
-      if (alreadyDecoded.length) setGalleryUrls((current) => ({ ...current, ...Object.fromEntries(alreadyDecoded) }));
-      const primary = visibleRows.find((row) => row.id === selectedGalleryId) ?? visibleRows.find((row) => row.isFeatured) ?? visibleRows[0];
-      const decode = async (row: CompanionMediaRecord) => {
-        if (galleryUrlsRef.current[row.id]) return [row.id, galleryUrlsRef.current[row.id]] as const;
+
+      // Keep memory bounded: fetch one page of ciphertext at a time, decode at
+      // most four previews concurrently, and only retain URLs for this page plus
+      // the selected image. 100k records therefore never become 100k bitmaps.
+      let primary = selectedGalleryId ? rows.find((row) => row.id === selectedGalleryId) : undefined;
+      if (!primary && selectedGalleryId) primary = await db.companionMedia.get(selectedGalleryId);
+      if (primary?.isHidden) primary = undefined;
+      if (!primary) primary = rows.find((row) => row.isFeatured && !row.isHidden) ?? rows.find((row) => !row.isHidden);
+      if (!primary && count > 0 && galleryPage === 0) {
+        primary = await db.companionMedia.orderBy('createdAt').reverse().filter((row) => row.isFeatured && !row.isHidden).first();
+        primary ??= await db.companionMedia.orderBy('createdAt').reverse().filter((row) => !row.isHidden).first();
+      }
+      setFeaturedGalleryPhoto(primary ?? null);
+      if (primary && primary.id !== selectedGalleryId) {
+        setSelectedGalleryId(primary.id);
+        try { localStorage.setItem('kairos_private_gallery_featured', primary.id); } catch { /* storage may be disabled */ }
+      }
+
+      const decodeRows = [...new Map([...(primary ? [primary] : []), ...rows.filter((row) => !row.isHidden)].map((row) => [row.id, row])).values()];
+      const keep = new Set(decodeRows.map((row) => row.id));
+      for (const [id, url] of Object.entries(galleryUrlsRef.current)) {
+        if (!keep.has(id)) { URL.revokeObjectURL(url); delete galleryUrlsRef.current[id]; }
+      }
+      const missing = decodeRows.filter((row) => !galleryUrlsRef.current[row.id]);
+      const results = await mapSettledInBatches(missing, PRIVATE_GALLERY_DECRYPT_CONCURRENCY, async (row) => {
         const pending = pendingGalleryDecodeRef.current[row.id] ?? (pendingGalleryDecodeRef.current[row.id] = decryptCompanionPreview(row).then((blob) => URL.createObjectURL(blob)));
         try {
           const url = await pending;
           galleryUrlsRef.current[row.id] = url;
           return [row.id, url] as const;
         } finally { delete pendingGalleryDecodeRef.current[row.id]; }
-      };
-      if (primary && !galleryUrlsRef.current[primary.id]) {
-        try {
-          const [id, url] = await decode(primary);
-          if (active) setGalleryUrls({ ...galleryUrlsRef.current, [id]: url });
-        } catch {
-          if (active) setGalleryError('رمزگشایی عکس انجام نشد؛ عکس اصلی در حافظهٔ امن باقی مانده است.');
-        }
-      }
-      // The selected image gets priority; decode the remaining visible thumbnails
-      // in the background. Hidden images are never decrypted for display.
-      const remaining = visibleRows.filter((row) => !galleryUrlsRef.current[row.id]);
-      void Promise.allSettled(remaining.map(decode)).then((results) => {
-        if (!active) return;
-        const ready = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
-        if (ready.length) setGalleryUrls({ ...galleryUrlsRef.current, ...Object.fromEntries(ready) });
       });
-    }).catch(() => { setGalleryReady(true); setGalleryError('گالری رمزگشایی نشد؛ داده‌ها دست‌نخورده باقی مانده‌اند.'); });
+      if (!active) return;
+      const ready = results.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
+      setGalleryUrls(Object.fromEntries([...Object.entries(galleryUrlsRef.current), ...ready]));
+      if (results.some((result) => result.status === 'rejected')) setGalleryError('بخشی از پیش‌نمایش‌ها رمزگشایی نشد؛ عکس‌ها همچنان به‌صورت رمزگذاری‌شده امن هستند.');
+    }).catch(() => { if (active) { setGalleryReady(true); setGalleryError('گالری رمزگشایی نشد؛ داده‌ها دست‌نخورده باقی ماندند.'); } })
+      .finally(() => { if (active) setGalleryPageLoading(false); });
     return () => { active = false; };
-  }, [modelRevealed, selectedGalleryId]);
+  }, [modelRevealed, selectedGalleryId, galleryPage]);
   useEffect(() => () => {
     Object.values(galleryUrlsRef.current).forEach((url) => URL.revokeObjectURL(url));
     galleryUrlsRef.current = {};
@@ -171,46 +210,69 @@ export function CommandCenter() {
     }, 2000);
   };
   const addGalleryImages = async (files: File[]) => {
-    if (!files.length) return;
+    if (!files.length || galleryImportBusy) return;
     setGalleryError('');
+    setGalleryImportBusy(true);
+    setGalleryImportProgress({ done: 0, total: files.length });
+    let saved = 0;
     try {
       await requestPersistentLocalStorage();
-      const records = await Promise.all(files.map((file) => encryptCompanionImage(file)));
-      const currentRows = await db.companionMedia.toArray();
-      const featuredId = records[0]?.id;
-      const normalizedExisting = currentRows.map((row) => ({ ...row, isFeatured: false }));
-      const featuredRecords = records.map((record, index) => ({ ...record, isFeatured: index === 0 }));
-      await db.transaction('rw', [db.companionMedia], async () => {
-        if (normalizedExisting.length) await db.companionMedia.bulkPut(normalizedExisting);
-        await db.companionMedia.bulkAdd(featuredRecords);
-      });
-      // Commit the encrypted originals first, then render the gallery immediately.
-      // Preview decoding is best-effort: a preview failure must not make a successful
-      // IndexedDB write look like the upload itself failed or hide the saved photo.
-      setUserGallery([...normalizedExisting, ...featuredRecords]);
-      setSelectedGalleryId(featuredId ?? null);
-      setCinematicPlay(false);
+      for (let offset = 0; offset < files.length; offset += PRIVATE_GALLERY_DECRYPT_CONCURRENCY) {
+        const batchFiles = files.slice(offset, offset + PRIVATE_GALLERY_DECRYPT_CONCURRENCY);
+        const encrypted = await Promise.all(batchFiles.map((file) => encryptCompanionImage(file)));
+        if (offset === 0 && encrypted[0]) encrypted[0].isFeatured = true;
+        await db.transaction('rw', [db.companionMedia], async () => {
+          if (offset === 0 && selectedGalleryId) await db.companionMedia.update(selectedGalleryId, { isFeatured: false });
+          await db.companionMedia.bulkAdd(encrypted);
+        });
+        saved += encrypted.length;
+        if (saved % 256 === 0 || saved === files.length) setGalleryImportProgress({ done: saved, total: files.length });
+      }
+      const [total, latestRows] = await Promise.all([
+        db.companionMedia.count(),
+        db.companionMedia.orderBy('createdAt').reverse().limit(PRIVATE_GALLERY_PAGE_SIZE).toArray(),
+      ]);
+      setGalleryCount(total);
+      setGalleryPage(0);
+      setUserGallery(latestRows);
+      const selected = latestRows.find((row) => row.isFeatured && !row.isHidden) ?? latestRows.find((row) => !row.isHidden);
+      setSelectedGalleryId(selected?.id ?? null);
+      if (selected) { try { localStorage.setItem('kairos_private_gallery_featured', selected.id); } catch { /* storage may be disabled */ } }
       setGalleryReady(true);
-      const previews = await Promise.allSettled(featuredRecords.map(async (record) => [record.id, URL.createObjectURL(await decryptCompanionPreview(record))] as const));
-      const readyPreviews = previews.flatMap((result) => result.status === 'fulfilled' ? [result.value] : []);
-      Object.assign(galleryUrlsRef.current, Object.fromEntries(readyPreviews));
-      setGalleryUrls((current) => ({ ...current, ...Object.fromEntries(readyPreviews) }));
-      if (readyPreviews.length !== featuredRecords.length) setGalleryError('عکس ذخیره شد، اما پیش‌نمایش آن آماده نشد. دوباره بخش خصوصی را باز کن.');
+      setCinematicPlay(false);
     } catch (error) {
-      setGalleryError(error instanceof Error && error.message === 'unsupported-image' ? 'فقط فایل‌های JPEG، PNG یا WebP پذیرفته می‌شوند.' : 'افزودن عکس ناموفق بود؛ فرمت پشتیبانی‌شده و سقف ۱۲ مگابایت برای هر عکس را بررسی کن.');
+      const reason = error instanceof Error && error.message === 'unsupported-image'
+        ? 'فقط فایل‌های JPEG، PNG یا WebP پذیرفته می‌شوند.'
+        : 'افزودن همهٔ عکس‌ها کامل نشد؛ عکس‌های ذخیره‌شده حفظ شدند و فرمت یا سقف ۱۲ مگابایت هر عکس را بررسی کن.';
+      setGalleryError(saved ? `${saved.toLocaleString('fa-IR')} عکس ذخیره شد؛ ${reason}` : reason);
+      const [total, rows] = await Promise.all([
+        db.companionMedia.count(),
+        db.companionMedia.orderBy('createdAt').reverse().limit(PRIVATE_GALLERY_PAGE_SIZE).toArray(),
+      ]);
+      setGalleryCount(total);
+      setGalleryPage(0);
+      setUserGallery(rows);
+    } finally {
+      setGalleryImportBusy(false);
+      setGalleryImportProgress(null);
     }
   };
   const setGalleryDefault = async (row: CompanionMediaRecord) => {
     await db.transaction('rw', [db.companionMedia], async () => {
-      const rows = await db.companionMedia.toArray();
-      await db.companionMedia.bulkPut(rows.map((item) => ({ ...item, isFeatured: item.id === row.id })));
+      if (selectedGalleryId && selectedGalleryId !== row.id) await db.companionMedia.update(selectedGalleryId, { isFeatured: false });
+      await db.companionMedia.put({ ...row, isFeatured: true });
     });
     setUserGallery((rows) => rows.map((item) => ({ ...item, isFeatured: item.id === row.id })));
+    setFeaturedGalleryPhoto({ ...row, isFeatured: true });
     setSelectedGalleryId(row.id);
+    try { localStorage.setItem('kairos_private_gallery_featured', row.id); } catch { /* storage may be disabled */ }
   };
   const toggleGalleryHidden = async (row: CompanionMediaRecord) => {
     const willHide = !row.isHidden;
-    const otherVisible = userGallery.find((item) => item.id !== row.id && !item.isHidden);
+    const otherVisible = willHide && row.isFeatured
+      ? userGallery.find((item) => item.id !== row.id && !item.isHidden)
+        ?? await db.companionMedia.orderBy('createdAt').reverse().filter((item) => item.id !== row.id && !item.isHidden).first()
+      : undefined;
     const promote = willHide && row.isFeatured ? otherVisible : undefined;
     await db.transaction('rw', [db.companionMedia], async () => {
       await db.companionMedia.put({ ...row, isHidden: willHide, isFeatured: willHide && !!promote ? false : row.isFeatured });
@@ -224,7 +286,11 @@ export function CommandCenter() {
       if (url) URL.revokeObjectURL(url);
       delete galleryUrlsRef.current[row.id];
       setGalleryUrls((urls) => { const next = { ...urls }; delete next[row.id]; return next; });
-      if (selectedGalleryId === row.id) setSelectedGalleryId(promote?.id ?? null);
+      if (selectedGalleryId === row.id) {
+        setFeaturedGalleryPhoto(promote ? { ...promote, isFeatured: true } : null);
+        setSelectedGalleryId(promote?.id ?? null);
+        try { if (promote) localStorage.setItem('kairos_private_gallery_featured', promote.id); else localStorage.removeItem('kairos_private_gallery_featured'); } catch { /* storage may be disabled */ }
+      }
     }
   };
   const cancelActivationHold = () => {
@@ -236,7 +302,13 @@ export function CommandCenter() {
   };
   useEffect(() => () => { if (activationHoldTimer.current) window.clearTimeout(activationHoldTimer.current); }, []);
   const stopCinematic = () => setCinematicPlay(false);
-  const closePrivateStudio = () => { setCinematicPlay(false); setModelRevealed(false); };
+  const closePrivateStudio = () => {
+    setCinematicPlay(false);
+    setModelRevealed(false);
+    Object.values(galleryUrlsRef.current).forEach((url) => URL.revokeObjectURL(url));
+    galleryUrlsRef.current = {};
+    setGalleryUrls({});
+  };
   const [batchReview, setBatchReview] = useState<UndoEntry | null>(null);
   const batchReviewRef = useRef<HTMLDivElement>(null);
   useEffect(() => { if (batchReview) batchReviewRef.current?.scrollIntoView?.({ block: 'start', behavior: 'auto' }); }, [batchReview]);
@@ -482,7 +554,7 @@ export function CommandCenter() {
             : <img key={companionPose} data-view={companionPose} className="companion-studio__figure companion-studio__figure--kai" src={companionViews[companionPose].src} alt={`کای، ${companionViews[companionPose].label}`} width="450" height="1254" loading="eager" decoding="async" fetchPriority="high" />}
           <span aria-hidden="true" className="companion-studio__light-rake companion-studio__light-rake--one" />
           <span aria-hidden="true" className="companion-studio__light-rake companion-studio__light-rake--two" />
-          <div className="companion-studio__art-footer"><span className="companion-studio__art-index" dir="ltr">{featuredUserPhoto ? `${String(visibleUserGallery.indexOf(featuredUserPhoto) + 1).padStart(2, '0')} / ${String(visibleUserGallery.length).padStart(2, '0')}` : `${String(Object.keys(companionViews).indexOf(companionPose) + 1).padStart(2, '0')} / 09`}</span><span>{hasCustomGallery ? featuredUserPhoto ? 'عکس پیش‌فرض شخصی' : 'عکس‌های شخصی پنهان' : companionViews[companionPose].label}</span><i aria-hidden="true" /></div>
+          <div className="companion-studio__art-footer"><span className="companion-studio__art-index" dir="ltr">{featuredUserPhoto ? featuredGalleryPosition : `${String(Object.keys(companionViews).indexOf(companionPose) + 1).padStart(2, '0')} / 09`}</span><span>{hasCustomGallery ? featuredUserPhoto ? 'عکس پیش‌فرض شخصی' : 'عکس‌های شخصی پنهان' : companionViews[companionPose].label}</span><i aria-hidden="true" /></div>
         </div>
         <div className="companion-studio__content">
           <p className="eyebrow">KAIROS · CHARACTER GALLERY</p>
@@ -520,13 +592,19 @@ export function CommandCenter() {
           <div className="companion-studio__user-gallery">
             <p className="companion-studio__section-label">عکس‌های خصوصی تو</p>
             <input ref={galleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => { const selectedFiles = Array.from(event.currentTarget.files ?? []); event.currentTarget.value = ''; void addGalleryImages(selectedFiles); }} />
-            <button type="button" className="companion-studio__expand" onClick={() => galleryInputRef.current?.click()}>افزودن عکس‌های کاربر</button>
-            <p className="companion-studio__note">با افزودن عکس شخصی، تصاویر همراه پیش‌فرض کنار گذاشته می‌شوند. عکس‌ها پیش از ذخیره رمزگذاری می‌شوند و در پشتیبان فقط به‌شکل رمزگذاری‌شده قرار می‌گیرند.</p>
+            <button type="button" className="companion-studio__expand" disabled={galleryImportBusy} onClick={() => galleryInputRef.current?.click()}>{galleryImportBusy ? 'در حال رمزگذاری…' : 'افزودن عکس‌های کاربر'}</button>
+            <p className="companion-studio__note">عکس‌ها پیش از ذخیره رمزگذاری می‌شوند. گالری صفحه‌بندی‌شده است و برای جلوگیری از فشار حافظه، پیش‌نمایش‌ها چهاربه‌چهار رمزگشایی می‌شوند؛ تعداد عکس‌ها محدود به یک عکس نیست.</p>
+            {galleryImportProgress && <p role="status" className="companion-studio__note">رمزگذاری {galleryImportProgress.done.toLocaleString('fa-IR')} از {galleryImportProgress.total.toLocaleString('fa-IR')} عکس…</p>}
             {galleryError && <p role="alert" className="companion-studio__note">{galleryError}</p>}
             <div className="companion-studio__face-strip" aria-label="عکس‌های خصوصی">
-              {visibleUserGallery.map((row) => <figure key={row.id}><button type="button" aria-pressed={featuredUserPhoto?.id === row.id} onClick={() => void setGalleryDefault(row)}><img src={galleryUrls[row.id]} alt="" loading="lazy" /><span>{row.isFeatured ? 'عکس پیش‌فرض' : 'انتخاب به‌عنوان پیش‌فرض'}</span></button><button type="button" aria-label="پنهان‌کردن عکس" onClick={() => void toggleGalleryHidden(row)}>پنهان‌کردن</button></figure>)}
-              {userGallery.some((row) => row.isHidden) && <details><summary>عکس‌های پنهان ({userGallery.filter((row) => row.isHidden).length})</summary>{userGallery.filter((row) => row.isHidden).map((row) => <button key={row.id} type="button" onClick={() => void toggleGalleryHidden(row)}>نمایش عکس</button>)}</details>}
+              {visibleUserGallery.map((row) => <figure key={row.id}><button type="button" aria-pressed={selectedGalleryId === row.id} onClick={() => void setGalleryDefault(row)}><img src={galleryUrls[row.id]} alt="" loading="lazy" /><span>{row.isFeatured ? 'عکس پیش‌فرض' : 'انتخاب به‌عنوان پیش‌فرض'}</span></button><button type="button" aria-label="پنهان‌کردن عکس" onClick={() => void toggleGalleryHidden(row)}>پنهان‌کردن</button></figure>)}
+              {userGallery.some((row) => row.isHidden) && <details><summary>عکس‌های پنهان این صفحه ({userGallery.filter((row) => row.isHidden).length})</summary>{userGallery.filter((row) => row.isHidden).map((row) => <button key={row.id} type="button" onClick={() => void toggleGalleryHidden(row)}>نمایش عکس</button>)}</details>}
             </div>
+            {galleryCount > PRIVATE_GALLERY_PAGE_SIZE && <nav className="flex items-center justify-between gap-3" aria-label="صفحه‌های گالری خصوصی">
+              <button type="button" className="companion-studio__expand" disabled={galleryPage === 0 || galleryPageLoading} onClick={() => setGalleryPage((page) => Math.max(0, page - 1))}>عکس‌های جدیدتر</button>
+              <span className="companion-studio__note" aria-live="polite">صفحهٔ {(galleryPage + 1).toLocaleString('fa-IR')} از {galleryPageCount.toLocaleString('fa-IR')} · {galleryCount.toLocaleString('fa-IR')} عکس{galleryPageLoading ? ' · در حال بارگیری' : ''}</span>
+              <button type="button" className="companion-studio__expand" disabled={galleryPage + 1 >= galleryPageCount || galleryPageLoading} onClick={() => setGalleryPage((page) => Math.min(galleryPageCount - 1, page + 1))}>عکس‌های قدیمی‌تر</button>
+            </nav>}
           </div>
           {galleryReady && !hasCustomGallery && <>
           <button type="button" className="companion-studio__cinema" aria-pressed={cinematicPlay} onClick={() => cinematicPlay ? stopCinematic() : setCinematicPlay(true)}>

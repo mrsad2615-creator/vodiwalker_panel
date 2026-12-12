@@ -412,9 +412,10 @@ describe('assistant workspace', () => {
     const file = new File([new Uint8Array([1, 2, 3, 4])], 'my-photo.png', { type: 'image/png' });
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(async () => expect(await db.companionMedia.get(record.id)).toMatchObject({ isFeatured: true }));
+    expect(galleryTestMocks.encrypt).toHaveBeenCalledOnce();
     expect(galleryTestMocks.encrypt).toHaveBeenCalledWith(file);
     expect(studio.querySelector('img[src^="/companions/kai/"]')).toBeNull();
-    expect(studio.querySelector('img[data-view="user-photo"]')).toHaveAttribute('src', 'blob:private-test-photo');
+    await waitFor(() => expect(studio.querySelector('img[data-view="user-photo"]')).toHaveAttribute('src', 'blob:private-test-photo'));
     expect(within(studio).getByText(/تصاویر پیش‌فرض کنار گذاشته شده‌اند/)).toBeInTheDocument();
     if (originalCreateObjectURL) Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreateObjectURL });
     else delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
@@ -432,7 +433,7 @@ describe('assistant workspace', () => {
     const input = studio.querySelector('input[type="file"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([new Uint8Array([1, 2, 3, 4])], 'my-photo.png', { type: 'image/png' })] } });
     await waitFor(async () => expect(await db.companionMedia.get(record.id)).toMatchObject({ isFeatured: true }));
-    expect(within(studio).getByText(/پیش‌نمایش آن آماده نشد|رمزگشایی عکس انجام نشد/)).toBeInTheDocument();
+    await waitFor(() => expect(within(studio).getByText(/پیش‌نمایش آن آماده نشد|رمزگشایی عکس انجام نشد|بخشی از پیش‌نمایش‌ها رمزگشایی نشد/)).toBeInTheDocument());
     expect(input.value).toBe('');
     vi.useFakeTimers();
     try {
@@ -441,6 +442,35 @@ describe('assistant workspace', () => {
       fireEvent.click(within(studio).getByRole('button', { name: 'بستن نمایش خصوصی' }));
       expect(screen.queryByRole('region', { name: 'گالری شخصیت کای' })).not.toBeInTheDocument();
     } finally { vi.useRealTimers(); }
+  });
+
+  it('pages a large private gallery instead of loading every encrypted image into memory', async () => {
+    await boot();
+    const rows = Array.from({ length: 40 }, (_, index) => ({
+      id: `gallery-page-${String(index).padStart(3, '0')}`,
+      createdAt: new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString(),
+      mimeType: 'image/png' as const,
+      byteLength: 4,
+      iv: new ArrayBuffer(12),
+      ciphertext: new ArrayBuffer(20),
+      isHidden: false,
+      isFeatured: index === 39,
+    }));
+    await db.companionMedia.bulkAdd(rows);
+    galleryTestMocks.decrypt.mockResolvedValue(new Blob([new Uint8Array([1, 2, 3, 4])], { type: 'image/png' }));
+    const originalCreateObjectURL = URL.createObjectURL;
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: () => 'blob:gallery-page' });
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));
+    await screen.findByTestId('assistant-page');
+    fireEvent.pointerDown(document.querySelector('.assistant-hero__secret-trigger')!);
+    const studio = await screen.findByRole('region', { name: 'گالری شخصیت کای' }, { timeout: 4000 });
+    expect(await within(studio).findByText(/صفحهٔ ۱ از ۲ · ۴۰ عکس/)).toBeInTheDocument();
+    expect(studio.querySelectorAll('.companion-studio__user-gallery figure')).toHaveLength(36);
+    fireEvent.click(within(studio).getByRole('button', { name: 'عکس‌های قدیمی‌تر' }));
+    expect(await within(studio).findByText(/صفحهٔ ۲ از ۲ · ۴۰ عکس/)).toBeInTheDocument();
+    await waitFor(() => expect(studio.querySelectorAll('.companion-studio__user-gallery figure')).toHaveLength(4));
+    if (originalCreateObjectURL) Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: originalCreateObjectURL });
+    else delete (URL as unknown as { createObjectURL?: unknown }).createObjectURL;
   });
 
   it('keeps KAI hidden until X is held for two seconds, then reveals one short cinematic pass', async () => {

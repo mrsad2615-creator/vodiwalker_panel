@@ -5,6 +5,7 @@ name: AetherST Android (Debug APK)
 #  * screenshots – renders the dashboard offscreen with Roborazzi and publishes PNGs
 #  * quality    – runs every app unit/Robolectric test and measures code/design quality
 #  * release    – publishes direct preview APK downloads only after build, screenshots and quality all pass
+#  * [verify-only] in a push message keeps CI artifacts but intentionally skips the public APK release
 #
 # Error reporting: failures are echoed as `::error::` annotations (readable through the
 # REST API) and the screenshots job also commits ci/ (PNGs + trimmed logs) to the branch.

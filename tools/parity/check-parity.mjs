@@ -76,6 +76,13 @@ const update = process.argv.includes('--update')
 const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
 
 /**
+ * Kotlin has two interpolation forms: `${expr}` and the bare `$name`. Both are placeholders in a
+ * UI string, and treating the bare form as literal text made rows such as
+ * `"$enabledCount / ${flags.size} فعال"` look absent from the source.
+ */
+const KOTLIN_PLACEHOLDER = /\$\{[^}]*\}|\$[A-Za-z_][A-Za-z0-9_]*/g
+
+/**
  * Strips bidi isolates, zero-width joiners and quotes so Persian text compares, and maps
  * Persian digits to ASCII so "${'$'}{n} ثانیه" and "۶ ثانیه" describe the same label.
  */
@@ -94,7 +101,7 @@ function normalise (text) {
  * digit 0 lets those templates match a reference label such as "نمایه‌ها (0/۱۲)".
  */
 function flattenTemplates (text) {
-  return text.replace(/\$\{[^}]*\}/g, '0')
+  return text.replace(KOTLIN_PLACEHOLDER, '0')
 }
 
 /**
@@ -123,8 +130,9 @@ function literalPatterns (sourceFiles) {
     let match
     while ((match = literal.exec(text))) {
       const body = match[1]
-      if (!body.includes('${')) continue
-      const segments = body.split(/\$\{[^}]*\}/g).map(part => normalise(part))
+      // matchAll on a global regex does not depend on shared lastIndex state.
+      if (![...body.matchAll(KOTLIN_PLACEHOLDER)].length) continue
+      const segments = body.split(KOTLIN_PLACEHOLDER).map(part => normalise(part))
       // A literal made only of interpolations ("${a}${b}") would become a pattern matching every
       // short string, so require real anchor text. `"${n} ثانیه"` has a single fixed part but it
       // is a genuine row, so the anchor is measured on the text, not on the part count.

@@ -51,7 +51,7 @@
    }
   },
   "ACTIVITIES": {
-   "labelsMatched": 74,
+   "labelsMatched": 76,
    "controls": {
     "DynovaSettingRow": 12,
     "DynovaToggle": 12,
@@ -61,7 +61,7 @@
    }
   },
   "CUSTOMIZATION": {
-   "labelsMatched": 54,
+   "labelsMatched": 55,
    "controls": {
     "DynovaSettingRow": 8,
     "DynovaToggle": 6,
@@ -81,7 +81,7 @@
    }
   },
   "LEGACY_ADDITIONS": {
-   "labelsMatched": 24,
+   "labelsMatched": 25,
    "controls": {
     "DynovaSettingRow": 10,
     "DynovaToggle": 10,
@@ -111,7 +111,7 @@
    }
   },
   "DIAGNOSTICS": {
-   "labelsMatched": 30,
+   "labelsMatched": 31,
    "controls": {
     "DynovaSettingRow": 0,
     "DynovaToggle": 0,

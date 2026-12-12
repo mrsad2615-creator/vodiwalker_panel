@@ -572,6 +572,7 @@ internal fun ActivitiesScreen(
                         DynovaSettingRow(
                             icon = quickActionIcon(qa),
                             title = label,
+                            subtitle = quickActionDetail(qa, isFa, qaState.flashlightAvailable),
                             active = selected,
                             onClick = { coord.triggerQuickAction(qa) },
                             trailing = {
@@ -746,14 +747,36 @@ private fun quickActionTitle(qa: QuickActionType, isFa: Boolean, torchOk: Boolea
     } else {
         if (torchOk) "Flashlight" else "Flashlight (N/A)"
     }
-    QuickActionType.TIMER_5_MIN -> if (isFa) "تایمر سریع ۵ دقیقه‌ای" else "Quick 5-Minute Timer"
-    QuickActionType.FOCUS_MODE -> if (isFa) "حالت تمرکز" else "Toggle Focus Mode"
-    QuickActionType.OPEN_PLAYER -> if (isFa) "بازکردن پلیر موسیقی" else "Launch Music Player"
-    QuickActionType.AUDIO_OUTPUT -> if (isFa) "انتخاب خروجی صدا (اسپیکر / ایرپاد)" else "Audio Output Switcher"
-    QuickActionType.RINGER_STATUS -> if (isFa) "تغییر حالت زنگ / لرزش" else "Cycle Ring / Vibrate"
-    QuickActionType.LOCK_SCREEN -> if (isFa) "قفل فوری صفحه (موتور فوقانی)" else "Lock Screen (Super Engine)"
-    QuickActionType.SCREENSHOT -> if (isFa) "ثبت اسکرین‌شات (موتور فوقانی)" else "Take Screenshot (Super Engine)"
-    QuickActionType.HIDE_ISLAND -> if (isFa) "مخفی‌سازی موقت کپسول" else "Temporarily Hide Capsule"
+    // Wording follows the preview: these titles are used as chips inside the open island panel,
+    // where the old long forms ("... (موتور فوقانی)", "انتخاب خروجی صدا (اسپیکر / ایرپاد)")
+    // overflowed the keycap. The engine detail belongs in the row subtitle, not the chip.
+    QuickActionType.TIMER_5_MIN -> if (isFa) "تایمر ۵د" else "5m Timer"
+    QuickActionType.FOCUS_MODE -> if (isFa) "تمرکز" else "Focus"
+    QuickActionType.OPEN_PLAYER -> if (isFa) "پخش‌کننده" else "Player"
+    QuickActionType.AUDIO_OUTPUT -> if (isFa) "خروجی صدا" else "Output"
+    QuickActionType.RINGER_STATUS -> if (isFa) "حالت زنگ" else "Ringer"
+    QuickActionType.LOCK_SCREEN -> if (isFa) "قفل صفحه" else "Lock"
+    QuickActionType.SCREENSHOT -> if (isFa) "اسکرین‌شات" else "Shot"
+    QuickActionType.HIDE_ISLAND -> if (isFa) "پنهان موقت" else "Hide"
+}
+
+/**
+ * The engine each quick action needs, shown under the chip label. The preview puts this in the
+ * keycap title; in a full-width row there is room for it, and losing it would hide the fact that
+ * lock screen and screenshot depend on the accessibility engine and torch on the camera service.
+ */
+private fun quickActionDetail(qa: QuickActionType, isFa: Boolean, torchOk: Boolean): String = when (qa) {
+    QuickActionType.FLASHLIGHT ->
+        if (torchOk) { if (isFa) "دوربین و فلش دستگاه" else "Device camera flash" }
+        else { if (isFa) "فلش در دسترس نیست" else "Flash not available" }
+    QuickActionType.TIMER_5_MIN -> if (isFa) "شروع فوری تایمر پنج‌دقیقه‌ای" else "Start a five-minute timer"
+    QuickActionType.FOCUS_MODE -> if (isFa) "حالت مزاحم نشوید" else "Do not disturb"
+    QuickActionType.OPEN_PLAYER -> if (isFa) "باز کردن پلیر موسیقی" else "Open the music player"
+    QuickActionType.AUDIO_OUTPUT -> if (isFa) "انتخاب اسپیکر / ایرپاد" else "Speaker or earbuds"
+    QuickActionType.RINGER_STATUS -> if (isFa) "چرخش بین صدا، لرزش و بی‌صدا" else "Cycle sound, vibrate, silent"
+    QuickActionType.LOCK_SCREEN -> if (isFa) "موتور دسترسی‌پذیری" else "Accessibility engine"
+    QuickActionType.SCREENSHOT -> if (isFa) "موتور دسترسی‌پذیری" else "Accessibility engine"
+    QuickActionType.HIDE_ISLAND -> if (isFa) "کپسول تا فعالیت بعدی پنهان می‌شود" else "Hide the capsule until the next activity"
 }
 
 private fun quickActionIcon(qa: QuickActionType) = when (qa) {

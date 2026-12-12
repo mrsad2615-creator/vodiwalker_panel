@@ -12,7 +12,7 @@ android {
         applicationId = "com.dynova.island"
         minSdk = 29
         targetSdk = 35
-        versionCode = 647
+        versionCode = 648
         versionName = "6.4.5-alpha.1"
         resourceConfigurations += listOf("en", "fa")
     }
@@ -35,8 +35,8 @@ android {
     buildTypes {
         debug {
             // Separate package so this motion preview can coexist with earlier installations.
-            applicationIdSuffix = ".motion202612b"
-            versionNameSuffix = "-motion-preview-b"
+            applicationIdSuffix = ".motion202612c"
+            versionNameSuffix = "-motion-preview-c"
             isMinifyEnabled = false
         }
         release {

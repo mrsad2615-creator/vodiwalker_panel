@@ -12,7 +12,7 @@ from pathlib import Path
 
 OUT = Path('qa-output/android/routes')
 OUT.mkdir(parents=True, exist_ok=True)
-PACKAGE = 'com.dynova.island.motion202612b'
+PACKAGE = 'com.dynova.island.motion202612c'
 
 
 def adb(*args, binary=False):

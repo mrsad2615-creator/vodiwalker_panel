@@ -39,7 +39,7 @@ jobs:
           APK=app/build/outputs/apk/debug/app-debug.apk
           TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
           "$TOOLS/aapt" dump badging "$APK" | tee "$RUNNER_TEMP/badging.txt"
-          grep -F "package: name='com.dynova.island.motion202612b' versionCode='647'" "$RUNNER_TEMP/badging.txt"
+          grep -F "package: name='com.dynova.island.motion202612c' versionCode='648'" "$RUNNER_TEMP/badging.txt"
           "$TOOLS/apksigner" verify --verbose "$APK"
           sha256sum "$APK"
       - uses: actions/upload-artifact@v5

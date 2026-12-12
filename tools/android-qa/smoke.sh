@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs only against a fresh CI emulator, never against a user's device.
 set -euo pipefail
-package=com.dynova.island.motion202612b
+package=com.dynova.island.motion202612c
 apk=DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk
 mkdir -p qa-output/android
 adb wait-for-device

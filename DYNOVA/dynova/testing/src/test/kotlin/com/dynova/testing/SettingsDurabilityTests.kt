@@ -84,4 +84,25 @@ class SettingsDurabilityTests {
         } finally { scope.cancel(); file.delete() }
     }
 
+    @Test fun equalizerPersistsAndRoundTripsWithoutChangingOtherSettings() = runBlocking {
+        val ctx = ApplicationProvider.getApplicationContext<Context>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        val file = File(ctx.filesDir, "equalizer-settings-test.preferences_pb").apply { delete() }
+        val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
+        try {
+            val first = DynovaSettingsDataStore(ctx, scope, clock, store)
+            first.update { it.copy(musicEqEnabled = false, musicEqGains = listOf(30.0, -3.25, Double.NaN), compactWidthDp = 244) }
+            val second = DynovaSettingsDataStore(ctx, scope, clock, store)
+            withTimeout(5000) { second.initialLoadComplete.await() }
+            assertEquals(listOf(12.0, -3.0, 0.0, 0.0, 0.0, 0.0), second.settings.value.musicEqGains)
+            assertFalse(second.settings.value.musicEqEnabled)
+            val exported = second.exportPresetJson()
+            second.update { it.copy(musicEqEnabled = true, musicEqGains = List(6) { 0.0 }) }
+            assertTrue(second.importPresetJson(exported))
+            assertFalse(second.settings.value.musicEqEnabled)
+            assertEquals(listOf(12.0, -3.0, 0.0, 0.0, 0.0, 0.0), second.settings.value.musicEqGains)
+            assertEquals(244, second.settings.value.compactWidthDp)
+        } finally { scope.cancel(); file.delete() }
+    }
+
 }

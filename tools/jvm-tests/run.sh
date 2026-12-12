@@ -70,6 +70,7 @@ else
     "$TESTDIR/PriorityArbitrationTests.kt"
     "$TESTDIR/PlaybackPositionCalculatorTests.kt"
     "$TESTDIR/MusicEqualizerTests.kt"
+    "$TESTDIR/PcmWaveEqualizerTests.kt"
     "$TESTDIR/OtpCodeExtractorTests.kt"
     "$TESTDIR/PrivacyRedactionTests.kt"
     "$TESTDIR/SettingsSanitizeTests.kt"

@@ -1,0 +1,161 @@
+package com.dynova.presentation
+
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.dynova.designsystem.DynovaDivider
+import com.dynova.designsystem.DynovaIcons
+import com.dynova.designsystem.DynovaSectionHeader
+import com.dynova.designsystem.DynovaSettingRow
+import com.dynova.designsystem.DynovaSlider
+import com.dynova.designsystem.DynovaSpacing
+import com.dynova.designsystem.DynovaText
+import com.dynova.designsystem.DynovaTheme
+import com.dynova.designsystem.DynovaToggle
+import com.dynova.designsystem.GlassButton
+import com.dynova.designsystem.GlassCard
+import com.dynova.designsystem.GlassChip
+import com.dynova.domain.engine.MusicEqualizer
+import com.dynova.domain.engine.PcmWaveEqualizer
+import com.dynova.domain.model.DynovaSettings
+import com.dynova.domain.repository.SettingsRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+
+/** EQ controls from the preview. Offline WAV export is explicitly scoped to a selected file;
+ * MediaController cannot access the PCM of unrelated music apps. */
+@Composable
+internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository) {
+    val fa = DynovaTheme.isPersian
+    val colors = DynovaTheme.colors
+    val scope = rememberCoroutineScope()
+    val resolver = LocalContext.current.contentResolver
+    val gains = MusicEqualizer.normalizeGains(settings.musicEqGains)
+    val currentPreset = MusicEqualizer.identifyPreset(gains)
+    var selectedInput by rememberSaveable { mutableStateOf<String?>(null) }
+    var working by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    val outputPicker = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("audio/wav")) { target ->
+        val source = selectedInput?.let(Uri::parse)
+        if (target != null && source != null && !working) {
+            if (target == source) {
+                status = if (fa) "فایل خروجی باید با فایل ورودی متفاوت باشد." else "Choose a different output file."
+            } else {
+                val appliedGains = if (settings.musicEqEnabled) gains else List(6) { 0.0 }
+                scope.launch {
+                    working = true
+                    status = null
+                    try {
+                        val clipped = withContext(Dispatchers.IO) {
+                            val bytes = resolver.openInputStream(source)?.use { input ->
+                                val output = ByteArrayOutputStream()
+                                val chunk = ByteArray(8192)
+                                while (true) {
+                                    val count = input.read(chunk)
+                                    if (count < 0) break
+                                    require(output.size().toLong() + count <= PcmWaveEqualizer.MAX_BYTES) { "File too large" }
+                                    output.write(chunk, 0, count)
+                                }
+                                output.toByteArray()
+                            } ?: error("Cannot open input")
+                            val processed = PcmWaveEqualizer.process(bytes, appliedGains)
+                            resolver.openOutputStream(target, "wt")?.use { it.write(processed.bytes) } ?: error("Cannot open output")
+                            processed.clippedSamples
+                        }
+                        status = if (clipped > 0) {
+                            if (fa) "فایل ذخیره شد؛ $clipped نمونه به حد مجاز رسید. برای جلوگیری، شدت باندها را کاهش دهید."
+                            else "Saved; $clipped samples clipped. Reduce band gains to avoid clipping."
+                        } else if (fa) "فایل پردازش‌شده ذخیره شد." else "Processed file saved."
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        status = if (fa) "پردازش ناموفق بود. فایل WAV شانزده‌بیتی تک‌کاناله یا استریو تا ۱۶ مگابایت انتخاب کنید."
+                        else "Could not process file. Choose mono or stereo PCM16 WAV up to 16 MB."
+                    } finally {
+                        working = false
+                    }
+                }
+            }
+        }
+    }
+    val inputPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            selectedInput = uri.toString()
+            status = if (fa) "فایل انتخاب شد؛ محل ذخیرهٔ خروجی را تعیین کنید." else "File selected; choose where to save the output."
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
+        DynovaSectionHeader(title = if (fa) "مستر صدا" else "AUDIO MASTER")
+        GlassCard {
+            DynovaSettingRow(icon = DynovaIcons.Sliders, title = if (fa) "اکولایزر شش‌باندی" else "Six-band equalizer",
+                subtitle = if (fa) "برای خروجی فایل انتخاب‌شده" else "For the selected file export",
+                active = settings.musicEqEnabled, trailing = {
+                    DynovaToggle(settings.musicEqEnabled, { enabled -> scope.launch { repo.update { it.copy(musicEqEnabled = enabled) } } })
+                })
+            DynovaDivider()
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val presets = listOf(MusicEqualizer.Preset.FLAT, MusicEqualizer.Preset.BASS_BOOST,
+                    MusicEqualizer.Preset.VOCAL, MusicEqualizer.Preset.CLUB, MusicEqualizer.Preset.LOFI, MusicEqualizer.Preset.NIGHT)
+                val labels = if (fa) listOf("مسطح", "باس", "وکال", "کلاب", "لوفای", "شب")
+                    else listOf("Flat", "Bass", "Vocal", "Club", "Lo-Fi", "Night")
+                presets.forEachIndexed { index, preset ->
+                    GlassChip(label = labels[index], selected = currentPreset == preset,
+                        onClick = { scope.launch { repo.update { it.copy(musicEqGains = MusicEqualizer.presetGains(preset)) } } })
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            MusicEqualizer.bands.forEachIndexed { index, band ->
+                val label = if (band.frequencyHz >= 1000) "${band.frequencyHz / 1000.0} kHz" else "${band.frequencyHz.toInt()} Hz"
+                DynovaSlider(title = label, valueText = "${gains[index]} dB", value = gains[index].toFloat(),
+                    valueRange = -12f..12f, enabled = settings.musicEqEnabled,
+                    onValueChange = { value ->
+                        val quantized = MusicEqualizer.normalizeGain(value.toDouble())
+                        if (quantized != gains[index]) scope.launch {
+                            repo.update { current ->
+                                val updated = MusicEqualizer.normalizeGains(current.musicEqGains).toMutableList()
+                                updated[index] = quantized
+                                current.copy(musicEqGains = updated)
+                            }
+                        }
+                    })
+            }
+            DynovaText(if (fa) "این پردازش فقط روی فایل WAV انتخابی اعمال می‌شود و صدای برنامه‌های دیگر را تغییر نمی‌دهد."
+                else "This processes the chosen WAV only; it does not alter other apps' audio.",
+                style = DynovaTheme.typography.caption, color = colors.textSecondary)
+            Spacer(Modifier.height(8.dp))
+            GlassButton(text = if (fa) "انتخاب فایل WAV" else "Choose WAV file", icon = DynovaIcons.MusicNote,
+                modifier = Modifier.fillMaxWidth(), enabled = !working,
+                onClick = { inputPicker.launch(arrayOf("audio/wav", "audio/x-wav")) })
+            Spacer(Modifier.height(8.dp))
+            GlassButton(text = if (working) { if (fa) "در حال پردازش" else "Processing" }
+                else { if (fa) "ذخیرهٔ فایل پردازش‌شده" else "Save processed file" },
+                icon = DynovaIcons.Download, modifier = Modifier.fillMaxWidth(), enabled = selectedInput != null && !working,
+                onClick = { outputPicker.launch("dynova-eq.wav") })
+            status?.let {
+                Spacer(Modifier.height(8.dp))
+                DynovaText(it, style = DynovaTheme.typography.caption, color = colors.textSecondary)
+            }
+        }
+    }
+}

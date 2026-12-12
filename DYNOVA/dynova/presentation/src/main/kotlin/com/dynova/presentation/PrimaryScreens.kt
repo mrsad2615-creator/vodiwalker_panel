@@ -1322,6 +1322,10 @@ internal fun MusicSettingsScreen(
                 }
             }
 
+            item(key = "music_audio_master") {
+                MusicAudioMaster(settings = settings, repo = repo)
+            }
+
             // Live Real Now-Playing Inspector (Zero fabricated data!)
             item(key = "now_playing") {
                 DynovaSectionHeader(title = if (isFa) "پخش زنده فعلی" else "LIVE MEDIA SESSION")

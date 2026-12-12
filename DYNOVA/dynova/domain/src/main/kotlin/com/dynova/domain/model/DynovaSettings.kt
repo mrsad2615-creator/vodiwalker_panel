@@ -316,6 +316,8 @@ data class DynovaSettings(
     val autoHideWhenIdle: Boolean = true,      // Standard Android behavior: auto-closes to 0% CPU/GPU when idle!
     val showClockWhenIdle: Boolean = false,
     val autoCollapseExpandedSeconds: Int = 8,  // Auto-tucks untouched expanded card (0=Off, 5..15s)
+    val musicEqEnabled: Boolean = true,
+    val musicEqGains: List<Double> = List(6) { 0.0 },
     val pausedMusicTimeoutSeconds: Int = 45,   // Auto-hides paused music session after 45s (0=Never, 15..300s)
 
     // Theme & Localization

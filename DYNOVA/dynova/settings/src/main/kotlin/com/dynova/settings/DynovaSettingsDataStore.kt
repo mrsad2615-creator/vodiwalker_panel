@@ -13,6 +13,7 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.dynova.domain.engine.MusicEqualizer
 import com.dynova.domain.model.AnimationSpeedPreset
 import com.dynova.domain.model.ActivityVisualCategory
 import com.dynova.domain.model.ActivityVisualProfile
@@ -104,6 +105,8 @@ class DynovaSettingsDataStore(
         val SHOW_CLOCK_IDLE = booleanPreferencesKey("show_clock_idle_v3")
         val AUTO_COLLAPSE_EXP_SEC = intPreferencesKey("auto_collapse_exp_sec_v6")
         val PAUSED_MUSIC_TIMEOUT_SEC = intPreferencesKey("paused_music_timeout_sec_v6")
+        val MUSIC_EQ_ENABLED = booleanPreferencesKey("music_eq_enabled_v1")
+        val MUSIC_EQ_GAINS = stringPreferencesKey("music_eq_gains_v1")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LANGUAGE = stringPreferencesKey("language")
 
@@ -381,6 +384,7 @@ class DynovaSettingsDataStore(
         offsetYDp = offsetYDp.coerceIn(-32, 120),
         autoCollapseExpandedSeconds = if (autoCollapseExpandedSeconds <= 0) 0 else autoCollapseExpandedSeconds.coerceIn(4, 20),
         pausedMusicTimeoutSeconds = if (pausedMusicTimeoutSeconds <= 0) 0 else pausedMusicTimeoutSeconds.coerceIn(10, 600),
+        musicEqGains = MusicEqualizer.normalizeGains(musicEqGains),
         lightShowIntensity = (if (lightShowIntensity.isFinite()) lightShowIntensity else 0.72f).coerceIn(0.20f, 1.0f),
         notificationDurationSeconds = notificationDurationSeconds.coerceIn(3, 12),
         sessionSwitchHysteresisMs = sessionSwitchHysteresisMs.coerceIn(500L, 6000L)
@@ -400,6 +404,8 @@ class DynovaSettingsDataStore(
             showClockWhenIdle = this[Keys.SHOW_CLOCK_IDLE] ?: defaults.showClockWhenIdle,
             autoCollapseExpandedSeconds = this[Keys.AUTO_COLLAPSE_EXP_SEC] ?: defaults.autoCollapseExpandedSeconds,
             pausedMusicTimeoutSeconds = this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] ?: defaults.pausedMusicTimeoutSeconds,
+            musicEqEnabled = this[Keys.MUSIC_EQ_ENABLED] ?: defaults.musicEqEnabled,
+            musicEqGains = MusicEqualizer.normalizeGains(this[Keys.MUSIC_EQ_GAINS]?.split(',')?.map { it.toDoubleOrNull() ?: 0.0 } ?: defaults.musicEqGains),
             titanium = decodeTitanium(this[Keys.TITANIUM]),
             legacyAdditions = decodeLegacyAdditions(this[Keys.LEGACY_ADDITIONS]),
             themeMode = enumOrDefault(this[Keys.THEME_MODE], defaults.themeMode),
@@ -509,6 +515,8 @@ class DynovaSettingsDataStore(
         this[Keys.SHOW_CLOCK_IDLE] = s.showClockWhenIdle
         this[Keys.AUTO_COLLAPSE_EXP_SEC] = s.autoCollapseExpandedSeconds
         this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] = s.pausedMusicTimeoutSeconds
+        this[Keys.MUSIC_EQ_ENABLED] = s.musicEqEnabled
+        this[Keys.MUSIC_EQ_GAINS] = MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(",")
         this[Keys.THEME_MODE] = s.themeMode.name
         this[Keys.LANGUAGE] = s.language.name
         this[Keys.PURE_OLED_BLACK] = s.pureOledBlackCapsule
@@ -781,6 +789,8 @@ class DynovaSettingsDataStore(
             put("showClockWhenIdle", s.showClockWhenIdle)
             put("autoCollapseExpandedSeconds", s.autoCollapseExpandedSeconds)
             put("pausedMusicTimeoutSeconds", s.pausedMusicTimeoutSeconds)
+            put("musicEqEnabled", s.musicEqEnabled)
+            put("musicEqGains", MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(","))
             put("animationSpeed", s.animationSpeed.name)
             put("hapticsEnabled", s.hapticsEnabled)
             put("musicVisualizerStyle", s.musicVisualizerStyle.name)
@@ -875,6 +885,8 @@ class DynovaSettingsDataStore(
                 showClockWhenIdle = json.optBoolean("showClockWhenIdle", cur.showClockWhenIdle),
                 autoCollapseExpandedSeconds = json.optInt("autoCollapseExpandedSeconds", cur.autoCollapseExpandedSeconds),
                 pausedMusicTimeoutSeconds = json.optInt("pausedMusicTimeoutSeconds", cur.pausedMusicTimeoutSeconds),
+                musicEqEnabled = json.optBoolean("musicEqEnabled", cur.musicEqEnabled),
+                musicEqGains = if (json.has("musicEqGains")) MusicEqualizer.normalizeGains(json.optString("musicEqGains").split(',').map { it.toDoubleOrNull() ?: 0.0 }) else cur.musicEqGains,
                 animationSpeed = enumOrDefault(json.optString("animationSpeed"), cur.animationSpeed),
                 hapticsEnabled = json.optBoolean("hapticsEnabled", cur.hapticsEnabled),
                 musicVisualizerStyle = enumOrDefault(json.optString("musicVisualizerStyle"), cur.musicVisualizerStyle),

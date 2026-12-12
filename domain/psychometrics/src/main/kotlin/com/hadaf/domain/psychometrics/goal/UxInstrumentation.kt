@@ -53,7 +53,6 @@ object UxInstrumentation {
         SESSION_STOPPED_EARLY("session_stopped_early", Section.ARENA),
 
         JOURNEY_OPENED("journey_opened", Section.JOURNEY),
-        STAGE_NODE_TAPPED("stage_node_tapped", Section.JOURNEY),
 
         ANALYTICS_OPENED("analytics_opened", Section.ANALYTICS),
 

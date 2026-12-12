@@ -1,3 +1,10 @@
+## v16.4 — The card obeys the plan, and the log reads its own early stops (2026-12-01)
+
+1. **Home no longer suggests training on a rest day.** The today-card had one job and got it wrong twice: it prescribed a protocol on a day the person's own plan had set aside for rest, and it kept prescribing one after the week's target was met. It now has four honest states in a fixed order — **baseline due** (calibrate first), **rest day** («استراحت بخشی از پروتکل است، نه وقفه‌ای در آن», with practice offered as an option that pays nothing), **week complete** (anything more is optional and the target does not move), and only then the ranked suggestion with its reason. A suggestion that ignores its own plan teaches a person that the plan is decoration.
+2. **Early stops are read back.** `UxReporter` gained `EARLY_STOP_MEDIAN_MS`, printed beside the completion ratio: how long people last before abandoning, and how often. Below six stops it prints the count and no verdict.
+3. **The vocabulary lost a dead word.** `STAGE_NODE_TAPPED` was declared and emitted by nothing — the path map has no tappable stage nodes. An event that can never be written is a claim that a surface measures something it does not, so it was removed rather than wired to a gesture that does not exist.
+4. Tests 332/332, `android-check` 0 failures.
+
 ## v16.3 — The last sections get their numbers, and the baseline becomes the first suggestion (2026-12-01)
 
 Every section in `docs/UX_INSTRUMENTATION.md` now has both halves — an event that exists and a reading that prints it. Nothing in the app is measured by intention any more.

@@ -120,6 +120,15 @@ data class HomeNexusUiState(
      * would be prescribing before measuring.
      */
     val baselineDue: Boolean = false,
+    /**
+     * Today is one of the plan's rest days.
+     *
+     * The plan said rest; a suggestion that ignores its own plan is the fastest way to teach someone
+     * that the plan is decoration. On a rest day the card says so and offers practice instead.
+     */
+    val todayIsRestDay: Boolean = false,
+    /** The week's target is already met, so more training is optional rather than due. */
+    val weekTargetMet: Boolean = false,
     /** The week's pace, already reduced to a sentence plus the numbers behind it. */
     val weekPace: BilingualText? = null,
     val weekProgress: GoalEngine.WeekProgress? = null,
@@ -331,6 +340,8 @@ class HomeNexusViewModel @Inject constructor(
             unlockedMilestonesCount = milestones.count { it.unlockedAtEpochMs != null },
             todayAction = todayAction,
             baselineDue = profile?.baselineCompleted != true,
+            todayIsRestDay = isoToday in restDays,
+            weekTargetMet = progress.status == GoalEngine.Status.COMPLETE,
             weekPace = GoalCopy.weekPace(progress),
             weekProgress = progress,
             momentum = momentumUi
@@ -582,6 +593,78 @@ fun HomeNexusHubScreen(
             val accent = action?.let { colors.accentForLab(it.laboratory) } ?: colors.prestigeGold
             SpatialPanel(elevated = true, accentRim = accent, cornerRadius = 26.dp) {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    if (state.todayIsRestDay && !state.baselineDue) {
+                        // The plan wins over the engine: a rest day is a decision, not an empty slot.
+                        Text(
+                            text = BilingualText("امروز", "Today").resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.luminousHighlight
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = BilingualText("روز استراحت", "Rest day").resolve(lang),
+                            style = NexusTheme.typography.editorialDisplay,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = BilingualText(
+                                "برنامهٔ خودت این روز را استراحت گذاشته است. استراحت بخشی از پروتکل است، نه وقفه‌ای در آن.",
+                                "Your own plan set this day aside for rest. Rest is part of the protocol, not a break from it."
+                            ).resolve(lang),
+                            style = NexusTheme.typography.bodySmall,
+                            color = colors.inkSecondary
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = BilingualText(
+                                "اگر دلت خواست تمرین کنی، تمرین آزاد است: سنجیده نمی‌شود و صفر امتیاز دارد.",
+                                "If you feel like training anyway, it is free practice: not scored, zero XP."
+                            ).resolve(lang),
+                            style = NexusTheme.typography.technicalMetadata,
+                            color = colors.inkMuted
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PrecisionButton(
+                            text = BilingualText("ورود به آزمایشگاه", "Open a laboratory").resolve(lang),
+                            accentColor = colors.luminousHighlight,
+                            outlined = true,
+                            onClick = { onOpenLaboratory(state.primaryFocusLab) }
+                        )
+                        return@SpatialPanel
+                    }
+
+                    if (state.weekTargetMet) {
+                        Text(
+                            text = BilingualText("این هفته", "This week").resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.verifiedMint
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = BilingualText("هدف هفته کامل شد", "This week's target is met").resolve(lang),
+                            style = NexusTheme.typography.editorialDisplay,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = BilingualText(
+                                "هر جلسهٔ بیشتر اختیاری است؛ هدف هفته عوض نمی‌شود و لیگ هم فقط با هفته‌های خودت مقایسه می‌شود.",
+                                "Anything more is optional: the target does not move, and the league still only compares you with your own weeks."
+                            ).resolve(lang),
+                            style = NexusTheme.typography.bodySmall,
+                            color = colors.inkSecondary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PrecisionButton(
+                            text = BilingualText("یک جلسهٔ اضافه", "One extra session").resolve(lang),
+                            accentColor = colors.verifiedMint,
+                            outlined = true,
+                            onClick = { onOpenLaboratory(state.primaryFocusLab) }
+                        )
+                        return@SpatialPanel
+                    }
+
                     if (state.baselineDue) {
                         // Before any training, the honest suggestion is the calibration itself.
                         Text(

@@ -611,6 +611,8 @@ private fun measureName(measure: UxReporter.Reading.Measure): BilingualText = wh
         BilingualText("بازشدن در ۲۸ روز", "opens in 28 days")
     UxReporter.Reading.Measure.REMINDERS_FIRED ->
         BilingualText("یادآورهای رسیده", "reminders delivered")
+    UxReporter.Reading.Measure.EARLY_STOP_MEDIAN_MS ->
+        BilingualText("میانهٔ زمان تا توقف نیمه‌کاره", "median time before an early stop")
     UxReporter.Reading.Measure.REMINDER_LIFT_RATIO ->
         BilingualText("جلسه در روز یادآور ÷ روز بی‌یادآور", "sessions per reminded day ÷ per quiet day")
 }
@@ -628,6 +630,7 @@ private fun readingText(reading: UxReporter.Reading, language: AppLanguage): Str
         return BilingualText("— ($n)", "— ($n)").resolve(language)
     }
     val shown = when (reading.measure) {
+        UxReporter.Reading.Measure.EARLY_STOP_MEDIAN_MS,
         UxReporter.Reading.Measure.TIME_TO_FIRST_TRIAL_MEDIAN_MS ->
             BilingualText(
                 "${NexusFormat.decimal(value / 1000.0, 1, AppLanguage.FA)} ثانیه ($n)",
@@ -638,7 +641,9 @@ private fun readingText(reading: UxReporter.Reading, language: AppLanguage): Str
                 "${NexusFormat.percent(value, AppLanguage.FA)} ($n)",
                 "${NexusFormat.percent(value, language)} ($n)"
             ).resolve(language)
-        UxReporter.Reading.Measure.REMINDER_LIFT_RATIO ->
+        UxReporter.Reading.Measure.EARLY_STOP_MEDIAN_MS ->
+        BilingualText("میانهٔ زمان تا توقف نیمه‌کاره", "median time before an early stop")
+    UxReporter.Reading.Measure.REMINDER_LIFT_RATIO ->
             BilingualText(
                 "×${NexusFormat.decimal(value, 2, AppLanguage.FA)} ($n)",
                 "×${NexusFormat.decimal(value, 2, language)} ($n)"

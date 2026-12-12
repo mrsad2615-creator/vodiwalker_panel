@@ -56,7 +56,10 @@ class UxReporter @Inject constructor(
              * is a coincidence measure over a self-chosen window, not a causal claim, and it needs
              * both arms to clear the gate before the screen is allowed to print it as a verdict.
              */
-            REMINDER_LIFT_RATIO
+            REMINDER_LIFT_RATIO,
+
+            /** Median milliseconds before a run was abandoned. */
+            EARLY_STOP_MEDIAN_MS
         }
     }
 
@@ -90,6 +93,14 @@ class UxReporter @Inject constructor(
                 value = median(firstTrial),
                 n = firstTrial.size,
                 claimable = firstTrial.size >= GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND
+            ),
+            Reading(
+                section = UxInstrumentation.Section.ARENA,
+                measure = Reading.Measure.EARLY_STOP_MEDIAN_MS,
+                value = median(values(UxInstrumentation.Event.SESSION_STOPPED_EARLY).sorted()),
+                n = count(UxInstrumentation.Event.SESSION_STOPPED_EARLY),
+                claimable = count(UxInstrumentation.Event.SESSION_STOPPED_EARLY) >=
+                    GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND
             ),
             Reading(
                 section = UxInstrumentation.Section.ARENA,

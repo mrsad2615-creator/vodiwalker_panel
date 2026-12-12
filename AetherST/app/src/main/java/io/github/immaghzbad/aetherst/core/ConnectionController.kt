@@ -450,18 +450,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // links, the background watch), so both run in the mux layout where a route switch never drops a flow.
             val strongMode = config.strongConnection
             val turboMode = config.turboConnect && scoutSearchAllowed(config)
-            ConnectionQualityDiagnostics.log(
-                "connect_begin",
-                "attempt_id" to attemptId,
-                "protocol" to config.protocol.name.lowercase(),
-                "strategy" to when {
-                    strongMode -> "strong"
-                    turboMode -> "turbo"
-                    else -> "normal"
-                },
-                "path" to ScoutRoutePlanner.pathFor(config),
-                "chain_selected" to (config.psiphonEnabled && !config.psiphonOnly && config.chainProvider == ChainProvider.PSIPHON),
-                "prewarm_available" to (preWarmConfig != null),
+            ConnectionQualityDiagnostics.connectBegin(
+                attemptId = attemptId,
+                config = config,
+                strongMode = strongMode,
+                turboMode = turboMode,
+                prewarmAvailable = preWarmConfig != null,
             )
             // Turbo: the core dials the last proven compatible route — no scan of its own — so the pre-warmed core
             // is ready and idle long before the connect and its adoption answers at once. The
@@ -1321,12 +1315,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } catch (e: CancellationException) {
             // A connect the user stopped (or that a newer one superseded) ends as a cancellation, not a failure
             // (1.17.2 logged "Startup failed: StandaloneCoroutine was cancelled" as an error on every stop).
-            ConnectionQualityDiagnostics.log(
-                "connect_cancelled",
-                "attempt_id" to attemptId,
-                "elapsed_ms" to (System.currentTimeMillis() - connectStartedAt).coerceAtLeast(0L),
-                "status" to _status.value.name.lowercase(),
-            )
+            ConnectionQualityDiagnostics.connectCancelled(attemptId, connectStartedAt, _status.value)
             LogRepository.i("[Controller] connect $attemptId cancelled: ${e.localizedMessage}")
             throw e
         } catch (e: Exception) {
@@ -1341,13 +1330,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 return
             }
             if (runner.connectionStatus.value != ConnectionStatus.RUNNING) {
-                ConnectionQualityDiagnostics.log(
-                    "connect_failed",
-                    "attempt_id" to attemptId,
-                    "elapsed_ms" to (System.currentTimeMillis() - connectStartedAt).coerceAtLeast(0L),
-                    "failure_class" to (e::class.simpleName ?: "unknown"),
-                    "status" to st.name.lowercase(),
-                )
+                ConnectionQualityDiagnostics.connectFailed(attemptId, connectStartedAt, e, st)
                 LogRepository.e("[Controller] Startup failed: ${e.localizedMessage}")
                 if (earlyPsiphon && !psiphonChaining) {
                     earlyPsiphon = false

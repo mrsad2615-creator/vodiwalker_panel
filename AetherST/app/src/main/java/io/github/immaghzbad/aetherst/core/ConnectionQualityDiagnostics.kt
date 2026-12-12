@@ -1,6 +1,9 @@
 package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
+import io.github.immaghzbad.aetherst.shared.model.AetherConfig
+import io.github.immaghzbad.aetherst.shared.model.ChainProvider
+import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 
 /**
@@ -135,6 +138,47 @@ internal object ConnectionQualityDiagnostics {
             append('=')
             append(safeValue)
         }
+    }
+
+    fun connectBegin(
+        attemptId: Long,
+        config: AetherConfig,
+        strongMode: Boolean,
+        turboMode: Boolean,
+        prewarmAvailable: Boolean,
+    ) {
+        log(
+            "connect_begin",
+            "attempt_id" to attemptId,
+            "protocol" to config.protocol.name.lowercase(),
+            "strategy" to when {
+                strongMode -> "strong"
+                turboMode -> "turbo"
+                else -> "normal"
+            },
+            "path" to ScoutRoutePlanner.pathFor(config),
+            "chain_selected" to (config.psiphonEnabled && !config.psiphonOnly && config.chainProvider == ChainProvider.PSIPHON),
+            "prewarm_available" to prewarmAvailable,
+        )
+    }
+
+    fun connectCancelled(attemptId: Long, startedAt: Long, status: ConnectionStatus) {
+        log(
+            "connect_cancelled",
+            "attempt_id" to attemptId,
+            "elapsed_ms" to (System.currentTimeMillis() - startedAt).coerceAtLeast(0L),
+            "status" to status.name.lowercase(),
+        )
+    }
+
+    fun connectFailed(attemptId: Long, startedAt: Long, error: Throwable, status: ConnectionStatus) {
+        log(
+            "connect_failed",
+            "attempt_id" to attemptId,
+            "elapsed_ms" to (System.currentTimeMillis() - startedAt).coerceAtLeast(0L),
+            "failure_class" to (error::class.simpleName ?: "unknown"),
+            "status" to status.name.lowercase(),
+        )
     }
 
     fun log(event: String, vararg fields: Pair<String, Any?>) {

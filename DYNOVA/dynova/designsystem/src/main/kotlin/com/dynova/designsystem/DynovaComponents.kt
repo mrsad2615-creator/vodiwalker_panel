@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1398,6 +1399,7 @@ fun DynovaBottomBar(
                     modifier = Modifier
                         .weight(1f)
                         .defaultMinSize(minHeight = 48.dp)
+                        .testTag("navigation_${item.id}")
                         .semantics { selected = active }
                         .dynovaPressable(
                             role = Role.Tab,
@@ -1455,6 +1457,7 @@ fun DynovaNavigationRail(
                 val active = item.id == selectedId
                 Column(
                     modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .testTag("navigation_${item.id}")
                         .semantics { selected = active }.dynovaPressable(
                         role = Role.Tab,
                         onClick = { onSelect(item.id) }

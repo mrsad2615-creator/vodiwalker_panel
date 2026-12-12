@@ -132,9 +132,9 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     )
                     shortcuts.forEach { (icon, label, screen) ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.weight(1f)) {
-                            GlassIconBubble(icon = icon, contentDescription = label,
-                                modifier = Modifier.dynovaPressable { onNavigate(screen) })
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.weight(1f).dynovaPressable { onNavigate(screen) }) {
+                            GlassIconBubble(icon = icon, contentDescription = label)
                             DynovaText(label, style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
                         }
                     }

@@ -2,6 +2,7 @@ package com.dynova.testing
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.dynova.domain.model.AppLanguage
@@ -21,7 +22,7 @@ class ProfileNavigationUiTests {
     @Test fun profilesReachableFromSettingsAndDescribeScope() {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
         rule.setContent { DynovaAppRoot(h.deps) }
-        rule.onNodeWithText("تنظیمات").performClick()
+        rule.onNodeWithTag("navigation_SETTINGS").performClick()
         rule.onNodeWithText("نمایه‌های ذخیره‌شده").performScrollTo().performClick()
         rule.onNodeWithText("نمایه‌های جزیره").assertExists()
         rule.onNodeWithText("ذخیرهٔ تنظیمات فعلی").assertExists()

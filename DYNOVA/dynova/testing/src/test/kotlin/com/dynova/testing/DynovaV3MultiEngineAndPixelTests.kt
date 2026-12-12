@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -499,12 +501,12 @@ class DynovaV3MultiEngineAndPixelTests {
         composeRule.waitForIdle()
 
         // 1. Dashboard Persian RTL — verify Multi-Engine banner & save PNG
-        composeRule.onNodeWithText("جزیرهٔ پویا").assertIsDisplayed()
+        composeRule.onAllNodesWithText("جزیرهٔ پویا")[0].assertIsDisplayed()
         composeRule.onNodeWithText("بررسی جایگاه و اتصال").assertIsDisplayed()
         saveViewPng(requireNotNull(rootView).rootView, File(outDir, "02_dashboard_fa_rtl.png"))
 
         // 2. Navigate via the simplified Settings hub
-        composeRule.onNodeWithText("تنظیمات").performClick()
+        composeRule.onNodeWithTag("navigation_SETTINGS").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("جایگاه و ژست‌ها").performScrollTo().performClick()
         composeRule.waitForIdle()
@@ -514,7 +516,7 @@ class DynovaV3MultiEngineAndPixelTests {
         saveViewPng(requireNotNull(rootView).rootView, File(outDir, "03_customization_engines_fa_rtl.png"))
 
         // 3. Return to the settings hub, then open the music controls.
-        composeRule.onNodeWithText("تنظیمات").performClick()
+        composeRule.onNodeWithTag("navigation_SETTINGS").performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("موسیقی").performClick()
         composeRule.waitForIdle()
@@ -541,7 +543,7 @@ class DynovaV3MultiEngineAndPixelTests {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Home").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Dynamic island").assertIsDisplayed()
+        composeRule.onAllNodesWithText("Dynamic island")[0].assertIsDisplayed()
         // A fake health record is not proof that an actual WindowManager view attached.
         composeRule.onNodeWithText("Enabled; window not attached yet").assertIsDisplayed()
         saveViewPng(requireNotNull(rootView).rootView, File(outDir, "05_dashboard_en_ltr_w1_active.png"))

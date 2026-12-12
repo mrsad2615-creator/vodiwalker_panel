@@ -2,6 +2,7 @@ package com.dynova.testing
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.dynova.domain.model.IslandVisualSize
@@ -95,7 +96,7 @@ class DynovaTitaniumUiTests {
         val oldTheme = h.settingsFlow.value.themeMode
         val oldWidth = h.settingsFlow.value.compactWidthDp
         rule.setContent { DynovaAppRoot(h.deps) }
-        rule.onNodeWithText("تنظیمات").performClick()
+        rule.onNodeWithTag("navigation_SETTINGS").performClick()
         rule.onNodeWithText("جزیرهٔ تیتانیوم").performScrollTo().performClick()
         rule.waitForIdle()
         rule.onNodeWithText("فعال‌کردن حالت تیتانیوم").assertExists()
@@ -111,7 +112,7 @@ class DynovaTitaniumUiTests {
         val width = h.settingsFlow.value.compactWidthDp
         val titanium = h.settingsFlow.value.titanium
         rule.setContent { DynovaAppRoot(h.deps) }
-        rule.onNodeWithText("تنظیمات").performClick()
+        rule.onNodeWithTag("navigation_SETTINGS").performClick()
         rule.onNodeWithText("امکانات تازهٔ جزیرهٔ قبلی").performScrollTo().performClick()
         rule.onNodeWithText("پنل موسیقی جمع‌وجور").assertExists()
         rule.onAllNodes(androidx.compose.ui.test.SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.Role, androidx.compose.ui.semantics.Role.Switch))[0].performClick()

@@ -2,6 +2,7 @@ package com.dynova.testing
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -29,7 +30,7 @@ class TitaniumParityUiTests {
         rule.setContent { DynovaAppRoot(h.deps) }
         rule.runOnIdle { h.settingsFlow.value = h.settingsFlow.value.copy(multiIslandEnabled = true,
             titanium = h.settingsFlow.value.titanium.copy(enabled = true, multiIslandEnabled = true)) }
-        rule.onNodeWithText("فعالیت‌ها").performClick()
+        rule.onNodeWithTag("navigation_ACTIVITIES").performClick()
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
         rule.onNodeWithText("تایمر، اولویت‌ها و ابزارهای بیشتر").performScrollTo().performClick()
         rule.onNode(hasScrollToIndexAction()).performScrollToIndex(4)

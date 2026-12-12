@@ -37,6 +37,7 @@ import com.dynova.domain.model.IslandMotionStyle
 import com.dynova.domain.model.profileFor
 import com.dynova.overlay.TestScenario
 import com.dynova.designsystem.DynovaDivider
+import com.dynova.designsystem.DynovaRadialProgressRing
 import com.dynova.designsystem.DynovaEmptyState
 import com.dynova.designsystem.DynovaIcon
 import com.dynova.designsystem.DynovaIcons
@@ -173,6 +174,40 @@ internal fun ActivitiesScreen(
                         DynovaText(if (isFa) "حرکت اختصاصی در تنظیمات تیتانیوم خاموش است؛ برای دیدن تفاوت هر فعالیت آن را روشن کنید."
                             else "Activity motion is off in Titanium settings; enable it to see each activity's motion.",
                             style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                    }
+                    Spacer(Modifier.height(DynovaSpacing.Space12))
+                    GlassCard {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            val activityIcon = when (selectedVisual) {
+                                ActivityVisualCategory.MUSIC -> DynovaIcons.MusicNote
+                                ActivityVisualCategory.CALL -> DynovaIcons.Phone
+                                ActivityVisualCategory.NOTIFICATION -> DynovaIcons.Bell
+                                ActivityVisualCategory.BATTERY -> DynovaIcons.Battery
+                                ActivityVisualCategory.TIMER -> DynovaIcons.Timer
+                                ActivityVisualCategory.CONNECTIVITY -> DynovaIcons.Headphones
+                                ActivityVisualCategory.VOLUME -> DynovaIcons.Volume
+                                ActivityVisualCategory.DND -> DynovaIcons.FocusMoon
+                                ActivityVisualCategory.RINGER -> DynovaIcons.Silent
+                                ActivityVisualCategory.FLASHLIGHT -> DynovaIcons.Flashlight
+                            }
+                            GlassIconBubble(icon = activityIcon, active = profile.lightEnabled, size = 38.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                DynovaText(label(selectedVisual), style = DynovaTheme.typography.title,
+                                    color = colors.textHeadline, maxLines = 1)
+                                DynovaText(
+                                    (if (profile.lightEnabled) { if (isFa) "نور روشن" else "Light on" }
+                                        else { if (isFa) "نور خاموش" else "Light off" }) + " · " +
+                                        (if (profile.motionEnabled) { if (isFa) "حرکت" else "Motion" }
+                                        else { if (isFa) "ساکن" else "Still" }),
+                                    style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                            }
+                            DynovaRadialProgressRing(progress = profile.intensity, color = colors.iconActive,
+                                size = 48.dp, strokeWidth = 4.dp) {
+                                DynovaText("${(profile.intensity * 100).roundToInt()}%",
+                                    style = DynovaTheme.typography.labelTabular, color = colors.textHeadline, maxLines = 1)
+                            }
+                        }
                     }
                     if (preview != null) {
                         Spacer(Modifier.height(DynovaSpacing.Space8))

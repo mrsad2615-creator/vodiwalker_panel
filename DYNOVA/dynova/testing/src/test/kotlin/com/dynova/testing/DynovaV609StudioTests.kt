@@ -2,6 +2,7 @@ package com.dynova.testing
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.dynova.domain.model.ActivityAccent
@@ -27,7 +28,7 @@ class DynovaV609StudioTests {
     @Test fun activitySelectorsSaveDistinctProfilesWithoutSizeChoices() {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
         rule.setContent { DynovaAppRoot(h.deps) }
-        rule.onNodeWithText("فعالیت‌ها").performClick()
+        rule.onNodeWithTag("navigation_ACTIVITIES").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("کوچک").assertDoesNotExist()
         rule.onNodeWithText("متوسط").assertDoesNotExist()

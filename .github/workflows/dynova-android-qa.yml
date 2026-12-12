@@ -105,3 +105,21 @@ jobs:
         run: python tools/android-qa/inspection-images.py NATIVE_SETTINGS PREVIEW_SETTINGS
       - name: Inspect activity captures
         run: python tools/android-qa/inspection-images.py NATIVE_ACTIVITIES PREVIEW_ACTIVITIES
+      - name: Inspect titanium captures
+        run: python tools/android-qa/inspection-images.py NATIVE_TITANIUM PREVIEW_TITANIUM
+      - name: Inspect legacy captures
+        run: python tools/android-qa/inspection-images.py NATIVE_LEGACY PREVIEW_LEGACY
+      - name: Inspect profiles captures
+        run: python tools/android-qa/inspection-images.py NATIVE_PROFILES PREVIEW_PROFILES
+      - name: Inspect appearance captures
+        run: python tools/android-qa/inspection-images.py NATIVE_APPEARANCE PREVIEW_APPEARANCE
+      - name: Inspect music captures
+        run: python tools/android-qa/inspection-images.py NATIVE_MUSIC PREVIEW_MUSIC
+      - name: Inspect notifications captures
+        run: python tools/android-qa/inspection-images.py NATIVE_NOTIFICATIONS PREVIEW_NOTIFICATIONS
+      - name: Inspect customization captures
+        run: python tools/android-qa/inspection-images.py NATIVE_CUSTOMIZATION PREVIEW_CUSTOMIZATION
+      - name: Inspect permissions captures
+        run: python tools/android-qa/inspection-images.py NATIVE_PERMISSIONS PREVIEW_PERMISSIONS
+      - name: Inspect diagnostics captures
+        run: python tools/android-qa/inspection-images.py NATIVE_DIAGNOSTICS PREVIEW_DIAGNOSTICS

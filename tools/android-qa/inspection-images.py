@@ -9,14 +9,20 @@ import sys
 from pathlib import Path
 from PIL import Image
 
-for label, path in (
+images = [
     ("NATIVE", Path("qa-output/android/home.png")),
     ("PREVIEW", Path("qa-output/preview/home.png")),
     ("NATIVE_SETTINGS", Path("qa-output/android/settings.png")),
     ("PREVIEW_SETTINGS", Path("qa-output/preview/settings.png")),
     ("NATIVE_ACTIVITIES", Path("qa-output/android/activities.png")),
     ("PREVIEW_ACTIVITIES", Path("qa-output/preview/activities.png")),
-):
+]
+for route in ("titanium", "legacy", "profiles", "appearance", "music", "notifications", "customization", "permissions", "diagnostics"):
+    preview_route = "legacy_additions" if route == "legacy" else route
+    images.append(("NATIVE_" + route.upper(), Path(f"qa-output/android/routes/{route}.png")))
+    images.append(("PREVIEW_" + route.upper(), Path(f"qa-output/preview/{preview_route}.png")))
+
+for label, path in images:
     if len(sys.argv) > 1 and label not in sys.argv[1:]:
         continue
     image = Image.open(path).convert("RGB")

@@ -36,9 +36,10 @@ internal fun LegacyAdditionsScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     DynovaPageColumn(title = if (fa) "امکانات جزیرهٔ قبلی" else "Original island additions",
         subtitle = if (fa) "امکانات تازه بدون حذف طرح و تنظیمات قبلی" else "Additions without removing the original design", bottomInset = bottomInset, onBack = onBack) {
         item(key = "compatibility_summary") {
+            // Reference counts seven switchable groups, with lighting and motion each counting once.
             val flags = listOf(value.movieButtonInPanel, value.metallicRim, value.notificationAppIcon,
                 value.fullNotificationBody, value.smallLight || value.largeLight,
-                value.smallMotion || value.largeMotion, value.countdownEnabled)
+                value.smallMotion || value.largeMotion, value.countdownEnabled || value.stopwatchEnabled)
             val enabledCount = flags.count { it }
             val fraction = enabledCount.toFloat() / flags.size
             val colors = DynovaTheme.colors
@@ -49,7 +50,7 @@ internal fun LegacyAdditionsScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     Column(Modifier.weight(1f)) {
                         DynovaText(if (fa) "بستهٔ سازگاری" else "Compatibility bundle",
                             style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                        DynovaText(if (fa) "$enabledCount / ${flags.size} گروه روشن" else "$enabledCount / ${flags.size} groups enabled",
+                        DynovaText(if (fa) "$enabledCount / ${flags.size} فعال" else "$enabledCount / ${flags.size} active",
                             style = DynovaTheme.typography.title, color = colors.textHeadline)
                     }
                     DynovaRadialProgressRing(progress = fraction, color = DynovaPreviewAccents.Alert, size = 52.dp, strokeWidth = 4.dp) {
@@ -94,13 +95,22 @@ internal fun LegacyAdditionsScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                         if (fa) "به جای تصویر فرستنده، اگر موجود باشد" else "Prefer the app icon to the sender avatar", value.notificationAppIcon) { x, v -> x.copy(notificationAppIcon = v) }
                     toggle(if (fa) "متن بیشتر اعلان در پنل" else "More notification text",
                         if (fa) "برای متن طولانی ممکن است پیمایش لازم شود" else "Long messages may require scrolling", value.fullNotificationBody) { x, v -> x.copy(fullNotificationBody = v) }
-                    DynovaText(if (fa) "پنل هر فعالیت مستقیم باز می‌شود؛ نور و حرکت نمای خلاصه و پنل جدا تنظیم می‌شوند."
-                        else "Each activity opens directly; summary and panel light and motion are controlled separately.",
+                    // Reference parity: one switch per concept. "Activity lighting" and "Per-activity
+                    // motion" drive the compact capsule and the open panel together, so the four
+                    // size-split switches are kept in step instead of being exposed as four rows.
+                    DynovaText(if (fa) "هر فعالیت مستقیم با چیدمان و ابعاد مخصوص خودش باز می‌شود؛ نور و حرکت برای کپسول جمع و پنل باز یکسان است."
+                        else "Each activity opens directly in its own bespoke layout and size; light and motion are unified across capsule and panel.",
                         style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
-                    toggle(if (fa) "نور نمای خلاصه" else "Summary lighting", "", value.smallLight) { x, v -> x.copy(smallLight = v) }
-                    toggle(if (fa) "نور پنل فعالیت" else "Activity panel lighting", "", value.largeLight) { x, v -> x.copy(largeLight = v) }
-                    toggle(if (fa) "حرکت نمای خلاصه" else "Summary motion", "", value.smallMotion) { x, v -> x.copy(smallMotion = v) }
-                    toggle(if (fa) "حرکت پنل فعالیت" else "Activity panel motion", "", value.largeMotion) { x, v -> x.copy(largeMotion = v) }
+                    toggle(if (fa) "نور فعالیت‌ها" else "Activity lighting",
+                        if (fa) "یکسان برای کپسول و پنل" else "Unified across capsule & panel",
+                        value.smallLight || value.largeLight) { x, v ->
+                        x.copy(smallLight = v, mediumLight = v, largeLight = v)
+                    }
+                    toggle(if (fa) "حرکت اختصاصی فعالیت‌ها" else "Per-activity motion",
+                        if (fa) "مطابق نمایهٔ هر فعالیت" else "Follows each activity profile",
+                        value.smallMotion || value.largeMotion) { x, v ->
+                        x.copy(smallMotion = v, mediumMotion = v, largeMotion = v)
+                    }
                     toggle(if (fa) "نمایش تایمر شمارش معکوس" else "Show countdown timer",
                         if (fa) "کلید اصلی تایمر در صفحهٔ فعالیت‌ها باید روشن باشد" else "The timer master switch in Activities must be on", value.countdownEnabled) { x, v -> x.copy(countdownEnabled = v) }
                     toggle(if (fa) "نمایش کرنومتر" else "Show stopwatch",

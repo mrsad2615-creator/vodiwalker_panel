@@ -25,13 +25,9 @@ describe('section companions', () => {
     for (const section of sections) {
       const { unmount } = render(<MotionProvider><AppProvider><SectionCharacter section={section} /></AppProvider></MotionProvider>);
       const root = document.querySelector(`.section-character[data-character-section="${section}"]`);
-      if (section === 'settings' || section === 'knowledge') {
-        expect(root?.querySelector('svg.section-mascot')).toBeInTheDocument();
-      } else {
-        const image = root?.querySelector<HTMLImageElement>('img.section-character__image');
-        expect(image).toHaveAttribute('src', `/section-mascots/${section}.png`);
-        expect(image).toHaveAttribute('alt', '');
-      }
+      const image = root?.querySelector<HTMLImageElement>('img.section-character__image');
+      expect(image).toHaveAttribute('src', `/section-mascots/${section}.png`);
+      expect(image).toHaveAttribute('alt', '');
       unmount();
     }
   });

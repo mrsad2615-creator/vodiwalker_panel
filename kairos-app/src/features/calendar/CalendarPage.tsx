@@ -61,6 +61,8 @@ export function CalendarPage() {
   const [viewYear, setViewYear] = useState(todayJ.jy);
   const [viewMonth, setViewMonth] = useState(todayJ.jm);
   const [rescheduleTask, setRescheduleTask] = useState<Task | null>(null);
+  const [pendingRescheduleDate, setPendingRescheduleDate] = useState<string | null>(null);
+  const [rescheduling, setRescheduling] = useState(false);
   const [importing, setImporting] = useState(false);
   const [pendingCalendar, setPendingCalendar] = useState<IcsParseResult | null>(null);
   const icsInput = useRef<HTMLInputElement | null>(null);
@@ -186,17 +188,25 @@ export function CalendarPage() {
     setViewMonth(todayJ.jm);
   };
 
-  const handleReschedule = async (newDateKey: string | null) => {
-    if (!rescheduleTask || !newDateKey) return;
-    await updateTask(rescheduleTask.id, { dueDate: newDateKey });
-    void triggerHaptic('success', settings.hapticsEnabled);
-    const jInfo = formatJalaaliFull(newDateKey);
-    pushToast({
-      title: 'برنامه جابه‌جا شد',
-      description: `«${rescheduleTask.title}» به ${jInfo.day} ${jInfo.month} منتقل شد.`,
-      tone: 'success',
-    });
-    setRescheduleTask(null);
+  const handleReschedule = async () => {
+    if (!rescheduleTask || !pendingRescheduleDate || pendingRescheduleDate === rescheduleTask.dueDate || rescheduling) return;
+    setRescheduling(true);
+    try {
+      await updateTask(rescheduleTask.id, { dueDate: pendingRescheduleDate });
+      void triggerHaptic('success', settings.hapticsEnabled);
+      const jInfo = formatJalaaliFull(pendingRescheduleDate);
+      pushToast({
+        title: 'برنامه جابه‌جا شد',
+        description: `«${rescheduleTask.title}» به ${jInfo.day} ${jInfo.month} منتقل شد.`,
+        tone: 'success',
+      });
+      setRescheduleTask(null);
+      setPendingRescheduleDate(null);
+    } catch {
+      pushToast({ title: 'جابه‌جایی ذخیره نشد', description: 'تاریخ وظیفه ممکن است تغییر کرده باشد؛ دوباره بررسی کنید.', tone: 'warning' });
+    } finally {
+      setRescheduling(false);
+    }
   };
 
   /** Preview first. No calendar data is written until the user confirms. */
@@ -616,7 +626,7 @@ export function CalendarPage() {
 
                   <button
                     type="button"
-                    onClick={() => setRescheduleTask(task)}
+                    onClick={() => { setRescheduleTask(task); setPendingRescheduleDate(task.dueDate); }}
                     title="جابه‌جایی تاریخ"
                     aria-label="جابه‌جایی تاریخ"
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-2)] transition hover:border-[var(--accent-fg)]/35 hover:text-[var(--accent-fg)]"
@@ -694,16 +704,20 @@ export function CalendarPage() {
       {/* Reschedule Bottom Sheet */}
       <ModalSheet
         open={Boolean(rescheduleTask)}
-        onClose={() => setRescheduleTask(null)}
+        onClose={() => { setRescheduleTask(null); setPendingRescheduleDate(null); }}
         title="جابه‌جایی تاریخ برنامه"
-        subtitle={rescheduleTask?.title}
+        subtitle="تاریخ را انتخاب کن و سپس ثبت را تأیید کن"
+        footer={(
+          <div className="flex gap-2">
+            <button type="button" disabled={rescheduling} onClick={() => { setRescheduleTask(null); setPendingRescheduleDate(null); }} className="btn-ghost-luxury min-h-12 flex-1 rounded-xl px-4 text-sm">انصراف</button>
+            <button type="button" disabled={rescheduling || !pendingRescheduleDate || pendingRescheduleDate === rescheduleTask?.dueDate} onClick={() => void handleReschedule()} className="btn-royal min-h-12 flex-1 rounded-xl px-4 text-sm font-bold disabled:opacity-45">{rescheduling ? 'در حال ثبت…' : 'تأیید و جابه‌جایی'}</button>
+          </div>
+        )}
       >
         {rescheduleTask && (
           <JalaliDatePicker
-            value={rescheduleTask.dueDate}
-            onChange={(dk) => {
-              void handleReschedule(dk);
-            }}
+            value={pendingRescheduleDate ?? rescheduleTask.dueDate}
+            onChange={setPendingRescheduleDate}
             allowClear={false}
           />
         )}

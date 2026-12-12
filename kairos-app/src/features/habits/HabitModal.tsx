@@ -142,24 +142,6 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
       onClose={onClose}
       title={habit ? 'ویرایش عادت' : 'ایجاد عادت جدید'}
       subtitle="ساختار دقیق روزانه یا هفتگی برای ثبت در تقویم حرارتی 365 روزه"
-      footer={
-        <div className="flex items-center gap-2.5">
-          {habit && (
-            <ConfirmDeleteButton label="حذف عادت" description={`عادت «${habit.name}» و همهٔ ثبت‌های روزانهٔ آن حذف می‌شوند و بازگردانی ندارند. پشتیبان‌های قبلی باقی می‌مانند. ادامه می‌دهید؟`} onConfirm={handleDelete}
-              onError={() => pushToast({ title: 'حذف انجام نشد', description: 'عادت ممکن است تغییر کرده باشد؛ آن را دوباره بررسی کنید.', tone: 'warning' })}
-              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--danger)]/25 bg-[var(--danger)]/10 text-[var(--danger-fg)] hover:bg-[var(--danger)]/20">
-              <Trash2 className="h-4 w-4" />
-            </ConfirmDeleteButton>
-          )}
-          <button
-            type="button"
-            onClick={handleSave}
-            className="btn-royal flex-1 rounded-xl py-2.5 text-sm font-semibold"
-          >
-            {habit ? 'ذخیره تغییرات' : 'ایجاد عادت'}
-          </button>
-        </div>
-      }
     >
       <div className="space-y-4">
         <div>
@@ -367,6 +349,22 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
               </div>
             </div>
           )}
+        </div>
+        <div className="sticky bottom-0 z-20 -mx-5 flex items-center gap-2.5 border-t border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--surface-1)_97%,transparent)] px-5 py-3 shadow-[0_-8px_24px_-20px_rgba(0,0,0,.8)] backdrop-blur-xl">
+          {habit && (
+            <ConfirmDeleteButton label="حذف عادت" description={`عادت «${habit.name}» و همهٔ ثبت‌های روزانهٔ آن حذف می‌شوند و بازگردانی ندارند. پشتیبان‌های قبلی باقی می‌مانند. ادامه می‌دهید؟`} onConfirm={handleDelete}
+              onError={() => pushToast({ title: 'حذف انجام نشد', description: 'عادت ممکن است تغییر کرده باشد؛ آن را دوباره بررسی کنید.', tone: 'warning' })}
+              className="flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--danger)]/25 bg-[var(--danger)]/10 text-[var(--danger-fg)] hover:bg-[var(--danger)]/20">
+              <Trash2 className="h-4 w-4" />
+            </ConfirmDeleteButton>
+          )}
+          <button
+            type="button"
+            onClick={handleSave}
+            className="btn-royal min-h-12 flex-1 rounded-xl px-4 py-3 text-sm font-bold shadow-[0_10px_28px_-16px_var(--accent)]"
+          >
+            {habit ? 'ذخیره تغییرات عادت' : 'تأیید و افزودن عادت'}
+          </button>
         </div>
       </div>
     </ModalSheet>

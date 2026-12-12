@@ -381,9 +381,9 @@ function ProjectSheet({
           <button
             type="button"
             onClick={() => void save()}
-            className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-bold text-[var(--accent-on)]"
+            className="min-h-12 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-[var(--accent-on)] shadow-[0_10px_28px_-16px_var(--accent)]"
           >
-            {project ? 'ذخیره' : 'ساختن'}
+            {project ? 'ذخیرهٔ پروژه' : 'ساخت پروژه'}
           </button>
         </div>
       }

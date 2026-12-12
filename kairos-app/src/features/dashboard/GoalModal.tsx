@@ -113,7 +113,7 @@ export function GoalModal({ open, goal, onClose }: GoalModalProps) {
           <button
             type="button"
             onClick={handleSave}
-            className="btn-royal flex-1 rounded-xl py-2.5 text-sm font-semibold"
+            className="btn-royal min-h-12 flex-1 rounded-xl px-4 py-3 text-sm font-bold shadow-[0_10px_28px_-16px_var(--accent)]"
           >
             {goal ? 'ذخیره تغییرات' : 'ایجاد هدف'}
           </button>

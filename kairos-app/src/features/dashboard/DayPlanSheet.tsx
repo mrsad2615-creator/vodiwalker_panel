@@ -52,19 +52,17 @@ export function DayPlanSheet({ open, onClose, plan, onApplied }: {
     } finally { busyRef.current = false; setBusy(false); }
   };
 
-  return <ModalSheet open={open} onClose={close} title="زمان‌بندی برنامهٔ امروز" subtitle="ابتدا پیش‌نمایش، بعد ثبت با تأیید تو">
+  return <ModalSheet open={open} onClose={close} title="زمان‌بندی برنامهٔ امروز" subtitle="ابتدا پیش‌نمایش، بعد ثبت با تأیید تو" footer={<div className="space-y-2"><button type="button" disabled={busy || !start} onClick={() => void prepare()} className="btn-royal min-h-12 w-full rounded-xl px-4 py-3 text-sm font-bold disabled:opacity-50">{busy ? 'در حال آماده‌سازی…' : 'پیش‌نمایش زمان‌ها'}</button>{preview && preview.suggested.length > 0 && <button type="button" disabled={busy} onClick={() => void apply()} className="min-h-12 w-full rounded-xl border border-[var(--accent-fg)]/35 bg-[var(--surface-2)] px-4 py-3 text-sm font-bold text-[var(--accent-fg)] disabled:opacity-50">{busy ? 'در حال ثبت…' : 'تأیید و ثبت زمان‌ها'}</button>}</div>}>
     <div className="space-y-4 text-sm leading-6 text-[var(--text)]">
       <p className="text-[var(--text-2)]">در هر نوبت حداکثر ۵۰ کار بی‌ساعت با موعد امروز زمان می‌گیرند؛ موعد کارهای عقب‌افتاده یا بدون تاریخ تغییر نمی‌کند.</p>
       <label className="block">شروع از
         <input type="time" value={start} onChange={(event) => { setStart(event.target.value); setPreview(null); }} className="luxury-input mt-1 block w-full" />
       </label>
       <p className="text-xs leading-6 text-[var(--text-2)]">زمان‌های دیگر وظایف با مدت تخمینی بررسی می‌شوند (اگر تخمین نداشته باشند ۳۰ دقیقه). رویدادهای بیرون از وظایف بررسی نمی‌شوند؛ تداخل واقعی را خودت بررسی کن.</p>
-      <button type="button" disabled={busy || !start} onClick={() => void prepare()} className="btn-royal min-h-11 w-full px-4 py-2 disabled:opacity-50">پیش‌نمایش زمان‌ها</button>
       {error && <p role="alert" className="text-[var(--danger-fg)]">{error}</p>}
       {preview && <section aria-label="پیش‌نمایش برنامه" className="space-y-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-2)] p-4">
         {preview.suggested.length ? <ol className="space-y-2">{preview.suggested.map((item) => <li key={item.taskId} className="flex justify-between gap-3"><span>{item.title}</span><span className="shrink-0"><bdi dir="ltr">{item.time.replace(/\d/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[Number(digit)])}</bdi> · {item.minutes.toLocaleString('fa-IR')} دقیقه</span></li>)}</ol> : <p>کار واجد شرایطی برای زمان‌بندی پیدا نشد.</p>}
         {preview.skipped > 0 && <p className="text-xs text-[var(--text-2)]">{preview.skipped} مورد زمان نگرفت؛ ممکن است تاریخ یا ساعت داشته باشد یا تا پایان روز جا نشود.</p>}
-        {preview.suggested.length > 0 && <button type="button" disabled={busy} onClick={() => void apply()} className="btn-royal min-h-11 w-full px-4 py-2 disabled:opacity-50">{busy ? 'در حال ثبت…' : 'تأیید و ثبت زمان‌ها'}</button>}
       </section>}
     </div>
   </ModalSheet>;

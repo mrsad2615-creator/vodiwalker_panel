@@ -385,17 +385,18 @@ export function HabitsPage() {
         eyebrow={sectionEyebrow('habits')}
         title="مدیریت حرفه‌ای عادت‌ها"
         meta={<span>چیدمان عمودی و افقی، ثبت ۷ روزه و تفکیک روزهای ثبت‌نشده</span>}
-        action={
-          <button
-            type="button"
-            onClick={() => setModalState({ open: true, habit: null })}
-            className="btn-royal flex items-center gap-1.5 rounded-[var(--r-field)] px-3 py-2 text-xs font-semibold"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>عادت جدید</span>
-          </button>
-        }
+        action={null}
       />
+
+      <button
+        type="button"
+        onClick={() => setModalState({ open: true, habit: null })}
+        className="btn-royal flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl px-5 py-3 text-base font-bold shadow-[0_14px_34px_-18px_var(--accent)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
+        aria-label="افزودن عادت جدید"
+      >
+        <Plus className="h-5 w-5" aria-hidden="true" />
+        <span>افزودن عادت جدید</span>
+      </button>
 
       {/* EXECUTIVE DAILY COMMAND BAR (Date Stepper + Live Daily Mastery) */}
       <LuxuryCard variant="hero" className="space-y-3.5 p-4">

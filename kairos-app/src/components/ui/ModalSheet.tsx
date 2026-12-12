@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { X } from '@/components/ui/icons';
 
@@ -68,13 +69,13 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
     };
   }, [open]);
 
-  return (
+  return createPortal((
     <AnimatePresence>
       {open && (
         <div
           ref={dialogRef}
           tabIndex={-1}
-          className="fixed inset-0 z-50 flex items-end justify-center sm:items-center"
+          className="fixed inset-0 z-[110] flex items-end justify-center sm:items-center"
           role="dialog"
           aria-modal="true"
           aria-label={title}
@@ -95,7 +96,7 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
             animate={{ y: 0, opacity: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { y: 36, opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="luxury-glass-sheet app-safe-bottom-sheet relative z-10 flex max-h-[88dvh] w-full max-w-[480px] flex-col rounded-t-[26px] sm:rounded-[26px] sm:border sm:border-[var(--accent-fg)]/18"
+            className="luxury-glass-sheet app-safe-bottom-sheet relative z-10 flex h-[88dvh] min-h-0 max-h-[88dvh] w-full max-w-[480px] flex-col rounded-t-[26px] sm:rounded-[26px] sm:border sm:border-[var(--accent-fg)]/18"
           >
             <div className="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
               <div className="h-1 w-10 rounded-full bg-[var(--accent-fg)]/22" />
@@ -115,11 +116,11 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
-            {footer && <div className="border-t border-[var(--accent-fg)]/10 px-5 py-3.5">{footer}</div>}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
+            {footer && <div className="z-20 shrink-0 border-t border-[var(--border-strong)] bg-[color-mix(in_srgb,var(--surface-1)_96%,transparent)] px-5 py-3.5 shadow-[0_-8px_24px_-20px_rgba(0,0,0,.8)] backdrop-blur-xl">{footer}</div>}
           </m.div>
         </div>
       )}
     </AnimatePresence>
-  );
+  ), document.body);
 }

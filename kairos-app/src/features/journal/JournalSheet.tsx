@@ -115,7 +115,7 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
           <div className="flex items-center justify-between gap-3">
             <span className="text-[11px] text-[var(--text-3)]">{entry ? 'این روز قبلاً نوشته شده؛ ویرایش می‌شود.' : 'یک خط کافی است.'}</span>
             <button type="button" onClick={() => { if (originalRef.current) setConfirmOverwrite(true); else void save(); }} disabled={saving}
-              className="rounded-full bg-[var(--accent)] px-5 py-2 text-xs font-bold text-[var(--accent-on)] disabled:opacity-60">
+              className="min-h-12 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-[var(--accent-on)] shadow-[0_10px_28px_-16px_var(--accent)] disabled:opacity-60">
               {saving ? 'در حال ذخیره' : 'ذخیرهٔ روز'}
             </button>
           </div>

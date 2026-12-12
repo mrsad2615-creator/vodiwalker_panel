@@ -229,7 +229,7 @@ export function TaskModal() {
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="btn-royal flex-1 rounded-xl py-2.5 text-sm font-semibold disabled:opacity-50"
+              className="btn-royal min-h-12 flex-1 rounded-xl px-4 py-3 text-sm font-bold shadow-[0_10px_28px_-16px_var(--accent)] disabled:opacity-50"
             >
               {saving ? 'در حال ذخیره…' : editing ? 'ذخیره تغییرات' : 'ثبت وظیفه'}
             </button>

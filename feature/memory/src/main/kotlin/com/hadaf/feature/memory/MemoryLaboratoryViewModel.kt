@@ -305,6 +305,8 @@ class MemoryLaboratoryViewModel @Inject constructor(
 
     fun backToBriefing() {
         internalState.update { it.copy(stage = MemoryStageMode.BRIEFING, answers = emptyList(), lastResult = null) }
+        // Leaving mid-run is a measurement too: how long a person stayed before stopping.
+        viewModelScope.launch { repository.ux().onSessionAborted() }
     }
 
     fun backToOverview() {

@@ -594,6 +594,7 @@ private fun sectionName(section: UxInstrumentation.Section): BilingualText = whe
     UxInstrumentation.Section.ARENA -> BilingualText("آزمایشگاه", "Arena")
     UxInstrumentation.Section.JOURNEY -> BilingualText("مسیر ۳۶ مرحله", "Journey")
     UxInstrumentation.Section.ANALYTICS -> BilingualText("تحلیل", "Analytics")
+    UxInstrumentation.Section.ASSESSMENT -> BilingualText("ارزیابی پایه", "Assessment")
     UxInstrumentation.Section.LIBRARY -> BilingualText("کتابخانه", "Library")
     UxInstrumentation.Section.SETTINGS -> BilingualText("تنظیمات", "Settings")
 }
@@ -610,6 +611,8 @@ private fun measureName(measure: UxReporter.Reading.Measure): BilingualText = wh
         BilingualText("بازشدن در ۲۸ روز", "opens in 28 days")
     UxReporter.Reading.Measure.REMINDERS_FIRED ->
         BilingualText("یادآورهای رسیده", "reminders delivered")
+    UxReporter.Reading.Measure.REMINDER_LIFT_RATIO ->
+        BilingualText("جلسه در روز یادآور ÷ روز بی‌یادآور", "sessions per reminded day ÷ per quiet day")
 }
 
 /**
@@ -634,6 +637,11 @@ private fun readingText(reading: UxReporter.Reading, language: AppLanguage): Str
             BilingualText(
                 "${NexusFormat.percent(value, AppLanguage.FA)} ($n)",
                 "${NexusFormat.percent(value, language)} ($n)"
+            ).resolve(language)
+        UxReporter.Reading.Measure.REMINDER_LIFT_RATIO ->
+            BilingualText(
+                "×${NexusFormat.decimal(value, 2, AppLanguage.FA)} ($n)",
+                "×${NexusFormat.decimal(value, 2, language)} ($n)"
             ).resolve(language)
         else -> "$n"
     }

@@ -218,7 +218,10 @@ class DataSovereigntyViewModel @Inject constructor(
     }
 
     fun setDarkTheme(dark: Boolean) {
-        viewModelScope.launch { repository.updateDarkTheme(dark) }
+        viewModelScope.launch {
+            repository.updateDarkTheme(dark)
+            repository.ux().record(UxInstrumentation.Event.THEME_TOGGLED, if (dark) 1.0 else 0.0)
+        }
     }
 
     fun setRenderingTier(tier: RenderingTier) {
@@ -226,7 +229,10 @@ class DataSovereigntyViewModel @Inject constructor(
     }
 
     fun setFontScale(scale: Float) {
-        viewModelScope.launch { repository.updateFontScale(scale) }
+        viewModelScope.launch {
+            repository.updateFontScale(scale)
+            repository.ux().record(UxInstrumentation.Event.FONT_SCALE_CHANGED, scale.toDouble())
+        }
     }
 
     /**
@@ -277,7 +283,14 @@ class DataSovereigntyViewModel @Inject constructor(
     }
 
     fun setUxEvents(enabled: Boolean) {
-        viewModelScope.launch { repository.updateUxEventsEnabled(enabled) }
+        viewModelScope.launch {
+            // The switch is written first: recording the change would otherwise be the one event the
+            // recorder is about to be told not to record.
+            repository.updateUxEventsEnabled(enabled)
+            if (enabled) {
+                repository.ux().record(UxInstrumentation.Event.SETTINGS_OPENED, 1.0)
+            }
+        }
     }
 
     fun updateAudioAndHaptics(sfxVolume: Float, ambientVolume: Float, hapticsEnabled: Boolean) {
@@ -286,6 +299,10 @@ class DataSovereigntyViewModel @Inject constructor(
                 tactileSfxVolume = sfxVolume,
                 ambientDroneVolume = ambientVolume,
                 hapticsEnabled = hapticsEnabled
+            )
+            repository.ux().record(
+                UxInstrumentation.Event.HAPTICS_TOGGLED,
+                if (hapticsEnabled) 1.0 else 0.0
             )
         }
     }

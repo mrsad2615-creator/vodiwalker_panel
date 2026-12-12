@@ -34,7 +34,7 @@ the read-out needs a week of data), or **open** (known gap, named, not hidden).
 | **Arena** | completion rate; practice vs scored split; early stops | **shipped** — the HUD prints «جلسهٔ سنجیده» or «تمرین آزاد … صفر امتیاز» *before* the run, and the memory arena now has the 48 dp stop the other four already had. |
 | **Journey (36-stage path)** | taps per open | **shipped** — `journey_opened` fires when the map tab opens and when its start button launches the named protocol; the analytics reading prints the count with its n. |
 | **Analytics** | opens per week; which report version was seen | **shipped** — plus the new «سنجهٔ بخشها» card, which is the read-out for every section: one number, its n, and "too few" below six. |
-| **Assessment** | completion of the baseline | **open** — the baseline still has no reminder of its own; deliberately behind the weekly loop, which is the owner's stated priority. |
+| **Assessment** | completion of the baseline | **shipped** — the today-card offers the calibration *instead of* a protocol until the baseline exists (an accuracy with no reference score is a number without a denominator), and both events are recorded and read back in analytics. |
 | **Library / planner** | search-to-open; zero-result searches | **shipped** — every protocol open records whether it followed a search, and how long the query was. |
 | **Settings** | opened → changed; reminder on/off and window edits | **shipped** — reminder panel (hours, weekdays, off by default), measurement-log switch, both local. |
 | **Reminder delivery** | sessions after a fire vs days without | **shipped** — `AlarmManager` arms exactly one local alarm; the receiver re-asks the policy at fire time, posts at most one notification, records the delivery only if it was really posted, and re-arms. The settings screen prints the next allowed moment or the reason there is none. |
@@ -62,11 +62,13 @@ described as quiet, not as failure (tested: no guilt words in either language).
 2. ~~XP receipt per session~~ — shipped in v16.2: the post-session bar prints `scored session +20 ·
    open stage +8 · stage cleared +30 · gate +60 — total`, generated from the same call that pays it.
 3. ~~Reminder delivery~~ — shipped in v16.2: one alarm, one notification, re-armed, re-checked.
-4. **Assessment loop**: the baseline is the only surface with no route back into it.
+4. ~~Assessment loop~~ — shipped in v16.3, including its measurement.
 5. **Badge audit after four weeks**: Hamari's finding is that badges decay into noise. If a badge has
    not been looked at in four weeks, it gets removed rather than defended.
-6. **Onboarding measurement**: `onboarding_step` / `onboarding_finished` are declared but nothing emits
-   them yet — the funnel has no data until that is wired.
+6. ~~Onboarding measurement~~ — shipped in v16.3: seen and finished are both recorded, so the funnel
+   has data from the next first-run onward.
+7. **A shortcut for the fourth-minute stop**: the early-stop elapsed time will say whether protocols
+   are too long. Do not act on it before there are six stops to look at.
 
 ## Explicit non-goals
 

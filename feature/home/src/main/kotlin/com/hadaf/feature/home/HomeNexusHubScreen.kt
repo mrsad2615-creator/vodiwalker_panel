@@ -112,6 +112,14 @@ data class HomeNexusUiState(
     val unlockedMilestonesCount: Int = 0,
     /** The one thing home is for: what to do now, with the reason it was chosen printed beside it. */
     val todayAction: TodayActionUi? = null,
+    /**
+     * True when the baseline battery has never been completed.
+     *
+     * The today-card then offers the calibration instead of a protocol: an accuracy with no reference
+     * score beside it is a number without a denominator, and prescribing training before the baseline
+     * would be prescribing before measuring.
+     */
+    val baselineDue: Boolean = false,
     /** The week's pace, already reduced to a sentence plus the numbers behind it. */
     val weekPace: BilingualText? = null,
     val weekProgress: GoalEngine.WeekProgress? = null,
@@ -322,6 +330,7 @@ class HomeNexusViewModel @Inject constructor(
             recentSessions = recent,
             unlockedMilestonesCount = milestones.count { it.unlockedAtEpochMs != null },
             todayAction = todayAction,
+            baselineDue = profile?.baselineCompleted != true,
             weekPace = GoalCopy.weekPace(progress),
             weekProgress = progress,
             momentum = momentumUi
@@ -573,6 +582,49 @@ fun HomeNexusHubScreen(
             val accent = action?.let { colors.accentForLab(it.laboratory) } ?: colors.prestigeGold
             SpatialPanel(elevated = true, accentRim = accent, cornerRadius = 26.dp) {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    if (state.baselineDue) {
+                        // Before any training, the honest suggestion is the calibration itself.
+                        Text(
+                            text = BilingualText("امروز، همین حالا", "Today, right now").resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.prestigeGold
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = BilingualText(
+                                "کالیبراسیون پایه",
+                                "Baseline calibration"
+                            ).resolve(lang),
+                            style = NexusTheme.typography.editorialDisplay,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = BilingualText(
+                                "حدود ۸ دقیقه · چهار آزمایشگاه · یک بار",
+                                "About 8 minutes · four laboratories · once"
+                            ).resolve(lang),
+                            style = NexusTheme.typography.technicalMetadata,
+                            color = colors.inkSecondary
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = BilingualText(
+                                "چرا اول این؟ تا این سنجش انجام نشود، هر عددی که بعداً ببینی مرجعی برای مقایسه ندارد.",
+                                "Why first? Until this runs, any number you see later has no reference to be compared with."
+                            ).resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.inkSecondary
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PrecisionButton(
+                            text = BilingualText("شروع کالیبراسیون", "Start calibration").resolve(lang),
+                            leadingGlyph = NexusGlyph.PLAY,
+                            accentColor = colors.prestigeGold,
+                            onClick = onOpenAssessment
+                        )
+                        return@SpatialPanel
+                    }
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

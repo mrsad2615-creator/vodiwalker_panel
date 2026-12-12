@@ -54,6 +54,7 @@ import androidx.lifecycle.viewModelScope
 import com.hadaf.core.database.dao.AssessmentWithResultsRelation
 import com.hadaf.core.database.entity.BaselineRecord
 import com.hadaf.core.database.repository.HadafRepository
+import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.core.designsystem.components.EmptyStateIllustration
 import com.hadaf.core.designsystem.components.ExerciseTimer
 import com.hadaf.core.designsystem.components.LaboratoryHeader
@@ -116,6 +117,10 @@ class StandardizedAssessmentViewModel @Inject constructor(
         initialValue = AssessmentUiState()
     )
 
+    init {
+        viewModelScope.launch { repository.ux().record(UxInstrumentation.Event.ASSESSMENT_OPENED) }
+    }
+
     fun startBattery(isBaseline: Boolean) {
         localState.update {
             it.copy(
@@ -140,6 +145,10 @@ class StandardizedAssessmentViewModel @Inject constructor(
                 },
                 startedAtEpochMs = startedAtEpochMs,
                 labScores = labScores
+            )
+            repository.ux().record(
+                UxInstrumentation.Event.ASSESSMENT_FINISHED,
+                numericValue = if (batteryType == "BASELINE") 1.0 else 0.0
             )
             localState.update {
                 it.copy(

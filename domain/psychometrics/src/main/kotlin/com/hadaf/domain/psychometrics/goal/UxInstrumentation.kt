@@ -20,6 +20,7 @@ object UxInstrumentation {
         ARENA("arena"),
         JOURNEY("journey"),
         ANALYTICS("analytics"),
+        ASSESSMENT("assessment"),
         LIBRARY("library"),
         SETTINGS("settings");
 
@@ -55,6 +56,11 @@ object UxInstrumentation {
         STAGE_NODE_TAPPED("stage_node_tapped", Section.JOURNEY),
 
         ANALYTICS_OPENED("analytics_opened", Section.ANALYTICS),
+
+        ASSESSMENT_OPENED("assessment_opened", Section.ASSESSMENT),
+
+        /** A battery was committed; value = 1 for the baseline, 0 for an independent re-test. */
+        ASSESSMENT_FINISHED("assessment_finished", Section.ASSESSMENT),
 
         /** Which presentation was on screen, so a reading of the numbers can be reproduced. */
         REPORT_VIEWED("report_viewed", Section.ANALYTICS),

@@ -32,6 +32,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -71,6 +72,7 @@ import com.hadaf.core.designsystem.components.PrecisionButton
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.HadafNexusTheme
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.LaboratoryId
@@ -164,6 +166,16 @@ class RootShellViewModel @Inject constructor(
                 darkTheme = darkTheme,
                 focusLab = focusLab
             )
+            // Onboarding is the one funnel this app has: seen, then finished. Both are recorded, so
+            // the difference between them is a fact rather than an assumption.
+            repository.ux().record(UxInstrumentation.Event.ONBOARDING_FINISHED, 1.0)
+        }
+    }
+
+    /** Called once when the onboarding screen becomes visible. */
+    fun noteOnboardingShown() {
+        viewModelScope.launch {
+            repository.ux().record(UxInstrumentation.Event.ONBOARDING_STEP, 0.0)
         }
     }
 }
@@ -212,6 +224,7 @@ fun HadafRootApp(
 
         if (profile != null && !profile.onboardingCompleted) {
             EnvironmentalBackdrop(accentColor = colors.prestigeGold) {
+                LaunchedEffect(Unit) { viewModel.noteOnboardingShown() }
                 CinematicOnboardingFlow(
                     currentLanguage = lang,
                     isDarkTheme = darkTheme,

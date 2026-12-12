@@ -47,7 +47,16 @@ class UxReporter @Inject constructor(
             OPENS,
 
             /** Reminders actually delivered. */
-            REMINDERS_FIRED
+            REMINDERS_FIRED,
+
+            /**
+             * Sessions begun per day after a reminder, divided by sessions begun per day without one.
+             *
+             * 1.0 means the reminder changed nothing; above 1.0 it coincided with more starting. This
+             * is a coincidence measure over a self-chosen window, not a causal claim, and it needs
+             * both arms to clear the gate before the screen is allowed to print it as a verdict.
+             */
+            REMINDER_LIFT_RATIO
         }
     }
 
@@ -104,6 +113,14 @@ class UxReporter @Inject constructor(
                 claimable = count(UxInstrumentation.Event.ANALYTICS_OPENED) >= GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND
             ),
             Reading(
+                section = UxInstrumentation.Section.ASSESSMENT,
+                measure = Reading.Measure.OPENS,
+                value = count(UxInstrumentation.Event.ASSESSMENT_FINISHED).toDouble().takeIf { it > 0 },
+                n = count(UxInstrumentation.Event.ASSESSMENT_FINISHED),
+                claimable = count(UxInstrumentation.Event.ASSESSMENT_FINISHED) >=
+                    GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND
+            ),
+            Reading(
                 section = UxInstrumentation.Section.LIBRARY,
                 measure = Reading.Measure.OPENS,
                 value = count(UxInstrumentation.Event.LIBRARY_SEARCHED).toDouble().takeIf { it > 0 },
@@ -123,7 +140,52 @@ class UxReporter @Inject constructor(
                 value = count(UxInstrumentation.Event.REMINDER_FIRED).toDouble().takeIf { it > 0 },
                 n = count(UxInstrumentation.Event.REMINDER_FIRED),
                 claimable = count(UxInstrumentation.Event.REMINDER_FIRED) >= GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND
-            )
+            ),
+            reminderLift(events)
+        )
+    }
+
+    /**
+     * The two-arm comparison, computed from the log itself.
+     *
+     * Days are the unit: a day with a delivered reminder against a day without one, counting sessions
+     * begun on each. A window the person chose means the reminder and the session are not independent,
+     * so the result is reported as an association and the screen is told not to dress it as proof.
+     */
+    private fun reminderLift(events: List<com.hadaf.core.database.entity.UxEvent>): Reading {
+        val fireDays = events
+            .filter { it.eventName == UxInstrumentation.Event.REMINDER_FIRED.wireName }
+            .map { it.epochDay }
+            .toSet()
+        val startedByDay = events
+            .filter { it.eventName == UxInstrumentation.Event.SESSION_STARTED.wireName }
+            .groupingBy { it.epochDay }
+            .eachCount()
+
+        val remindedDays = fireDays
+        // Every day the app has any record of, minus the reminded ones. A day with neither a reminder
+        // nor a session still counts as a quiet day, otherwise the comparison would silently drop
+        // exactly the days the app was ignored — the days that make the denominator honest.
+        val quietDays = events.map { it.epochDay }.toSet() - fireDays
+
+        fun meanPerDay(days: Set<Long>): Double? {
+            if (days.isEmpty()) return null
+            return days.sumOf { (startedByDay[it] ?: 0).toDouble() } / days.size
+        }
+
+        val remindedMean = meanPerDay(remindedDays)
+        val quietMean = meanPerDay(quietDays)
+        val enough = remindedDays.size >= GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND &&
+            quietDays.size >= GoalEngine.MIN_SCORED_SESSIONS_FOR_WEEK_TREND
+        val ratio = if (remindedMean == null || quietMean == null || quietMean <= 0.0) null
+        else remindedMean / quietMean
+
+        return Reading(
+            section = UxInstrumentation.Section.HOME,
+            measure = Reading.Measure.REMINDER_LIFT_RATIO,
+            value = ratio,
+            n = remindedDays.size + quietDays.size,
+            claimable = enough && ratio != null
         )
     }
 

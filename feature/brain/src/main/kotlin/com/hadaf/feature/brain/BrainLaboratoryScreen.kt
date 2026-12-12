@@ -339,6 +339,8 @@ class BrainLaboratoryViewModel @Inject constructor(
 
     fun returnToOverview() {
         internalState.update { it.copy(stage = BrainStageMode.OVERVIEW) }
+        // Leaving mid-run is a measurement too: how long a person stayed before stopping.
+        viewModelScope.launch { repository.ux().onSessionAborted() }
     }
 }
 

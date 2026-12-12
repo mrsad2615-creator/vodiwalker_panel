@@ -1,3 +1,14 @@
+## v16.3 — The last sections get their numbers, and the baseline becomes the first suggestion (2026-12-01)
+
+Every section in `docs/UX_INSTRUMENTATION.md` now has both halves — an event that exists and a reading that prints it. Nothing in the app is measured by intention any more.
+
+1. **Early stops are measured with their duration.** `UxRecorder` remembers when an arena opened; the five laboratories' exit paths call `onSessionAborted()`, which records `session_stopped_early` with the elapsed milliseconds. A completed session clears the mark, so pressing back on the briefing screen is not counted as an abort. A stop after four seconds and a stop after four minutes are different findings.
+2. **Assessment is a measured section, and the baseline comes first.** `assessment_opened` fires when the battery screen appears and `assessment_finished` when a battery is committed (1 = baseline, 0 = re-test). More importantly, the today-card now offers the **calibration instead of a protocol** while `baselineCompleted` is false: an accuracy with no reference score beside it is a number without a denominator, and prescribing training before the baseline is prescribing before measuring.
+3. **Onboarding has a funnel.** `onboarding_step` (value 0 = seen) and `onboarding_finished`, recorded from the root view model. It is the only funnel this product has, and the difference between the two counts is now a fact rather than an assumption.
+4. **The reminder's effect is computed from both arms.** `UxReporter` compares sessions begun per *reminded* day with sessions begun per *quiet* day, over the log itself, and refuses to call the ratio claimable until each arm has six days. It is printed as `×1.00`, never as an effect size: a window the person chose is not a randomised trial, and the card does not pretend otherwise.
+5. **The settings toggles are measured** (theme, font scale, haptics), and the measurement switch records nothing on the way out — it is written first, so the one event it must not record cannot slip through.
+6. Tests stay at 332/332 (no new domain behaviour, only wiring), `android-check` 0 failures.
+
 ## v16.2 — The reminder actually fires, the log actually fills, and every number explains itself (2026-12-01)
 
 v16.1 built the goal loop and left three promises unkept: the reminder had a policy but no alarm, the measurement log had a table but no writers, and XP had a total but no receipt. This release closes all three, and adds the first checker that can see the modules the JVM gate cannot.

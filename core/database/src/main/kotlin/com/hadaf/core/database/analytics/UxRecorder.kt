@@ -30,6 +30,10 @@ class UxRecorder @Inject constructor(
     @Volatile
     private var firstTrialRecorded: Boolean = false
 
+    /** When the arena that is currently open began, or null when nothing is running. */
+    @Volatile
+    private var sessionStartedAtMs: Long? = null
+
     /**
      * Write one event.
      *
@@ -41,6 +45,11 @@ class UxRecorder @Inject constructor(
         numericValue: Double? = null,
         atEpochMs: Long = System.currentTimeMillis()
     ): Boolean {
+        if (event == UxInstrumentation.Event.SESSION_FINISHED ||
+            event == UxInstrumentation.Event.SESSION_AS_PRACTICE
+        ) {
+            clearOpenSession()
+        }
         val preference = database.profileDao().getPreference(HadafDatabase.DEFAULT_PROFILE_ID)
         if (preference != null && !preference.uxEventsEnabled) return false
         database.profileDao().insertUxEvent(
@@ -76,8 +85,31 @@ class UxRecorder @Inject constructor(
      * means — and so a sixth laboratory added later gets both measurements by calling one method.
      */
     suspend fun beginSession(atEpochMs: Long = System.currentTimeMillis()) {
+        sessionStartedAtMs = atEpochMs
         record(UxInstrumentation.Event.SESSION_STARTED, null, atEpochMs)
         onTrialBegan(atEpochMs)
+    }
+
+    /**
+     * Called when a run ends without completing — the person pressed stop, or the screen went away.
+     *
+     * The elapsed time is the useful part: a stop after four seconds and a stop after four minutes are
+     * different problems, and only one of them is about the protocol's length. Nothing is recorded
+     * when no session was open, so a back press on the briefing screen is not counted as an abort.
+     */
+    suspend fun onSessionAborted(atEpochMs: Long = System.currentTimeMillis()) {
+        val startedAt = sessionStartedAtMs ?: return
+        sessionStartedAtMs = null
+        record(
+            UxInstrumentation.Event.SESSION_STOPPED_EARLY,
+            (atEpochMs - startedAt).coerceAtLeast(0L).toDouble(),
+            atEpochMs
+        )
+    }
+
+    /** A completed run clears the open-session mark, so the later navigation is not an abort. */
+    private fun clearOpenSession() {
+        sessionStartedAtMs = null
     }
 
     /**

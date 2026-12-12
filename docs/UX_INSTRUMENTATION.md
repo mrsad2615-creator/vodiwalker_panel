@@ -71,3 +71,19 @@ reason the checker exists, and it is stated here rather than hidden.
 **Honesty note:** with no server and one local profile, every number in this document is a
 *self-measurement*. It can tell a single person whether their own week got easier to start. It cannot
 produce a cohort comparison, and nothing here should be quoted as one.
+
+## Status v16.3
+
+The last two sections that had a vocabulary but no data now have both:
+
+- **Assessment** — `assessment_opened` when the battery screen appears, `assessment_finished` when a
+  battery is committed (value 1 = baseline, 0 = independent re-test), and a read-out row in analytics.
+- **Onboarding** — `onboarding_step` (value 0 = the screen was seen) and `onboarding_finished`. The
+  difference between the two counts is the only funnel this product has, and it is now a fact.
+- **Early stops** — `session_stopped_early` carries the elapsed milliseconds of the run. A stop after
+  four seconds and a stop after four minutes are different findings, and only one of them is about a
+  protocol being too long.
+- **Reminder lift, both arms** — `UxReporter` now computes *sessions per reminded day ÷ sessions per
+  quiet day* from the log itself, and refuses to mark it claimable until each arm has six days. It is
+  printed as ×1.00-style ratio, never as an effect size, because a window the person chose is not a
+  randomised trial.

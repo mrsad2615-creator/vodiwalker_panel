@@ -1,6 +1,7 @@
 package com.dynova.testing
 
 import com.dynova.domain.model.*
+import com.dynova.domain.model.ActiveOverlayEngine
 import com.dynova.overlay.*
 import org.junit.Assert.*
 import org.junit.Test

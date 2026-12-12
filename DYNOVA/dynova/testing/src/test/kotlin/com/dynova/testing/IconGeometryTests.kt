@@ -81,7 +81,7 @@ class IconGeometryTests {
     fun thePauseIsTwoBarsNotOneBrokenRectangle() {
         val pause = IconGeometry.Pause
         assertEquals(2, pause.paths.size)
-        val [left, right] = pause.paths
+        val (left, right) = pause.paths
         // the two bars must be the same size, or the pause leans
         val leftPoints = left.flatMap { cmd -> if (cmd is Command.MoveTo) listOf(cmd.x) else emptyList() }
         val rightPoints = right.flatMap { cmd -> if (cmd is Command.MoveTo) listOf(cmd.x) else emptyList() }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.dynova.domain.engine.SmartPriorityEngine
 import com.dynova.domain.model.*
+import com.dynova.domain.model.ActiveOverlayEngine
 import com.dynova.settings.DynovaSettingsDataStore
 import com.dynova.overlay.*
 import kotlinx.coroutines.CoroutineScope

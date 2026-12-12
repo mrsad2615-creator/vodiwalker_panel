@@ -371,6 +371,11 @@ data class DynovaSettings(
     val unifiedActivityVisualProfiles: Map<ActivityVisualCategory, ActivityVisualProfile> = emptyMap(),
     val sizedActivityVisualProfiles: Map<ActivityVisualCategory, Map<IslandVisualSize, ActivityVisualProfile>> = emptyMap(),
     val hapticsEnabled: Boolean = true,
+    // One click per real music transport action (previous / next / play-pause). Not beat-synced:
+    // the app performs no audio analysis, so it never pretends to feel the music.
+    val hapticMusicEnabled: Boolean = true,
+    /** Haptic strength multiplier for the music pulse; 0.2..2.0, matches the preview's slider. */
+    val hapticIntensity: Float = 1f,
     val batterySaverMode: Boolean = false,
     val autoRespectSystemBatterySaver: Boolean = true,
 

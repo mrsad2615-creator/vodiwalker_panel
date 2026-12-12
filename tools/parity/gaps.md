@@ -5,7 +5,7 @@ and no Kotlin presentation source contains it. It does not by itself mean the fe
 absent: the number may be runtime-only, or the row may be worded differently. Each entry
 has to be resolved by reading the screen.
 
-## MUSIC (36)
+## MUSIC (31)
 
 - SYNTHWAVE
 - متخصص موسیقی: فقط در بال کپسول موسیقی و صحنهٔ پنل موزیک حضور دارد؛ هیچ دخالتی در تماس، اعلان، تایمر یا شارژ ندارد.
@@ -18,20 +18,15 @@ has to be resolved by reading the screen.
 - درخشش ضرباندار (گیرهسر و گوشواره)
 - نور صحنه و ذرات باس
 - امتیاز تراک، کیو و جبران تأخیر
-- مستر صدا: EQ، بلندی، هپتیک و میدان فضایی
 - همهٔ این بخش روی گراف واقعی Web Audio اثر میگذارد (نه فقط نمایش): شش بیکواد پیکینگ، گین خودکار با سقف پیک، پن equal-power و ویبراسیون واقعی اندروید.
 - فعالسازی EQ
 - بایپس واقعی بیکوادها؛ باندهای 0dB هیچ نودی نمیسازند
 - پریست صدا
-- 60HzHz
 - 0 dB
-- 170Hz
-- 480Hz
 - نرمالسازی بلندی (LUFS-like)
 - گین خودکار تا هدف؛ هرگز بالای −1dBFS پیک نمیرود (لیمیتر true-peak نیست)
 - هپتیک موسیقی (نوع Music Haptics)
 - شدت لمس (0٫2 تا 2 برابر)
-- قوی
 - میدان فضایی equal-power
 - پن و عمق روی پنر استریو؛ عرض 0٪ مونو، 100٪ کامل
 - جایگاه استریو (چپ ↔ راست)

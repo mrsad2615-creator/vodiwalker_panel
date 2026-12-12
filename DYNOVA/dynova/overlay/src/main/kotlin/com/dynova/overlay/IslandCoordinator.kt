@@ -925,6 +925,7 @@ class IslandCoordinator(
         }
         dismissedPausedMusicSig.value = null
         mediaEngine.togglePlayPause()
+        pulseMusicHaptic()
     }
 
     fun onMusicNext() {
@@ -936,6 +937,7 @@ class IslandCoordinator(
         }
         dismissedPausedMusicSig.value = null
         mediaEngine.skipNext()
+        pulseMusicHaptic()
     }
 
     fun onMusicPrevious() {
@@ -947,6 +949,20 @@ class IslandCoordinator(
         }
         dismissedPausedMusicSig.value = null
         mediaEngine.skipPrevious()
+        pulseMusicHaptic()
+    }
+
+    /**
+     * One haptic click on a real transport action, scaled by the user's haptic-strength setting.
+     *
+     * This is not beat-synced haptics: the app performs no audio analysis, so firing on a beat
+     * would be a lie. It fires because *the user pressed a button*, which is honest and is what
+     * the music page's haptics row describes.
+     */
+    private fun pulseMusicHaptic() {
+        val settings = settingsRepository.settings.value
+        if (!settings.hapticMusicEnabled) return
+        hapticEngine.musicPulse(settings.hapticIntensity)
     }
 
     fun onMusicSeekFraction(fraction: Float) {

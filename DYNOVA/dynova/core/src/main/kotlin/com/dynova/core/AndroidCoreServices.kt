@@ -408,6 +408,24 @@ class HapticEngine(context: Context) {
         }
     }
 
+    /**
+     * A single beat of the music haptic.
+     *
+     * Deliberately a click, not a beat detector: the app has no audio analysis, so this fires only
+     * on a real transport action (track change, play/pause) or an explicit user trigger. It must
+     * never imply the phone is listening to the music.
+     *
+     * @param intensity 0.2..2.0, the user's "haptic strength" setting.
+     */
+    fun musicPulse(intensity: Float) {
+        if (!isAllowed()) return
+        runCatching {
+            val amplitude = (72 * intensity.coerceIn(0.2f, 2f)).toInt().coerceIn(15, 255)
+            val durationMs = (26 * intensity.coerceIn(0.2f, 2f)).toLong().coerceIn(14L, 55L)
+            vibrator?.vibrate(VibrationEffect.createOneShot(durationMs, amplitude))
+        }
+    }
+
     private fun vibratePredefined(effectId: Int) {
         runCatching {
             vibrator?.vibrate(VibrationEffect.createPredefined(effectId))

@@ -31,13 +31,13 @@
    }
   },
   "MUSIC": {
-   "labelsMatched": 94,
+   "labelsMatched": 100,
    "controls": {
     "DynovaSettingRow": 18,
     "DynovaToggle": 13,
     "DynovaSlider": 3,
     "DynovaSegmentedControl": 2,
-    "DynovaSectionHeader": 6
+    "DynovaSectionHeader": 7
    }
   },
   "NOTIFICATIONS": {

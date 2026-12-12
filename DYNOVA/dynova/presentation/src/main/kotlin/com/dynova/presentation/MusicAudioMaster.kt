@@ -105,7 +105,7 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
-        DynovaSectionHeader(title = if (fa) "مستر صدا" else "AUDIO MASTER")
+        DynovaSectionHeader(title = if (fa) "مستر صدا: EQ، بلندی، هپتیک و میدان فضایی" else "AUDIO MASTER: EQ, LOUDNESS, HAPTICS & SPATIAL")
         GlassCard {
             DynovaSettingRow(icon = DynovaIcons.Sliders, title = if (fa) "اکولایزر شش‌باندی" else "Six-band equalizer",
                 subtitle = if (fa) "برای خروجی فایل انتخاب‌شده" else "For the selected file export",
@@ -124,8 +124,13 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                 }
             }
             Spacer(Modifier.height(8.dp))
+            // Band names match the preview's labels exactly ("۶۰Hz".."۱۱kHz"). The old template
+            // printed "11.0 kHz" with a bare fraction and left the Persian form reading "۶۰HzHz".
+            val bandLabelsFa = listOf("۶۰Hz", "۱۷۰Hz", "۴۸۰Hz", "۱٫۴kHz", "۴٫۲kHz", "۱۱kHz")
+            val bandLabelsEn = listOf("60 Hz", "170 Hz", "480 Hz", "1.4 kHz", "4.2 kHz", "11 kHz")
             MusicEqualizer.bands.forEachIndexed { index, band ->
-                val label = if (band.frequencyHz >= 1000) "${band.frequencyHz / 1000.0} kHz" else "${band.frequencyHz.toInt()} Hz"
+                val label = if (fa) bandLabelsFa.getOrElse(index) { bandLabelsFa.last() }
+                    else bandLabelsEn.getOrElse(index) { bandLabelsEn.last() }
                 DynovaSlider(title = label, valueText = "${gains[index]} dB", value = gains[index].toFloat(),
                     valueRange = -12f..12f, enabled = settings.musicEqEnabled,
                     onValueChange = { value ->
@@ -169,6 +174,26 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                 else "This processes the chosen WAV only; it does not alter other apps' audio.",
                 style = DynovaTheme.typography.caption, color = colors.textSecondary)
             Spacer(Modifier.height(8.dp))
+            // Haptics for music transport. Honest framing: one click per real action, not
+            // beat-synced, because the app does no audio analysis.
+            DynovaDivider()
+            DynovaSettingRow(icon = DynovaIcons.Vibrate,
+                title = if (fa) "هپتیک موسیقی" else "Music haptics",
+                subtitle = if (fa) "یک تپ روی هر اقدام واقعی (قبلی، بعدی، پخش/مکث) — نه همگام با ضرب صدا"
+                    else "One click per real action (previous, next, play/pause), not beat-synced",
+                active = settings.hapticMusicEnabled, trailing = {
+                    DynovaToggle(settings.hapticMusicEnabled, { enabled ->
+                        scope.launch { repo.update { it.copy(hapticMusicEnabled = enabled) } }
+                    })
+                })
+            if (settings.hapticMusicEnabled) {
+                DynovaSlider(title = if (fa) "شدت لمس" else "Haptic strength",
+                    value = settings.hapticIntensity, valueRange = 0.2f..2f,
+                    valueText = "${String.format("%.1f", settings.hapticIntensity)}×",
+                    onValueChange = { value -> scope.launch { repo.update { it.copy(hapticIntensity = value) } } })
+                DynovaText(if (fa) "آرام — متعادل — قوی" else "Gentle — Balanced — Strong",
+                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
+            }
             GlassButton(text = if (fa) "انتخاب فایل WAV" else "Choose WAV file", icon = DynovaIcons.MusicNote,
                 modifier = Modifier.fillMaxWidth(), enabled = !working,
                 onClick = { inputPicker.launch(arrayOf("audio/wav", "audio/x-wav")) })

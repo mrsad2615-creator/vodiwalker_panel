@@ -150,6 +150,8 @@ class DynovaSettingsDataStore(
         val SIZED_ACTIVITY_STYLES = stringPreferencesKey("activity_size_styles_v609")
         val UNIFIED_ACTIVITY_STYLES = stringPreferencesKey("activity_unified_styles_v641")
         val HAPTICS_ENABLED = booleanPreferencesKey("haptics_enabled")
+        val HAPTIC_MUSIC_ENABLED = booleanPreferencesKey("haptic_music_enabled")
+        val HAPTIC_INTENSITY = floatPreferencesKey("haptic_intensity")
         val BATTERY_SAVER_MODE = booleanPreferencesKey("battery_saver_mode")
         val AUTO_SYSTEM_BATTERY_SAVER = booleanPreferencesKey("auto_system_battery_saver")
 
@@ -459,6 +461,8 @@ class DynovaSettingsDataStore(
             unifiedActivityVisualProfiles = decodeActivityProfiles(this[Keys.UNIFIED_ACTIVITY_STYLES]),
             sizedActivityVisualProfiles = decodeSizedProfiles(this[Keys.SIZED_ACTIVITY_STYLES]),
             hapticsEnabled = this[Keys.HAPTICS_ENABLED] ?: defaults.hapticsEnabled,
+            hapticMusicEnabled = this[Keys.HAPTIC_MUSIC_ENABLED] ?: defaults.hapticMusicEnabled,
+            hapticIntensity = (this[Keys.HAPTIC_INTENSITY] ?: defaults.hapticIntensity).coerceIn(0.2f, 2f),
             batterySaverMode = this[Keys.BATTERY_SAVER_MODE] ?: defaults.batterySaverMode,
             autoRespectSystemBatterySaver = this[Keys.AUTO_SYSTEM_BATTERY_SAVER] ?: defaults.autoRespectSystemBatterySaver,
             gestureSensitivity = enumOrDefault(this[Keys.GESTURE_SENSITIVITY], defaults.gestureSensitivity),
@@ -576,6 +580,8 @@ class DynovaSettingsDataStore(
         this[Keys.UNIFIED_ACTIVITY_STYLES] = encodeActivityProfiles(s.unifiedActivityVisualProfiles)
         this[Keys.SIZED_ACTIVITY_STYLES] = encodeSizedProfiles(s.sizedActivityVisualProfiles)
         this[Keys.HAPTICS_ENABLED] = s.hapticsEnabled
+        this[Keys.HAPTIC_MUSIC_ENABLED] = s.hapticMusicEnabled
+        this[Keys.HAPTIC_INTENSITY] = s.hapticIntensity.coerceIn(0.2f, 2f)
         this[Keys.BATTERY_SAVER_MODE] = s.batterySaverMode
         this[Keys.AUTO_SYSTEM_BATTERY_SAVER] = s.autoRespectSystemBatterySaver
         this[Keys.GESTURE_SENSITIVITY] = s.gestureSensitivity.name
@@ -829,6 +835,8 @@ class DynovaSettingsDataStore(
             put("musicEqGains", MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(","))
             put("animationSpeed", s.animationSpeed.name)
             put("hapticsEnabled", s.hapticsEnabled)
+            put("hapticMusicEnabled", s.hapticMusicEnabled)
+            put("hapticIntensity", s.hapticIntensity.coerceIn(0.2f, 2f).toDouble())
             put("musicVisualizerStyle", s.musicVisualizerStyle.name)
             put("edgeLightShowMode", s.edgeLightShowMode.name)
             put("activityVisualProfiles", org.json.JSONObject(encodeActivityProfiles(s.activityVisualProfiles)))
@@ -933,6 +941,9 @@ class DynovaSettingsDataStore(
                 musicEqGains = if (json.has("musicEqGains")) MusicEqualizer.normalizeGains(json.optString("musicEqGains").split(',').map { it.toDoubleOrNull() ?: 0.0 }) else cur.musicEqGains,
                 animationSpeed = enumOrDefault(json.optString("animationSpeed"), cur.animationSpeed),
                 hapticsEnabled = json.optBoolean("hapticsEnabled", cur.hapticsEnabled),
+                hapticMusicEnabled = json.optBoolean("hapticMusicEnabled", cur.hapticMusicEnabled),
+                hapticIntensity = json.optDouble("hapticIntensity", cur.hapticIntensity.toDouble())
+                    .toFloat().coerceIn(0.2f, 2f),
                 musicVisualizerStyle = enumOrDefault(json.optString("musicVisualizerStyle"), cur.musicVisualizerStyle),
                 edgeLightShowMode = enumOrDefault(json.optString("edgeLightShowMode"), cur.edgeLightShowMode),
                 activityVisualProfiles = json.optJSONObject("activityVisualProfiles")?.let { decodeActivityProfiles(it.toString()) } ?: cur.activityVisualProfiles,

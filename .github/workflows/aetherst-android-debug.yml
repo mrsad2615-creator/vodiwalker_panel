@@ -699,35 +699,47 @@ jobs:
           SOURCE_RUN_ID: ${{ inputs.publish_apk_run_id }}
         run: |
           set -euo pipefail
-          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]]
+          fail() {
+            local title="$1" message="$2"
+            message="$(printf '%s' "$message" | tr '\r\n' '  ' | cut -c1-1800)"
+            echo "::error title=${title}::${message}"
+            exit 1
+          }
+          [[ "$SOURCE_RUN_ID" =~ ^[0-9]+$ ]] || fail "Invalid source run ID" "$SOURCE_RUN_ID"
           arm64="$(find dist/input -type f -name '*arm64-v8a*.apk' -print -quit)"
           universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
-          test -s "$arm64"
-          test -s "$universal"
+          test -s "$arm64" || fail "Missing arm64 APK" "Files: $(find dist/input -type f -printf '%p (%s bytes) ' )"
+          test -s "$universal" || fail "Missing universal APK" "Files: $(find dist/input -type f -printf '%p (%s bytes) ' )"
+          echo "Selected APKs: $arm64 ($(stat -c %s "$arm64") bytes), $universal ($(stat -c %s "$universal") bytes)"
 
-          source_sha="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" --jq '.head_sha')"
-          [[ "$source_sha" =~ ^[a-f0-9]{40}$ ]]
+          source_sha_output="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${SOURCE_RUN_ID}" --jq '.head_sha' 2>&1)" || fail "Could not read source run" "$source_sha_output"
+          source_sha="$source_sha_output"
+          [[ "$source_sha" =~ ^[a-f0-9]{40}$ ]] || fail "Invalid source commit SHA" "$source_sha"
           mkdir -p dist/release
           cp "$arm64" dist/release/AetherST-debug-arm64-v8a.apk
           cp "$universal" dist/release/AetherST-debug-universal.apk
 
           release_tag="aetherst-preview-apk-${SOURCE_RUN_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           title="AetherST debug APKs (build run ${SOURCE_RUN_ID})"
-          notes=$(printf 'Debug-signed preview APKs from CI run %s.\n\nSource commit: %s\nBuild run: https://github.com/%s/actions/runs/%s\n\n* arm64-v8a (most Android phones): AetherST-debug-arm64-v8a.apk\n* universal: AetherST-debug-universal.apk\n\nPreview APKs are not a Play Store release.' "$SOURCE_RUN_ID" "$source_sha" "$GITHUB_REPOSITORY" "$SOURCE_RUN_ID")
-          gh release create "$release_tag" \
+          notes=$(printf 'Debug-signed preview APKs from CI run %s.\n\nSource commit: %s\n\nBuild run: https://github.com/%s/actions/runs/%s\n\n* arm64-v8a (most Android phones): AetherST-debug-arm64-v8a.apk\n* universal: AetherST-debug-universal.apk\n\nPreview APKs are not a Play Store release.' "$SOURCE_RUN_ID" "$source_sha" "$GITHUB_REPOSITORY" "$SOURCE_RUN_ID")
+          if ! gh release create "$release_tag" \
             dist/release/*.apk \
             --repo "$GITHUB_REPOSITORY" \
             --draft \
             --prerelease \
             --title "$title" \
             --target "$source_sha" \
-            --notes "$notes"
-          gh release edit "$release_tag" \
+            --notes "$notes" > /tmp/release-create.log 2>&1; then
+            fail "GitHub release creation failed" "$(cat /tmp/release-create.log)"
+          fi
+          if ! gh release edit "$release_tag" \
             --repo "$GITHUB_REPOSITORY" \
             --draft=false \
             --prerelease \
             --title "$title" \
-            --notes "$notes"
+            --notes "$notes" > /tmp/release-edit.log 2>&1; then
+            fail "GitHub release publishing failed" "$(cat /tmp/release-edit.log)"
+          fi
 
           download_base="https://github.com/${GITHUB_REPOSITORY}/releases/download/${release_tag}"
           {

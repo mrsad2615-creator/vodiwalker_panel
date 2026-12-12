@@ -48,7 +48,7 @@ internal fun PixelCompanionStage(playing: Boolean, screenOn: Boolean, batterySav
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
     val animate = playing && screenOn && resumed && !batterySaver &&
-        !DynovaTheme.motion.batterySaverActive && ValueAnimator.areAnimatorsEnabled()
+        !DynovaTheme.motion.batterySaverActive && !DynovaTheme.motion.animationsSuppressed && ValueAnimator.areAnimatorsEnabled()
     val phase = if (animate) {
         val transition = rememberInfiniteTransition(label = "pixelCompanion")
         val value by transition.animateFloat(-1f, 1f,

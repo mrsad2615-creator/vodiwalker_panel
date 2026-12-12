@@ -106,6 +106,8 @@ class DynovaSettingsDataStore(
         val SHOW_CLOCK_IDLE = booleanPreferencesKey("show_clock_idle_v3")
         val AUTO_COLLAPSE_EXP_SEC = intPreferencesKey("auto_collapse_exp_sec_v6")
         val PAUSED_MUSIC_TIMEOUT_SEC = intPreferencesKey("paused_music_timeout_sec_v6")
+        val COMPANION_ENABLED = booleanPreferencesKey("companion_enabled_v1")
+        val MUSIC_WING_MODE = intPreferencesKey("music_wing_mode_v1")
         val MUSIC_EQ_ENABLED = booleanPreferencesKey("music_eq_enabled_v1")
         val MUSIC_EQ_GAINS = stringPreferencesKey("music_eq_gains_v1")
         val MUSIC_SPATIAL_ENABLED = booleanPreferencesKey("music_spatial_enabled_v1")
@@ -389,6 +391,7 @@ class DynovaSettingsDataStore(
         offsetYDp = offsetYDp.coerceIn(-32, 120),
         autoCollapseExpandedSeconds = if (autoCollapseExpandedSeconds <= 0) 0 else autoCollapseExpandedSeconds.coerceIn(4, 20),
         pausedMusicTimeoutSeconds = if (pausedMusicTimeoutSeconds <= 0) 0 else pausedMusicTimeoutSeconds.coerceIn(10, 600),
+        musicWingMode = musicWingMode.coerceIn(0, 2),
         musicEqGains = MusicEqualizer.normalizeGains(musicEqGains),
         musicSpatialDistance = (if (musicSpatialDistance.isFinite()) musicSpatialDistance else 0f).coerceIn(0f, 1f),
         lightShowIntensity = (if (lightShowIntensity.isFinite()) lightShowIntensity else 0.72f).coerceIn(0.20f, 1.0f),
@@ -410,6 +413,8 @@ class DynovaSettingsDataStore(
             showClockWhenIdle = this[Keys.SHOW_CLOCK_IDLE] ?: defaults.showClockWhenIdle,
             autoCollapseExpandedSeconds = this[Keys.AUTO_COLLAPSE_EXP_SEC] ?: defaults.autoCollapseExpandedSeconds,
             pausedMusicTimeoutSeconds = this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] ?: defaults.pausedMusicTimeoutSeconds,
+            companionEnabled = this[Keys.COMPANION_ENABLED] ?: defaults.companionEnabled,
+            musicWingMode = (this[Keys.MUSIC_WING_MODE] ?: defaults.musicWingMode).coerceIn(0, 2),
             musicEqEnabled = this[Keys.MUSIC_EQ_ENABLED] ?: defaults.musicEqEnabled,
             musicSpatialEnabled = this[Keys.MUSIC_SPATIAL_ENABLED] ?: defaults.musicSpatialEnabled,
             musicSpatialDistance = this[Keys.MUSIC_SPATIAL_DISTANCE] ?: defaults.musicSpatialDistance,
@@ -525,6 +530,8 @@ class DynovaSettingsDataStore(
         this[Keys.SHOW_CLOCK_IDLE] = s.showClockWhenIdle
         this[Keys.AUTO_COLLAPSE_EXP_SEC] = s.autoCollapseExpandedSeconds
         this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] = s.pausedMusicTimeoutSeconds
+        this[Keys.COMPANION_ENABLED] = s.companionEnabled
+        this[Keys.MUSIC_WING_MODE] = s.musicWingMode.coerceIn(0, 2)
         this[Keys.MUSIC_EQ_ENABLED] = s.musicEqEnabled
         this[Keys.MUSIC_SPATIAL_ENABLED] = s.musicSpatialEnabled
         this[Keys.MUSIC_SPATIAL_DISTANCE] = s.musicSpatialDistance
@@ -803,6 +810,8 @@ class DynovaSettingsDataStore(
             put("showClockWhenIdle", s.showClockWhenIdle)
             put("autoCollapseExpandedSeconds", s.autoCollapseExpandedSeconds)
             put("pausedMusicTimeoutSeconds", s.pausedMusicTimeoutSeconds)
+            put("companionEnabled", s.companionEnabled)
+            put("musicWingMode", s.musicWingMode)
             put("musicEqEnabled", s.musicEqEnabled)
             put("musicSpatialEnabled", s.musicSpatialEnabled)
             put("musicSpatialDistance", s.musicSpatialDistance.toDouble())
@@ -903,6 +912,8 @@ class DynovaSettingsDataStore(
                 showClockWhenIdle = json.optBoolean("showClockWhenIdle", cur.showClockWhenIdle),
                 autoCollapseExpandedSeconds = json.optInt("autoCollapseExpandedSeconds", cur.autoCollapseExpandedSeconds),
                 pausedMusicTimeoutSeconds = json.optInt("pausedMusicTimeoutSeconds", cur.pausedMusicTimeoutSeconds),
+                companionEnabled = json.optBoolean("companionEnabled", cur.companionEnabled),
+                musicWingMode = json.optInt("musicWingMode", cur.musicWingMode).coerceIn(0, 2),
                 musicEqEnabled = json.optBoolean("musicEqEnabled", cur.musicEqEnabled),
                 musicSpatialEnabled = json.optBoolean("musicSpatialEnabled", cur.musicSpatialEnabled),
                 musicSpatialDistance = json.optDouble("musicSpatialDistance", cur.musicSpatialDistance.toDouble()).toFloat(),

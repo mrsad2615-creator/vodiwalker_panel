@@ -1046,8 +1046,23 @@ internal fun MusicSettingsScreen(
                     DynovaText(if (isFa) "صحنهٔ همراه دی‌جی" else "Pixel DJ stage",
                         style = DynovaTheme.typography.title, color = colors.textHeadline)
                     Spacer(Modifier.height(8.dp))
-                    PixelCompanionStage(playing = music?.isPlaying == true, screenOn = screenOn,
-                        batterySaver = settings.batterySaverMode, height = 204.dp)
+                    DynovaSettingRow(icon = DynovaIcons.Appearance,
+                        title = if (isFa) "نمایش همراه" else "Show companion",
+                        active = settings.companionEnabled,
+                        trailing = { DynovaToggle(settings.companionEnabled, { enabled ->
+                            scope.launch { repo.update { it.copy(companionEnabled = enabled) } }
+                        }) })
+                    if (settings.companionEnabled) {
+                        PixelCompanionStage(playing = music?.isPlaying == true, screenOn = screenOn,
+                            batterySaver = settings.batterySaverMode, height = 204.dp)
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    DynovaText(if (isFa) "بال کپسول موسیقی" else "Music capsule wing",
+                        style = DynovaTheme.typography.label, color = colors.textHeadline)
+                    Spacer(Modifier.height(8.dp))
+                    DynovaSegmentedControl(options = if (isFa) listOf("همراه", "اکولایزر", "کاور") else listOf("Companion", "Equalizer", "Artwork"),
+                        selectedIndex = settings.musicWingMode.coerceIn(0, 2),
+                        onSelect = { index -> scope.launch { repo.update { it.copy(musicWingMode = index) } } })
                     Spacer(Modifier.height(8.dp))
                     DynovaText(if (isFa) "حرکت تزئینی با وضعیت پخش فعال می‌شود و تحلیل ضرب صدا نیست." else "Decorative motion follows playback state; it does not analyze the beat.",
                         style = DynovaTheme.typography.caption, color = colors.textSecondary)

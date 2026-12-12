@@ -70,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
@@ -1273,7 +1274,22 @@ private fun CompactMusicPill(
             }
         },
         trailing = {
-            if (settings.waveformEnabled) {
+            if (settings.musicWingMode == 0 && settings.companionEnabled) {
+                val phase = if (animateLive && !DynovaTheme.motion.animationsSuppressed && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                    val transition = rememberInfiniteTransition(label = "companionWing")
+                    val value by transition.animateFloat(-1f, 1f,
+                        infiniteRepeatable(tween(650), RepeatMode.Reverse), label = "wingMotion")
+                    value
+                } else 0f
+                Image(painter = painterResource(R.drawable.pixel_companion_face), contentDescription = null,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    modifier = Modifier.size(badgeSize).graphicsLayer { rotationZ = phase * 3f })
+            } else if (settings.musicWingMode == 2 && settings.showAlbumArtwork) {
+                MusicArtworkView(artworkKey = activity.artworkCacheKey,
+                    trackSignature = "${activity.trackSignature}_wing_$artworkVersion", artworkCache = artworkCache,
+                    size = badgeSize, cornerRadius = (badgeSize / 3).coerceAtLeast(6.dp),
+                    rotate = false, showSoftHalo = false)
+            } else if (settings.waveformEnabled) {
                 DynovaMusicVisualizer(
                     isPlaying = activity.isPlaying && screenInteractive,
                     style = settings.musicVisualizerStyle,

@@ -286,7 +286,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
-        item(key = "pixel_companion") {
+        if (settings.companionEnabled) item(key = "pixel_companion") {
             GlassCard {
                 DynovaText(if (fa) "همراه پیکسلی" else "Pixel companion", style = DynovaTheme.typography.title, color = colors.textHeadline)
                 Spacer(Modifier.height(8.dp))

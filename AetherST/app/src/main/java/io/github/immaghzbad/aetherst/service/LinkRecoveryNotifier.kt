@@ -5,7 +5,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import androidx.core.app.NotificationCompat
 import io.github.immaghzbad.aetherst.MainActivity
 import io.github.immaghzbad.aetherst.R
@@ -31,7 +30,7 @@ internal object LinkRecoveryNotifier {
             if (notice.at <= lastPostedAt) return
             try {
                 val manager = appContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && manager.getNotificationChannel(AetherVpnService.ALERT_CHANNEL_ID) == null) {
+                if (manager.getNotificationChannel(AetherVpnService.ALERT_CHANNEL_ID) == null) {
                     manager.createNotificationChannel(
                         NotificationChannel(
                             AetherVpnService.ALERT_CHANNEL_ID,

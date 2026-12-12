@@ -1511,12 +1511,19 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /** Starts Psiphon once per session (a second start() would build a second tunnel); blocking, bounded. */
-    private suspend fun startPsiphonOnce(cfg: AetherConfig, upstream: String?, label: String): Boolean {
+    private suspend fun startPsiphonOnce(
+        cfg: AetherConfig,
+        upstream: String?,
+        label: String,
+        attemptId: Long? = null,
+    ): Boolean {
+        if (attemptId != null && activeAttemptId.get() != attemptId) return false
         if (PsiphonController.isRunning()) {
             LogRepository.i("[Controller] Psiphon already running -> reusing its tunnel")
             return true
         }
         return psiphonStartMutex.withLock {
+            if (attemptId != null && activeAttemptId.get() != attemptId) return@withLock false
             if (PsiphonController.isRunning()) {
                 LogRepository.i("[Controller] Psiphon already running (started early) -> reusing its tunnel")
                 return@withLock true
@@ -3533,66 +3540,86 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (!selectedPsiphonChain(cfg)) return
         chainRetryJob?.cancel()
         chainRetryJob = scope.launch {
-            while (isActive && activeAttemptId.get() == attemptId && !chainTunnelsUp()) {
-                val status = _status.value
-                if (!ConnectionStartPolicy.shouldKeepSelectedChainRetry(status)) break
-                // A transient underlay reconnect must pause, not kill, the only retry loop for the explicitly selected
-                // chain. Resume as soon as the same session returns to RUNNING.
-                if (!ConnectionStartPolicy.canAttemptSelectedChainRetry(status)) {
-                    delay(1_000.milliseconds)
-                    continue
-                }
-                try {
-                    delay(CHAIN_RETRY_BACKOFF_MS)
-                    if (!isActive || activeAttemptId.get() != attemptId) break
-                    if (!ConnectionStartPolicy.canAttemptSelectedChainRetry(_status.value)) continue
-                    val current = scoutSessionConfig ?: liveConfig()
-                    if (!selectedPsiphonChain(current)) break
-                    val live = runner
-                    if (!ConnectionStartPolicy.isSelectedChainUnderlayReady(live.connectionStatus.value)) {
-                        LogRepository.i("[Controller] Psiphon retry waits: the underlay core is not up yet; the VPN/TUN remains in place")
-                        continue
-                    }
-                    val upstream = "http://127.0.0.1:${httpEntryPoint(current)}"
-                    LogRepository.i("[Controller] retrying the selected Psiphon chain over the live ${current.protocol} underlay")
-                    psiphonChaining = true
-                    // PsiphonTunnel is a process-global SDK singleton: share the same mutex as initial, rescue, and
-                    // chain-watch starts so a retry cannot race a second start against the selected route.
-                    val started = startPsiphonOnce(current, upstream, "Psiphon.retry") && PsiphonController.isRunning()
-                    if (!started) {
-                        LogRepository.w("[Controller] selected Psiphon retry did not start; the VPN/TUN remains up")
-                        continue
-                    }
-                    val stable = awaitPsiphonStable(timeoutSec = 20)
-                    val socksPort = PsiphonController.getSocksPort()
-                    if (stable && socksPort != null && activeAttemptId.get() == attemptId &&
-                        _status.value == ConnectionStatus.RUNNING &&
-                        ConnectionStartPolicy.isSelectedChainUnderlayReady(live.connectionStatus.value)
-                    ) {
-                        val proxyUrl = PsiphonController.getUpstreamProxy()
-                        ActiveProxyProvider.psiphonProxyUrl = proxyUrl
-                        val liveConfigNow = scoutSessionConfig ?: current
-                        val chained = liveConfigNow.copy(upstreamProxyEnabled = true, upstreamProxy = proxyUrl)
-                        // chainUp normally cancels a pending retry; this coroutine is the successful retry itself.
-                        chainRetryJob = null
-                        chainUp(chained, attemptId, directAlive = true)
-                        notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
-                        break
-                    }
-                    LogRepository.w("[Controller] selected Psiphon retry did not stabilize on its SOCKS listener; the VPN/TUN remains up")
-                    runCatching { PsiphonController.stop() }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    LogRepository.w("[Controller] selected Psiphon retry failed; the VPN/TUN remains up: ${e.localizedMessage}")
-                    runCatching { PsiphonController.stop() }
-                } finally {
-                    psiphonChaining = false
-                }
+            var keepRetrying = true
+            while (isActive && activeAttemptId.get() == attemptId && !chainTunnelsUp() && keepRetrying) {
+                keepRetrying = retrySelectedPsiphonChainOnce(attemptId)
             }
             if (activeAttemptId.get() == attemptId && chainTunnelsUp() && Bridge.linkNotice.value.kind == LinkNoticeKind.PSIPHON_RETRYING) {
                 Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.NONE)
             }
+        }
+    }
+
+    /** One backoff/poll iteration. Returns false when the session or its explicit Psiphon selection has ended. */
+    private suspend fun retrySelectedPsiphonChainOnce(attemptId: Long): Boolean {
+        val status = _status.value
+        if (!ConnectionStartPolicy.shouldKeepSelectedChainRetry(status)) return false
+        // A transient underlay reconnect must pause, not kill, the only retry loop for the explicitly selected chain.
+        // Resume as soon as the same session returns to RUNNING.
+        if (!ConnectionStartPolicy.canAttemptSelectedChainRetry(status)) {
+            delay(1_000.milliseconds)
+            return true
+        }
+
+        delay(CHAIN_RETRY_BACKOFF_MS)
+        if (!currentCoroutineContext().isActive || activeAttemptId.get() != attemptId) return false
+        if (!ConnectionStartPolicy.canAttemptSelectedChainRetry(_status.value)) return true
+        val current = scoutSessionConfig ?: liveConfig()
+        if (!selectedPsiphonChain(current)) return false
+        val live = runner
+        if (!ConnectionStartPolicy.isSelectedChainUnderlayReady(live.connectionStatus.value)) {
+            LogRepository.i("[Controller] Psiphon retry waits: the underlay core is not up yet; the VPN/TUN remains in place")
+            return true
+        }
+
+        val upstream = "http://127.0.0.1:${httpEntryPoint(current)}"
+        LogRepository.i("[Controller] retrying the selected Psiphon chain over the live ${current.protocol} underlay")
+        psiphonChaining = true
+        try {
+            // PsiphonTunnel is a process-global SDK singleton: share the same mutex as initial, rescue, and chain-watch
+            // starts so a retry cannot race a second start against the selected route or an obsolete attempt.
+            val started = startPsiphonOnce(current, upstream, "Psiphon.retry", attemptId) && PsiphonController.isRunning()
+            if (!started) {
+                LogRepository.w("[Controller] selected Psiphon retry did not start; the VPN/TUN remains up")
+                return activeAttemptId.get() == attemptId
+            }
+            if (activeAttemptId.get() != attemptId) return false
+
+            val stable = awaitPsiphonStable(timeoutSec = 20)
+            if (activeAttemptId.get() != attemptId) return false
+            val socksPort = PsiphonController.getSocksPort()
+            if (stable && socksPort != null &&
+                _status.value == ConnectionStatus.RUNNING &&
+                ConnectionStartPolicy.isSelectedChainUnderlayReady(live.connectionStatus.value)
+            ) {
+                val proxyUrl = PsiphonController.getUpstreamProxy()
+                ActiveProxyProvider.psiphonProxyUrl = proxyUrl
+                val liveConfigNow = scoutSessionConfig ?: current
+                val chained = liveConfigNow.copy(upstreamProxyEnabled = true, upstreamProxy = proxyUrl)
+                // chainUp normally cancels a pending retry; this coroutine is the successful retry itself.
+                chainRetryJob = null
+                chainUp(chained, attemptId, directAlive = true)
+                notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
+                return false
+            }
+
+            LogRepository.w("[Controller] selected Psiphon retry did not stabilize on its SOCKS listener; the VPN/TUN remains up")
+            stopPsiphonForSelectedChainRetry(attemptId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogRepository.w("[Controller] selected Psiphon retry failed; the VPN/TUN remains up: ${e.localizedMessage}")
+            if (activeAttemptId.get() == attemptId) stopPsiphonForSelectedChainRetry(attemptId)
+        } finally {
+            if (activeAttemptId.get() == attemptId) psiphonChaining = false
+        }
+        return activeAttemptId.get() == attemptId
+    }
+
+    /** Serialize cleanup with other starts; an obsolete retry must never stop a newer attempt's global Psiphon SDK. */
+    private suspend fun stopPsiphonForSelectedChainRetry(attemptId: Long) {
+        psiphonStartMutex.withLock {
+            if (activeAttemptId.get() == attemptId) runCatching { PsiphonController.stop() }
         }
     }
 

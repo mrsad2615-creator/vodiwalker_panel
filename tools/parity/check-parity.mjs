@@ -301,6 +301,51 @@ function functionBody (source, name) {
 
 const CONTROLS = ['DynovaSettingRow', 'DynovaToggle', 'DynovaSlider', 'DynovaSegmentedControl', 'DynovaSectionHeader']
 
+/**
+ * Sections the product owner has explicitly put OUT of scope.
+ *
+ * These are not "not done yet" — they are "decided not to build". TrackScore analyses the local
+ * PCM to derive BPM, beat phase, meter, quantisation and latency trim; that is a signal-processing
+ * product on its own. The instruction was to keep simple transport controls (previous, next,
+ * volume) plus the dancing companion, so the analysis sections stay unimplemented on purpose.
+ *
+ * Every label here is excluded from the coverage score and listed separately, so the numbers do
+ * not drift when the preview changes and nobody mistakes deliberate scope for unfinished work.
+ * Removing an entry here is how the decision gets reopened.
+ */
+const OUT_OF_SCOPE = {
+  MUSIC: [
+    'تحلیل کورِ BPM، فاز ضرب، میزان‌آغازین، گام و ساختار فقط روی PCM محلی و در Worker انجام می‌شود؛ بدون شبکه و بدون هاردکد متادیتا.',
+    'فعال‌سازی TrackScore',
+    'وقتی خاموش است، آرایش و BPM متادیتا بدون تغییر استفاده می‌شود',
+    'تحلیل خودکار تراک‌های محلی',
+    'رندر بی‌صدا با همان گراف زندهٔ synth در OfflineAudioContext ← Worker',
+    'در حالت LOCKED روی میزان و در GUIDED طبق کوانتیز انتخابی',
+    'کوانتیز اسکراب و نقاط A–B',
+    'میزان',
+    'جبران تأخیر خروجی (±۱۵۰ms)',
+    'تپ روی ضرب',
+    'تأخیر مسیر',
+    'صفر',
+    'اعمال خودکار تپ پایدار (R ≥ ۰٫۷۲)',
+    'تحلیل دوباره',
+    'خروجی JSON',
+    'ورود سایدکار',
+    'پاک‌سازی کش',
+    'LRU 0/6 · worker idle · offlineAudio no · coalesced 0 · render 0ms · DSP 0ms · network 0',
+    'میان‌برهای پنل باز موسیقی: D دراپ (Shift قبلی) · A/B نقاط لوپ · L فعال/موقتی (Shift حذف) · Q کوانتیز · T تپ تأخیر · [ ] گام ۲ms',
+    'METADATA · Midnight Horizon',
+    'بدون شبکه: متادیتا/PCM محلی/سایدکار؛ تحلیل سنگین فقط در Worker',
+    '— BPM',
+    'AABA'
+  ]
+}
+
+/** Reference labels that are declared out of scope for a screen. */
+function outOfScope (screen) {
+  return new Set((OUT_OF_SCOPE[screen] ?? []).map(normalise))
+}
+
 function analyseScreen (screen, sources) {
   const nodes = JSON.parse(fs.readFileSync(path.join(referenceDir, `${screen}.json`), 'utf8'))
   const counts = {}
@@ -320,7 +365,9 @@ function analyseScreen (screen, sources) {
   // template such as "پیش‌نمایش ${label(...)}" match the reference line "پیش‌نمایش موسیقی" --
   // without this a dynamically composed sentence looked absent. `literal` is the plain text,
   // used for labels that are genuinely fixed.
-  const missing = unique.filter(label =>
+  const excluded = outOfScope(screen)
+  const inScope = unique.filter(label => !excluded.has(label))
+  const missing = inScope.filter(label =>
     !sources.literal.includes(label) &&
     !sources.literalPatterns.some(p => p.test(label)))
 
@@ -330,9 +377,10 @@ function analyseScreen (screen, sources) {
 
   return {
     screen,
-    labels: unique.length,
+    labels: inScope.length,
+    declaredOutOfScope: unique.length - inScope.length,
     dynamic: [...new Set(dynamic)].length,
-    matched: unique.length - missing.length,
+    matched: inScope.length - missing.length,
     missing: missing.slice(0, 40),
     missingCount: missing.length,
     reference: counts,

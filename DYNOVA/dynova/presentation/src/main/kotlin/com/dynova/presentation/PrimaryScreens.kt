@@ -1044,12 +1044,18 @@ internal fun MusicSettingsScreen(
             }
 
             item(key = "music_pixel_companion") {
+                Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
+                // Section name and framing follow the preview (CompanionSettingsSection).
+                DynovaSectionHeader(title = if (isFa) "همراه صحنه و دی‌جی پیکسلی" else "STAGE COMPANION & PIXEL DJ")
                 GlassCard {
-                    DynovaText(if (isFa) "صحنهٔ همراه دی‌جی" else "Pixel DJ stage",
+                    DynovaText(if (isFa) "نمایش همراه در جزیرهٔ موسیقی" else "Show companion in the music island",
                         style = DynovaTheme.typography.title, color = colors.textHeadline)
+                    DynovaText(if (isFa) "صحنهٔ تمام‌قد در پنل + سر و گوش‌های متحرک در کپسول"
+                        else "Full-body stage in the panel, animated head and ears in the capsule",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
                     Spacer(Modifier.height(8.dp))
                     DynovaSettingRow(icon = DynovaIcons.Appearance,
-                        title = if (isFa) "نمایش همراه" else "Show companion",
+                        title = if (isFa) "همراه در جزیره" else "Companion in the island",
                         active = settings.companionEnabled,
                         trailing = { DynovaToggle(settings.companionEnabled, { enabled ->
                             scope.launch { repo.update { it.copy(companionEnabled = enabled) } }
@@ -1061,7 +1067,7 @@ internal fun MusicSettingsScreen(
                             accent = music?.accentColorArgb?.let { Color(it) } ?: Color(0xFFFF729F))
                         Spacer(Modifier.height(8.dp))
                     }
-                    DynovaText(if (isFa) "بال کپسول موسیقی" else "Music capsule wing",
+                    DynovaText(if (isFa) "بال سمت چپِ کپسول موسیقی" else "Music capsule left wing",
                         style = DynovaTheme.typography.label, color = colors.textHeadline)
                     Spacer(Modifier.height(8.dp))
                     DynovaSegmentedControl(options = if (isFa) listOf("همراه", "اکولایزر", "کاور") else listOf("Companion", "Equalizer", "Artwork"),
@@ -1081,6 +1087,12 @@ internal fun MusicSettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     DynovaText(if (isFa) "حرکت تزئینی با وضعیت پخش فعال می‌شود و تحلیل ضرب صدا نیست." else "Decorative motion follows playback state; it does not analyze the beat.",
                         style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                    // The preview offers a duet with a licensed guest character. That artwork is not
+                    // part of this app, so the option is absent rather than shown and inert.
+                    DynovaText(if (isFa) "حالت دوئت (هم‌رقصی مهمان) در این نسخه نیست؛ فقط همراه تک‌نفره."
+                        else "Duet (guest dancer) is not included in this build; the companion performs solo.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                }
                 }
             }
 

@@ -1,0 +1,124 @@
+{
+ "screens": {
+  "DASHBOARD": {
+   "labelsMatched": 40,
+   "controls": {
+    "DynovaSettingRow": 6,
+    "DynovaToggle": 1,
+    "DynovaSlider": 0,
+    "DynovaSegmentedControl": 2,
+    "DynovaSectionHeader": 6
+   }
+  },
+  "SETTINGS": {
+   "labelsMatched": 28,
+   "controls": {
+    "DynovaSettingRow": 9,
+    "DynovaToggle": 0,
+    "DynovaSlider": 0,
+    "DynovaSegmentedControl": 0,
+    "DynovaSectionHeader": 3
+   }
+  },
+  "APPEARANCE": {
+   "labelsMatched": 43,
+   "controls": {
+    "DynovaSettingRow": 6,
+    "DynovaToggle": 6,
+    "DynovaSlider": 4,
+    "DynovaSegmentedControl": 2,
+    "DynovaSectionHeader": 5
+   }
+  },
+  "MUSIC": {
+   "labelsMatched": 75,
+   "controls": {
+    "DynovaSettingRow": 18,
+    "DynovaToggle": 13,
+    "DynovaSlider": 3,
+    "DynovaSegmentedControl": 2,
+    "DynovaSectionHeader": 6
+   }
+  },
+  "NOTIFICATIONS": {
+   "labelsMatched": 40,
+   "controls": {
+    "DynovaSettingRow": 11,
+    "DynovaToggle": 12,
+    "DynovaSlider": 5,
+    "DynovaSegmentedControl": 4,
+    "DynovaSectionHeader": 4
+   }
+  },
+  "ACTIVITIES": {
+   "labelsMatched": 71,
+   "controls": {
+    "DynovaSettingRow": 12,
+    "DynovaToggle": 12,
+    "DynovaSlider": 1,
+    "DynovaSegmentedControl": 4,
+    "DynovaSectionHeader": 7
+   }
+  },
+  "CUSTOMIZATION": {
+   "labelsMatched": 54,
+   "controls": {
+    "DynovaSettingRow": 8,
+    "DynovaToggle": 6,
+    "DynovaSlider": 8,
+    "DynovaSegmentedControl": 4,
+    "DynovaSectionHeader": 4
+   }
+  },
+  "TITANIUM": {
+   "labelsMatched": 69,
+   "controls": {
+    "DynovaSettingRow": 19,
+    "DynovaToggle": 19,
+    "DynovaSlider": 8,
+    "DynovaSegmentedControl": 11,
+    "DynovaSectionHeader": 5
+   }
+  },
+  "LEGACY_ADDITIONS": {
+   "labelsMatched": 24,
+   "controls": {
+    "DynovaSettingRow": 10,
+    "DynovaToggle": 10,
+    "DynovaSlider": 1,
+    "DynovaSegmentedControl": 0,
+    "DynovaSectionHeader": 1
+   }
+  },
+  "PROFILES": {
+   "labelsMatched": 9,
+   "controls": {
+    "DynovaSettingRow": 0,
+    "DynovaToggle": 0,
+    "DynovaSlider": 0,
+    "DynovaSegmentedControl": 0,
+    "DynovaSectionHeader": 1
+   }
+  },
+  "PERMISSIONS": {
+   "labelsMatched": 23,
+   "controls": {
+    "DynovaSettingRow": 0,
+    "DynovaToggle": 0,
+    "DynovaSlider": 0,
+    "DynovaSegmentedControl": 0,
+    "DynovaSectionHeader": 3
+   }
+  },
+  "DIAGNOSTICS": {
+   "labelsMatched": 32,
+   "controls": {
+    "DynovaSettingRow": 0,
+    "DynovaToggle": 0,
+    "DynovaSlider": 0,
+    "DynovaSegmentedControl": 0,
+    "DynovaSectionHeader": 3
+   }
+  }
+ }
+}

@@ -434,14 +434,18 @@ internal fun DynovaPageColumn(
     val colors = DynovaTheme.colors
     val isFa = DynovaTheme.isPersian
     LazyColumn(
+        // Keep the scroll viewport above the floating navigation dock. Padding only the
+        // content left the last visible rows behind the dock, so scroll-to and taps could
+        // silently activate a navigation item instead of the intended control.
         modifier = Modifier
             .fillMaxSize()
-            .statusBarsPadding(),
+            .statusBarsPadding()
+            .padding(bottom = bottomInset),
         contentPadding = PaddingValues(
             start = DynovaSpacing.ScreenHorizontal,
             end = DynovaSpacing.ScreenHorizontal,
             top = DynovaSpacing.Space24,
-            bottom = bottomInset
+            bottom = DynovaSpacing.Space16
         ),
         verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)
     ) {

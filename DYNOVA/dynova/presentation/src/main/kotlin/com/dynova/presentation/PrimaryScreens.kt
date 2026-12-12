@@ -1041,6 +1041,19 @@ internal fun MusicSettingsScreen(
                 }
             }
 
+            item(key = "music_pixel_companion") {
+                GlassCard {
+                    DynovaText(if (isFa) "صحنهٔ همراه دی‌جی" else "Pixel DJ stage",
+                        style = DynovaTheme.typography.title, color = colors.textHeadline)
+                    Spacer(Modifier.height(8.dp))
+                    PixelCompanionStage(playing = music?.isPlaying == true, screenOn = screenOn,
+                        batterySaver = settings.batterySaverMode, height = 204.dp)
+                    Spacer(Modifier.height(8.dp))
+                    DynovaText(if (isFa) "حرکت تزئینی با وضعیت پخش فعال می‌شود و تحلیل ضرب صدا نیست." else "Decorative motion follows playback state; it does not analyze the beat.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                }
+            }
+
             // v5.0 Flagship Concert Edge Light-Show & Multi-Style Visualizer Studio!
             item(key = "concert_lightshow_studio") {
                 val previewPalette = remember(music, settings.adaptiveAlbumAccent) {

@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,6 +71,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     val colors = DynovaTheme.colors
     val fa = DynovaTheme.isPersian
     val scope = rememberCoroutineScope()
+    var companionDemo by remember { mutableStateOf(false) }
     val maxWidth = (LocalConfiguration.current.screenWidthDp.dp - 64.dp).coerceIn(220.dp, 380.dp)
     DynovaPageColumn(title = "DYNOVA", subtitle = if (fa) "جزیرهٔ شما، به سبک خودتان" else "Your island, your style", bottomInset = bottomInset) {
         if (storageStatus == SettingsStorageStatus.ERROR) {
@@ -280,6 +284,21 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                         subtitle = if (fa) "نمایش، اعلان و تماس" else "Display, notifications and calls",
                         onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
                 }
+            }
+        }
+        item(key = "pixel_companion") {
+            GlassCard {
+                DynovaText(if (fa) "همراه پیکسلی" else "Pixel companion", style = DynovaTheme.typography.title, color = colors.textHeadline)
+                Spacer(Modifier.height(8.dp))
+                PixelCompanionStage(
+                    playing = companionDemo || presentation.allActiveActivities.any { it is com.dynova.domain.model.IslandActivity.Music && it.isPlaying },
+                    screenOn = screenOn, batterySaver = settings.batterySaverMode, height = 200.dp)
+                Spacer(Modifier.height(8.dp))
+                DynovaText(if (fa) "با پخش موسیقی حرکت می‌کند؛ حرکت با ضرب واقعی صدا همگام نیست." else "Moves while music plays; motion is not synchronized to the audio beat.",
+                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                Spacer(Modifier.height(8.dp))
+                GlassButton(text = if (companionDemo) { if (fa) "پایان نمونه" else "Stop demo" } else { if (fa) "نمونهٔ رقص" else "Dance demo" },
+                    onClick = { companionDemo = !companionDemo }, modifier = Modifier.fillMaxWidth())
             }
         }
         // Task controls stay above the fold (6.4.5 home contract); LUNA remains reachable on Home & Studio.

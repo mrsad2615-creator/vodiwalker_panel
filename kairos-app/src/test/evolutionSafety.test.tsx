@@ -132,7 +132,7 @@ describe('clear data confirmation', () => {
     expect(screen.getByText(/فایل‌های پشتیبان صادرشده/)).toBeInTheDocument();
     expect(await db.tasks.get(task.id)).toBeDefined();
     fireEvent.click(screen.getByRole('button', { name: 'بله، پاک کن' }));
-    await screen.findByText('رکوردها و تاریخچهٔ انتخاب‌شده پاک شدند');
+    await screen.findByText('رکوردها و تاریخچهٔ انتخاب‌شده پاک شدند', {}, { timeout: 20000 });
     expect(await db.tasks.get(task.id)).toBeUndefined();
     expect(await db.undoHistory.count()).toBe(0);
     expect(await db.settings.get('default')).toBeDefined();

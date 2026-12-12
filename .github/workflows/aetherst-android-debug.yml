@@ -549,6 +549,9 @@ jobs:
       actions: read
       contents: write
     steps:
+      - name: Check out source to read the app version
+        uses: actions/checkout@v5
+
       - name: Download APKs built and tested in this run
         uses: actions/download-artifact@v6
         with:
@@ -564,13 +567,15 @@ jobs:
           universal="$(find dist/input -type f -name '*universal*.apk' -print -quit)"
           test -s "$arm64"
           test -s "$universal"
+          version_name="$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' AetherST/app/build.gradle.kts | head -n1)"
+          [[ "$version_name" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           mkdir -p dist/release
-          cp "$arm64" dist/release/AetherST-1.18.15-arm64-v8a.apk
-          cp "$universal" dist/release/AetherST-1.18.15-universal.apk
+          cp "$arm64" "dist/release/AetherST-${version_name}-arm64-v8a.apk"
+          cp "$universal" "dist/release/AetherST-${version_name}-universal.apk"
           short="${GITHUB_SHA::7}"
-          release_tag="aetherst-dev-1.18.15-${short}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          title="AetherST 1.18.15 Preview (${short})"
-          notes=$(printf 'Debug-signed preview build for commit %s.\n\n* arm64-v8a (most Android phones): AetherST-1.18.15-arm64-v8a.apk\n* universal: AetherST-1.18.15-universal.apk\n\nThis is a preview APK, not a Play Store release.' "$short")
+          release_tag="aetherst-dev-${version_name}-${short}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          title="AetherST ${version_name} Preview (${short})"
+          notes=$(printf 'Debug-signed preview build %s for commit %s.\n\n* arm64-v8a (most Android phones): AetherST-%s-arm64-v8a.apk\n* universal: AetherST-%s-universal.apk\n\nThis is a preview APK, not a Play Store release.' "$version_name" "$short" "$version_name" "$version_name")
           gh release create "$release_tag" \
             dist/release/*.apk \
             --repo "$GITHUB_REPOSITORY" \

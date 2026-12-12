@@ -1,7 +1,7 @@
 {
  "screens": {
   "DASHBOARD": {
-   "labelsMatched": 40,
+   "labelsMatched": 43,
    "controls": {
     "DynovaSettingRow": 6,
     "DynovaToggle": 1,
@@ -31,7 +31,7 @@
    }
   },
   "MUSIC": {
-   "labelsMatched": 75,
+   "labelsMatched": 80,
    "controls": {
     "DynovaSettingRow": 18,
     "DynovaToggle": 13,
@@ -51,7 +51,7 @@
    }
   },
   "ACTIVITIES": {
-   "labelsMatched": 71,
+   "labelsMatched": 72,
    "controls": {
     "DynovaSettingRow": 12,
     "DynovaToggle": 12,

@@ -36,10 +36,19 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const repo = path.resolve(here, '..', '..')
 const referenceDir = path.join(here, 'reference')
 const baselinePath = path.join(here, 'baseline.json')
-const presentationDir = path.join(repo, 'DYNOVA/dynova/presentation/src/main/kotlin/com/dynova/presentation')
+// Two source roots. The preview shows island *surfaces* (the command hub, the expanded panel,
+// the capsule) alongside the settings pages, and in the app those surfaces live in the overlay
+// module while the pages live in presentation. Scanning only one of them reported "missing"
+// for labels that are really rendered — a false negative that would hide true negatives too.
+const sourceDirs = [
+  path.join(repo, 'DYNOVA/dynova/presentation/src/main/kotlin/com/dynova/presentation'),
+  path.join(repo, 'DYNOVA/dynova/overlay/src/main/kotlin/com/dynova/overlay')
+]
 
 const SCREENS = {
-  DASHBOARD: ['SimpleHomeScreen'],
+  // The dashboard's live identity hero and its Command Hub panel are overlay surfaces, listed
+// here by the composables that draw them.
+  DASHBOARD: ['SimpleHomeScreen', 'DynovaLiveIdentity', 'ExpandedQuickActionsContent'],
   SETTINGS: ['SimpleSettingsScreen'],
   APPEARANCE: ['AppearanceScreen'],
   MUSIC: ['MusicSettingsScreen'],
@@ -107,13 +116,14 @@ const DYNAMIC_LABEL_PATTERNS = [
 ]
 
 function readSources () {
-  const files = fs.readdirSync(presentationDir).filter(f => f.endsWith('.kt'))
   const map = new Map()
   let joined = ''
-  for (const file of files) {
-    const text = fs.readFileSync(path.join(presentationDir, file), 'utf8')
-    map.set(file, text)
-    joined += '\n' + text
+  for (const dir of sourceDirs) {
+    for (const file of fs.readdirSync(dir).filter(f => f.endsWith('.kt'))) {
+      const text = fs.readFileSync(path.join(dir, file), 'utf8')
+      map.set(file, text)
+      joined += '\n' + text
+    }
   }
   return { map, joined: normalise(flattenTemplates(joined)) }
 }

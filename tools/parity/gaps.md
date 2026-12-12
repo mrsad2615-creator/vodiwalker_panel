@@ -5,17 +5,9 @@ and no Kotlin presentation source contains it. It does not by itself mean the fe
 absent: the number may be runtime-only, or the row may be worded differently. Each entry
 has to be resolved by reading the screen.
 
-## DASHBOARD (3)
-
-- مرکز فرمان
-- صدادار
-- تایمر 5د
-
-## MUSIC (79)
+## MUSIC (74)
 
 - SYNTHWAVE
-- Midnight Horizon
-- DYNOVA Acoustic Lab
 - شبکهٔ متادیتا · در انتظار PCM / سایدکار
 - همراه صحنه و دیجی پیکسلی
 - متخصص موسیقی: فقط در بال کپسول موسیقی و صحنهٔ پنل موزیک حضور دارد؛ هیچ دخالتی در تماس، اعلان، تایمر یا شارژ ندارد.
@@ -53,13 +45,14 @@ has to be resolved by reading the screen.
 - تأخیر مسیر
 - صفر
 - اعمال خودکار تپ پایدار (R ≥ 0٫72)
+- تحلیل دوباره
+- خروجی JSON
 
-## ACTIVITIES (5)
+## ACTIVITIES (4)
 
 - ظاهر و حرکت موسیقی برای خود فعالیت ذخیره میشود؛ پنل هر فعالیت محتوای مخصوص خود را دارد. برای نور، کلید اصلی نور را روشن کنید.
 - پیشنمایش موسیقی
 - تایمر 5 دقیقه
-- قفل صفحه
 - پنهان موقت
 
 ## CUSTOMIZATION (4)

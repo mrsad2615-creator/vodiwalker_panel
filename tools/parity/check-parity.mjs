@@ -125,30 +125,119 @@ function labelPattern (label) {
  */
 function literalPatterns (sourceFiles) {
   const patterns = []
-  const literal = /"((?:[^"\\\n]|\\.)*)"/g
   for (const [, text] of sourceFiles) {
-    let match
-    while ((match = literal.exec(text))) {
-      const body = match[1]
-      // matchAll on a global regex does not depend on shared lastIndex state.
-      if (![...body.matchAll(KOTLIN_PLACEHOLDER)].length) continue
-      const segments = body.split(KOTLIN_PLACEHOLDER).map(part => normalise(part))
-      // A literal made only of interpolations ("${a}${b}") would become a pattern matching every
-      // short string, so require real anchor text. `"${n} ثانیه"` has a single fixed part but it
-      // is a genuine row, so the anchor is measured on the text, not on the part count.
-      const anchor = segments.join('')
-      if (anchor.length < 4) continue
-      const trimmed = segments.slice()
-      const openStart = trimmed[0] === ''
-      const openEnd = trimmed[trimmed.length - 1] === ''
-      if (openStart) trimmed.shift()
-      if (openEnd) trimmed.pop()
-      const escaped = trimmed.map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
-      const joinedParts = escaped.join('.{0,48}')
-      patterns.push(new RegExp((openStart ? '' : '^') + joinedParts + (openEnd ? '' : '$')))
+    for (const body of kotlinStringLiterals(text)) {
+      const pattern = literalPattern(body)
+      if (pattern) patterns.push(pattern)
     }
   }
   return patterns
+}
+
+/**
+ * Turns one Kotlin string literal into a regex that matches the text it can render.
+ *
+ * A placeholder is not just "some value": `"${if (isFa) "مرحله" else "steps"}"` renders one of
+ * those two words, and `"${done} / ${steps.size} مرحله"` is the row the preview shows as
+ * "6 / 6 مرحله". So each `${expr}` becomes an alternation of the literals nested inside it plus a
+ * catch-all, and the fixed text around the placeholders is kept verbatim.
+ *
+ * A literal whose fixed text is too short to be distinctive returns null: otherwise
+ * `"${a}${b}"` would match every short string and inflate coverage.
+ */
+function literalPattern (body) {
+  const parts = []
+  let fixed = ''
+  let i = 0
+  while (i < body.length) {
+    if (body[i] === '$' && body[i + 1] === '{') {
+      let depth = 0
+      let k = i + 1
+      for (; k < body.length; k++) {
+        if (body[k] === '{') depth++
+        else if (body[k] === '}') { depth--; if (depth === 0) break }
+      }
+      const expr = body.slice(i + 2, k)
+      const nested = kotlinStringLiterals(expr).map(normalise).filter(Boolean)
+      parts.push({ text: fixed, flexible: false }); fixed = ''
+      parts.push({ text: nested, flexible: true })
+      i = k + 1
+      continue
+    }
+    fixed += body[i]
+    i++
+  }
+  parts.push({ text: fixed, flexible: false })
+
+  // Distinctiveness is measured on letters only: "تایمر ${n} دقیقه" is a real row even though its
+  // fixed text is short, whereas "${a}/${b}" has no letters at all and would match anything.
+  const anchor = parts
+    .map(part => (Array.isArray(part.text) ? part.text.join('') : part.text))
+    .join('')
+  if ((anchor.match(/[\p{L}\p{N}]/gu) || []).length < 3) return null
+
+  let pattern = ''
+  for (let index = 0; index < parts.length; index++) {
+    const part = parts[index]
+    if (!part.flexible) {
+      pattern += escapeRegex(normalise(part.text))
+      continue
+    }
+    const options = part.text.map(escapeRegex)
+    pattern += options.length ? `(?:${options.join('|')}|.{0,24})` : '.{0,24}'
+  }
+  // Leading/trailing wildcards are only allowed where the literal itself starts or ends with one,
+  // otherwise the match must cover the whole label.
+  const startsOpen = body.trimStart().startsWith('${')
+  const endsOpen = body.trimEnd().endsWith('}')
+  return new RegExp((startsOpen ? '' : '^') + pattern + (endsOpen ? '' : '$'))
+}
+
+function escapeRegex (text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * Every Kotlin string literal in `source`, with the expression inside `${...}` skipped when
+ * looking for the closing quote.
+ *
+ * A plain `/"..."()` scanner fails on `"${if (isFa) "مرحله" else "steps"}"` because it stops at
+ * the quote that belongs to the nested literal. Walking the `${` .. matching `}` range first
+ * keeps the whole template in one piece.
+ */
+function kotlinStringLiterals (source) {
+  const out = []
+  for (let i = 0; i < source.length; i++) {
+    if (source[i] !== '"') continue
+    // Skip a triple-quoted string as a unit; its interior is not a UI label we can match.
+    if (source.startsWith('"""', i)) {
+      const end = source.indexOf('"""', i + 3)
+      i = end < 0 ? source.length : end + 2
+      continue
+    }
+    let body = ''
+    let j = i + 1
+    for (; j < source.length; j++) {
+      const ch = source[j]
+      if (ch === '\\') { body += ch + (source[j + 1] ?? ''); j++; continue }
+      if (ch === '"') break
+      if (ch === '$' && source[j + 1] === '{') {
+        let depth = 0
+        let k = j + 1
+        for (; k < source.length; k++) {
+          if (source[k] === '{') depth++
+          else if (source[k] === '}') { depth--; if (depth === 0) break }
+        }
+        body += source.slice(j, k + 1)
+        j = k
+        continue
+      }
+      body += ch
+    }
+    out.push(body)
+    i = j
+  }
+  return out
 }
 
 /**

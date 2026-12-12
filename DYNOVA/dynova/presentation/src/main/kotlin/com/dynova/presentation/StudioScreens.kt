@@ -564,6 +564,24 @@ internal fun ActivitiesScreen(
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(title = if (isFa) "اقدام‌های سریع (Quick Actions)" else "QUICK ACTIONS")
                 GlassCard {
+                    // Reference parity: the preview shows the active quick actions as keycap chips
+                    // in this page as well. They were previously reachable only from the open island
+                    // panel, so this page listed the toggles but never showed what a tap would do.
+                    val enabledActions = QuickActionType.entries.filter { it in settings.quickActions }
+                    if (enabledActions.isNotEmpty()) {
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                            enabledActions.forEach { qa ->
+                                GlassChip(
+                                    label = quickActionTitle(qa, isFa, qaState.flashlightAvailable),
+                                    icon = quickActionIcon(qa),
+                                    selected = false,
+                                    onClick = { coord.triggerQuickAction(qa) }
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(DynovaSpacing.Space12))
+                    }
                     val allQa = QuickActionType.entries
                     allQa.forEachIndexed { idx, qa ->
                         if (idx > 0) DynovaDivider()
@@ -747,17 +765,17 @@ private fun quickActionTitle(qa: QuickActionType, isFa: Boolean, torchOk: Boolea
     } else {
         if (torchOk) "Flashlight" else "Flashlight (N/A)"
     }
-    // Wording follows the preview: these titles are used as chips inside the open island panel,
-    // where the old long forms ("... (موتور فوقانی)", "انتخاب خروجی صدا (اسپیکر / ایرپاد)")
-    // overflowed the keycap. The engine detail belongs in the row subtitle, not the chip.
-    QuickActionType.TIMER_5_MIN -> if (isFa) "تایمر ۵د" else "5m Timer"
-    QuickActionType.FOCUS_MODE -> if (isFa) "تمرکز" else "Focus"
-    QuickActionType.OPEN_PLAYER -> if (isFa) "پخش‌کننده" else "Player"
-    QuickActionType.AUDIO_OUTPUT -> if (isFa) "خروجی صدا" else "Output"
-    QuickActionType.RINGER_STATUS -> if (isFa) "حالت زنگ" else "Ringer"
-    QuickActionType.LOCK_SCREEN -> if (isFa) "قفل صفحه" else "Lock"
-    QuickActionType.SCREENSHOT -> if (isFa) "اسکرین‌شات" else "Shot"
-    QuickActionType.HIDE_ISLAND -> if (isFa) "پنهان موقت" else "Hide"
+    // Wording follows the preview's Activities page. It is deliberately different from the
+    // keycap labels used inside the open island panel (see `quickActionMeta` in the overlay
+    // module): the panel has ~70dp per key and needs "تایمر ۵د", this page has a full row.
+    QuickActionType.TIMER_5_MIN -> if (isFa) "تایمر ۵ دقیقه" else "5-minute timer"
+    QuickActionType.FOCUS_MODE -> if (isFa) "تمرکز دستی" else "Manual focus"
+    QuickActionType.OPEN_PLAYER -> if (isFa) "بازکردن پلیر" else "Open player"
+    QuickActionType.AUDIO_OUTPUT -> if (isFa) "خروجی صدا" else "Audio output"
+    QuickActionType.RINGER_STATUS -> if (isFa) "حالت زنگ" else "Ringer mode"
+    QuickActionType.LOCK_SCREEN -> if (isFa) "قفل صفحه" else "Lock screen"
+    QuickActionType.SCREENSHOT -> if (isFa) "اسکرین‌شات" else "Screenshot"
+    QuickActionType.HIDE_ISLAND -> if (isFa) "پنهان موقت" else "Hide for now"
 }
 
 /**
@@ -1034,6 +1052,20 @@ internal fun CustomizationScreen(
                                 value = settings.cutoutSafeGapDp.toFloat(),
                                 valueRange = 0f..72f,
                                 onValueChange = { v -> scope.launch { repo.update { it.copy(cutoutSafeGapDp = v.roundToInt()) } } }
+                            )
+                            // Reference parity: the preview states that the panel sizes itself to the
+                            // activity's content rather than to one fixed geometry. Android already
+                            // stores per-activity sizes in `sizedActivityVisualProfiles`, so this is a
+                            // description of real behaviour, not a new switch.
+                            DynovaDivider()
+                            DynovaText(
+                                if (isFa) "اندازهٔ خودکار مخصوص هر فعالیت" else "Adaptive per-activity sizing",
+                                style = DynovaTheme.typography.body, color = colors.textHeadline
+                            )
+                            DynovaText(
+                                if (isFa) "هر فعالیت با یک ضربه مستقیم در پهنا، ارتفاع و گردی گوشهٔ مورد نیاز محتوای خودش باز می‌شود؛ نه بزرگ‌تر و نه کوچک‌تر."
+                                else "Each activity opens from a single tap at exactly the width, height and corner radius its own content needs — never larger, never smaller.",
+                                style = DynovaTheme.typography.caption, color = colors.textSecondary
                             )
                             DynovaDivider()
                             DynovaSlider(
@@ -1325,9 +1357,15 @@ internal fun CustomizationScreen(
     }
 }
 
+/**
+ * Wording is taken verbatim from the preview (StudioScreens::gestureActionLabel), so the same
+ * gesture reads the same in both. `OPEN_INTERACTIVE` is the one Kotlin-only behaviour: the preview
+ * calls it "Smart Action (Reply / Volume)" because it opens a contextual sheet, so the label says
+ * what it will actually do instead of naming the panel.
+ */
 private fun gestureActionLabel(action: GestureAction, isFa: Boolean): String = when (action) {
-    GestureAction.EXPAND_OR_COLLAPSE -> if (isFa) "باز / بستن کپسول" else "Expand / Collapse"
-    GestureAction.OPEN_INTERACTIVE -> if (isFa) "پنل تعاملی پیشرفته" else "Interactive Panel"
+    GestureAction.EXPAND_OR_COLLAPSE -> if (isFa) "باز / جمع‌کردن فعالیت" else "Open / Collapse Activity"
+    GestureAction.OPEN_INTERACTIVE -> if (isFa) "اقدام هوشمند (پاسخ / صدا)" else "Smart Action (Reply / Volume)"
     GestureAction.OPEN_SOURCE_APP -> if (isFa) "بازکردن برنامه مبدأ" else "Open Source App"
     GestureAction.MEDIA_PLAY_PAUSE -> if (isFa) "پخش / مکث موسیقی" else "Play / Pause"
     GestureAction.MEDIA_NEXT -> if (isFa) "آهنگ بعدی" else "Next Track"

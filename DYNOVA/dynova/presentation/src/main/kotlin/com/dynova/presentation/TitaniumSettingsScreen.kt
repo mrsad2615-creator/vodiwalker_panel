@@ -89,8 +89,8 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                     Spacer(Modifier.height(12.dp))
                     DynovaSlider(title = if (fa) "درخشش لبهٔ تیتانیوم" else "Titanium edge", valueText = "${(t.edgeIntensity * 100).roundToInt()}%",
                         value = t.edgeIntensity, onValueChange = { v -> change { it.copy(edgeIntensity = v) } })
-                    DynovaText(if (fa) "ابعاد و جایگاه به بریدگی نمایشگر و محدودهٔ امن دستگاه وابسته‌اند. بدنه عمداً مات است."
-                        else "Dimensions and positioning are constrained by the display cutout and safe area. The shell is intentionally opaque.",
+                    DynovaText(if (fa) "کپسول به بریدگی نمایشگر تراز می‌شود و هر پنل خودکار به اندازهٔ همان فعالیت باز می‌شود. بدنه برای خوانایی مات است."
+                        else "The capsule aligns to the display cutout, and every panel opens sized to its own activity. The shell is opaque for legibility.",
                         style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
                 }
             }
@@ -108,12 +108,8 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                         else "Tap opens the panel for the current activity. Incoming calls may open automatically.",
                         style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
                     sizeToggle(if (fa) "نورپردازی فعالیت‌ها" else "Activity lighting", t.lightingEnabled) { x, v -> x.copy(lightingEnabled = v) }
-                    sizeToggle(if (fa) "نور نمای خلاصه" else "Summary lighting", t.smallLight) { x, v -> x.copy(smallLight = v) }
-                    sizeToggle(if (fa) "نور پنل فعالیت" else "Activity panel lighting", t.largeLight) { x, v -> x.copy(largeLight = v) }
-                    sizeToggle(if (fa) "حرکت نمای خلاصه" else "Summary motion", t.smallMotion) { x, v -> x.copy(smallMotion = v) }
-                    sizeToggle(if (fa) "حرکت پنل فعالیت" else "Activity panel motion", t.largeMotion) { x, v -> x.copy(largeMotion = v) }
-                    DynovaText(if (fa) "این کلیدهای مشترک، تنظیمات نور و حرکت هر فعالیت را محدود می‌کنند و آنها را بازنویسی نمی‌کنند. حرکت کمتر بر همه مقدم است."
-                        else "These shared switches limit, but do not overwrite, each activity’s light and motion profile. Reduced motion takes precedence.",
+                    DynovaText(if (fa) "کلید نورپردازی و نمایهٔ هر فعالیت هم روی کپسول جمع و هم روی پنل باز همان فعالیت اعمال می‌شود. حرکت کمتر بر همه مقدم است."
+                        else "The lighting switch and each activity's profile apply to both the compact capsule and that activity's open panel. Reduced motion takes precedence.",
                         style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
                 }
             }
@@ -155,8 +151,8 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                         onSelect = { index -> change { it.copy(visualizerStyle = visualizers[index]) } })
                     DynovaSegmentedControl(visualLabels.drop(3), visualizers.indexOf(t.visualizerStyle) - 3,
                         onSelect = { index -> change { it.copy(visualizerStyle = visualizers[index + 3]) } })
-                    DynovaText(if (fa) "در پنل جمع‌وجور، حالت صفحه با نمایشگر میله‌ای جایگزین می‌شود."
-                        else "In the compact panel, Vinyl uses the bars visualizer.", style = DynovaTheme.typography.caption,
+                    DynovaText(if (fa) "در کپسول جمع، اکولایزر میله‌ای کنار کاور چرخان نمایش داده می‌شود."
+                        else "In the compact capsule, a bars equalizer is shown next to the rotating artwork.", style = DynovaTheme.typography.caption,
                         color = DynovaTheme.colors.textSecondary)
                     Spacer(Modifier.height(12.dp))
                     DynovaText(if (fa) "ورود اعلان" else "Notification entry", style = DynovaTheme.typography.body)

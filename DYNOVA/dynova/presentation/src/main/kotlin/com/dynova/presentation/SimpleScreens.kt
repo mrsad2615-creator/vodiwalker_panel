@@ -322,8 +322,10 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
                 }
             }
         }
-        item(key = "settings_sections") {
-            GlassCard {
+        item(key = "settings_island") {
+            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                DynovaSectionHeader(title = if (fa) "جزیره" else "ISLAND")
+                GlassCard {
                 DynovaSettingRow(icon = DynovaIcons.Island, title = if (fa) "جزیرهٔ تیتانیوم" else "Titanium Island",
                     subtitle = if (fa) "حالت مستقل و تنظیمات اختصاصی" else "Independent mode & controls",
                     onClick = { onNavigate(DynovaScreen.TITANIUM) })
@@ -335,7 +337,13 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
                 DynovaSettingRow(icon = DynovaIcons.Layers, title = if (fa) "نمایه‌های ذخیره‌شده" else "Saved island profiles",
                     subtitle = if (fa) "ذخیره و بازیابی شخصی‌سازی جزیره" else "Save and restore island customization",
                     onClick = { onNavigate(DynovaScreen.PROFILES) })
-                DynovaDivider()
+                }
+            }
+        }
+        item(key = "settings_look_sound") {
+            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                DynovaSectionHeader(title = if (fa) "ظاهر و صدا" else "LOOK & SOUND")
+                GlassCard {
                 DynovaSettingRow(icon = DynovaIcons.Appearance, title = if (fa) "ظاهر و زبان" else "Appearance & language",
                     subtitle = if (fa) "تم، شیشه و زبان برنامه" else "Theme, glass and language", onClick = { onNavigate(DynovaScreen.APPEARANCE) })
                 DynovaDivider()
@@ -344,7 +352,13 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.Bell, title = if (fa) "اعلان‌ها" else "Notifications",
                     subtitle = if (fa) "حریم خصوصی، برنامه‌ها و پاسخ" else "Privacy, apps and replies", onClick = { onNavigate(DynovaScreen.NOTIFICATIONS) })
-                DynovaDivider()
+                }
+            }
+        }
+        item(key = "settings_privacy_control") {
+            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                DynovaSectionHeader(title = if (fa) "حریم و کنترل" else "PRIVACY & CONTROL")
+                GlassCard {
                 DynovaSettingRow(icon = DynovaIcons.Move, title = if (fa) "جایگاه و ژست‌ها" else "Position & gestures",
                     subtitle = if (fa) "تنظیمات پیشرفتهٔ جزیره" else "Advanced island controls", onClick = { onNavigate(DynovaScreen.CUSTOMIZATION) })
                 DynovaDivider()
@@ -353,6 +367,7 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.TestLab, title = if (fa) "عیب‌یابی" else "Diagnostics",
                     subtitle = if (fa) "وضعیت سرویس و راهنما" else "Service status and help", onClick = { onNavigate(DynovaScreen.DIAGNOSTICS) })
+                }
             }
         }
     }

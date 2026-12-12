@@ -59,7 +59,7 @@ The strategy must not silently change the configured chain provider, proxy path,
 
 ## Delivery plan and gates
 
-### Phase 1 — policy correctness (current work)
+### Phase 1 — policy correctness (implemented)
 
 - Connect the RTT trend signal to the live scout with freshness and cooldown rules.
 - Separate search authorization from route-switch authorization.
@@ -67,15 +67,17 @@ The strategy must not silently change the configured chain provider, proxy path,
 - Run the chain RTT hint concurrently with Psiphon startup.
 - Use measurement confidence for Strong-mode early stopping and candidate ranking.
 
-**Gate:** targeted unit tests, Android debug build, lint/quality checks, and emulator install/smoke test all pass. The current workspace cannot run Gradle locally until a JDK is available; a prior CI pass does not validate this working tree.
+**Gate:** unit/Robolectric tests, Android debug build, lint, screenshots, and quality scoring passed in GitHub Actions for commit `5902cc0`. The emulator-install job was skipped, so this is not device validation.
 
-### Phase 2 — observability and diagnosis
+### Phase 2 — observability and diagnosis (in progress)
 
-- Emit structured, local summaries for startup duration, handshake/data-plane milestones, RTT sample count and distribution, throughput/failures, network handoffs, selected route, and reason for each search/switch.
-- Add a privacy review and ensure logs distinguish probe-endpoint failure from tunnel failure.
-- Use real device logs to identify whether the dominant cause is route quality, endpoint reachability, DNS, network handoff, or lifecycle/port contention.
+- Emit structured, local summaries for startup duration, RTT distribution, candidate throughput/failures, selected route family, and the reason/outcome of each search and switch.
+- Continue with default-network handoff and reconnect-policy events; distinguish probe-process failure from data-plane failure.
+- Add a privacy review and use real device logs to identify whether the dominant cause is route quality, endpoint reachability, DNS, network handoff, or lifecycle/port contention.
 
-**Gate:** every recovery decision can be reconstructed from logs without recording user traffic or secrets.
+The first implementation writes `[Quality] event=...` entries through the existing on-device log repository. It covers connect begin/ready/failure, pre-connect search summaries, live comparison triggers, candidate decisions, route-switch results, and handoff type. It reports only protocol/transport/path family plus aggregate counts and percentiles—no edge addresses, proxy URLs, destinations, credentials, request bodies, network calls, or remote telemetry.
+
+**Gate:** every recovery decision can be reconstructed from logs without recording user traffic or secrets; verify on a real device before using the logs to declare a root cause.
 
 ### Phase 3 — destination-aware validation
 
@@ -92,4 +94,4 @@ The strategy must not silently change the configured chain provider, proxy path,
 
 ## Current status
 
-Phase 1 changes are in the working tree, including confidence-aware Strong selection. The root cause of the reported quality problems remains unconfirmed. Tests and build have not completed because this environment has no `java` executable/JDK; do not treat the changes as device-validated until CI and real-device checks pass.
+Phase 1 policy changes passed the CI build and test gate on commit `5902cc0`; the emulator install job was skipped. The first Phase 2 structured-diagnostics slice is implemented on the current branch; default-network transition diagnostics and real-device validation remain. This sandbox has no local JDK, so builds and tests use GitHub Actions. The root cause remains unconfirmed; target domains and expected egress country were not provided, so no destination probes or egress assumptions have been added.

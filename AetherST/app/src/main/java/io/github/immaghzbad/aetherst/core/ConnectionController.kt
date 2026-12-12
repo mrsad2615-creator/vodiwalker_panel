@@ -450,6 +450,19 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // links, the background watch), so both run in the mux layout where a route switch never drops a flow.
             val strongMode = config.strongConnection
             val turboMode = config.turboConnect && scoutSearchAllowed(config)
+            ConnectionQualityDiagnostics.log(
+                "connect_begin",
+                "attempt_id" to attemptId,
+                "protocol" to config.protocol.name.lowercase(),
+                "strategy" to when {
+                    strongMode -> "strong"
+                    turboMode -> "turbo"
+                    else -> "normal"
+                },
+                "path" to ScoutRoutePlanner.pathFor(config),
+                "chain_selected" to (config.psiphonEnabled && !config.psiphonOnly && config.chainProvider == ChainProvider.PSIPHON),
+                "prewarm_available" to (preWarmConfig != null),
+            )
             // Turbo: the core dials the last proven compatible route — no scan of its own — so the pre-warmed core
             // is ready and idle long before the connect and its adoption answers at once. The
             // same pin is used here and in the pre-warm, so the two configurations match and the core is adopted.
@@ -1308,6 +1321,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } catch (e: CancellationException) {
             // A connect the user stopped (or that a newer one superseded) ends as a cancellation, not a failure
             // (1.17.2 logged "Startup failed: StandaloneCoroutine was cancelled" as an error on every stop).
+            ConnectionQualityDiagnostics.log(
+                "connect_cancelled",
+                "attempt_id" to attemptId,
+                "elapsed_ms" to (System.currentTimeMillis() - connectStartedAt).coerceAtLeast(0L),
+                "status" to _status.value.name.lowercase(),
+            )
             LogRepository.i("[Controller] connect $attemptId cancelled: ${e.localizedMessage}")
             throw e
         } catch (e: Exception) {
@@ -1322,6 +1341,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 return
             }
             if (runner.connectionStatus.value != ConnectionStatus.RUNNING) {
+                ConnectionQualityDiagnostics.log(
+                    "connect_failed",
+                    "attempt_id" to attemptId,
+                    "elapsed_ms" to (System.currentTimeMillis() - connectStartedAt).coerceAtLeast(0L),
+                    "failure_class" to (e::class.simpleName ?: "unknown"),
+                    "status" to st.name.lowercase(),
+                )
                 LogRepository.e("[Controller] Startup failed: ${e.localizedMessage}")
                 if (earlyPsiphon && !psiphonChaining) {
                     earlyPsiphon = false
@@ -2065,6 +2091,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // The built-in bridge engine admits new flows only once the proxy has carried real traffic (the core
         // confirmed the data plane before this point; the heartbeat keeps the gate current on WireGuard).
         SocksGate.setReady(SocksReadiness.PROBED_OK)
+        ConnectionQualityDiagnostics.log(
+            "connect_ready",
+            "attempt_id" to attemptId,
+            "elapsed_ms" to took.coerceAtLeast(0L),
+            "route_family" to ConnectionQualityDiagnostics.routeFamily(runCatching { activeSessionEdge() }.getOrNull()),
+            "prewarm_adopted" to connectAdopted,
+            "data_plane_validated" to (runner.connectionStatus.value == ConnectionStatus.DATAPLANE_VALIDATED),
+        )
         LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took $took ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
     }
 
@@ -3111,6 +3145,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val oldPort = activeCorePort
         val userPort = sessionCfg.socksPort.toIntOrNull() ?: 1819
         val switchAttemptId = activeAttemptId.get()
+        val switchStartedAt = System.currentTimeMillis()
+        val oldRouteFamily = ConnectionQualityDiagnostics.routeFamily(runCatching { activeSessionEdge() }.getOrNull())
         val oldRunner = runner
         val m = mux?.takeIf { it.isActive }
         val hm = httpMux?.takeIf { it.isActive }
@@ -3336,6 +3372,19 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     chainWasUp -> "stable HTTP-mux handoff"
                     else -> "confirmed TUN retarget"
                 }
+                ConnectionQualityDiagnostics.log(
+                    "route_handoff",
+                    "outcome" to "committed",
+                    "handoff" to when {
+                        m != null -> "socks_mux"
+                        chainWasUp -> "http_mux"
+                        else -> "tun_retarget"
+                    },
+                    "elapsed_ms" to (System.currentTimeMillis() - switchStartedAt).coerceAtLeast(0L),
+                    "old_family" to oldRouteFamily,
+                    "new_family" to ConnectionQualityDiagnostics.routeFamily(candidate),
+                    "chain_up" to chainWasUp,
+                )
                 LogRepository.i("[Scout] tunnel moved to ${candidate.label} ${candidate.endpoint} on port $newPort via $handoff; the old core drains before release")
                 return true
             }

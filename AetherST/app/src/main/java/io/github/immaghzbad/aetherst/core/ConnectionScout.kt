@@ -205,6 +205,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             .filter { !host.edgeQuarantined(it) }
         val total = candidates.size
         val requiredFamilies = candidates.map(ScoutRoutePlanner::familyKey).toSet()
+        ConnectionQualityDiagnostics.log(
+            "search_started",
+            "mode" to "preconnect",
+            "reason" to "connect",
+            "candidate_count" to total,
+            "family_count" to requiredFamilies.size,
+            "probe_slots" to pool.size,
+            "metered" to isMetered(),
+        )
         val measured = ArrayList<ScoutCandidate>(total)
         // A route with a single lucky response should not outrank a repeatable measurement with the same score.
         // Keep reliability fixed for this search; only the current measurement confidence changes while probes finish.
@@ -218,6 +227,16 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         publish(ScoutState(phase = ScoutPhase.SEARCHING, progress = 0f, tested = 0, total = total, candidates = emptyList()))
         if (total == 0 || pool.isEmpty()) {
             val duration = System.currentTimeMillis() - started
+            ConnectionQualityDiagnostics.logSearch(
+                event = "search_result",
+                mode = "preconnect",
+                reason = if (total == 0) "no_candidates" else "no_probe_ports",
+                outcome = "skipped",
+                elapsedMs = duration,
+                candidateLimit = total,
+                candidates = emptyList(),
+                extraFields = listOf("probe_slots" to pool.size),
+            )
             LogRepository.w("[Scout] no compatible routes or free probe ports -> skipping this search")
             publish(ScoutState(phase = ScoutPhase.IDLE, progress = 1f, tested = 0, total = total, lastDurationMs = duration))
             return SearchResult(null, emptyList(), 0, duration)
@@ -424,6 +443,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         }
         val duration = System.currentTimeMillis() - started
         val tested = measured.size
+        ConnectionQualityDiagnostics.logSearch(
+            event = "search_result",
+            mode = "preconnect",
+            reason = "connect",
+            outcome = if (winner == null) "no_candidate" else "winner",
+            elapsedMs = duration,
+            candidateLimit = total,
+            candidates = measured,
+            winner = winner,
+            extraFields = listOf("probe_slots" to pool.size, "retained_core" to (kept != null)),
+        )
         LogRepository.i(
             "[Scout] pre-connect search finished in ${duration / 1000}s: tested=$tested of $total ok=${ranked.size}" +
                 (winner?.let { " -> ${it.label} ${it.endpoint} latency=${it.latencyMs}ms kbps=${it.kbps}" } ?: " -> nothing answered") +
@@ -947,8 +977,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             recheckSilent = false
             reason = why ?: if (asked) "heartbeat" else if (weak) "slow" else "scheduled"
             searches += 1
-            lastPathSearchAt = System.currentTimeMillis()
-            cooldownUntil = System.currentTimeMillis() + AGENT_COOLDOWN_MS
+            val comparisonStartedAt = System.currentTimeMillis()
+            lastPathSearchAt = comparisonStartedAt
+            cooldownUntil = comparisonStartedAt + AGENT_COOLDOWN_MS
             // A failed search reports NONE_FOUND. When its bounded retry starts, make that transition visible again;
             // keep BRIDGED intact because it also tells the user which configured backup is carrying traffic.
             if ((silent || weak) && Bridge.linkNotice.value.kind == LinkNoticeKind.NONE_FOUND) {
@@ -1056,6 +1087,34 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 else -> LIVE_PARALLEL
             }
             val curSamples = if (silent) liveSamples else max(liveSamples, now.samples)
+            val liveRttStats = ConnectionQualityDiagnostics.summarizeRtts(rttHistory)
+            val comparisonReason = when {
+                silent -> "silent"
+                signal == LinkIntelligence.SIGNAL_THROUGHPUT -> "throughput"
+                signal == LinkIntelligence.SIGNAL_TREND -> "rising_rtt"
+                liveWeak -> "slow"
+                optimizeSearch -> "turbo_optimize"
+                scheduled -> "scheduled"
+                asked -> "heartbeat"
+                else -> "recovery"
+            }
+            ConnectionQualityDiagnostics.log(
+                "comparison_started",
+                "mode" to "live",
+                "reason" to comparisonReason,
+                "signal" to comparisonReason,
+                "current_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
+                "current_rtt_ms" to activeNow.latencyMs,
+                "current_kbps" to activeNow.kbps,
+                "current_samples" to curSamples,
+                "current_sample_count" to liveRttStats.sampleCount,
+                "current_rtt_p50_ms" to (liveRttStats.p50Ms ?: -1),
+                "current_rtt_p90_ms" to (liveRttStats.p90Ms ?: -1),
+                "chain_up" to host.chainUp(),
+                "fallback_eligible" to shouldTryPsiphonFallback,
+                "width" to width,
+                "parallel" to parallel,
+            )
             LogRepository.i(
                 "[Agent] check: ${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms (smoothed ${ewma.toInt()} ms, trend ${LinkIntelligence.trend(rttHistory).toInt()} ms/tick) ${activeNow.kbps} kb/s " +
                     "score=${(activeNow.score * 100).toInt()}%" +
@@ -1072,11 +1131,41 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 if (!c.ok) return false
                 if (!replaceable && !optimizeSearch) return false
                 if (replaceable && !silent && !trendDegraded && !LinkJudgement.candidateCanReplaceWeakLink(activeNow.kbps, c.latencyMs, c.kbps)) {
+                    ConnectionQualityDiagnostics.log(
+                        "candidate_decision",
+                        "mode" to "live",
+                        "reason" to comparisonReason,
+                        "current_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
+                        "candidate_family" to ConnectionQualityDiagnostics.routeFamily(c),
+                        "current_rtt_ms" to activeNow.latencyMs,
+                        "candidate_rtt_ms" to c.latencyMs,
+                        "current_kbps" to activeNow.kbps,
+                        "candidate_kbps" to c.kbps,
+                        "candidate_samples" to c.samples,
+                        "decision" to "keep",
+                        "reason_code" to "weak_link_floor",
+                    )
                     LogRepository.i("[Agent] judge ${c.label} ${c.endpoint}: ${c.latencyMs}ms/${c.kbps}kb/s does not clear the weak-link floor (current ${activeNow.latencyMs}ms/${activeNow.kbps}kb/s) -> not switched")
                     return false
                 }
                 val rel = memory[c]?.reliability ?: 0.5f
                 val d = LinkIntelligence.decide(activeNow, curSamples, c, c.samples, rel, faded || trendDegraded, busy, host.chainUp())
+                ConnectionQualityDiagnostics.log(
+                    "candidate_decision",
+                    "mode" to "live",
+                    "reason" to comparisonReason,
+                    "current_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
+                    "candidate_family" to ConnectionQualityDiagnostics.routeFamily(c),
+                    "current_rtt_ms" to activeNow.latencyMs,
+                    "candidate_rtt_ms" to c.latencyMs,
+                    "current_kbps" to activeNow.kbps,
+                    "candidate_kbps" to c.kbps,
+                    "current_samples" to curSamples,
+                    "candidate_samples" to c.samples,
+                    "reliability_pct" to (rel * 100f).toInt(),
+                    "decision" to if (d.switch) "switch" else "keep",
+                    "reason_code" to ConnectionQualityDiagnostics.decisionReasonCode(d.reason),
+                )
                 LogRepository.i("[Agent] judge ${c.label} ${c.endpoint}: score=${(c.score * 100).toInt()}% samples=${c.samples} reliability=${"%.2f".format(rel)} -> ${d.explain}")
                 return d.switch
             }
@@ -1173,7 +1262,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     }
                     LogRepository.i("[Agent] Psiphon direct fallback not started: $reason")
                 }
+                var fallbackStarted = false
                 if (shouldTryPsiphonFallback && host.chainFallback()) {
+                    fallbackStarted = true
                     reason = "chain"
                     LogRepository.i("[Agent] no measured direct route can replace the silent/weak path -> the configured Psiphon chain was raised for this session")
                 } else if (silent) {
@@ -1200,6 +1291,27 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     }
                     LogRepository.i("[Agent] the link in use is weak and no measured edge is better -> the user is told; next look in ${nextLookSec}s")
                 }
+                ConnectionQualityDiagnostics.logSearch(
+                    event = "comparison_result",
+                    mode = "live",
+                    reason = comparisonReason,
+                    outcome = if (fallbackStarted) "fallback_started" else "kept_current",
+                    elapsedMs = System.currentTimeMillis() - comparisonStartedAt,
+                    candidateLimit = width,
+                    candidates = measured,
+                    extraFields = listOf(
+                        "current_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
+                        "current_rtt_ms" to activeNow.latencyMs,
+                        "current_kbps" to activeNow.kbps,
+                        "current_samples" to curSamples,
+                        "current_sample_count" to liveRttStats.sampleCount,
+                        "current_rtt_p50_ms" to (liveRttStats.p50Ms ?: -1),
+                        "current_rtt_p90_ms" to (liveRttStats.p90Ms ?: -1),
+                        "chain_up" to host.chainUp(),
+                        "fallback_eligible" to shouldTryPsiphonFallback,
+                        "fallback_started" to fallbackStarted,
+                    ),
+                )
                 if (signal >= 0) tuning.outcome(signal, switched = false)
                 // Still faded after a search that replaced nothing: the next one is wider, with only the configured chain as backup.
                 if (faded) level = min(level + 1, 2) else fadedRetries = 0
@@ -1216,9 +1328,42 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val found = pick!!
             val winner = found.first
             val liveProbe = found.second
+            ConnectionQualityDiagnostics.logSearch(
+                event = "comparison_result",
+                mode = "live",
+                reason = comparisonReason,
+                outcome = "switch_candidate",
+                elapsedMs = System.currentTimeMillis() - comparisonStartedAt,
+                candidateLimit = width,
+                candidates = measured,
+                winner = winner,
+                extraFields = listOf(
+                    "current_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
+                    "current_rtt_ms" to activeNow.latencyMs,
+                    "current_kbps" to activeNow.kbps,
+                    "current_samples" to curSamples,
+                    "current_sample_count" to liveRttStats.sampleCount,
+                    "current_rtt_p50_ms" to (liveRttStats.p50Ms ?: -1),
+                    "current_rtt_p90_ms" to (liveRttStats.p90Ms ?: -1),
+                    "chain_up" to host.chainUp(),
+                ),
+            )
             publish(state(ScoutPhase.SWITCHING, 0, switchingTo = winner))
             val live = LiveCore(liveProbe.runner, liveProbe.candidate, liveProbe.cfg, liveProbe.port, liveProbe.httpPort)
             livePorts -= liveProbe.port
+            val switchStartedAt = System.currentTimeMillis()
+            ConnectionQualityDiagnostics.log(
+                "route_switch_started",
+                "reason" to comparisonReason,
+                "old_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
+                "new_family" to ConnectionQualityDiagnostics.routeFamily(winner),
+                "current_rtt_ms" to activeNow.latencyMs,
+                "candidate_rtt_ms" to winner.latencyMs,
+                "current_kbps" to activeNow.kbps,
+                "candidate_kbps" to winner.kbps,
+                "candidate_samples" to winner.samples,
+                "chain_up" to host.chainUp(),
+            )
             val ok = try {
                 host.switchTo(winner, live)
             } catch (e: CancellationException) {
@@ -1228,6 +1373,20 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 runCatching { live.runner.release() }
                 false
             }
+            ConnectionQualityDiagnostics.log(
+                "route_switch_result",
+                "reason" to comparisonReason,
+                "outcome" to if (ok) "switched" else "rejected",
+                "elapsed_ms" to (System.currentTimeMillis() - switchStartedAt).coerceAtLeast(0L),
+                "old_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
+                "new_family" to ConnectionQualityDiagnostics.routeFamily(winner),
+                "current_rtt_ms" to activeNow.latencyMs,
+                "candidate_rtt_ms" to winner.latencyMs,
+                "current_kbps" to activeNow.kbps,
+                "candidate_kbps" to winner.kbps,
+                "candidate_samples" to winner.samples,
+                "chain_up" to host.chainUp(),
+            )
             if (ok) {
                 switches += 1
                 Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.REPLACED, "${winner.label} ${winner.endpoint}", System.currentTimeMillis())
@@ -1251,7 +1410,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 reason = "switch_failed"
                 baseline = activeNow
                 // The link before the switch is still warm: back to it without a handshake.
-                if (host.fallbackToStandby()) {
+                val standbyRestored = host.fallbackToStandby()
+                ConnectionQualityDiagnostics.log(
+                    "standby_fallback",
+                    "reason" to "switch_failed",
+                    "outcome" to if (standbyRestored) "restored" else "unavailable",
+                    "old_family" to ConnectionQualityDiagnostics.routeFamily(winner),
+                    "new_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
+                )
+                if (standbyRestored) {
                     LogRepository.i("[Agent] back on the previous link (hot standby)")
                     active = activeNow
                     current = activeNow

@@ -35,6 +35,36 @@ class LinkJudgementTest {
     }
 
     @Test
+    fun sustainedRttRiseTriggersALightSearchBeforeTheAbsoluteSlowThreshold() {
+        assertFalse(LinkJudgement.weak(500, -1)) // trend can prompt a comparison before the absolute slow-link floor
+        assertTrue(LinkJudgement.risingRttRequiresSearch(
+            baselineRttMs = 200,
+            currentRttMs = 500,
+            slopeMsPerTick = 60f,
+            samples = LinkJudgement.RTT_TREND_MIN_SAMPLES,
+        ))
+        assertFalse(LinkJudgement.risingRttRequiresSearch(200, 500, 60f, samples = 4))
+        assertFalse(LinkJudgement.risingRttRequiresSearch(200, 449, 60f, samples = 6))
+        assertFalse(LinkJudgement.risingRttRequiresSearch(1_000, 1_250, 60f, samples = 6))
+        assertFalse(LinkJudgement.risingRttRequiresSearch(200, 500, 49.9f, samples = 6))
+        assertFalse(LinkJudgement.risingRttRequiresSearch(
+            200,
+            500,
+            60f,
+            samples = 6,
+            elapsedSinceLastSearchMs = LinkJudgement.RTT_TREND_RECHECK_COOLDOWN_MS - 1,
+        ))
+        assertTrue(LinkJudgement.risingRttRequiresSearch(
+            200,
+            500,
+            60f,
+            samples = 6,
+            elapsedSinceLastSearchMs = LinkJudgement.RTT_TREND_RECHECK_COOLDOWN_MS,
+        ))
+        assertFalse(LinkJudgement.risingRttRequiresSearch(0, 500, 60f, samples = 6))
+    }
+
+    @Test
     fun lowUserThroughputOnlyTriggersDuringSustainedRealTraffic() {
         assertFalse(LinkJudgement.userDownloadIsSlow(0))
         assertFalse(LinkJudgement.userDownloadIsSlow(19_999))

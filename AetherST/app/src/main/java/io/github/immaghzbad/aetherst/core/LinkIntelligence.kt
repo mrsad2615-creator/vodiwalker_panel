@@ -14,7 +14,7 @@ import kotlin.math.min
  * - [utility]: one number per link from the probe score, discounted by how sure the measurement is (one sample
  *   is a hint, three are a fact) and by the edge's track record.
  * - [decide]: the explicit switch decision with its margin and cost, able to say why in one line.
- * - [Tuning]: how each signal (silent / slow / throughput) has been doing; nudged by outcomes so an agent that
+ * - [Tuning]: how each signal (silent / slow / throughput / rising RTT) has been doing; nudged by outcomes so an agent that
  *   cries wolf calms down and one that misses deaths wakes up.
  */
 object LinkIntelligence {
@@ -189,6 +189,9 @@ object LinkIntelligence {
      * edge's track record (an unknown edge keeps 70 % of its score; a proven one, all of it).
      */
     fun utility(score: Float, samples: Int, reliability: Float): Float = score * confidence(samples) * (0.7f + 0.3f * reliability)
+
+    fun utility(candidate: ScoutCandidate, reliability: Float = 0.5f): Float =
+        utility(candidate.score, candidate.samples, reliability)
 
     /** The switch decision, with everything it was based on so the log can say it in one line. */
     class Decision(

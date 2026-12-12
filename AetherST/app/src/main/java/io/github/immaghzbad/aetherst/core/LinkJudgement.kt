@@ -20,6 +20,12 @@ object LinkJudgement {
     const val SLOW_RTT_STREAK_REQUIRED = 2
     const val SLOW_RECHECK_COOLDOWN_MS = 60_000L
     const val RECOVERY_GOOD_STREAK_REQUIRED = 2
+    /** A rising RTT trend is only actionable after several fresh samples and a material baseline-relative increase. */
+    const val RTT_TREND_MIN_SAMPLES = 5
+    const val RTT_TREND_MIN_RISE_MS = 250
+    const val RTT_TREND_MIN_RISE_FACTOR = 1.5f
+    const val RTT_TREND_MIN_SLOPE_MS_PER_TICK = 50f
+    const val RTT_TREND_RECHECK_COOLDOWN_MS = 90_000L
     /** Passive app-throughput sampling: trigger only on sustained real user traffic, never on an idle session. */
     const val LOW_TRAFFIC_ACTIVE_BPS = 20_000L
     const val LOW_TRAFFIC_MAX_BPS = 62_500L // 500 kbit/s
@@ -57,8 +63,8 @@ object LinkJudgement {
 
     /**
      * May the agent move off the current link? A truly silent link may be left immediately; an answering one only
-     * when a heartbeat, measured user-throughput drop, or enabled scheduled check authorized a search and its own
-     * measured path confirms it is weak.
+     * when a heartbeat, measured user-throughput drop, enabled scheduled check, or sustained RTT trend authorized a
+     * search and its own measured path confirms it is weak.
      */
     fun replaceable(silent: Boolean, searchAuthorized: Boolean, linkMeasuredWeak: Boolean): Boolean =
         silent || (searchAuthorized && linkMeasuredWeak)
@@ -79,6 +85,26 @@ object LinkJudgement {
 
     fun slowRttRequiresSearch(consecutiveSlowReplies: Int): Boolean =
         consecutiveSlowReplies >= SLOW_RTT_STREAK_REQUIRED
+
+    /**
+     * A sustained, material RTT rise can authorize a light route comparison before the absolute slow-RTT alarm
+     * fires. The scout still switches only if a measured candidate clears its utility and throughput margins.
+     */
+    fun risingRttRequiresSearch(
+        baselineRttMs: Int,
+        currentRttMs: Int,
+        slopeMsPerTick: Float,
+        samples: Int,
+        elapsedSinceLastSearchMs: Long = Long.MAX_VALUE,
+    ): Boolean {
+        if (baselineRttMs <= 0 || currentRttMs <= 0 || samples < RTT_TREND_MIN_SAMPLES ||
+            elapsedSinceLastSearchMs < RTT_TREND_RECHECK_COOLDOWN_MS
+        ) return false
+        val riseMs = currentRttMs - baselineRttMs
+        return riseMs >= RTT_TREND_MIN_RISE_MS &&
+            currentRttMs.toFloat() >= baselineRttMs * RTT_TREND_MIN_RISE_FACTOR &&
+            slopeMsPerTick >= RTT_TREND_MIN_SLOPE_MS_PER_TICK
+    }
 
     fun userDownloadIsSlow(bps: Long): Boolean =
         bps >= LOW_TRAFFIC_ACTIVE_BPS && bps < LOW_TRAFFIC_MAX_BPS

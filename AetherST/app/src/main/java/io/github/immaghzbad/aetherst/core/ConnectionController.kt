@@ -2778,7 +2778,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val result = liveScout.searchBeforeConnect(sessionCfg, remembered, ConnectionScout.PRE_BUDGET_MS)
         liveScout.releaseCore()
         if (activeAttemptId.get() != attemptId) return false
-        val ok = result.results.filter { it.ok && !isRouteQuarantined(it) }.sortedByDescending { it.score }
+        val ok = result.results.filter { it.ok && !isRouteQuarantined(it) }
+            .sortedByDescending { LinkIntelligence.utility(it) }
         if (ok.isEmpty()) {
             LogRepository.w("[Controller] the measured search found no link that carries traffic (${result.tested} edges)")
             return false
@@ -3706,13 +3707,19 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         chainRaiseJob?.cancel()
         chainRaiseJob = scope.launch {
             var ready = false
+            // The core already passed data-plane validation. Sample its RTT in parallel so choosing the slow-link
+            // wait budget can never put another serial HTTP round trip in front of Psiphon's start.
+            val rttPort = activeCorePort
+            val rttCheck = async(Dispatchers.IO) {
+                try {
+                    LinkProbe.ping(rttPort, "chain-rtt", timeoutSec = 4, retryOnFailure = false)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    -1
+                }
+            }
             try {
-                // Psiphon's handshakes take the link's round-trip each: on a long link (1.18.7 device log: 700 ms
-                // handshakes, "not ready" after 45 s, the exit then in Iran and the sites' block pages) it gets
-                // the time of its own establish timeout; on a short one the usual wait.
-                val rtt = runCatching { LinkProbe.ping(activeCorePort, "chain-rtt") }.getOrDefault(-1)
-                val waitSec = if (rtt >= CHAIN_SLOW_LINK_RTT_MS) CHAIN_CONNECT_WAIT_SLOW_SEC else CHAIN_CONNECT_WAIT_SEC
-                if (waitSec != CHAIN_CONNECT_WAIT_SEC) LogRepository.i("[Controller] the link answers in ${rtt}ms -> Psiphon gets up to ${waitSec}s")
                 val started = startPsiphonOnce(cfg, httpUpstream, "Psiphon.bg") && PsiphonController.isRunning()
                 if (activeAttemptId.get() != attemptId) {
                     // Stopped while Psiphon was starting: nothing owns this tunnel any more.
@@ -3720,20 +3727,47 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     return@launch
                 }
                 if (started) {
+                    var waitSec = CHAIN_CONNECT_WAIT_SEC
+                    var rttConsumed = false
                     var waitPsiphon = 0
                     while (waitPsiphon < waitSec && !PsiphonController.isConnected()) {
+                        if (!rttConsumed && rttCheck.isCompleted) {
+                            val rtt = try {
+                                rttCheck.await()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (_: Exception) {
+                                -1
+                            }
+                            rttConsumed = true
+                            val hintedWait = ConnectionStartPolicy.psiphonChainWaitSeconds(
+                                observedRttMs = rtt,
+                                slowRttThresholdMs = CHAIN_SLOW_LINK_RTT_MS,
+                                normalWaitSeconds = CHAIN_CONNECT_WAIT_SEC,
+                                slowWaitSeconds = CHAIN_CONNECT_WAIT_SLOW_SEC,
+                            )
+                            if (hintedWait > waitSec) {
+                                waitSec = hintedWait
+                                LogRepository.i("[Controller] the link answers in ${rtt}ms -> Psiphon gets up to ${waitSec}s")
+                            }
+                        }
                         delay(1_000.milliseconds)
                         waitPsiphon++
                         if (activeAttemptId.get() != attemptId) return@launch
                     }
                     var stableWait = 0
-                    while (stableWait < CHAIN_STABLE_WAIT_SEC && !PsiphonController.stableFor(PSIPHON_STABLE_MS)) { delay(1_000.milliseconds); stableWait++ }
+                    while (stableWait < CHAIN_STABLE_WAIT_SEC && !PsiphonController.stableFor(PSIPHON_STABLE_MS)) {
+                        delay(1_000.milliseconds)
+                        stableWait++
+                    }
                     ready = PsiphonController.isConnected() && PsiphonController.stableFor(PSIPHON_STABLE_MS)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 LogRepository.w("[Controller] the chain's bring-up failed: ${e.localizedMessage}")
+            } finally {
+                rttCheck.cancel()
             }
             // A newer connect (or a stop) owns Psiphon by now: this outcome is nobody's.
             if (activeAttemptId.get() != attemptId) return@launch
@@ -3991,7 +4025,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val winnerKey = ScoutRoutePlanner.routeKey(winner)
         scoutAlternates = result.results.filter { it.ok && ScoutRoutePlanner.routeKey(it) != winnerKey }
             .distinctBy(ScoutRoutePlanner::routeKey)
-            .sortedByDescending { it.score }.toMutableList()
+            .sortedByDescending { LinkIntelligence.utility(it) }.toMutableList()
         val pinned = applySavedBest(cfg, chosen)
         // Without the mux the engine dials the configured port itself, so the session core must be started there:
         // no adoption, the pinned edge is dialed fresh.
@@ -4025,7 +4059,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 val standInKey = ScoutRoutePlanner.routeKey(standIn.candidate)
                 scoutAlternates = result.results.filter {
                     it.ok && ScoutRoutePlanner.routeKey(it) != winnerKey && ScoutRoutePlanner.routeKey(it) != standInKey
-                }.distinctBy(ScoutRoutePlanner::routeKey).sortedByDescending { it.score }.toMutableList()
+                }.distinctBy(ScoutRoutePlanner::routeKey).sortedByDescending { LinkIntelligence.utility(it) }.toMutableList()
                 return PreSearch(altCfg.copy(httpPort = standIn.httpPort.toString()), true, result)
             }
             runCatching { standIn.runner.release() }

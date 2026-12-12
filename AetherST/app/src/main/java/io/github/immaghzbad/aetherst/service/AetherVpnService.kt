@@ -12,7 +12,6 @@ import android.net.ConnectivityManager
 import android.net.IpPrefix
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
 import android.net.TrafficStats
@@ -22,6 +21,7 @@ import androidx.core.app.NotificationCompat
 import io.github.immaghzbad.aetherst.MainActivity
 import io.github.immaghzbad.aetherst.R
 import io.github.immaghzbad.aetherst.core.ConnectionController
+import io.github.immaghzbad.aetherst.core.ConnectionStartPolicy
 import io.github.immaghzbad.aetherst.core.CrashGuard
 import io.github.immaghzbad.aetherst.core.DnsMap
 import io.github.immaghzbad.aetherst.core.HevEngineSettings
@@ -194,7 +194,9 @@ class AetherVpnService : VpnService() {
     private fun registerNetworkMonitor() {
         try {
             val cm = getSystemService(CONNECTIVITY_SERVICE) as ConnectivityManager
-            val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+            // Reconnect signals must describe the app's default/underlying path, not an unrelated secondary network.
+            // registerNetworkCallback() observes every matching network; its onLost() also fires when a non-default
+            // Wi-Fi/cellular network disappears, which used to mark a healthy session RECONNECTING.
             val callback = object : ConnectivityManager.NetworkCallback() {
                 override fun onLost(network: Network) {
                     scope.launch {
@@ -218,7 +220,7 @@ class AetherVpnService : VpnService() {
                 }
             }
             networkCallback = callback
-            cm.registerNetworkCallback(request, callback)
+            cm.registerDefaultNetworkCallback(callback)
             isNetworkCallbackRegistered = true
         } catch (e: Exception) {
             LogRepository.w("[VpnService] Network monitor registration failed: ${e.message}")
@@ -315,17 +317,14 @@ class AetherVpnService : VpnService() {
     private fun handleNetworkLost() {
         val status = ConnectionController.status.value
         val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
-        if (!config.smartReconnect) return
-        if (isUserInitiatedStop) return
-        if (status == ConnectionStatus.RUNNING || status == ConnectionStatus.TUN_ACTIVE) {
-            lastNetworkLostTime = System.currentTimeMillis()
-            LogRepository.w("[VpnService] Network lost while $status -> RECONNECTING")
-            try {
-                getController().markReconnecting()
-            } catch (e: Exception) {
-                LogRepository.w("[VpnService] markReconnecting failed: ${e.message}")
-                Bridge.statusOverride.value = ConnectionStatus.RECONNECTING
-            }
+        if (!ConnectionStartPolicy.shouldMarkReconnectingOnNetworkLoss(status, config.smartReconnect, isUserInitiatedStop)) return
+        lastNetworkLostTime = System.currentTimeMillis()
+        LogRepository.w("[VpnService] Default network lost while $status -> RECONNECTING")
+        try {
+            getController().markReconnecting()
+        } catch (e: Exception) {
+            LogRepository.w("[VpnService] markReconnecting failed: ${e.message}")
+            Bridge.statusOverride.value = ConnectionStatus.RECONNECTING
         }
     }
 

@@ -49,6 +49,22 @@ internal object ConnectionStartPolicy {
         lastResortFallbackEnabled: Boolean,
     ): Boolean = selectedPsiphonChain && dualLayerEnabled && lastResortFallbackEnabled
 
+    /** A network loss matters to the session only while reconnect is enabled and a live TUN session owns it. */
+    fun shouldMarkReconnectingOnNetworkLoss(
+        status: ConnectionStatus,
+        smartReconnect: Boolean,
+        userInitiatedStop: Boolean,
+    ): Boolean = smartReconnect && !userInitiatedStop &&
+        (status == ConnectionStatus.RUNNING || status == ConnectionStatus.TUN_ACTIVE)
+
+    /** Use a fresh RTT hint when available; an unknown/failed hint must not delay Psiphon's initial start. */
+    fun psiphonChainWaitSeconds(
+        observedRttMs: Int,
+        slowRttThresholdMs: Int,
+        normalWaitSeconds: Int,
+        slowWaitSeconds: Int,
+    ): Int = if (observedRttMs >= slowRttThresholdMs) slowWaitSeconds else normalWaitSeconds
+
     /** Keep the configured endpoint before startup and after stop; use the allocated core port for a live session. */
     fun sessionSocksPort(configuredPort: Int, activeCorePort: Int, sessionLive: Boolean): Int =
         if (sessionLive && activeCorePort in 1..65_535) activeCorePort else configuredPort

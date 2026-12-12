@@ -60,6 +60,47 @@ class ConnectionStartPolicyTest {
     }
 
     @Test
+    fun onlyAnEnabledLiveSessionTreatsDefaultNetworkLossAsAReconnect() {
+        assertTrue(ConnectionStartPolicy.shouldMarkReconnectingOnNetworkLoss(
+            ConnectionStatus.RUNNING,
+            smartReconnect = true,
+            userInitiatedStop = false,
+        ))
+        assertTrue(ConnectionStartPolicy.shouldMarkReconnectingOnNetworkLoss(
+            ConnectionStatus.TUN_ACTIVE,
+            smartReconnect = true,
+            userInitiatedStop = false,
+        ))
+        assertFalse(ConnectionStartPolicy.shouldMarkReconnectingOnNetworkLoss(
+            ConnectionStatus.RUNNING,
+            smartReconnect = false,
+            userInitiatedStop = false,
+        ))
+        assertFalse(ConnectionStartPolicy.shouldMarkReconnectingOnNetworkLoss(
+            ConnectionStatus.RUNNING,
+            smartReconnect = true,
+            userInitiatedStop = true,
+        ))
+        assertFalse(ConnectionStartPolicy.shouldMarkReconnectingOnNetworkLoss(
+            ConnectionStatus.STARTING,
+            smartReconnect = true,
+            userInitiatedStop = false,
+        ))
+        assertFalse(ConnectionStartPolicy.shouldMarkReconnectingOnNetworkLoss(
+            ConnectionStatus.RECONNECTING,
+            smartReconnect = true,
+            userInitiatedStop = false,
+        ))
+    }
+
+    @Test
+    fun unavailableOrNormalRttDoesNotExtendTheInitialPsiphonStartDelay() {
+        assertEquals(45, ConnectionStartPolicy.psiphonChainWaitSeconds(-1, 400, 45, 100))
+        assertEquals(45, ConnectionStartPolicy.psiphonChainWaitSeconds(399, 400, 45, 100))
+        assertEquals(100, ConnectionStartPolicy.psiphonChainWaitSeconds(400, 400, 45, 100))
+    }
+
+    @Test
     fun psiphonBridgeRequiresAnExplicitChainDualLayerAndEnabledLastResortFallback() {
         assertTrue(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(true, true, true))
         assertFalse(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(false, true, true))

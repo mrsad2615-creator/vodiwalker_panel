@@ -270,7 +270,7 @@ export function CalendarPage() {
               type="button"
               onClick={() => icsInput.current?.click()}
               disabled={importing}
-              aria-label="ورود تقویم از فایل ics"
+              aria-label="ورود ics از فایل تقویم"
               className="flex items-center gap-1.5 rounded-[var(--r-field)] border border-[var(--border)] px-2.5 py-2 text-[11px] font-semibold text-[var(--text-2)] disabled:opacity-50"
             >
               <Upload className="h-3.5 w-3.5" />

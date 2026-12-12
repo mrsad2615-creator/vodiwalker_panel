@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTask, db } from '@/lib/db';
 import { buildDayPlan } from '@/lib/planner';
 import { DayPlanSheet } from '@/features/dashboard/DayPlanSheet';
+import { MotionProvider } from '@/components/motion/MotionProvider';
 
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -18,14 +19,14 @@ describe('daily plan sheet', () => {
       reminderEnabled: false, reminderOffsetMin: 0, estimateMin: 30 });
     const plan = buildDayPlan({ tasks: [task], sessions: [], todayKey: '2026-11-20', goalMinutes: 60 });
     const applied = vi.fn();
-    render(<DayPlanSheet open onClose={() => {}} plan={plan} onApplied={applied} />);
+    render(<MotionProvider><DayPlanSheet open onClose={() => {}} plan={plan} onApplied={applied} /></MotionProvider>);
     fireEvent.change(screen.getByLabelText('شروع از'), { target: { value: '10:00' } });
     fireEvent.click(screen.getByRole('button', { name: 'پیش‌نمایش زمان‌ها' }));
     const preview = await screen.findByRole('region', { name: 'پیش‌نمایش برنامه' });
     expect(within(preview).getByText('گزارش')).toBeVisible();
-    expect((await db.tasks.get(task.id))?.dueTime).toBeNull();
+    expect((await db.tasks.get(task.id))?.plannedStartTime).toBeUndefined();
     fireEvent.click(within(preview).getByRole('button', { name: 'تأیید و ثبت زمان‌ها' }));
     await waitFor(() => expect(applied).toHaveBeenCalledWith(1));
-    expect((await db.tasks.get(task.id))?.dueTime).toBe('10:00');
+    expect((await db.tasks.get(task.id))?.plannedStartTime).toBe('10:00');
   });
 });

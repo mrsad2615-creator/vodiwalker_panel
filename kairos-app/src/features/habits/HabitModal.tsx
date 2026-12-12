@@ -37,6 +37,7 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
   const [trackingMode, setTrackingMode] = useState<HabitTrackingMode>('boolean');
   const [targetValue, setTargetValue] = useState(30);
   const [unit, setUnit] = useState('دقیقه');
+  const [reminderTime, setReminderTime] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -51,6 +52,7 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
       setTrackingMode(habit.trackingMode);
       setTargetValue(habit.targetValue);
       setUnit(habit.unit);
+      setReminderTime(habit.reminderTime);
     } else {
       setName('');
       setDescription('');
@@ -62,6 +64,7 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
       setTrackingMode('boolean');
       setTargetValue(30);
       setUnit('دقیقه');
+      setReminderTime(null);
     }
   }, [open, habit]);
 
@@ -99,6 +102,7 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
           trackingMode,
           targetValue: finalTarget,
           unit: finalUnit,
+          reminderTime: scheduleType === 'weekly_target' ? null : reminderTime,
         }, habit);
         pushToast({ title: 'عادت به‌روزرسانی شد', tone: 'success' });
       } else {
@@ -113,7 +117,7 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
           trackingMode,
           targetValue: finalTarget,
           unit: finalUnit,
-          reminderTime: null,
+          reminderTime: scheduleType === 'weekly_target' ? null : reminderTime,
           startDate: getTodayKey(),
         });
         pushToast({ title: 'عادت جدید ساخته شد', tone: 'success' });
@@ -284,6 +288,29 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
               />
             </div>
           )}
+        </div>
+
+        <div className="rounded-2xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] p-3.5">
+          <label htmlFor="habit-reminder-time" className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">یادآور محلی</label>
+          <div className="flex items-center gap-2">
+            <input
+              id="habit-reminder-time"
+              type="time"
+              value={reminderTime ?? ''}
+              disabled={scheduleType === 'weekly_target'}
+              onChange={(event) => setReminderTime(event.target.value || null)}
+              className="luxury-input min-h-11 flex-1"
+              aria-describedby="habit-reminder-help"
+            />
+            {reminderTime && (
+              <button type="button" onClick={() => setReminderTime(null)} className="btn-ghost-luxury min-h-11 rounded-xl px-3 text-xs">خاموش</button>
+            )}
+          </div>
+          <p id="habit-reminder-help" className="mt-2 text-[10px] leading-5 text-[var(--text-3)]">
+            {scheduleType === 'weekly_target'
+              ? 'برای هدف هفتگی روز ثابتی تعیین نشده؛ روزهای مشخص یا روزانه را انتخاب کنید تا یادآور زمان‌بندی شود.'
+              : 'یادآور روی دستگاه و در روزهای برنامه‌ریزی‌شده تنظیم می‌شود؛ ثبت عادت برای همان روز، اعلان را لغو می‌کند.'}
+          </p>
         </div>
 
         {/* Tracking Mode */}

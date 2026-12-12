@@ -32,6 +32,7 @@ import { WidgetSync } from '@/components/settings/WidgetSync';
 import { Folder as FolderOpen } from '@/components/ui/icons';
 import { changeShortcut, normalizeShortcuts, SHORTCUTS, type ShortcutTab } from '@/lib/navigation';
 import { updateSettings } from '@/lib/db';
+import { SectionCharacter } from '@/components/ui/SectionCharacter';
 
 const DESTINATIONS: { id: NavTab; label: string; hint: string; icon: typeof Home }[] = [
   { id: 'dashboard', label: 'خانه', hint: 'نمای کلی روز', icon: Home },
@@ -67,6 +68,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [draftShortcuts, setDraftShortcuts] = useState<ShortcutTab[]>(() => normalizeShortcuts(settings.navShortcuts));
   const [savingNav, setSavingNav] = useState(false);
   const [chrome, setChrome] = useState<ScrollChrome>(INITIAL_CHROME);
+  const moreTriggerRef = useRef<HTMLButtonElement>(null);
+  const moreDialogRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const wasMoreOpenRef = useRef(false);
 
   // One palette for the product; the section only records which room it is.
   useEffect(() => {
@@ -114,11 +119,36 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!moreOpen) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') { setMoreOpen(false); setEditingNav(false); }
+    const dialog = moreDialogRef.current;
+    const focusable = () => dialog?.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+    ) ?? [];
+    requestAnimationFrame(() => focusable()[0]?.focus());
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMoreOpen(false);
+        setEditingNav(false);
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = [...focusable()];
+      if (!items.length) { event.preventDefault(); return; }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog?.contains(document.activeElement))) {
+        event.preventDefault(); last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog?.contains(document.activeElement))) {
+        event.preventDefault(); first.focus();
+      }
     };
-    window.addEventListener('keydown', onEscape);
-    return () => window.removeEventListener('keydown', onEscape);
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [moreOpen]);
+
+  useEffect(() => {
+    if (!moreOpen && wasMoreOpenRef.current) moreTriggerRef.current?.focus();
+    wasMoreOpenRef.current = moreOpen;
   }, [moreOpen]);
 
   const liveFocusDisplay =
@@ -171,6 +201,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     detachRef.current?.();
     detachRef.current = null;
     scrollRef.current = node;
+    mainRef.current = node;
     if (!node) return;
 
     const onScroll = () => {
@@ -189,7 +220,8 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Shell owns the viewport; only `.app-scroll` moves. */}
       <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[480px]">
-        <main ref={bindScroller} className="app-scroll">
+        <a href="#main-content" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[120] focus:rounded-lg focus:bg-[var(--surface-1)] focus:px-4 focus:py-3 focus:text-[var(--text)]">پرش به محتوای اصلی</a>
+        <main id="main-content" tabIndex={-1} ref={bindScroller} className="app-scroll">
         {/* The bar is sticky and hides by transform only. Toggling layout height
             (the 1.4.4 approach) shifted the content under the finger, which
             re-fired scroll events and made the bar bounce up and down. */}
@@ -198,6 +230,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           className="sticky top-0 z-30 transition-transform duration-300 ease-out"
           style={{ transform: chrome.hidden ? 'translateY(-104%)' : 'translateY(0)' }}
           aria-hidden={chrome.hidden}
+          inert={chrome.hidden}
         >
         <header
           className="app-safe-header flex min-h-0 items-center justify-between border-b border-[var(--border)] px-4 pb-3"
@@ -274,6 +307,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="app-safe-content px-4 pt-4">
+          <SectionCharacter key={activeTab} section={activeTab} />
           <div hidden={activeTab === 'assistant'}>{children}</div>
           <div hidden={activeTab !== 'assistant'}><CommandCenter /></div>
         </div>
@@ -306,6 +340,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             })}
 
             <button
+              ref={moreTriggerRef}
               type="button"
               onClick={() => {
                 void triggerHaptic('light', settings.hapticsEnabled);
@@ -334,6 +369,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               className="absolute inset-0 bg-black/60"
             />
             <div
+              ref={moreDialogRef}
               role="dialog"
               aria-modal="true"
               aria-label="بخش‌های دیگر"

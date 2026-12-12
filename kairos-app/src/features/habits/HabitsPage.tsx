@@ -54,6 +54,8 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { HabitModal } from './HabitModal';
 import { HabitDetailView } from './HabitDetailView';
 import { HabitDayStatusPanel } from './HabitDayStatusPanel';
+import { MotionPop, MotionProgress } from '@/components/motion/SectionMotion';
+import { HabitConstellation } from '@/components/habits/HabitConstellation';
 
 type HabitLayoutMode = 'vertical' | 'compact' | 'grid';
 type HabitFilterMode = 'all' | 'scheduled' | 'pending' | 'completed' | 'archived';
@@ -97,7 +99,7 @@ export function HabitsPage() {
   // Pro Management Controls (persisted across sessions)
   const [heatmapOrientation, setHeatmapOrientation] = useState<HeatmapOrientation>(() =>
     // v2 starts in the new panoramic default; user choices are saved independently of the old portrait default.
-    readStoredPref<HeatmapOrientation>('kairos_heatmap_orient_v2', 'horizontal')
+    readStoredPref<HeatmapOrientation>('kairos_heatmap_orient_v3', 'vertical')
   );
   const [layoutMode, setLayoutMode] = useState<HabitLayoutMode>(() =>
     readStoredPref<HabitLayoutMode>('kairos_habit_layout', 'vertical')
@@ -343,7 +345,7 @@ export function HabitsPage() {
 
   const handleHeatmapOrient = (next: HeatmapOrientation) => {
     setHeatmapOrientation(next);
-    writeStoredPref('kairos_heatmap_orient_v2', next);
+    writeStoredPref('kairos_heatmap_orient_v3', next);
   };
 
   const handleLayoutChange = (next: HabitLayoutMode) => {
@@ -387,7 +389,7 @@ export function HabitsPage() {
           <button
             type="button"
             onClick={() => setModalState({ open: true, habit: null })}
-            className="btn-royal flex items-center gap-1.5 rounded-[var(--r-field)] px-3 py-2 text-[11px] font-semibold"
+            className="btn-royal flex items-center gap-1.5 rounded-[var(--r-field)] px-3 py-2 text-xs font-semibold"
           >
             <Plus className="h-3.5 w-3.5" />
             <span>عادت جدید</span>
@@ -414,7 +416,7 @@ export function HabitsPage() {
                 <Numeric value={selectedDateInfo.day} className="text-[var(--accent-fg)]" />{' '}
                 {selectedDateInfo.month}
               </p>
-              <p className="text-[10px] text-[var(--text-2)]">
+              <p className="text-xs text-[var(--text-2)]">
                 <Numeric
                   value={daySummary.completedCount}
                   className="font-semibold text-[var(--text)]"
@@ -447,7 +449,7 @@ export function HabitsPage() {
                   setSelectedDateKey(todayKey);
                   setSelectedYear(currentJYear);
                 }}
-                className="rounded-lg border border-[var(--accent-fg)]/28 bg-[var(--surface-3)] px-2.5 py-1 text-[10.5px] font-semibold text-[var(--accent-fg)]"
+                className="rounded-lg border border-[var(--accent-fg)]/28 bg-[var(--surface-3)] px-2.5 py-1 text-xs font-semibold text-[var(--accent-fg)]"
               >
                 امروز
               </button>
@@ -462,12 +464,12 @@ export function HabitsPage() {
         </div>
 
         {/* Daily Progress Bar */}
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg)]/80">
-          <div
-            className="h-full rounded-full bg-[var(--accent)] transition-all duration-300"
-            style={{ width: `${daySummary.percent}%` }}
-          />
-        </div>
+        <MotionProgress
+          value={daySummary.percent}
+          label="پیشرفت عادت‌های امروز"
+          className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg)]/80"
+          fillClassName="block h-full rounded-full bg-[var(--accent)]"
+        />
 
         {/* 3 Compact Pro KPI Chips */}
         <div className="grid grid-cols-3 gap-2 pt-0.5">
@@ -477,7 +479,7 @@ export function HabitsPage() {
               variant="display"
               className="text-xl font-bold text-[var(--text)]"
             />
-            <span className="mt-0.5 block text-[9.5px] text-[var(--text-2)]">مانده این روز</span>
+            <span className="mt-0.5 block text-xs text-[var(--text-2)]">مانده این روز</span>
           </div>
           <div className="rounded-xl border border-[var(--accent)]/24 bg-[var(--surface-3)]/55 px-2.5 py-2 text-center">
             <Numeric
@@ -486,7 +488,7 @@ export function HabitsPage() {
               variant="display"
               className="text-xl font-bold text-[var(--accent-fg)]"
             />
-            <span className="mt-0.5 block text-[9.5px] text-[var(--accent-fg)]">بالاترین رکورد</span>
+            <span className="mt-0.5 block text-xs text-[var(--accent-fg)]">بالاترین رکورد</span>
           </div>
           <div className="rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--bg)]/55 px-2.5 py-2 text-center">
             <Numeric
@@ -495,10 +497,24 @@ export function HabitsPage() {
               variant="display"
               className="text-xl font-bold text-[var(--text)]"
             />
-            <span className="mt-0.5 block text-[9.5px] text-[var(--text-2)]">میانگین پایبندی</span>
+            <span className="mt-0.5 block text-xs text-[var(--text-2)]">میانگین پایبندی</span>
           </div>
         </div>
       </LuxuryCard>
+
+      <HabitConstellation
+        habits={activeHabits.map((habit) => {
+          const stats = habitStatsMap.get(habit.id);
+          return {
+            id: habit.id,
+            title: habit.name,
+            adherence: stats?.adherencePercent ?? 0,
+            currentStreak: stats?.currentStreak ?? 0,
+            completedDays: stats?.completedDays ?? 0,
+          };
+        })}
+        onSelect={setDetailHabitId}
+      />
 
       {/* PRO HABIT MANAGEMENT TOOLBAR (Layout Mode + Filters + Sort) */}
       <div className="space-y-2.5">
@@ -509,7 +525,7 @@ export function HabitsPage() {
               type="button"
               onClick={() => handleLayoutChange('vertical')}
               aria-label="نمای عمودی حرفه‌ای"
-              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[11px] font-medium transition ${
+              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
                 layoutMode === 'vertical'
                   ? 'bg-[var(--surface-3)] text-[var(--text)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -522,7 +538,7 @@ export function HabitsPage() {
               type="button"
               onClick={() => handleLayoutChange('compact')}
               aria-label="نمای فشرده"
-              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[11px] font-medium transition ${
+              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
                 layoutMode === 'compact'
                   ? 'bg-[var(--surface-3)] text-[var(--text)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -535,7 +551,7 @@ export function HabitsPage() {
               type="button"
               onClick={() => handleLayoutChange('grid')}
               aria-label="نمای کارتی"
-              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-[11px] font-medium transition ${
+              className={`flex min-h-11 items-center gap-1 rounded-lg px-2.5 py-2 text-xs font-medium transition ${
                 layoutMode === 'grid'
                   ? 'bg-[var(--surface-3)] text-[var(--text)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -553,7 +569,7 @@ export function HabitsPage() {
               aria-label="مرتب‌سازی عادت‌ها"
               value={sortMode}
               onChange={(e) => setSortMode(e.target.value as HabitSortMode)}
-              className="min-h-11 bg-transparent text-[11px] font-medium text-[var(--text)] outline-none"
+              className="min-h-11 bg-transparent text-xs font-medium text-[var(--text)] outline-none"
             >
               <option value="default" className="bg-[var(--surface-2)]">
                 ترتیب پیش‌فرض
@@ -586,7 +602,7 @@ export function HabitsPage() {
               key={tab.id}
               type="button"
               onClick={() => setFilterMode(tab.id)}
-              className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-medium transition ${
+              className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition ${
                 filterMode === tab.id
                   ? 'border-[var(--accent)] bg-[var(--surface-3)] text-[var(--text)]'
                   : 'border-[var(--accent-fg)]/10 bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]'
@@ -595,7 +611,7 @@ export function HabitsPage() {
               <span>{tab.label}</span>
               <Numeric
                 value={tab.count}
-                className={`text-[10px] ${
+                className={`text-xs ${
                   filterMode === tab.id ? 'text-[var(--accent-fg)]' : 'text-[var(--text-3)]'
                 }`}
               />
@@ -645,14 +661,14 @@ export function HabitsPage() {
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-[var(--text)]">{habit.name}</p>
-                    <p className="text-[10.5px] text-[var(--text-3)]">{getScheduleBadge(habit)}</p>
+                    <p className="text-xs text-[var(--text-3)]">{getScheduleBadge(habit)}</p>
                   </div>
                 </div>
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => void handleToggleArchive(habit)}
-                    className="btn-ghost-luxury flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-[11px] font-medium text-[var(--accent-fg)]"
+                    className="btn-ghost-luxury flex items-center gap-1 rounded-xl px-2.5 py-1.5 text-xs font-medium text-[var(--accent-fg)]"
                   >
                     <ArchiveRestore className="h-3.5 w-3.5" />
                     بازگردانی
@@ -691,6 +707,7 @@ export function HabitsPage() {
                       )
                     }
                     aria-label={isDone ? 'لغو تکمیل عادت' : 'تکمیل عادت'}
+                    aria-pressed={isDone}
                     className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition ${
                       isDone
                         ? 'border-[var(--accent-fg)]/50 bg-[var(--accent)] text-[var(--accent-on)] shadow-[0_0_12px_color-mix(in_srgb,var(--accent)_45%,transparent)]'
@@ -699,13 +716,15 @@ export function HabitsPage() {
                         : 'border-[var(--accent-fg)]/16 bg-[var(--surface-input)] text-[var(--text-3)]'
                     }`}
                   >
-                    {isDone ? (
-                      <Check className="h-4.5 w-4.5" />
-                    ) : isMissed ? (
-                      <X className="h-4 w-4" />
-                    ) : (
-                      <HabitIcon name={habit.icon} color={habit.accentColor} className="h-4 w-4" />
-                    )}
+                    <MotionPop active={isDone}>
+                      {isDone ? (
+                        <Check className="h-4.5 w-4.5" />
+                      ) : isMissed ? (
+                        <X className="h-4 w-4" />
+                      ) : (
+                        <HabitIcon name={habit.icon} color={habit.accentColor} className="h-4 w-4" />
+                      )}
+                    </MotionPop>
                   </button>
 
                   <button
@@ -720,7 +739,7 @@ export function HabitsPage() {
                     >
                       {habit.name}
                     </p>
-                    <div className="mt-0.5 flex items-center gap-2 text-[10.5px] text-[var(--text-2)]">
+                    <div className="mt-0.5 flex items-center gap-2 text-xs text-[var(--text-2)]">
                       <span className="inline-flex items-center gap-0.5">
                         <Flame className="h-3 w-3 text-[var(--accent)]" />
                         <Numeric value={stats?.currentStreak ?? 0} />d
@@ -839,7 +858,7 @@ export function HabitsPage() {
                       </h3>
                     </button>
 
-                    <div className="mt-2 flex items-center justify-between text-[10.5px] text-[var(--text-2)]">
+                    <div className="mt-2 flex items-center justify-between text-xs text-[var(--text-2)]">
                       <span className="inline-flex items-center gap-0.5">
                         <Flame className="h-3 w-3 text-[var(--accent)]" />
                         <Numeric value={stats?.currentStreak ?? 0} className="text-[var(--text)]" />d
@@ -852,12 +871,12 @@ export function HabitsPage() {
                     </div>
 
                     {/* Mini progress bar */}
-                    <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--bg)]">
-                      <div
-                        className="h-full rounded-full bg-[var(--accent)] transition-all"
-                        style={{ width: `${quantPct}%` }}
-                      />
-                    </div>
+                    <MotionProgress
+                      value={quantPct}
+                      label={`پیشرفت عادت ${habit.name}`}
+                      className="mt-2 h-1 w-full overflow-hidden rounded-full bg-[var(--bg)]"
+                      fillClassName="block h-full rounded-full bg-[var(--accent)]"
+                    />
                   </div>
 
                   <div className="mt-3 flex items-center gap-1.5">
@@ -870,13 +889,14 @@ export function HabitsPage() {
                           isDone ? 'unlogged' : 'completed'
                         )
                       }
-                      className={`flex flex-1 items-center justify-center gap-1 rounded-xl py-1.5 text-[11px] font-semibold transition ${
+                      aria-pressed={isDone}
+                      className={`flex flex-1 items-center justify-center gap-1 rounded-xl py-1.5 text-xs font-semibold transition ${
                         isDone
                           ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                           : 'border border-[var(--accent-fg)]/18 bg-[var(--surface-input)] text-[var(--text)]'
                       }`}
                     >
-                      <Check className="h-3.5 w-3.5" />
+                      <MotionPop active={isDone}><Check className="h-3.5 w-3.5" /></MotionPop>
                       <span>{isDone ? 'انجام شد' : 'تکمیل'}</span>
                     </button>
                     <button
@@ -953,8 +973,8 @@ export function HabitsPage() {
                           </h2>
                         </div>
 
-                        <div className="mt-1 flex flex-wrap items-center gap-2 text-[10.5px] text-[var(--text-2)]">
-                          <span className="rounded-md bg-[var(--surface-input)] px-1.5 py-0.5 text-[10px] text-[var(--text-2)]">
+                        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[var(--text-2)]">
+                          <span className="rounded-md bg-[var(--surface-input)] px-1.5 py-0.5 text-xs text-[var(--text-2)]">
                             {getScheduleBadge(habit)}
                           </span>
                           <span className="inline-flex items-center gap-0.5">
@@ -1018,7 +1038,7 @@ export function HabitsPage() {
                   {/* Interactive Quantitative Progress Stepper */}
                   {habit.trackingMode === 'quantitative' && (
                     <div className="space-y-1.5 rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--bg)] px-3 py-2.5">
-                      <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center justify-between text-xs">
                         <span className="text-[var(--text-2)]">
                           پیشرفت {isViewingToday ? 'امروز' : `${selectedDateInfo.day} ${selectedDateInfo.month}`}:
                         </span>
@@ -1035,7 +1055,7 @@ export function HabitsPage() {
                           </button>
                           <span className="font-semibold text-[var(--text)]">
                             <Numeric value={`${currentVal}/${habit.targetValue}`} />{' '}
-                            <span className="text-[10px] font-normal text-[var(--text-2)]">
+                            <span className="text-xs font-normal text-[var(--text-2)]">
                               {habit.unit}
                             </span>
                           </span>
@@ -1051,12 +1071,12 @@ export function HabitsPage() {
                           </button>
                         </div>
                       </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]">
-                        <div
-                          className="h-full rounded-full bg-[var(--accent)] transition-all duration-200"
-                          style={{ width: `${quantPercent}%` }}
-                        />
-                      </div>
+                      <MotionProgress
+                        value={quantPercent}
+                        label={`پیشرفت عادت ${habit.name}`}
+                        className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--surface-2)]"
+                        fillClassName="block h-full rounded-full bg-[var(--accent)]"
+                      />
                     </div>
                   )}
 
@@ -1083,10 +1103,10 @@ export function HabitsPage() {
                               : 'border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)]'
                           } ${isSel ? 'ring-1.5 ring-[var(--text)]/80' : ''}`}
                         >
-                          <span className="text-[9px] leading-none opacity-80">
+                          <span className="text-xs leading-none opacity-80">
                             {d.weekdayShort}
                           </span>
-                          <span className="num-geo mt-1 text-[11px] font-bold leading-none">
+                          <span className="num-geo mt-1 text-xs font-bold leading-none">
                             {d.dayNum}
                           </span>
                         </button>
@@ -1105,13 +1125,14 @@ export function HabitsPage() {
                           isCompleted ? 'unlogged' : 'completed'
                         )
                       }
-                      className={`flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 py-2 text-[11px] font-semibold transition ${
+                      aria-pressed={isCompleted}
+                      className={`flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                         isCompleted
                           ? 'bg-[var(--accent)] text-[var(--accent-on)] shadow-[0_0_14px_color-mix(in_srgb,var(--accent)_42%,transparent)]'
                           : 'border border-[var(--accent-fg)]/18 bg-[var(--surface-input)] text-[var(--text)] hover:border-[var(--accent-fg)]/45'
                       }`}
                     >
-                      <Check className="h-3.5 w-3.5" />
+                      <MotionPop active={isCompleted}><Check className="h-3.5 w-3.5" /></MotionPop>
                       <span>
                         {isCompleted
                           ? 'انجام شد'
@@ -1131,7 +1152,7 @@ export function HabitsPage() {
                             isMissed ? 'unlogged' : 'missed'
                           )
                         }
-                        className={`flex min-h-11 items-center gap-1 rounded-xl border px-2.5 py-2 text-[10.5px] font-medium transition ${
+                        className={`flex min-h-11 items-center gap-1 rounded-xl border px-2.5 py-2 text-xs font-medium transition ${
                           isMissed
                             ? 'border-[var(--danger)]/50 bg-[var(--danger)]/20 text-[var(--danger-fg)]'
                             : 'border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-3)] hover:text-[var(--danger-fg)]'
@@ -1176,7 +1197,7 @@ export function HabitsPage() {
             <div className="min-w-0 text-start">
               <span className="annual-heatmap__eyebrow">ANNUAL · 365-DAY TRACE</span>
               <h2 className="mt-0.5 text-[13px] font-bold text-[var(--text)]">تقویم حرارتی سالانه</h2>
-              <p className="text-[10px] text-[var(--text-2)]">
+              <p className="text-xs text-[var(--text-2)]">
                 <Numeric value={heatmap.activeDays} className="font-semibold text-[var(--accent-fg)]" /> روز
                 فعال •{' '}
                 <Numeric value={heatmap.perfectDays} className="font-semibold text-[var(--text)]" /> روز
@@ -1196,7 +1217,7 @@ export function HabitsPage() {
                       setSelectedYear(yr);
                       if (yr === currentJYear) setSelectedDateKey(todayKey);
                     }}
-                    className={`num-geo min-h-11 min-w-11 rounded-lg px-2 py-2 text-[10.5px] font-semibold transition ${
+                    className={`num-geo min-h-11 min-w-11 rounded-lg px-2 py-2 text-xs font-semibold transition ${
                       selectedYear === yr
                         ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                         : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -1243,7 +1264,7 @@ export function HabitsPage() {
                     {selectedDateInfo.month}{' '}
                     <Numeric value={selectedDateInfo.year} className="text-[var(--text-2)]" />
                   </p>
-                  <p className="mt-0.5 text-[10px] text-[var(--text-2)]">
+                  <p className="mt-0.5 text-xs text-[var(--text-2)]">
                     {selectedCell.state === 'future'
                       ? 'تاریخ آینده'
                       : selectedCell.state === 'unlogged'

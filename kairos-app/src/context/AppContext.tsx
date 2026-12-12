@@ -17,8 +17,8 @@ import type {
   UserSettings,
 } from '@/types/domain';
 import { Capacitor } from '@capacitor/core';
-import { db, ensureSettings, updateSettings } from '@/lib/db';
-import { useSettings, useTasks } from '@/lib/queries';
+import { db, ensureSettings, setTaskStatus, updateSettings } from '@/lib/db';
+import { useHabits, useHabitLogs, useSettings, useTasks } from '@/lib/queries';
 import { getTodayKey } from '@/lib/date';
 import { applyAppearance, cacheAppearance, normalizeAppearance } from '@/lib/theme';
 import { createId } from '@/lib/format';
@@ -29,6 +29,7 @@ import {
   getTaskReminderDate,
   playLuxuryChime,
   requestNotificationPermission,
+  syncHabitRemindersNative,
   syncTaskRemindersNative,
 } from '@/lib/notifications';
 import {
@@ -149,6 +150,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const settings = useSettings();
   const allTasks = useTasks();
+  const allHabits = useHabits();
+  const allHabitLogs = useHabitLogs();
   const firedRemindersRef = useRef<Set<string>>(new Set());
 
   const [focus, setFocus] = useState<FocusState>(() =>
@@ -239,6 +242,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       window.dispatchEvent(new Event('kairos-reminder-sync-error'));
     });
   }, [ready, allTasks, settings.notificationsEnabled]);
+
+  // Keep upcoming habit reminders native and separate from task notification ownership.
+  useEffect(() => {
+    if (!ready) return;
+    void syncHabitRemindersNative(allHabits, allHabitLogs, settings.notificationsEnabled).catch(() => {
+      window.dispatchEvent(new Event('kairos-reminder-sync-error'));
+    });
+  }, [ready, allHabits, allHabitLogs, settings.notificationsEnabled]);
 
   // Real-time Web/PWA Reminder Scheduler (fires in-app luxury reminder + browser Notification)
   useEffect(() => {
@@ -404,7 +415,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       };
       focusCommitInFlight.current = true;
       void commitFocusRecord(prev.mode, result.completedFocusSeconds, prev.linkedTaskId,
-        prev.sessionStartedAt, true, next).then(() => {
+        prev.sessionStartedAt, true, next).then(async () => {
         focusRef.current = next;
         setFocus(next);
         if (!Capacitor.isNativePlatform()) playLuxuryChime(s.soundEnabled);
@@ -414,6 +425,17 @@ export function AppProvider({ children }: { children: ReactNode }) {
           { soundEnabled: false });
         pushToast({ title: 'جلسه تمرکز ثبت شد',
           description: `${Math.max(1, Math.round(result.completedFocusSeconds / 60))} دقیقه به آمار اضافه شد.`, tone: 'success' });
+        if (prev.mode === 'countdown' && result.planFinished && prev.linkedTaskId) {
+          try {
+            const linkedTask = await db.tasks.get(prev.linkedTaskId);
+            if (linkedTask && linkedTask.status !== 'completed' && !linkedTask.archived) {
+              await setTaskStatus(linkedTask.id, 'completed', { expected: linkedTask, patch: {} });
+              pushToast({ title: `«${linkedTask.title}» برای امروز انجام شد`, description: 'زمان کامل شد؛ کار ثبت و از فهرست کارهای باز امروز برداشته شد.', tone: 'success' });
+            }
+          } catch {
+            pushToast({ title: 'زمان تمرکز ثبت شد، اما وضعیت کار تغییر نکرد', description: 'برای جلوگیری از تغییر ناخواسته، وضعیت کار را خودت بررسی کن.', tone: 'warning' });
+          }
+        }
         focusRetryAfter.current = 0;
       }).catch(() => {
         focusRetryAfter.current = Date.now() + 10_000;

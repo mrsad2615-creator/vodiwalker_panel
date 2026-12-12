@@ -2,18 +2,21 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { createId } from '@/lib/format';
+import { clearKnowledgeDraft, readKnowledgeDraft, writeKnowledgeDraft } from '@/lib/knowledgeDraft';
 import type { KnowledgeNote } from '@/types/domain';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 
 export function KnowledgePage() {
   const notes = useLiveQuery(() => db.knowledgeNotes.orderBy('updatedAt').reverse().toArray(), [], []);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [baseUpdatedAt, setBaseUpdatedAt] = useState<string | null>(null);
   const [editorRequested, setEditorRequested] = useState(false);
   const [query, setQuery] = useState('');
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tags, setTags] = useState('');
   const [error, setError] = useState('');
+  const [recoveredDraft, setRecoveredDraft] = useState(false);
   const selected = notes.find((note) => note.id === selectedId) ?? null;
   const editorOpen = selectedId !== null || notes.length > 0 || editorRequested;
   const filtered = useMemo(() => {
@@ -25,9 +28,12 @@ export function KnowledgePage() {
   function open(note: KnowledgeNote | null) {
     setEditorRequested(true);
     setSelectedId(note?.id ?? null);
-    setTitle(note?.title ?? '');
-    setContent(note?.content ?? '');
-    setTags(note?.tags.join(', ') ?? '');
+    setBaseUpdatedAt(note?.updatedAt ?? null);
+    const draft = readKnowledgeDraft(note?.id ?? null);
+    setTitle(draft?.title ?? note?.title ?? '');
+    setContent(draft?.content ?? note?.content ?? '');
+    setTags(draft?.tags ?? note?.tags.join(', ') ?? '');
+    setRecoveredDraft(Boolean(draft));
     setError('');
   }
 
@@ -42,18 +48,30 @@ export function KnowledgePage() {
       id: createId('note'), title: cleanTitle, content, tags: cleanTags, pinned: false, createdAt: now, updatedAt: now,
     };
     try {
+      if (selected) {
+        const latest = await db.knowledgeNotes.get(selected.id);
+        if (!latest || latest.updatedAt !== baseUpdatedAt) throw new Error('note-edit-conflict');
+      }
       await db.knowledgeNotes.put(row);
+      clearKnowledgeDraft(selected?.id ?? null);
+      setRecoveredDraft(false);
       setSelectedId(row.id);
+      setBaseUpdatedAt(row.updatedAt);
       setError('');
-    } catch {
-      setError('یادداشت ذخیره نشد. فضای ذخیره‌سازی محلی را بررسی کنید.');
+    } catch (saveError) {
+      setError(saveError instanceof Error && saveError.message === 'note-edit-conflict'
+        ? 'این یادداشت در این فاصله تغییر کرده است؛ متن فعلی حفظ شد، نسخهٔ تازه را بازبینی کنید.'
+        : 'یادداشت ذخیره نشد. فضای ذخیره‌سازی محلی را بررسی کنید.');
     }
   }
 
   async function remove() {
     if (!selected || !window.confirm('این یادداشت برای همیشه حذف شود؟')) return;
-    try { await db.knowledgeNotes.delete(selected.id); open(null); }
-    catch { setError('یادداشت حذف نشد.'); }
+    try {
+      await db.knowledgeNotes.delete(selected.id);
+      clearKnowledgeDraft(selected.id);
+      open(null);
+    } catch { setError('یادداشت حذف نشد.'); }
   }
 
   async function togglePin(note: KnowledgeNote) {
@@ -80,9 +98,10 @@ export function KnowledgePage() {
       </section>
       {editorOpen ? <section className="rail space-y-3 p-4" aria-label="ویرایش یادداشت">
         <div className="flex items-center justify-between gap-3"><h2 className="text-base font-semibold">{selected ? 'ویرایش یادداشت' : 'یادداشت تازه'}</h2><button type="button" className="min-h-11 px-3 text-sm text-[var(--text-2)]" onClick={() => open(null)}>یادداشت تازه</button></div>
-        <label className="block text-sm">عنوان<input className="luxury-input mt-1 w-full" maxLength={300} value={title} onChange={(event) => setTitle(event.target.value)} /></label>
-        <label className="block text-sm">متن<textarea className="luxury-input mt-1 min-h-48 w-full resize-y" maxLength={200000} value={content} onChange={(event) => setContent(event.target.value)} /></label>
-        <label className="block text-sm">برچسب‌ها، با ویرگول جدا شوند<input className="luxury-input mt-1 w-full" value={tags} onChange={(event) => setTags(event.target.value)} /></label>
+        {recoveredDraft && <p role="status" className="rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/8 px-3 py-2 text-xs leading-5 text-[var(--text-2)]">پیش‌نویس محلی بازیابی شد؛ پس از ذخیره پاک می‌شود.</p>}
+        <label className="block text-sm">عنوان<input className="luxury-input mt-1 w-full" maxLength={300} value={title} onChange={(event) => { const next = event.target.value; setTitle(next); setRecoveredDraft(false); writeKnowledgeDraft(selected?.id ?? null, { title: next, content, tags }); }} /></label>
+        <label className="block text-sm">متن<textarea className="luxury-input mt-1 min-h-48 w-full resize-y" maxLength={200000} value={content} onChange={(event) => { const next = event.target.value; setContent(next); setRecoveredDraft(false); writeKnowledgeDraft(selected?.id ?? null, { title, content: next, tags }); }} /></label>
+        <label className="block text-sm">برچسب‌ها، با ویرگول جدا شوند<input className="luxury-input mt-1 w-full" value={tags} onChange={(event) => { const next = event.target.value; setTags(next); setRecoveredDraft(false); writeKnowledgeDraft(selected?.id ?? null, { title, content, tags: next }); }} /></label>
         {error && <p role="alert" className="text-sm text-[var(--text)]">{error}</p>}
         <div className="flex flex-wrap gap-2"><button className="btn-royal min-h-11 px-4" type="button" onClick={() => void save()}>ذخیرهٔ یادداشت</button>{selected && <button className="min-h-11 px-4" type="button" onClick={() => void remove()}>حذف</button>}</div>
       </section> : <section className="rail flex flex-col items-center gap-3 p-6 text-center" aria-label="شروع خزانه دانش"><div className="grid h-14 w-14 place-items-center rounded-2xl bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] text-2xl text-[var(--accent-fg)]" aria-hidden="true">✦</div><h2 className="text-base font-semibold">برای فکرهای خوب، جا باز کن</h2><p className="max-w-xs text-sm leading-6 text-[var(--text-2)]">ایده‌ها، یادگیری‌ها و نکته‌هایی که می‌خواهی بعداً پیدا کنی، همین‌جا نگه دار.</p><button className="btn-royal min-h-11 px-4" type="button" onClick={() => open(null)}>ساخت اولین یادداشت</button></section>}

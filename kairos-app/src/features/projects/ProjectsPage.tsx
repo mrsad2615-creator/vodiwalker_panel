@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { Check, Plus, Trash2 } from '@/components/ui/icons';
 import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
@@ -29,6 +29,7 @@ import {
 import type { Project, ProjectStage, TaskCategory } from '@/types/domain';
 import { triggerHaptic } from '@/lib/native';
 import { addSampleProject, SAMPLE_PROJECT_ID } from '@/lib/sampleProject';
+import { MotionPop, MotionProgress } from '@/components/motion/SectionMotion';
 
 /**
  * Projects — the room where a goal becomes work.
@@ -200,7 +201,7 @@ function ProjectCard({
   onOpen: () => void;
 }) {
   return (
-    <motion.button
+    <m.button
       type="button"
       onClick={onOpen}
       initial={{ opacity: 0, y: 6 }}
@@ -222,12 +223,12 @@ function ProjectCard({
         </span>
       </div>
 
-      <span aria-hidden="true" className="mt-3 block h-1 w-full overflow-hidden rounded-full bg-white/8">
-        <span
-          className="block h-full rounded-full transition-[width] duration-500"
-          style={{ width: `${progress.percent}%`, background: 'var(--accent-fg)' }}
-        />
-      </span>
+      <MotionProgress
+        value={progress.percent}
+        label={`پیشرفت پروژه ${project.title}`}
+        className="mt-3 block h-1 w-full overflow-hidden rounded-full bg-white/8"
+        fillClassName="block h-full rounded-full bg-[var(--accent-fg)]"
+      />
 
       <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">{describeBasis(progress)}</p>
 
@@ -239,7 +240,7 @@ function ProjectCard({
           {riskSentence(risk)}
         </p>
       )}
-    </motion.button>
+    </m.button>
   );
 }
 
@@ -279,8 +280,6 @@ function ProjectSheet({
   // replaced by another project. Only the instance that is still on screen is
   // allowed to close the sheet.
   const key = creating ? 'new' : project?.id ?? null;
-  const keyRef = useRef<string | null>(key);
-  keyRef.current = key;
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -289,7 +288,7 @@ function ProjectSheet({
     };
   }, []);
   const closeIfStillMine = (savedKey: string | null) => {
-    if (alive.current && keyRef.current === savedKey) onClose();
+    if (alive.current && key === savedKey) onClose();
   };
 
   const ownStages = project ? stages.filter((stage) => stage.projectId === project.id) : [];
@@ -499,7 +498,7 @@ function ProjectSheet({
                         : 'border-[var(--border-strong)] text-transparent'
                     }`}
                   >
-                    <Check className="h-3 w-3" strokeWidth={3} />
+                    <MotionPop active={stage.done}><Check className="h-3 w-3" strokeWidth={3} /></MotionPop>
                   </button>
                   <span
                     className={`min-w-0 flex-1 truncate text-[11px] ${

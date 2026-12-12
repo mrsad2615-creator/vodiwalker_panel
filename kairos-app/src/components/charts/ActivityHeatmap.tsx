@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Columns3, Rows3 } from '@/components/ui/icons';
 import type { HeatmapCellState, HeatmapDayCell } from '@/lib/analytics';
 import { getJalaaliMonthName, PERSIAN_WEEKDAYS_SHORT } from '@/lib/date';
@@ -68,15 +68,28 @@ export function ActivityHeatmap({
   onOrientationChange,
   showOrientationToggle = true,
 }: ActivityHeatmapProps) {
-  const [internalOrientation, setInternalOrientation] = useState<HeatmapOrientation>('horizontal');
+  const [internalOrientation, setInternalOrientation] = useState<HeatmapOrientation>('vertical');
+  const heatmapRootRef = useRef<HTMLDivElement>(null);
   const orientation = controlledOrientation ?? internalOrientation;
 
   const setOrientation = (next: HeatmapOrientation) => {
-    if (onOrientationChange) {
-      onOrientationChange(next);
-    } else {
-      setInternalOrientation(next);
-    }
+    if (onOrientationChange) onOrientationChange(next);
+    else setInternalOrientation(next);
+  };
+
+  // Keep the annual calendar to one Tab stop; arrow keys move by day/week.
+  const moveDayFocus = (event: KeyboardEvent<HTMLButtonElement>, cell: HeatmapDayCell) => {
+    const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : event.key === 'ArrowUp' ? -7 : event.key === 'ArrowDown' ? 7 : 0;
+    if (!delta) return;
+    const index = cells.findIndex((candidate) => candidate.dateKey === cell.dateKey);
+    const next = cells[index + delta];
+    if (!next) return;
+    event.preventDefault();
+    onSelectDay(next);
+    requestAnimationFrame(() => {
+      [...(heatmapRootRef.current?.querySelectorAll<HTMLButtonElement>('[data-heatmap-date]') ?? [])]
+        .find((button) => button.dataset.heatmapDate === next.dateKey)?.focus();
+    });
   };
 
   const horizontalScrollRef = useRef<HTMLDivElement>(null);
@@ -195,7 +208,7 @@ export function ActivityHeatmap({
   }, [monthHeaders]);
 
   return (
-    <div className="annual-heatmap space-y-3">
+    <div ref={heatmapRootRef} className="annual-heatmap space-y-3">
       {/* Panoramic annual view is the default; portrait remains available as an intentional alternative. */}
       {showOrientationToggle && (
         <div className="annual-heatmap__toolbar">
@@ -214,7 +227,7 @@ export function ActivityHeatmap({
               onClick={() => setOrientation('vertical')}
               aria-label="نمای عمودی تقویم"
               aria-pressed={orientation === 'vertical'}
-              className={`annual-heatmap__switch-button flex min-h-10 items-center gap-1 rounded-[11px] px-2.5 py-2 text-[10px] font-semibold transition ${
+              className={`annual-heatmap__switch-button flex min-h-11 items-center gap-1 rounded-[11px] px-2.5 py-2 text-xs font-semibold transition ${
                 orientation === 'vertical'
                   ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -228,7 +241,7 @@ export function ActivityHeatmap({
               onClick={() => setOrientation('horizontal')}
               aria-label="نمای افقی تقویم"
               aria-pressed={orientation === 'horizontal'}
-              className={`annual-heatmap__switch-button flex min-h-10 items-center gap-1 rounded-[11px] px-2.5 py-2 text-[10px] font-semibold transition ${
+              className={`annual-heatmap__switch-button flex min-h-11 items-center gap-1 rounded-[11px] px-2.5 py-2 text-xs font-semibold transition ${
                 orientation === 'horizontal'
                   ? 'bg-[var(--accent)] text-[var(--accent-on)]'
                   : 'text-[var(--text-2)] hover:text-[var(--text)]'
@@ -251,7 +264,7 @@ export function ActivityHeatmap({
                 key={m.jm}
                 type="button"
                 onClick={() => scrollToMonth(m.jm)}
-                className={`min-h-11 min-w-11 shrink-0 rounded-lg border px-3 py-2 text-[10.5px] font-medium transition ${
+                className={`min-h-11 min-w-11 shrink-0 rounded-lg border px-3 py-2 text-xs font-medium transition ${
                   focusedMonth === m.jm
                     ? 'border-[var(--accent-fg)]/50 bg-[var(--surface-3)] text-[var(--text)]'
                     : 'border-[var(--accent-fg)]/10 bg-[var(--bg)] text-[var(--text-2)] hover:text-[var(--text)]'
@@ -264,7 +277,7 @@ export function ActivityHeatmap({
 
           {/* Sticky Weekday Header + Vertical Scrollable Months */}
           <div className="overflow-hidden rounded-2xl border border-[var(--accent-fg)]/12 bg-[var(--bg)]/90">
-            <div className="grid grid-cols-7 border-b border-[var(--accent-fg)]/10 bg-[var(--surface-2)] px-2.5 py-2 text-center text-[10px] font-semibold text-[var(--text-2)]">
+            <div className="grid grid-cols-7 border-b border-[var(--accent-fg)]/10 bg-[var(--surface-2)] px-2.5 py-2 text-center text-xs font-semibold text-[var(--text-2)]">
               {PERSIAN_WEEKDAYS_SHORT.map((dayLabel) => (
                 <span key={dayLabel}>{dayLabel}</span>
               ))}
@@ -284,7 +297,7 @@ export function ActivityHeatmap({
                       {month.name}{' '}
                       <Numeric value={month.jy} className="font-normal text-[var(--text-3)]" />
                     </span>
-                    <span className="text-[10px] text-[var(--text-2)]">
+                    <span className="text-xs text-[var(--text-2)]">
                       <Numeric
                         value={month.activeCount}
                         className="font-semibold text-[var(--accent-fg)]"
@@ -307,6 +320,9 @@ export function ActivityHeatmap({
                         <button
                           key={cell.dateKey}
                           type="button"
+                          data-heatmap-date={cell.dateKey}
+                          tabIndex={cell.dateKey === (selectedDateKey ?? todayKey) ? 0 : -1}
+                          onKeyDown={(event) => moveDayFocus(event, cell)}
                           onClick={() => {
                             setFocusedMonth(cell.jm);
                             onSelectDay(cell);
@@ -327,7 +343,7 @@ export function ActivityHeatmap({
                           }}
                         >
                           <span
-                            className="num-geo text-[11px] font-semibold leading-none"
+                            className="num-geo text-xs font-semibold leading-none"
                             style={{ color: style.text }}
                           >
                             {cell.jd}
@@ -389,6 +405,9 @@ export function ActivityHeatmap({
                         <button
                           key={cell.dateKey}
                           type="button"
+                          data-heatmap-date={cell.dateKey}
+                          tabIndex={cell.dateKey === (selectedDateKey ?? todayKey) ? 0 : -1}
+                          onKeyDown={(event) => moveDayFocus(event, cell)}
                           onClick={() => onSelectDay(cell)}
                           title={`${cell.jd} ${getJalaaliMonthName(cell.jm)} ${cell.jy} — امتیاز ${cell.score}%`}
                           aria-label={`${cell.jd} ${getJalaaliMonthName(cell.jm)} ${cell.jy}؛ ${cell.state === 'future' ? 'آینده' : cell.state === 'unlogged' ? 'ثبت‌نشده' : cell.state === 'missed' ? 'انجام‌نشده' : `امتیاز ${cell.score} درصد`}`}
@@ -424,7 +443,7 @@ export function ActivityHeatmap({
       )}
 
       {/* Explicit Legend Separating Unlogged vs Missed vs Purple Mastery Scale */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--accent-fg)]/10 pt-2.5 text-[10px] text-[var(--text-2)]">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--accent-fg)]/10 pt-2.5 text-xs text-[var(--text-2)]">
         <div className="flex items-center gap-3">
           <span className="inline-flex items-center gap-1.5">
             <span
@@ -464,7 +483,7 @@ export function ActivityHeatmap({
           ))}
           <span className="text-[var(--accent-fg)]">کامل</span>
           <span className="mr-1 text-[var(--text-3)]">
-            (<Numeric value={cells.length} variant="geo" className="text-[10px]" /> روز)
+            (<Numeric value={cells.length} variant="geo" className="text-xs" /> روز)
           </span>
         </div>
       </div>

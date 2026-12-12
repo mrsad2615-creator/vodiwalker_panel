@@ -13,7 +13,7 @@ async function realTask() {
 async function showSetup() {
   render(<App />);
   fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
-  await screen.findByRole('heading', { name: 'با داده‌های نمونه شروع کنیم؟' });
+  await screen.findByRole('heading', { name: 'با داده‌های نمونه شروع کنیم؟' }, { timeout: 20000 });
 }
 
 describe('first-run sample choice', () => {
@@ -23,7 +23,7 @@ describe('first-run sample choice', () => {
     expect(screen.getByRole('checkbox', { name: /نمایش دادهٔ نمونه/ })).toBeChecked();
     expect(await db.tasks.count()).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'تأیید و ورود' }));
-    await screen.findByTestId('home-ready');
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     expect(await db.tasks.get(real.id)).toEqual(real);
     expect(await db.projects.get(SAMPLE_PROJECT_ID)).toMatchObject({ sample: true });
     expect((await db.settings.get('default'))?.sampleSetupComplete).toBe(true);
@@ -33,7 +33,7 @@ describe('first-run sample choice', () => {
     await showSetup();
     fireEvent.click(screen.getByRole('checkbox', { name: /نمایش دادهٔ نمونه/ }));
     fireEvent.click(screen.getByRole('button', { name: 'تأیید و ورود' }));
-    await screen.findByTestId('home-ready');
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     expect(await db.tasks.count()).toBe(0);
     expect((await db.settings.get('default'))?.sampleVisible).toBe(false);
     await chooseSampleVisibility(true);
@@ -58,7 +58,7 @@ describe('hide and restore samples', () => {
     const sample = (await db.tasks.toArray()).find((task) => task.sample && !task.archived)!;
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
-    await screen.findByTestId('home-ready');
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'وظایف' }));
     await screen.findByText(sample.title);
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));

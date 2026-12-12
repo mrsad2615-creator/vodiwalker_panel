@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { Bell, CheckCircle2, Info, AlertTriangle, X } from '@/components/ui/icons';
 import type { ToastMessage } from '@/types/domain';
 
@@ -28,7 +28,7 @@ export function ToastHost({ toasts, onDismiss }: ToastHostProps) {
               : 'text-[var(--accent-fg)]';
 
           return (
-            <motion.div
+            <m.div
               key={toast.id}
               initial={{ opacity: 0, y: -16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -53,7 +53,7 @@ export function ToastHost({ toasts, onDismiss }: ToastHostProps) {
               >
                 <X className="h-3.5 w-3.5" />
               </button>
-            </motion.div>
+            </m.div>
           );
         })}
       </AnimatePresence>

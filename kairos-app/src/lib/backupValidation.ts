@@ -109,6 +109,7 @@ export function validateBackup(value: unknown): asserts value is KairosBackupPay
             !['q1', 'q2', 'q3', 'q4'].includes(row.quadrant as string) ||
             !['none', 'daily', 'weekdays', 'weekly', 'monthly'].includes(row.recurrence as string) ||
             !validOptionalTime(row.dueTime) ||
+            !validOptionalTime(row.plannedStartTime) ||
             (row.recurrenceSeriesId !== undefined && (typeof row.recurrenceSeriesId !== 'string' || !row.recurrenceSeriesId.trim())) ||
             refs.some((ref) => ref !== undefined && ref !== null && typeof ref !== 'string') ||
             (row.dependsOn !== undefined && (!Array.isArray(row.dependsOn) || row.dependsOn.some((ref: unknown) => typeof ref !== 'string'))) ||

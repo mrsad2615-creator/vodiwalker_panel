@@ -34,7 +34,7 @@ export function previewDayPlan(plan: DayPlan, tasks: Task[], dateKey: string, st
   }
   const all = new Map(tasks.map((task) => [task.id, task]));
   const intervals = tasks.flatMap((task) => {
-    const startAt = minutes(task.dueTime);
+    const startAt = minutes(task.plannedStartTime ?? null);
     return task.dueDate === dateKey && !task.archived && task.status !== 'completed' && startAt !== null
       ? [{ start: startAt, end: Math.min(1440, startAt + duration(task.estimateMin)) }] : [];
   });
@@ -44,7 +44,7 @@ export function previewDayPlan(plan: DayPlan, tasks: Task[], dateKey: string, st
   for (const block of plan.blocks) {
     if (suggested.length >= 50) continue;
     const task = all.get(block.taskId);
-    if (!task || seen.has(task.id) || task.archived || task.status === 'completed' || task.dueDate !== dateKey || task.dueTime !== null) continue;
+    if (!task || seen.has(task.id) || task.archived || task.status === 'completed' || task.dueDate !== dateKey || task.plannedStartTime != null) continue;
     seen.add(task.id);
     const length = duration(block.minutes);
     while (cursor + length <= 1440) {
@@ -77,8 +77,8 @@ export async function applyDayPlanPreview(preview: DayPlanPreview, confirmed: bo
     const settings = await db.settings.get('default');
     for (const entry of preview.suggested) {
       const task = expected.get(entry.taskId);
-      if (!task || task.dueDate !== preview.dateKey || task.dueTime !== null || task.archived || task.status === 'completed' || (task.sample && settings?.sampleVisible !== true)) throw new Error('plan-changed');
-      await setTaskStatus(task.id, task.status, { expected: task, patch: { dueTime: entry.time } });
+      if (!task || task.dueDate !== preview.dateKey || task.plannedStartTime != null || task.archived || task.status === 'completed' || (task.sample && settings?.sampleVisible !== true)) throw new Error('plan-changed');
+      await setTaskStatus(task.id, task.status, { expected: task, patch: { plannedStartTime: entry.time } });
     }
     return preview.suggested.length;
   });

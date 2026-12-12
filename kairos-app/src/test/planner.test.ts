@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildDayPlan, measureCapacity, schedulePlan } from '@/lib/planner';
+import { buildDayPlan, buildWeekLoad, getPlannerWeekStart, measureCapacity, schedulePlan } from '@/lib/planner';
 import { blockedTasks, computeProjectProgress, projectRisks } from '@/lib/projects';
 import type { FocusSession, Project, ProjectStage, Task } from '@/types/domain';
 
@@ -205,7 +205,7 @@ describe('day plan', () => {
 
     const busy = new Map<string, string | null>([['x', '09:00']]);
     const result = schedulePlan(plan, busy, '09:00');
-    expect(result.scheduled[0]).toEqual({ taskId: plan.blocks[0].taskId, dueTime: '09:05' });
+    expect(result.scheduled[0]).toEqual({ taskId: plan.blocks[0].taskId, startTime: '09:05' });
   });
 });
 
@@ -285,5 +285,38 @@ describe('project risk and blockers', () => {
     const result = blockedTasks([dep, waiting]);
     expect(result).toHaveLength(1);
     expect(result[0].waitingOn[0].title).toBe('قرارداد');
+  });
+});
+
+describe('weekly planner snapshot', () => {
+  it('summarizes open/completed work and actual focus without inventing estimates', () => {
+    const dated = task({ id: 'dated-open', dueDate: TODAY, estimateMin: 45 });
+    const completed = task({ id: 'dated-done', dueDate: TODAY, status: 'completed', estimateMin: 20 });
+    const unknownEstimate = task({ id: 'unknown-estimate', dueDate: TODAY, estimateMin: null });
+    const sample = task({ id: 'sample-task', dueDate: TODAY, sample: true, estimateMin: 60 });
+    const focus = session(TODAY, 35);
+    const [point] = buildWeekLoad([dated, completed, unknownEstimate, sample], [focus], [TODAY]);
+
+    expect(point).toMatchObject({
+      openTasks: 2,
+      completedTasks: 1,
+      estimatedMinutes: 45,
+      tasksWithEstimate: 1,
+      focusMinutes: 35,
+    });
+  });
+
+  it('includes sample rows only when explicitly requested', () => {
+    const sample = task({ id: 'sample-task', dueDate: TODAY, sample: true, estimateMin: 25 });
+    expect(buildWeekLoad([sample], [], [TODAY])[0].openTasks).toBe(0);
+    expect(buildWeekLoad([sample], [], [TODAY], true)[0].openTasks).toBe(1);
+  });
+});
+
+describe('Persian planner week boundaries', () => {
+  it('starts on Saturday and ends on Friday across the date-key week', () => {
+    expect(getPlannerWeekStart('2025-06-20')).toBe('2025-06-14'); // Friday
+    expect(getPlannerWeekStart('2025-06-14')).toBe('2025-06-14'); // Saturday
+    expect(getPlannerWeekStart('2025-06-16')).toBe('2025-06-14'); // Monday
   });
 });

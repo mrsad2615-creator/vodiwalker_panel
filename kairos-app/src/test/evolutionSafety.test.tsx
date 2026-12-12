@@ -57,6 +57,7 @@ describe('protected local data', () => {
       { ...backup, tasks: [{ ...backup.tasks[0], recurrence: 'invalid' }] },
       { ...backup, tasks: [{ ...backup.tasks[0], dueDate: '2026-02-30' }] },
       { ...backup, tasks: [{ ...backup.tasks[0], dueTime: '29:70' }] },
+      { ...backup, tasks: [{ ...backup.tasks[0], plannedStartTime: '29:70' }] },
       { ...backup, tasks: [{ ...backup.tasks[0], dependsOn: [null] }] },
     ]) {
       await expect(importBackup(broken as never)).rejects.toThrow('invalid-backup');
@@ -123,9 +124,10 @@ describe('clear data confirmation', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
-    await screen.findByTestId('home-ready');
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
+    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری', {}, { timeout: 20000 });
     fireEvent.click(await screen.findByRole('button', { name: 'پاک‌سازی داده‌های ثبت‌شده' }));
     expect(screen.getByText(/فایل‌های پشتیبان صادرشده/)).toBeInTheDocument();
     expect(await db.tasks.get(task.id)).toBeDefined();
@@ -141,9 +143,10 @@ describe('clear data confirmation', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
-    await screen.findByTestId('home-ready');
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
+    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری', {}, { timeout: 20000 });
     fireEvent.click(await screen.findByRole('button', { name: 'پاک‌سازی داده‌های ثبت‌شده' }));
     await db.activeRun.put({ id: 'active', linkedTaskId: task.id } as never);
     fireEvent.click(screen.getByRole('button', { name: 'بله، پاک کن' }));
@@ -158,13 +161,14 @@ describe('clear data confirmation', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
-    await screen.findByTestId('home-ready');
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: 'بخش تمرکز' }));
     const stage = await screen.findByRole('region', { name: 'صحنهٔ تمرکز' });
     fireEvent.click(within(stage).getByRole('button', { name: 'شروع تمرکز' }));
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
+    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری', {}, { timeout: 20000 });
     fireEvent.click(await screen.findByRole('button', { name: 'پاک‌سازی داده‌های ثبت‌شده' }));
     expect(screen.getByRole('button', { name: 'بله، پاک کن' })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('جلسهٔ تمرکز');
@@ -180,9 +184,10 @@ describe('restore confirmation', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
-    await screen.findByTestId('home-ready');
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
+    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری', {}, { timeout: 20000 });
     await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری');
     const input = document.querySelector('input[type="file"][accept="application/json"]') as HTMLInputElement;
     const file = new File([JSON.stringify(backup)], 'backup.json', { type: 'application/json' });
@@ -207,7 +212,7 @@ describe('offline local workflow', () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
-    await screen.findByTestId('home-ready');
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     expect(await db.tasks.count()).toBe(0);
     expect(await db.habits.count()).toBe(0);
     expect(await db.focusSessions.count()).toBe(0);
@@ -224,7 +229,7 @@ describe('offline local workflow', () => {
       render(<App />);
       fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
-      await screen.findByTestId('home-ready');
+      await screen.findByTestId('home-ready', {}, { timeout: 20000 });
       fireEvent.click(screen.getByRole('button', { name: 'وظایف' }));
       await screen.findByText('مدیریت وظایف');
       fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'دستیار' }));

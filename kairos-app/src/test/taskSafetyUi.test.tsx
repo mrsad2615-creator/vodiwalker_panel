@@ -11,7 +11,7 @@ function Harness({ task }: { task: Task }) {
 }
 
 async function setup() {
-  const task = await createTask({ title: 'کار خصوصی', description: 'متن اولیه', dueDate: null, dueTime: null, priority: 'medium', quadrant: 'q2', category: 'work', tags: [], status: 'todo', subtasks: [], recurrence: 'none', reminderEnabled: false, reminderOffsetMin: 0 });
+  const task = await createTask({ title: 'کار خصوصی', description: 'متن اولیه', dueDate: null, dueTime: '17:00', plannedStartTime: '10:00', priority: 'medium', quadrant: 'q2', category: 'work', tags: [], status: 'todo', subtasks: [], recurrence: 'none', reminderEnabled: false, reminderOffsetMin: 0 });
   render(<AppProvider><Harness task={task} /></AppProvider>);
   await waitFor(() => expect(screen.getByRole('button', { name: 'open editor' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'open editor' }));
@@ -26,6 +26,16 @@ beforeEach(async () => {
 });
 
 describe('task editor safety', () => {
+  it('keeps the deadline clock separate from the planned start slot', async () => {
+    const { task, dialog } = await setup();
+    expect(within(dialog).getByLabelText('مهلت تا ساعت')).toHaveValue('17:00');
+    const startTime = within(dialog).getByLabelText('زمان شروع برنامه‌ریزی‌شده');
+    expect(startTime).toHaveValue('10:00');
+    fireEvent.change(startTime, { target: { value: '10:30' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'ذخیره تغییرات' }));
+    await waitFor(async () => expect(await db.tasks.get(task.id)).toMatchObject({ dueTime: '17:00', plannedStartTime: '10:30' }));
+  });
+
   it('does not overwrite a newer edit and retains the unsaved form', async () => {
     const { task, dialog } = await setup();
     fireEvent.change(within(dialog).getByDisplayValue('کار خصوصی'), { target: { value: 'پیش‌نویس من' } });

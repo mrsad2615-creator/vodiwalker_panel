@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Brain, Sparkles } from '@/components/ui/icons';
 import { useApp } from '@/context/AppContext';
@@ -667,7 +667,7 @@ export function CommandCenter() {
             </div>
           ) : (
             history.slice(0, showHistoryCount).map((answer) => (
-              <motion.div
+              <m.div
                 key={answer.id}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -697,7 +697,7 @@ export function CommandCenter() {
                     {answer.action.label} ←
                   </button>
                 )}
-              </motion.div>
+              </m.div>
             ))
           )}
           {history.length > showHistoryCount && <button type="button" onClick={() => setShowHistoryCount((count) => count + 30)} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">نمایش گفت‌وگوهای قدیمی‌تر</button>}

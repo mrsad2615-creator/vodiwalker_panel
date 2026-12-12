@@ -20,9 +20,9 @@ beforeEach(async () => {
 afterEach(() => vi.useRealTimers());
 
 async function proposed() {
-  const first = await createTask({ ...input, title: 'الف' });
+  const first = await createTask({ ...input, title: 'الف', dueTime: '17:00' });
   const second = await createTask({ ...input, title: 'ب' });
-  const busy = await createTask({ ...input, title: 'رزرو', dueTime: '09:15', estimateMin: 45 });
+  const busy = await createTask({ ...input, title: 'رزرو', plannedStartTime: '09:15', estimateMin: 45 });
   const undated = await createTask({ ...input, title: 'بدون تاریخ', dueDate: null });
   const overdue = await createTask({ ...input, title: 'عقب‌افتاده', dueDate: '2026-11-19' });
   const tasks = await db.tasks.toArray();
@@ -48,27 +48,28 @@ describe('safe daily plan scheduling', () => {
   it('requires confirmation and commits all times with independent safe undo', async () => {
     const { first, second, preview } = await proposed();
     await expect(applyDayPlanPreview(preview, false)).rejects.toThrow('plan-not-confirmed');
-    expect((await db.tasks.get(first.id))?.dueTime).toBeNull();
+    expect((await db.tasks.get(first.id))?.plannedStartTime).toBeUndefined();
     expect(await applyDayPlanPreview(preview, true)).toBe(2);
-    expect((await db.tasks.get(first.id))?.dueTime).toBe('10:00');
-    expect((await db.tasks.get(second.id))?.dueTime).toBe('10:30');
+    expect((await db.tasks.get(first.id))?.plannedStartTime).toBe('10:00');
+    expect((await db.tasks.get(first.id))?.dueTime).toBe('17:00');
+    expect((await db.tasks.get(second.id))?.plannedStartTime).toBe('10:30');
     const entries = await db.undoHistory.toArray();
     expect(entries).toHaveLength(2);
     expect((await undoEntry(entries.find((entry) => entry.entityId === first.id)!.id)).ok).toBe(true);
-    expect((await db.tasks.get(first.id))?.dueTime).toBeNull();
-    expect((await db.tasks.get(second.id))?.dueTime).toBe('10:30');
+    expect((await db.tasks.get(first.id))?.plannedStartTime).toBeUndefined();
+    expect((await db.tasks.get(second.id))?.plannedStartTime).toBe('10:30');
   });
 
   it('rejects stale data and passed start times without writing any changes', async () => {
     const { first, busy, preview } = await proposed();
-    await db.tasks.update(busy.id, { dueTime: '11:00' });
+    await db.tasks.update(busy.id, { plannedStartTime: '11:00' });
     await expect(applyDayPlanPreview(preview, true)).rejects.toThrow('plan-changed');
-    expect((await db.tasks.get(first.id))?.dueTime).toBeNull();
+    expect((await db.tasks.get(first.id))?.plannedStartTime).toBeUndefined();
     expect(await db.undoHistory.count()).toBe(0);
     const fresh = { ...preview, snapshot: (await db.tasks.toArray()).sort((a, b) => a.id.localeCompare(b.id)) };
     vi.setSystemTime(new Date(2026, 10, 20, 10, 1, 0));
     await expect(applyDayPlanPreview(fresh, true)).rejects.toThrow('plan-time-passed');
-    expect((await db.tasks.get(first.id))?.dueTime).toBeNull();
+    expect((await db.tasks.get(first.id))?.plannedStartTime).toBeUndefined();
   });
 
   it('does not apply a sample task when its visibility changes after preview', async () => {
@@ -78,7 +79,7 @@ describe('safe daily plan scheduling', () => {
     const preview = previewDayPlan(plan, await db.tasks.toArray(), TODAY, '10:00');
     await db.settings.update('default', { sampleVisible: false });
     await expect(applyDayPlanPreview(preview, true)).rejects.toThrow('plan-changed');
-    expect((await db.tasks.get(task.id))?.dueTime).toBeNull();
+    expect((await db.tasks.get(task.id))?.plannedStartTime).toBeUndefined();
   });
 
   it('rolls back the entire batch if writing the second undo entry fails', async () => {
@@ -91,8 +92,8 @@ describe('safe daily plan scheduling', () => {
     });
     try {
       await expect(applyDayPlanPreview(preview, true)).rejects.toThrow();
-      expect((await db.tasks.get(first.id))?.dueTime).toBeNull();
-      expect((await db.tasks.get(second.id))?.dueTime).toBeNull();
+      expect((await db.tasks.get(first.id))?.plannedStartTime).toBeUndefined();
+      expect((await db.tasks.get(second.id))?.plannedStartTime).toBeUndefined();
       expect(await db.undoHistory.count()).toBe(0);
     } finally { spy.mockRestore(); }
   });

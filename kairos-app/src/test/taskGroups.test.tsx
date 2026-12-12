@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { render, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { AppProvider } from '@/context/AppContext';
 import { TasksPage } from '@/features/tasks/TasksPage';
 import { createTask, db } from '@/lib/db';
@@ -17,6 +17,15 @@ beforeEach(async () => {
 });
 
 describe('task due-date groups', () => {
+  it('keeps task completion state available as a pressed state to assistive technology', async () => {
+    await createTask({ ...taskInput, title: 'تکمیل قابل دسترس', dueDate: getTodayKey() });
+    render(<AppProvider><TasksPage /></AppProvider>);
+    const completion = await screen.findByRole('button', { name: /^تکمیل تکمیل قابل دسترس$/ });
+    expect(completion).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(completion);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'بازگرداندن تکمیل قابل دسترس' })).toHaveAttribute('aria-pressed', 'true'));
+  });
+
   it('keeps overdue, today and upcoming work distinct with their own visual hierarchy', async () => {
     const today = getTodayKey();
     await Promise.all([

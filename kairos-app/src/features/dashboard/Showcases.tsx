@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { AlertCircle, ArrowUpLeft, Check, Flame, Sparkles, Timer } from '@/components/ui/icons';
 import { Numeric } from '@/components/ui/Numeric';
 import { HabitIcon } from '@/components/ui/KairosMark';
@@ -92,7 +92,7 @@ export function FocusShowcase({
           <h2 className="mt-1.5 text-[17px] font-bold tracking-tight text-[var(--text)]">تمرکز امروز</h2>
           <p className="mt-1 text-[11px] text-[var(--text-2)]">هر دقیقه، یک قدم نزدیک‌تر به روزی عمیق‌تر</p>
         </div>
-        <motion.button
+        <m.button
           type="button"
           onClick={onStart}
           whileTap={animate ? { scale: 0.97 } : undefined}
@@ -103,7 +103,7 @@ export function FocusShowcase({
           <Timer className="h-4 w-4" />
           شروع تمرکز
           <ArrowUpLeft className="h-3.5 w-3.5" />
-        </motion.button>
+        </m.button>
       </header>
 
       <div className="mt-5 grid min-w-0 grid-cols-1 gap-4">
@@ -114,7 +114,7 @@ export function FocusShowcase({
           </div>
           <div className="mt-3 flex items-center gap-2">
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_10%,transparent)]">
-              <motion.span className="block h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-fg)]" initial={animate ? { width: 0 } : false} animate={{ width: `${pct}%` }} transition={{ duration: animate ? 1 : 0, ease: [0.22, 1, 0.36, 1] }} />
+              <m.span className="block h-full rounded-full bg-gradient-to-r from-[var(--accent)] to-[var(--accent-fg)]" initial={animate ? { width: 0 } : false} animate={{ width: `${pct}%` }} transition={{ duration: animate ? 1 : 0, ease: [0.22, 1, 0.36, 1] }} />
             </div>
             <Numeric value={pct} suffix="٪" className="text-[11px] font-bold text-[var(--accent-fg)]" />
           </div>
@@ -157,9 +157,9 @@ export function FocusShowcase({
                   return (
                     <button key={day.dateKey} type="button" aria-pressed={isSelected} aria-label={`${day.dateKey}: ${Math.round(day.focusMinutes)} دقیقه تمرکز${isToday ? '، امروز' : ''}`} onClick={() => setSelectedDayIndex(index)} className={`relative z-10 min-w-[44px] flex-1 rounded-t-lg transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent-fg)] ${isSelected ? 'bg-[color-mix(in_srgb,var(--accent)_8%,transparent)]' : 'hover:bg-white/[.035]'}`}>
                       <span className={`absolute inset-x-0 flex justify-center text-[9px] font-medium tabular-nums leading-none ${isSelected ? 'text-[var(--text)]' : 'text-[var(--text-3)]'}`} style={{ bottom: `${31 + height}px` }}><Numeric value={Math.round(day.focusMinutes)} variant="geo" /></span>
-                      <motion.span className={`absolute bottom-[24px] left-1/2 block w-[min(18px,58%)] -translate-x-1/2 overflow-hidden rounded-t-[6px] ${isSelected ? 'shadow-[0_0_18px_color-mix(in_srgb,var(--accent-fg)_24%,transparent)]' : ''}`} initial={animate ? { scaleY: 0, opacity: 0.42 } : false} animate={{ scaleY: 1, opacity: 1 }} transition={{ duration: animate ? 0.64 : 0, delay: animate ? 0.08 + index * 0.055 : 0, ease: [0.22, 1, 0.36, 1] }} style={{ height: `${height}px`, transformOrigin: 'bottom', background: isSelected ? 'linear-gradient(180deg,var(--accent-fg),var(--accent))' : day.focusMinutes > 0 ? 'linear-gradient(180deg,color-mix(in srgb, var(--accent-fg) 70%, var(--surface-2)),color-mix(in srgb, var(--accent) 72%, var(--surface-2)))' : 'color-mix(in srgb, var(--text) 11%, transparent)' }}>
-                        {isSelected && <motion.span aria-hidden="true" className="absolute inset-x-0 top-0 h-1/3 rounded-t-[6px] bg-white/35" initial={animate ? { opacity: 0, scaleY: 0.3 } : false} animate={{ opacity: 1, scaleY: 1 }} transition={{ duration: animate ? 0.45 : 0, delay: animate ? 0.15 : 0 }} />}
-                      </motion.span>
+                      <m.span className={`absolute bottom-[24px] left-1/2 block w-[min(18px,58%)] -translate-x-1/2 overflow-hidden rounded-t-[6px] ${isSelected ? 'shadow-[0_0_18px_color-mix(in_srgb,var(--accent-fg)_24%,transparent)]' : ''}`} initial={animate ? { scaleY: 0, opacity: 0.42 } : false} animate={{ scaleY: 1, opacity: 1 }} transition={{ duration: animate ? 0.64 : 0, delay: animate ? 0.08 + index * 0.055 : 0, ease: [0.22, 1, 0.36, 1] }} style={{ height: `${height}px`, transformOrigin: 'bottom', background: isSelected ? 'linear-gradient(180deg,var(--accent-fg),var(--accent))' : day.focusMinutes > 0 ? 'linear-gradient(180deg,color-mix(in srgb, var(--accent-fg) 70%, var(--surface-2)),color-mix(in srgb, var(--accent) 72%, var(--surface-2)))' : 'color-mix(in srgb, var(--text) 11%, transparent)' }}>
+                        {isSelected && <m.span aria-hidden="true" className="absolute inset-x-0 top-0 h-1/3 rounded-t-[6px] bg-white/35" initial={animate ? { opacity: 0, scaleY: 0.3 } : false} animate={{ opacity: 1, scaleY: 1 }} transition={{ duration: animate ? 0.45 : 0, delay: animate ? 0.15 : 0 }} />}
+                      </m.span>
                       <span className={`absolute inset-x-0 bottom-1 text-center text-[10px] leading-3 ${isToday ? 'font-bold text-[var(--accent-fg)]' : isSelected ? 'font-semibold text-[var(--text)]' : 'text-[var(--text-3)]'}`}>{PERSIAN_WEEKDAYS_SHORT[getPersianWeekdayIndex(day.dateKey)]}</span>
                       {isToday && <span aria-hidden="true" className="absolute bottom-0 left-1/2 h-[2px] w-2 -translate-x-1/2 rounded-full bg-[var(--accent-fg)]" />}
                     </button>
@@ -397,7 +397,7 @@ export function HabitsShowcase({
                 const todayStatus = row.cells[todayIndex] ?? 'empty';
                 const weekDescription = row.cells.map((cell, index) => `${PERSIAN_WEEKDAYS_SHORT[getPersianWeekdayIndex(matrix.days[index] ?? matrix.days[matrix.days.length - 1])]}: ${HABIT_STATUS_LABEL[cell]}`).join('؛ ');
                 return (
-                  <motion.button
+                  <m.button
                     key={row.habitId}
                     type="button"
                     onClick={() => onToggle?.(row.habitId)}
@@ -429,7 +429,7 @@ export function HabitsShowcase({
                       );
                     })}
                     <span id={`habit-week-summary-${rowIndex}`} className="sr-only">هفت روز: {weekDescription}. برای ثبت وضعیت امروز، ردیف را فعال کن.</span>
-                  </motion.button>
+                  </m.button>
                 );
               })}
             </div>
@@ -566,8 +566,8 @@ export function AnalyticsShowcase({
                   })}
                   {metric.area && <path d={metric.area} transform="translate(0 5)" fill={metric.color} fillOpacity=".08" />}
                   {metric.area && <path d={metric.area} transform="translate(0 2)" fill={metric.color} fillOpacity=".16" />}
-                  {metric.area && <motion.path d={metric.area} fill={`url(#${areaGradient})`} initial={animate ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: animate ? 0.7 : 0, delay: animate ? metric.index * 0.09 : 0 }} />}
-                  {metric.line && <motion.path data-trend-line="true" d={metric.line} fill="none" stroke={`url(#${lineGradient})`} strokeWidth="2.1" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={animate ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: animate ? 0.85 : 0, delay: animate ? metric.index * 0.09 : 0, ease: [0.22, 1, 0.36, 1] }} />}
+                  {metric.area && <m.path d={metric.area} fill={`url(#${areaGradient})`} initial={animate ? { opacity: 0 } : false} animate={{ opacity: 1 }} transition={{ duration: animate ? 0.7 : 0, delay: animate ? metric.index * 0.09 : 0 }} />}
+                  {metric.line && <m.path data-trend-line="true" d={metric.line} fill="none" stroke={`url(#${lineGradient})`} strokeWidth="2.1" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" initial={animate ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: animate ? 0.85 : 0, delay: animate ? metric.index * 0.09 : 0, ease: [0.22, 1, 0.36, 1] }} />}
                   {points.length > 0 && <line x1="236" x2="236" y1="4" y2="40" stroke={metric.color} strokeWidth="1.5" strokeOpacity=".72" />}
                 </svg>
                 <span aria-hidden="true" className="pointer-events-none absolute bottom-0 end-0 h-px w-1/3 opacity-45" style={{ background: `linear-gradient(90deg, transparent, ${metric.color})` }} />
@@ -697,10 +697,10 @@ export function InsightShowcase({
         <>
           <div className={`mt-4 grid items-center gap-3 ${countMatch ? 'grid-cols-[56px_minmax(0,1fr)]' : 'grid-cols-[36px_minmax(0,1fr)]'}`}>
             {countMatch ? (
-              <motion.div initial={animate ? { opacity: 0, scale: 0.88, y: 5 } : false} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: animate ? 0.48 : 0, ease: [0.22, 1, 0.36, 1] }} className="flex h-[58px] flex-col items-center justify-center rounded-[16px] border border-[color-mix(in_srgb,var(--accent-fg)_26%,var(--border))] bg-[linear-gradient(155deg,color-mix(in_srgb,var(--accent)_25%,var(--surface-2)),color-mix(in_srgb,var(--accent)_8%,var(--surface-1)))] shadow-[inset_0_1px_0_rgba(255,255,255,.09),0_8px_22px_color-mix(in_srgb,var(--accent)_16%,transparent)]">
+              <m.div initial={animate ? { opacity: 0, scale: 0.88, y: 5 } : false} animate={{ opacity: 1, scale: 1, y: 0 }} transition={{ duration: animate ? 0.48 : 0, ease: [0.22, 1, 0.36, 1] }} className="flex h-[58px] flex-col items-center justify-center rounded-[16px] border border-[color-mix(in_srgb,var(--accent-fg)_26%,var(--border))] bg-[linear-gradient(155deg,color-mix(in_srgb,var(--accent)_25%,var(--surface-2)),color-mix(in_srgb,var(--accent)_8%,var(--surface-1)))] shadow-[inset_0_1px_0_rgba(255,255,255,.09),0_8px_22px_color-mix(in_srgb,var(--accent)_16%,transparent)]">
                 <Numeric value={countMatch[1]} variant="display" className="text-[27px] font-bold leading-none text-[var(--accent-fg)]" />
                 <span className="mt-1 text-[10px] text-[var(--text-2)]">کار</span>
-              </motion.div>
+              </m.div>
             ) : (
               <span className="grid h-9 w-9 place-items-center rounded-xl bg-[color-mix(in_srgb,var(--accent)_13%,transparent)] text-[var(--accent-fg)]"><Sparkles className="h-4 w-4" /></span>
             )}
@@ -773,7 +773,7 @@ export function PlanShowcase({
         </div>
       </div>
       <div className="mt-3 h-[7px] overflow-hidden rounded-full bg-[color-mix(in_srgb,var(--text)_8%,transparent)]" role="progressbar" aria-label="ظرفیت زمان‌بندی‌شدهٔ امروز" aria-valuemin={0} aria-valuemax={100} aria-valuenow={utilization}>
-        <motion.span className="block h-full rounded-full bg-gradient-to-l from-[var(--accent)] via-[var(--accent-fg)] to-[color-mix(in_srgb,var(--accent-fg)_55%,white)] shadow-[0_0_14px_color-mix(in_srgb,var(--accent-fg)_38%,transparent)]" initial={animate ? { width: 0 } : false} animate={{ width: `${utilization}%` }} transition={{ duration: animate ? 0.75 : 0, ease: [0.22, 1, 0.36, 1] }} />
+        <m.span className="block h-full rounded-full bg-gradient-to-l from-[var(--accent)] via-[var(--accent-fg)] to-[color-mix(in_srgb,var(--accent-fg)_55%,white)] shadow-[0_0_14px_color-mix(in_srgb,var(--accent-fg)_38%,transparent)]" initial={animate ? { width: 0 } : false} animate={{ width: `${utilization}%` }} transition={{ duration: animate ? 0.75 : 0, ease: [0.22, 1, 0.36, 1] }} />
       </div>
 
       {plan.blocks.length === 0 ? (
@@ -782,11 +782,11 @@ export function PlanShowcase({
         <>
           <ol className="mt-4 space-y-2">
             {plan.blocks.map((block, index) => (
-              <motion.li key={block.taskId} initial={animate ? { opacity: 0, y: 7 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: animate ? index * 0.055 : 0, duration: animate ? 0.35 : 0 }} className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[14px] border border-[color-mix(in_srgb,var(--text)_7%,transparent)] bg-[color-mix(in_srgb,var(--surface-2)_42%,transparent)] px-2.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
+              <m.li key={block.taskId} initial={animate ? { opacity: 0, y: 7 } : false} animate={{ opacity: 1, y: 0 }} transition={{ delay: animate ? index * 0.055 : 0, duration: animate ? 0.35 : 0 }} className="relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2.5 rounded-[14px] border border-[color-mix(in_srgb,var(--text)_7%,transparent)] bg-[color-mix(in_srgb,var(--surface-2)_42%,transparent)] px-2.5 py-2 shadow-[inset_0_1px_0_rgba(255,255,255,.035)]">
                 <span className="grid h-8 w-8 place-items-center rounded-[11px] bg-[color-mix(in_srgb,var(--accent)_15%,transparent)] text-[11px] font-bold text-[var(--accent-fg)]"><Numeric value={index + 1} variant="geo" /></span>
                 <span className="min-w-0"><span className="block truncate text-[12px] font-semibold text-[var(--text)]">{block.title}</span><span className="mt-0.5 block truncate text-[11px] leading-5 text-[var(--text-3)]">{block.reason}</span></span>
                 <span className="rounded-lg bg-[color-mix(in_srgb,var(--surface-1)_72%,transparent)] px-2 py-1 text-[10px] text-[var(--text-2)]"><Numeric value={block.minutes} variant="geo" /> د</span>
-              </motion.li>
+              </m.li>
             ))}
           </ol>
 

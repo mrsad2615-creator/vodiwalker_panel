@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Plus, Timer } from '@/components/ui/icons';
 import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
 import {
@@ -58,6 +58,8 @@ import type { HomeMode } from '@/types/domain';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { sectionEyebrow } from '@/lib/sections';
 import { GoalModal } from './GoalModal';
+import { MotionProgress } from '@/components/motion/SectionMotion';
+import { DepthStage } from '@/components/motion/DepthStage';
 import { JournalCard } from '@/features/journal/JournalCard';
 import { computeGoalProgress } from '@/lib/goals';
 import { nextDataStep, pickInsights } from '@/lib/insights';
@@ -74,6 +76,7 @@ export function DashboardPage() {
   const [goalModalState, setGoalModalState] = useState<{ open: boolean; goal?: Goal | null }>({
     open: false,
   });
+  const [boardMode, setBoardMode] = useState<HomeMode>(() => readStoredMode(settings.homeMode));
 
   useEffect(() => {
     const t = window.setInterval(() => setClock(formatClockHHMM()), 30_000);
@@ -83,7 +86,10 @@ export function DashboardPage() {
   // The localStorage value is only a first-paint cache. Once the live settings
   // row changes (including after restore), the database is authoritative.
   useEffect(() => {
-    setBoardMode((current) => (settings.homeMode === current ? current : settings.homeMode));
+    const frame = window.requestAnimationFrame(() => {
+      setBoardMode((current) => (settings.homeMode === current ? current : settings.homeMode));
+    });
+    return () => window.cancelAnimationFrame(frame);
   }, [settings.homeMode]);
 
   const todayKey = getTodayKey();
@@ -147,7 +153,6 @@ export function DashboardPage() {
   // (or a live-query that had not fired yet) made the chips look dead: you tapped
   // «فشرده» and nothing changed. A tap must be instant, and the persistence is
   // an implementation detail the reader should never have to wait for.
-  const [boardMode, setBoardMode] = useState<HomeMode>(() => readStoredMode(settings.homeMode));
   const series = useMemo(
     () => buildDailySeries({ focusSessions, tasks, habitLogs }, todayKey, 14),
     [focusSessions, tasks, habitLogs, todayKey]
@@ -361,6 +366,7 @@ export function DashboardPage() {
       </div>
 
       {/* ── TODAY ─────────────────────────────────────────────────────────── */}
+      <DepthStage className="dashboard-depth-stage">
       <Rail className="dashboard-progress p-4">
         <div className="flex items-end justify-between gap-4">
           <div>
@@ -421,6 +427,7 @@ export function DashboardPage() {
           ))}
         </div>
       </Rail>
+      </DepthStage>
 
       {/* ── PRIMARY ACTION ─────────────────────────────────────────────────── */}
       <button
@@ -443,7 +450,7 @@ export function DashboardPage() {
 
       {/* ── OVERDUE — clear, calm, and large enough to act on ─────────────── */}
       {summary.overdueCount > 0 && (
-        <motion.button
+        <m.button
           type="button"
           onClick={() => setActiveTab('tasks')}
           initial={motionEnabled ? { opacity: 0, y: 8 } : false}
@@ -467,13 +474,13 @@ export function DashboardPage() {
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[var(--border)] bg-[color-mix(in_srgb,var(--surface-1)_50%,transparent)] text-[var(--text-2)] transition-all group-hover:border-[var(--danger-fg)]/40 group-hover:text-[var(--danger-fg)]">
             <ArrowUpLeft className="h-4 w-4" />
           </span>
-        </motion.button>
+        </m.button>
       )}
 
       {!settings.hasSampleData && <SampleDataControl />}
 
       {/* ── SHOWCASE BOARD ───────────────────────────────────────────────── */}
-      <motion.div
+      <m.div
         key={boardMode}
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
@@ -565,7 +572,7 @@ export function DashboardPage() {
           />
         </div>
       )}
-      </motion.div>
+      </m.div>
 
       {/* ── TASKS ─────────────────────────────────────────────────────────── */}
       {boardMode === 'detailed' && (
@@ -800,12 +807,12 @@ export function DashboardPage() {
                       </span>
                     </span>
                     <span className="mt-1.5 flex items-center gap-2">
-                      <span className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/8">
-                        <span
-                          className="block h-full rounded-full"
-                          style={{ width: `${Math.max(pct, 2)}%`, background: 'var(--accent)' }}
-                        />
-                      </span>
+                      <MotionProgress
+                        value={pct}
+                        label={`پیشرفت هدف ${goal.title}`}
+                        className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/8"
+                        fillClassName="block h-full rounded-full bg-[var(--accent)]"
+                      />
                       <Numeric
                         value={pct}
                         suffix="%"

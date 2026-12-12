@@ -472,7 +472,7 @@ export function SoundStudio() {
             className={`sound-profile-card min-h-11 shrink-0 rounded-xl border border-[var(--border)] px-3 py-1.5 text-start transition-colors hover:border-[var(--accent-fg)]/50 ${activeProfileId === profile.id ? 'is-selected' : ''}`}
           >
             <span className="block text-xs font-medium text-[var(--text)]">{profile.label}</span>
-            <span className="block text-[10px] text-[var(--text-2)]">{profile.hint}</span>
+            <span className="block text-xs text-[var(--text-2)]">{profile.hint}</span>
           </button>
         ))}
       </div>
@@ -509,11 +509,11 @@ export function SoundStudio() {
         </div>
       </details>
 
-      <p className="text-[8.5px] leading-4 text-[var(--text-3)]">
+      <p className="text-xs leading-4 text-[var(--text-3)]">
         باران، موج، باد، پرندگان، آتش و کافه ضبط‌شده و همراه برنامه‌اند؛ نویز و تُن ساخته می‌شوند. «بیت دوگوشی» به هدفون نیاز دارد و اثر درمانی ثابت‌شده‌ای ادعا نمی‌شود. با صدای کم شروع کنید. تایمر خواب به صفحه وابسته است و در پس‌زمینه ممکن است دیر متوقف کند. منابع و مجوزها در گزارش نسخه و بخش منابع صدا ثبت شده‌اند.
       </p>
 
-      <details className="text-[10px] leading-5 text-[var(--text-3)]"><summary className="cursor-pointer text-[var(--text-2)]">منابع صداها</summary><p>ضبط‌ها از پروژهٔ Blanket هستند: باران alex36917 و موج Luftrum با مجوز CC BY؛ باد felix.blume و پرندگان kvgarlic با CC0؛ آتش ezwa و کافه stephan بنا بر فهرست Blanket در مالکیت عمومی‌اند. نسخهٔ دقیق مجوز CC BY در فهرست Blanket مشخص نشده و صفحات اصلی در این محیط مستقل بررسی نشده‌اند.</p><p dir="ltr" className="mt-2 break-all">https://github.com/rafaelmardojai/blanket/blob/2eaca9ba5a1b624adf90b6ccee1008efc46f0273/SOUNDS_LICENSING.md</p><p dir="ltr" className="break-all">https://freesound.org/people/alex36917/sounds/524605/ · https://freesound.org/people/Luftrum/sounds/48412/</p><p>فهرست کامل منابع و هش فایل‌ها در sounds/CREDITS.txt همراه برنامه است.</p></details>
+      <details className="text-xs leading-5 text-[var(--text-3)]"><summary className="cursor-pointer text-[var(--text-2)]">منابع صداها</summary><p>ضبط‌ها از پروژهٔ Blanket هستند: باران alex36917 و موج Luftrum با مجوز CC BY؛ باد felix.blume و پرندگان kvgarlic با CC0؛ آتش ezwa و کافه stephan بنا بر فهرست Blanket در مالکیت عمومی‌اند. نسخهٔ دقیق مجوز CC BY در فهرست Blanket مشخص نشده و صفحات اصلی در این محیط مستقل بررسی نشده‌اند.</p><p dir="ltr" className="mt-2 break-all">https://github.com/rafaelmardojai/blanket/blob/2eaca9ba5a1b624adf90b6ccee1008efc46f0273/SOUNDS_LICENSING.md</p><p dir="ltr" className="break-all">https://freesound.org/people/alex36917/sounds/524605/ · https://freesound.org/people/Luftrum/sounds/48412/</p><p>فهرست کامل منابع و هش فایل‌ها در sounds/CREDITS.txt همراه برنامه است.</p></details>
       {/* Breathing pacer */}
       <div className="border-t border-[var(--border)] pt-3">
         <div className="flex items-center justify-between">
@@ -524,7 +524,7 @@ export function SoundStudio() {
           <button
             type="button"
             onClick={() => setBreathing((v) => !v)}
-            className="min-h-11 min-w-11 text-[9.5px] font-medium text-[var(--accent-fg)]"
+            className="min-h-11 min-w-11 text-xs font-medium text-[var(--accent-fg)]"
           >
             {breathing ? 'پایان' : 'شروع'}
           </button>
@@ -540,7 +540,7 @@ export function SoundStudio() {
                 setBreath(breathStateAt(p, 0));
               }}
               aria-pressed={p.id === patternId}
-              className={`min-h-11 shrink-0 rounded-full border px-2 py-2 text-[9px] transition-colors ${
+              className={`min-h-11 shrink-0 rounded-full border px-2 py-2 text-xs transition-colors ${
                 p.id === patternId
                   ? 'border-[var(--accent)] text-[var(--text)]'
                   : 'border-[var(--border)] text-[var(--text-3)]'
@@ -574,13 +574,13 @@ export function SoundStudio() {
                 variant="display"
                 className="text-[16px] font-bold text-[var(--text)]"
               />
-              <span className="text-[8.5px] text-[var(--text-3)]">
+              <span className="text-xs text-[var(--text-3)]">
                 {breathing ? PHASE_LABEL[breath.phase] : 'ثانیه'}
               </span>
             </div>
           </div>
 
-          <div className="min-w-0 flex-1 text-[9.5px] leading-4 text-[var(--text-3)]">
+          <div className="min-w-0 flex-1 text-xs leading-4 text-[var(--text-3)]">
             <p className="text-[var(--text-2)]">{pattern.hint}</p>
             <p className="mt-0.5">
               چرخهٔ کامل: <Numeric value={patternDuration(pattern)} variant="geo" /> ثانیه

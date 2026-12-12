@@ -57,10 +57,11 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     // The detailed board is the same data with the full ledgers.
     fireEvent.click(screen.getByRole('button', { name: 'جزئی' }));
     await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'جزئی' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByText('کارهای مهم امروز')).toBeInTheDocument();
     });
-    expect(screen.getByText('عادت‌های امروز')).toBeInTheDocument();
-    expect(screen.getByText('اهداف فعال')).toBeInTheDocument();
+    expect(await screen.findByText('عادت‌های امروز')).toBeInTheDocument();
+    expect(await screen.findByText('اهداف فعال')).toBeInTheDocument();
 
     // Back to the default board for the rest of the run.
     fireEvent.click(screen.getByRole('button', { name: 'سینمایی' }));
@@ -104,10 +105,11 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     expect(screen.getByRole('img', { name: /0 از 0 عادت کامل شده/ })).toBeInTheDocument();
     expect(screen.getByText('انجام‌شده')).toBeInTheDocument();
 
-    // Panoramic heatmap is the persisted default after upgrade.
-    expect(screen.getByRole('button', { name: 'نمای افقی تقویم' })).toHaveAttribute('aria-pressed', 'true');
+    // The touch-friendly portrait view is the upgraded default; panorama remains available.
+    expect(screen.getByRole('button', { name: 'نمای عمودی تقویم' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText('نمای عمودی (خوانا و لمسی)')).toBeInTheDocument();
 
-    // Switch heatmap between Horizontal & Vertical orientations
+    // Switch heatmap between Vertical & Horizontal orientations.
     fireEvent.click(screen.getByRole('button', { name: 'نمای افقی تقویم' }));
     expect(screen.getByText('نمای افقی سالانه (365 روز)')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'نمای عمودی تقویم' }));
@@ -120,9 +122,7 @@ describe('KAIROS Full Application End-to-End Flow', () => {
 
     // Navigate to Calendar (Jalali Shamsi) through the More sheet
     await openSecondary(/^بخش تقویم$/);
-    await waitFor(() => {
-      expect(screen.getByText('تقویم و برنامه‌ریزی')).toBeInTheDocument();
-    });
+    expect(await screen.findByText('تقویم و برنامه‌ریزی')).toBeInTheDocument();
 
     // Navigate to Focus Mode -> test Cinematic Timer & Full-Screen Cinema Mode
     await openSecondary(/^بخش تمرکز$/);

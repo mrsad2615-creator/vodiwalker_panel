@@ -1,5 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { X } from '@/components/ui/icons';
 
 interface ModalSheetProps {
@@ -80,7 +80,7 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
           aria-label={title}
           data-motion-dialog
         >
-          <motion.div
+          <m.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -90,7 +90,7 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
             data-motion-backdrop
           />
 
-          <motion.div
+          <m.div
             initial={reduceMotion ? false : { y: 42, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { y: 36, opacity: 0 }}
@@ -117,7 +117,7 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
             </div>
             <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
             {footer && <div className="border-t border-[var(--accent-fg)]/10 px-5 py-3.5">{footer}</div>}
-          </motion.div>
+          </m.div>
         </div>
       )}
     </AnimatePresence>

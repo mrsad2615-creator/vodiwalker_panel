@@ -1,5 +1,5 @@
 import { focusDurationMinutes, sumFocusMinutes } from '@/lib/focusDuration';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -23,6 +23,7 @@ import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { CinematicFocusTimer } from '@/components/focus/CinematicFocusTimer';
+import { DepthStage } from '@/components/motion/DepthStage';
 import { ChronoTimeline } from '@/components/focus/ChronoTimeline';
 import { SoundStudio } from '@/components/focus/SoundStudio';
 import { SOUND_PROFILES } from '@/lib/audio/layers';
@@ -54,6 +55,18 @@ export function FocusPage() {
   } = useApp();
 
   const [showCustomConfig, setShowCustomConfig] = useState(false);
+  const [clockNow, setClockNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!focus.isRunning) return;
+    const syncClock = () => setClockNow(Date.now());
+    syncClock();
+    const timer = window.setInterval(syncClock, 1_000);
+    window.addEventListener('focus', syncClock);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', syncClock);
+    };
+  }, [focus.isRunning]);
   const [cinemaMode, setCinemaMode] = useState(false);
   const taskCompletionPending = useRef(false);
   const [completingTask, setCompletingTask] = useState(false);
@@ -96,7 +109,7 @@ export function FocusPage() {
   );
 
   const recordedTodayCount = sessions.filter((session) => session.dateKey === todayKey).length;
-  const unrecordedFocusSeconds = Math.max(0, totalFocusSeconds(focus, Date.now(), settings.pomodoroCyclesBeforeLong) - (focus.recordedFocusSeconds ?? 0));
+  const unrecordedFocusSeconds = Math.max(0, totalFocusSeconds(focus, clockNow, settings.pomodoroCyclesBeforeLong) - (focus.recordedFocusSeconds ?? 0));
   const sessionHasProgress = hasProgress(focus);
 
   const dailyGoalMin = Math.max(15, settings.dailyFocusGoalMinutes || 120);
@@ -160,8 +173,8 @@ export function FocusPage() {
               <span className="font-brand text-[10.5px] font-bold text-[var(--accent-fg)]">
                 KAIROS CINEMA
               </span>
-              <span className="text-[11px] text-[var(--text-3)]">•</span>
-              <span className="text-[11px] text-[var(--text-2)]">
+              <span className="text-xs text-[var(--text-3)]">•</span>
+              <span className="text-xs text-[var(--text-2)]">
                 امروز{' '}
                 <Numeric
                   value={formatDurationShort(todayTotalMin)}
@@ -174,7 +187,7 @@ export function FocusPage() {
               type="button"
               onClick={() => setCinemaMode(false)}
               aria-label="خروج از نمای سینمایی"
-              className="flex items-center gap-1.5 rounded-xl border border-[var(--accent-fg)]/18 bg-[var(--surface-2)]/90 px-3 py-1.5 text-[11px] font-medium text-[var(--text)]"
+              className="flex items-center gap-1.5 rounded-xl border border-[var(--accent-fg)]/18 bg-[var(--surface-2)]/90 px-3 py-1.5 text-xs font-medium text-[var(--text)]"
             >
               <Minimize2 className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
               <span>خروج</span>
@@ -183,6 +196,7 @@ export function FocusPage() {
 
           {/* Centerpiece Enlarged Chronometer */}
           <div className="my-4 flex flex-col items-center">
+            <DepthStage intensity={3} className="focus-depth-stage">
             <CinematicFocusTimer
               mode={focus.mode}
               phase={focus.phase}
@@ -196,6 +210,7 @@ export function FocusPage() {
               nextFocusMinutes={focus.focusMinutes}
               cinemaMode
             />
+            </DepthStage>
 
             {/* Sound profiles inside Cinema Mode — same engine as the studio */}
             <div className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
@@ -204,7 +219,7 @@ export function FocusPage() {
                   key={profile.id}
                   type="button"
                   onClick={() => requestSound({ type: 'profile', profileId: profile.id })}
-                  className="rounded-full border border-[var(--accent-fg)]/18 bg-[var(--surface-2)]/80 px-3 py-1.5 text-[11px] font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent-fg)]/45 hover:text-[var(--text)]"
+                  className="rounded-full border border-[var(--accent-fg)]/18 bg-[var(--surface-2)]/80 px-3 py-1.5 text-xs font-medium text-[var(--text-2)] transition-colors hover:border-[var(--accent-fg)]/45 hover:text-[var(--text)]"
                 >
                   {profile.label}
                 </button>
@@ -212,7 +227,7 @@ export function FocusPage() {
               <button
                 type="button"
                 onClick={() => requestSound({ type: 'stop' })}
-                className="rounded-full border border-[var(--border)] px-3 py-1.5 text-[11px] text-[var(--text-3)]"
+                className="rounded-full border border-[var(--border)] px-3 py-1.5 text-xs text-[var(--text-3)]"
               >
                 سکوت
               </button>
@@ -291,7 +306,7 @@ export function FocusPage() {
       <header className="-mx-4 px-4 pb-3 pt-1">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="font-display-caps text-[8.5px] font-semibold text-[var(--accent-fg)]">
+            <span className="font-display-caps text-xs font-semibold text-[var(--accent-fg)]">
               FOCUS
             </span>
             <h1 className="section-header__title mt-1.5 font-bold text-[var(--text)]">
@@ -337,7 +352,7 @@ export function FocusPage() {
         </div>
 
         <div className="mt-3 flex items-center gap-2">
-          <span className="font-display-caps text-[8px] font-semibold text-[var(--text-3)]">TODAY</span>
+          <span className="font-display-caps text-xs font-semibold text-[var(--text-3)]">TODAY</span>
           <span className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/8">
             <span
               className="block h-full rounded-full transition-[width] duration-500"
@@ -347,7 +362,7 @@ export function FocusPage() {
           <Numeric
             value={dailyGoalPercent}
             suffix="%"
-            className="text-[10px] font-semibold text-[var(--accent-fg)]"
+            className="text-xs font-semibold text-[var(--accent-fg)]"
           />
         </div>
       </header>
@@ -374,7 +389,7 @@ export function FocusPage() {
               >
                 {mode.label}
               </span>
-              <span className="num-geo text-[10px] text-[var(--text-2)]">
+              <span className="num-geo text-xs text-[var(--text-2)]">
                 {modeHint(mode.id, chronoConfig)}
               </span>
               {active && (
@@ -413,7 +428,7 @@ export function FocusPage() {
               ]
           ).map((field) => (
             <div key={field.label}>
-              <label className="mb-1 block text-[9.5px] text-[var(--text-3)]">{field.label}</label>
+              <label className="mb-1 block text-xs text-[var(--text-3)]">{field.label}</label>
               <NumericInput
                 ariaLabel={field.label}
                 min={field.min}
@@ -455,6 +470,7 @@ export function FocusPage() {
         />
 
         <div className="relative flex justify-center pt-1">
+          <DepthStage intensity={2.4} className="focus-depth-stage">
           <CinematicFocusTimer
             mode={focus.mode}
             phase={focus.phase}
@@ -467,6 +483,7 @@ export function FocusPage() {
             linkedTaskTitle={linkedTask?.title ?? null}
             nextFocusMinutes={focus.focusMinutes}
           />
+          </DepthStage>
         </div>
 
         {/* Transport */}
@@ -627,7 +644,7 @@ export function FocusPage() {
 
       {/* ── LINKED TASK — one line on the rule ─────────────────────────────── */}
       <div className="flex items-center gap-3 border-y border-[var(--border)] py-2.5">
-        <label htmlFor="focus-task-select" className="shrink-0 text-[10px] text-[var(--text-3)]">
+        <label htmlFor="focus-task-select" className="shrink-0 text-xs text-[var(--text-3)]">
           وظیفهٔ این جلسه
         </label>
         <select
@@ -692,8 +709,8 @@ export function FocusPage() {
           own, or wait for a tap? Stored with the rest of the settings. */}
       <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
         <div className="min-w-0 pr-3">
-          <p className="text-[11px] font-medium text-[var(--text-2)]">ادامهٔ خودکار</p>
-          <p className="mt-0.5 text-[9.5px] leading-relaxed text-[var(--text-3)]">
+          <p className="text-xs font-medium text-[var(--text-2)]">ادامهٔ خودکار</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-3)]">
             {focus.autoAdvance
               ? 'بدون توقف از تمرکز به استراحت و برعکس می‌رود.'
               : 'در پایان هر بخش می‌ایستد تا خودتان شروع کنید.'}
@@ -725,8 +742,8 @@ export function FocusPage() {
       {isNativeAndroid() && (
         <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
           <div className="min-w-0 pr-3">
-            <p className="text-[11px] font-medium text-[var(--text-2)]">بدون مزاحمت در جلسه</p>
-            <p className="mt-0.5 text-[9.5px] leading-relaxed text-[var(--text-3)]">
+            <p className="text-xs font-medium text-[var(--text-2)]">بدون مزاحمت در جلسه</p>
+            <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-3)]">
               {settings.dndInFocus
                 ? 'حالت اولویت طبق تنظیمات اندروید اعمال می‌شود؛ بازگشت خودکار به وضعیت قبلی تضمین‌شده نیست، در صورت نیاز تنظیمات سیستم را بررسی کنید.'
                 : 'در تمرکز، حالت اولویت اندروید را با اجازهٔ سیستم درخواست می‌کند؛ استثناها را تنظیمات سیستم تعیین می‌کنند.'}
@@ -754,7 +771,7 @@ export function FocusPage() {
       )}
 
 
-      <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 text-[11px] leading-6 text-[var(--text-2)]">
+      <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3 text-xs leading-6 text-[var(--text-2)]">
         <summary className="cursor-pointer font-semibold text-[var(--text)]">راهنمای استفاده از تمرکز و صدا</summary>
         <ol className="mt-2 list-inside list-decimal space-y-1">
           <li>یک حالت انتخاب کنید: پومودورو برای تمرکز و استراحت، بلوک‌های عمیق برای چند نوبت کار، شمارش معکوس برای یک بازه و زمان‌سنج آزاد برای زمان نامحدود.</li>
@@ -778,7 +795,7 @@ export function FocusPage() {
           <Numeric
             value={sessions.length}
             variant="geo"
-            className="text-[10px] text-[var(--text-3)]"
+            className="text-xs text-[var(--text-3)]"
           />
         </div>
 
@@ -799,7 +816,7 @@ export function FocusPage() {
                   <p className="truncate text-[11.5px] text-[var(--text)]">
                     {s.taskTitleSnapshot || `جلسهٔ ${modeLabel(s.mode)}`}
                   </p>
-                  <p className="mt-0.5 text-[9.5px] text-[var(--text-3)]">
+                  <p className="mt-0.5 text-xs text-[var(--text-3)]">
                     {formatJalaaliShort(s.dateKey)} · {modeLabel(s.mode)}
                   </p>
                 </div>

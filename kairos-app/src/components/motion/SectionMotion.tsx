@@ -1,6 +1,6 @@
 import { useEffect, useMemo, type CSSProperties, type ReactNode } from 'react';
 import { useMotionLevel } from '@/lib/useAppearance';
-import { AnimatePresence, animate, motion, useMotionValue, useReducedMotion, useTransform, type Variants } from 'framer-motion';
+import { AnimatePresence, animate, m, useMotionValue, useReducedMotion, useTransform, type Variants } from 'framer-motion';
 
 /** Motion system for KAIROS. All motion is local, deterministic, interruptible and opt-out aware. */
 export type MotionSection =
@@ -16,18 +16,18 @@ interface RouteMotionProps {
 
 const easeOutQuint = [0.22, 1, 0.36, 1] as const;
 const routeStyle: Record<MotionSection, { axis: 'x' | 'y'; distance: number; duration: number }> = {
-  dashboard: { axis: 'y', distance: 9, duration: 0.3 },
-  planner: { axis: 'x', distance: 12, duration: 0.32 },
-  assistant: { axis: 'y', distance: 7, duration: 0.28 },
-  tasks: { axis: 'x', distance: 10, duration: 0.28 },
-  habits: { axis: 'y', distance: 11, duration: 0.32 },
-  projects: { axis: 'x', distance: 8, duration: 0.3 },
-  calendar: { axis: 'y', distance: 8, duration: 0.29 },
-  focus: { axis: 'y', distance: 6, duration: 0.36 },
-  analytics: { axis: 'x', distance: 8, duration: 0.31 },
-  settings: { axis: 'x', distance: 7, duration: 0.26 },
-  motivation: { axis: 'y', distance: 10, duration: 0.34 },
-  knowledge: { axis: 'x', distance: 8, duration: 0.29 },
+  dashboard: { axis: 'y', distance: 6, duration: 0.2 },
+  planner: { axis: 'x', distance: 7, duration: 0.22 },
+  assistant: { axis: 'y', distance: 5, duration: 0.19 },
+  tasks: { axis: 'x', distance: 6, duration: 0.19 },
+  habits: { axis: 'y', distance: 7, duration: 0.22 },
+  projects: { axis: 'x', distance: 5, duration: 0.2 },
+  calendar: { axis: 'y', distance: 5, duration: 0.19 },
+  focus: { axis: 'y', distance: 4, duration: 0.23 },
+  analytics: { axis: 'x', distance: 5, duration: 0.21 },
+  settings: { axis: 'x', distance: 4, duration: 0.18 },
+  motivation: { axis: 'y', distance: 6, duration: 0.22 },
+  knowledge: { axis: 'x', distance: 5, duration: 0.19 },
 };
 
 /** A stale/unknown route must degrade to a visible dashboard, never an empty surface. */
@@ -58,7 +58,7 @@ export function SectionRouteMotion({ section, direction = 1, children }: RouteMo
     exit: { opacity: 0, ...exitOffset, transition: { duration: style.duration * 0.72, ease: 'easeIn' } },
   };
   return (
-    <motion.div
+    <m.div
       data-motion-section={safeSection}
       data-motion-direction={direction}
       data-motion-level={quiet ? 'standard' : level}
@@ -70,7 +70,7 @@ export function SectionRouteMotion({ section, direction = 1, children }: RouteMo
     >
       <MotionAtmosphere section={safeSection} />
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -92,7 +92,7 @@ export function MotionReveal({ children, className, delay = 0, once = true, axis
   const reduce = useReducedMotion();
   const standard = useMotionLevel() === 'standard';
   const quiet = reduce || standard;
-  const Tag = motion[as];
+  const Tag = m[as];
   return (
     <Tag
       className={className}
@@ -121,7 +121,7 @@ export function MotionStagger({ children, className, stagger = 0.075, delayChild
   const reduce = useReducedMotion();
   const standard = useMotionLevel() === 'standard';
   const quiet = reduce || standard;
-  const Tag = motion[as];
+  const Tag = m[as];
   const variants = useMemo<Variants>(() => ({
     hidden: {},
     shown: { transition: { staggerChildren: quiet ? 0 : stagger, delayChildren: quiet ? 0 : delayChildren } },
@@ -151,7 +151,7 @@ const staticChildVariants: Variants = {
 export function MotionListItem({ children, className, as = 'div' }: Omit<RevealProps, 'delay' | 'once' | 'axis'>) {
   const reduce = useReducedMotion();
   const standard = useMotionLevel() === 'standard';
-  const Tag = motion[as];
+  const Tag = m[as];
   return (
     <Tag
       className={className}
@@ -178,7 +178,7 @@ export function MotionPressable({ children, className, disabled, onClick, type =
   const standard = useMotionLevel() === 'standard';
   const quiet = reduce || standard;
   return (
-    <motion.button
+    <m.button
       type={type}
       className={className}
       disabled={disabled}
@@ -189,7 +189,7 @@ export function MotionPressable({ children, className, disabled, onClick, type =
       onClick={onClick}
     >
       {children}
-    </motion.button>
+    </m.button>
   );
 }
 
@@ -209,7 +209,7 @@ export function MotionFeedbackFrame({ children, tone = 'neutral', active = true,
   return (
     <AnimatePresence mode="wait" initial={false}>
       {active && (
-        <motion.div
+        <m.div
           key={tone}
           className={className}
           data-motion-feedback={tone}
@@ -220,9 +220,67 @@ export function MotionFeedbackFrame({ children, tone = 'neutral', active = true,
           role={tone === 'error' ? 'alert' : undefined}
         >
           {children}
-        </motion.div>
+        </m.div>
       )}
     </AnimatePresence>
+  );
+}
+
+interface MotionPopProps { children: ReactNode; active: boolean; className?: string }
+
+/** Compact success punctuation: spatial only, never the sole indication of completion. */
+export function MotionPop({ children, active, className }: MotionPopProps) {
+  const reduce = useReducedMotion();
+  const standard = useMotionLevel() === 'standard';
+  const spatial = !reduce && !standard;
+  return (
+    <m.span
+      className={className}
+      data-motion-pop={active ? 'active' : 'idle'}
+      data-motion-mode={spatial ? 'spatial' : 'quiet'}
+      initial={false}
+      animate={active && spatial ? { scale: [1, 1.22, 1] } : { scale: 1 }}
+      transition={{ duration: spatial ? 0.28 : 0, ease: easeOutQuint }}
+    >
+      {children}
+    </m.span>
+  );
+}
+
+interface ProgressMotionProps {
+  value: number;
+  max?: number;
+  label: string;
+  className?: string;
+  fillClassName?: string;
+}
+
+/** Determinate accessible progress with a bounded, reduced-motion-aware fill transition. */
+export function MotionProgress({ value, max = 100, label, className, fillClassName }: ProgressMotionProps) {
+  const reduce = useReducedMotion();
+  const standard = useMotionLevel() === 'standard';
+  const safeMax = Number.isFinite(max) && max > 0 ? max : 1;
+  const safeValue = Number.isFinite(value) ? Math.min(safeMax, Math.max(0, value)) : 0;
+  const percent = (safeValue / safeMax) * 100;
+  const quiet = reduce || standard;
+  return (
+    <div
+      className={className}
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={safeMax}
+      aria-valuenow={safeValue}
+      data-motion-progress={quiet ? 'quiet' : 'animated'}
+    >
+      <m.span
+        aria-hidden="true"
+        className={fillClassName}
+        initial={false}
+        animate={{ width: `${percent}%` }}
+        transition={{ duration: quiet ? 0 : 0.48, ease: easeOutQuint }}
+      />
+    </div>
   );
 }
 
@@ -242,7 +300,12 @@ export function MotionNumber({ value, format = String, className, duration = 0.7
     });
     return () => control.stop();
   }, [duration, numericValue, quiet, value]);
-  return <motion.span className={className} aria-label={format(value)} aria-live="off" aria-hidden="true">{formatted}</motion.span>;
+  return (
+    <>
+      <span className="sr-only">{format(value)}</span>
+      <m.span className={className} aria-hidden="true">{formatted}</m.span>
+    </>
+  );
 }
 
 interface OrbitProps { label: string; value: number; max: number; className?: string; children?: ReactNode }
@@ -261,7 +324,7 @@ export function MotionOrbit({ label, value, max, className, children }: OrbitPro
     <div className={className} data-motion-orbit="true" role="img" aria-label={`${label}: ${Math.round(ratio * 100)}%`}>
       <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
         <circle className="motion-orbit__track" cx="50" cy="50" r={radius} />
-        <motion.circle
+        <m.circle
           className="motion-orbit__value"
           cx="50" cy="50" r={radius}
           style={style}

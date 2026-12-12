@@ -41,6 +41,8 @@ import { sectionEyebrow } from '@/lib/sections';
 import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { EmptyState } from '@/components/ui/EmptyState';
+import { MotionPop } from '@/components/motion/SectionMotion';
+import { TaskConstellation } from '@/components/tasks/TaskConstellation';
 
 type TaskViewMode = 'list' | 'kanban' | 'eisenhower' | 'archive';
 type TaskGroupId = 'overdue' | 'today' | 'upcoming' | 'unscheduled' | 'completed';
@@ -164,11 +166,11 @@ export function TasksPage() {
           aria-pressed={isDone}
           className="grid h-11 w-11 shrink-0 place-items-center rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-[var(--accent-fg)]"
         >
-          <span className={`grid h-[20px] w-[20px] place-items-center rounded-[5px] border transition-colors ${isDone
+          <MotionPop active={isDone} className={`grid h-[20px] w-[20px] place-items-center rounded-[5px] border transition-colors ${isDone
             ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-on)]'
             : 'border-white/30 text-transparent'}`}>
             <Check className="h-3 w-3" strokeWidth={3} />
-          </span>
+          </MotionPop>
         </button>
 
         <span
@@ -236,6 +238,7 @@ export function TasksPage() {
               handleStatusChange(task, isDone ? 'todo' : 'completed')
             }
             aria-label={isDone ? 'بازگردانی به انجام نشده' : 'تکمیل وظیفه'}
+            aria-pressed={isDone}
             className={`mt-0.5 flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-lg border transition ${
               isDone
                 ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-on)]'
@@ -245,7 +248,7 @@ export function TasksPage() {
             }`}
           >
             {isDone ? (
-              <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
+              <MotionPop active={isDone}><Check className="h-3.5 w-3.5" strokeWidth={2.5} /></MotionPop>
             ) : task.status === 'in_progress' ? (
               <span className="h-2 w-2 rounded-full bg-[var(--accent-fg)]" />
             ) : null}
@@ -393,6 +396,16 @@ export function TasksPage() {
         </div>
         <div className="tasks-hero__progress-track" aria-hidden="true"><span style={{ width: `${completionRate}%` }} /></div>
       </section>
+
+      {viewMode !== 'archive' && filteredTasks.some((task) => task.status !== 'completed') && (
+        <TaskConstellation
+          tasks={filteredTasks}
+          onOpenTask={(taskId) => {
+            const task = tasks.find((candidate) => candidate.id === taskId);
+            if (task) openEditTask(task);
+          }}
+        />
+      )}
 
       <div className="tasks-view-switcher" role="group" aria-label="حالت نمایش وظایف">
         {(

@@ -1,6 +1,6 @@
 import { focusDurationMinutes } from '@/lib/focusDuration';
 import type { FocusSession, Task } from '@/types/domain';
-import { addDays } from './date';
+import { addDays, getPersianWeekdayIndex } from './date';
 import { categoryFocusEstimates } from './insights';
 
 /**
@@ -227,8 +227,8 @@ export function buildDayPlan(params: {
 }
 
 export interface PlanApplyResult {
-  /** Task ids that received a suggested start time. */
-  scheduled: { taskId: string; dueTime: string }[];
+  /** Task ids that received a suggested start slot, never a deadline. */
+  scheduled: { taskId: string; startTime: string }[];
 }
 
 /**
@@ -238,14 +238,14 @@ export interface PlanApplyResult {
  */
 export function schedulePlan(
   plan: DayPlan,
-  existingTimes: Map<string, string | null>,
+  existingStartTimes: Map<string, string | null>,
   dayStart = '09:00'
 ): PlanApplyResult {
   const [startHour, startMinute] = dayStart.split(':').map(Number);
   let cursor = startHour * 60 + startMinute;
 
   const taken = new Set(
-    [...existingTimes.values()].filter((time): time is string => Boolean(time))
+    [...existingStartTimes.values()].filter((time): time is string => Boolean(time))
   );
 
   const scheduled: PlanApplyResult['scheduled'] = [];
@@ -258,8 +258,8 @@ export function schedulePlan(
       const stamp = `${hh}:${mm}`;
       if (!taken.has(stamp)) {
         taken.add(stamp);
-        if (!existingTimes.get(block.taskId)) {
-          scheduled.push({ taskId: block.taskId, dueTime: stamp });
+        if (!existingStartTimes.get(block.taskId)) {
+          scheduled.push({ taskId: block.taskId, startTime: stamp });
         }
         break;
       }
@@ -270,4 +270,44 @@ export function schedulePlan(
   }
 
   return { scheduled };
+}
+
+/** Persian planner week: Saturday through Friday, independent of the selected day. */
+export function getPlannerWeekStart(dateKey: string): string {
+  return addDays(dateKey, -getPersianWeekdayIndex(dateKey));
+}
+
+export interface WeekLoadPoint {
+  dateKey: string;
+  openTasks: number;
+  completedTasks: number;
+  estimatedMinutes: number;
+  tasksWithEstimate: number;
+  focusMinutes: number;
+}
+
+/** A factual, non-predictive weekly snapshot for the planner's week strip. */
+export function buildWeekLoad(
+  tasks: Task[],
+  sessions: FocusSession[],
+  dateKeys: string[],
+  sampleVisible = false,
+): WeekLoadPoint[] {
+  return dateKeys.map((dateKey) => {
+    const dayTasks = tasks.filter((task) =>
+      !task.archived && task.dueDate === dateKey && (!task.sample || sampleVisible),
+    );
+    const open = dayTasks.filter((task) => task.status !== 'completed');
+    const daySessions = sessions.filter((session) =>
+      session.dateKey === dateKey && (!session.sample || sampleVisible),
+    );
+    return {
+      dateKey,
+      openTasks: open.length,
+      completedTasks: dayTasks.length - open.length,
+      estimatedMinutes: open.reduce((sum, task) => sum + (typeof task.estimateMin === 'number' && task.estimateMin > 0 ? task.estimateMin : 0), 0),
+      tasksWithEstimate: open.filter((task) => typeof task.estimateMin === 'number' && task.estimateMin > 0).length,
+      focusMinutes: daySessions.reduce((sum, session) => sum + focusDurationMinutes(session), 0),
+    };
+  });
 }

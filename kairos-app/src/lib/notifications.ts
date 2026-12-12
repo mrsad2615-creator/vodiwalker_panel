@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
-import type { Task } from '@/types/domain';
-import { parseDateKey } from './date';
+import type { Habit, HabitLog, Task } from '@/types/domain';
+import { addDays, getTodayKey, parseDateKey } from './date';
 import { getAudioContext } from './audioContext';
 
 function stableNotificationId(key: string): number {
@@ -182,9 +182,31 @@ export function getTaskReminderDate(task: Task): Date | null {
   return new Date(base.getTime() - offsetMs);
 }
 
+/** Next scheduled local reminder for a habit on its selected Persian weekdays. */
+export function getHabitReminderDates(habit: Habit, logs: HabitLog[], now: Date = new Date(), daysAhead = 7): Date[] {
+  if (!habit.reminderTime || habit.archived || habit.sample === true) return [];
+  const [hour, minute] = habit.reminderTime.split(':').map(Number);
+  if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59) return [];
+  const scheduledDays = habit.scheduleType === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : habit.scheduleType === 'specific_days' ? habit.scheduledDays : [];
+  const results: Date[] = [];
+  const todayKey = getTodayKey(now);
+  for (let offset = 0; offset < daysAhead; offset++) {
+    const dateKey = addDays(todayKey, offset);
+    const date = parseDateKey(dateKey);
+    // JS Sunday=0; KAIROS Persian weekday index starts Saturday=0.
+    const persianWeekday = (date.getDay() + 1) % 7;
+    if (!scheduledDays.includes(persianWeekday)) continue;
+    if (logs.some((log) => log.habitId === habit.id && log.dateKey === dateKey)) continue;
+    date.setHours(hour, minute, 0, 0);
+    if (date.getTime() > now.getTime()) results.push(date);
+  }
+  return results;
+}
+
 // Native calls can complete out of order. Serialising them ensures an older
 // visible-sample snapshot cannot re-schedule a reminder after a newer hide.
 let reminderSyncQueue: Promise<void> = Promise.resolve();
+let habitReminderSyncQueue: Promise<void> = Promise.resolve();
 
 /** Sync task reminders without cancelling unrelated instant notifications. */
 export function syncTaskRemindersNative(
@@ -194,6 +216,28 @@ export function syncTaskRemindersNative(
   if (!Capacitor.isNativePlatform()) return Promise.resolve();
   reminderSyncQueue = reminderSyncQueue.catch(() => undefined).then(() => syncTaskRemindersNativeNow(tasks, notificationsEnabled));
   return reminderSyncQueue;
+}
+
+/** Sync local habit reminders independently from task reminders. */
+export function syncHabitRemindersNative(habits: Habit[], logs: HabitLog[], notificationsEnabled: boolean): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return Promise.resolve();
+  habitReminderSyncQueue = habitReminderSyncQueue.catch(() => undefined).then(async () => {
+    const pending = await LocalNotifications.getPending();
+    const own = pending.notifications.filter((notification) => typeof notification.extra?.habitId === 'string');
+    if (own.length) await LocalNotifications.cancel({ notifications: own });
+    if (!notificationsEnabled || await getNotificationPermission() !== 'granted') return;
+    const now = new Date();
+    const candidates = habits.flatMap((habit) => getHabitReminderDates(habit, logs, now, 8).map((at) => ({ habit, at })));
+    const notifications = candidates.slice(0, 120).map(({ habit, at }) => ({
+      id: stableNotificationId(`habit:${habit.id}:${at.getFullYear()}-${at.getMonth()}-${at.getDate()}`),
+      title: `یادآوری عادت • ${habit.name}`,
+      body: habit.description || 'زمان ثبت عادت امروز است.',
+      schedule: { at, allowWhileIdle: true },
+      extra: { habitId: habit.id },
+    }));
+    if (notifications.length) await LocalNotifications.schedule({ notifications });
+  });
+  return habitReminderSyncQueue;
 }
 
 async function syncTaskRemindersNativeNow(

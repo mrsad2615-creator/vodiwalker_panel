@@ -258,7 +258,7 @@ export function CinematicFocusTimer({
               <Numeric value={metaValue} variant="geo" className="text-[var(--text-2)]" />
             </>
           )}
-          {metaSuffix && <span className="text-[9px] text-[var(--text-3)]">{metaSuffix}</span>}
+          {metaSuffix && <span className="text-xs text-[var(--text-3)]">{metaSuffix}</span>}
         </span>
 
         {mode === 'pomodoro' && (
@@ -286,7 +286,7 @@ export function CinematicFocusTimer({
         )}
 
         {linkedTaskTitle && (
-          <span className="mt-2.5 max-w-[170px] truncate text-[10px] text-[var(--text-3)]">
+          <span className="mt-2.5 max-w-[170px] truncate text-xs text-[var(--text-3)]">
             {linkedTaskTitle}
           </span>
         )}

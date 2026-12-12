@@ -63,6 +63,22 @@ describe('shortcut model', () => {
     expect(within(nav).getByRole('button', { name: 'پروژه‌ها' })).toHaveAttribute('aria-current', 'page');
     expect(within(nav).getByRole('button', { name: 'خانه' })).not.toHaveAttribute('aria-current');
   });
+
+  it('contains keyboard focus in the More sheet and restores it to the opener', async () => {
+    await boot();
+    const nav = screen.getByRole('navigation', { name: 'ناوبری اصلی' });
+    const opener = within(nav).getByRole('button', { name: 'بیشتر' });
+    fireEvent.click(opener);
+    const dialog = await screen.findByRole('dialog', { name: 'بخش‌های دیگر' });
+    const buttons = within(dialog).getAllByRole('button');
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    buttons[buttons.length - 1].focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(buttons[0]);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(opener).toHaveFocus());
+    expect(screen.queryByRole('dialog', { name: 'بخش‌های دیگر' })).not.toBeInTheDocument();
+  });
 });
 
 describe('motivation', () => {

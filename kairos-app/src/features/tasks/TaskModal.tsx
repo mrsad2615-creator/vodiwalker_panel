@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { clearTaskDraft, readTaskDraft, writeTaskDraft } from '@/lib/taskDraft';
 import { Bell, Calendar, Check, Clock, Plus, Repeat, Tag, Trash2, X } from '@/components/ui/icons';
 import type {
   EisenhowerQuadrant,
@@ -37,6 +38,7 @@ export function TaskModal() {
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState<string | null>(null);
   const [dueTime, setDueTime] = useState('');
+  const [plannedStartTime, setPlannedStartTime] = useState('');
   const [priority, setPriority] = useState<TaskPriority>('medium');
   const [quadrant, setQuadrant] = useState<EisenhowerQuadrant>('q2');
   const [category, setCategory] = useState<TaskCategory>('work');
@@ -54,6 +56,7 @@ export function TaskModal() {
   const [estimateMin, setEstimateMin] = useState<string>('');
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [recoveredDraft, setRecoveredDraft] = useState(false);
 
   useEffect(() => {
     if (!taskModal.open) return;
@@ -62,6 +65,7 @@ export function TaskModal() {
       setDescription(editing.description);
       setDueDate(editing.dueDate);
       setDueTime(editing.dueTime ?? '');
+      setPlannedStartTime(editing.plannedStartTime ?? '');
       setPriority(editing.priority);
       setQuadrant(editing.quadrant);
       setCategory(editing.category);
@@ -76,10 +80,13 @@ export function TaskModal() {
       setEstimateMin(editing.estimateMin ? String(editing.estimateMin) : '');
     } else {
       const defQ = taskModal.defaultQuadrant ?? 'q2';
-      setTitle('');
-      setDescription('');
+      const draft = readTaskDraft();
+      setTitle(draft?.title ?? '');
+      setDescription(draft?.description ?? '');
+      setRecoveredDraft(Boolean(draft?.title || draft?.description));
       setDueDate(taskModal.defaultDueDate ?? null);
       setDueTime('');
+      setPlannedStartTime('');
       setQuadrant(defQ);
       setPriority(defQ === 'q1' ? 'high' : defQ === 'q4' ? 'low' : 'medium');
       setCategory('work');
@@ -123,8 +130,9 @@ export function TaskModal() {
       return;
     }
     const cleanTime = dueTime.trim() ? dueTime.trim() : null;
+    const cleanStartTime = plannedStartTime.trim() ? plannedStartTime.trim() : null;
     const patch = {
-      title: title.trim(), description: description.trim(), dueDate, dueTime: cleanTime,
+      title: title.trim(), description: description.trim(), dueDate, dueTime: cleanTime, plannedStartTime: cleanStartTime,
       priority, quadrant, category, tags, subtasks, recurrence, reminderEnabled, reminderOffsetMin,
       goalId: goalId || null, projectId: projectId || null,
       estimateMin: estimateMin ? Math.max(5, Number(estimateMin) || 0) : null,
@@ -137,6 +145,8 @@ export function TaskModal() {
         pushToast({ title: 'تغییرات وظیفه ذخیره شد', description: result.spawnedNext ? 'نوبت بعدی نیز ساخته شد.' : undefined, tone: 'success' });
       } else {
         await createTask({ ...patch, status });
+        clearTaskDraft();
+        setRecoveredDraft(false);
         void triggerHaptic('success', settings.hapticsEnabled);
         pushToast({ title: 'وظیفه جدید ایجاد شد', tone: 'success' });
       }
@@ -228,6 +238,11 @@ export function TaskModal() {
       }
     >
       <div className="space-y-4">
+        {recoveredDraft && !editing && (
+          <p role="status" className="rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/8 px-3 py-2 text-xs leading-5 text-[var(--text-2)]">
+            پیش‌نویس ذخیره‌شده روی همین دستگاه بازیابی شد؛ پس از ثبت، پاک می‌شود.
+          </p>
+        )}
         {/* Title */}
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">عنوان وظیفه</label>
@@ -235,7 +250,15 @@ export function TaskModal() {
             type="text"
             dir="auto"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setTitle(next);
+              setRecoveredDraft(false);
+              if (!editing) {
+                if (!next && !description) clearTaskDraft();
+                else writeTaskDraft({ title: next, description });
+              }
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault();
@@ -254,7 +277,15 @@ export function TaskModal() {
             rows={2}
             dir="auto"
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              setDescription(next);
+              setRecoveredDraft(false);
+              if (!editing) {
+                if (!title && !next) clearTaskDraft();
+                else writeTaskDraft({ title, description: next });
+              }
+            }}
             placeholder="جزئیات، نکات کلیدی یا لینک‌های مرتبط..."
             className="luxury-input resize-none"
           />
@@ -286,15 +317,31 @@ export function TaskModal() {
           <div>
             <label className="mb-1.5 flex items-center gap-1 text-xs font-medium text-[var(--text-2)]">
               <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span>ساعت</span>
+              <span>مهلت تا ساعت</span>
             </label>
             <input
               type="time"
               value={dueTime}
               onChange={(e) => setDueTime(e.target.value)}
+              aria-label="مهلت تا ساعت"
               className="luxury-input num-geo text-center text-xs"
             />
           </div>
+        </div>
+
+        <div className="mt-2">
+          <label className="mb-1.5 flex items-center gap-1 text-xs font-medium text-[var(--text-2)]">
+            <Clock className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span>زمان شروع برنامه‌ریزی‌شده</span>
+          </label>
+          <input
+            type="time"
+            value={plannedStartTime}
+            onChange={(event) => setPlannedStartTime(event.target.value)}
+            className="luxury-input num-geo w-full text-center text-xs"
+            aria-label="زمان شروع برنامه‌ریزی‌شده"
+          />
+          <p className="mt-1 text-[10px] leading-5 text-[var(--text-3)]">این زمان از مهلت تحویل جداست و فقط جای شروع کار را نشان می‌دهد.</p>
         </div>
 
         {showDatePicker && (

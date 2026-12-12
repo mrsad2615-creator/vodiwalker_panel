@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { Check } from '@/components/ui/icons';
 import { Numeric } from '@/components/ui/Numeric';
 import type { ClockSegment } from '@/lib/chrono/plan';
@@ -38,7 +38,7 @@ export function ChronoTimeline({
     <section aria-label="برنامهٔ جلسه" className="space-y-2">
       <div className="flex items-baseline justify-between">
         <span className="text-[10.5px] font-medium text-[var(--text-2)]">برنامهٔ جلسه</span>
-        <span className="text-[10px] text-[var(--text-3)]">
+        <span className="text-xs text-[var(--text-3)]">
           {focusTotal > 0 ? (
             <>
               مجموع تمرکز{' '}
@@ -57,7 +57,7 @@ export function ChronoTimeline({
       {/* Where the session sits overall: one bar, so the rail has a "you are here"
           even before you read a single chip. */}
       <div className="h-[3px] overflow-hidden rounded-full bg-[var(--border)]" aria-hidden="true">
-        <motion.div
+        <m.div
           className="h-full rounded-full"
           style={{ background: 'var(--accent)' }}
           initial={false}
@@ -82,14 +82,14 @@ export function ChronoTimeline({
           const shownSeconds = isCurrent ? remainingSeconds : segment.seconds;
 
           return (
-            <motion.li
+            <m.li
               key={`${segment.label}-${index}`}
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: index * 0.035, type: 'spring', stiffness: 320, damping: 28 }}
               className="shrink-0"
             >
-              <motion.button
+              <m.button
                 type="button"
                 whileTap={{ scale: 0.95 }}
                 onClick={() => onSeek(index)}
@@ -107,7 +107,7 @@ export function ChronoTimeline({
               >
                 <span className="flex w-full items-center gap-1">
                   <span
-                    className={`num-geo text-[9px] font-semibold ${
+                    className={`num-geo text-xs font-semibold ${
                       isCurrent ? 'text-[var(--accent-fg)]' : 'text-[var(--text-3)]'
                     }`}
                   >
@@ -129,13 +129,13 @@ export function ChronoTimeline({
                 >
                   {segment.label}
                 </span>
-                <span className="num-geo text-[9px] text-[var(--text-3)]">
+                <span className="num-geo text-xs text-[var(--text-3)]">
                   {segment.seconds > 0 ? `${minutes(shownSeconds)}′` : '∞'}
                 </span>
 
                 {/* The current chip drains as the block runs: motion is the state. */}
                 {isCurrent && segment.seconds > 0 && (
-                  <motion.span
+                  <m.span
                     aria-hidden="true"
                     className="absolute inset-x-0 bottom-0 h-[2px] rounded-full"
                     style={{ background: 'var(--accent)' }}
@@ -146,8 +146,8 @@ export function ChronoTimeline({
                     transition={{ duration: 0.5, ease: 'linear' }}
                   />
                 )}
-              </motion.button>
-            </motion.li>
+              </m.button>
+            </m.li>
           );
         })}
       </ol>

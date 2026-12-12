@@ -2,7 +2,7 @@ import { completeFirstRun } from '@/test/helpers/firstRun';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
-import { db } from '@/lib/db';
+import { createTask, db } from '@/lib/db';
 import { addDays, getTodayKey } from '@/lib/date';
 
 const galleryTestMocks = vi.hoisted(() => ({
@@ -184,11 +184,13 @@ describe('home intelligence', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'پیش‌نمایش زمان‌ها' }));
     const preview = await within(dialog).findByRole('region', { name: 'پیش‌نمایش برنامه' });
     expect((await db.tasks.get('tsk-plan-1'))?.dueTime).toBeNull();
+    expect((await db.tasks.get('tsk-plan-1'))?.plannedStartTime).toBeUndefined();
     fireEvent.click(within(preview).getByRole('button', { name: 'تأیید و ثبت زمان‌ها' }));
 
     await waitFor(async () => {
       const task = await db.tasks.get('tsk-plan-1');
-      expect(task?.dueTime).not.toBeNull();
+      expect(task?.plannedStartTime).toBe('10:00');
+      expect(task?.dueTime).toBeNull();
     });
 
     // The change is on the ledger and has an undo entry, because the planner is
@@ -362,11 +364,33 @@ describe('smart planner', () => {
     expect(within(planner).getByText('در تنفس سلولی و تولید ATP نقش دارد.')).toBeInTheDocument();
     fireEvent.click(within(planner).getByRole('button', { name: /بلد بودم/ }));
     await waitFor(async () => expect((await db.settings.get('default'))?.studyCards?.[0]?.dueDate).not.toBe(getTodayKey()));
-    fireEvent.click(within(planner).getByRole('button', { name: 'روز و روتین' }));
+    fireEvent.click(within(planner).getByRole('button', { name: 'برنامهٔ من' }));
     const nextDay = within(planner).getAllByRole('button').find((button) => button.hasAttribute('aria-pressed'));
     expect(nextDay).toBeTruthy();
     fireEvent.click(within(planner).getByRole('button', { name: 'افزودن کار به روز انتخاب‌شده' }));
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('starts an estimated task as a linked countdown and completes it when the timer naturally ends', async () => {
+    let now = 1_800_000_000_000;
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    await boot();
+    const task = await createTask({ title: 'خواندن فصل کوتاه', description: '', dueDate: getTodayKey(), dueTime: null, priority: 'medium', quadrant: 'q2', category: 'learning', tags: [], status: 'todo', subtasks: [], recurrence: 'none', reminderEnabled: false, reminderOffsetMin: 0, estimateMin: 1 });
+    fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'بخش برنامه‌ریز' }));
+    const planner = await screen.findByTestId('planner-page');
+    fireEvent.click(await within(planner).findByRole('button', { name: new RegExp(task.title) }));
+
+    const stage = await screen.findByRole('region', { name: 'صحنهٔ تمرکز' });
+    await waitFor(() => expect(within(stage).getByRole('button', { name: 'توقف موقت' })).toBeInTheDocument());
+    expect(screen.getByRole('region', { name: 'برنامهٔ جلسه' })).toHaveTextContent('1 دقیقه');
+    const linkedTask = screen.getByLabelText('وظیفهٔ این جلسه');
+    expect(linkedTask).toHaveValue(task.id);
+
+    now += 60_000;
+    fireEvent.focus(window);
+    await waitFor(async () => expect((await db.tasks.get(task.id))?.status).toBe('completed'));
+    await waitFor(async () => expect((await db.focusSessions.toArray()).some((session) => session.taskId === task.id && session.completedNaturally)).toBe(true));
   });
 });
 

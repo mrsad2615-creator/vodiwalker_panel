@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer } from '@/components/ui/icons';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
@@ -77,10 +77,10 @@ export function MotivationPage() {
       </div>
       {line ? (
         <AnimatePresence mode="wait" initial={false}>
-        <motion.section
+        <m.article
           key={line.id}
           className="motivation-letter civic-lesson"
-          aria-label="درس سیاست و روان‌شناسی"
+          aria-label={`${line.title} — درس سیاست و روان‌شناسی`}
           data-lesson-entrance
           data-lesson-id={line.id}
           initial={motionEnabled ? { opacity: 0, y: 12 } : false}
@@ -115,7 +115,7 @@ export function MotivationPage() {
           <button type="button" onClick={() => setOffset((value) => value + 1)} className="btn-ghost-luxury flex min-h-12 w-full items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold text-[var(--text)]">
             <ArrowLeftRight size={16} /> درس بعدی
           </button>
-        </motion.section>
+        </m.article>
         </AnimatePresence>
       ) : (
         <LuxuryCard className="space-y-2 p-5"><p className="text-sm font-bold text-[var(--text)]">هنوز درسی ذخیره نکرده‌ای</p><p className="text-xs leading-6 text-[var(--text-2)]">از دسته‌های دیگر درسی را با دکمهٔ قلب به علاقه‌مندی‌ها اضافه کن.</p><button type="button" onClick={() => select('all')} className="text-xs text-[var(--accent-fg)]">دیدن همهٔ جمله‌ها ←</button></LuxuryCard>

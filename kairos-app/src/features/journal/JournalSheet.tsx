@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Numeric } from '@/components/ui/Numeric';
 import { upsertJournalEntry } from '@/lib/db';
+import { clearJournalDraft, readJournalDraft, writeJournalDraft } from '@/lib/journalDraft';
 import { MOODS } from '@/lib/journal';
 import { formatJalaaliFull, getTodayKey } from '@/lib/date';
 import { useApp } from '@/context/AppContext';
@@ -26,6 +27,7 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
   const [note, setNote] = useState(entry?.note ?? '');
   const [saving, setSaving] = useState(false);
   const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const [recoveredDraftDate, setRecoveredDraftDate] = useState<string | null>(null);
 
   // Hydrate exactly once per opening — and never again after the reader has
   // touched a field. The live query pushes a new `entry` the instant the mood is
@@ -49,13 +51,28 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
     if (hydratedRef.current === key) return;
     hydratedRef.current = key;
     originalRef.current = entry ?? null;
+    const draft = readJournalDraft(dateKey);
+    if (draft) {
+      dirtyRef.current = true;
+      setRecoveredDraftDate(dateKey);
+      setMood(draft.mood);
+      setHighlight(draft.highlight);
+      setNote(draft.note);
+      return;
+    }
     setMood(entry?.mood ?? 3);
     setHighlight(entry?.highlight ?? '');
     setNote(entry?.note ?? '');
   }, [open, entry, dateKey]);
 
-  const touch = () => {
+  const touch = (patch: Partial<Pick<JournalEntry, 'mood' | 'highlight' | 'note'>> = {}) => {
     dirtyRef.current = true;
+    writeJournalDraft(dateKey, {
+      mood: patch.mood ?? mood,
+      highlight: patch.highlight ?? highlight,
+      note: patch.note ?? note,
+    });
+    setRecoveredDraftDate(null);
   };
 
   const dateInfo = formatJalaaliFull(dateKey);
@@ -65,6 +82,8 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
     setSaving(true);
     try {
       await upsertJournalEntry(dateKey, { mood, highlight: highlight.trim(), note: note.trim() }, originalRef.current);
+      clearJournalDraft(dateKey);
+      setRecoveredDraftDate(null);
       pushToast({
         title: 'روز ثبت شد',
         description: 'این یادداشت در ژورنال شما ماند.',
@@ -104,6 +123,11 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
       }
     >
       <div className="space-y-5 px-5 py-4">
+        {recoveredDraftDate === dateKey && (
+          <p role="status" className="rounded-xl border border-[var(--accent)]/25 bg-[var(--accent)]/8 px-3 py-2 text-xs leading-5 text-[var(--text-2)]">
+            پیش‌نویس ذخیره‌شدهٔ همین روز روی این دستگاه بازیابی شد؛ پس از ذخیرهٔ روز پاک می‌شود.
+          </p>
+        )}
         {/* Mood — five verbs, no emoji soup. */}
         <div>
           <p className="mb-2 text-[11px] font-medium text-[var(--text-2)]">امروز چطور بود؟</p>
@@ -115,7 +139,7 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
                   key={option.value}
                   type="button"
                   onClick={() => {
-                    touch();
+                    touch({ mood: option.value });
                     setMood(option.value);
                   }}
                   aria-pressed={active}
@@ -149,7 +173,7 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
             dir="auto"
             value={highlight}
             onChange={(event) => {
-              touch();
+              touch({ highlight: event.target.value });
               setHighlight(event.target.value);
             }}
             maxLength={120}
@@ -170,7 +194,7 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
             dir="auto"
             value={note}
             onChange={(event) => {
-              touch();
+              touch({ note: event.target.value });
               setNote(event.target.value);
             }}
             rows={5}

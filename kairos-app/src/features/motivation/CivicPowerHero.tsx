@@ -1,6 +1,6 @@
 export function CivicPowerHero() {
   return (
-    <section className="civic-power-hero" aria-label="پروندهٔ قدرت و اندیشهٔ مستقل">
+    <div className="civic-power-hero" role="group" aria-label="پروندهٔ قدرت و اندیشهٔ مستقل">
       <div className="civic-cover__masthead" aria-hidden="true">
         <span>POWER / PSYCHOLOGY</span>
         <span className="civic-cover__edition">DOSSIER <b>01</b></span>
@@ -13,6 +13,6 @@ export function CivicPowerHero() {
       </div>
       <span className="civic-power-hero__index" aria-hidden="true">FIELD NOTES <b>01</b></span>
       <span className="civic-cover__rule" aria-hidden="true" />
-    </section>
+    </div>
   );
 }

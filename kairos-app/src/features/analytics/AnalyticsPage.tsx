@@ -40,6 +40,7 @@ import { sectionEyebrow } from '@/lib/sections';
 import { ActivityHeatmap } from '@/components/charts/ActivityHeatmap';
 import { LuxuryBarChart } from '@/components/charts/LuxuryBarChart';
 import { WeeklyTrendChart } from '@/components/charts/WeeklyTrendChart';
+import { WeeklyOrbit } from '@/components/analytics/WeeklyOrbit';
 import { LuxuryAreaChart } from '@/components/charts/LuxuryAreaChart';
 import { EmptyState } from '@/components/ui/EmptyState';
 
@@ -232,6 +233,16 @@ export function AnalyticsPage() {
                 className="text-2xl font-bold text-[var(--accent-fg)]"
               />
             </div>
+
+            <WeeklyOrbit
+              points={last7DaysData.map((day) => ({
+                key: day.dateKey,
+                label: day.weekday,
+                focus: day.focusMin,
+                tasks: day.tasksDone,
+                habits: day.habitsDone,
+              }))}
+            />
 
             <WeeklyTrendChart
               data={last7DaysData.map((d) => ({

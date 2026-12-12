@@ -53,8 +53,10 @@ export interface Task {
   description: string;
   /** Local calendar date YYYY-MM-DD (never UTC-shifted), or null if unscheduled */
   dueDate: string | null;
-  /** Optional 24h time string HH:MM */
+  /** Optional deadline clock time, independent of an intended work slot. */
   dueTime: string | null;
+  /** Optional local planned start slot; not a deadline or reminder time. */
+  plannedStartTime?: string | null;
   priority: TaskPriority;
   quadrant: EisenhowerQuadrant;
   category: TaskCategory;

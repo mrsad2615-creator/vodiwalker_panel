@@ -49,6 +49,8 @@ try {
       const metrics = await page.evaluate(() => {
         const main = document.querySelector('main.app-scroll');
         const visible = (el) => {
+          // A visually-hidden skip link is deliberately 1px until focused; measure its actual focused presentation, not the off-screen helper state.
+          if (el.matches('.sr-only:not(:focus)')) return false;
           const style = getComputedStyle(el), rect = el.getBoundingClientRect();
           return rect.width > 0 && rect.height > 0 && style.visibility !== 'hidden' && style.display !== 'none' && Number(style.opacity) > 0;
         };

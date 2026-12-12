@@ -29,6 +29,10 @@
  *   Colour, spacing, typography, animation, or that a control is wired to real behaviour.
  *   "Label present" is not "feature complete". See docs/preview-android-parity-fa.md.
  *
+ * The density requirement is min(recorded ceiling, preview count). A port that is richer than the
+ * preview may converge onto it without tripping the gate, and every control above the preview is
+ * listed so the divergence stays visible rather than being quietly normalised away.
+ *
  * Usage:
  *   node tools/parity/check-parity.mjs            # check
  *   node tools/parity/check-parity.mjs --json     # machine-readable, for CI
@@ -398,6 +402,7 @@ const baseline = fs.existsSync(baselinePath)
   : { screens: {} }
 
 const failures = []
+const aboveReference = []
 for (const r of results) {
   const ceiling = baseline.screens[r.screen]
   if (!ceiling) continue
@@ -406,8 +411,17 @@ for (const r of results) {
     failures.push(`${r.screen}: label coverage fell from ${ceiling.labelsMatched} to ${seen.labelsMatched}`)
   }
   for (const name of CONTROLS) {
-    if (seen.controls[name] < (ceiling.controls[name] ?? 0)) {
-      failures.push(`${r.screen}: ${name} count fell from ${ceiling.controls[name]} to ${seen.controls[name]}`)
+    // The requirement is the *preview's* count, capped by the best the port has reached. Using the
+    // recorded ceiling alone would call it a regression when Android converges downward onto the
+    // preview — which is exactly what unifying four split toggles into the preview's one does.
+    // Anything above the reference is reported so a deliberately richer Android control stays
+    // visible instead of being silently trimmed later.
+    const required = Math.min(ceiling.controls[name] ?? 0, r.reference[name] ?? 0)
+    if (seen.controls[name] < required) {
+      failures.push(`${r.screen}: ${name} count fell to ${seen.controls[name]}, below the ${required} the preview needs`)
+    }
+    if (seen.controls[name] > (r.reference[name] ?? 0)) {
+      aboveReference.push(`${r.screen}: ${name} ${seen.controls[name]} > preview ${r.reference[name]}`)
     }
   }
 }
@@ -446,6 +460,10 @@ if (wantJson) {
   console.log(`\nlabels missing across all screens: ${totalMissing}`)
   for (const r of results) {
     if (r.missing.length) console.log(`  ${r.screen}: ${r.missing.slice(0, 6).map(m => JSON.stringify(m)).join(', ')}`)
+  }
+  if (aboveReference.length) {
+    console.log('\ncontrols beyond the preview (deliberate, kept visible):')
+    for (const f of aboveReference) console.log(`  ${f}`)
   }
   if (failures.length) {
     console.log('\nPARITY REGRESSIONS:')

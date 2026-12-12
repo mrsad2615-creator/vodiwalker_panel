@@ -2,17 +2,23 @@ package com.dynova.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dynova.designsystem.DynovaIcon
 import com.dynova.designsystem.DynovaIcons
+import com.dynova.designsystem.DynovaModalSheet
 import com.dynova.designsystem.DynovaSectionHeader
 import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.DynovaSettingRow
@@ -21,6 +27,7 @@ import com.dynova.designsystem.DynovaText
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.designsystem.DynovaToggle
 import com.dynova.designsystem.GlassCard
+import com.dynova.designsystem.GlassChip
 import com.dynova.domain.model.DynovaThemeMode
 import com.dynova.domain.model.EdgeLightShowMode
 import com.dynova.domain.model.MusicVisualizerStyle
@@ -39,6 +46,10 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
     val t = settings.titanium
     val fa = DynovaTheme.isPersian
     val scope = rememberCoroutineScope()
+    // Which gesture's action sheet is open. The preview presents each gesture as one tappable row
+    // that opens a chooser; this screen used to inline four segmented rows per gesture, which is
+    // 16 controls the preview does not have and is hard to scan on a phone.
+    var editingGesture by remember { mutableStateOf<Int?>(null) }
     fun change(block: (TitaniumIslandSettings) -> TitaniumIslandSettings) {
         scope.launch { repo.update { current -> current.copy(titanium = block(current.titanium).sanitized()) } }
     }
@@ -197,26 +208,38 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                         value = t.autoCollapseSeconds.toFloat(), valueRange = 0f..20f,
                         onValueChange = { v -> change { it.copy(autoCollapseSeconds = if (v < 4f) 0 else v.roundToInt()) } })
                     Spacer(Modifier.height(12.dp))
-                    @Composable fun gestureChoices(title: String, selected: GestureAction,
-                        update: (TitaniumIslandSettings, GestureAction) -> TitaniumIslandSettings) {
-                        DynovaText(title, style = DynovaTheme.typography.body)
-                        val actions = listOf(GestureAction.OPEN_INTERACTIVE, GestureAction.EXPAND_OR_COLLAPSE,
-                            GestureAction.OPEN_SOURCE_APP, GestureAction.MEDIA_PLAY_PAUSE, GestureAction.MEDIA_NEXT,
-                            GestureAction.MEDIA_PREVIOUS, GestureAction.SWITCH_ACTIVITY, GestureAction.SHOW_QUICK_ACTIONS,
-                            GestureAction.EXPAND_NOTIFICATIONS, GestureAction.DISMISS_OR_COLLAPSE,
-                            GestureAction.HIDE_TEMPORARILY, GestureAction.NONE)
-                        val labels = if (fa) listOf("کنترل‌ها", "باز/بسته", "برنامه", "پخش/مکث", "بعدی", "قبلی", "فعالیت", "اقدام‌ها", "اعلان‌ها", "بستن", "پنهان", "هیچ")
-                            else listOf("Controls", "Expand", "Source", "Play", "Next", "Previous", "Activity", "Actions", "Notices", "Close", "Hide", "None")
-                        for (row in 0..3) {
-                            DynovaSegmentedControl(labels.subList(row * 3, row * 3 + 3), actions.indexOf(selected) - row * 3,
-                                onSelect = { index -> change { update(it, actions[row * 3 + index]) } })
-                        }
-                        Spacer(Modifier.height(12.dp))
+                    // One row per gesture, exactly as the preview presents it: the row shows the
+                    // action currently bound and opens a chooser on tap.
+                    val gestureActions = listOf(
+                        GestureAction.OPEN_INTERACTIVE, GestureAction.EXPAND_OR_COLLAPSE,
+                        GestureAction.OPEN_SOURCE_APP, GestureAction.MEDIA_PLAY_PAUSE, GestureAction.MEDIA_NEXT,
+                        GestureAction.MEDIA_PREVIOUS, GestureAction.SWITCH_ACTIVITY, GestureAction.SHOW_QUICK_ACTIONS,
+                        GestureAction.EXPAND_NOTIFICATIONS, GestureAction.DISMISS_OR_COLLAPSE,
+                        GestureAction.HIDE_TEMPORARILY, GestureAction.NONE
+                    )
+                    @Composable fun gestureRow(title: String, index: Int, bound: GestureAction) {
+                        DynovaSettingRow(
+                            icon = DynovaIcons.Sliders,
+                            title = title,
+                            subtitle = titaniumGestureLabel(bound, fa),
+                            onClick = { editingGesture = index },
+                            trailing = {
+                                DynovaIcon(
+                                    if (fa) DynovaIcons.ChevronLeft else DynovaIcons.ChevronRight,
+                                    contentDescription = null,
+                                    size = 14.dp,
+                                    tint = DynovaTheme.colors.iconInactive
+                                )
+                            }
+                        )
                     }
-                    gestureChoices(if (fa) "لمس طولانی" else "Long press", t.longPress) { x, a -> x.copy(longPress = a) }
-                    gestureChoices(if (fa) "کشیدن به چپ" else "Swipe left", t.swipeLeft) { x, a -> x.copy(swipeLeft = a) }
-                    gestureChoices(if (fa) "کشیدن به راست" else "Swipe right", t.swipeRight) { x, a -> x.copy(swipeRight = a) }
-                    gestureChoices(if (fa) "کشیدن به بالا" else "Swipe up", t.swipeUp) { x, a -> x.copy(swipeUp = a) }
+                    gestureRow(if (fa) "لمس طولانی" else "Long press", 0, t.longPress)
+                    DynovaDivider()
+                    gestureRow(if (fa) "کشیدن به چپ" else "Swipe left", 1, t.swipeLeft)
+                    DynovaDivider()
+                    gestureRow(if (fa) "کشیدن به راست" else "Swipe right", 2, t.swipeRight)
+                    DynovaDivider()
+                    gestureRow(if (fa) "کشیدن به بالا" else "Swipe up", 3, t.swipeUp)
                     DynovaText(if (fa) "لمس کوتاه همیشه پنل فعالیت را باز یا جمع می‌کند. ژست‌ها به مجوز و قابلیت فعالیت فعلی وابسته‌اند."
                         else "A short tap always opens or closes the activity panel. Gestures depend on permissions and the current activity.",
                         style = DynovaTheme.typography.label, color = DynovaTheme.colors.textSecondary)
@@ -224,4 +247,64 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
             }
         }
     }
+
+    val editing = editingGesture
+    DynovaModalSheet(
+        visible = editing != null,
+        title = if (fa) "انتخاب عملکرد ژست" else "Assign Gesture Action",
+        onDismiss = { editingGesture = null }
+    ) {
+        if (editing != null) {
+            val current = when (editing) {
+                0 -> t.longPress
+                1 -> t.swipeLeft
+                2 -> t.swipeRight
+                else -> t.swipeUp
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                gestureActions.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { action ->
+                            GlassChip(
+                                label = titaniumGestureLabel(action, fa),
+                                selected = action == current,
+                                modifier = Modifier.weight(1f),
+                                onClick = {
+                                    change { settings ->
+                                        when (editing) {
+                                            0 -> settings.copy(longPress = action)
+                                            1 -> settings.copy(swipeLeft = action)
+                                            2 -> settings.copy(swipeRight = action)
+                                            else -> settings.copy(swipeUp = action)
+                                        }
+                                    }
+                                    editingGesture = null
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Titanium's own gesture labels. Kept separate from `gestureActionLabel` because this screen
+ * writes to `TitaniumIslandSettings`, whose action set and wording are the preview's titanium
+ * variant, not the legacy island's.
+ */
+private fun titaniumGestureLabel(action: GestureAction, isFa: Boolean): String = when (action) {
+    GestureAction.EXPAND_OR_COLLAPSE -> if (isFa) "باز / جمع‌کردن فعالیت" else "Open / Collapse Activity"
+    GestureAction.OPEN_INTERACTIVE -> if (isFa) "اقدام هوشمند (پاسخ / صدا)" else "Smart Action (Reply / Volume)"
+    GestureAction.OPEN_SOURCE_APP -> if (isFa) "بازکردن برنامه مبدأ" else "Open Source App"
+    GestureAction.MEDIA_PLAY_PAUSE -> if (isFa) "پخش / مکث موسیقی" else "Play / Pause"
+    GestureAction.MEDIA_NEXT -> if (isFa) "آهنگ بعدی" else "Next Track"
+    GestureAction.MEDIA_PREVIOUS -> if (isFa) "آهنگ قبلی" else "Previous Track"
+    GestureAction.SWITCH_ACTIVITY -> if (isFa) "تعویض فعالیت" else "Switch Activity"
+    GestureAction.SHOW_QUICK_ACTIONS -> if (isFa) "اقدام‌های سریع" else "Quick Actions"
+    GestureAction.EXPAND_NOTIFICATIONS -> if (isFa) "بازکردن پنل اعلان سیستم" else "Open Notification Shade"
+    GestureAction.DISMISS_OR_COLLAPSE -> if (isFa) "بستن پنل / اعلان" else "Collapse / Dismiss"
+    GestureAction.HIDE_TEMPORARILY -> if (isFa) "مخفی‌سازی موقت" else "Hide Temporarily"
+    GestureAction.NONE -> if (isFa) "غیرفعال" else "None"
 }

@@ -71,6 +71,7 @@ else
     "$TESTDIR/PlaybackPositionCalculatorTests.kt"
     "$TESTDIR/MusicEqualizerTests.kt"
     "$TESTDIR/MusicLoudnessTests.kt"
+    "$TESTDIR/MusicSpatialTests.kt"
     "$TESTDIR/PcmWaveEqualizerTests.kt"
     "$TESTDIR/OtpCodeExtractorTests.kt"
     "$TESTDIR/PrivacyRedactionTests.kt"

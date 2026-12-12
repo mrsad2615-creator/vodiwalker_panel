@@ -15,7 +15,8 @@ object PcmWaveEqualizer {
         val normalizedGainDb: Double = 0.0)
 
     fun process(input: ByteArray, gains: List<Double>, normalize: Boolean = false,
-        loudnessTarget: MusicLoudness.Target = MusicLoudness.Target.STREAMING): Result {
+        loudnessTarget: MusicLoudness.Target = MusicLoudness.Target.STREAMING,
+        spatialEnabled: Boolean = false, spatialDistance: Double = 0.0): Result {
         require(input.size in 44..MAX_BYTES) { "Unsupported WAV size" }
         val buffer = ByteBuffer.wrap(input).order(ByteOrder.LITTLE_ENDIAN)
         fun tag(offset: Int, text: String) = offset >= 0 && offset + 4 <= input.size &&
@@ -61,6 +62,10 @@ object PcmWaveEqualizer {
             planar[channel][frame] = buffer.getShort(dataOffset + (frame * channels + channel) * 2) / 32768f
         }
         val filtered = MusicEqualizer.process(planar, rate.toDouble(), gains)
+        val spatialGain = MusicSpatial.geometry(spatialEnabled, 0.0, spatialDistance, 1.0).gain
+        if (spatialGain != 1.0) for (channel in filtered) {
+            for (i in channel.indices) channel[i] = (channel[i] * spatialGain).toFloat()
+        }
         val gainDb = if (normalize) MusicLoudness.normalizationGainDb(MusicLoudness.measure(filtered, rate), loudnessTarget) else 0.0
         val multiplier = 10.0.pow(gainDb / 20.0)
         val out = input.copyOf()

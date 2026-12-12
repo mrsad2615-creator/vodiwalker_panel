@@ -108,6 +108,8 @@ class DynovaSettingsDataStore(
         val PAUSED_MUSIC_TIMEOUT_SEC = intPreferencesKey("paused_music_timeout_sec_v6")
         val MUSIC_EQ_ENABLED = booleanPreferencesKey("music_eq_enabled_v1")
         val MUSIC_EQ_GAINS = stringPreferencesKey("music_eq_gains_v1")
+        val MUSIC_SPATIAL_ENABLED = booleanPreferencesKey("music_spatial_enabled_v1")
+        val MUSIC_SPATIAL_DISTANCE = floatPreferencesKey("music_spatial_distance_v1")
         val MUSIC_LOUDNESS_NORMALIZE = booleanPreferencesKey("music_loudness_normalize_v1")
         val MUSIC_LOUDNESS_TARGET = stringPreferencesKey("music_loudness_target_v1")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -388,6 +390,7 @@ class DynovaSettingsDataStore(
         autoCollapseExpandedSeconds = if (autoCollapseExpandedSeconds <= 0) 0 else autoCollapseExpandedSeconds.coerceIn(4, 20),
         pausedMusicTimeoutSeconds = if (pausedMusicTimeoutSeconds <= 0) 0 else pausedMusicTimeoutSeconds.coerceIn(10, 600),
         musicEqGains = MusicEqualizer.normalizeGains(musicEqGains),
+        musicSpatialDistance = (if (musicSpatialDistance.isFinite()) musicSpatialDistance else 0f).coerceIn(0f, 1f),
         lightShowIntensity = (if (lightShowIntensity.isFinite()) lightShowIntensity else 0.72f).coerceIn(0.20f, 1.0f),
         notificationDurationSeconds = notificationDurationSeconds.coerceIn(3, 12),
         sessionSwitchHysteresisMs = sessionSwitchHysteresisMs.coerceIn(500L, 6000L)
@@ -408,6 +411,8 @@ class DynovaSettingsDataStore(
             autoCollapseExpandedSeconds = this[Keys.AUTO_COLLAPSE_EXP_SEC] ?: defaults.autoCollapseExpandedSeconds,
             pausedMusicTimeoutSeconds = this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] ?: defaults.pausedMusicTimeoutSeconds,
             musicEqEnabled = this[Keys.MUSIC_EQ_ENABLED] ?: defaults.musicEqEnabled,
+            musicSpatialEnabled = this[Keys.MUSIC_SPATIAL_ENABLED] ?: defaults.musicSpatialEnabled,
+            musicSpatialDistance = this[Keys.MUSIC_SPATIAL_DISTANCE] ?: defaults.musicSpatialDistance,
             musicLoudnessNormalize = this[Keys.MUSIC_LOUDNESS_NORMALIZE] ?: defaults.musicLoudnessNormalize,
             musicLoudnessTarget = enumOrDefault(this[Keys.MUSIC_LOUDNESS_TARGET], defaults.musicLoudnessTarget),
             musicEqGains = MusicEqualizer.normalizeGains(this[Keys.MUSIC_EQ_GAINS]?.split(',')?.map { it.toDoubleOrNull() ?: 0.0 } ?: defaults.musicEqGains),
@@ -521,6 +526,8 @@ class DynovaSettingsDataStore(
         this[Keys.AUTO_COLLAPSE_EXP_SEC] = s.autoCollapseExpandedSeconds
         this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] = s.pausedMusicTimeoutSeconds
         this[Keys.MUSIC_EQ_ENABLED] = s.musicEqEnabled
+        this[Keys.MUSIC_SPATIAL_ENABLED] = s.musicSpatialEnabled
+        this[Keys.MUSIC_SPATIAL_DISTANCE] = s.musicSpatialDistance
         this[Keys.MUSIC_LOUDNESS_NORMALIZE] = s.musicLoudnessNormalize
         this[Keys.MUSIC_LOUDNESS_TARGET] = s.musicLoudnessTarget.name
         this[Keys.MUSIC_EQ_GAINS] = MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(",")
@@ -797,6 +804,8 @@ class DynovaSettingsDataStore(
             put("autoCollapseExpandedSeconds", s.autoCollapseExpandedSeconds)
             put("pausedMusicTimeoutSeconds", s.pausedMusicTimeoutSeconds)
             put("musicEqEnabled", s.musicEqEnabled)
+            put("musicSpatialEnabled", s.musicSpatialEnabled)
+            put("musicSpatialDistance", s.musicSpatialDistance.toDouble())
             put("musicLoudnessNormalize", s.musicLoudnessNormalize)
             put("musicLoudnessTarget", s.musicLoudnessTarget.name)
             put("musicEqGains", MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(","))
@@ -895,6 +904,8 @@ class DynovaSettingsDataStore(
                 autoCollapseExpandedSeconds = json.optInt("autoCollapseExpandedSeconds", cur.autoCollapseExpandedSeconds),
                 pausedMusicTimeoutSeconds = json.optInt("pausedMusicTimeoutSeconds", cur.pausedMusicTimeoutSeconds),
                 musicEqEnabled = json.optBoolean("musicEqEnabled", cur.musicEqEnabled),
+                musicSpatialEnabled = json.optBoolean("musicSpatialEnabled", cur.musicSpatialEnabled),
+                musicSpatialDistance = json.optDouble("musicSpatialDistance", cur.musicSpatialDistance.toDouble()).toFloat(),
                 musicLoudnessNormalize = json.optBoolean("musicLoudnessNormalize", cur.musicLoudnessNormalize),
                 musicLoudnessTarget = enumOrDefault(json.optString("musicLoudnessTarget"), cur.musicLoudnessTarget),
                 musicEqGains = if (json.has("musicEqGains")) MusicEqualizer.normalizeGains(json.optString("musicEqGains").split(',').map { it.toDoubleOrNull() ?: 0.0 }) else cur.musicEqGains,

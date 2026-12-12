@@ -70,7 +70,8 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                     try {
                         val clipped = withContext(Dispatchers.IO) {
                             val processed = WavMasteringExport.export(resolver, source, target, appliedGains,
-                                settings.musicLoudnessNormalize, settings.musicLoudnessTarget)
+                                settings.musicLoudnessNormalize, settings.musicLoudnessTarget,
+                                settings.musicSpatialEnabled, settings.musicSpatialDistance.toDouble())
                             processed.clippedSamples
                         }
                         status = if (clipped > 0) {
@@ -133,6 +134,19 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                         }
                     })
             }
+            DynovaDivider()
+            DynovaSettingRow(icon = DynovaIcons.Headphones, title = if (fa) "فاصلهٔ فضایی" else "Spatial distance",
+                subtitle = if (fa) "کاهش شدت صدا بر اساس فاصله؛ فقط فایل WAV. همسان‌سازی بلندی ممکن است آن را جبران کند."
+                    else "Distance attenuation for WAV only; loudness normalization may compensate for it.",
+                active = settings.musicSpatialEnabled, trailing = {
+                    DynovaToggle(settings.musicSpatialEnabled, { enabled ->
+                        scope.launch { repo.update { it.copy(musicSpatialEnabled = enabled) } }
+                    })
+                })
+            DynovaSlider(title = if (fa) "فاصله" else "Distance",
+                valueText = "${(settings.musicSpatialDistance * 100).toInt()}%",
+                value = settings.musicSpatialDistance, enabled = settings.musicSpatialEnabled,
+                onValueChange = { value -> scope.launch { repo.update { it.copy(musicSpatialDistance = value) } } })
             DynovaDivider()
             DynovaSettingRow(icon = DynovaIcons.Volume, title = if (fa) "یکسان‌سازی بلندی" else "Loudness normalization",
                 subtitle = if (fa) "برای فایل انتخاب‌شده؛ اندازه‌گیری بلندی و محدودیت اوج نمونه" else "For the chosen file; gated loudness and sample-peak limit",

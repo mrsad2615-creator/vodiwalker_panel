@@ -55,6 +55,16 @@ class PcmWaveEqualizerTests {
         assertEquals(0, output.clippedSamples)
     }
 
+    @Test fun previewDistanceAttenuationAppliesToWavAndCanBeDisabled() {
+        val source = wav(channels = 1, frames = 64)
+        val original = ByteBuffer.wrap(source).order(ByteOrder.LITTLE_ENDIAN).getShort(44).toInt()
+        val processed = PcmWaveEqualizer.process(source, emptyList(), spatialEnabled = true, spatialDistance = 1.0)
+        val sample = ByteBuffer.wrap(processed.bytes).order(ByteOrder.LITTLE_ENDIAN).getShort(44).toInt()
+        assertEquals((original * .4255).toInt(), sample)
+        val disabled = PcmWaveEqualizer.process(source, emptyList(), spatialEnabled = false, spatialDistance = 1.0)
+        assertTrue(source.contentEquals(disabled.bytes))
+    }
+
     @Test fun rejectsTruncationUnsupportedFormatsAndOversizedChunks() {
         fun rejected(input: ByteArray): Boolean = try { PcmWaveEqualizer.process(input, emptyList()); false }
             catch (_: IllegalArgumentException) { true }

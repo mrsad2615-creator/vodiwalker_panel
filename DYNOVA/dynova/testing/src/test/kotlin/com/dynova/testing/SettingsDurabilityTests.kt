@@ -92,21 +92,26 @@ class SettingsDurabilityTests {
         try {
             val first = DynovaSettingsDataStore(ctx, scope, clock, store)
             first.update { it.copy(musicEqEnabled = false, musicEqGains = listOf(30.0, -3.25, Double.NaN),
-                musicLoudnessNormalize = false, musicLoudnessTarget = com.dynova.domain.engine.MusicLoudness.Target.CLUB, compactWidthDp = 244) }
+                musicLoudnessNormalize = false, musicLoudnessTarget = com.dynova.domain.engine.MusicLoudness.Target.CLUB,
+                musicSpatialEnabled = false, musicSpatialDistance = .7f, compactWidthDp = 244) }
             val second = DynovaSettingsDataStore(ctx, scope, clock, store)
             withTimeout(5000) { second.initialLoadComplete.await() }
             assertEquals(listOf(12.0, -3.0, 0.0, 0.0, 0.0, 0.0), second.settings.value.musicEqGains)
             assertFalse(second.settings.value.musicEqEnabled)
             assertFalse(second.settings.value.musicLoudnessNormalize)
             assertEquals(com.dynova.domain.engine.MusicLoudness.Target.CLUB, second.settings.value.musicLoudnessTarget)
+            assertFalse(second.settings.value.musicSpatialEnabled)
+            assertEquals(.7f, second.settings.value.musicSpatialDistance, .001f)
             val exported = second.exportPresetJson()
             second.update { it.copy(musicEqEnabled = true, musicEqGains = List(6) { 0.0 }, musicLoudnessNormalize = true,
-                musicLoudnessTarget = com.dynova.domain.engine.MusicLoudness.Target.QUIET) }
+                musicLoudnessTarget = com.dynova.domain.engine.MusicLoudness.Target.QUIET, musicSpatialEnabled = true, musicSpatialDistance = 0f) }
             assertTrue(second.importPresetJson(exported))
             assertFalse(second.settings.value.musicEqEnabled)
             assertFalse(second.settings.value.musicLoudnessNormalize)
             assertEquals(com.dynova.domain.engine.MusicLoudness.Target.CLUB, second.settings.value.musicLoudnessTarget)
             assertEquals(listOf(12.0, -3.0, 0.0, 0.0, 0.0, 0.0), second.settings.value.musicEqGains)
+            assertFalse(second.settings.value.musicSpatialEnabled)
+            assertEquals(.7f, second.settings.value.musicSpatialDistance, .001f)
             assertEquals(244, second.settings.value.compactWidthDp)
         } finally { scope.cancel(); file.delete() }
     }

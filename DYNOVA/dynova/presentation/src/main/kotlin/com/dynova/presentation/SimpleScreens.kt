@@ -425,12 +425,7 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
                 Spacer(Modifier.height(14.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     listOf(
-                        (if (fa) "تم" else "Theme") to when (settings.themeMode) {
-                            DynovaThemeMode.NOIR_GLASS -> "NOIR GLASS"
-                            DynovaThemeMode.OBSIDIAN_CHROME -> "OBSIDIAN CHROME"
-                            DynovaThemeMode.CRYSTAL_WHITE -> "CRYSTAL WHITE"
-                            DynovaThemeMode.PRISMATIC_MONO -> "PRISMATIC MONO"
-                        },
+                        (if (fa) "تم" else "Theme") to settings.themeMode.name.replace('_', ' '),
                         (if (fa) "صدا" else "Sound") to "$volume%",
                         (if (fa) "زبان" else "Lang") to if (fa) "FA" else "EN"
                     ).forEachIndexed { index, (label, value) ->

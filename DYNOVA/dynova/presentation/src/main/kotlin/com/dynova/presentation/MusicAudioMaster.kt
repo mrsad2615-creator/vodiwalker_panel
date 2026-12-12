@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaDivider
 import com.dynova.designsystem.DynovaIcons
 import com.dynova.designsystem.DynovaSectionHeader
+import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.DynovaSettingRow
 import com.dynova.designsystem.DynovaSlider
 import com.dynova.designsystem.DynovaSpacing
@@ -34,6 +35,7 @@ import com.dynova.designsystem.GlassButton
 import com.dynova.designsystem.GlassCard
 import com.dynova.designsystem.GlassChip
 import com.dynova.domain.engine.MusicEqualizer
+import com.dynova.domain.engine.MusicLoudness
 import com.dynova.domain.engine.PcmWaveEqualizer
 import com.dynova.domain.model.DynovaSettings
 import com.dynova.domain.repository.SettingsRepository
@@ -79,7 +81,8 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                                 }
                                 output.toByteArray()
                             } ?: error("Cannot open input")
-                            val processed = PcmWaveEqualizer.process(bytes, appliedGains)
+                            val processed = PcmWaveEqualizer.process(bytes, appliedGains,
+                                normalize = settings.musicLoudnessNormalize, loudnessTarget = settings.musicLoudnessTarget)
                             resolver.openOutputStream(target, "wt")?.use { it.write(processed.bytes) } ?: error("Cannot open output")
                             processed.clippedSamples
                         }
@@ -140,6 +143,19 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                         }
                     })
             }
+            DynovaDivider()
+            DynovaSettingRow(icon = DynovaIcons.Volume, title = if (fa) "یکسان‌سازی بلندی" else "Loudness normalization",
+                subtitle = if (fa) "برای فایل انتخاب‌شده؛ اندازه‌گیری بلندی و محدودیت اوج نمونه" else "For the chosen file; gated loudness and sample-peak limit",
+                active = settings.musicLoudnessNormalize, trailing = {
+                    DynovaToggle(settings.musicLoudnessNormalize, { enabled ->
+                        scope.launch { repo.update { it.copy(musicLoudnessNormalize = enabled) } }
+                    })
+                })
+            val targets = listOf(MusicLoudness.Target.QUIET, MusicLoudness.Target.STREAMING, MusicLoudness.Target.CLUB)
+            DynovaSegmentedControl(options = if (fa) listOf("آرام −۲۰", "استریم −۱۶", "کلاب −۱۱") else listOf("Quiet −20", "Stream −16", "Club −11"),
+                selectedIndex = targets.indexOf(settings.musicLoudnessTarget),
+                onSelect = { index -> scope.launch { repo.update { it.copy(musicLoudnessTarget = targets[index]) } } })
+            Spacer(Modifier.height(8.dp))
             DynovaText(if (fa) "این پردازش فقط روی فایل WAV انتخابی اعمال می‌شود و صدای برنامه‌های دیگر را تغییر نمی‌دهد."
                 else "This processes the chosen WAV only; it does not alter other apps' audio.",
                 style = DynovaTheme.typography.caption, color = colors.textSecondary)

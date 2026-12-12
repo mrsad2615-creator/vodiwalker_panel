@@ -8,6 +8,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.PI
+import kotlin.math.sin
 
 class PcmWaveEqualizerTests {
     private fun wav(channels: Int = 2, frames: Int = 64): ByteArray {
@@ -39,6 +41,18 @@ class PcmWaveEqualizerTests {
         assertFalse(source.contentEquals(output.bytes))
         val decoded = ByteBuffer.wrap(output.bytes).order(ByteOrder.LITTLE_ENDIAN)
         repeat(64) { assertEquals(0, decoded.getShort(44 + (it * 2 + 1) * 2).toInt()) }
+    }
+
+    @Test fun loudnessProcessingChangesRealPcmAndKeepsRiffIntact() {
+        val rate = 48000
+        val source = wav(channels = 1, frames = rate)
+        val buffer = ByteBuffer.wrap(source).order(ByteOrder.LITTLE_ENDIAN)
+        repeat(rate) { frame -> buffer.putShort(44 + frame * 2, (3276 * sin(2 * PI * 440 * frame / rate)).toInt().toShort()) }
+        val output = PcmWaveEqualizer.process(source, emptyList(), normalize = true)
+        assertTrue(output.normalizedGainDb > 7.0 && output.normalizedGainDb < 8.5)
+        assertTrue(source.copyOfRange(0, 44).contentEquals(output.bytes.copyOfRange(0, 44)))
+        assertFalse(source.contentEquals(output.bytes))
+        assertEquals(0, output.clippedSamples)
     }
 
     @Test fun rejectsTruncationUnsupportedFormatsAndOversizedChunks() {

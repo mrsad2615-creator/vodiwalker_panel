@@ -91,15 +91,21 @@ class SettingsDurabilityTests {
         val store = PreferenceDataStoreFactory.create(scope = scope, produceFile = { file })
         try {
             val first = DynovaSettingsDataStore(ctx, scope, clock, store)
-            first.update { it.copy(musicEqEnabled = false, musicEqGains = listOf(30.0, -3.25, Double.NaN), compactWidthDp = 244) }
+            first.update { it.copy(musicEqEnabled = false, musicEqGains = listOf(30.0, -3.25, Double.NaN),
+                musicLoudnessNormalize = false, musicLoudnessTarget = com.dynova.domain.engine.MusicLoudness.Target.CLUB, compactWidthDp = 244) }
             val second = DynovaSettingsDataStore(ctx, scope, clock, store)
             withTimeout(5000) { second.initialLoadComplete.await() }
             assertEquals(listOf(12.0, -3.0, 0.0, 0.0, 0.0, 0.0), second.settings.value.musicEqGains)
             assertFalse(second.settings.value.musicEqEnabled)
+            assertFalse(second.settings.value.musicLoudnessNormalize)
+            assertEquals(com.dynova.domain.engine.MusicLoudness.Target.CLUB, second.settings.value.musicLoudnessTarget)
             val exported = second.exportPresetJson()
-            second.update { it.copy(musicEqEnabled = true, musicEqGains = List(6) { 0.0 }) }
+            second.update { it.copy(musicEqEnabled = true, musicEqGains = List(6) { 0.0 }, musicLoudnessNormalize = true,
+                musicLoudnessTarget = com.dynova.domain.engine.MusicLoudness.Target.QUIET) }
             assertTrue(second.importPresetJson(exported))
             assertFalse(second.settings.value.musicEqEnabled)
+            assertFalse(second.settings.value.musicLoudnessNormalize)
+            assertEquals(com.dynova.domain.engine.MusicLoudness.Target.CLUB, second.settings.value.musicLoudnessTarget)
             assertEquals(listOf(12.0, -3.0, 0.0, 0.0, 0.0, 0.0), second.settings.value.musicEqGains)
             assertEquals(244, second.settings.value.compactWidthDp)
         } finally { scope.cancel(); file.delete() }

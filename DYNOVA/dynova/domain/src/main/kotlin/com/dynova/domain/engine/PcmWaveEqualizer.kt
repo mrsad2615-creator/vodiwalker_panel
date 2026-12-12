@@ -2,6 +2,7 @@ package com.dynova.domain.engine
 
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /** Bounded, offline EQ for user-provided uncompressed PCM16 WAV data.
@@ -10,9 +11,11 @@ import kotlin.math.roundToInt
  */
 object PcmWaveEqualizer {
     const val MAX_BYTES = 16 * 1024 * 1024
-    data class Result(val bytes: ByteArray, val sampleRate: Int, val channels: Int, val clippedSamples: Int)
+    data class Result(val bytes: ByteArray, val sampleRate: Int, val channels: Int, val clippedSamples: Int,
+        val normalizedGainDb: Double = 0.0)
 
-    fun process(input: ByteArray, gains: List<Double>): Result {
+    fun process(input: ByteArray, gains: List<Double>, normalize: Boolean = false,
+        loudnessTarget: MusicLoudness.Target = MusicLoudness.Target.STREAMING): Result {
         require(input.size in 44..MAX_BYTES) { "Unsupported WAV size" }
         val buffer = ByteBuffer.wrap(input).order(ByteOrder.LITTLE_ENDIAN)
         fun tag(offset: Int, text: String) = offset >= 0 && offset + 4 <= input.size &&
@@ -58,15 +61,17 @@ object PcmWaveEqualizer {
             planar[channel][frame] = buffer.getShort(dataOffset + (frame * channels + channel) * 2) / 32768f
         }
         val filtered = MusicEqualizer.process(planar, rate.toDouble(), gains)
+        val gainDb = if (normalize) MusicLoudness.normalizationGainDb(MusicLoudness.measure(filtered, rate), loudnessTarget) else 0.0
+        val multiplier = 10.0.pow(gainDb / 20.0)
         val out = input.copyOf()
         val writer = ByteBuffer.wrap(out).order(ByteOrder.LITTLE_ENDIAN)
         var clipped = 0
         for (frame in 0 until frames) for (channel in 0 until channels) {
-            val value = filtered[channel][frame]
-            if (value < -1f || value > 32767f / 32768f) clipped++
-            val pcm = (value.coerceIn(-1f, 32767f / 32768f) * 32768f).roundToInt().coerceIn(-32768, 32767)
+            val value = filtered[channel][frame] * multiplier
+            if (value < -1.0 || value > 32767.0 / 32768.0) clipped++
+            val pcm = (value.coerceIn(-1.0, 32767.0 / 32768.0) * 32768.0).roundToInt().coerceIn(-32768, 32767)
             writer.putShort(dataOffset + (frame * channels + channel) * 2, pcm.toShort())
         }
-        return Result(out, rate, channels, clipped)
+        return Result(out, rate, channels, clipped, gainDb)
     }
 }

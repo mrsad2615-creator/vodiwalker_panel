@@ -14,6 +14,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.dynova.domain.engine.MusicEqualizer
+import com.dynova.domain.engine.MusicLoudness
 import com.dynova.domain.model.AnimationSpeedPreset
 import com.dynova.domain.model.ActivityVisualCategory
 import com.dynova.domain.model.ActivityVisualProfile
@@ -107,6 +108,8 @@ class DynovaSettingsDataStore(
         val PAUSED_MUSIC_TIMEOUT_SEC = intPreferencesKey("paused_music_timeout_sec_v6")
         val MUSIC_EQ_ENABLED = booleanPreferencesKey("music_eq_enabled_v1")
         val MUSIC_EQ_GAINS = stringPreferencesKey("music_eq_gains_v1")
+        val MUSIC_LOUDNESS_NORMALIZE = booleanPreferencesKey("music_loudness_normalize_v1")
+        val MUSIC_LOUDNESS_TARGET = stringPreferencesKey("music_loudness_target_v1")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val LANGUAGE = stringPreferencesKey("language")
 
@@ -405,6 +408,8 @@ class DynovaSettingsDataStore(
             autoCollapseExpandedSeconds = this[Keys.AUTO_COLLAPSE_EXP_SEC] ?: defaults.autoCollapseExpandedSeconds,
             pausedMusicTimeoutSeconds = this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] ?: defaults.pausedMusicTimeoutSeconds,
             musicEqEnabled = this[Keys.MUSIC_EQ_ENABLED] ?: defaults.musicEqEnabled,
+            musicLoudnessNormalize = this[Keys.MUSIC_LOUDNESS_NORMALIZE] ?: defaults.musicLoudnessNormalize,
+            musicLoudnessTarget = enumOrDefault(this[Keys.MUSIC_LOUDNESS_TARGET], defaults.musicLoudnessTarget),
             musicEqGains = MusicEqualizer.normalizeGains(this[Keys.MUSIC_EQ_GAINS]?.split(',')?.map { it.toDoubleOrNull() ?: 0.0 } ?: defaults.musicEqGains),
             titanium = decodeTitanium(this[Keys.TITANIUM]),
             legacyAdditions = decodeLegacyAdditions(this[Keys.LEGACY_ADDITIONS]),
@@ -516,6 +521,8 @@ class DynovaSettingsDataStore(
         this[Keys.AUTO_COLLAPSE_EXP_SEC] = s.autoCollapseExpandedSeconds
         this[Keys.PAUSED_MUSIC_TIMEOUT_SEC] = s.pausedMusicTimeoutSeconds
         this[Keys.MUSIC_EQ_ENABLED] = s.musicEqEnabled
+        this[Keys.MUSIC_LOUDNESS_NORMALIZE] = s.musicLoudnessNormalize
+        this[Keys.MUSIC_LOUDNESS_TARGET] = s.musicLoudnessTarget.name
         this[Keys.MUSIC_EQ_GAINS] = MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(",")
         this[Keys.THEME_MODE] = s.themeMode.name
         this[Keys.LANGUAGE] = s.language.name
@@ -790,6 +797,8 @@ class DynovaSettingsDataStore(
             put("autoCollapseExpandedSeconds", s.autoCollapseExpandedSeconds)
             put("pausedMusicTimeoutSeconds", s.pausedMusicTimeoutSeconds)
             put("musicEqEnabled", s.musicEqEnabled)
+            put("musicLoudnessNormalize", s.musicLoudnessNormalize)
+            put("musicLoudnessTarget", s.musicLoudnessTarget.name)
             put("musicEqGains", MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(","))
             put("animationSpeed", s.animationSpeed.name)
             put("hapticsEnabled", s.hapticsEnabled)
@@ -886,6 +895,8 @@ class DynovaSettingsDataStore(
                 autoCollapseExpandedSeconds = json.optInt("autoCollapseExpandedSeconds", cur.autoCollapseExpandedSeconds),
                 pausedMusicTimeoutSeconds = json.optInt("pausedMusicTimeoutSeconds", cur.pausedMusicTimeoutSeconds),
                 musicEqEnabled = json.optBoolean("musicEqEnabled", cur.musicEqEnabled),
+                musicLoudnessNormalize = json.optBoolean("musicLoudnessNormalize", cur.musicLoudnessNormalize),
+                musicLoudnessTarget = enumOrDefault(json.optString("musicLoudnessTarget"), cur.musicLoudnessTarget),
                 musicEqGains = if (json.has("musicEqGains")) MusicEqualizer.normalizeGains(json.optString("musicEqGains").split(',').map { it.toDoubleOrNull() ?: 0.0 }) else cur.musicEqGains,
                 animationSpeed = enumOrDefault(json.optString("animationSpeed"), cur.animationSpeed),
                 hapticsEnabled = json.optBoolean("hapticsEnabled", cur.hapticsEnabled),

@@ -21,5 +21,23 @@ const fs = require('fs');
     throw new Error(`Preview smoke failed: ${JSON.stringify({ ...state, bodyText: undefined, exceptions })}`);
   }
   console.log(`Preview initialized: ${state.islandShells} island shells; no page exceptions`);
+  // Each image is reference evidence, not a claim that the native page is identical.
+  const routes = ['DASHBOARD', 'ACTIVITIES', 'SETTINGS', 'APPEARANCE', 'MUSIC',
+    'NOTIFICATIONS', 'TITANIUM', 'LEGACY_ADDITIONS', 'PROFILES', 'CUSTOMIZATION',
+    'PERMISSIONS', 'DIAGNOSTICS'];
+  const captures = {};
+  for (const route of routes) {
+    await page.evaluate(screen => window.__dynovaStore.dispatch({type: 'NAVIGATE', screen}), route);
+    await page.waitForTimeout(350);
+    const result = await page.evaluate(() => ({
+      screen: window.__dynovaStore.screen,
+      text: document.querySelector('#app').innerText.slice(0, 2000)
+    }));
+    if (result.screen !== route || !result.text.trim()) throw new Error(`Preview route failed: ${route}`);
+    captures[route] = result.text;
+    await page.screenshot({path: `qa-output/preview/${route.toLowerCase()}.png`});
+  }
+  fs.writeFileSync('qa-output/preview/routes.json', JSON.stringify({captures, exceptions}, null, 2));
+  if (exceptions.length) throw new Error(`Preview route errors: ${exceptions.join('; ')}`);
   await browser.close();
 })().catch(e => { console.error(e); process.exitCode = 1; });

@@ -11,6 +11,10 @@ from PIL import Image
 for label, path in (
     ("NATIVE", Path("qa-output/android/home.png")),
     ("PREVIEW", Path("qa-output/preview/home.png")),
+    ("NATIVE_SETTINGS", Path("qa-output/android/settings.png")),
+    ("PREVIEW_SETTINGS", Path("qa-output/preview/settings.png")),
+    ("NATIVE_ACTIVITIES", Path("qa-output/android/activities.png")),
+    ("PREVIEW_ACTIVITIES", Path("qa-output/preview/activities.png")),
 ):
     image = Image.open(path).convert("RGB")
     image.thumbnail((200, 450), Image.Resampling.LANCZOS)

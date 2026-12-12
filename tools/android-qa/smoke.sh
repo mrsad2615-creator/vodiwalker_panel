@@ -63,6 +63,40 @@ PYTEST
 adb exec-out screencap -p > qa-output/android/settings.png
 adb shell input keyevent KEYCODE_BACK
 sleep 2
+# Navigate to the actual activity screen and capture its native profile controls.
+adb shell uiautomator dump /sdcard/home-again.xml >/dev/null
+adb pull /sdcard/home-again.xml qa-output/android/home-again.xml >/dev/null
+coords=$(python3 - <<'PYTEST'
+import re, xml.etree.ElementTree as ET
+root = ET.parse('qa-output/android/home-again.xml').getroot()
+for node in root.iter():
+    label = node.get('content-desc', '') or node.get('text', '')
+    if label.strip() in ('فعالیت‌ها', 'Activities'):
+        bounds = re.fullmatch(r'\[(\d+),(\d+)\]\[(\d+),(\d+)\]', node.get('bounds', ''))
+        if bounds:
+            x1, y1, x2, y2 = map(int, bounds.groups())
+            if x2 > x1 and y2 > y1:
+                print((x1 + x2) // 2, (y1 + y2) // 2)
+                break
+else:
+    raise SystemExit('Activities shortcut bounds not found')
+PYTEST
+)
+adb shell input tap $coords
+sleep 4
+adb shell uiautomator dump /sdcard/activities.xml >/dev/null
+adb pull /sdcard/activities.xml qa-output/android/activities.xml >/dev/null
+python3 - <<'PYTEST'
+import xml.etree.ElementTree as ET
+root = ET.parse('qa-output/android/activities.xml').getroot()
+labels = ' '.join((n.get('text', '') + ' ' + n.get('content-desc', '')) for n in root.iter())
+if 'شخصی‌سازی مستقل فعالیت‌ها' not in labels and 'INDIVIDUAL ACTIVITY STYLES' not in labels:
+    raise SystemExit('Activity profile screen did not open')
+print('Native activity profile screen opened')
+PYTEST
+adb exec-out screencap -p > qa-output/android/activities.png
+adb shell input keyevent KEYCODE_BACK
+sleep 2
 # Exercise scrolling and the back/resume lifecycle on a clean emulator.
 adb shell input swipe 500 1700 500 650 450
 sleep 3

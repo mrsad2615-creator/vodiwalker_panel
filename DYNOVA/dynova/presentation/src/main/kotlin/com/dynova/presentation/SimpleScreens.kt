@@ -62,6 +62,9 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     val settings by coord.settingsRepository.settings.collectAsState()
     val storageStatus by coord.settingsRepository.settingsStorageStatus.collectAsState()
     val presentation by coord.presentation.collectAsState()
+    val stats by coord.settingsRepository.dailyStats.collectAsState()
+    val battery by coord.batteryMonitor.batteryState.collectAsState()
+    val health by coord.diagnostics.health.collectAsState()
     val attachedEngine by DynovaOverlayRuntime.activeEngine.collectAsState()
     val superFailed by DynovaOverlayRuntime.superWindowFailed.collectAsState()
     val permission by deps.permissionRepository.permissions.collectAsState()
@@ -269,6 +272,52 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                         if (test != null) GlassButton(text = if (fa) "پایان تست" else "Stop test", icon = DynovaIcons.Close,
                             onClick = coord::stopTestMode, modifier = Modifier.weight(1f))
                     }
+                }
+            }
+        }
+        item(key = "home_daily_stats") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DynovaSectionHeader(title = if (fa) "فعالیت‌های امروز" else "TODAY")
+                val entries = listOf(
+                    (if (fa) "فعالیت‌ها" else "Events") to stats.activitiesCount.toString(),
+                    (if (fa) "اعلان‌های دریافتی" else "Notifications") to stats.notificationsReceived.toString(),
+                    (if (fa) "آهنگ‌های پخش‌شده" else "Tracks played") to stats.tracksPlayed.toString(),
+                    (if (fa) "شارژ باتری" else "Battery level") to (battery?.let { "${it.percentage}%" } ?: "—")
+                )
+                entries.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { (label, value) ->
+                            GlassCard(modifier = Modifier.weight(1f)) {
+                                DynovaText(value, style = DynovaTheme.typography.titleLarge, color = colors.textHeadline)
+                                Spacer(Modifier.height(4.dp))
+                                DynovaText(label, style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                            }
+                        }
+                    }
+                }
+                DynovaText(if (fa) "شمارنده‌ها رویدادهای ثبت‌شده در برنامه را نشان می‌دهند." else "Counts reflect events recorded by the app.",
+                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
+            }
+        }
+        item(key = "home_system_studio") {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                DynovaSectionHeader(title = if (fa) "کنترل و مهندسی سیستم" else "SYSTEM STUDIO")
+                GlassCard {
+                    DynovaSettingRow(icon = DynovaIcons.Sliders,
+                        title = if (fa) "شخصی‌سازی کپسول و ژست‌ها" else "Capsule customization & gestures",
+                        subtitle = if (fa) "اندازه، موقعیت و حرکات" else "Size, position and gestures",
+                        onClick = { onNavigate(DynovaScreen.CUSTOMIZATION) })
+                    DynovaDivider()
+                    DynovaSettingRow(icon = DynovaIcons.Shield,
+                        title = if (fa) "مدیریت دسترسی‌ها" else "Permissions & compatibility",
+                        subtitle = if (permission.coreReady) { if (fa) "دسترسی‌های اصلی فعال‌اند" else "Core permissions active" }
+                            else { if (fa) "بررسی دسترسی‌های سیستم" else "Review system permissions" },
+                        active = permission.coreReady, onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
+                    DynovaDivider()
+                    DynovaSettingRow(icon = DynovaIcons.Diagnostics,
+                        title = if (fa) "عیب‌یابی و وضعیت سرویس‌ها" else "Diagnostics & service health",
+                        subtitle = if (fa) "نشست‌های موسیقی: ${health.activeMediaSessionCount}" else "Media sessions: ${health.activeMediaSessionCount}",
+                        onClick = { onNavigate(DynovaScreen.DIAGNOSTICS) })
                 }
             }
         }

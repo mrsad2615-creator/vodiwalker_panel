@@ -212,7 +212,7 @@ class IslandCoordinator(
                     val now = clock.elapsedRealtime()
                     val position = PlaybackPositionCalculator.compute(music, now).currentPositionMs
                     if (music.isPlaying && position >= loop.endMs &&
-                        (lastSeekMs == Long.MIN_VALUE || now - lastSeekMs >= 1000L)) {
+                        (lastSeekMs == Long.MIN_VALUE || now - lastSeekMs >= 250L)) {
                         lastSeekMs = now
                         mediaEngine.seekTo(loop.startMs)
                     }

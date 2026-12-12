@@ -12,12 +12,14 @@ on:
     branches: [arena/a5806381-vodiwalker-panel, main]
     paths:
       - 'DYNOVA/dynova/presentation/**'
+      - 'DYNOVA/dynova/overlay/**'
       - 'dynova-preview.html'
       - 'tools/parity/**'
       - '.github/workflows/preview-parity.yml'
   pull_request:
     paths:
       - 'DYNOVA/dynova/presentation/**'
+      - 'DYNOVA/dynova/overlay/**'
       - 'dynova-preview.html'
       - 'tools/parity/**'
   workflow_dispatch:

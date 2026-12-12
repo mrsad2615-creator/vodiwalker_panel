@@ -1,0 +1,730 @@
+[
+ {
+  "depth": 0,
+  "component": "PageHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "DYNOVA",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "جزیرهٔ شما، به سبک خودتان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "PremiumHeroPanel",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "جزیره زنده است",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "جزیرهٔ پویا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "پنجرهٔ جزیره متصل است",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "PremiumRingGauge",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "100",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "آماده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "PremiumQuickAction",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "فعالیت‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "PremiumQuickAction",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "تنظیمات",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "PremiumQuickAction",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "دسترسی‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "PremiumQuickAction",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "عیب‌یابی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پنجرهٔ جزیره",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "جزیرهٔ پویا",
+  "role": "switch"
+ },
+ {
+  "depth": 0,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "حالت فیلم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": null,
+  "text": "جزیره، از جمله نمایش تماس و اعلان در آن، پنهان می‌شود؛ اعلان‌ها و تماس‌های خود گوشی ادامه دارند.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "دستی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "۳۰د",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "۶۰د",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "۱۲۰د",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "شروع حالت فیلم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پیش‌نمایش زنده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "نمای فعلی جزیره را می‌بینید. برای بررسی پنل‌ها یک فعالیت نمونه انتخاب کنید.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تماس",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تایمر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "شارژ",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هدفون",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "صدا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تمرکز",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "زنگ",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassChip",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "چراغ‌قوه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaIslandCapsule",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": "IslandMorphSurface",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 7,
+  "component": "CompactIdlePill",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 7,
+  "component": "ExpandedPanelSlot",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 8,
+  "component": "PanelAuroraVeil",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 10,
+  "component": "PanelDatumRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "PanelOrbIcon",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": null,
+  "text": "اتصال",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "IslandCollapseButton",
+  "text": "",
+  "aria": "جمع‌کردن جزیره",
+  "role": "button"
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "مرکز فرمان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": null,
+  "text": "",
+  "aria": "تنظیمات",
+  "role": "button"
+ },
+ {
+  "depth": 11,
+  "component": "KeypadInstrument",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "KeypadKey",
+  "text": "",
+  "aria": "چراغ‌قوه",
+  "role": "button"
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "چراغ‌قوه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "KeypadKey",
+  "text": "",
+  "aria": "صدادار",
+  "role": "button"
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "صدادار",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "KeypadKey",
+  "text": "",
+  "aria": "خروجی صدا",
+  "role": "button"
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "خروجی صدا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "KeypadKey",
+  "text": "",
+  "aria": "تایمر ۵د",
+  "role": "button"
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "تایمر ۵د",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "QuickTimerPreset",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "۱",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "دقیقه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "QuickTimerPreset",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "۵",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "دقیقه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": "QuickTimerPreset",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "۲۵",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 13,
+  "component": null,
+  "text": "دقیقه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 12,
+  "component": null,
+  "text": "",
+  "aria": "کرنومتر",
+  "role": "button"
+ },
+ {
+  "depth": 5,
+  "component": "SecondaryDroplet",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کپسول",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پنل اختصاصی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "شخصی‌سازی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "شروع سریع",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "فعالیت‌ها و پنل‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "ظاهر و حرکت اختصاصی هر فعالیت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "دسترسی‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش، اعلان و تماس",
+  "aria": null,
+  "role": null
+ }
+]

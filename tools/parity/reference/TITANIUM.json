@@ -1,0 +1,1171 @@
+[
+ {
+  "depth": 0,
+  "component": "PageHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "BackButton",
+  "text": "",
+  "aria": "بازگشت",
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "جزیرهٔ تیتانیوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "حالت مستقل، درون DYNOVA",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "PremiumHeroPanel",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تیتانیوم خاموش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "فعال‌کردن حالت تیتانیوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "فعال‌کردن حالت تیتانیوم",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "TitaniumLiveCapsule",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "228dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "44dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "96%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": null,
+  "text": "فقط یک جزیره نمایش داده می‌شود. تنظیمات حالت قبلی تغییر نمی‌کنند.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "ظاهر و جایگاه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "تم تیتانیوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "مشکی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "ابسیدین",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "سفید",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "منشوری",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "تیرگی شیشه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "96%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "عرض کپسول",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "228 dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "ارتفاع کپسول",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "44 dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جابجایی افقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "0 dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جابجایی عمودی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "0 dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "درخشش لبهٔ تیتانیوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "38%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "کپسول به بریدگی نمایشگر تراز می‌شود و هر پنل خودکار به اندازهٔ همان فعالیت باز می‌شود. بدنه برای خوانایی مات است.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "نور، حرکت و جهت نمایش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پنهان در حالت افقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نورپردازی فعالیت‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "لمس، پنل اختصاصی همان فعالیت را باز می‌کند. تماس ورودی ممکن است خودکار باز شود.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "کلید نورپردازی و نمایهٔ هر فعالیت هم روی کپسول جمع و هم روی پنل باز همان فعالیت اعمال می‌شود. حرکت کمتر بر همه مقدم است.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "جلوه‌های تیتانیوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "این تنظیم‌ها مستقل از حالت قبلی ذخیره می‌شوند. برای دیدن نور، کلید نورپردازی فعالیت‌ها باید روشن باشد.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "رنگ نور و کنترل‌های تیتانیوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نور زمینهٔ موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "حرکت مطابق نمایهٔ فعالیت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "نمایهٔ حرکت هر فعالیت با حالت قبلی مشترک است؛ کلیدهای حرکت و کاهش حرکت تیتانیوم همچنان مقدم‌اند.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "سبک نور لبه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "شفق",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تپش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "منشور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "مخمل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "دنباله",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "خاموش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "نمایشگر موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "حرکت تزئینی است و فرکانس واقعی صدا را تحلیل نمی‌کند.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "میله",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موج",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "حلقه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نقطه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "صفحه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "در کپسول جمع، اکولایزر میله‌ای کنار کاور چرخان نمایش داده می‌شود.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "ورود اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "آرام",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "مایع",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "جهشی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "فعالیت‌های حالت تیتانیوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تماس",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اعلان‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تایمر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کرنومتر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "باتری و شارژ",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اتصال و حالت دستگاه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایشگر متحرک موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "حرکت کمتر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "حریم خصوصی و تعامل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "نمایش محتوای حساس",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پنهان روی قفل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "همیشه پنهان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جمع‌شدن خودکار پنل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "8 s",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "لمس طولانی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "اقدام هوشمند (پاسخ / صدا)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "کشیدن به چپ",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "آهنگ بعدی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "کشیدن به راست",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "آهنگ قبلی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "کشیدن به بالا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "بستن پنل / اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "لمس کوتاه همیشه پنل فعالیت را باز یا جمع می‌کند. ژست‌ها به مجوز و قابلیت فعالیت فعلی وابسته‌اند.",
+  "aria": null,
+  "role": null
+ }
+]

@@ -1,0 +1,975 @@
+[
+ {
+  "depth": 0,
+  "component": "PageHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "BackButton",
+  "text": "",
+  "aria": "بازگشت",
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "موتورها و شخصی‌سازی کپسول",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "موتور نوار وضعیت، هندسه میلی‌متری و ژست‌های حرکتی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "PremiumHeroPanel",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "نقشهٔ ژست‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "⁦4 / 4⁩ ژست فعال",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "PremiumRingGauge",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "100",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "اقدام هوشمند (پاسخ / صدا)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "آهنگ بعدی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "آهنگ قبلی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "بستن پنل / اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "موتور نمایش و نوار وضعیت (MULTI-ENGINE)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "انتخاب موتور پنجره شناور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "خودکار",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور W1",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور ایمن W2",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "خودکار: اگر سرویس دسترس‌پذیری متصل باشد از W1 استفاده می‌شود؛ در غیر این صورت با مجوز شناور، W2 زیر نوار وضعیت قرار می‌گیرد.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "جایگاه نسبت به ساعت و وای‌فای",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "روی نوار وضعیت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "زیر نوار وضعیت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "ابعاد کپسول (عرض و ارتفاع)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "بازنشانی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "عرض کپسول فعال (Compact Width)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "هنگام پخش موسیقی، تماس، تایمر و اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "⁦204 dp⁩",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "عرض حالت آماده‌باش (Idle Width)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "پیش‌فرض کالیبره: ⁦122⁩dp (مشابه iPhone ⁦16⁩ Pro)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "⁦122 dp⁩",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "ارتفاع کپسول (Compact Height)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "پیش‌فرض سخت‌افزاری: ⁦36⁩dp (قابل تنظیم ⁦28⁩ تا ⁦64⁩)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "⁦44 dp⁩",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "فاصله ایمن لنز دوربین وسط (Cutout Gap)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جلوگیری از افتادن متن روی حفره دوربین (0 برای دوربین گوشه)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "⁦30 dp⁩",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اندازهٔ خودکار مخصوص هر فعالیت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "هر فعالیت با یک ضربه مستقیم در پهنا، ارتفاع و گردی گوشهٔ مورد نیاز محتوای خودش باز می‌شود؛ نه بزرگ‌تر و نه کوچک‌تر.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "موقعیت دوربین و رفتار نمایش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جابه‌جایی افقی (X Offset)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "مرکز (0)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جابه‌جایی عمودی (Y Offset)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "⁦0 dp⁩",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش ساعت در حالت آماده‌باش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش ساعت دقیق با ارقام هم‌عرض داخل کپسول",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "مخفی‌سازی خودکار هنگام بیکاری",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "ظاهر شدن کپسول فقط هنگام موسیقی، تماس، تایمر یا اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "جمع‌شدن خودکار پنل باز",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "۵ ثانیه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "۸ ثانیه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "۱۲ ثانیه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "خاموش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تطبیق خودکار با بریدگی دوربین",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "بریدگی دوربین شناسایی شد (Top: ⁦⁦84⁩⁩px)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "جابه‌جایی آزاد با کشیدن",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش در حالت افقی (Landscape)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "ژست‌های سفارشی و بازخورد لمسی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "بازخورد لمسی (Haptics)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هماهنگ با تنظیمات لرزش سیستم اندروید",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "حساسیت تشخیص ژست (Gesture Sensitivity)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "کم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "استاندارد",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "زیاد",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "لمس کوتاه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "باز یا بسته‌کردن پنل مخصوص فعالیت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "لمس طولانی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اقدام هوشمند (پاسخ / صدا)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کشیدن به چپ",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "آهنگ بعدی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کشیدن به راست",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "آهنگ قبلی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کشیدن به بالا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "بستن پنل / اعلان",
+  "aria": null,
+  "role": null
+ }
+]

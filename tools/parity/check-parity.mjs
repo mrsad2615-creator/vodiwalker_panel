@@ -1,0 +1,240 @@
+#!/usr/bin/env node
+/**
+ * Parity gate: compares the Android screens against the preview reference.
+ *
+ * INPUTS
+ *   tools/parity/reference/<SCREEN>.json   structure extracted from dynova-preview.html
+ *                                          (tools/parity/extract-preview.mjs)
+ *   DYNOVA/dynova/presentation/...         the Compose screens
+ *
+ * WHAT IT CHECKS
+ *   1. COVERAGE  — every visible label in the reference appears somewhere in the Kotlin
+ *                  presentation sources (after normalising Persian ZWNJ and bidi marks).
+ *                  A missing label means a row, section or control was never ported.
+ *   2. DENSITY   — for the controls the preview counts (setting rows, toggles, sliders,
+ *                  segmented controls, section headers), Android must provide at least
+ *                  the reference count. Fewer means a section was dropped.
+ *
+ * Ceilings in tools/parity/baseline.json record what the port has actually reached. They
+ * may only move DOWN by hand when a real gap is closed; the gate fails if any screen gets
+ * worse than its recorded ceiling. That makes regressions visible instead of silent.
+ *
+ * WHAT IT DOES NOT PROVE
+ *   Colour, spacing, typography, animation, or that a control is wired to real behaviour.
+ *   "Label present" is not "feature complete". See docs/preview-android-parity-fa.md.
+ *
+ * Usage:
+ *   node tools/parity/check-parity.mjs            # check
+ *   node tools/parity/check-parity.mjs --json     # machine-readable, for CI
+ *   node tools/parity/check-parity.mjs --update   # rewrite ceilings from current state
+ */
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const repo = path.resolve(here, '..', '..')
+const referenceDir = path.join(here, 'reference')
+const baselinePath = path.join(here, 'baseline.json')
+const presentationDir = path.join(repo, 'DYNOVA/dynova/presentation/src/main/kotlin/com/dynova/presentation')
+
+const SCREENS = {
+  DASHBOARD: ['SimpleHomeScreen'],
+  SETTINGS: ['SimpleSettingsScreen'],
+  APPEARANCE: ['AppearanceScreen'],
+  MUSIC: ['MusicSettingsScreen'],
+  NOTIFICATIONS: ['NotificationsSettingsScreen'],
+  ACTIVITIES: ['ActivitiesScreen'],
+  CUSTOMIZATION: ['CustomizationScreen'],
+  TITANIUM: ['TitaniumSettingsScreen'],
+  LEGACY_ADDITIONS: ['LegacyAdditionsScreen'],
+  PROFILES: ['SavedProfilesScreen'],
+  PERMISSIONS: ['PermissionsScreen'],
+  DIAGNOSTICS: ['DiagnosticsScreen']
+}
+
+const wantJson = process.argv.includes('--json')
+const update = process.argv.includes('--update')
+
+const FA_DIGITS = '۰۱۲۳۴۵۶۷۸۹'
+
+/**
+ * Strips bidi isolates, zero-width joiners and quotes so Persian text compares, and maps
+ * Persian digits to ASCII so "${'$'}{n} ثانیه" and "۶ ثانیه" describe the same label.
+ */
+function normalise (text) {
+  return String(text)
+    .replace(/[\u200b-\u200f\u2066-\u2069\u202a-\u202e]/g, '')
+    .replace(/[\u2018\u2019\u2032]/g, "'")
+    .replace(/\u00a0/g, ' ')
+    .replace(/[۰-۹]/g, d => String(FA_DIGITS.indexOf(d)))
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * Kotlin sources interpolate runtime values into strings. Collapsing every "${...}" to the
+ * digit 0 lets those templates match a reference label such as "نمایه‌ها (0/۱۲)".
+ */
+function flattenTemplates (text) {
+  return text.replace(/\$\{[^}]*\}/g, '0')
+}
+
+/**
+ * A reference label whose numbers come from runtime is matched with those numbers wildcarded,
+ * so "۱۳/۱۵ بررسی موفق" also matches a template that renders a different pair of counts.
+ */
+function labelPattern (label) {
+  const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return new RegExp(escaped.replace(/\d+/g, '\\d+'))
+}
+
+/**
+ * Labels that carry values only the running app can produce (measured dp, demo track titles,
+ * live counts rendered as prose). They cannot be matched against source text at all, so they
+ * are excluded from the coverage score and listed separately. Each entry is a claim that the
+ * number has a real source in the app; it is not a claim that the row exists.
+ */
+const DYNAMIC_LABEL_PATTERNS = [
+  /^[\d.,]+\s*(dp|px|ms|s|%|items?|BPM)?$/i,   // bare measurements: "204 dp", "112 BPM", "94%"
+  /^[\d.,]+\s*[×x]\s*[\d.,]+\s*dp/i,        // "199×44dp"
+  /^[●○\s]*OK$/i,                              // preview-only health glyph legend
+  /^[●○—\s]+$/,                                // the same legend's empty variant
+  /^—$/,
+  /^#[0-9A-F]{6}/i,                             // "#000000 · 1.00 α"
+  /^A A B A$/,                                  // demo section map of the sample track
+  /^DYNOVA · \d+$/                              // demo artwork badge
+]
+
+function readSources () {
+  const files = fs.readdirSync(presentationDir).filter(f => f.endsWith('.kt'))
+  const map = new Map()
+  let joined = ''
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(presentationDir, file), 'utf8')
+    map.set(file, text)
+    joined += '\n' + text
+  }
+  return { map, joined: normalise(flattenTemplates(joined)) }
+}
+
+/** Body text of a top-level composable, so counts are not polluted by its siblings. */
+function functionBody (source, name) {
+  const start = source.search(new RegExp(`fun\\s+${name}\\s*\\(`))
+  if (start < 0) return ''
+  let i = source.indexOf('(', start)
+  let depth = 0
+  for (; i < source.length; i++) {
+    if (source[i] === '(') depth++
+    else if (source[i] === ')') { depth--; if (depth === 0) { i++; break } }
+  }
+  const open = source.indexOf('{', i)
+  if (open < 0) return ''
+  depth = 0
+  for (let j = open; j < source.length; j++) {
+    if (source[j] === '{') depth++
+    else if (source[j] === '}') { depth--; if (depth === 0) return source.slice(open, j + 1) }
+  }
+  return source.slice(open)
+}
+
+const CONTROLS = ['DynovaSettingRow', 'DynovaToggle', 'DynovaSlider', 'DynovaSegmentedControl', 'DynovaSectionHeader']
+
+function analyseScreen (screen, sources) {
+  const nodes = JSON.parse(fs.readFileSync(path.join(referenceDir, `${screen}.json`), 'utf8'))
+  const counts = {}
+  for (const name of CONTROLS) counts[name] = 0
+  for (const node of nodes) if (node.component && node.component in counts) counts[node.component]++
+
+  const labels = []
+  const dynamic = []
+  for (const node of nodes) {
+    const text = normalise(node.text)
+    if (text.length <= 2) continue
+    if (DYNAMIC_LABEL_PATTERNS.some(pattern => pattern.test(text))) { dynamic.push(text); continue }
+    labels.push(text)
+  }
+  const unique = [...new Set(labels)]
+  const unmatched = unique.filter(label => !labelPattern(label).test(sources.joined))
+  // A label that only differs from the source by its numbers still counts as present.
+  const missing = unmatched.filter(label => !sources.joined.includes(label))
+
+  const bodies = SCREENS[screen].map(name => sourceBodyLookup(sources.rawMap, name)).join('\n')
+  const android = {}
+  for (const name of CONTROLS) android[name] = bodies.split(name).length - 1
+
+  return {
+    screen,
+    labels: unique.length,
+    dynamic: [...new Set(dynamic)].length,
+    matched: unique.length - missing.length,
+    missing: missing.slice(0, 40),
+    missingCount: missing.length,
+    reference: counts,
+    android
+  }
+}
+
+function sourceBodyLookup (map, name) {
+  for (const [, text] of map) {
+    if (text.includes(`fun ${name}(`)) return functionBody(text, name)
+  }
+  return ''
+}
+
+const raw = readSources()
+const sources = { joined: raw.joined, rawMap: raw.map }
+const results = Object.keys(SCREENS).map(screen => analyseScreen(screen, sources))
+
+// ---- ceiling comparison -----------------------------------------------------------------
+const baseline = fs.existsSync(baselinePath)
+  ? JSON.parse(fs.readFileSync(baselinePath, 'utf8'))
+  : { screens: {} }
+
+const failures = []
+for (const r of results) {
+  const ceiling = baseline.screens[r.screen]
+  if (!ceiling) continue
+  const seen = lens(r)
+  if (seen.labelsMatched < ceiling.labelsMatched) {
+    failures.push(`${r.screen}: label coverage fell from ${ceiling.labelsMatched} to ${seen.labelsMatched}`)
+  }
+  for (const name of CONTROLS) {
+    if (seen.controls[name] < (ceiling.controls[name] ?? 0)) {
+      failures.push(`${r.screen}: ${name} count fell from ${ceiling.controls[name]} to ${seen.controls[name]}`)
+    }
+  }
+}
+
+function lens (r) {
+  return { labelsMatched: r.matched, controls: r.android }
+}
+
+if (update) {
+  for (const r of results) baseline.screens[r.screen] = lens(r)
+  fs.writeFileSync(baselinePath, JSON.stringify(baseline, null, 1) + '\n')
+  console.log(`baseline updated: ${results.length} screens`)
+}
+
+if (wantJson) {
+  console.log(JSON.stringify({ results, failures }, null, 1))
+} else {
+  console.log('screen              labels   controls (android / reference)')
+  for (const r of results) {
+    const parts = CONTROLS.map(n => `${n.replace('Dynova', '')} ${r.android[n]}/${r.reference[n]}`)
+    console.log(
+      `${r.screen.padEnd(18)} ${String(r.matched).padStart(3)}/${String(r.labels).padEnd(3)}  ${parts.join(' · ')}`
+    )
+  }
+  const totalMissing = results.reduce((sum, r) => sum + r.missingCount, 0)
+  console.log(`\nlabels missing across all screens: ${totalMissing}`)
+  for (const r of results) {
+    if (r.missing.length) console.log(`  ${r.screen}: ${r.missing.slice(0, 6).map(m => JSON.stringify(m)).join(', ')}`)
+  }
+  if (failures.length) {
+    console.log('\nPARITY REGRESSIONS:')
+    for (const f of failures) console.log(`  ${f}`)
+  }
+}
+
+if (failures.length) process.exit(1)

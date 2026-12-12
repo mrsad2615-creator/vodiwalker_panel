@@ -37,6 +37,7 @@ import com.dynova.domain.model.IslandMotionStyle
 import com.dynova.domain.model.profileFor
 import com.dynova.overlay.TestScenario
 import com.dynova.designsystem.DynovaDivider
+import com.dynova.designsystem.DynovaIslandSignals
 import com.dynova.designsystem.DynovaPreviewAccents
 import com.dynova.designsystem.DynovaRadialProgressRing
 import com.dynova.designsystem.DynovaEmptyState
@@ -1322,6 +1323,46 @@ internal fun PermissionsScreen(
                 modifier = Modifier.dynovaPressable { deps.permissionRepository.refresh() })
         }
     ) {
+        // Reference parity (dynova-preview.html StudioScreens::PermissionsScreen): the screen opens
+        // with an island-readiness hero — a gauge over the real permission set, the wired state
+        // sentence, and a "n of 6 steps" line. It reports configuration only, never a health score.
+        item(key = "island_readiness") {
+            val steps = listOf(
+                perm.anyOverlayReady,
+                settings.islandEnabled,
+                perm.accessibilityOverlayConnected,
+                settings.overlayEngineMode != OverlayEngineMode.SUPER_STATUS_BAR ||
+                    settings.statusBarPlacement == StatusBarPlacement.COVER_STATUS_BAR,
+                perm.notificationListenerConnected,
+                perm.readPhoneStateGranted && perm.answerPhoneCallsGranted
+            )
+            val done = steps.count { it }
+            val fraction = done.toFloat() / steps.size
+            GlassHeroCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+                        DynovaText(if (isFa) "آمادگی جزیره" else "Island readiness",
+                            style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                        DynovaText(stateText, style = DynovaTheme.typography.body, color = colors.textHeadline, maxLines = 2)
+                        DynovaText("$done / ${steps.size} ${if (isFa) "مرحله" else "steps"}",
+                            style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 1)
+                    }
+                    DynovaRadialProgressRing(
+                        progress = fraction,
+                        color = if (done == steps.size) DynovaIslandSignals.Emerald else DynovaIslandSignals.Amber,
+                        size = 62.dp, strokeWidth = 4.dp
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            DynovaText("${(fraction * 100).roundToInt()}", style = DynovaTheme.typography.labelTabular,
+                                color = colors.textHeadline, maxLines = 1)
+                            DynovaText("%", style = DynovaTheme.typography.caption,
+                                color = colors.textSecondary, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
         item(key = "placement_status") {
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
                 DynovaSectionHeader(title = if (isFa) "۱. جایگاه جزیره" else "1. ISLAND POSITION")
@@ -1534,6 +1575,87 @@ internal fun DiagnosticsScreen(
         bottomInset = bottomInset,
         onBack = onBack
     ) {
+        // Reference parity (dynova-preview.html StudioScreens::DiagnosticsScreen): a readiness hero
+        // groups the same live telemetry into four clusters with a passing-checks gauge, and lists
+        // the failing checks underneath, each linking to the section that fixes it.
+        item(key = "engine_health") {
+            // Every entry is a real field of ServiceHealthSnapshot; nothing is fabricated.
+            val clusters = listOf(
+                Triple(if (isFa) "پنجره" else "Overlay", DynovaIcons.Island, DynovaPreviewAccents.Music) to listOf(
+                    health.superOverlayConnected || health.activeOverlayEngine != "STANDBY",
+                    health.overlayWindowAttached,
+                    health.statusBarHeightPx > 0,
+                    health.cutoutDetected
+                ),
+                Triple(if (isFa) "رسانه" else "Media", DynovaIcons.MusicNote, DynovaPreviewAccents.Privacy) to listOf(
+                    health.notificationListenerBound,
+                    health.mediaMonitorActive,
+                    health.audioHardwareActive,
+                    health.batteryReceiverRegistered
+                ),
+                Triple(if (isFa) "موتور" else "Engine", DynovaIcons.Sparkle, DynovaPreviewAccents.Alert) to listOf(
+                    health.renderEffectSupported,
+                    health.agslShaderSupported,
+                    health.overlayServiceRunning,
+                    health.screenInteractive
+                ),
+                Triple(if (isFa) "سیگنال" else "Signals", DynovaIcons.Bell, DynovaPreviewAccents.Rose) to listOf(
+                    !health.systemBatterySaverOn,
+                    !health.isLowRamDevice
+                )
+            )
+            val passed = clusters.sumOf { cluster -> cluster.second.count { it } }
+            val total = clusters.sumOf { cluster -> cluster.second.size }
+            val fraction = if (total == 0) 1f else passed.toFloat() / total
+            val failing = total - passed
+            GlassHeroCard {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12),
+                    verticalAlignment = Alignment.Top) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+                        DynovaText(if (isFa) "سلامت موتور" else "Engine health",
+                            style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                        DynovaText(if (failing == 0) {
+                            if (isFa) "همه‌چیز سالم" else "All systems nominal"
+                        } else {
+                            if (isFa) "$failing ایراد" else "$failing ${if (failing == 1) "issue" else "issues"}"
+                        }, style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 1)
+                        DynovaText("$passed/$total ${if (isFa) "بررسی موفق" else "checks passing"}",
+                            style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                    }
+                    DynovaRadialProgressRing(
+                        progress = fraction,
+                        color = if (failing == 0) DynovaIslandSignals.Emerald else DynovaIslandSignals.Amber,
+                        size = 62.dp, strokeWidth = 4.dp
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            DynovaText("${(fraction * 100).roundToInt()}", style = DynovaTheme.typography.labelTabular,
+                                color = colors.textHeadline, maxLines = 1)
+                            DynovaText("%", style = DynovaTheme.typography.caption,
+                                color = colors.textSecondary, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(DynovaSpacing.Space12))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                    clusters.forEach { (meta, checks) ->
+                        val (label, icon, accent) = meta
+                        val ok = checks.count { it }
+                        val complete = ok == checks.size
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                DynovaIcon(imageVector = icon, contentDescription = null,
+                                    size = 12.dp, tint = if (complete) accent else DynovaIslandSignals.Coral)
+                                DynovaText("$ok/${checks.size}", style = DynovaTheme.typography.captionTabular,
+                                    color = if (complete) accent else DynovaIslandSignals.Coral, maxLines = 1)
+                            }
+                            DynovaText(label, style = DynovaTheme.typography.caption,
+                                color = colors.textSecondary, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
         item(key = "health_matrix") {
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(title = if (isFa) "وضعیت زنده زیرسیستم‌ها" else "LIVE SUBSYSTEM TELEMETRY")

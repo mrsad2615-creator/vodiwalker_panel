@@ -60,6 +60,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.round
 
+/** A loop belongs to one MediaSession and track; it is cleared on track/session change. */
+data class MusicLoopState(
+    val sessionKey: String,
+    val trackSignature: String,
+    val startMs: Long,
+    val endMs: Long? = null,
+    val enabled: Boolean = false
+)
+
 enum class TestScenario {
     MUSIC,
     INCOMING_CALL,
@@ -105,6 +114,34 @@ class IslandCoordinator(
     val diagnostics: DiagnosticsLogger
 ) {
     private val priorityEngine = SmartPriorityEngine()
+    private val _musicLoop = MutableStateFlow<MusicLoopState?>(null)
+    val musicLoop: StateFlow<MusicLoopState?> = _musicLoop.asStateFlow()
+
+    fun markMusicLoopStart() {
+        val music = mediaEngine.activeMusic.value ?: return
+        if (!music.capabilities.canSeek || !music.isDurationKnown) return
+        val position = PlaybackPositionCalculator.compute(music, clock.elapsedRealtime()).currentPositionMs
+        _musicLoop.value = MusicLoopState(music.sessionKey, music.trackSignature, position)
+    }
+
+    /** Returns false if there is no matching start or if the span is under 250ms. */
+    fun markMusicLoopEnd(): Boolean {
+        val music = mediaEngine.activeMusic.value ?: return false
+        val loop = _musicLoop.value ?: return false
+        if (loop.sessionKey != music.sessionKey || loop.trackSignature != music.trackSignature ||
+            !music.capabilities.canSeek || !music.isDurationKnown) return false
+        val position = PlaybackPositionCalculator.compute(music, clock.elapsedRealtime()).currentPositionMs
+        if (position - loop.startMs < 250L) return false
+        _musicLoop.value = loop.copy(endMs = position, enabled = true)
+        return true
+    }
+
+    fun toggleMusicLoop() {
+        val loop = _musicLoop.value ?: return
+        if (loop.endMs != null) _musicLoop.value = loop.copy(enabled = !loop.enabled)
+    }
+
+    fun clearMusicLoop() { _musicLoop.value = null }
 
     private val requestedState = MutableStateFlow(IslandDisplayState.COMPACT)
     // Large continues to use the existing expanded safety/IME machinery. The compact
@@ -158,6 +195,32 @@ class IslandCoordinator(
     private var lastCallStatus: CallStatus? = null
 
     init {
+        // Poll only while a loop is armed. MediaSession transport is asynchronous, so
+        // this is an approximate loop, not sample-accurate PCM processing.
+        scope.launch {
+            musicLoop.collectLatest { loop ->
+                if (loop == null || !loop.enabled || loop.endMs == null) return@collectLatest
+                var lastSeekMs = Long.MIN_VALUE
+                while (isActive) {
+                    val music = mediaEngine.activeMusic.value
+                    if (music == null || music.sessionKey != loop.sessionKey ||
+                        music.trackSignature != loop.trackSignature || !music.capabilities.canSeek ||
+                        !music.isDurationKnown) {
+                        if (_musicLoop.value == loop) _musicLoop.value = null
+                        break
+                    }
+                    val now = clock.elapsedRealtime()
+                    val position = PlaybackPositionCalculator.compute(music, now).currentPositionMs
+                    if (music.isPlaying && position >= loop.endMs &&
+                        (lastSeekMs == Long.MIN_VALUE || now - lastSeekMs >= 1000L)) {
+                        lastSeekMs = now
+                        mediaEngine.seekTo(loop.startMs)
+                    }
+                    val remaining = (loop.endMs - position).coerceAtLeast(0L)
+                    delay(if (music.isPlaying) remaining.coerceIn(100L, 500L) else 500L)
+                }
+            }
+        }
         scope.launch {
             settingsRepository.settings.collect { s ->
                 hapticEngine.appHapticsEnabled = s.hapticsEnabled

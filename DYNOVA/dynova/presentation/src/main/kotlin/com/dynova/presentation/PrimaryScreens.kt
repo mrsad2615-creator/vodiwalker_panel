@@ -995,6 +995,8 @@ internal fun MusicSettingsScreen(
     val repo = coord.settingsRepository
     val settings by repo.settings.collectAsState()
     val music by coord.mediaEngine.activeMusic.collectAsState()
+    val musicLoop by coord.musicLoop.collectAsState()
+    var loopFeedback by remember { mutableStateOf<String?>(null) }
     val sessions by coord.mediaEngine.allSessions.collectAsState()
     val permissions by deps.permissionRepository.permissions.collectAsState()
     val installedApps by deps.installedAppsRepository.installedApps.collectAsState()
@@ -1435,6 +1437,28 @@ internal fun MusicSettingsScreen(
                                 coord.mediaEngine.seekTo((d * f).toLong())
                             }
                         )
+                        Spacer(Modifier.height(DynovaSpacing.Space8))
+                        val thisLoop = musicLoop?.takeIf { it.sessionKey == active.sessionKey && it.trackSignature == active.trackSignature }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                            GlassButton(text = "A", enabled = active.capabilities.canSeek && active.isDurationKnown,
+                                onClick = { coord.markMusicLoopStart(); loopFeedback = null }, modifier = Modifier.weight(1f))
+                            GlassButton(text = "B", enabled = thisLoop != null && active.capabilities.canSeek,
+                                onClick = { loopFeedback = if (coord.markMusicLoopEnd()) null else if (isFa) "فاصلهٔ A تا B باید دست‌کم ۲۵۰ میلی‌ثانیه باشد." else "A–B must span at least 250 ms." },
+                                modifier = Modifier.weight(1f))
+                            GlassButton(text = if (thisLoop?.enabled == true) { if (isFa) "توقف" else "Pause" } else { if (isFa) "تکرار" else "Loop" },
+                                enabled = thisLoop?.endMs != null, onClick = coord::toggleMusicLoop, modifier = Modifier.weight(1f))
+                            GlassButton(text = if (isFa) "حذف" else "Clear", enabled = thisLoop != null,
+                                onClick = { coord.clearMusicLoop(); loopFeedback = null }, modifier = Modifier.weight(1f))
+                        }
+                        if (thisLoop != null) {
+                            Spacer(Modifier.height(6.dp))
+                            val end = thisLoop.endMs?.let(TimeFormatter::formatDuration) ?: "—"
+                            DynovaText("A ${TimeFormatter.formatDuration(thisLoop.startMs)}  ·  B $end",
+                                style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                            DynovaText(if (isFa) "تکرار با فرمان پلیر انجام می‌شود و ممکن است دقیق نباشد." else "Loop uses player seek commands and may not be sample-accurate.",
+                                style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                        }
+                        loopFeedback?.let { DynovaText(it, style = DynovaTheme.typography.caption, color = colors.textSecondary) }
                         Spacer(Modifier.height(DynovaSpacing.Space16))
                         Row(
                             modifier = Modifier.fillMaxWidth(),

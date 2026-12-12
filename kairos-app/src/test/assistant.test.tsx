@@ -182,7 +182,7 @@ describe('home intelligence', () => {
     const dialog = screen.getByRole('dialog', { name: 'زمان‌بندی برنامهٔ امروز' });
     fireEvent.change(within(dialog).getByLabelText('شروع از'), { target: { value: '10:00' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'پیش‌نمایش زمان‌ها' }));
-    const preview = await within(dialog).findByRole('region', { name: 'پیش‌نمایش برنامه' });
+    await within(dialog).findByRole('region', { name: 'پیش‌نمایش برنامه' });
     expect((await db.tasks.get('tsk-plan-1'))?.dueTime).toBeNull();
     expect((await db.tasks.get('tsk-plan-1'))?.plannedStartTime).toBeUndefined();
     fireEvent.click(within(dialog).getByRole('button', { name: 'تأیید و ثبت زمان‌ها' }));

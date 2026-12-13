@@ -1,5 +1,7 @@
 package com.dynova.overlay
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.draw.drawBehind
 import android.graphics.Bitmap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -3226,19 +3228,112 @@ private fun ExpandedBatteryContent(
         }
     }
 
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.CenterVertically) {
-        DynovaRadialProgressRing(progress = (battery.percentage / 100f).coerceIn(0f, 1f),
-            color = tone, size = 64.dp, strokeWidth = 4.dp) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                DynovaIcon(if (battery.isCharging) DynovaIcons.Bolt else DynovaIcons.Battery,
-                    contentDescription = null, tint = tone, size = 15.dp)
-                DynovaText("${battery.percentage}%", style = DynovaTheme.typography.labelTabular, color = tone, maxLines = 1)
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            // ChargingOrb: 52dp radial orb with a orbiting conic arc while current is flowing, so a
+            // live charge reads as live rather than as a static battery glyph.
+            val orbSpin by if (battery.isCharging) {
+                val t = rememberInfiniteTransition(label = "chargeArc")
+                t.animateFloat(0f, 360f,
+                    infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "arc")
+            } else {
+                remember { mutableFloatStateOf(0f) }
+            }
+            Box(
+                modifier = Modifier
+                    .size(52.dp)
+                    .clip(CircleShape)
+                    .background(
+                        Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.00f to tone.copy(alpha = 0.50f),
+                                0.54f to tone.copy(alpha = 0.16f),
+                                1.00f to colors.background.copy(alpha = 0.85f)
+                            ),
+                            center = Offset(52 * 0.34f, 52 * 0.26f),
+                            radius = 52f
+                        )
+                    )
+                    .border(1.dp, tone.copy(alpha = 0.50f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                if (battery.isCharging) {
+                    Box(
+                        Modifier
+                            .fillMaxSize()
+                            .graphicsLayer { rotationZ = orbSpin }
+                            .drawBehind {
+                                drawArc(
+                                    brush = Brush.sweepGradient(
+                                        listOf(Color.Transparent, tone.copy(alpha = 0.42f), Color.Transparent)
+                                    ),
+                                    startAngle = 0f, sweepAngle = 96f, useCenter = false,
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = size.minDimension * 0.5f)
+                                )
+                            }
+                    )
+                }
+                DynovaIcon(
+                    imageVector = if (battery.isLowBattery && !battery.isCharging) DynovaIcons.Battery else DynovaIcons.Bolt,
+                    contentDescription = null, tint = tone, size = 23.dp
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Row(verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    DynovaText("${battery.percentage}",
+                        style = DynovaTheme.typography.displayCompact.copy(fontSize = 32.sp, lineHeight = 36.sp),
+                        color = colors.textHeadline, maxLines = 1)
+                    DynovaText("%", style = DynovaTheme.typography.label.copy(fontSize = 16.sp),
+                        color = tone, maxLines = 1)
+                }
+                DynovaText(headline, style = DynovaTheme.typography.label, color = tone, maxLines = 1)
+            }
+            if (watts != null && watts > 0f) {
+                // ChargingWattBadge
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(tone.copy(alpha = 0.15f))
+                        .border(0.75.dp, tone.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    DynovaIcon(DynovaIcons.Bolt, contentDescription = null, tint = tone, size = 13.dp)
+                    DynovaText("${watts.roundToInt()}W", style = DynovaTheme.typography.labelTabular,
+                        color = tone, maxLines = 1)
+                }
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            DynovaText(headline, style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 2)
-            DynovaText(meta, style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 2)
+        // 10-cell charge gauge, preview geometry: filled cells in the charge tone, the boundary cell
+        // half-lit so a mid-cell percentage still reads.
+        Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.Bottom) {
+            val cells = 10
+            val full = (battery.percentage / 100f * cells)
+            repeat(cells) { i ->
+                val alpha = when {
+                    i + 1 <= full.toInt() -> 1f
+                    i == full.toInt() -> 0.45f
+                    else -> 0.10f
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(26.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(tone.copy(alpha = alpha))
+                )
+            }
+        }
+        // Stats strip: meta broken into labelled columns, which is what the preview's
+        // EnergyColumnInstrument conveys in one glance.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DynovaText(meta, style = DynovaTheme.typography.caption,
+                color = colors.textSecondary, maxLines = 2, modifier = Modifier.weight(1f))
         }
     }
 }

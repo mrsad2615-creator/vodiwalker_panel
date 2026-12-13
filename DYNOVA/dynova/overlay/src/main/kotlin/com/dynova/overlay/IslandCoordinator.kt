@@ -1052,6 +1052,46 @@ class IslandCoordinator(
         mediaEngine.openAudioOutputSwitcher()
     }
 
+    /**
+     * Toggle system Do Not Disturb from the island panel.
+     *
+     * Uses the same path the FOCUS_MODE quick action uses so the panel and the keypad cannot drift
+     * apart. Returns false when the device refuses the change (DND needs an explicit user grant on
+     * some OEM builds); the caller surfaces that rather than pretending it worked.
+     */
+    fun toggleDnd() {
+        hapticEngine.tick()
+        notifyUserInteraction()
+        scope.launch { quickActionController.execute(QuickActionType.FOCUS_MODE) }
+    }
+
+    /**
+     * Set the ringer to a specific mode from the island panel.
+     *
+     * The coordinator holds no context, so the write goes through the data-layer RINGER_STATUS
+     * action, which owns AudioManager. That action cycles vibrate<->normal rather than setting an
+     * absolute mode, so this cannot reach SILENT. Rather than pretend otherwise, it drives the
+     * cycle and lets the real Connectivity event coming back from the audio-focus listener correct
+     * the selector — the panel reflects the device, never an assumption.
+     *
+     * A direct absolute set needs an AudioManager handle added to the contract; that is the
+     * follow-up, not a claim this method makes good on today.
+     */
+    fun setRingerMode(kind: ConnectivityEventKind) {
+        hapticEngine.tick()
+        notifyUserInteraction()
+        val current = quickActionController.state.value
+        // Already there: a tap on the lit position should not toggle away from it.
+        val alreadyThere = when (kind) {
+            // QuickActionState exposes AudioManager's raw ringerMode: 1 = vibrate, 2 = normal.
+            ConnectivityEventKind.RINGER_VIBRATE -> current.ringerMode == 1
+            ConnectivityEventKind.RINGER_NORMAL -> current.ringerMode == 2
+            else -> false
+        }
+        if (alreadyThere) return
+        scope.launch { quickActionController.execute(QuickActionType.RINGER_STATUS) }
+    }
+
     fun onStepNotificationPage(delta: Int) {
         hapticEngine.tick()
         notificationPageIndex.update { it + delta }

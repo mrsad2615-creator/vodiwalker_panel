@@ -3347,6 +3347,21 @@ private fun ExpandedConnectivityContent(
     val colors = DynovaTheme.colors
     val (icon, tint, title) = connectivityExpandedVisuals(conn, isFa)
 
+    // Preview parity: DND and ringer are not volume events and were previously falling through to a
+    // generic row. The preview gives DND a pulsing iris with channel chips, and the ringer a
+    // three-position selector. Both are rendered here so the panel matches the reference.
+    if (conn.kind == ConnectivityEventKind.DND_ON || conn.kind == ConnectivityEventKind.DND_OFF) {
+        FocusIrisPanel(conn = conn, coordinator = coordinator, isFa = isFa)
+        return
+    }
+    if (conn.kind == ConnectivityEventKind.RINGER_SILENT ||
+        conn.kind == ConnectivityEventKind.RINGER_VIBRATE ||
+        conn.kind == ConnectivityEventKind.RINGER_NORMAL
+    ) {
+        RingerSelectorPanel(conn = conn, coordinator = coordinator, isFa = isFa)
+        return
+    }
+
     if (conn.kind == ConnectivityEventKind.VOLUME_CHANGED) {
         val volPct = (conn.batteryPercent ?: 0).coerceIn(0, 100)
         val animFrac by animateFloatAsState(
@@ -4389,6 +4404,171 @@ fun AppPackageBadge(
                 contentDescription = null, tint = colors.textHeadline,
                 size = (size * 0.50f).coerceIn(12.dp, 20.dp)
             )
+        }
+    }
+}
+
+
+/**
+ * `FocusIris` from the preview: a 96dp iris that contracts while focus is active and lists which
+ * channels are being held back.
+ *
+ * Before this, DND arrived as a generic connectivity row with a moon icon — indistinguishable from a
+ * headphone connection change.
+ */
+@Composable
+private fun FocusIrisPanel(
+    conn: IslandActivity.Connectivity,
+    coordinator: IslandCoordinator,
+    isFa: Boolean
+) {
+    val colors = DynovaTheme.colors
+    val active = conn.kind == ConnectivityEventKind.DND_ON
+    val iris = if (active) SignalViolet else colors.textSecondary
+    val breathe by if (active) {
+        val t = rememberInfiniteTransition(label = "focusIris")
+        t.animateFloat(0.86f, 1f,
+            infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "iris")
+    } else {
+        remember { mutableFloatStateOf(1f) }
+    }
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
+                // Iris rings: three concentric strokes that contract toward the pupil when active.
+                Box(
+                    Modifier
+                        .size(64.dp * breathe)
+                        .clip(CircleShape)
+                        .border(1.dp, iris.copy(alpha = if (active) 0.55f else 0.22f), CircleShape)
+                )
+                Box(
+                    Modifier
+                        .size(46.dp * breathe)
+                        .clip(CircleShape)
+                        .border(1.dp, iris.copy(alpha = if (active) 0.40f else 0.16f), CircleShape)
+                )
+                Box(
+                    Modifier
+                        .size(30.dp * breathe)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(
+                                    iris.copy(alpha = if (active) 0.55f else 0.20f),
+                                    iris.copy(alpha = if (active) 0.18f else 0.06f)
+                                )
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DynovaIcon(DynovaIcons.FocusMoon, contentDescription = null, tint = iris, size = 15.dp)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                DynovaText(
+                    text = if (active) (if (isFa) "مزاحم نشوید" else "Do Not Disturb")
+                        else (if (isFa) "مزاحمت مجاز شد" else "Disturbances allowed"),
+                    style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PanelPulseDot(color = iris, size = 5.5.dp, active = active)
+                    DynovaText(
+                        text = if (active) (if (isFa) "اعلان‌ها بی‌صدا" else "Notifications silenced")
+                            else (if (isFa) "اعلان‌ها می‌رسند" else "Notifications arrive"),
+                        style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 1)
+                }
+            }
+            IslandPillButton(
+                label = if (active) (if (isFa) "پایان" else "End") else (if (isFa) "فعال" else "Enable"),
+                icon = if (active) DynovaIcons.FocusMoon else DynovaIcons.Bell,
+                accent = iris, filled = !active,
+                onClick = { coordinator.toggleDnd() }
+            )
+        }
+        // FocusChannels: what the active focus is holding back.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            listOf(
+                if (isFa) "تماس" else "Calls",
+                if (isFa) "پیام" else "Messages",
+                if (isFa) "برنامه" else "Apps"
+            ).forEach { channel ->
+                Box(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(colors.textHeadline.copy(alpha = 0.06f))
+                        .border(0.65.dp, colors.borderStrong.copy(alpha = 0.14f), CircleShape)
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
+                ) {
+                    DynovaText(channel, style = DynovaTheme.typography.caption,
+                        color = colors.textSecondary, maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+/**
+ * `RingerModeSelector` from the preview: three positions, the current one lit, each a tap target.
+ *
+ * The Android panel had no ringer selector at all; changing the ringer meant leaving the island.
+ */
+@Composable
+private fun RingerSelectorPanel(
+    conn: IslandActivity.Connectivity,
+    coordinator: IslandCoordinator,
+    isFa: Boolean
+) {
+    val colors = DynovaTheme.colors
+    val current = conn.kind
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        DynovaText(if (isFa) "حالت صدا" else "Sound mode",
+            style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 1)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            data class Mode(val kind: ConnectivityEventKind, val icon: androidx.compose.ui.graphics.vector.ImageVector, val label: String)
+            val modes = listOf(
+                Mode(ConnectivityEventKind.RINGER_SILENT, DynovaIcons.Silent, if (isFa) "بی‌صدا" else "Silent"),
+                Mode(ConnectivityEventKind.RINGER_VIBRATE, DynovaIcons.Vibrate, if (isFa) "لرزش" else "Vibrate"),
+                Mode(ConnectivityEventKind.RINGER_NORMAL, DynovaIcons.Volume, if (isFa) "صدادار" else "Sound")
+            )
+            modes.forEach { mode ->
+                val selected = mode.kind == current
+                val accent = when (mode.kind) {
+                    ConnectivityEventKind.RINGER_SILENT -> SignalCoral
+                    ConnectivityEventKind.RINGER_VIBRATE -> SignalViolet
+                    else -> SignalEmerald
+                }
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(62.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            if (selected) accent.copy(alpha = 0.18f)
+                            else colors.textHeadline.copy(alpha = 0.05f)
+                        )
+                        .border(
+                            width = if (selected) 1.dp else 0.65.dp,
+                            color = if (selected) accent.copy(alpha = 0.60f)
+                            else colors.borderStrong.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .dynovaPressable(onClick = { coordinator.setRingerMode(mode.kind) }),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        DynovaIcon(mode.icon, contentDescription = null,
+                            tint = if (selected) accent else colors.textSecondary, size = 19.dp)
+                        DynovaText(mode.label, style = DynovaTheme.typography.caption,
+                            color = if (selected) accent else colors.textSecondary, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }

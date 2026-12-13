@@ -1,5 +1,6 @@
 package com.dynova.presentation
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
@@ -364,13 +365,29 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
             GlassCard {
                 DynovaText(if (fa) "همراه پیکسلی" else "Pixel companion", style = DynovaTheme.typography.title, color = colors.textHeadline)
                 Spacer(Modifier.height(8.dp))
+                val homeMusic = presentation.allActiveActivities
+                    .filterIsInstance<com.dynova.domain.model.IslandActivity.Music>()
+                    .firstOrNull()
                 PixelCompanionStage(
-                    playing = companionDemo || presentation.allActiveActivities.any { it is com.dynova.domain.model.IslandActivity.Music && it.isPlaying },
+                    playing = companionDemo || homeMusic?.isPlaying == true,
                     screenOn = screenOn, batterySaver = settings.batterySaverMode, height = 200.dp,
-                    stageFx = settings.companionStageFx, intensity = settings.companionIntensity)
+                    stageFx = settings.companionStageFx, intensity = settings.companionIntensity,
+                    accent = homeMusic?.accentColorArgb?.let { Color(it) } ?: Color(0xFFFF729F),
+                    secondaryAccent = homeMusic?.secondaryAccentArgb?.let { Color(it) } ?: Color(0xFFA477FF),
+                    tertiaryAccent = homeMusic?.tertiaryAccentArgb?.let { Color(it) } ?: Color(0xFF20CFFF),
+                    bpm = homeMusic?.bpm ?: 0,
+                    sectionLabel = if (fa) "استراحت" else "REST",
+                    phraseLabel = "AABA"
+                )
                 Spacer(Modifier.height(8.dp))
-                DynovaText(if (fa) "با پخش موسیقی حرکت می‌کند؛ حرکت با ضرب واقعی صدا همگام نیست." else "Moves while music plays; motion is not synchronized to the audio beat.",
-                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                // The stage draws real lighting and real playback-driven motion, but it does not
+                // analyse the audio: no beat detection exists in this app. Saying so here is the
+                // difference between a decorative stage and a claim about synchronisation.
+                DynovaText(
+                    if (fa) "حرکت با وضعیت پخش جلو می‌رود؛ تحلیل ضرب صدا در این نسخه نیست. BPM فقط وقتی نمایش داده می‌شود که اپ پخش‌کننده خودش اعلامش کند."
+                    else "Motion follows playback state; there is no beat analysis in this build. BPM appears only when the player itself reports it.",
+                    style = DynovaTheme.typography.caption, color = colors.textSecondary
+                )
                 Spacer(Modifier.height(8.dp))
                 GlassButton(text = if (companionDemo) { if (fa) "پایان نمونه" else "Stop demo" } else { if (fa) "نمونهٔ رقص" else "Dance demo" },
                     onClick = { companionDemo = !companionDemo }, modifier = Modifier.fillMaxWidth())

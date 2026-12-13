@@ -69,7 +69,7 @@ import com.dynova.designsystem.DynovaTheme
  * What is drawn here versus what the preview draws: the preview composites a multi-part pixel rig
  * (ears / hair / head variants / torso / legs) layered on a canvas and driven by a choreography
  * state machine. That rig's PNG parts are not in this repository — the preview references them as
- * external `./assets/*.png` files that were never added. So this draws the stage, the environment,
+ * external `assets/dynova_pixel_rig_*.png` files that were never added. So this draws the stage, the environment,
  * the lighting and the HUD for real, and composites the app's existing single `pixel_companion`
  * sprite on top with a playback-driven dance motion. The stage is genuine; the articulated
  * multi-part rig is not, and will not be claimed as such.

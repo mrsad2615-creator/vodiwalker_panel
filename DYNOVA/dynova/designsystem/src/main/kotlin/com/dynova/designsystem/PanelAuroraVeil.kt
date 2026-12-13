@@ -78,7 +78,7 @@ fun PanelAuroraVeil(
             val driftX = -2.5f * t // preview: translate(-2.5%, 1.8%) at the half cycle
             val driftY = 1.8f * t
             val scale = 1f + 0.06f * t
-            translate(dx = driftX / 100f * size.width, dy = driftY / 100f * size.height) {
+            translate(left = driftX / 100f * size.width, top = driftY / 100f * size.height) {
                 scaleWash(scale) {
                     val w = size.width
                     val h = size.height

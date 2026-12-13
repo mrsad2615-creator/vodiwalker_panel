@@ -2675,7 +2675,7 @@ private fun ExpandedCallContent(
                     val levels = remember(screenInteractive) {
                         (0 until 22).map { i ->
                             val s = i / 21f
-                            val g = kotlin.math.sin(s * Math.PI).toFloat().pow(0.75f)
+                            val g = Math.pow(kotlin.math.sin(s * Math.PI).toDouble(), 0.75).toFloat()
                             (0.14f + g * (0.5f + 0.42f * kotlin.math.sin(s * 11f))).coerceIn(0.06f, 1f)
                         }
                     }

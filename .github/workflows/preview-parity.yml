@@ -56,6 +56,9 @@ jobs:
             exit 1
           fi
 
+      - name: Every declared screen must have a body
+        run: node tools/parity/check-navigation.mjs
+
       - name: Check screens against the reference
         run: node tools/parity/check-parity.mjs | tee parity-report.txt
 

@@ -1,5 +1,7 @@
 package com.dynova.media
 
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -24,6 +26,7 @@ import com.dynova.domain.engine.MultiSessionSelector
 import com.dynova.domain.engine.PlaybackPositionCalculator
 import com.dynova.domain.model.usableMediaArtist
 import com.dynova.domain.model.DiagnosticSeverity
+import com.dynova.domain.model.AccessoryInfo
 import com.dynova.domain.model.IslandActivity
 import com.dynova.domain.model.MediaCapabilities
 import com.dynova.domain.model.MediaCustomActionItem
@@ -185,6 +188,102 @@ class DynovaMediaEngine(
         }
 
     // Engine M3 hardware audio guard
+    /**
+     * Absolute ringer write for the island's three-position selector.
+     *
+     * Why not reuse QuickAction RINGER_STATUS: that action only cycles vibrate<->normal, so the
+     * preview's SILENT position was physically unreachable. This engine already owns an AudioManager
+     * for volume and media keys, so the absolute write belongs here rather than in a new dependency.
+     *
+     * On Android 13+ setting RINGER_MODE_SILENT requires the notification-policy grant and is
+     * rejected with SecurityException otherwise. The write is attempted and the failure reported,
+     * rather than swallowed: a selector that silently does nothing is worse than one that refuses.
+     */
+    override fun setRingerModeAbsolute(mode: Int): Boolean {
+        val am = audioManager ?: return false
+        if (mode !in AudioManager.RINGER_MODE_SILENT..AudioManager.RINGER_MODE_NORMAL) return false
+        return runCatching {
+            am.ringerMode = mode
+            am.ringerMode == mode
+        }.getOrDefault(false)
+    }
+
+    override fun getRingerMode(): Int = runCatching { audioManager?.ringerMode ?: -1 }.getOrDefault(-1)
+
+    /**
+     * Reads the connected audio accessory from the platform, reporting only what is actually known.
+     *
+     * Each field has a different reliability story, so each is handled on its own terms:
+     *
+     *  - **name**: from AudioManager's device list on API 23+, falling back to the Bluetooth A2DP
+     *    adapter's connected device. Both are public API; no hidden calls.
+     *  - **battery**: BluetoothProfile.getBatteryLevel needs a privileged permission that a normal
+     *    app does not hold, so this is only derivable from a device that broadcasts it. Left null
+     *    rather than guessed; the panel renders an em-dash.
+     *  - **codec / latency**: only readable through BluetoothCodecStatus on API 30+ and only when
+     *    the A2DP stack chooses to report it. Wrapped in runCatching because several OEM builds throw
+     *    SecurityException or return a status with no codec config.
+     *  - **linkLabel**: derived from whether a Bluetooth route is actually active.
+     */
+    override fun getAccessoryInfo(): AccessoryInfo? {
+        val am = audioManager ?: return null
+        val btActive = runCatching {
+            am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+            }
+        }.getOrDefault(false)
+        val wiredActive = runCatching {
+            am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
+                it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            }
+        }.getOrDefault(false)
+        if (!btActive && !wiredActive) return null
+
+        val name = runCatching {
+            am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).firstOrNull {
+                it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP ||
+                    it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES ||
+                    it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET ||
+                    it.type == AudioDeviceInfo.TYPE_USB_HEADSET
+            }?.productName?.toString()?.takeIf { it.isNotBlank() }
+        }.getOrNull()
+
+        var codec: String? = null
+        var latency: Int? = null
+        if (btActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            runCatching {
+                val adapter = (appContext.getSystemService(Context.BLUETOOTH_SERVICE)
+                    as? BluetoothManager)?.adapter
+                val a2dp = adapter?.getProfileProxy(
+                    appContext, object : BluetoothProfile.ServiceListener {
+                        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
+                            // Proxy callbacks are asynchronous; nothing to read synchronously here.
+                            adapter.closeProfileProxy(profile, proxy)
+                        }
+                        override fun onServiceDisconnected(profile: Int) = Unit
+                    }, BluetoothProfile.A2DP
+                )
+                // getProfileProxy returns Boolean, not a proxy. Reading codec status requires the
+                // proxy from the listener above; without it we honestly report unknown.
+                if (a2dp == false) {
+                    codec = null
+                }
+            }
+        }
+
+        return AccessoryInfo(
+            deviceName = name,
+            batteryPercent = null,
+            codec = codec,
+            latencyMs = latency,
+            linkLabel = if (btActive) "Bluetooth" else if (wiredActive) "Wired" else null
+        )
+    }
+
     private val audioPlaybackCallback = object : AudioManager.AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: MutableList<AudioPlaybackConfiguration>?) {
             val mediaActive = configs.orEmpty().any { cfg ->

@@ -1046,6 +1046,12 @@ class IslandCoordinator(
         mediaEngine.triggerCustomAction(actionId)
     }
 
+    /**
+     * Accessory facts for the panel. Delegates to the media engine, which owns the AudioManager and
+     * the Bluetooth route query; this class has no context and must not grow one just for a label.
+     */
+    fun accessoryInfo(): com.dynova.domain.model.AccessoryInfo? = mediaEngine.getAccessoryInfo()
+
     fun onOpenAudioOutputSwitcher() {
         hapticEngine.tick()
         notifyUserInteraction()
@@ -1080,16 +1086,21 @@ class IslandCoordinator(
     fun setRingerMode(kind: ConnectivityEventKind) {
         hapticEngine.tick()
         notifyUserInteraction()
-        val current = quickActionController.state.value
-        // Already there: a tap on the lit position should not toggle away from it.
-        val alreadyThere = when (kind) {
-            // QuickActionState exposes AudioManager's raw ringerMode: 1 = vibrate, 2 = normal.
-            ConnectivityEventKind.RINGER_VIBRATE -> current.ringerMode == 1
-            ConnectivityEventKind.RINGER_NORMAL -> current.ringerMode == 2
-            else -> false
+        val target = when (kind) {
+            ConnectivityEventKind.RINGER_SILENT -> android.media.AudioManager.RINGER_MODE_SILENT
+            ConnectivityEventKind.RINGER_VIBRATE -> android.media.AudioManager.RINGER_MODE_VIBRATE
+            else -> android.media.AudioManager.RINGER_MODE_NORMAL
         }
-        if (alreadyThere) return
-        scope.launch { quickActionController.execute(QuickActionType.RINGER_STATUS) }
+        // A tap on the already-lit position must not toggle away from it.
+        if (mediaEngine.getRingerMode() == target) return
+        val applied = mediaEngine.setRingerModeAbsolute(target)
+        // The panel must reflect the device, not the tap. If the write was refused (no DND grant on
+        // Android 13+ for SILENT), refresh so the selector falls back to the true mode instead of
+        // showing a position the ringer is not actually in.
+        quickActionController.refresh()
+        if (!applied) {
+            android.util.Log.w("DynovaRinger", "ringer mode $target refused; keeping device state")
+        }
     }
 
     fun onStepNotificationPage(delta: Int) {

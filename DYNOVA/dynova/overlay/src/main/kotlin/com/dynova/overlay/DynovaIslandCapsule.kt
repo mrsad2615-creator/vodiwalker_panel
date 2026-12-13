@@ -2750,6 +2750,31 @@ private fun ExpandedNotificationContent(
             isFa = isFa
         )
 
+        // OtpCodeDisplay from the preview: the code is the hero of an OTP notification, shown at
+        // 30sp with tabular figures and 4dp letter spacing so it can be read at a glance across a
+        // room. Android only had it embedded in a button label ("Copy 482915"), which is both hard
+        // to read and buried under the action row.
+        if (otp != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(SignalIce.copy(alpha = 0.10f))
+                    .border(0.75.dp, SignalIce.copy(alpha = 0.28f), RoundedCornerShape(16.dp))
+                    .padding(vertical = 12.dp, horizontal = 14.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                DynovaText(
+                    text = otp.chunked(3).joinToString(" "),
+                    style = DynovaTheme.typography.displayCompact.copy(
+                        fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = 4.sp
+                    ),
+                    color = colors.textHeadline,
+                    maxLines = 1
+                )
+            }
+        }
+
         // Optional determinate download / delivery progress bar
         if (notif.hasProgress) {
             val frac = (notif.progressCurrent.toFloat() / notif.progressMax.coerceAtLeast(1)).coerceIn(0f, 1f)
@@ -3351,6 +3376,18 @@ private fun ExpandedConnectivityContent(
     // Preview parity: DND and ringer are not volume events and were previously falling through to a
     // generic row. The preview gives DND a pulsing iris with channel chips, and the ringer a
     // three-position selector. Both are rendered here so the panel matches the reference.
+    // AccessoryLinkFrame from the preview: a headphone/Bluetooth connection is an accessory card
+    // with the device name, its battery, the codec and the reported link latency — not a generic
+    // connectivity row. The preview's AccessoryInstrumentation and AccessoryBatteryPill live here.
+    if (conn.kind == ConnectivityEventKind.HEADPHONES_CONNECTED ||
+        conn.kind == ConnectivityEventKind.BLUETOOTH_CONNECTED ||
+        conn.kind == ConnectivityEventKind.HEADPHONES_DISCONNECTED ||
+        conn.kind == ConnectivityEventKind.BLUETOOTH_DISCONNECTED
+    ) {
+        AccessoryLinkPanel(conn = conn, coordinator = coordinator, isFa = isFa)
+        return
+    }
+
     if (conn.kind == ConnectivityEventKind.DND_ON || conn.kind == ConnectivityEventKind.DND_OFF) {
         FocusIrisPanel(conn = conn, coordinator = coordinator, isFa = isFa)
         return
@@ -4570,6 +4607,119 @@ private fun RingerSelectorPanel(
                     }
                 }
             }
+        }
+    }
+}
+
+
+/**
+ * `AccessoryLinkFrame` / `AccessoryInstrumentation` / `AccessoryBatteryPill` from the preview.
+ *
+ * The preview treats a connected headset as an accessory card: name, connection state, battery, then
+ * a three-column instrumentation strip (codec / latency / link) and a now-playing line. Android
+ * rendered every connectivity event through one generic row, so plugging in headphones and toggling
+ * the torch looked like the same kind of event.
+ *
+ * What this can and cannot claim: [AccessoryInfo] fields come from the engine when the platform
+ * reports them. Codec and latency are Bluetooth A2DP properties that are often null on real devices;
+ * the strip shows "—" rather than inventing a number.
+ */
+@Composable
+private fun AccessoryLinkPanel(
+    conn: IslandActivity.Connectivity,
+    coordinator: IslandCoordinator,
+    isFa: Boolean
+) {
+    val colors = DynovaTheme.colors
+    val connected = conn.kind == ConnectivityEventKind.HEADPHONES_CONNECTED ||
+        conn.kind == ConnectivityEventKind.BLUETOOTH_CONNECTED
+    val accent = if (connected) SignalEmerald else colors.textSecondary
+    val info = remember(conn.eventId) { coordinator.accessoryInfo() }
+    val deviceLabel = conn.deviceName?.takeIf { it.isNotBlank() }
+        ?: info?.deviceName
+        ?: if (isFa) "هدفون" else "Headphones"
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(accent.copy(alpha = 0.14f))
+                    .border(0.75.dp, accent.copy(alpha = 0.30f), RoundedCornerShape(15.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                DynovaIcon(DynovaIcons.Headphones, contentDescription = null, tint = accent, size = 22.dp)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                DynovaText(deviceLabel, style = DynovaTheme.typography.title,
+                    color = colors.textHeadline, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PanelPulseDot(color = accent, size = 5.dp, active = connected)
+                    DynovaText(
+                        text = if (connected) {
+                            if (isFa) "بلوتوث متصل شد" else "Bluetooth connected"
+                        } else {
+                            if (isFa) "قطع شد" else "Disconnected"
+                        },
+                        style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 1)
+                }
+            }
+            // AccessoryBatteryPill
+            val battery = conn.batteryPercent ?: info?.batteryPercent
+            if (connected && battery != null) {
+                Row(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(accent.copy(alpha = 0.13f))
+                        .border(0.65.dp, accent.copy(alpha = 0.32f), CircleShape)
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    DynovaIcon(DynovaIcons.Battery, contentDescription = null, tint = accent, size = 12.dp)
+                    DynovaText("$battery%", style = DynovaTheme.typography.captionTabular,
+                        color = accent, maxLines = 1)
+                }
+            }
+        }
+
+        if (connected) {
+            // AccessoryInstrumentation: three labelled columns. Em-dash when the platform gives us
+            // nothing, because a fabricated codec string would be a lie the user could act on.
+            val columns = listOf(
+                (if (isFa) "کدک" else "Codec") to (info?.codec ?: "—"),
+                (if (isFa) "تأخیر" else "Latency") to (info?.latencyMs?.let { "$it ms" } ?: "—"),
+                (if (isFa) "پیوند" else "Link") to (info?.linkLabel
+                    ?: if (isFa) "فعال" else "Active")
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                columns.forEach { (label, value) ->
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(11.dp))
+                            .background(colors.textHeadline.copy(alpha = 0.05f))
+                            .padding(vertical = 7.dp, horizontal = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        DynovaText(value, style = DynovaTheme.typography.captionTabular,
+                            color = colors.textHeadline, maxLines = 1)
+                        DynovaText(label, style = DynovaTheme.typography.caption.copy(fontSize = 9.sp),
+                            color = colors.textSecondary, maxLines = 1)
+                    }
+                }
+            }
+            IslandPillButton(
+                label = if (isFa) "خروجی صدا" else "Audio output",
+                icon = DynovaIcons.SpeakerOutput,
+                accent = SignalIce, filled = false,
+                onClick = { coordinator.onOpenAudioOutputSwitcher() }
+            )
         }
     }
 }

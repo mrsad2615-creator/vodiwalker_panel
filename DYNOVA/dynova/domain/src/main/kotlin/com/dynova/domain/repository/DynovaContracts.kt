@@ -71,6 +71,27 @@ interface MediaEngineContract {
     fun getMediaVolumePercent(): Int = 70
     fun setMediaVolumePercent(percent: Int) {}
     fun isHeadphoneOutputActive(): Boolean = false
+
+    /**
+     * Absolute ringer mode set, so the island's three-position selector can reach SILENT.
+     *
+     * The QuickAction RINGER_STATUS path only cycles vibrate<->normal, which meant the preview's
+     * silent position was unreachable from the panel. Default implementation returns false so every
+     * fake/stub engine keeps compiling and the caller can tell the write did not happen.
+     */
+    fun setRingerModeAbsolute(mode: Int): Boolean = false
+
+    /** AudioManager RINGER_MODE_* as last observed, or -1 when unknown. */
+    fun getRingerMode(): Int = -1
+
+    /**
+     * What the platform reports about the currently connected audio accessory.
+     *
+     * Returns null when nothing is connected. Fields inside are individually nullable; see
+     * [AccessoryInfo]. Default null keeps every test fake compiling and tells the panel to show no
+     * accessory rather than an empty one.
+     */
+    fun getAccessoryInfo(): com.dynova.domain.model.AccessoryInfo? = null
     fun getActiveAudioRouteLabel(): String? = null
     fun selectSession(sessionKey: String)
     fun openActivePlayerApp(): Boolean

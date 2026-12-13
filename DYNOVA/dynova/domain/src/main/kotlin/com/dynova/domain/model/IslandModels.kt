@@ -240,6 +240,23 @@ sealed interface IslandActivity {
     }
 }
 
+/**
+ * What the platform actually told us about the connected audio accessory.
+ *
+ * Every field except [linkLabel] is nullable because the Android APIs behind them are optional in
+ * practice: A2DP codec and latency are only reported by some stacks and some OEM builds, and battery
+ * is only available over Bluetooth LE for accessories that expose it. A null means "the device did
+ * not say", never "zero" — the panel renders an em-dash so the user is never shown a fabricated
+ * codec name they might act on.
+ */
+data class AccessoryInfo(
+    val deviceName: String? = null,
+    val batteryPercent: Int? = null,
+    val codec: String? = null,
+    val latencyMs: Int? = null,
+    val linkLabel: String? = null
+)
+
 data class IslandPresentation(
     val displayState: IslandDisplayState = IslandDisplayState.COMPACT,
     val primaryActivity: IslandActivity? = null,

@@ -7,12 +7,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -24,9 +24,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dynova.designsystem.DynovaIcon
 import com.dynova.designsystem.DynovaIcons
 import com.dynova.designsystem.DynovaText
 import com.dynova.designsystem.DynovaTheme
+import com.dynova.designsystem.dynovaPressable
 import com.dynova.domain.model.ActivityVisualCategory
 import com.dynova.domain.model.IslandActivity
 import com.dynova.domain.model.visualCategory
@@ -101,7 +103,7 @@ internal fun PanelDatumRow(
                     .border(0.75.dp, accent.copy(alpha = 0.55f), CircleShape),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                DynovaIcon(icon, contentDescription = null, tint = Color.White, size = 11.dp)
             }
             DynovaText(
                 text = label,
@@ -121,8 +123,8 @@ internal fun PanelDatumRow(
                     .dynovaPressable(onClick = onCollapse),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(DynovaIcons.ChevronUp, contentDescription = if (isFa) "بستن" else "Collapse",
-                    tint = colors.textSecondary, modifier = Modifier.size(11.dp))
+                DynovaIcon(DynovaIcons.ChevronUp, contentDescription = if (isFa) "بستن" else "Collapse",
+                    tint = colors.textSecondary, size = 11.dp)
             }
         }
     }
@@ -138,7 +140,7 @@ internal fun PanelDatumRow(
  * mint, lock/screenshot ice, hide coral).
  */
 @Composable
-internal fun KeypadKey(
+internal fun RowScope.KeypadKey(
     label: String,
     icon: ImageVector,
     accent: Color,
@@ -183,11 +185,11 @@ internal fun KeypadKey(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Icon(
+            DynovaIcon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (active) hot else accent.copy(alpha = 0.92f),
-                modifier = Modifier.size(19.dp)
+                size = 19.dp
             )
             DynovaText(
                 text = label,
@@ -209,7 +211,7 @@ internal fun KeypadKey(
  * label ("۲۵د پومودورو"), which the preview does not do.
  */
 @Composable
-internal fun QuickTimerPreset(
+internal fun RowScope.QuickTimerPreset(
     number: String,
     unit: String,
     highlighted: Boolean,

@@ -39,8 +39,6 @@ has to be resolved by reading the screen.
 - تقطیر WAV همین تراک
 - هنوز چیزی تقطیر نشده
 
-## DIAGNOSTICS (3)
+## DIAGNOSTICS (1)
 
-- 2 ایراد
-- نیازمند توجه
 - 84 px (32 dp)

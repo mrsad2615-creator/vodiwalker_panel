@@ -1730,6 +1730,18 @@ internal fun DiagnosticsScreen(
                         }, style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 1)
                         DynovaText("$passed/$total ${if (isFa) "بررسی موفق" else "checks passing"}",
                             style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                        // The preview states a verdict, not just a count: "نیازمند توجه" when anything
+                        // fails and "سالم" when nothing does. A bare "2 ایراد" leaves the reader to
+                        // decide whether that matters; the verdict is the answer.
+                        DynovaText(
+                            text = if (failing == 0) {
+                                if (isFa) "وضعیت: سالم" else "STATUS: NOMINAL"
+                            } else {
+                                if (isFa) "وضعیت: نیازمند توجه" else "STATUS: NEEDS ATTENTION"
+                            },
+                            style = DynovaTheme.typography.caption.copy(fontSize = 9.sp, letterSpacing = 0.6.sp),
+                            color = if (failing == 0) DynovaIslandSignals.Emerald else DynovaIslandSignals.Amber,
+                            maxLines = 1)
                     }
                     DynovaRadialProgressRing(
                         progress = fraction,

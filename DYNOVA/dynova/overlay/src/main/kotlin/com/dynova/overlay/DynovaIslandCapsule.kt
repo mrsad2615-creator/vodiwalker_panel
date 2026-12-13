@@ -1,5 +1,6 @@
 package com.dynova.overlay
 
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.drawBehind
 import android.graphics.Bitmap

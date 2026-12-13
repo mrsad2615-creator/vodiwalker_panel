@@ -102,26 +102,13 @@ jobs:
           fi
 
           # Replacing an existing file requires its blob sha; an empty sha means "create".
-          FILE_SHA=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
-            "$API/contents/$APK_NAME?ref=$BRANCH" \
-            | python3 -c 'import json,sys
-try:
-    print(json.load(sys.stdin).get("sha",""))
-except Exception:
-    print("")')
+          # A single-line python call: a multi-line -c or a heredoc body at column 0 is what
+          # breaks the YAML block scalar that holds this script.
+          FILE_SHA=$(curl -s -H "Authorization: Bearer $GH_TOKEN" "$API/contents/$APK_NAME?ref=$BRANCH" | python3 -c 'import json,sys;print(json.load(sys.stdin).get("sha","") if sys.stdin else "")' 2>/dev/null || printf '')
 
           # Build the request body in Python: base64 of a 10 MB binary is too large for a shell
           # variable, and quoting it by hand is where this kind of step usually breaks.
-          python3 - "$SOURCE" "$APK_NAME" "$COMMIT" "$FILE_SHA" <<'PYBUILD' > body.json
-          import base64, json, sys
-          source, name, commit, sha = sys.argv[1:5]
-          with open(source, 'rb') as handle:
-              content = base64.b64encode(handle.read()).decode('ascii')
-          payload = {"message": f"demo APK from {commit[:8]}", "content": content, "branch": "apk-latest"}
-          if sha:
-              payload["sha"] = sha
-          json.dump(payload, sys.stdout)
-          PYBUILD
+          python3 -c "import base64,json,sys; src,name,commit,sha=sys.argv[1:5]; c=base64.b64encode(open(src,'rb').read()).decode('ascii'); p={'message':'demo APK from '+commit[:8],'content':c,'branch':'apk-latest'}; p.update({'sha':sha} if sha else {}); json.dump(p,sys.stdout)" "$SOURCE" "$APK_NAME" "$COMMIT" "$FILE_SHA" > body.json
 
           code=$(curl -s -o resp.json -w '%{http_code}' -X PUT \
                    -H "Authorization: Bearer $GH_TOKEN" \

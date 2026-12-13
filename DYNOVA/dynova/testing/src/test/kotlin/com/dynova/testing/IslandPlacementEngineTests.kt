@@ -120,9 +120,24 @@ class IslandPlacementEngineTests {
             m, s, IslandDisplayState.COMPACT, ActiveOverlayEngine.SUPER_STATUS_BAR
         )
         val userPill = (s.compactHeightDp * m.density).toInt()
+        // The hole on this device is (96 - 48) * 2 = 96px tall.
+        val holePx = 96
+        // The invariant is "the capsule covers the hole", not "the capsule grew". When the user's
+        // own pill is already taller than the hole — which is the case at the 44dp preview default —
+        // no growth is needed and requiring growth would be wrong.
         assertTrue(
-            "pill ${spec.windowHeightPx}px must exceed the raw ${userPill}px setting to cover a 96px hole",
-            spec.windowHeightPx > userPill
+            "pill ${spec.windowHeightPx}px must cover the ${holePx}px hole",
+            spec.windowHeightPx > holePx
+        )
+        // And it must still exceed the hole when the setting alone would be too short.
+        val tiny = s.copy(compactHeightDp = 28)
+        val tinySpec = IslandPlacementEngine.computePlacement(
+            m, tiny, IslandDisplayState.COMPACT, ActiveOverlayEngine.SUPER_STATUS_BAR
+        )
+        val tinyPill = (tiny.compactHeightDp * m.density).toInt()
+        assertTrue(
+            "a ${tinyPill}px pill must grow past the ${holePx}px hole, got ${tinySpec.windowHeightPx}px",
+            tinySpec.windowHeightPx > holePx && tinySpec.windowHeightPx > tinyPill
         )
     }
 

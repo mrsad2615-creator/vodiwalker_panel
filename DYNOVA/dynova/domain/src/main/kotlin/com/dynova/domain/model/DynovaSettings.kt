@@ -346,8 +346,8 @@ data class DynovaSettings(
     val adaptiveGlassAutoScale: Boolean = true,
 
     // Hardware-Calibrated Island Geometry (modeled on iPhone 16 Pro 122x36 resting / 204x36 active)
-    val compactHeightDp: Int = 36,             // 28..64 dp — hugs physical punch-hole cleanly
-    val compactWidthDp: Int = 204,             // 132..360 dp — leaves full room for Clock & Wi-Fi/Battery
+    val compactHeightDp: Int = 44,             // 28..64 dp — 44 matches the preview's 199x44 capsule
+    val compactWidthDp: Int = 199,             // 132..360 dp — preview capsule width
     val idleWidthDp: Int = 122,                // 72..260 dp — sleek resting hardware capsule
     val cutoutSafeGapDp: Int = 30,             // 0..72 dp — center camera hole protection gap between wings
     val compactWidthScale: Float = 1.0f,       // 0.80f..1.50f

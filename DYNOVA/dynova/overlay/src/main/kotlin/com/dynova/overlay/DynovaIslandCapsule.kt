@@ -122,6 +122,7 @@ import com.dynova.designsystem.activitySurfacePalette
 import com.dynova.designsystem.DynovaIslandSignals
 import com.dynova.designsystem.DynovaLiquidScrubBar
 import com.dynova.designsystem.DynovaMusicAuroraBackdrop
+import com.dynova.designsystem.PanelAuroraVeil
 import com.dynova.designsystem.DynovaMusicVisualizer
 import com.dynova.designsystem.DynovaRadialProgressRing
 import com.dynova.designsystem.DynovaRadius
@@ -713,15 +714,26 @@ private fun ExpandedPanelSlot(
             .fillMaxWidth()
             .onSizeChanged { onExpandedHeightMeasured?.invoke(it.height) }
     ) {
-        if (showExpandedAurora && expAct != null) {
+        // Preview parity: every expanded panel sits on a tinted glass veil, not only music. The
+        // preview's PanelAuroraVeil uses the activity accent as primary and the next palette stop as
+        // secondary. Music keeps the richer mesh backdrop it already had; everything else gets the
+        // veil so a call panel and a timer panel are no longer flat sheets.
+        if (showExpandedAurora && expAct is IslandActivity.Music) {
             DynovaMusicAuroraBackdrop(
                 palette = concertPalette,
-                isPlaying = (expAct !is IslandActivity.Music || expAct.isPlaying) && screenInteractive && isExpanded,
+                isPlaying = expAct.isPlaying && screenInteractive && isExpanded,
                 animateContinuously = canAnimateAmbient && isExpanded,
-                intensity = activityLightIntensity * if (colors.mode == com.dynova.domain.model.DynovaThemeMode.NOIR_GLASS) 0.22f
-                    else if (expAct is IslandActivity.Music) 1f else 0.55f,
+                intensity = activityLightIntensity * if (colors.mode == com.dynova.domain.model.DynovaThemeMode.NOIR_GLASS) 0.22f else 1f,
                 agslEnabled = settings.agslLiquidShaderEnabled,
                 modifier = Modifier.matchParentSize()
+            )
+        } else if (activityLightEnabled || expAct == null) {
+            PanelAuroraVeil(
+                primary = concertPalette.primary,
+                secondary = concertPalette.secondary,
+                intensity = activityLightIntensity * if (colors.mode == com.dynova.domain.model.DynovaThemeMode.NOIR_GLASS) 0.30f else 0.75f,
+                animate = canAnimateAmbient && isExpanded,
+                modifier = Modifier.matchParentSize().clip(RoundedCornerShape(28.dp))
             )
         }
 

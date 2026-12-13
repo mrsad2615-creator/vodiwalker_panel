@@ -3438,89 +3438,48 @@ private fun ExpandedQuickActionsContent(
             }
         }
 
+        // Preview parity: a row of 86dp instrument keys, not 44dp circles. Each key carries the
+        // label under a 19dp icon, a status dot, and its own accent colour.
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             actions.forEach { qa ->
                 val (icon, label, active) = quickActionMeta(qa, quickActionState, isFa)
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .dynovaPressable(onClick = { coordinator.triggerQuickAction(qa) }),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (active) colors.textHeadline
-                                else colors.textHeadline.copy(alpha = 0.10f)
-                            )
-                            .border(
-                                width = 0.75.dp,
-                                color = colors.borderStrong.copy(alpha = if (active) 0f else 0.18f),
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        DynovaIcon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (active) colors.background else colors.textHeadline,
-                            size = 19.dp
-                        )
-                    }
-                    DynovaText(
-                        text = label,
-                        style = DynovaTheme.typography.caption,
-                        color = if (active) colors.textHeadline else colors.textSecondary,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center
-                    )
-                }
+                KeypadKey(
+                    label = label,
+                    icon = icon,
+                    accent = quickActionAccent(qa),
+                    active = active,
+                    onClick = { coordinator.triggerQuickAction(qa) }
+                )
             }
         }
 
-        // Instant Micro-Timer & 25m Pomodoro Focus Bar (1-tap launch right from the Island!)
+        // Timer presets, preview geometry: count and unit as separate runs inside a 38dp capsule,
+        // with the 25-minute option highlighted. The old chip mashed the unit into the number
+        // ("۲۵د پومودورو"), which is not what the preview shows.
         DynovaDivider()
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val quickPresets = listOf(
-                Triple(60_000L, if (isFa) "۱د" else "1m", if (isFa) "تایمر سریع" else "Quick"),
-                Triple(300_000L, if (isFa) "۵د" else "5m", if (isFa) "استراحت" else "Break"),
-                Triple(1_500_000L, if (isFa) "۲۵د پومودورو" else "25m Focus", if (isFa) "پومودورو" else "Pomodoro")
+            val presets = listOf(
+                Triple(60_000L, if (isFa) "۱" else "1", if (isFa) "دقیقه" else "min"),
+                Triple(300_000L, if (isFa) "۵" else "5", if (isFa) "دقیقه" else "min"),
+                Triple(1_500_000L, if (isFa) "۲۵" else "25", if (isFa) "دقیقه" else "min")
             )
-            quickPresets.forEach { (dur, chipLabel, titleLabel) ->
-                Box(
-                    modifier = Modifier
-                        .weight(if (dur == 1_500_000L) 1.55f else 1f)
-                        .clip(CircleShape)
-                        .background(colors.textHeadline.copy(alpha = 0.08f))
-                        .border(
-                            width = 0.65.dp,
-                            color = colors.borderStrong.copy(alpha = 0.18f),
-                            shape = CircleShape
-                        )
-                        .dynovaPressable(
-                            onClick = { coordinator.onStartInstantTimer(dur, titleLabel) }
-                        )
-                        .padding(vertical = 6.dp, horizontal = 6.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DynovaText(
-                        text = chipLabel,
-                        style = DynovaTheme.typography.captionTabular,
-                        color = if (dur == 1_500_000L) SignalAmber else colors.textHeadline,
-                        maxLines = 1
-                    )
-                }
+            val presetTitles = if (isFa) listOf("تایمر سریع", "استراحت", "پومودورو")
+                else listOf("Quick", "Break", "Pomodoro")
+            presets.forEachIndexed { index, (dur, number, unit) ->
+                QuickTimerPreset(
+                    number = number,
+                    unit = unit,
+                    highlighted = dur == 1_500_000L,
+                    onClick = { coordinator.onStartInstantTimer(dur, presetTitles[index]) }
+                )
             }
             Box(
                 modifier = Modifier

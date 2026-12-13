@@ -4027,6 +4027,25 @@ private fun connectivityExpandedVisuals(
         Triple(DynovaIcons.Moon, SignalIce, if (isFa) "پایان حالت تمرکز" else "Focus Off")
 }
 
+/**
+ * Per-action keycap accent, from the preview's keypad mapping:
+ * torch amber, timer/player violet, audio/ringer cyan, focus mint, lock/shot ice, hide coral.
+ *
+ * The circles these replace were a single colour, so an active key differed only by fill. Colour is
+ * what makes the preview's keypad readable at 86dp.
+ */
+private fun quickActionAccent(qa: QuickActionType): Color = when (qa) {
+    QuickActionType.FLASHLIGHT -> Color(0xFFFFB82E)
+    QuickActionType.TIMER_5_MIN -> Color(0xFFA477FF)
+    QuickActionType.OPEN_PLAYER -> Color(0xFFA477FF)
+    QuickActionType.AUDIO_OUTPUT -> Color(0xFF20CFFF)
+    QuickActionType.RINGER_STATUS -> Color(0xFF20CFFF)
+    QuickActionType.FOCUS_MODE -> Color(0xFF3DDC97)
+    QuickActionType.LOCK_SCREEN -> Color(0xFF9FE8FF)
+    QuickActionType.SCREENSHOT -> Color(0xFF9FE8FF)
+    QuickActionType.HIDE_ISLAND -> Color(0xFFFF7A6E)
+}
+
 private fun quickActionMeta(
     type: QuickActionType,
     state: QuickActionState,

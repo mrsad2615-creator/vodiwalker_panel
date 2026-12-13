@@ -1061,13 +1061,35 @@ internal fun MusicSettingsScreen(
                             scope.launch { repo.update { it.copy(companionEnabled = enabled) } }
                         }) })
                     if (settings.companionEnabled) {
-                        PixelCompanionStage(playing = music?.isPlaying == true, screenOn = screenOn,
-                            batterySaver = settings.batterySaverMode, height = 204.dp,
-                            stageFx = settings.companionStageFx, intensity = settings.companionIntensity,
-                            accent = music?.accentColorArgb?.let { Color(it) } ?: Color(0xFFFF729F))
-                        Spacer(Modifier.height(8.dp))
+                        // The stage plus its toolbar, matching the preview's MusicCompanionSection:
+                        // 204dp stage, then a 28dp toolbar holding the synth toggle, the three wing
+                        // chips and the hide control. The chips were previously three generic
+                        // segmented options below the stage with no relation to where they apply.
+                        PixelCompanionStage(
+                            playing = music?.isPlaying == true,
+                            screenOn = screenOn,
+                            batterySaver = settings.batterySaverMode,
+                            height = 204.dp,
+                            stageFx = settings.companionStageFx,
+                            intensity = settings.companionIntensity,
+                            accent = music?.accentColorArgb?.let { Color(it) } ?: Color(0xFFFF729F),
+                            secondaryAccent = music?.secondaryAccentArgb?.let { Color(it) } ?: Color(0xFFA477FF),
+                            tertiaryAccent = music?.tertiaryAccentArgb?.let { Color(it) } ?: Color(0xFF20CFFF),
+                            bpm = music?.bpm ?: 0,
+                            sectionLabel = if (isFa) "استراحت" else "REST",
+                            phraseLabel = "AABA",
+                            duetAvailable = false
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        CompanionStageToolbar(
+                            settings = settings,
+                            isFa = isFa,
+                            onWingMode = { mode -> scope.launch { repo.update { it.copy(capsuleWingMode = mode) } } },
+                            onToggleStageFx = { on -> scope.launch { repo.update { it.copy(companionStageFx = on) } } }
+                        )
+                        Spacer(Modifier.height(10.dp))
                     }
-                    DynovaText(if (isFa) "بال سمت چپِ کپسول موسیقی" else "Music capsule left wing",
+                    DynovaText(if (isFa) "بال سمت چپِ کپسول موسیقی (پنل باز)" else "Music panel wing mode",
                         style = DynovaTheme.typography.label, color = colors.textHeadline)
                     Spacer(Modifier.height(8.dp))
                     DynovaSegmentedControl(options = if (isFa) listOf("همراه", "اکولایزر", "کاور") else listOf("Companion", "Equalizer", "Artwork"),

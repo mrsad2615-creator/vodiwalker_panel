@@ -323,6 +323,22 @@ data class DynovaSettings(
     val companionIntensity: Float = 1f,
     // 0: companion, 1: visualizer, 2: artwork
     val musicWingMode: Int = 0,
+    /**
+     * Wing mode for the compact capsule while music is playing.
+     *
+     * Distinct from [musicWingMode], which controls the *expanded* music panel. The preview has both
+     * controls (MusicWingModeSwitch in the panel, MusicWingModeChip on the capsule) and they are
+     * independent, so sharing one field would make one silently overwrite the other.
+     */
+    val capsuleWingMode: Int = 0,
+    /**
+     * Duet partner on the companion stage.
+     *
+     * The preview's guest dancer art is licensed and is not part of this app. This flag is kept so
+     * the setting round-trips and the UI can explain why the option is unavailable, rather than the
+     * value vanishing on save. Nothing renders from it yet; see PixelCompanionStage.
+     */
+    val shigureDuetEnabled: Boolean = false,
     val musicEqEnabled: Boolean = true,
     val musicEqGains: List<Double> = List(6) { 0.0 },
     val musicSpatialEnabled: Boolean = true,

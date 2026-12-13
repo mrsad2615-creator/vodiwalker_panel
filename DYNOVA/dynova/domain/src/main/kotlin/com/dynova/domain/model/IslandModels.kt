@@ -124,6 +124,15 @@ sealed interface IslandActivity {
         val accentColorArgb: Int? = null,
         val secondaryAccentArgb: Int? = null,
         val tertiaryAccentArgb: Int? = null,
+        /**
+         * Beats per minute, when the media session actually reports one.
+         *
+         * `MediaMetadata` carries this under `METADATA_KEY_BPM` on API 33+, but most apps never set
+         * it. Null means "the player did not say", so the stage shows an em-dash instead of a number
+         * we made up. There is no beat detection in this app — analysing audio is out of scope — so
+         * nothing downstream may synthesise a value here.
+         */
+        val bpm: Int? = null,
         val customActions: List<MediaCustomActionItem> = emptyList(),
         val durationMs: Long?,
         val basePositionMs: Long,

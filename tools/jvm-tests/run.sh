@@ -101,6 +101,7 @@ else
     "$TESTDIR/AccessibilityTests.kt"
     "$TESTDIR/SimulationTests.kt"
     "$TESTDIR/IslandEffectsTests.kt"
+    "$TESTDIR/PanelReachabilityTests.kt"
   )
 fi
 

@@ -615,6 +615,7 @@ fun DynovaIslandCapsule(
                             cutoutTopClearanceDp = cutoutTopClearanceDp,
                             isFa = isFa,
                             onOpenDynovaSettings = onOpenDynovaSettings,
+                            onCollapsePanel = { coordinator.collapseToCompact() },
                             onExpandedHeightMeasured = onExpandedHeightMeasured
                         )
                     }
@@ -684,6 +685,7 @@ private fun ExpandedPanelSlot(
     cutoutTopClearanceDp: Dp,
     isFa: Boolean,
     onOpenDynovaSettings: (() -> Unit)?,
+    onCollapsePanel: () -> Unit,
     onExpandedHeightMeasured: ((Int) -> Unit)?
 ) {
     val colors = DynovaTheme.colors
@@ -739,6 +741,16 @@ private fun ExpandedPanelSlot(
                     onCancel = { movieChooserOpen = false },
                     onConfirm = { minutes -> movieChooserOpen = false; coordinator.startMovieModeWithDuration(minutes) })
             } else {
+                // Preview parity: the panel opens with a datum row naming the activity, an orb in
+                // its accent colour and an in-panel collapse control. Before this the panel began
+                // with content and the only way out was the gesture.
+                PanelDatumRow(
+                    activity = expAct,
+                    accent = concertPalette.primary,
+                    isFa = isFa,
+                    onCollapse = { coordinator.notifyUserInteraction(); onCollapsePanel() }
+                )
+                Spacer(Modifier.height(6.dp))
                 ExpandedPanelTopBar(
                     showMovieButton = showMovieButton,
                     showSampleBadge = showSampleBadge,

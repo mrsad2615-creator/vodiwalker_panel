@@ -83,4 +83,30 @@ class LocalPortAvailabilityTest {
 
         assertTrue(waiting.await())
     }
+
+    @Test
+    fun waitsForBothCoreListenersBeforeAReplacementCanStart() = runBlocking {
+        val socks = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val http = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val waiting = async {
+            LocalPortAvailability.awaitBindable(
+                "127.0.0.1",
+                listOf(socks.localPort, http.localPort),
+                timeoutMs = 1_000L,
+                pollMs = 10L,
+            )
+        }
+
+        try {
+            delay(80L)
+            socks.close()
+            delay(80L)
+            assertFalse("the HTTP listener must keep the restart gate closed", waiting.isCompleted)
+            http.close()
+            assertTrue("replacement starts only after both sockets can bind", waiting.await())
+        } finally {
+            socks.close()
+            http.close()
+        }
+    }
 }

@@ -82,6 +82,77 @@ class ProcessLifecycleGateTest {
     }
 
     @Test
+    fun connectClaimCannotBeOvertakenByACancelledWarmStart() {
+        val gate = ProcessLifecycleGate()
+        val generation = AtomicInteger(1)
+        val warmSpawnEntered = CountDownLatch(1)
+        val allowWarmSpawnToReturn = CountDownLatch(1)
+        val warmSpawnFinished = CountDownLatch(1)
+        val claimStarted = CountDownLatch(1)
+        val claimFinished = CountDownLatch(1)
+        val registered = AtomicReference<FakeProcess?>()
+        val claimedChild = AtomicReference<FakeProcess?>()
+        val warmError = AtomicReference<Throwable?>()
+        val claimError = AtomicReference<Throwable?>()
+        val laterStarts = AtomicInteger()
+
+        Thread {
+            try {
+                gate.startIfCurrent(
+                    isCurrent = { generation.get() == 1 },
+                    start = {
+                        warmSpawnEntered.countDown()
+                        if (!allowWarmSpawnToReturn.await(2, TimeUnit.SECONDS)) error("timed out waiting for warm spawn")
+                        FakeProcess()
+                    },
+                    register = { registered.set(it) },
+                )
+            } catch (error: Throwable) {
+                warmError.set(error)
+            } finally {
+                warmSpawnFinished.countDown()
+            }
+        }.start()
+
+        try {
+            assertTrue("warm start should pass its bind check and enter the lifecycle gate", warmSpawnEntered.await(2, TimeUnit.SECONDS))
+            Thread {
+                claimStarted.countDown()
+                try {
+                    claimedChild.set(gate.withLock {
+                        generation.incrementAndGet()
+                        registered.get()?.also { it.destroyForcibly() }
+                    })
+                } catch (error: Throwable) {
+                    claimError.set(error)
+                } finally {
+                    claimFinished.countDown()
+                }
+            }.start()
+
+            assertTrue("connect should start claiming the warm core", claimStarted.await(2, TimeUnit.SECONDS))
+            assertFalse("connect must wait for a warm spawn already inside the gate", claimFinished.await(100, TimeUnit.MILLISECONDS))
+        } finally {
+            allowWarmSpawnToReturn.countDown()
+        }
+
+        assertTrue("warm spawn should finish", warmSpawnFinished.await(2, TimeUnit.SECONDS))
+        assertTrue("connect claim should finish after capturing the child", claimFinished.await(2, TimeUnit.SECONDS))
+        assertNull(warmError.get())
+        assertNull(claimError.get())
+        assertNotNull("connect must observe the core spawned before its claim", claimedChild.get())
+        assertFalse("the claimed warm core must be stopped before the replacement start", claimedChild.get()!!.isAlive)
+
+        val lateStart = gate.startIfCurrent(
+            isCurrent = { generation.get() == 1 },
+            start = { laterStarts.incrementAndGet(); FakeProcess() },
+            register = {},
+        )
+        assertNull("the invalidated warm bind check must not start after connect claims the core", lateStart)
+        assertEquals(0, laterStarts.get())
+    }
+
+    @Test
     fun invalidatedAttemptDoesNotStartAChild() {
         val gate = ProcessLifecycleGate()
         val attempt = AtomicInteger(1)

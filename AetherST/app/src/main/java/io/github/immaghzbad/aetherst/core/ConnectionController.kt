@@ -104,9 +104,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     // ---- Flagship/strong mode: one connect at a time, and a self-healing Psiphon chain ---------
 
     /** Set for the life of a start(): a second start() arriving meanwhile (network-restored auto-reconnect,
-     *  always-on VPN, a double tap) is ignored instead of racing the first one. */
+     *  always-on VPN, a double tap) is ignored instead of racing the first one or its teardown. */
     @Volatile private var startInFlight = false
-    /** The attempt the in-flight start() belongs to; once that attempt was cleaned up a new start() may run. */
+    /** The attempt the in-flight start() belongs to, so only its finally block can release the gate. */
     @Volatile private var startInFlightAttempt: Long = 0L
     /** Keeps the Psiphon chain (Psiphon over the active core route) alive while it is up. */
     @Volatile private var chainWatchJob: Job? = null
@@ -123,6 +123,38 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     @Volatile private var preWarmConfig: AetherConfig? = null
     @Volatile private var preWarmBind: String = ""
     @Volatile private var preWarmBindPort: Int = 1819
+    /** Serializes a warm-core spawn with connect/stop invalidation so a cancelled bind check cannot start late. */
+    private val preWarmLifecycle = ProcessLifecycleGate()
+    private data class LocalListenerBinding(val host: String, val port: Int, val label: String)
+    private data class PreWarmPlan(
+        val generation: Long,
+        val config: AetherConfig,
+        val bind: String,
+        val port: Int,
+        val host: String,
+    )
+    private data class PreWarmSnapshot(
+        val config: AetherConfig?,
+        val bindHost: String,
+        val bindPort: Int,
+        val runnerHost: String,
+        val runnerPort: Int,
+        val runnerHttpPort: Int,
+        val runnerAlive: Boolean,
+    ) {
+        fun listenerBindings(): List<LocalListenerBinding> = buildList {
+            if (runnerPort in 1..65_535) add(LocalListenerBinding(runnerHost, runnerPort, "core SOCKS"))
+            if (runnerHttpPort in 1..65_535) add(LocalListenerBinding(runnerHost, runnerHttpPort, "core HTTP"))
+            config?.let { warm ->
+                if (bindPort in 1..65_535) add(LocalListenerBinding(bindHost, bindPort, "warm-core SOCKS"))
+                if (warm.httpProxyEnabled) {
+                    warm.httpPort.toIntOrNull()?.takeIf { it in 1..65_535 }?.let {
+                        add(LocalListenerBinding(bindHost, it, "warm-core HTTP"))
+                    }
+                }
+            }
+        }.distinctBy { it.host to it.port }
+    }
     private var preWarmWatchJob: Job? = null
     /** Keeps the idle warm core's edge talking (see preWarm): a WireGuard core that hears nothing for ~30 s calls its tunnel dead. */
     private var warmKeepAliveJob: Job? = null
@@ -416,8 +448,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // One connect at a time. A start() arriving while another is still working (the service's
             // network-restored auto-reconnect, always-on VPN, a second tap) used to race it: two cores on one
             // port, "Core failed direct", and a session torn down from under the user.
-            if (startInFlight && startInFlightAttempt == activeAttemptId.get()) {
-                LogRepository.w("[Controller] start() ignored: a connect is already in flight (status ${_status.value}, attempt ${activeAttemptId.get()})")
+            if (startInFlight) {
+                LogRepository.w("[Controller] start() ignored: a connect or its teardown is already in flight (status ${_status.value}, attempt $startInFlightAttempt)")
                 return
             }
             connectStartedAt = System.currentTimeMillis()
@@ -472,18 +504,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val sessionCoreCfg = if (useMux) sessionBase.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else sessionBase
             // Instant connect: a core pre-warmed with exactly this configuration is adopted as-is
             // (its MASQUE session is already up); one warmed for another configuration is torn down.
-            preWarmScheduleJob?.cancel()
-            preWarmScheduleJob = null
-            preWarmWatchJob?.cancel()
-            preWarmWatchJob = null
-            preWarmStartJob?.cancel()
-            preWarmStartJob = null
-            preWarmGeneration.incrementAndGet()
-            val warm = preWarmConfig
-            val warmRunnerAlive = warmCoreAlive() && runner.port() == preWarmBindPort
-            preWarmConfig = null
+            val warmSnapshot = invalidatePreWarm()
+            val warm = warmSnapshot.config
+            val warmRunnerAlive = warmSnapshot.runnerAlive
             if (warm != null) {
-                if (warm.coreSignature() == sessionCoreCfg.coreSignature() && preWarmBindPort == corePort && warmRunnerAlive) {
+                if (warm.coreSignature() == sessionCoreCfg.coreSignature() && warmSnapshot.bindPort == corePort && warmRunnerAlive) {
                     LogRepository.i("[Controller] Adopting pre-warmed core -> instant connect${if (turboMode) " (turbo)" else ""}")
                     connectAdopted = true
                 } else {
@@ -494,13 +519,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                     LogRepository.i("[Controller] Pre-warmed core is stale ($staleReason) -> restarting")
                     runCatching { runner.stop() }
-                    // The stale core owns a SOCKS/HTTP pair. Waiting only on SOCKS missed the exact failure seen in
-                    // the device report: HTTP 1920 stayed bound after the core was stopped, so the next warm start
-                    // failed its 3 s preflight. Check both listeners using the old core's bind interface.
-                    val warmHost = if (warm.shareHotspot) "0.0.0.0" else "127.0.0.1"
-                    if (!waitForCorePortsFree(warmHost, preWarmBindPort, warm, 4_000L)) {
-                        LogRepository.w("[Controller] one or more stale warm-core listeners are still held after stop")
+                    // Never start the replacement until both old listeners are actually bindable. Include the runner's
+                    // owned ports as well as the warm config: a stale process can outlive its status/config metadata.
+                    val staleListeners = warmSnapshot.listenerBindings()
+                    if (staleListeners.isNotEmpty() &&
+                        !waitForRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "stale warm-core listener(s)")) {
+                        throw IllegalStateException("Previous warm-core listener(s) are still owned; refusing overlapping core startup")
                     }
+                }
+            } else if (warmSnapshot.runnerPort > 0 || warmSnapshot.runnerHttpPort > 0) {
+                // A cleared warm-config marker is not proof that its process has exited. Reap any runner-owned pair
+                // before launching the session core on a potentially reused port.
+                LogRepository.w("[Controller] runner still owns listener port(s) without warm metadata -> stopping before connect")
+                runCatching { runner.stop() }
+                val staleListeners = warmSnapshot.listenerBindings()
+                if (staleListeners.isNotEmpty() &&
+                    !waitForRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "orphaned core listener(s)")) {
+                    throw IllegalStateException("Runner-owned core listener(s) remain unavailable; refusing overlapping startup")
                 }
             }
             var effectiveConfig = sessionBase
@@ -2426,7 +2461,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     fun preWarm() {
         if (!preWarmMutex.tryLock()) return
         try {
-            if (_status.value != ConnectionStatus.STOPPED) return
+            if (_status.value != ConnectionStatus.STOPPED || startInFlight) return
             val repo = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext)))
             if (!repo.isOnboardingComplete.value) return
             val config = repo.config.value.effectiveZeroTrustConfig()
@@ -2466,53 +2501,74 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 return
             }
             if (preWarmConfig != null) cancelPreWarm()
-            preWarmStartJob?.cancel()
-            val generation = preWarmGeneration.incrementAndGet()
-            preWarmConfig = coreCfg
-            lastPreWarmSkip = null
-            preWarmBind = "${if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"}:${corePortFor(config)}"
-            preWarmBindPort = corePortFor(config)
-            LogRepository.i("[Controller] Pre-warming core on $preWarmBind (instant connect${if (layout) ", scout layout, http ${coreCfg.httpPort}" else ""})")
-            val warmCfg = coreCfg
-            val warmBind = preWarmBind
-            val warmPort = preWarmBindPort
             val warmHost = if (config.shareHotspot) "0.0.0.0" else "127.0.0.1"
-            preWarmStartJob = scope.launch {
-                // Both listeners must be free before the warm core starts. Checking only SOCKS let a recently stopped
-                // core's HTTP proxy (for example 1920) fail later inside the runner's shorter startup preflight.
-                if (!waitForCorePortsFree(warmHost, warmPort, warmCfg, 5_000L) &&
-                    preWarmGeneration.get() == generation && preWarmConfig === warmCfg) {
-                    LogRepository.w("[Controller] warm-core SOCKS/HTTP listener pair is still held -> skipping this warm start")
-                    cancelPreWarm()
-                    return@launch
+            val warmPort = corePortFor(config)
+            val warmBind = "$warmHost:$warmPort"
+            val plan = preWarmLifecycle.withLock {
+                if (_status.value != ConnectionStatus.STOPPED || startInFlight) {
+                    null
+                } else {
+                    preWarmStartJob?.cancel()
+                    val generation = preWarmGeneration.incrementAndGet()
+                    preWarmConfig = coreCfg
+                    lastPreWarmSkip = null
+                    preWarmBind = warmBind
+                    preWarmBindPort = warmPort
+                    PreWarmPlan(generation, coreCfg, warmBind, warmPort, warmHost)
                 }
-                if (preWarmGeneration.get() == generation && preWarmConfig === warmCfg) {
-                    runner.start(warmCfg, warmBind, onCodeRequired = {}, inputProvider = { "" })
-                }
-            }
-            preWarmWatchJob?.cancel()
-            preWarmWatchJob = scope.launch {
-                delay(10 * 60_000L)
-                if (_status.value == ConnectionStatus.STOPPED && preWarmConfig != null) {
-                    LogRepository.i("[Controller] Pre-warm idle for 10 min -> releasing core")
-                    cancelPreWarm()
-                }
-            }
-            // An idle WireGuard core hears nothing from its edge and declares the tunnel dead after ~30 s (1.18.0 log:
-            // "no valid data from peer in 32.8s; tunnel considered dead" on every warm core, then a re-handshake, then
-            // the same again). One tiny request through the warm core keeps the edge talking, so the core adopted at
-            // the connect is the one that was raised, not one in the middle of a retry.
-            warmKeepAliveJob?.cancel()
-            if (config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL) {
-                warmKeepAliveJob = scope.launch {
-                    while (isActive) {
-                        delay(WARM_KEEPALIVE_MS)
-                        if (preWarmConfig == null) break
-                        if (_status.value != ConnectionStatus.STOPPED || !warmCoreAlive() || !isNetworkAvailable()) continue
-                        runCatching { LinkProbe.ping(preWarmBindPort, "warm-keepalive", 5) }
+            } ?: return
+            LogRepository.i("[Controller] Pre-warming core on ${plan.bind} (instant connect${if (layout) ", scout layout, http ${coreCfg.httpPort}" else ""})")
+            val scheduled = preWarmLifecycle.withLock {
+                if (preWarmGeneration.get() != plan.generation || preWarmConfig !== plan.config ||
+                    _status.value != ConnectionStatus.STOPPED || startInFlight
+                ) {
+                    false
+                } else {
+                    // Both listeners must be free before the warm core starts. Checking only SOCKS let a recently
+                    // stopped core's HTTP proxy (for example 1920) fail later inside the runner's shorter preflight.
+                    preWarmStartJob?.cancel()
+                    preWarmStartJob = scope.launch {
+                        if (!waitForCorePortsFree(plan.host, plan.port, plan.config, 5_000L) &&
+                            preWarmGeneration.get() == plan.generation && preWarmConfig === plan.config
+                        ) {
+                            LogRepository.w("[Controller] warm-core SOCKS/HTTP listener pair is still held -> skipping this warm start")
+                            cancelPreWarm()
+                            return@launch
+                        }
+                        preWarmLifecycle.startIfCurrent(
+                            isCurrent = {
+                                preWarmGeneration.get() == plan.generation && preWarmConfig === plan.config &&
+                                    _status.value == ConnectionStatus.STOPPED && !startInFlight
+                            },
+                            start = { runner.start(plan.config, plan.bind, onCodeRequired = {}, inputProvider = { "" }) },
+                            register = {},
+                        )
                     }
+                    preWarmWatchJob?.cancel()
+                    preWarmWatchJob = scope.launch {
+                        delay(10 * 60_000L)
+                        if (_status.value == ConnectionStatus.STOPPED && !startInFlight && preWarmConfig != null) {
+                            LogRepository.i("[Controller] Pre-warm idle for 10 min -> releasing core")
+                            cancelPreWarm()
+                        }
+                    }
+                    // An idle WireGuard core hears nothing from its edge and declares the tunnel dead after ~30 s
+                    // (1.18.0 log: "no valid data from peer in 32.8s"). A tiny request keeps the adopted core live.
+                    warmKeepAliveJob?.cancel()
+                    if (config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL) {
+                        warmKeepAliveJob = scope.launch {
+                            while (isActive) {
+                                delay(WARM_KEEPALIVE_MS)
+                                if (preWarmGeneration.get() != plan.generation || preWarmConfig !== plan.config) break
+                                if (_status.value != ConnectionStatus.STOPPED || startInFlight || !warmCoreAlive() || !isNetworkAvailable()) continue
+                                runCatching { LinkProbe.ping(plan.port, "warm-keepalive", 5) }
+                            }
+                        }
+                    }
+                    true
                 }
             }
+            if (!scheduled) return
         } finally {
             preWarmMutex.unlock()
         }
@@ -2532,7 +2588,27 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         it != ConnectionStatus.STOPPED && it != ConnectionStatus.ERROR && it != ConnectionStatus.FAILED
     }
 
-    fun cancelPreWarm() {
+    /** Invalidates a pending warm bind check and snapshots every listener it may have owned under one lifecycle gate. */
+    private fun invalidatePreWarm(stopRunnerIfIdle: Boolean = false): PreWarmSnapshot = preWarmLifecycle.withLock {
+        val warmConfig = preWarmConfig
+        val warmPort = preWarmBindPort
+        val warmHost = preWarmBind.substringBeforeLast(':').takeIf { preWarmBind.isNotBlank() }
+            ?: if (warmConfig?.shareHotspot == true) "0.0.0.0" else "127.0.0.1"
+        val runnerPort = runner.port()
+        val runnerHttpPort = runner.httpPort()
+        val runnerHost = if (warmConfig != null && runnerPort == warmPort) warmHost else activeBindHost
+        val snapshot = PreWarmSnapshot(
+            config = warmConfig,
+            bindHost = warmHost,
+            bindPort = warmPort,
+            runnerHost = runnerHost,
+            runnerPort = runnerPort,
+            runnerHttpPort = runnerHttpPort,
+            runnerAlive = warmCoreAlive() && runnerPort == warmPort,
+        )
+
+        preWarmScheduleJob?.cancel()
+        preWarmScheduleJob = null
         preWarmWatchJob?.cancel()
         preWarmWatchJob = null
         warmKeepAliveJob?.cancel()
@@ -2540,10 +2616,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         preWarmGeneration.incrementAndGet()
         preWarmStartJob?.cancel()
         preWarmStartJob = null
-        if (preWarmConfig == null) return
         preWarmConfig = null
-        if (_status.value == ConnectionStatus.STOPPED) {
+        if (stopRunnerIfIdle && warmConfig != null && _status.value == ConnectionStatus.STOPPED) {
             runCatching { runner.stop() }
+        }
+        snapshot
+    }
+
+    fun cancelPreWarm() {
+        val snapshot = invalidatePreWarm(stopRunnerIfIdle = true)
+        if (snapshot.config != null && _status.value == ConnectionStatus.STOPPED) {
             LogRepository.i("[Controller] Pre-warmed core released")
         }
     }
@@ -3060,23 +3142,51 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         return available
     }
 
+    /** Waits until every captured listener is bindable again; hosts can differ after a config change. */
+    private suspend fun waitForListenerBindingsFree(
+        bindings: Collection<LocalListenerBinding>,
+        maxMs: Long,
+        description: String,
+    ): Boolean = waitForRunnerAndListenerBindingsFree(emptyList(), bindings, maxMs, description)
+
+    /** A port probe alone is not enough: runner.stop() can still be reaping a live child after its status changed. */
+    private suspend fun waitForRunnerAndListenerBindingsFree(
+        runners: Collection<AetherProcessRunner>,
+        bindings: Collection<LocalListenerBinding>,
+        maxMs: Long,
+        description: String,
+    ): Boolean {
+        val listeners = bindings.filter { it.port in 1..65_535 }.distinctBy { it.host to it.port }
+        val deadline = System.currentTimeMillis() + maxMs.coerceAtLeast(0L)
+        while (true) {
+            val blocked = withContext(Dispatchers.IO) {
+                listeners.filterNot { LocalPortAvailability.canBind(it.host, it.port) }
+            }
+            val stillOwned = runners.filter { it.port() > 0 || it.httpPort() > 0 }
+            if (blocked.isEmpty() && stillOwned.isEmpty()) return true
+            if (System.currentTimeMillis() >= deadline) {
+                val owners = buildList {
+                    blocked.forEach { add("${it.label} ${it.port} on ${it.host}") }
+                    stillOwned.forEach { runner ->
+                        if (runner.port() > 0) add("runner-owned SOCKS ${runner.port()}")
+                        if (runner.httpPort() > 0) add("runner-owned HTTP ${runner.httpPort()}")
+                    }
+                }.distinct().joinToString()
+                LogRepository.w("[Controller] $description ${owners.ifBlank { "listener ownership" }} remain after ${maxMs}ms")
+                return false
+            }
+            delay(100)
+        }
+    }
+
     /** Waits for the complete local listener pair, reporting whether SOCKS or HTTP is still owned. */
     private suspend fun waitForCorePortsFree(host: String, socksPort: Int, config: AetherConfig, maxMs: Long): Boolean {
         val httpPort = config.httpPort.toIntOrNull() ?: 0
-        val ports = LocalPortAvailability.requiredCoreListenerPorts(socksPort, config.httpProxyEnabled, httpPort)
-        val available = LocalPortAvailability.awaitBindable(host, ports, maxMs)
-        if (!available) {
-            val blocked = LocalPortAvailability.unavailablePorts(host, ports).ifEmpty { ports }
-            val description = blocked.joinToString { port ->
-                when {
-                    port == socksPort -> "SOCKS $port"
-                    config.httpProxyEnabled && port == httpPort -> "HTTP $port"
-                    else -> "listener $port"
-                }
-            }
-            LogRepository.w("[Controller] core listener(s) $description on $host remain occupied after ${maxMs}ms")
+        val bindings = buildList {
+            add(LocalListenerBinding(host, socksPort, "SOCKS"))
+            if (config.httpProxyEnabled && httpPort in 1..65_535) add(LocalListenerBinding(host, httpPort, "HTTP"))
         }
-        return available
+        return waitForRunnerAndListenerBindingsFree(listOf(runner), bindings, maxMs, "core listener(s)")
     }
 
     /** Brings a core up on [bind] and waits for its data-plane verdict. */
@@ -4256,6 +4366,35 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.i("[Controller] teardown of attempt $attemptId skipped: attempt $live owns the session")
             return
         }
+        val warmSnapshot = invalidatePreWarm()
+        val sessionConfigAtTeardown = scoutSessionConfig
+        val sessionCorePortAtTeardown = activeCorePort
+        val sessionBindHostAtTeardown = activeBindHost
+        val socksMuxPortAtTeardown = mux?.listenPort ?: 0
+        val httpMuxPortAtTeardown = httpMux?.listenPort ?: 0
+        val listenersToAwait = ArrayList<LocalListenerBinding>().apply {
+            addAll(warmSnapshot.listenerBindings())
+            val sessionCorePort = warmSnapshot.runnerPort.takeIf { it in 1..65_535 } ?: sessionCorePortAtTeardown
+            if (sessionCorePort in 1..65_535) {
+                add(LocalListenerBinding(sessionBindHostAtTeardown, sessionCorePort, "session SOCKS"))
+            }
+            if (warmSnapshot.runnerHttpPort !in 1..65_535 && sessionConfigAtTeardown?.httpProxyEnabled == true) {
+                val sessionHttpPort = if (httpMuxPortAtTeardown > 0) {
+                    sessionCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET
+                } else {
+                    sessionConfigAtTeardown.httpPort.toIntOrNull() ?: 0
+                }
+                if (sessionHttpPort in 1..65_535) {
+                    add(LocalListenerBinding(sessionBindHostAtTeardown, sessionHttpPort, "session HTTP"))
+                }
+            }
+            if (socksMuxPortAtTeardown in 1..65_535) {
+                add(LocalListenerBinding(sessionBindHostAtTeardown, socksMuxPortAtTeardown, "SOCKS mux"))
+            }
+            if (httpMuxPortAtTeardown in 1..65_535) {
+                add(LocalListenerBinding(sessionBindHostAtTeardown, httpMuxPortAtTeardown, "HTTP mux"))
+            }
+        }
         if (live == attemptId) {
             activeAttemptId.set(0)
         }
@@ -4287,7 +4426,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         runnersToRelease.addAll(drainingRunners)
         drainingRunners.clear()
         retiredRunner = null
-        runnersToRelease.filter { it !== runner }.forEach { r -> runCatching { r.release() } }
+        runnersToRelease.filter { it !== runner }.forEach { r ->
+            r.port().takeIf { it in 1..65_535 }?.let {
+                listenersToAwait += LocalListenerBinding(sessionBindHostAtTeardown, it, "retired-core SOCKS")
+            }
+            r.httpPort().takeIf { it in 1..65_535 }?.let {
+                listenersToAwait += LocalListenerBinding(sessionBindHostAtTeardown, it, "retired-core HTTP")
+            }
+            runCatching { r.release() }
+        }
         mux?.let { m -> runCatching { m.stop() } }
         mux = null
         httpMux?.let { m -> runCatching { m.stop() } }
@@ -4305,13 +4452,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         Bridge.sessionSocksPort.value = null
         scoutSessionConfig = null
         LinkProbe.forgetPort(activeCorePort)
-        runner.stop()
+        val teardownRunners = (runnersToRelease + runner).toList()
+        preWarmLifecycle.withLock { runner.stop() }
+        if (!waitForRunnerAndListenerBindingsFree(teardownRunners, listenersToAwait, 1_000L, "teardown listener(s)")) {
+            LogRepository.w("[Controller] teardown finished with one or more local listeners still unavailable")
+        }
         updateIsWaitingForCode(false)
         runCatching {
             var r = loginCodeChannel.tryReceive()
             while (r.isSuccess) r = loginCodeChannel.tryReceive()
         }
-        delay(500.milliseconds)
     }
 
     private fun liveConfig(): AetherConfig = scoutSessionConfig

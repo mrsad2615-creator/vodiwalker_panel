@@ -2635,23 +2635,55 @@ private fun ExpandedCallContent(
     val avatar = remember(call.avatarCacheKey, artworkVersion) { artworkCache.getArtwork(call.avatarCacheKey) }
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Preview structure: a 58dp ringing avatar orb with the caller's initial, then the name and
+        // a pulse-dot status line, then a 22-bar ring trace. The old layout was a generic phone icon
+        // in a rounded square, so an incoming call and an answered one looked the same.
+        val callerLabel = when {
+            call.isPrivateRedacted -> if (isFa) "تماس خصوصی" else "Private call"
+            !call.callerLabel.isNullOrBlank() -> call.callerLabel.orEmpty()
+            else -> call.appName
+        }
+        val initial = if (call.isPrivateRedacted) "?" else callerLabel.trim().take(1).ifEmpty { "?" }
+        val callAccent = if (incoming) SignalEmerald else SignalEmerald
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(18.dp))
-                .background(SignalEmerald.copy(alpha = .16f))
-                .dynovaPressable(onClick = { coordinator.openPrimarySourceApp() }), contentAlignment = Alignment.Center) {
-                if (avatar != null && !avatar.isRecycled) {
-                    Image(bitmap = avatar.asImageBitmap(), contentDescription = null,
-                        contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                } else DynovaIcon(DynovaIcons.Phone, contentDescription = null, tint = SignalEmerald, size = 23.dp)
+            horizontalArrangement = Arrangement.spacedBy(13.dp)) {
+            if (avatar != null && !avatar.isRecycled) {
+                Image(bitmap = avatar.asImageBitmap(), contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.size(58.dp).clip(CircleShape)
+                        .border(1.dp, callAccent.copy(alpha = .55f), CircleShape)
+                        .dynovaPressable(onClick = { coordinator.openPrimarySourceApp() }))
+            } else {
+                CallAvatarStage(initial = initial, accent = callAccent, ringing = incoming,
+                    modifier = Modifier.dynovaPressable(onClick = { coordinator.openPrimarySourceApp() }))
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                DynovaText(when {
-                    call.isPrivateRedacted -> if (isFa) "تماس خصوصی" else "Private call"
-                    !call.callerLabel.isNullOrBlank() -> call.callerLabel.orEmpty()
-                    else -> call.appName
-                }, style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 2)
-                DynovaText(subtitle, style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 2)
+                DynovaText(callerLabel, style = DynovaTheme.typography.title,
+                    color = colors.textHeadline, maxLines = 1)
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PanelPulseDot(color = callAccent, size = 5.5.dp, active = screenInteractive)
+                    DynovaText(
+                        text = if (incoming) (if (isFa) "تماس ورودی" else "Incoming call")
+                            else (if (isFa) "در تماس" else "In call"),
+                        style = DynovaTheme.typography.label,
+                        color = callAccent.copy(alpha = .98f), maxLines = 1
+                    )
+                }
+                // CallRingTrace: a sine wave of 22 levels that travels while ringing.
+                if (incoming) {
+                    val levels = remember(screenInteractive) {
+                        (0 until 22).map { i ->
+                            val s = i / 21f
+                            val g = kotlin.math.sin(s * Math.PI).toFloat().pow(0.75f)
+                            (0.14f + g * (0.5f + 0.42f * kotlin.math.sin(s * 11f))).coerceIn(0.06f, 1f)
+                        }
+                    }
+                    PanelWaveBars(levels = levels, color = callAccent, width = 96.dp, height = 13.dp, gap = 1.5.dp)
+                } else {
+                    DynovaText(subtitle, style = DynovaTheme.typography.caption,
+                        color = colors.textSecondary, maxLines = 1)
+                }
             }
         }
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -3114,7 +3146,48 @@ private fun ExpandedTimerContent(
                 icon = DynovaIcons.Close, accent = SignalAmber, filled = false,
                 onClick = { if (timer.isTestSimulation) coordinator.stopTestMode() else coordinator.timerEngine.stopAndClear() })
             if (timer.mode == TimerMode.COUNTDOWN && !timer.isTestSimulation && !timer.isFinished) {
-                GlassChip(label = "+1m", selected = false, onClick = { coordinator.timerEngine.addOneMinute() })
+                GlassChip(label = if (isFa) "۱ دقیقه" else "+1m", selected = false,
+                    onClick = { coordinator.timerEngine.addOneMinute() })
+            }
+        }
+        // Preview parity: a segmented progress spine across the panel foot, plus the "N/5 pieces"
+        // readout and duration/start metadata row. The Android panel stopped at the ring, so a
+        // multi-segment focus timer gave no sense of how far through the session the user was.
+        if (timer.mode == TimerMode.COUNTDOWN && timer.totalDurationMs > 0L) {
+            val segments = 5
+            val elapsedFrac = if (timer.isFinished) 1f
+                else (1f - displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
+            val done = (elapsedFrac * segments).toInt().coerceIn(0, segments)
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    repeat(segments) { i ->
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                                .background(
+                                    if (i < done) SignalAmber
+                                    else if (i == done) SignalAmber.copy(alpha = .45f)
+                                    else colors.textHeadline.copy(alpha = .10f)
+                                )
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween) {
+                    DynovaText(
+                        text = if (isFa) "قطعه‌ها" else "Segments",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                    DynovaText(
+                        text = "$done/$segments",
+                        style = DynovaTheme.typography.captionTabular, color = colors.textSecondary, maxLines = 1)
+                    DynovaText(
+                        text = if (isFa) "مدت ${timer.totalDurationMs / 60_000} دقیقه"
+                            else "${timer.totalDurationMs / 60_000} min",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                }
             }
         }
     }

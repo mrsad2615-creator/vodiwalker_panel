@@ -1,5 +1,18 @@
 package com.dynova.overlay
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.shadow
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.foundation.layout.width
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -247,5 +260,208 @@ internal fun RowScope.QuickTimerPreset(
             maxLines = 1,
             modifier = Modifier.padding(start = 2.5.dp)
         )
+    }
+}
+
+/**
+ * `PanelPulseDot` from the preview: a 6dp accent dot that breathes a soft halo when active, with an
+ * optional 10sp trailing label.
+ *
+ * The preview uses this in the call datum row ("در تماس"), under the caller name ("تماس ورودی") and
+ * beside the connected-device line. Android had no equivalent — live state was conveyed only by
+ * static text.
+ */
+@Composable
+internal fun PanelPulseDot(
+    color: Color,
+    size: Dp = 6.dp,
+    active: Boolean = true,
+    label: String? = null,
+    labelColor: Color = DynovaTheme.colors.textSecondary
+) {
+    val haloAlpha by if (active) {
+        val t = rememberInfiniteTransition(label = "pulseDotHalo")
+        t.animateFloat(
+            initialValue = 0.55f, targetValue = 0f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Restart),
+            label = "halo"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+    val haloScale by if (active) {
+        val t = rememberInfiniteTransition(label = "pulseDotScale")
+        t.animateFloat(
+            initialValue = 0.72f, targetValue = 2.15f,
+            animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Restart),
+            label = "scale"
+        )
+    } else {
+        remember { mutableFloatStateOf(1f) }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
+            if (active) {
+                Box(
+                    Modifier
+                        .size(size)
+                        .graphicsLayer { scaleX = haloScale; scaleY = haloScale }
+                        .clip(CircleShape)
+                        .background(color.copy(alpha = color.alpha * 0.42f * haloAlpha * 2f))
+                )
+            }
+            Box(
+                Modifier
+                    .size(size)
+                    .clip(CircleShape)
+                    .background(color)
+                    .shadow(if (active) 3.dp else 1.dp, CircleShape, ambientColor = color, spotColor = color)
+            )
+        }
+        if (label != null) {
+            DynovaText(text = label, style = DynovaTheme.typography.caption.copy(fontSize = 10.sp),
+                color = labelColor, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * `PanelWaveBars`: a fixed-width set of rounded bars whose heights are the supplied 0..1 levels.
+ * Bar colour fades to [secondary] across the last 38% of the row, which is what makes the preview's
+ * call ring-trace read as a travelling wave rather than a static spectrum.
+ */
+@Composable
+internal fun PanelWaveBars(
+    levels: List<Float>,
+    color: Color,
+    secondary: Color? = null,
+    width: Dp = 92.dp,
+    height: Dp = 26.dp,
+    gap: Dp = 2.dp,
+    radius: Dp = 1.5.dp
+) {
+    if (levels.isEmpty()) return
+    Row(
+        modifier = Modifier.width(width).height(height),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        val n = levels.size
+        val barWidth = ((width - gap * (n - 1)) / n).coerceAtLeast(1.dp)
+        levels.forEachIndexed { i, raw ->
+            val level = raw.coerceIn(0.02f, 1f)
+            val blendStart = 0.62f
+            val t = if (secondary != null && i > n * blendStart) {
+                ((i - n * blendStart) / (n * (1f - blendStart))).coerceIn(0f, 1f)
+            } else 0f
+            val c = if (secondary != null && t > 0f) androidx.compose.ui.graphics.lerp(color, secondary, t) else color
+            Box(
+                Modifier
+                    .width(barWidth)
+                    .height((height * level).coerceAtLeast(2.dp))
+                    .clip(RoundedCornerShape(radius))
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(c.copy(alpha = 0.95f), c.copy(alpha = 0.55f))
+                        )
+                    )
+            )
+        }
+    }
+}
+
+/**
+ * `PanelStreakBars`: a full-width bar row for history/streak data. Heights normalise against the
+ * largest sample; near-zero samples fall back to a dim colour so gaps stay visible.
+ */
+@Composable
+internal fun PanelStreakBars(
+    values: List<Float>,
+    color: Color,
+    dimColor: Color = Color.White.copy(alpha = 0.08f),
+    height: Dp = 14.dp,
+    gap: Dp = 1.5.dp
+) {
+    if (values.isEmpty()) return
+    val peak = values.maxOf { kotlin.math.abs(it) }.coerceAtLeast(1e-6f)
+    Row(
+        modifier = Modifier.fillMaxWidth().height(height),
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(gap)
+    ) {
+        values.forEach { v ->
+            val d = (kotlin.math.abs(v) / peak).coerceIn(0f, 1f)
+            Box(
+                Modifier
+                    .weight(1f)
+                    .height((height * d).coerceAtLeast(2.dp))
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(if (d > 0.04f) color.copy(alpha = 0.45f + 0.55f * d) else dimColor)
+            )
+        }
+    }
+}
+
+/**
+ * `CallAvatar`: the caller's initial in a 58dp ringed orb, with the preview's sonar pulse while the
+ * call is ringing and a 22-bar sine ring-trace beneath it (`CallRingTrace`).
+ *
+ * The Android call panel showed a generic phone icon in a 52dp rounded square, so an incoming call
+ * and an active call looked identical.
+ */
+@Composable
+internal fun CallAvatarStage(
+    initial: String,
+    accent: Color,
+    ringing: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val colors = DynovaTheme.colors
+    val sonar by if (ringing) {
+        val t = rememberInfiniteTransition(label = "callSonar")
+        t.animateFloat(
+            initialValue = 0f, targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(1800, easing = FastOutSlowInEasing), RepeatMode.Restart),
+            label = "sonar"
+        )
+    } else {
+        remember { mutableFloatStateOf(0f) }
+    }
+    Box(modifier.size(58.dp), contentAlignment = Alignment.Center) {
+        if (ringing) {
+            // dynCallSonar: a ring that expands to 9dp and fades, 1.8s, forever.
+            Box(
+                Modifier
+                    .size(58.dp + (18.dp * sonar))
+                    .clip(CircleShape)
+                    .border(1.dp, accent.copy(alpha = 0.5f * (1f - sonar)), CircleShape)
+            )
+        }
+        Box(
+            Modifier
+                .size(58.dp)
+                .clip(CircleShape)
+                .background(
+                    Brush.radialGradient(
+                        colorStops = arrayOf(
+                            0.00f to accent.copy(alpha = 0.46f),
+                            0.52f to accent.copy(alpha = 0.16f),
+                            1.00f to colors.background.copy(alpha = 0.90f)
+                        ),
+                        center = Offset(0.32f * 58f, 0.26f * 58f),
+                        radius = 58f
+                    )
+                )
+                .border(1.dp, accent.copy(alpha = 0.55f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            DynovaText(
+                text = initial,
+                style = DynovaTheme.typography.title.copy(fontSize = 23.sp),
+                color = colors.textHeadline,
+                maxLines = 1
+            )
+        }
     }
 }

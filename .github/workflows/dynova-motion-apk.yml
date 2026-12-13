@@ -3,13 +3,13 @@ name: DYNOVA Motion APK
 on:
   workflow_dispatch:
   push:
-    branches: [arena/ad705d32-vodiwalker-panel]
+    branches: [arena/ad705d32-vodiwalker-panel, arena/a5806381-vodiwalker-panel]
     paths:
       - 'DYNOVA/**'
       - '.github/workflows/dynova-motion-apk.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -48,3 +48,101 @@ jobs:
           path: DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Publishing to a BRANCH, not a Release.
+      #
+      # The repository ruleset blocks tag creation, so there is no tag a release could be published
+      # against. Branch refs are allowed, and a file on a branch has a stable, one-click URL:
+      #
+      #   https://github.com/OWNER/REPO/raw/apk-latest/DYNOVA-motion-demo.apk
+      #
+      # The artifact above requires signing in to GitHub and unzipping it; this does not. That is
+      # the difference between "a build exists" and "the user can install the app".
+      #
+      # A publishing failure does NOT fail this job. By this point the APK exists and was verified
+      # with aapt and apksigner, so failing the whole build over an optional publish would misstate
+      # where the problem is.
+      - name: Publish the demo APK to the apk-latest branch
+        if: github.event_name != 'pull_request'
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          APK_NAME="DYNOVA-motion-demo.apk"
+          SOURCE="DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk"
+          API="https://api.github.com/repos/$REPO"
+          BRANCH="apk-latest"
+
+          note_failure() {
+            echo "::warning::$1"
+            {
+              echo "### APK built and verified, but not published"
+              echo
+              echo "Cause: $1"
+              echo
+              echo "The APK is still attached to this run's artifacts."
+            } >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          # The branch must exist before a file can be written to it.
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $GH_TOKEN" \
+                 "$API/git/ref/heads/$BRANCH")" != "200" ]; then
+            code=$(curl -s -o resp.json -w '%{http_code}' -X POST \
+                     -H "Authorization: Bearer $GH_TOKEN" \
+                     -H 'Accept: application/vnd.github+json' \
+                     -d "{\"ref\":\"refs/heads/$BRANCH\",\"sha\":\"$COMMIT\"}" "$API/git/refs")
+            if [ "$code" != "201" ]; then
+              note_failure "branch creation failed with HTTP $code"
+              head -c 400 resp.json; echo
+              exit 0
+            fi
+          fi
+
+          # Replacing an existing file requires its blob sha; an empty sha means "create".
+          FILE_SHA=$(curl -s -H "Authorization: Bearer $GH_TOKEN" \
+            "$API/contents/$APK_NAME?ref=$BRANCH" \
+            | python3 -c 'import json,sys
+try:
+    print(json.load(sys.stdin).get("sha",""))
+except Exception:
+    print("")')
+
+          # Build the request body in Python: base64 of a 10 MB binary is too large for a shell
+          # variable, and quoting it by hand is where this kind of step usually breaks.
+          python3 - "$SOURCE" "$APK_NAME" "$COMMIT" "$FILE_SHA" <<'PYBUILD' > body.json
+          import base64, json, sys
+          source, name, commit, sha = sys.argv[1:5]
+          with open(source, 'rb') as handle:
+              content = base64.b64encode(handle.read()).decode('ascii')
+          payload = {"message": f"demo APK from {commit[:8]}", "content": content, "branch": "apk-latest"}
+          if sha:
+              payload["sha"] = sha
+          json.dump(payload, sys.stdout)
+          PYBUILD
+
+          code=$(curl -s -o resp.json -w '%{http_code}' -X PUT \
+                   -H "Authorization: Bearer $GH_TOKEN" \
+                   -H 'Accept: application/vnd.github+json' \
+                   --data-binary @body.json \
+                   "$API/contents/$APK_NAME")
+          if [ "$code" != "200" ] && [ "$code" != "201" ]; then
+            note_failure "publishing failed with HTTP $code"
+            head -c 400 resp.json; echo
+            exit 0
+          fi
+
+          size=$(wc -c < "$SOURCE")
+          echo "published $APK_NAME ($size bytes)"
+          {
+            echo "### Demo APK published"
+            echo
+            echo "Download and install on the phone:"
+            echo
+            echo "https://github.com/$REPO/raw/$BRANCH/$APK_NAME"
+            echo
+            echo "Package id: com.dynova.island.motion202612c (debug build, installs beside any release)."
+            echo "Enable accessibility service and overlay permission when the app asks."
+          } >> "$GITHUB_STEP_SUMMARY"

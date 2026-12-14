@@ -162,12 +162,6 @@ internal fun PixelCompanionStage(
         v
     } else 0f
 
-    // Stage light level: the preview gates this on companionStageFx; off means a static, unflickering
-    // stage rather than a different-looking one.
-    val lightLevel = if (stageFx) {
-        if (animate) 0.20f + 0.06f * bounce + 0.10f * dancePulse else 0.20f
-    } else 0.10f
-
     // ---- duet dance clock: the preview's `fn`, ticked by a 40 ms loop (≈25 Hz, the preview's own cadence) ----
     val guestClock = remember { com.dynova.domain.engine.GuestDanceClock() }
     var guestPose by remember { mutableIntStateOf(0) }
@@ -233,6 +227,13 @@ internal fun PixelCompanionStage(
         }
     }
     val dancePulse = danceFrame?.pulse?.toFloat() ?: 0f
+
+    // Stage light level: the preview gates this on companionStageFx; off means a static, unflickering
+    // stage rather than a different-looking one. The beat pulse adds on top of the old breathing.
+    val lightLevel = if (stageFx) {
+        if (animate) 0.20f + 0.06f * bounce + 0.10f * dancePulse else 0.20f
+    } else 0.10f
+
     // Honest HUD: the section label follows the same track-position section table the dance uses
     // (`Ka` / `Bc`: intro, verse, drop, breakdown, drop), so the stage shows where in the visual
     // arrangement it is rather than a fixed word. It is a position grid, not audio analysis.

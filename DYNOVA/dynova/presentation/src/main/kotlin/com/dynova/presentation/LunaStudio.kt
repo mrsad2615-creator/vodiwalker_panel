@@ -31,7 +31,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -114,8 +114,10 @@ private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp, bpm: Int? = n
             val density = LocalDensity.current
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
+            // Bitmap overload: nearest-neighbour (`FilterQuality.None`) keeps the pixel sprite crisp;
+            // the painter overload in this Compose version has no filterQuality parameter.
             Image(
-                painter = painterResource(R.drawable.pixel_companion),
+                bitmap = imageResource(R.drawable.pixel_companion),
                 contentDescription = if (DynovaTheme.isPersian) "شخصیت پیکسلی لونا" else "Luna pixel character",
                 contentScale = ContentScale.Fit,
                 filterQuality = FilterQuality.None,

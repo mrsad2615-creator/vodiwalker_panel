@@ -294,5 +294,13 @@ window.__dynovaAudioMaster={snapshot:()=>$e.snapshot(),sample:()=>(L.dispatch({t
 <style>@keyframes pframe{from{opacity:.4;}to{opacity:.9;}}</style>
 
 <div id="left-glow" style="position:fixed;top:0;left:0;bottom:0;width:45%;pointer-events:none;z-index:5;overflow:hidden;background:radial-gradient(ellipse at 0% 50%, rgba(120,85,255,.18) 0%, rgba(230,200,110,.08) 35%, transparent 70%);animation:leftGlow 12s ease-in-out infinite alternate;"></div><style>@keyframes leftGlow{from{opacity:.55;}to{opacity:1;}}</style>
+<div id="premium-overlay" style="position:fixed;inset:0;z-index:55;pointer-events:none;overflow:hidden;background:radial-gradient(ellipse at 30% 40%, rgba(180,140,255,.22) 0%, rgba(230,180,120,.10) 50%, rgba(3,5,10,.55) 100%);animation:premiumPulse 10s ease-in-out infinite alternate;"></div>
+<div style="position:fixed;top:8%;left:8%;width:240px;height:240px;border-radius:50%;background:radial-gradient(circle, rgba(230,200,110,.18) 0%, transparent 70%);filter:blur(40px);animation:premiumDrift 12s ease-in-out infinite alternate;z-index:54;pointer-events:none;"></div>
+<div style="position:fixed;bottom:10%;right:10%;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle, rgba(255,120,180,.15) 0%, transparent 70%);filter:blur(50px);animation:premiumDrift 14s ease-in-out infinite alternate-reverse;z-index:54;pointer-events:none;"></div>
+<style>
+@keyframes premiumPulse{from{opacity:.7;}to{opacity:1;}}
+@keyframes premiumDrift{from{transform:translate(0,0);}to{transform:translate(5%,5%);}}
+</style>
+
 </body>
 </html>

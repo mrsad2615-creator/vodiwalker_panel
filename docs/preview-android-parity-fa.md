@@ -385,3 +385,11 @@ next = if (am.ringerMode == RINGER_MODE_VIBRATE) RINGER_MODE_NORMAL else RINGER_
 - هیچ‌کدام از این پنل‌ها روی دستگاه دیده نشده‌اند؛ کامپایل Gradle فقط از CI می‌آید.
 - `MusicLabPanel`، `MusicJourneyRail`، `MusicWaveformScrubber`، `MusicLoudnessMeter`، `MusicSpatialPan`، `MusicTrimDeck`، `MusicEqBands`، `MusicDistillPanel`، `MusicAudioMasterPanel` کامپوننت‌های پنل باز پیش‌نمایش‌اند؛ فقط `MusicScoreCueRail` و اسکراب موجود (`DynovaLiquidScrubBar`) در اپ هستند و بقیه به شکل خلاصه در ریل/سکشن‌ها پوشش داده شده‌اند، نه عیناً.
 - TrackScore (تحلیل BPM/فاز واقعی) همچنان انجام نمی‌شود؛ کلیدها فقط وضعیت را نگه می‌دارند و UI صادقانه «METADATA · بدون شبکه» را نشان می‌دهد.
+
+### تأیید این نوبت (CI و dex)
+
+- کامپایل APK: اجرای `49280209831` **موفق**؛ گیت parity: اجرای `49280209840` **موفق** (MUSIC 131/131).
+- APK: `https://github.com/mrsad2615-creator/vodiwalker_panel/raw/apk-latest/DYNOVA-motion-demo.apk` — ۲۸٬۲۸۵٬۸۳۷ بایت.
+- در dex هر ۱۸ نماد جدید موجود است: `BezelInstrument`, `TimerSegments`, `TimerProgressSpine`, `TorchInstrument`, `TorchLevelSelector`, `TorchPowerButton`, `VolumeDialFrame`, `VolumeHudSlider`, `TimerToggleButton`, `MusicScoreCueRail`, `MusicSignalMonitor`, `TrackScoreSettingsSection`, `DistillSettingsSection`, `MusicEqCurvePreview`, `MusicDuetToggle`, `SettingsSynthToggle`, `trackScoreAutoAnalyze`, `musicSpatialPan`.
+- JVM: ۱۱۶۰ تست، ۰ خطا.
+- همچنان صادقانه: این پنل‌ها روی دستگاه/امولاتور دیده نشده‌اند؛ dex اثبات کامپایل است نه اثبات رندر.

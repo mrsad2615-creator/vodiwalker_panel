@@ -138,6 +138,22 @@ class LunaDanceEngineTests {
     }
 
     @Test
+    fun calmGrooveIsADocumentedReductionOfThePreviewMotion() {
+        // The stage's default: every amplitude is roughly half SYNTHWAVE's and the drop hop is small,
+        // so the figure sways gently instead of bouncing and jumping.
+        assertEquals("CALM", LunaDanceEngine.CALM.name)
+        assertEquals(10.0, LunaDanceEngine.CALM.bouncePx, 0.0)
+        assertEquals(3.5, LunaDanceEngine.CALM.swayPx, 0.0)
+        assertEquals(0.55, LunaDanceEngine.CALM.headDeg, 0.0)
+        assertEquals(0.70, LunaDanceEngine.CALM.bodyDeg, 0.0)
+        assertEquals(5.0, LunaDanceEngine.CALM.earDeg, 0.0)
+        assertEquals(2.0, LunaDanceEngine.CALM.hairDeg, 0.0)
+        assertEquals(0.25, LunaDanceEngine.CALM.hop, 0.0)
+        assertEquals(0.08, LunaDanceEngine.CALM.syncopation, 0.0)
+        assertEquals("CALM", LunaDanceEngine.groove("CALM").name)
+    }
+
+    @Test
     fun synthwaveAt120Bpm_30Steps() {
         // Preview reference, 30 x 40 ms steps at 120 BPM from beat 0
         val e = LunaDanceEngine.Engine("SYNTHWAVE", 17, 104)

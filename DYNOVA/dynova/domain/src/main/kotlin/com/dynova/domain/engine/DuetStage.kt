@@ -88,7 +88,10 @@ object DuetLayout {
      * `go(frameIndex, anchorX, scale)`: where one guest frame lands.
      *
      * Frame crops vary in width, so the placement is a function of the frame's own crop plus its
-     * baseline offset. `airN` is the normalized jump height used to fade the shadow.
+     * baseline offset. The real Shigure frames are used at their natural resolution (cropW = sw,
+     * cropH = sh); `bx`/`by` in the atlas are set so the figure is centred on the anchor with its
+     * feet on the floor and its source jump height preserved. `airN` is the normalized jump height
+     * used to fade the shadow.
      */
     data class Placement(
         val left: Double,
@@ -106,8 +109,8 @@ object DuetLayout {
         val sh = f[4].toDouble()
         val baselineX = f[5].toDouble()
         val baselineY = f[6].toDouble()
-        val cropW = sw / 0.54
-        val cropH = sh / 0.54
+        val cropW = sw
+        val cropH = sh
         val left = anchorX + (baselineX - 466.0) * scale
         val width = cropW * scale
         val airPx = maxOf(0.0, 677.0 - (baselineY + cropH)) * scale

@@ -65,12 +65,12 @@ private fun rememberLunaForeground(): Boolean {
  * The five layers are the cut of her pixel sprite on the preview's 396 x 1232 rig canvas
  * (`tools/rig/cut_rig.py`); the pose is the ported `ja()` choreography. This is joint
  * rotation of a layered sprite, not frame-by-frame animation, and there is no audio
- * analysis: the beat grid comes from the preview's 104 BPM fallback when no tempo is given.
+ * analysis: the beat grid comes from the calm 96 BPM fallback when no tempo is given.
  */
 @Composable
 private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp, bpm: Int? = null) {
     val scenePalette = DynovaLunaPalette.scene(scene)
-    val danceEngine = remember { LunaDanceEngine.Engine("SYNTHWAVE", 17, 104) }
+    val danceEngine = remember { LunaDanceEngine.Engine("SYNTHWAVE", 17, 96, calm = true) }
     var danceFrame by remember { mutableStateOf<LunaDanceEngine.Frame?>(null) }
     LaunchedEffect(animate) {
         if (!animate) {

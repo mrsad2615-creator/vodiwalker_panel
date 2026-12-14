@@ -17,11 +17,12 @@ class DuetStageTests {
     // ---------------------------------------------------------------- atlas
 
     @Test
-    fun theAtlasCarriesThePreviewsExactFrameCounts() {
-        assertEquals(301, DuetAtlas.FRAMES.size)
-        assertEquals(609, DuetAtlas.FRAME_ORDER.size)
-        assertEquals(609 * DuetAtlas.SLOT_MS, DuetAtlas.CLIP_MS)
-        assertEquals(DuetAtlas.CLIP_MS, 24_360)
+    fun theAtlasCarriesTheRealShigureFrameCounts() {
+        // The real Shigure Ui source: 418 drawings at 12 fps, played on the preview's 40 ms slots.
+        assertEquals(418, DuetAtlas.FRAMES.size)
+        assertEquals(871, DuetAtlas.FRAME_ORDER.size)
+        assertEquals(871 * DuetAtlas.SLOT_MS, DuetAtlas.CLIP_MS)
+        assertEquals(DuetAtlas.CLIP_MS, 34_840)
         assertEquals(112, Math.round(60_000.0 / 535.7)) // 112 BPM default → preview's 535.7 ms beat
     }
 
@@ -46,7 +47,7 @@ class DuetStageTests {
         assertEquals(DuetAtlas.IDLE_FRAME, DuetAtlas.frameAt(Double.NaN))
         // slot boundaries: 40 ms each, so t = 40 is slot 1
         assertEquals(DuetAtlas.FRAME_ORDER[1], DuetAtlas.frameAt(40.0))
-        assertEquals(DuetAtlas.FRAME_ORDER[608], DuetAtlas.frameAt(608 * 40.0))
+        assertEquals(DuetAtlas.FRAME_ORDER[870], DuetAtlas.frameAt(870 * 40.0))
         // negative time must not index out of bounds
         assertTrue(DuetAtlas.frameAt(-40.0) in 0 until DuetAtlas.FRAMES.size)
     }
@@ -97,14 +98,15 @@ class DuetStageTests {
 
     @Test
     fun placementUsesTheFrameBesOwnCropAndBaseline() {
-        // Row 155 from the preview's atlas: [3, 151, 1461, 157, 291, 354, 134, 120]
-        val p = DuetLayout.placement(155, anchorX = 100.0, scale = 0.2)
-        val cropW = 157.0 / 0.54
-        val cropH = 291.0 / 0.54
-        assertEquals(100.0 + (354.0 - 466.0) * 0.2, p.left, 1e-9)
+        // Row 0 of the real Shigure atlas: [0, 21, 17, 98, 167, 417, 510, 0] — the figure is used at
+        // its natural resolution (cropW = sw, cropH = sh), centred on the anchor with feet on the floor.
+        val p = DuetLayout.placement(0, anchorX = 100.0, scale = 0.2)
+        val cropW = 98.0
+        val cropH = 167.0
+        assertEquals(100.0 + (417.0 - 466.0) * 0.2, p.left, 1e-9)
         assertEquals(cropW * 0.2, p.width, 1e-9)
         assertEquals(p.left + p.width * 0.5, p.footX, 1e-9)
-        val airPx = maxOf(0.0, 677.0 - (134.0 + cropH)) * 0.2
+        val airPx = maxOf(0.0, 677.0 - (510.0 + cropH)) * 0.2
         assertEquals(airPx, p.airPx, 1e-9)
         assertEquals((airPx / 95.0).coerceIn(0.0, 1.0), p.airN, 1e-9)
     }

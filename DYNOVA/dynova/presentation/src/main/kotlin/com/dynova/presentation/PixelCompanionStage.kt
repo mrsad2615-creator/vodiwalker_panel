@@ -1,15 +1,12 @@
 package com.dynova.presentation
 
 import android.animation.ValueAnimator
-import android.graphics.Bitmap
 import android.os.SystemClock
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
 import com.dynova.domain.engine.DuetAtlas
 import com.dynova.domain.engine.DuetLayout
 import com.dynova.domain.engine.LunaDanceEngine
@@ -21,7 +18,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -53,7 +49,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -88,10 +83,10 @@ import com.dynova.designsystem.DynovaTheme
  *
  * Duet mode (`duetOn`): the preview reserves the right lane for the guest's dance and puts LUNA and
  * a smaller teammate on one shared floor with one shared key light. [DuetLayout] carries that
- * geometry ported verbatim (`gr`/`go`/`br`). The preview's own guest frames
- * (`assets/shigure/shigure_sheet_*.webp`) are not in the repository, so the partner is an original
- * 20 x 32 pixel sprite ([DuetGuestSprite]) drawn on the same floor, at the same reserved anchor,
- * under the same shared light and contact shadow — same layout, different (own) artwork.
+ * geometry ported verbatim (`gr`/`go`/`br`). The partner is the real Shigure Ui, played
+ * frame-by-frame from the kami-dance source (418 drawings, 12 a second) via [ShigureSpriteView],
+ * drawn on the same floor at the same reserved left anchor, under the same shared light and
+ * contact shadow — same layout, the genuine character.
  *
  * Choreography: LUNA's figure is driven by [LunaDanceEngine], the port of the preview's `ja()`
  * dance (`Gc` phrase grid, `Ka` section table, 12 spring-damper channels, three groove styles).
@@ -168,7 +163,7 @@ internal fun PixelCompanionStage(
     val latestBpm = rememberUpdatedState(bpm)
     LaunchedEffect(animate, duetOn) {
         if (!animate || !duetOn) {
-            guestPose = 0
+            guestPose = DuetAtlas.IDLE_FRAME
             guestClock.reset()
             return@LaunchedEffect
         }
@@ -181,7 +176,8 @@ internal fun PixelCompanionStage(
                     playing = true, animate = true, posMs = pos.toDouble(),
                     beatMs = beat, nowMs = SystemClock.elapsedRealtime().toDouble()
                 )
-                guestPose = if (!st.active) 0 else ((st.clipMs / 220.0).toInt() % 3 + 3) % 3
+                // The guest plays the real Shigure frame the clock selected (its own 12 fps clip).
+                guestPose = if (st.active) st.frameIndex else DuetAtlas.IDLE_FRAME
             }
             kotlinx.coroutines.delay(40L)
         }
@@ -189,7 +185,9 @@ internal fun PixelCompanionStage(
     // ---- LUNA choreography: the preview's `ja()` dance, ticked at the same 40 ms cadence as the
     // guest clock above (the preview's own cadence; 25 Hz is enough for spring integration here
     // and does not force a recomposition every display frame). dt comes from the monotonic clock.
-    val danceEngine = remember { LunaDanceEngine.Engine("SYNTHWAVE", 17, 104) }
+    // Calm, family-friendly profile: the CALM groove (half the amplitudes, small drop hop) over
+    // softer springs, with a slower 96 BPM fallback when no player tempo is reported.
+    val danceEngine = remember { LunaDanceEngine.Engine("SYNTHWAVE", 17, 96, calm = true) }
     var danceFrame by remember { mutableStateOf<LunaDanceEngine.Frame?>(null) }
     val latestIntensity = rememberUpdatedState(intensity)
     // No player clock (home, demo, paused) -> advance the visual beat with wall time so the
@@ -273,14 +271,18 @@ internal fun PixelCompanionStage(
         val lunaAnchorX = split?.djAnchorX?.toFloat() ?: (stageW * 0.5f)
         val lunaScale = split?.djScale?.toFloat() ?: 0.14f
         val floorY = split?.floorY?.toFloat() ?: (stageH - 9f)
-        // Guest rectangle (px): the foot comes from the preview's `go(155, shAnchorX, shScale)` and the
-        // sprite is scaled to the guest's standing height (the 378 px source height * shScale).
+        // Guest geometry (px). The ground/shadow uses the idle frame's placement: its footX is the
+        // reserved anchor for every frame, because the atlas centres each real Shigure frame on the
+        // anchor (`bx = 466 - sw/2`). The live frame's own trimmed crop sets the drawn width/height.
         val guestPlacement = split?.let { DuetLayout.placement(DuetAtlas.IDLE_FRAME, it.guestAnchorX, it.guestScale) }
-        // The preview sizes the guest to 543 * shScale (q0: `shH = 543 * u.shScale`); the 378 px
-        // figure height lives inside the 543 px crop box, whose bottom is the shared floor.
-        val guestHeightPx = (split?.guestScale?.toFloat() ?: 0f) * 543f
-        val guestWidthPx = guestHeightPx * (DuetGuestSprite.COLS.toFloat() / DuetGuestSprite.ROWS.toFloat())
-        val guestLeftPx = (guestPlacement?.footX?.toFloat() ?: 0f) - guestWidthPx * 0.5f
+        val guestRow = DuetAtlas.FRAMES.getOrElse(guestPose) { DuetAtlas.FRAMES[DuetAtlas.IDLE_FRAME] }
+        val guestScale = split?.guestScale?.toFloat() ?: 0f
+        val guestWidthPx = guestRow[3].toFloat() * guestScale
+        val guestHeightPx = guestRow[4].toFloat() * guestScale
+        val guestDraw = split?.let { DuetLayout.placement(guestPose, it.guestAnchorX, it.guestScale) }
+        val guestLeftPx = guestDraw?.left?.toFloat()
+            ?: (guestPlacement?.footX?.toFloat() ?: 0f) - guestWidthPx * 0.5f
+        val guestAirPx = guestDraw?.airPx?.toFloat() ?: 0f
         val shared = if (split != null && guestPlacement != null) {
             DuetLayout.sharedGround(
                 guestFootX = guestPlacement.footX,
@@ -428,15 +430,16 @@ internal fun PixelCompanionStage(
                 modifier = Modifier.fillMaxSize()
             )
 
-            // Guest teammate: original pixel sprite (`DuetGuestSprite`) drawn at the preview's reserved
-            // anchor (`go()`), standing on the shared floor, pulsing with the beat-locked pose.
+            // Guest teammate: the real Shigure Ui, played frame-by-frame at the preview's reserved
+            // left anchor (`go()`), standing on the shared floor (its per-frame jump lifts it by
+            // `guestAirPx`), swaying and bobbing with the beat-locked pose.
             if (split != null) {
-                GuestSpriteView(
-                    pose = guestPose,
+                ShigureSpriteView(
+                    frameIndex = guestPose,
                     modifier = Modifier
                         .offset(
                             x = with(density) { guestLeftPx.toDp() },
-                            y = with(density) { (floorY - guestHeightPx).toDp() }
+                            y = with(density) { (floorY - guestHeightPx - guestAirPx).toDp() }
                         )
                         .size(
                             width = with(density) { guestWidthPx.toDp() },
@@ -540,28 +543,6 @@ private fun DrawScope.drawEllipseWash(
         ),
         topLeft = Offset(center.x - radiusX, center.y - radiusY),
         size = Size(radiusX * 2f, radiusY * 2f)
-    )
-}
-
-/**
- * Renders one pose of the original duet guest sprite ([DuetGuestSprite]) as a pixel-crisp image.
- *
- * The bitmap is built once per pose and cached, so a pose change swaps an ImageBitmap reference
- * instead of re-rasterising pixels on every 40 ms tick.
- */
-@Composable
-private fun GuestSpriteView(pose: Int, modifier: Modifier = Modifier) {
-    val bitmap = remember(pose) {
-        val px = DuetGuestSprite.pixels(pose)
-        Bitmap.createBitmap(px, DuetGuestSprite.COLS, DuetGuestSprite.ROWS, Bitmap.Config.ARGB_8888)
-            .asImageBitmap()
-    }
-    androidx.compose.foundation.Image(
-        bitmap = bitmap,
-        contentDescription = if (DynovaTheme.isPersian) "هم‌رقص کوچک‌تر" else "Smaller duet partner",
-        contentScale = ContentScale.Fit,
-        filterQuality = FilterQuality.None,
-        modifier = modifier
     )
 }
 

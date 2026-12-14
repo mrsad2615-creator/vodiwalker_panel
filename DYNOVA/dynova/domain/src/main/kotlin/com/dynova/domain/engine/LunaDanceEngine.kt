@@ -148,9 +148,20 @@ object LunaDanceEngine {
     val FUNK_GROOVE = Groove("FUNK_GROOVE", 21.0, 7.5, 1.2, 1.45, 9.0, 3.8, 0.35, 0.42)
     val ELECTRO_HOUSE = Groove("ELECTRO_HOUSE", 25.0, 5.0, 0.85, 1.05, 8.5, 3.0, 1.0, 0.06)
 
+    /**
+     * The calm, family-friendly profile the stage uses by default. Same 11-channel spring
+     * structure and the same section/phrase grid as [SYNTHWAVE], but every amplitude is cut
+     * roughly in half and the springs are softer (lower frequency, same damping), so the figure
+     * sways and nods gently instead of bouncing and swinging. The drop hop is small, so there are
+     * no big jumps. It is a deliberate, documented reduction of the preview's motion — not the
+     * preview's own table.
+     */
+    val CALM = Groove("CALM", 10.0, 3.5, 0.55, 0.70, 5.0, 2.0, 0.25, 0.08)
+
     fun groove(style: String?): Groove = when (style) {
         "FUNK_GROOVE" -> FUNK_GROOVE
         "ELECTRO_HOUSE" -> ELECTRO_HOUSE
+        "CALM" -> CALM
         else -> SYNTHWAVE
     }
 
@@ -224,22 +235,29 @@ object LunaDanceEngine {
      * with the fields the Android stage can supply (no live audio bands: the preview itself falls
      * back to bass=0.55, mid=0.45, hat=0.4 when no analyser is present, which is what happens here).
      */
-    class Engine(style: String = "SYNTHWAVE", seed: Int = 17, fallbackBpm: Int = 104) {
-        private val groove: Groove = groove(style)
+    class Engine(
+        style: String = "SYNTHWAVE",
+        seed: Int = 17,
+        fallbackBpm: Int = 104,
+        calm: Boolean = false
+    ) {
+        private val groove: Groove = if (calm) CALM else groove(style)
         private val seed: Int = seed
         private val fallbackBpm: Int = fallbackBpm
-        private val energy = SpringChannel(1.4, 0.9)
-        private val rootY = SpringChannel(3.6, 0.82)
-        private val airY = SpringChannel(4.2, 0.78)
-        private val hipX = SpringChannel(2.8, 0.8)
-        private val legRot = SpringChannel(2.9, 0.78)
-        private val torsoRot = SpringChannel(2.6, 0.72)
-        private val headRot = SpringChannel(2.9, 0.62)
-        private val headNodY = SpringChannel(3.4, 0.7)
-        private val earRot = SpringChannel(3.1, 0.3)
-        private val hairSkew = SpringChannel(2.1, 0.38)
-        private val squash = SpringChannel(4.0, 0.68)
-        private val glint = SpringChannel(5.0, 0.75)
+        // Calm springs: same damping, lower frequency, so the figure settles gently rather than
+        // snapping to each target. Only the frequencies change; the channel set is identical.
+        private val energy = SpringChannel(if (calm) 1.1 else 1.4, 0.9)
+        private val rootY = SpringChannel(if (calm) 2.6 else 3.6, 0.82)
+        private val airY = SpringChannel(if (calm) 3.0 else 4.2, 0.78)
+        private val hipX = SpringChannel(if (calm) 1.9 else 2.8, 0.8)
+        private val legRot = SpringChannel(if (calm) 2.0 else 2.9, 0.78)
+        private val torsoRot = SpringChannel(if (calm) 1.8 else 2.6, 0.72)
+        private val headRot = SpringChannel(if (calm) 2.0 else 2.9, 0.62)
+        private val headNodY = SpringChannel(if (calm) 2.3 else 3.4, 0.7)
+        private val earRot = SpringChannel(if (calm) 2.1 else 3.1, 0.3)
+        private val hairSkew = SpringChannel(if (calm) 1.5 else 2.1, 0.38)
+        private val squash = SpringChannel(if (calm) 2.8 else 4.0, 0.68)
+        private val glint = SpringChannel(if (calm) 3.6 else 5.0, 0.75)
 
         fun reset() {
             energy.reset(); rootY.reset(); airY.reset(); hipX.reset(); legRot.reset()

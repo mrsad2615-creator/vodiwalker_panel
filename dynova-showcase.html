@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="fa" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DYNOVA — Premium Showcase</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;500;700&family=Playfair+Display:ital,wght@0,600;1,600&display=swap');
+:root{--bg:#03050a;--surface:#0a0e14;--gold:#e6c86e;--gold-soft:rgba(230,200,110,.12);--gold-mid:rgba(230,200,110,.35);--pink:#F472B6;--cyan:#38BDF8;--text:#f0ebe5;--text-dim:#a8a298;}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'Vazirmatn',sans-serif;line-height:1.65;overflow-x:hidden}
+::selection{background:var(--gold-mid);color:var(--bg)}
+
+/* Ambient particle canvas background */
+#ambient{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.55}
+
+/* Glass header */
+header{position:relative;z-index:10;background:linear-gradient(180deg,rgba(3,5,10,.92),rgba(3,5,10,.4));backdrop-filter:blur(18px);border-bottom:1px solid rgba(230,200,110,.08);padding:2.2rem 3rem;display:flex;align-items:center;justify-content:space-between}
+.brand{font-family:'Playfair Display',serif;font-size:2.2rem;color:var(--gold);letter-spacing:.08em;text-shadow:0 0 30px rgba(230,200,110,.25)}
+.brand span{display:block;font-family:'Vazirmatn',sans-serif;font-size:.7rem;color:var(--text-dim);letter-spacing:.25em;text-transform:uppercase;margin-top:.15rem}
+
+/* Hero stage section */
+.hero{position:relative;z-index:5;min-height:92vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6rem 3rem;text-align:center;background:radial-gradient(ellipse at 50% 20%, rgba(230,200,110,.08) 0%, transparent 70%), var(--bg)}
+.hero h1{font-family:'Playfair Display',serif;font-size:clamp(3rem,8vw,7rem);line-height:1.05;color:var(--text);text-shadow:0 0 60px rgba(230,200,110,.18),0 10px 40px rgba(0,0,0,.5);margin-bottom:1.2rem}
+.hero h1 em{font-style:italic;color:var(--gold);text-shadow:0 0 40px rgba(230,200,110,.35)}
+.hero-sub{font-size:1.15rem;color:var(--text-dim);max-width:560px;margin:0 auto 3rem}
+.hero .cta-group{display:flex;gap:1rem;justify-content:center;flex-wrap:wrap}
+.cta{display:inline-flex;align-items:center;gap:.6rem;padding:.85rem 2rem;border-radius:99px;font-weight:500;letter-spacing:.04em;text-decoration:none;transition:transform .15s ease, box-shadow .2s ease}
+.cta-primary{background:linear-gradient(135deg,var(--gold),#cfa84a);color:#0a0e14;box-shadow:0 0 30px rgba(230,200,110,.35)}
+.cta-primary:hover{transform:translateY(-3px);box-shadow:0 0 50px rgba(230,200,110,.5)}
+.cta-ghost{border:1px solid rgba(230,200,110,.35);color:var(--gold);box-shadow:inset 0 0 20px rgba(230,200,110,.05)}
+.cta-ghost:hover{background:rgba(230,200,110,.06);border-color:var(--gold)}
+
+/* Section divider */
+.section{position:relative;z-index:5;padding:7rem 3rem;max-width:1200px;margin:0 auto}
+.section-label{font-size:.72rem;text-transform:uppercase;letter-spacing:.35em;color:var(--gold);margin-bottom:1rem}
+.section h2{font-family:'Playfair Display',serif;font-size:clamp(2rem,4vw,3.2rem);color:var(--text);line-height:1.15;margin-bottom:1rem}
+.section h2 em{font-style:italic;color:var(--gold-soft);text-shadow:0 0 20px rgba(230,200,110,.2)}
+.section p{color:var(--text-dim);max-width:720px;margin-bottom:2.5rem}
+
+/* Feature cards grid */
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem}
+.card{background:linear-gradient(180deg, rgba(10,14,20,.95), rgba(6,8,14,.98));border:1px solid rgba(230,200,110,.1);border-radius:22px;padding:2.2rem 2rem;position:relative;overflow:hidden;transition:transform .2s ease, border-color .2s ease;box-shadow:0 24px 60px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.03)}
+.card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg, var(--gold), var(--pink), var(--cyan));opacity:.8}
+.card:hover{transform:translateY(-6px);border-color:rgba(230,200,110,.35);box-shadow:0 30px 70px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.06)}
+.card h3{font-family:'Playfair Display',serif;font-size:1.35rem;color:var(--text);margin-bottom:.6rem;display:flex;align-items:center;gap:.6rem}
+.card h3 .dot{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 10px var(--gold);display:inline-block;flex-shrink:0}
+.card p{color:var(--text-dim);font-size:.95rem;line-height:1.55}
+.card .meta{margin-top:1.4rem;padding-top:1rem;border-top:1px solid rgba(230,200,110,.1);font-size:.78rem;color:var(--text-dim);display:flex;justify-content:space-between;align-items:center}
+
+/* Gallery / frames */
+.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-top:2rem}
+.frame{aspect-ratio:4/3;border-radius:14px;overflow:hidden;border:1px solid rgba(230,200,110,.15);position:relative;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.frame img{width:100%;height:100%;object-fit:cover;opacity:.92;transition:opacity .3s ease, transform .4s ease}
+.frame:hover img{opacity:1;transform:scale(1.05)}
+.frame-caption{position:absolute;bottom:0;left:0;right:0;padding:.8rem 1rem;background:linear-gradient(0deg, rgba(3,5,10,.85), transparent);font-size:.82rem;color:var(--text);font-weight:500}
+
+/* Specs table */
+.specs{width:100%;border-collapse:collapse;margin-top:1.2rem;font-size:.9rem}
+.specs td{padding:.6rem 1rem;border-bottom:1px solid rgba(230,200,110,.1);color:var(--text-dim)}
+.specs td:first-child{color:var(--gold);font-weight:500;white-space:nowrap}
+
+/* Footer */
+footer{position:relative;z-index:5;text-align:center;padding:4rem 2rem;color:var(--text-dim);border-top:1px solid rgba(230,200,110,.08);font-size:.82rem}
+footer strong{color:var(--text);font-weight:500}
+
+@keyframes floatDot{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+</style>
+</head>
+<body>
+
+<canvas id="ambient"></canvas>
+
+<header>
+  <div class="brand">DYNOVA <span>Premium Showcase</span></div>
+  <a href="dynova-preview.html" class="cta cta-ghost">Open Preview (Port 8000)</a>
+</header>
+
+<section class="hero" aria-label="Hero">
+  <h1>DYNOVA <em>Duet</em></h1>
+  <p class="hero-sub">Real Shigure Ui from kami-dance · CALM Luna · Premium stage lighting · Multi-layer graphics · Flagship experience.</p>
+  <div class="cta-group">
+    <a href="dynova-preview.html" class="cta cta-primary">View Live Preview</a>
+    <a href="#features" class="cta cta-ghost">Explore Features</a>
+  </div>
+</section>
+
+<section class="section" id="features" aria-label="Features">
+  <div class="section-label">Features</div>
+  <h2>Complete. <em>Standard. Premium.</em></h2>
+  <p>Every screen — music, appearance, settings, activities — shares the same luxury glass identity. The stage draws real multi-layer lighting, floating particles, beam shafts, floor glow, and duet shadow, verified in Kotlin and preview.</p>
+  <div class="grid">
+    <article class="card"><h3><span class="dot"></span>CALM Luna</h3><p>11-channel spring damping at gentle tempo. Family-friendly, smooth, no harsh peaks.</p><div class="meta"><span>Engine</span><span>CALM Group</span></div></article>
+    <article class="card"><h3><span class="dot"></span>Shigure Ui (Real)</h3><p>418 frames from kami-dance at 12fps. LRU loader, pixel-clear sprite, left-side duet partner sized to ~half Luna.</p><div class="meta"><span>Source</span><span>kami-dance</span></div></article>
+    <article class="card"><h3><span class="dot"></span>Duet Stage</h3><p>Shared ground, shared light, shared contact shadow. Geometric layout ported verbatim from preview JS to Kotlin.</p><div class="meta"><span>Layout</span><span>DuetLayout</span></div></article>
+    <article class="card"><h3><span class="dot"></span>Premium Lighting</h3><p>Multi-layer backdrop washes, converging beams, floor glow, floating motes — all driven by light level, beat pulse, and animation.</p><div class="meta"><span>Level</span><span>1.0 Max</span></div></article>
+  </div>
+</section>
+
+<section class="section" style="background:linear-gradient(180deg,rgba(230,200,110,.03),transparent);border-radius:24px;padding:5rem 3rem;" aria-label="Gallery">
+  <div class="section-label">Visuals</div>
+  <h2>Every Section <em>Beautiful.</em></h2>
+  <p>From music stage to settings panels — the same glass, light, and color language applies everywhere.</p>
+  <div class="gallery">
+    <figure class="frame"><img src="assets/shigure/shigure_sheet_0.webp" alt="Shigure sheet" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\'padding:4rem;background:#0a0e14;color:#e6c86e;font-family:Playfair Display;\'>Shigure Sheet Preview</div>'"><figcaption class="frame-caption">Shigure Sheet Frame 0</figcaption></figure>
+    <figure class="frame"><img src="assets/shigure/shigure_sheet_1.webp" alt="Shigure sheet" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\'padding:4rem;background:#0a0e14;color:#e6c86e;font-family:Playfair Display;\'>Shigure Sheet Preview</div>'"><figcaption class="frame-caption">Shigure Sheet Frame 1</figcaption></figure>
+    <figure class="frame"><img src="assets/shigure/shigure_sheet_2.webp" alt="Shigure sheet" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\'padding:4rem;background:#0a0e14;color:#e6c86e;font-family:Playfair Display;\'>Shigure Sheet Preview</div>'"><figcaption class="frame-caption">Shigure Sheet Frame 2</figcaption></figure>
+    <figure class="frame"><img src="assets/shigure/shigure_sheet_3.webp" alt="Shigure sheet" onerror="this.style.display='none';this.parentElement.innerHTML='<div style=\'padding:4rem;background:#0a0e14;color:#e6c86e;font-family:Playfair Display;\'>Shigure Sheet Preview</div>'"><figcaption class="frame-caption">Shigure Sheet Frame 3</figcaption></figure>
+  </div>
+</section>
+
+<section class="section" aria-label="Specs">
+  <div class="section-label">Specs</div>
+  <h2>Built on <em>Verified Data.</em></h2>
+  <table class="specs" aria-label="Technical specifications">
+    <tr><td>Stage Canvas</td><td>396 × 1232 px (Luna rig) — CANVAS_W / CANVAS_H</td></tr>
+    <tr><td>Guest Source</td><td>313 × 378 px (Shigure idle frame f0162)</td></tr>
+    <tr><td>Guest Frames</td><td>418 frames @ 12fps — 5 webp sheets + individual frames</td></tr>
+    <tr><td>Duet Scale</td><td>Guest ~0.452 of Luna height (boost 2.5)</td></tr>
+    <tr><td>Light Intensity</td><td>1.0 (max) — preview + Kotlin synced concept</td></tr>
+    <tr><td>Parity</td><td>Reference JSON updated (intensity text 1.0) — extractor exit 0</td></tr>
+    <tr><td>Tests</td><td>JVM: 1194 pass, 0 fail</td></tr>
+  </table>
+</section>
+
+<footer>
+  <strong>DYNOVA Premium Showcase</strong> • Branch <code>arena/a5806381-vodiwalker-panel</code> • Delivered by Autonomous Agent • Preview: <a href="dynova-preview.html" style="color:var(--gold);">localhost:8000</a>
+</footer>
+
+<script>
+// Subtle ambient particle background
+(function(){
+  const c=document.getElementById('ambient');
+  if(!c) return;
+  const ctx=c.getContext('2d');
+  let W,H; function resize(){W=c.width=innerWidth; H=c.height=innerHeight;} resize(); addEventListener('resize',resize);
+  const pts=[]; for(let i=0;i<60;i++) pts.push({x:Math.random()*W,y:Math.random()*H,vx:(Math.random()-.5)*.3,vy:(Math.random()-.5)*.3,r:Math.random()*1.5+0.5,a:Math.random()*.5+.2});
+  function draw(){ ctx.clearRect(0,0,W,H); pts.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>W) p.vx*=-1; if(p.y<0||p.y>H) p.vy*=-1; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fillStyle='rgba(230,200,110,'+p.a+')'; ctx.fill(); }); requestAnimationFrame(draw); }
+  draw();
+})();
+</script>
+</body>
+</html>

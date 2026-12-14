@@ -31,4 +31,16 @@ class IranSplitTest {
         assertFalse(isIranian("notcustom-chain-bypass.example.com", null))
         assertFalse(isIranian("manual-direct.example.net.attacker.invalid", null))
     }
+
+    @Test
+    fun userDirectRulesRemainAvailableWhenIranBypassIsOff() {
+        val config = AetherConfig(
+            iranBypass = false,
+            routingRules = listOf(RoutingRule("full:manual-only.example.net", RoutingMode.DIRECT)),
+        )
+        val classifier = IranSplit.classifier(config) { null }
+
+        assertNotNull("Explicit DIRECT rules do not depend on the Iran bypass toggle", classifier)
+        assertTrue(requireNotNull(classifier)("manual-only.example.net", null))
+    }
 }

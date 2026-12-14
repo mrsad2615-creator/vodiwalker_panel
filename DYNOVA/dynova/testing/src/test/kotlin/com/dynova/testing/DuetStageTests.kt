@@ -63,8 +63,8 @@ class DuetStageTests {
         // available height: usableW - 4 - 2*djHalf - 3
         val usableW = 360.0 - 4.0 - 360.0 * 0.32
         assertEquals(usableW - 4.0 - 2.0 * s.djHalf - 3.0, s.availH, 1e-9)
-        // guest scale is min(byHeight, byWidth), floored at 0.1, then boosted ~35% for the real
-        // Shigure partner (the user found it too small), clamped at 0.5
+        // guest scale is min(byHeight, byWidth), floored at 0.1, then boosted 15% for the real
+        // Shigure partner (a moderate, standard ratio next to LUNA), clamped at 0.5
         val byHeight = 166.0 * 0.58 / 543.0
         val byWidth = s.availH / (313.0 + 378.0)
         assertEquals(

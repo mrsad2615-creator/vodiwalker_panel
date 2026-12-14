@@ -23,6 +23,14 @@ object DuetLayout {
     private const val RESERVE_NARROW = 0.22 // u0 (width < 300)
     private const val MARGIN = 7.0
     private const val EDGE = 4.0
+    /**
+     * The Shigure Ui duet partner is drawn ~35% larger than the preview's own fit: the user found
+     * the character too small on the stage. The boost is applied to the fitted guest scale, and the
+     * lane reservation (`guestAnchorX` / `pairRight` / `reserveLeft`) is derived from the boosted
+     * scale, so the layout still makes room for the bigger figure. Clamped so it cannot explode on
+     * very large stages.
+     */
+    const val GUEST_SIZE_BOOST = 1.35
 
     /**
      * `gr(w, h)`: the duet split for a stage of `w` x `h` CSS px.
@@ -60,7 +68,7 @@ object DuetLayout {
         val availH = maxOf(69.0, usableW - EDGE - 2.0 * djHalf - GAP)
         val byHeight = reserveW * RATIO / 543.0
         val byWidth = availH / (GUEST_SRC_W + GUEST_SRC_H)
-        val guestScale = maxOf(0.1, minOf(byHeight, byWidth))
+        val guestScale = (maxOf(0.1, minOf(byHeight, byWidth)) * GUEST_SIZE_BOOST).coerceAtMost(0.5)
         val guestAnchorX = EDGE + GUEST_SRC_W * guestScale
         val guestRight = guestAnchorX + GUEST_SRC_H * guestScale + GAP + djHalf
         val pairRight = guestRight + djHalf

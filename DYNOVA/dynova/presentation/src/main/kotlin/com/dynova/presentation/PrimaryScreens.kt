@@ -1043,11 +1043,38 @@ internal fun MusicSettingsScreen(
                 }
             }
 
+            item(key = "music_signal_monitor") {
+                Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
+                    MusicSignalMonitor(
+                        music = music,
+                        settings = settings,
+                        artworkCache = coord.artworkCache,
+                        isFa = isFa)
+                    // Journey label + library state (preview: DistillSettingsSection header area).
+                    GlassCard {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                            Box(Modifier.size(6.dp).clip(CircleShape)
+                                .background(DynovaIslandSignals.Ice.copy(alpha = 0.8f)))
+                            DynovaText(if (isFa) "مسیر بخش‌های تراک" else "Track section journey",
+                                style = DynovaTheme.typography.label, color = colors.textHeadline, maxLines = 1)
+                        }
+                        Spacer(Modifier.height(DynovaSpacing.Space8))
+                        DynovaText(if (isFa) "کتابخانه‌ای برای مسیر پیدا نشد" else "No journey library found",
+                            style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                    }
+                }
+            }
+
             item(key = "music_pixel_companion") {
                 Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 // Section name and framing follow the preview (CompanionSettingsSection).
                 DynovaSectionHeader(title = if (isFa) "همراه صحنه و دی‌جی پیکسلی" else "STAGE COMPANION & PIXEL DJ")
                 GlassCard {
+                    DynovaText(
+                        if (isFa) "متخصص موسیقی: فقط در بال کپسول موسیقی و صحنهٔ پنل موزیک حضور دارد؛ هیچ دخالتی در تماس، اعلان، تایمر یا شارژ ندارد."
+                            else "Music specialist: appears only in the music capsule wing and the music panel stage; never touches call, notification, timer or charging.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
                     DynovaText(if (isFa) "نمایش همراه در جزیرهٔ موسیقی" else "Show companion in the music island",
                         style = DynovaTheme.typography.title, color = colors.textHeadline)
                     DynovaText(if (isFa) "صحنهٔ تمام‌قد در پنل + سر و گوش‌های متحرک در کپسول"
@@ -1089,6 +1116,33 @@ internal fun MusicSettingsScreen(
                         )
                         Spacer(Modifier.height(10.dp))
                     }
+                    MusicDuetToggle(
+                        enabled = settings.shigureDuetEnabled,
+                        onToggle = { on -> scope.launch { repo.update { it.copy(shigureDuetEnabled = on) } } },
+                        isFa = isFa)
+                    SettingsSynthToggle(
+                        enabled = false,
+                        onToggle = { },
+                        isFa = isFa)
+                    DynovaSettingRow(icon = DynovaIcons.Headphones,
+                        title = if (isFa) "هدست میکروفنِ صحنه" else "Stage mic headset",
+                        subtitle = if (isFa) "هم‌رنگ با پالت آلبوم جاری" else "Tinted with the current album palette",
+                        active = settings.companionHeadsetEnabled,
+                        trailing = { DynovaToggle(settings.companionHeadsetEnabled, { enabled ->
+                            scope.launch { repo.update { it.copy(companionHeadsetEnabled = enabled) } }
+                        }) })
+                    DynovaSettingRow(icon = DynovaIcons.Sparkle,
+                        title = if (isFa) "درخشش ضربان‌دار (گیره‌سر و گوشواره)" else "Pulse glow (hairpin & earrings)",
+                        active = settings.companionBeatGlowEnabled,
+                        trailing = { DynovaToggle(settings.companionBeatGlowEnabled, { enabled ->
+                            scope.launch { repo.update { it.copy(companionBeatGlowEnabled = enabled) } }
+                        }) })
+                    DynovaSettingRow(icon = DynovaIcons.Aurora,
+                        title = if (isFa) "نور صحنه و ذرات باس" else "Stage lighting and bass particles",
+                        active = settings.companionStageFx,
+                        trailing = { DynovaToggle(settings.companionStageFx, { enabled ->
+                            scope.launch { repo.update { it.copy(companionStageFx = enabled) } }
+                        }) })
                     DynovaText(if (isFa) "بال سمت چپِ کپسول موسیقی (پنل باز)" else "Music panel wing mode",
                         style = DynovaTheme.typography.label, color = colors.textHeadline)
                     Spacer(Modifier.height(8.dp))
@@ -1096,12 +1150,6 @@ internal fun MusicSettingsScreen(
                         selectedIndex = settings.musicWingMode.coerceIn(0, 2),
                         onSelect = { index -> scope.launch { repo.update { it.copy(musicWingMode = index) } } })
                     Spacer(Modifier.height(8.dp))
-                    DynovaSettingRow(icon = DynovaIcons.Aurora,
-                        title = if (isFa) "نور صحنه و ذرات" else "Stage lighting and particles",
-                        active = settings.companionStageFx,
-                        trailing = { DynovaToggle(settings.companionStageFx, { enabled ->
-                            scope.launch { repo.update { it.copy(companionStageFx = enabled) } }
-                        }) })
                     DynovaSlider(title = if (isFa) "شدت رقص" else "Dance intensity",
                         value = settings.companionIntensity, valueRange = .4f..1.4f,
                         valueText = "${(settings.companionIntensity * 100).roundToInt()}%",
@@ -1109,10 +1157,16 @@ internal fun MusicSettingsScreen(
                     Spacer(Modifier.height(8.dp))
                     DynovaText(if (isFa) "حرکت تزئینی با وضعیت پخش فعال می‌شود و تحلیل ضرب صدا نیست." else "Decorative motion follows playback state; it does not analyze the beat.",
                         style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                    // The preview offers a duet with a licensed guest character. That artwork is not
-                    // part of this app, so the option is absent rather than shown and inert.
-                    DynovaText(if (isFa) "حالت دوئت (هم‌رقصی مهمان) در این نسخه نیست؛ فقط همراه تک‌نفره."
-                        else "Duet (guest dancer) is not included in this build; the companion performs solo.",
+                    DynovaSettingRow(icon = DynovaIcons.MusicNote,
+                        title = if (isFa) "هم‌رقصی Shigure Ui کنار لونا" else "Shigure Ui duet beside Luna",
+                        subtitle = if (isFa) "هم‌تیمیِ کوچک‌تر در چپِ لونا با رنگ‌های لطیف و لبه‌های تیز · نور و سایهٔ مشترک در وسط · اورجینال ۱×"
+                            else "Smaller teammate left of Luna · shared light & shadow · 1× original",
+                        active = settings.shigureDuetEnabled,
+                        trailing = { DynovaToggle(settings.shigureDuetEnabled, { enabled ->
+                            scope.launch { repo.update { it.copy(shigureDuetEnabled = enabled) } }
+                        }) })
+                    DynovaText(if (isFa) "هم‌گام با موقعیت پخش + BPM حتی در حالت بی‌صدا و بدون هیچ دسترسی میکروفون. دکمهٔ صدا فقط یک لوپ سنتزشدهٔ محلی در مرورگر پخش می‌کند."
+                        else "Local preview: follows playback position + BPM even when muted, no mic access. The sound button plays a synthesised local loop in the browser only.",
                         style = DynovaTheme.typography.caption, color = colors.textSecondary)
                 }
                 }
@@ -1223,18 +1277,30 @@ internal fun MusicSettingsScreen(
                                     EdgeLightShowMode.TWIN_COMETS to (if (isFa) "دنباله‌دار" else "Comets"),
                                     EdgeLightShowMode.OFF to (if (isFa) "خاموش" else "Off")
                                 )
-                                lightOptions.chunked(2).forEach { pair ->
-                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                                        pair.forEach { (mode, label) ->
-                                            GlassButton(text = label, primary = settings.edgeLightShowMode == mode,
-                                                onClick = { scope.launch { repo.update { it.copy(edgeLightShowMode = mode) } } },
-                                                modifier = Modifier.weight(1f))
-                                        }
-                                    }
-                                }
+                                val lightTop = lightOptions.take(3)
+                                val lightBottom = lightOptions.drop(3)
+                                DynovaSegmentedControl(
+                                    options = lightTop.map { pair -> pair.second },
+                                    selectedIndex = lightTop.indexOfFirst { pair -> pair.first == settings.edgeLightShowMode }.coerceAtLeast(0),
+                                    onSelect = { idx ->
+                                        val mode = lightTop[idx].first
+                                        scope.launch { repo.update { it.copy(edgeLightShowMode = mode) } }
+                                    })
+                                DynovaSegmentedControl(
+                                    options = lightBottom.map { pair -> pair.second },
+                                    selectedIndex = lightBottom.indexOfFirst { pair -> pair.first == settings.edgeLightShowMode }.coerceAtLeast(0),
+                                    onSelect = { idx ->
+                                        val mode = lightBottom[idx].first
+                                        scope.launch { repo.update { it.copy(edgeLightShowMode = mode) } }
+                                    })
                                 DynovaText(if (isFa) "حرکت نور شبیه‌سازی‌شده است و به ضرب واقعی موسیقی متصل نیست."
                                     else "Lighting motion is simulated; it does not follow the actual audio beat.",
                                     style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                                DynovaSlider(icon = DynovaIcons.Aurora,
+                                    title = if (isFa) "شدت درخشش رقص نور" else "Light-show glow intensity",
+                                    value = settings.lightShowIntensity, valueRange = 0.2f..1f,
+                                    valueText = "${(settings.lightShowIntensity * 100).roundToInt()}%",
+                                    onValueChange = { v -> scope.launch { repo.update { it.copy(lightShowIntensity = v) } } })
                             }
 
                             if (settings.edgeLightShowMode != EdgeLightShowMode.OFF) {
@@ -1259,53 +1325,29 @@ internal fun MusicSettingsScreen(
                                     color = colors.textHeadline
                                 )
                                 DynovaText(if (isFa) "این حرکت تزئینی است و فرکانس واقعی صدا را تحلیل نمی‌کند." else "Decorative animation; it does not analyze real audio frequencies.", style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                                val visRow1 = listOf(
+                                val visStyles = listOf(
                                     MusicVisualizerStyle.HARMONIC_BARS to (if (isFa) "میله‌ای نوری" else "Harmonic Bars"),
                                     MusicVisualizerStyle.LIQUID_WAVE to (if (isFa) "موج ابریشمی" else "Liquid Wave"),
-                                    MusicVisualizerStyle.ORBITAL_RING to (if (isFa) "حلقه کنسرت" else "Orbital Ring")
-                                )
-                                val visRow2 = listOf(
+                                    MusicVisualizerStyle.ORBITAL_RING to (if (isFa) "حلقه کنسرت" else "Orbital Ring"),
                                     MusicVisualizerStyle.DOT_MATRIX to (if (isFa) "ماتریس LED" else "Dot Matrix"),
                                     MusicVisualizerStyle.VINYL_STUDIO to (if (isFa) "گرامافون وینیل" else "Vinyl Studio")
                                 )
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)
-                                ) {
-                                    visRow1.forEach { (st, title) ->
-                                        GlassChip(
-                                            label = title,
-                                            selected = settings.musicVisualizerStyle == st,
-                                            onClick = {
-                                                scope.launch {
-                                                    repo.update {
-                                                        it.copy(musicVisualizerStyle = st, waveformEnabled = true)
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)
-                                ) {
-                                    visRow2.forEach { (st, title) ->
-                                        GlassChip(
-                                            label = title,
-                                            selected = settings.musicVisualizerStyle == st,
-                                            onClick = {
-                                                scope.launch {
-                                                    repo.update {
-                                                        it.copy(musicVisualizerStyle = st, waveformEnabled = true)
-                                                    }
-                                                }
-                                            },
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                    }
-                                }
+                                val visTop = visStyles.take(3)
+                                val visBottom = visStyles.drop(3)
+                                DynovaSegmentedControl(
+                                    options = visTop.map { pair -> pair.second },
+                                    selectedIndex = visTop.indexOfFirst { pair -> pair.first == settings.musicVisualizerStyle }.coerceAtLeast(0),
+                                    onSelect = { idx ->
+                                        val st = visTop[idx].first
+                                        scope.launch { repo.update { it.copy(musicVisualizerStyle = st, waveformEnabled = true) } }
+                                    })
+                                DynovaSegmentedControl(
+                                    options = visBottom.map { pair -> pair.second },
+                                    selectedIndex = visBottom.indexOfFirst { pair -> pair.first == settings.musicVisualizerStyle }.coerceAtLeast(0),
+                                    onSelect = { idx ->
+                                        val st = visBottom[idx].first
+                                        scope.launch { repo.update { it.copy(musicVisualizerStyle = st, waveformEnabled = true) } }
+                                    })
                             }
 
                             DynovaDivider()
@@ -1354,6 +1396,22 @@ internal fun MusicSettingsScreen(
                         }
                     }
                 }
+            }
+
+            item(key = "track_score_section") {
+                TrackScoreSettingsSection(
+                    settings = settings,
+                    repo = repo,
+                    isFa = isFa,
+                    accent = DynovaIslandSignals.Ice)
+            }
+
+            item(key = "distill_section") {
+                DistillSettingsSection(
+                    settings = settings,
+                    repo = repo,
+                    isFa = isFa,
+                    onOpenWavExport = { /* WAV export entry lives in the Audio Master card below */ })
             }
 
             item(key = "paused_music_sleep") {

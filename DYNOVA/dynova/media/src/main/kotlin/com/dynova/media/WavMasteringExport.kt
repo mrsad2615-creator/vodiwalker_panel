@@ -16,7 +16,8 @@ object WavMasteringExport {
         normalize: Boolean,
         loudnessTarget: MusicLoudness.Target,
         spatialEnabled: Boolean = false,
-        spatialDistance: Double = 0.0
+        spatialDistance: Double = 0.0,
+        spatialPan: Double = 0.0
     ): PcmWaveEqualizer.Result {
         require(source != target) { "Input and output must differ" }
         val inputBytes = resolver.openInputStream(source)?.use { input ->
@@ -31,7 +32,7 @@ object WavMasteringExport {
             output.toByteArray()
         } ?: error("Cannot open input")
         // Validation and processing complete before the output document is opened.
-        val result = PcmWaveEqualizer.process(inputBytes, gains, normalize, loudnessTarget, spatialEnabled, spatialDistance)
+        val result = PcmWaveEqualizer.process(inputBytes, gains, normalize, loudnessTarget, spatialEnabled, spatialDistance, spatialPan)
         resolver.openOutputStream(target, "wt")?.use { it.write(result.bytes) } ?: error("Cannot open output")
         return result
     }

@@ -3,6 +3,7 @@ package com.dynova.domain.engine
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.pow
+import kotlin.math.sqrt
 import kotlin.math.roundToInt
 
 /** Bounded, offline EQ for user-provided uncompressed PCM16 WAV data.
@@ -16,7 +17,7 @@ object PcmWaveEqualizer {
 
     fun process(input: ByteArray, gains: List<Double>, normalize: Boolean = false,
         loudnessTarget: MusicLoudness.Target = MusicLoudness.Target.STREAMING,
-        spatialEnabled: Boolean = false, spatialDistance: Double = 0.0): Result {
+        spatialEnabled: Boolean = false, spatialDistance: Double = 0.0, spatialPan: Double = 0.0): Result {
         require(input.size in 44..MAX_BYTES) { "Unsupported WAV size" }
         val buffer = ByteBuffer.wrap(input).order(ByteOrder.LITTLE_ENDIAN)
         fun tag(offset: Int, text: String) = offset >= 0 && offset + 4 <= input.size &&
@@ -62,9 +63,21 @@ object PcmWaveEqualizer {
             planar[channel][frame] = buffer.getShort(dataOffset + (frame * channels + channel) * 2) / 32768f
         }
         val filtered = MusicEqualizer.process(planar, rate.toDouble(), gains)
-        val spatialGain = MusicSpatial.geometry(spatialEnabled, 0.0, spatialDistance, 1.0).gain
-        if (spatialGain != 1.0) for (channel in filtered) {
-            for (i in channel.indices) channel[i] = (channel[i] * spatialGain).toFloat()
+        val geo = MusicSpatial.geometry(spatialEnabled, spatialPan, spatialDistance, 1.0)
+        if (spatialEnabled) {
+            if (geo.gain != 1.0) for (channel in filtered) {
+                for (i in channel.indices) channel[i] = (channel[i] * geo.gain).toFloat()
+            }
+            // Equal-power stereo balance: centre = unity gain on both channels, full-left/right
+            // swings to one side at +3 dB; total power is constant across the pan range.
+            if (channels == 2) {
+                val p = (if (spatialPan.isFinite()) spatialPan else 0.0).coerceIn(-1.0, 1.0)
+                val theta = (p + 1) / 2 * (Math.PI / 2)
+                val leftGain = (sqrt(2.0) * Math.cos(theta)).toFloat()
+                val rightGain = (sqrt(2.0) * Math.sin(theta)).toFloat()
+                for (i in filtered[0].indices) filtered[0][i] = (filtered[0][i] * leftGain).toFloat()
+                for (i in filtered[1].indices) filtered[1][i] = (filtered[1][i] * rightGain).toFloat()
+            }
         }
         val gainDb = if (normalize) MusicLoudness.normalizationGainDb(MusicLoudness.measure(filtered, rate), loudnessTarget) else 0.0
         val multiplier = 10.0.pow(gainDb / 20.0)

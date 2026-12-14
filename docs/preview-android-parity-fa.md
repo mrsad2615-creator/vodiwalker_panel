@@ -352,3 +352,36 @@ next = if (am.ringerMode == RINGER_MODE_VIBRATE) RINGER_MODE_NORMAL else RINGER_
 ### یک اشتباه در همین نوبت
 
 در توضیح فارسی بالای فایل نوشتم `` `./assets/*.png` ``. آن `*/` کامنت بلوک را بست و کل فایل را شکست. کامپایلر گفت `Unclosed comment`. پیام را باور کردم و فوراً پیدا کردم — نه اینکه حدس بزنم کجاست.
+
+## نوبت پنجم: چهار پنلِ جزیره که ناقص بودند (تایمر، چراغ، صدا، موسیقی)
+
+این گزارش وضعیتِ «قبل از تغییر» است؛ هر ردیف از DOM واقعی `dynova-preview.html` در jsdom اندازه‌گیری شده و با سورس Kotlin اپ مقایسه شده.
+
+### تایمر — قبل: یک رینگ ۴۸dp، زمان ۲۵sp، ۳ دکمه، نوار ۵ تکهٔ افقی ۳dp
+پیش‌نمایش: `BezelInstrument 104×104`، زمان ۴۱px، `TimerSegments` عمودی ۵ ستون ۴۰dp (هر ستون یک fill + دو تیک ۱×۴)، `TimerProgressSpine` ۲۶dp با موج ۲۰ میله‌ای و کرسر، ردیف متا «مدت / شروع»، دکمهٔ دایره‌ای ۴۲dp، هدر «پایان HH:MM» با `IslandCollapseButton`.
+
+### چراغ‌قوه — قبل: هیچ. فقط دکمهٔ «خاموش» داخل ردیف عمومی.
+پیش‌نمایش: `TorchDeckBody`، `TorchInstrument 84×112`، `TorchLevelSelector 38dp` با سه سطح (کم/متوسط/زیاد)، `TorchPowerButton 38×38`، نوار کشش `PanelStreakBars` (۷ میله) و «برد / 18 m». واقعیت سخت‌افزار: `CameraManager.setTorchMode` فقط روشن/خاموش است و سطح روشنایی ندارد.
+
+### صدا — قبل: دایرهٔ ۴۲dp + دکمهٔ «خروجی» + نوار افقی ۸dp.
+پیش‌نمایش: `VolumeDialFrame 46×46`، `VolumeFaderDeck` با خط‌کش تیک‌دار ۹dp، `VolumeHudSlider` ۲۹dp (ترک ۱۳dp، دستگیرهٔ ۲۱dp)، مقیاس ۰/۵۰/۱۰۰، `VolumeOutputButton 32×32`.
+
+### موسیقی — قبل: ۱۳ ردیفِ پراکنده؛ ۱۱ کامپوننت پیش‌نمایش غایب.
+پیش‌نمایش ۹ بخشِ تیتردار و ۲۶ ردیف تنظیم + `MusicSignalMonitor`، `MusicArtworkView`، `MusicSignalScoreLine`، `DynovaMusicVisualizer`، `MusicDuetToggle`، `SettingsSynthToggle`، بخش TrackScore (۵ کنترل)، بخش AudioMaster (EQ/بلندی/هپتیک/فضایی + `SettingsEqPreview` + `MusicEqCurve`)، بخش Distill (`SettingsJourneyLabel`، `SettingsDistilButton`، `SettingsDistilMeta`).
+
+### آنچه در این نوبت پیاده شد (منتظر تأیید CI/APK)
+
+- **تایمر:** `ExpandedTimerContent` بازنویسی شد به `BezelInstrument` ۱۰۴dp با زمان ۴۱sp، `TimerSegments` عمودی ۵ ستونی ۴۰dp، `TimerProgressSpine` ۲۶dp با ۲۰ میله و کرسر، ردیف متا، `TimerToggleButton` r=999 و `IslandCircleControl` ۴۲dp. `PanelDatumRow` اکنون `trailingDatum` دارد و «پایان HH:MM» را در هدر نشان می‌دهد؛ هدر تکراری حذف شد.
+- **چراغ‌قوه:** دیسک کامل `TorchDeckBody` اضافه شد: `TorchInstrument` ۱۱۲×۸۴، `TorchLevelSelector` سه‌سطحی، `TorchPowerButton` ۳۸dp، ردیف «برد / متراژ» و `PanelStreakBars`. سطح روشنایی صادقانه فقط هنر چراغ/حالت را عوض می‌کند؛ کلید روشن/خاموش سخت‌افزار `CameraManager` است.
+- **صدا:** `VolumeDialFrame` ۴۶dp، نام ۱۳sp، درصد ۱۲sp، دکمهٔ خروجی ۳۲dp، `VolumeFaderDeck` با خط‌کش تیک، `VolumeHudSlider` ۲۹dp (ترک ۱۳dp، دستگیرهٔ ۲۱dp) و مقیاس ۰/۵۰/۱۰۰. اسلایدر روی مسیر واقعی `onSetMusicVolume` می‌نویسد.
+- **موسیقی (تنظیمات):** ۱۳۱/۱۳۱ برچسب پیش‌نمایش. بخش‌های تازه: `MusicSignalMonitor`، `TrackScoreSettingsSection`، `DistillSettingsSection`، `MusicDuetToggle`، `SettingsSynthToggle`، `MusicEqCurvePreview` (۵۶dp)، ۶ اسلایدر باند صریح، ۶ ردیف و ۲ کنترل segmented نور/ویژوالایزر. کنترل‌ها: SettingRow ۲۹/۲۶، Toggle ۲۵/۲۴، Slider ۱۳/۱۲، Segmented ۹/۹، SectionHeader ۱۰/۹.
+- **موسیقی (پنل باز):** `MusicScoreCueRail` ۲۲dp با ۱۰ چیپ؛ A/B لوپ واقعی روی MediaSession، چرخهٔ کوانتیز، EQ، و بقیه صادقانه غیرفعال وقتی قابلیت نیست.
+- **پایداری تنظیمات:** `capsuleWingMode`، `shigureDuetEnabled` از نوبت قبل هرگز persist نمی‌شدند — این یک باگ بود و اصلاح شد. فیلدهای تازه `trackScore*`، `musicSpatialPan`، `companionHeadsetEnabled`، `companionBeatGlowEnabled` هم به Preferences، JSON پشتیبان و restore اضافه شدند.
+- **DSP:** `PcmWaveEqualizer`/`WavMasteringExport` اکنون pan واقعی equal-power دارند (مرکز unity).
+- **گیت:** `check-parity.mjs` فقط کنترل‌های داخل بدنهٔ ریشه را می‌شمرد و کنترل‌های کامپوزبل‌های کمکی (`MusicAudioMaster` و…) را نمی‌دید؛ حالا یک سطح helper را دنبال می‌کند (`expandHelperBodies`). baseline به‌روز شد.
+
+### آنچه هنوز اثبات نشده
+
+- هیچ‌کدام از این پنل‌ها روی دستگاه دیده نشده‌اند؛ کامپایل Gradle فقط از CI می‌آید.
+- `MusicLabPanel`، `MusicJourneyRail`، `MusicWaveformScrubber`، `MusicLoudnessMeter`، `MusicSpatialPan`، `MusicTrimDeck`، `MusicEqBands`، `MusicDistillPanel`، `MusicAudioMasterPanel` کامپوننت‌های پنل باز پیش‌نمایش‌اند؛ فقط `MusicScoreCueRail` و اسکراب موجود (`DynovaLiquidScrubBar`) در اپ هستند و بقیه به شکل خلاصه در ریل/سکشن‌ها پوشش داده شده‌اند، نه عیناً.
+- TrackScore (تحلیل BPM/فاز واقعی) همچنان انجام نمی‌شود؛ کلیدها فقط وضعیت را نگه می‌دارند و UI صادقانه «METADATA · بدون شبکه» را نشان می‌دهد.

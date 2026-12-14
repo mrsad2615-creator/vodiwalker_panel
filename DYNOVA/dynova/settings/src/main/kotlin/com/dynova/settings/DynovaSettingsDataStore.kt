@@ -109,11 +109,22 @@ class DynovaSettingsDataStore(
         val COMPANION_STAGE_FX = booleanPreferencesKey("companion_stage_fx_v1")
         val COMPANION_INTENSITY = floatPreferencesKey("companion_intensity_v1")
         val COMPANION_ENABLED = booleanPreferencesKey("companion_enabled_v1")
+        val COMPANION_HEADSET = booleanPreferencesKey("companion_headset_v1")
+        val COMPANION_BEAT_GLOW = booleanPreferencesKey("companion_beat_glow_v1")
         val MUSIC_WING_MODE = intPreferencesKey("music_wing_mode_v1")
+        val CAPSULE_WING_MODE = intPreferencesKey("capsule_wing_mode_v1")
+        val SHIGURE_DUET = booleanPreferencesKey("shigure_duet_v1")
+        val TRACK_SCORE_ENABLED = booleanPreferencesKey("track_score_enabled_v1")
+        val TRACK_SCORE_AUTO_CUE = booleanPreferencesKey("track_score_auto_cue_v1")
+        val TRACK_SCORE_AUTO_ANALYZE = booleanPreferencesKey("track_score_auto_analyze_v1")
+        val TRACK_SCORE_AUTO_BEAT = booleanPreferencesKey("track_score_auto_beat_v1")
+        val TRACK_SCORE_QUANTIZE = intPreferencesKey("track_score_quantize_v1")
+        val TRACK_SCORE_LATENCY = intPreferencesKey("track_score_latency_v1")
         val MUSIC_EQ_ENABLED = booleanPreferencesKey("music_eq_enabled_v1")
         val MUSIC_EQ_GAINS = stringPreferencesKey("music_eq_gains_v1")
         val MUSIC_SPATIAL_ENABLED = booleanPreferencesKey("music_spatial_enabled_v1")
         val MUSIC_SPATIAL_DISTANCE = floatPreferencesKey("music_spatial_distance_v1")
+        val MUSIC_SPATIAL_PAN = floatPreferencesKey("music_spatial_pan_v1")
         val MUSIC_LOUDNESS_NORMALIZE = booleanPreferencesKey("music_loudness_normalize_v1")
         val MUSIC_LOUDNESS_TARGET = stringPreferencesKey("music_loudness_target_v1")
         val THEME_MODE = stringPreferencesKey("theme_mode")
@@ -397,8 +408,12 @@ class DynovaSettingsDataStore(
         pausedMusicTimeoutSeconds = if (pausedMusicTimeoutSeconds <= 0) 0 else pausedMusicTimeoutSeconds.coerceIn(10, 600),
         companionIntensity = (if (companionIntensity.isFinite()) companionIntensity else 1f).coerceIn(.4f, 1.4f),
         musicWingMode = musicWingMode.coerceIn(0, 2),
+        capsuleWingMode = capsuleWingMode.coerceIn(0, 2),
+        trackScoreQuantizeMode = trackScoreQuantizeMode.coerceIn(0, 2),
+        trackScoreLatencyTrimMs = trackScoreLatencyTrimMs.coerceIn(-120, 120),
         musicEqGains = MusicEqualizer.normalizeGains(musicEqGains),
         musicSpatialDistance = (if (musicSpatialDistance.isFinite()) musicSpatialDistance else 0f).coerceIn(0f, 1f),
+        musicSpatialPan = (if (musicSpatialPan.isFinite()) musicSpatialPan else 0f).coerceIn(-1f, 1f),
         lightShowIntensity = (if (lightShowIntensity.isFinite()) lightShowIntensity else 0.72f).coerceIn(0.20f, 1.0f),
         notificationDurationSeconds = notificationDurationSeconds.coerceIn(3, 12),
         sessionSwitchHysteresisMs = sessionSwitchHysteresisMs.coerceIn(500L, 6000L)
@@ -421,10 +436,21 @@ class DynovaSettingsDataStore(
             companionStageFx = this[Keys.COMPANION_STAGE_FX] ?: defaults.companionStageFx,
             companionIntensity = (this[Keys.COMPANION_INTENSITY] ?: defaults.companionIntensity).let { if (it.isFinite()) it.coerceIn(.4f, 1.4f) else 1f },
             companionEnabled = this[Keys.COMPANION_ENABLED] ?: defaults.companionEnabled,
+            companionHeadsetEnabled = this[Keys.COMPANION_HEADSET] ?: defaults.companionHeadsetEnabled,
+            companionBeatGlowEnabled = this[Keys.COMPANION_BEAT_GLOW] ?: defaults.companionBeatGlowEnabled,
             musicWingMode = (this[Keys.MUSIC_WING_MODE] ?: defaults.musicWingMode).coerceIn(0, 2),
+            capsuleWingMode = (this[Keys.CAPSULE_WING_MODE] ?: defaults.capsuleWingMode).coerceIn(0, 2),
+            shigureDuetEnabled = this[Keys.SHIGURE_DUET] ?: defaults.shigureDuetEnabled,
+            trackScoreEnabled = this[Keys.TRACK_SCORE_ENABLED] ?: defaults.trackScoreEnabled,
+            trackScoreAutoCue = this[Keys.TRACK_SCORE_AUTO_CUE] ?: defaults.trackScoreAutoCue,
+            trackScoreAutoAnalyze = this[Keys.TRACK_SCORE_AUTO_ANALYZE] ?: defaults.trackScoreAutoAnalyze,
+            trackScoreAutoBeat = this[Keys.TRACK_SCORE_AUTO_BEAT] ?: defaults.trackScoreAutoBeat,
+            trackScoreQuantizeMode = (this[Keys.TRACK_SCORE_QUANTIZE] ?: defaults.trackScoreQuantizeMode).coerceIn(0, 2),
+            trackScoreLatencyTrimMs = (this[Keys.TRACK_SCORE_LATENCY] ?: defaults.trackScoreLatencyTrimMs).coerceIn(-120, 120),
             musicEqEnabled = this[Keys.MUSIC_EQ_ENABLED] ?: defaults.musicEqEnabled,
             musicSpatialEnabled = this[Keys.MUSIC_SPATIAL_ENABLED] ?: defaults.musicSpatialEnabled,
             musicSpatialDistance = this[Keys.MUSIC_SPATIAL_DISTANCE] ?: defaults.musicSpatialDistance,
+            musicSpatialPan = this[Keys.MUSIC_SPATIAL_PAN] ?: defaults.musicSpatialPan,
             musicLoudnessNormalize = this[Keys.MUSIC_LOUDNESS_NORMALIZE] ?: defaults.musicLoudnessNormalize,
             musicLoudnessTarget = enumOrDefault(this[Keys.MUSIC_LOUDNESS_TARGET], defaults.musicLoudnessTarget),
             musicEqGains = MusicEqualizer.normalizeGains(this[Keys.MUSIC_EQ_GAINS]?.split(',')?.map { it.toDoubleOrNull() ?: 0.0 } ?: defaults.musicEqGains),
@@ -542,10 +568,21 @@ class DynovaSettingsDataStore(
         this[Keys.COMPANION_STAGE_FX] = s.companionStageFx
         this[Keys.COMPANION_INTENSITY] = s.companionIntensity
         this[Keys.COMPANION_ENABLED] = s.companionEnabled
+        this[Keys.COMPANION_HEADSET] = s.companionHeadsetEnabled
+        this[Keys.COMPANION_BEAT_GLOW] = s.companionBeatGlowEnabled
         this[Keys.MUSIC_WING_MODE] = s.musicWingMode.coerceIn(0, 2)
+        this[Keys.CAPSULE_WING_MODE] = s.capsuleWingMode.coerceIn(0, 2)
+        this[Keys.SHIGURE_DUET] = s.shigureDuetEnabled
+        this[Keys.TRACK_SCORE_ENABLED] = s.trackScoreEnabled
+        this[Keys.TRACK_SCORE_AUTO_CUE] = s.trackScoreAutoCue
+        this[Keys.TRACK_SCORE_AUTO_ANALYZE] = s.trackScoreAutoAnalyze
+        this[Keys.TRACK_SCORE_AUTO_BEAT] = s.trackScoreAutoBeat
+        this[Keys.TRACK_SCORE_QUANTIZE] = s.trackScoreQuantizeMode.coerceIn(0, 2)
+        this[Keys.TRACK_SCORE_LATENCY] = s.trackScoreLatencyTrimMs.coerceIn(-120, 120)
         this[Keys.MUSIC_EQ_ENABLED] = s.musicEqEnabled
         this[Keys.MUSIC_SPATIAL_ENABLED] = s.musicSpatialEnabled
         this[Keys.MUSIC_SPATIAL_DISTANCE] = s.musicSpatialDistance
+        this[Keys.MUSIC_SPATIAL_PAN] = s.musicSpatialPan
         this[Keys.MUSIC_LOUDNESS_NORMALIZE] = s.musicLoudnessNormalize
         this[Keys.MUSIC_LOUDNESS_TARGET] = s.musicLoudnessTarget.name
         this[Keys.MUSIC_EQ_GAINS] = MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(",")
@@ -826,10 +863,21 @@ class DynovaSettingsDataStore(
             put("companionStageFx", s.companionStageFx)
             put("companionIntensity", s.companionIntensity.toDouble())
             put("companionEnabled", s.companionEnabled)
+            put("companionHeadsetEnabled", s.companionHeadsetEnabled)
+            put("companionBeatGlowEnabled", s.companionBeatGlowEnabled)
             put("musicWingMode", s.musicWingMode)
+            put("capsuleWingMode", s.capsuleWingMode)
+            put("shigureDuetEnabled", s.shigureDuetEnabled)
+            put("trackScoreEnabled", s.trackScoreEnabled)
+            put("trackScoreAutoCue", s.trackScoreAutoCue)
+            put("trackScoreAutoAnalyze", s.trackScoreAutoAnalyze)
+            put("trackScoreAutoBeat", s.trackScoreAutoBeat)
+            put("trackScoreQuantizeMode", s.trackScoreQuantizeMode)
+            put("trackScoreLatencyTrimMs", s.trackScoreLatencyTrimMs)
             put("musicEqEnabled", s.musicEqEnabled)
             put("musicSpatialEnabled", s.musicSpatialEnabled)
             put("musicSpatialDistance", s.musicSpatialDistance.toDouble())
+            put("musicSpatialPan", s.musicSpatialPan.toDouble())
             put("musicLoudnessNormalize", s.musicLoudnessNormalize)
             put("musicLoudnessTarget", s.musicLoudnessTarget.name)
             put("musicEqGains", MusicEqualizer.normalizeGains(s.musicEqGains).joinToString(","))
@@ -932,10 +980,21 @@ class DynovaSettingsDataStore(
                 companionStageFx = json.optBoolean("companionStageFx", cur.companionStageFx),
                 companionIntensity = json.optDouble("companionIntensity", cur.companionIntensity.toDouble()).toFloat(),
                 companionEnabled = json.optBoolean("companionEnabled", cur.companionEnabled),
+                companionHeadsetEnabled = json.optBoolean("companionHeadsetEnabled", cur.companionHeadsetEnabled),
+                companionBeatGlowEnabled = json.optBoolean("companionBeatGlowEnabled", cur.companionBeatGlowEnabled),
                 musicWingMode = json.optInt("musicWingMode", cur.musicWingMode).coerceIn(0, 2),
+                capsuleWingMode = json.optInt("capsuleWingMode", cur.capsuleWingMode).coerceIn(0, 2),
+                shigureDuetEnabled = json.optBoolean("shigureDuetEnabled", cur.shigureDuetEnabled),
+                trackScoreEnabled = json.optBoolean("trackScoreEnabled", cur.trackScoreEnabled),
+                trackScoreAutoCue = json.optBoolean("trackScoreAutoCue", cur.trackScoreAutoCue),
+                trackScoreAutoAnalyze = json.optBoolean("trackScoreAutoAnalyze", cur.trackScoreAutoAnalyze),
+                trackScoreAutoBeat = json.optBoolean("trackScoreAutoBeat", cur.trackScoreAutoBeat),
+                trackScoreQuantizeMode = json.optInt("trackScoreQuantizeMode", cur.trackScoreQuantizeMode).coerceIn(0, 2),
+                trackScoreLatencyTrimMs = json.optInt("trackScoreLatencyTrimMs", cur.trackScoreLatencyTrimMs).coerceIn(-120, 120),
                 musicEqEnabled = json.optBoolean("musicEqEnabled", cur.musicEqEnabled),
                 musicSpatialEnabled = json.optBoolean("musicSpatialEnabled", cur.musicSpatialEnabled),
                 musicSpatialDistance = json.optDouble("musicSpatialDistance", cur.musicSpatialDistance.toDouble()).toFloat(),
+                musicSpatialPan = json.optDouble("musicSpatialPan", cur.musicSpatialPan.toDouble()).toFloat().coerceIn(-1f, 1f),
                 musicLoudnessNormalize = json.optBoolean("musicLoudnessNormalize", cur.musicLoudnessNormalize),
                 musicLoudnessTarget = enumOrDefault(json.optString("musicLoudnessTarget"), cur.musicLoudnessTarget),
                 musicEqGains = if (json.has("musicEqGains")) MusicEqualizer.normalizeGains(json.optString("musicEqGains").split(',').map { it.toDoubleOrNull() ?: 0.0 }) else cur.musicEqGains,

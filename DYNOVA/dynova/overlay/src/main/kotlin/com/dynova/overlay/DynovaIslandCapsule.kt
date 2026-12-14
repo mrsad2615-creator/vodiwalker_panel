@@ -68,6 +68,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -161,6 +162,7 @@ import com.dynova.domain.model.QuickActionState
 import com.dynova.domain.model.QuickActionType
 import com.dynova.domain.model.TimerMode
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
@@ -759,11 +761,24 @@ private fun ExpandedPanelSlot(
                 // Preview parity: the panel opens with a datum row naming the activity, an orb in
                 // its accent colour and an in-panel collapse control. Before this the panel began
                 // with content and the only way out was the gesture.
+                val datum = when (expAct) {
+                    is IslandActivity.Timer -> {
+                        val t = expAct
+                        if (t.mode == TimerMode.COUNTDOWN && t.totalDurationMs > 0L) {
+                            val remaining = computeTimerDisplayMs(t, coordinator.clock.elapsedRealtime())
+                            val end = java.text.SimpleDateFormat("HH:mm", java.util.Locale.US)
+                                .format(java.util.Date(System.currentTimeMillis() + remaining))
+                            if (isFa) "پایان $end" else "Ends $end"
+                        } else null
+                    }
+                    else -> null
+                }
                 PanelDatumRow(
                     activity = expAct,
                     accent = concertPalette.primary,
                     isFa = isFa,
-                    onCollapse = { coordinator.notifyUserInteraction(); onCollapsePanel() }
+                    onCollapse = { coordinator.notifyUserInteraction(); onCollapsePanel() },
+                    trailingDatum = datum
                 )
                 Spacer(Modifier.height(6.dp))
                 ExpandedPanelTopBar(
@@ -2027,6 +2042,8 @@ private fun ExpandedMusicContent(
         )
 
 
+        MusicScoreCueRail(music = music, coordinator = coordinator, palette = palette, isFa = isFa)
+
         ExpandedMusicTransportConsole(
             music = music,
             coordinator = coordinator,
@@ -2244,6 +2261,98 @@ private fun ExpandedMusicHeaderRow(
                 )
             }
         }
+    }
+}
+
+/**
+ * `MusicScoreCueRail` — the preview's 22dp cue rail under the scrub bar: ten small controls
+ * (metadata badge · jump-to-drop · loop A · loop B · A/B loop · clear · quantize · EQ · WAV ·
+ * trim) each 22dp tall with 6dp radius. The app has no TrackScore grid, so the rail is wired to
+ * the controls that DO have real state: EQ toggle (musicEqEnabled), WAV action (opens nothing here —
+ * the WAV flow lives in the MUSIC settings screen), loop controls on the MediaSession when the
+ * player supports it, and the quantize cycle. Buttons whose capability is absent stay dimmed.
+ */
+@Composable
+private fun MusicScoreCueRail(
+    music: IslandActivity.Music,
+    coordinator: IslandCoordinator,
+    palette: ConcertPalette,
+    isFa: Boolean
+) {
+    val coroutineScope = rememberCoroutineScope()
+    val loop by coordinator.musicLoop.collectAsState()
+    val settings by coordinator.settingsRepository.settings.collectAsState()
+    val canSeek = music.capabilities.canSeek && music.isDurationKnown
+    val loopArmed = loop?.enabled == true && loop?.endMs != null
+    val loopHasStart = loop != null && loop?.sessionKey == music.sessionKey
+    val quantizeMode = settings.trackScoreQuantizeMode.coerceIn(0, 2)
+    val quantizeLabel = when (quantizeMode) {
+        0 -> "Q×"
+        1 -> "Q♪"
+        else -> "Q|"
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth().height(22.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        CueChip(label = if (isFa) "متادیتا" else "Meta", active = true, tint = palette.primary, onClick = null)
+        CueChip(label = "♪", active = music.isPlaying, tint = palette.primary,
+            onClick = if (music.capabilities.hasPlayOrPause) ({ coordinator.onMusicTogglePlayPause() }) else null)
+        CueChip(label = "A", active = loopHasStart, tint = palette.primary,
+            onClick = if (canSeek) ({ coordinator.markMusicLoopStart(); coordinator.hapticEngine.tick() }) else null)
+        CueChip(label = "B", active = loop?.endMs != null, tint = palette.primary,
+            onClick = if (canSeek) ({ coordinator.markMusicLoopEnd(); coordinator.hapticEngine.tick() }) else null)
+        CueChip(label = if (isFa) "لوپ A/B" else "A/B", active = loopArmed, tint = palette.secondary,
+            onClick = if (loop?.endMs != null) ({ coordinator.toggleMusicLoop(); coordinator.hapticEngine.tick() }) else null)
+        CueChip(label = "×", active = false, tint = palette.secondary,
+            onClick = if (loop != null) ({ coordinator.clearMusicLoop(); coordinator.hapticEngine.tick() }) else null)
+        CueChip(label = quantizeLabel, active = quantizeMode != 0, tint = palette.primary,
+            onClick = {
+                coordinator.hapticEngine.tick()
+                val next = (quantizeMode + 1) % 3
+                coroutineScope.launch {
+                    coordinator.settingsRepository.update { it.copy(trackScoreQuantizeMode = next) }
+                }
+            })
+        CueChip(label = "EQ", active = settings.musicEqEnabled, tint = palette.primary,
+            onClick = {
+                coordinator.hapticEngine.tick()
+                coroutineScope.launch {
+                    coordinator.settingsRepository.update { it.copy(musicEqEnabled = !settings.musicEqEnabled) }
+                }
+            })
+        CueChip(label = "WAV", active = false, tint = palette.secondary, onClick = null)
+        CueChip(label = "${settings.trackScoreLatencyTrimMs}", active = settings.trackScoreLatencyTrimMs != 0, tint = palette.secondary, onClick = null)
+    }
+}
+
+@Composable
+private fun CueChip(
+    label: String,
+    active: Boolean,
+    tint: Color,
+    onClick: (() -> Unit)?
+) {
+    val colors = DynovaTheme.colors
+    Box(
+        modifier = Modifier
+            .height(22.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .background(if (active) tint.copy(alpha = 0.24f) else colors.textHeadline.copy(alpha = 0.06f))
+            .then(
+                if (active) Modifier.border(0.75.dp, tint.copy(alpha = 0.40f), RoundedCornerShape(6.dp))
+                else Modifier
+            )
+            .then(if (onClick != null) Modifier.dynovaPressable(onClick = onClick) else Modifier)
+            .padding(horizontal = 5.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        DynovaText(
+            text = label,
+            style = DynovaTheme.typography.caption.copy(fontSize = 9.sp),
+            color = if (active) tint else colors.textSecondary,
+            maxLines = 1)
     }
 }
 
@@ -3146,78 +3255,132 @@ private fun ExpandedTimerContent(
         else -> timer.label ?: (if (isFa) "تایمر معکوس" else "Timer")
     }
 
-    val ringFrac = if (timer.mode == TimerMode.COUNTDOWN && timer.totalDurationMs > 0L) {
-        if (timer.isFinished) 1f else (displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
+    // Preview parity — measured geometry of the «تایمر تمرکز» panel:
+    //  - header datum row: 22dp orb icon, 9.5px title, right-side «پایان HH:MM» 8.5px
+    //  - body: BezelInstrument 104x104 (41px time inside), beside a column with pulse dot +
+    //    «تمرکز» 13px, «قطعه‌ها / N/5» 7px/8.5px, TimerSegments 5 vertical columns 40dp
+    //  - meta row 6.5px/8.5px: «مدت 5 دقیقه» / «شروع 11:37»
+    //  - TimerProgressSpine 26dp: 20-bar waveform + 2px cursor
+    //  - button row: pill «مکث/ادامه» r=999, pill «۱ دقیقه», 1px vertical divider, 42dp circle
+    val isCountdown = timer.mode == TimerMode.COUNTDOWN && timer.totalDurationMs > 0L
+    val remainingFrac = if (isCountdown) {
+        if (timer.isFinished) 0f
+        else (displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
     } else ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
+    val elapsedFrac = 1f - remainingFrac
+    val segmentsTotal = 5
+    val segmentsDone = (elapsedFrac * segmentsTotal).toInt().coerceIn(0, segmentsTotal)
 
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+    val sdf = remember { SimpleDateFormat("HH:mm", Locale.US) }
+    val endLabel = sdf.format(Date(System.currentTimeMillis() + displayMs))
+    val startLabel = sdf.format(Date(System.currentTimeMillis() - (timer.totalDurationMs - displayMs).coerceAtLeast(0L)))
+    val minutesTotal = (timer.totalDurationMs / 60_000L).coerceAtLeast(1L)
+
+    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        // Body: bezel instrument + column.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                DynovaText(subtitle, style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 2)
-                DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact,
+            BezelInstrument(progress = remainingFrac, color = SignalAmber, size = 104.dp, stroke = 6.dp) {
+                DynovaText(
+                    text = TimeFormatter.formatDuration(displayMs),
+                    style = DynovaTheme.typography.displayCompact.copy(fontSize = 41.sp),
                     color = SignalAmber, maxLines = 1)
             }
-            DynovaRadialProgressRing(progress = ringFrac, color = SignalAmber, size = 48.dp, strokeWidth = 3.5.dp) {
-                DynovaIcon(imageVector = if (timer.isFinished) DynovaIcons.Check else DynovaIcons.Timer,
-                    contentDescription = null, tint = SignalAmber, size = 19.dp)
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            if (!timer.isFinished && !timer.isTestSimulation) {
-                IslandPillButton(label = if (timer.isRunning) { if (isFa) "مکث" else "Pause" } else { if (isFa) "ادامه" else "Resume" },
-                    icon = if (timer.isRunning) DynovaIcons.Pause else DynovaIcons.Play, accent = SignalAmber,
-                    filled = true, onClick = { coordinator.timerEngine.pauseOrResume() })
-            }
-            IslandPillButton(label = if (timer.isTestSimulation) { if (isFa) "پایان نمونه" else "End sample" } else { if (isFa) "توقف" else "Stop" },
-                icon = DynovaIcons.Close, accent = SignalAmber, filled = false,
-                onClick = { if (timer.isTestSimulation) coordinator.stopTestMode() else coordinator.timerEngine.stopAndClear() })
-            if (timer.mode == TimerMode.COUNTDOWN && !timer.isTestSimulation && !timer.isFinished) {
-                GlassChip(label = if (isFa) "۱ دقیقه" else "+1m", selected = false,
-                    onClick = { coordinator.timerEngine.addOneMinute() })
-            }
-        }
-        // Preview parity: a segmented progress spine across the panel foot, plus the "N/5 pieces"
-        // readout and duration/start metadata row. The Android panel stopped at the ring, so a
-        // multi-segment focus timer gave no sense of how far through the session the user was.
-        if (timer.mode == TimerMode.COUNTDOWN && timer.totalDurationMs > 0L) {
-            val segments = 5
-            val elapsedFrac = if (timer.isFinished) 1f
-                else (1f - displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
-            val done = (elapsedFrac * segments).toInt().coerceIn(0, segments)
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    repeat(segments) { i ->
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                                .background(
-                                    if (i < done) SignalAmber
-                                    else if (i == done) SignalAmber.copy(alpha = .45f)
-                                    else colors.textHeadline.copy(alpha = .10f)
-                                )
-                        )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    PanelPulseDot(color = SignalAmber, size = 5.5.dp, active = timer.isRunning && !timer.isFinished)
+                    DynovaText(
+                        text = if (timer.isRunning && !timer.isFinished) (if (isFa) "تمرکز" else "Focus")
+                            else if (timer.isFinished) (if (isFa) "پایان" else "Done")
+                            else (if (isFa) "درنگ" else "Paused"),
+                        style = DynovaTheme.typography.title.copy(fontSize = 13.sp),
+                        color = colors.textHeadline, maxLines = 1)
+                }
+                if (isCountdown) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DynovaText(
+                            text = if (isFa) "قطعه‌ها" else "Segments",
+                            style = DynovaTheme.typography.caption.copy(fontSize = 7.sp),
+                            color = colors.textSecondary, maxLines = 1)
+                        DynovaText(
+                            text = "$segmentsDone/$segmentsTotal",
+                            style = DynovaTheme.typography.captionTabular.copy(fontSize = 8.5.sp),
+                            color = colors.textHeadline, maxLines = 1)
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween) {
-                    DynovaText(
-                        text = if (isFa) "قطعه‌ها" else "Segments",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
-                    DynovaText(
-                        text = "$done/$segments",
-                        style = DynovaTheme.typography.captionTabular, color = colors.textSecondary, maxLines = 1)
-                    DynovaText(
-                        text = if (isFa) "مدت ${timer.totalDurationMs / 60_000} دقیقه"
-                            else "${timer.totalDurationMs / 60_000} min",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
-                }
+                TimerSegments(fraction = elapsedFrac, color = SignalAmber, columns = segmentsTotal, height = 40.dp, gap = 4.dp)
             }
         }
+
+        // Meta row.
+        if (isCountdown) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                DynovaText(
+                    text = if (isFa) "مدت $minutesTotal دقیقه" else "$minutesTotal min",
+                    style = DynovaTheme.typography.caption.copy(fontSize = 6.5.sp),
+                    color = colors.textSecondary, maxLines = 1)
+                DynovaText(
+                    text = if (isFa) "شروع $startLabel" else "Start $startLabel",
+                    style = DynovaTheme.typography.captionTabular.copy(fontSize = 8.5.sp),
+                    color = colors.textSecondary, maxLines = 1)
+            }
+            TimerProgressSpine(fraction = elapsedFrac, color = SignalAmber, bars = 20, height = 26.dp)
+        }
+
+        // Button row.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (!timer.isFinished && !timer.isTestSimulation) {
+                TimerToggleButton(
+                    label = if (timer.isRunning) (if (isFa) "مکث" else "Pause") else (if (isFa) "ادامه" else "Resume"),
+                    icon = if (timer.isRunning) DynovaIcons.Pause else DynovaIcons.Play,
+                    accent = SignalAmber, filled = true,
+                    onClick = { coordinator.timerEngine.pauseOrResume() })
+            }
+            if (isCountdown && !timer.isTestSimulation && !timer.isFinished) {
+                TimerToggleButton(
+                    label = if (isFa) "۱ دقیقه" else "+1 min",
+                    icon = DynovaIcons.Plus, accent = SignalAmber, filled = false,
+                    onClick = { coordinator.timerEngine.addOneMinute() })
+            }
+            Box(Modifier.width(1.dp).height(22.dp).background(colors.textHeadline.copy(alpha = 0.12f)))
+            IslandCircleControl(
+                icon = if (timer.isTestSimulation) DynovaIcons.Close else DynovaIcons.Close,
+                size = 42.dp, iconSize = 17.dp, enabled = true, prominent = false,
+                description = if (isFa) "توقف" else "Stop",
+                onClick = { if (timer.isTestSimulation) coordinator.stopTestMode() else coordinator.timerEngine.stopAndClear() })
+        }
+    }
+}
+
+/** Preview `TimerToggleButton`: rounded 999 pill (p=0 14, gap=6) at 13px label. */
+@Composable
+private fun TimerToggleButton(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    filled: Boolean,
+    onClick: () -> Unit
+) {
+    val colors = DynovaTheme.colors
+    Row(
+        modifier = Modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
+            .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)
+            .padding(horizontal = 14.dp)
+            .dynovaPressable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        DynovaIcon(imageVector = icon, contentDescription = null,
+            tint = if (filled) colors.background else accent, size = 13.dp)
+        DynovaText(text = label, style = DynovaTheme.typography.label.copy(fontSize = 13.sp),
+            color = if (filled) colors.background else accent, maxLines = 1)
     }
 }
 
@@ -3400,6 +3563,70 @@ private fun ExpandedConnectivityContent(
         return
     }
 
+    if (conn.kind == ConnectivityEventKind.FLASHLIGHT_ON ||
+        conn.kind == ConnectivityEventKind.FLASHLIGHT_OFF
+    ) {
+        val torchOn = conn.kind == ConnectivityEventKind.FLASHLIGHT_ON
+        // Preview `TorchDeckBody`: lamp instrument under a 3-pip status header, a 3-level selector
+        // (artwork/state only — hardware torch is on/off), a 38dp power button and a reach footer.
+        // Torch level is UI-only by hardware reality; the power button is what toggles the torch.
+        var torchLevel by remember(conn.kind) { mutableIntStateOf(2) }
+        val torchAccent = SignalAmber
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color(0xFF08090E).copy(alpha = 0.42f))
+                .border(0.75.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(16.dp))
+                .padding(9.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                TorchInstrument(level = torchLevel, on = torchOn, accent = torchAccent,
+                    width = 112.dp, height = 84.dp)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                TorchLevelSelector(
+                    level = torchLevel,
+                    on = torchOn,
+                    accent = torchAccent,
+                    labels = listOf(
+                        if (isFa) "کم" else "Low",
+                        if (isFa) "متوسط" else "Mid",
+                        if (isFa) "زیاد" else "High"
+                    ),
+                    onSelect = { torchLevel = it })
+                TorchPowerButton(
+                    on = torchOn,
+                    accent = torchAccent,
+                    description = if (torchOn) (if (isFa) "خاموش کردن چراغ‌قوه" else "Turn off flashlight")
+                        else (if (isFa) "روشن کردن چراغ‌قوه" else "Turn on flashlight"),
+                    onClick = {
+                        if (conn.isTestSimulation) coordinator.stopTestMode() else coordinator.onToggleTorch()
+                    })
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DynovaText(
+                    text = if (isFa) "برد" else "Throw",
+                    style = DynovaTheme.typography.caption.copy(fontSize = 7.sp),
+                    color = colors.textSecondary, maxLines = 1)
+                DynovaText(
+                    text = if (torchOn && torchLevel == 3) "24 m" else if (torchLevel == 1) "10 m" else "18 m",
+                    style = DynovaTheme.typography.captionTabular.copy(fontSize = 9.5.sp),
+                    color = colors.textHeadline, maxLines = 1)
+                Box(modifier = Modifier.weight(1f)) {
+                    PanelStreakBars(
+                        values = listOf(0.25f, 0.36f, 0.5f, 0.64f, 0.78f, 0.9f, 1f)
+                            .map { if (torchOn) it * (0.6f + 0.2f * torchLevel) else it * 0.45f },
+                        color = torchAccent, height = 9.dp, gap = 2.dp)
+                }
+            }
+        }
+        return
+    }
+
     if (conn.kind == ConnectivityEventKind.VOLUME_CHANGED) {
         val volPct = (conn.batteryPercent ?: 0).coerceIn(0, 100)
         val animFrac by animateFloatAsState(
@@ -3407,75 +3634,71 @@ private fun ExpandedConnectivityContent(
             animationSpec = DynovaTheme.motion.pressSpring(),
             label = "expVolBar"
         )
+        // Preview parity — measured geometry of «صدای رسانه»:
+        //  - row: VolumeDialFrame 46x46, device name 13px, «76%» 12px, VolumeOutputButton 32x32
+        //  - VolumeFaderDeck (r=14, p=9 11 10): tick ruler 9dp, VolumeHudSlider 29dp (13dp track,
+        //    21dp thumb), scale 0/50/100 at 7px
+        // The slider writes back through the same media-volume path the hardware event came from.
+        val dialTint = if (volPct == 0) SignalCoral else SignalIce
         Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 2.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                VolumeDialFrame(
+                    icon = if (volPct == 0) DynovaIcons.Silent else icon,
+                    tint = dialTint,
+                    onClick = { coordinator.onOpenAudioOutputSwitcher() },
+                    description = if (isFa) "خروجی صدا" else "Audio output")
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        DynovaText(
+                            text = conn.deviceName ?: title,
+                            style = DynovaTheme.typography.title.copy(fontSize = 13.sp),
+                            color = colors.textHeadline, maxLines = 1,
+                            modifier = Modifier.weight(1f, fill = false))
+                        DynovaText(
+                            text = "$volPct%",
+                            style = DynovaTheme.typography.labelTabular.copy(fontSize = 12.sp),
+                            color = dialTint, maxLines = 1)
+                    }
+                    DynovaText(
+                        text = if (isFa) "صدای رسانه" else "Media volume",
+                        style = DynovaTheme.typography.caption.copy(fontSize = 9.5.sp),
+                        color = colors.textSecondary, maxLines = 1)
+                }
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(32.dp)
                         .clip(CircleShape)
-                        .background((if (volPct == 0) SignalCoral else SignalIce).copy(alpha = 0.18f)),
+                        .background(SignalIce.copy(alpha = 0.14f))
+                        .border(0.75.dp, SignalIce.copy(alpha = 0.35f), CircleShape)
+                        .dynovaPressable(onClick = { coordinator.onOpenAudioOutputSwitcher() }),
                     contentAlignment = Alignment.Center
                 ) {
-                    DynovaIcon(
-                        imageVector = if (volPct == 0) DynovaIcons.Silent else icon,
-                        contentDescription = null,
-                        tint = if (volPct == 0) SignalCoral else SignalIce,
-                        size = 20.dp
-                    )
+                    DynovaIcon(imageVector = DynovaIcons.SpeakerOutput, contentDescription = null,
+                        tint = SignalIce, size = 15.dp)
                 }
-                Column(modifier = Modifier.weight(1f)) {
-                    DynovaText(
-                        text = conn.deviceName ?: title,
-                        style = DynovaTheme.typography.title,
-                        color = colors.textHeadline,
-                        maxLines = 1
-                    )
-                    DynovaText(
-                        text = if (volPct == 0) {
-                            if (isFa) "صدای رسانه قطع است" else "Media audio muted"
-                        } else {
-                            if (isFa) "سطح صدای رسانه · $volPct%" else "Media volume · $volPct%"
-                        },
-                        style = DynovaTheme.typography.labelTabular,
-                        color = colors.textSecondary,
-                        maxLines = 1
-                    )
-                }
-                IslandPillButton(
-                    label = if (isFa) "خروجی" else "Output",
-                    icon = DynovaIcons.SpeakerOutput,
-                    accent = SignalIce,
-                    filled = true,
-                    onClick = { coordinator.onOpenAudioOutputSwitcher() }
-                )
             }
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(CircleShape)
-                    .background(colors.textHeadline.copy(alpha = 0.12f))
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFF08090E).copy(alpha = 0.42f))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(14.dp))
+                    .padding(start = 11.dp, end = 11.dp, top = 9.dp, bottom = 10.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(animFrac.coerceIn(0f, 1f))
-                        .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(SignalIce, SignalCyan, SignalViolet)
-                            )
-                        )
-                )
+                VolumeHudSlider(
+                    fraction = animFrac,
+                    accent = SignalIce,
+                    onFractionChange = { f ->
+                        coordinator.onSetMusicVolume((f * 100f).roundToInt().coerceIn(0, 100))
+                    })
             }
         }
         return
@@ -3537,15 +3760,6 @@ private fun ExpandedConnectivityContent(
         }
 
         when {
-            conn.kind == ConnectivityEventKind.FLASHLIGHT_ON -> {
-                IslandPillButton(
-                    label = if (conn.isTestSimulation) { if (isFa) "پایان نمونه" else "End sample" } else { if (isFa) "خاموش" else "Turn Off" },
-                    icon = DynovaIcons.Flashlight,
-                    accent = SignalAmber,
-                    filled = true,
-                    onClick = { if (conn.isTestSimulation) coordinator.stopTestMode() else coordinator.onToggleTorch() }
-                )
-            }
             conn.batteryPercent != null -> {
                 DynovaText(
                     text = "${conn.batteryPercent}%",

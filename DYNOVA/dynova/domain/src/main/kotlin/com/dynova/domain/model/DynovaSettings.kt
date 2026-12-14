@@ -321,6 +321,8 @@ data class DynovaSettings(
     val companionEnabled: Boolean = true,
     val companionStageFx: Boolean = true,
     val companionIntensity: Float = 1f,
+    val companionHeadsetEnabled: Boolean = true,
+    val companionBeatGlowEnabled: Boolean = true,
     // 0: companion, 1: visualizer, 2: artwork
     val musicWingMode: Int = 0,
     /**
@@ -343,9 +345,19 @@ data class DynovaSettings(
     val musicEqGains: List<Double> = List(6) { 0.0 },
     val musicSpatialEnabled: Boolean = true,
     val musicSpatialDistance: Float = 0f,
+    val musicSpatialPan: Float = 0f,
     val musicLoudnessNormalize: Boolean = true,
     val musicLoudnessTarget: MusicLoudness.Target = MusicLoudness.Target.STREAMING,
     val pausedMusicTimeoutSeconds: Int = 45,   // Auto-hides paused music session after 45s (0=Never, 15..300s)
+    // TrackScore: metadata-first grid flags. Android does not analyse other apps' PCM, so these
+    // gate what the grid/haptics use; latency trim IS applied to the haptic clock.
+    val trackScoreEnabled: Boolean = true,
+    val trackScoreAutoCue: Boolean = false,
+    val trackScoreAutoAnalyze: Boolean = false,
+    val trackScoreAutoBeat: Boolean = false,
+    // 0: off, 1: beat, 2: bar
+    val trackScoreQuantizeMode: Int = 1,
+    val trackScoreLatencyTrimMs: Int = 0,
 
     // Theme & Localization
     val themeMode: DynovaThemeMode = DynovaThemeMode.NOIR_GLASS,

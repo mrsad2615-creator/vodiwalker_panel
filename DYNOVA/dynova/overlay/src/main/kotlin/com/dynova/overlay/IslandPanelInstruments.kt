@@ -61,7 +61,8 @@ internal fun PanelDatumRow(
     activity: IslandActivity?,
     accent: Color,
     isFa: Boolean,
-    onCollapse: (() -> Unit)?
+    onCollapse: (() -> Unit)?,
+    trailingDatum: String? = null
 ) {
     val colors = DynovaTheme.colors
     val label = when (activity?.visualCategory()) {
@@ -127,18 +128,30 @@ internal fun PanelDatumRow(
                 overflow = TextOverflow.Ellipsis
             )
         }
-        if (onCollapse != null) {
-            Box(
-                modifier = Modifier
-                    .size(21.dp)
-                    .clip(CircleShape)
-                    .background(Color(0xFFF5F5F5).copy(alpha = 0.06f))
-                    .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape)
-                    .dynovaPressable(onClick = onCollapse),
-                contentAlignment = Alignment.Center
-            ) {
-                DynovaIcon(DynovaIcons.ChevronUp, contentDescription = if (isFa) "بستن" else "Collapse",
-                    tint = colors.textSecondary, size = 11.dp)
+        Row(verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Preview parity: a live datum on the right of the heading («پایان 11:42» for a timer,
+            // «01:08 / 03:44» for music) sits between the title and the collapse control.
+            if (trailingDatum != null) {
+                DynovaText(
+                    text = trailingDatum,
+                    style = DynovaTheme.typography.captionTabular.copy(fontSize = 8.5.sp),
+                    color = colors.textSecondary,
+                    maxLines = 1)
+            }
+            if (onCollapse != null) {
+                Box(
+                    modifier = Modifier
+                        .size(21.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFF5F5F5).copy(alpha = 0.06f))
+                        .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape)
+                        .dynovaPressable(onClick = onCollapse),
+                    contentAlignment = Alignment.Center
+                ) {
+                    DynovaIcon(DynovaIcons.ChevronUp, contentDescription = if (isFa) "بستن" else "Collapse",
+                        tint = colors.textSecondary, size = 11.dp)
+                }
             }
         }
     }

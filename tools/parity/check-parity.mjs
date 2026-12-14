@@ -346,6 +346,38 @@ function outOfScope (screen) {
   return new Set((OUT_OF_SCOPE[screen] ?? []).map(normalise))
 }
 
+
+/**
+ * Appends the body of every composable called from `body` that is defined outside it.
+ *
+ * The scan is deliberately shallow about *what* it follows: only identifiers called as
+ * `Name(` that have a top-level `fun Name(` definition somewhere in the presentation sources.
+ * A visited set stops recursion, and each helper body is appended at most once, so a helper
+ * called twice (with different arguments) still contributes its controls once per call site
+ * only via countRendered's own wrapper logic — here it contributes once, which is the
+ * conservative reading of "this screen renders these controls".
+ */
+function expandHelperBodies (body, rawMap) {
+  const visited = new Set()
+  let out = body
+  let changed = true
+  while (changed) {
+    changed = false
+    const names = new Set()
+    for (const m of out.matchAll(/(?<![\w.])([A-Z][A-Za-z0-9_]*)\s*\(/g)) names.add(m[1])
+    for (const name of names) {
+      if (visited.has(name)) continue
+      visited.add(name)
+      let found = null
+      for (const [, text] of rawMap) {
+        if (text.includes(`fun ${name}(`)) { found = functionBody(text, name); break }
+      }
+      if (found && !out.includes(found)) { out += '\n' + found; changed = true }
+    }
+  }
+  return out
+}
+
 function analyseScreen (screen, sources) {
   const nodes = JSON.parse(fs.readFileSync(path.join(referenceDir, `${screen}.json`), 'utf8'))
   const counts = {}
@@ -371,7 +403,13 @@ function analyseScreen (screen, sources) {
     !sources.literal.includes(label) &&
     !sources.literalPatterns.some(p => p.test(label)))
 
-  const bodies = SCREENS[screen].map(name => sourceBodyLookup(sources.rawMap, name)).join('\n')
+  // A screen body delegates whole sections to helper composables (MusicAudioMaster,
+  // TrackScoreSettingsSection, DistillSettingsSection, …) that live in other files. Counting only
+  // the root body missed every control those helpers render, which under-reported the port and
+  // made real additions invisible. Follow one level of helper calls (recursively, with a visited
+  // set) so a control rendered by a called composable is counted exactly once.
+  let bodies = SCREENS[screen].map(name => sourceBodyLookup(sources.rawMap, name)).join('\n')
+  bodies = expandHelperBodies(bodies, sources.rawMap)
   const android = {}
   for (const name of CONTROLS) android[name] = countRendered(bodies, name)
 

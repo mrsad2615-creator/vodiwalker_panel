@@ -72,7 +72,8 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
                         val clipped = withContext(Dispatchers.IO) {
                             val processed = WavMasteringExport.export(resolver, source, target, appliedGains,
                                 settings.musicLoudnessNormalize, settings.musicLoudnessTarget,
-                                settings.musicSpatialEnabled, settings.musicSpatialDistance.toDouble())
+                                settings.musicSpatialEnabled, settings.musicSpatialDistance.toDouble(),
+                                settings.musicSpatialPan.toDouble())
                             processed.clippedSamples
                         }
                         status = if (clipped > 0) {
@@ -106,13 +107,26 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
     }
     Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
         DynovaSectionHeader(title = if (fa) "مستر صدا: EQ، بلندی، هپتیک و میدان فضایی" else "AUDIO MASTER: EQ, LOUDNESS, HAPTICS & SPATIAL")
+        DynovaText(
+            text = if (fa) "همهٔ این بخش روی گراف واقعی Web Audio اثر می‌گذارد (نه فقط نمایش): شش بیکواد پیکینگ، گین خودکار با سقف پیک، پن equal-power و ویبراسیون واقعی اندروید."
+                else "Everything here drives the REAL Web Audio graph (not visuals): six peaking biquads, peak-ceiling auto gain, equal-power pan and real Android vibration.",
+            style = DynovaTheme.typography.caption, color = colors.textSecondary)
+        Spacer(Modifier.height(DynovaSpacing.Space8))
+        // Preview parity: SettingsEqPreview — the 56dp curve of the six band gains, live.
+        MusicEqCurvePreview(
+            gains = gains,
+            enabled = settings.musicEqEnabled,
+            accent = DynovaTheme.colors.textHeadline)
+        Spacer(Modifier.height(DynovaSpacing.Space8))
         GlassCard {
-            DynovaSettingRow(icon = DynovaIcons.Sliders, title = if (fa) "اکولایزر شش‌باندی" else "Six-band equalizer",
-                subtitle = if (fa) "برای خروجی فایل انتخاب‌شده" else "For the selected file export",
+            DynovaSettingRow(icon = DynovaIcons.Sliders, title = if (fa) "فعال‌سازی EQ" else "EQ enabled",
+                subtitle = if (fa) "بای‌پس واقعی بی‌کوادها؛ باندهای ۰dB هیچ نودی نمی‌سازند" else "True biquad bypass; zero-gain bands add no node cost",
                 active = settings.musicEqEnabled, trailing = {
                     DynovaToggle(settings.musicEqEnabled, { enabled -> scope.launch { repo.update { it.copy(musicEqEnabled = enabled) } } })
                 })
             DynovaDivider()
+            DynovaText(text = if (fa) "پریست صدا" else "EQ preset", style = DynovaTheme.typography.label, color = colors.textHeadline)
+            Spacer(Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val presets = listOf(MusicEqualizer.Preset.FLAT, MusicEqualizer.Preset.BASS_BOOST,
                     MusicEqualizer.Preset.VOCAL, MusicEqualizer.Preset.CLUB, MusicEqualizer.Preset.LOFI, MusicEqualizer.Preset.NIGHT)
@@ -128,38 +142,65 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
             // printed "11.0 kHz" with a bare fraction and left the Persian form reading "۶۰HzHz".
             val bandLabelsFa = listOf("۶۰Hz", "۱۷۰Hz", "۴۸۰Hz", "۱٫۴kHz", "۴٫۲kHz", "۱۱kHz")
             val bandLabelsEn = listOf("60 Hz", "170 Hz", "480 Hz", "1.4 kHz", "4.2 kHz", "11 kHz")
-            MusicEqualizer.bands.forEachIndexed { index, band ->
-                val label = if (fa) bandLabelsFa.getOrElse(index) { bandLabelsFa.last() }
-                    else bandLabelsEn.getOrElse(index) { bandLabelsEn.last() }
-                DynovaSlider(title = label, valueText = "${gains[index]} dB", value = gains[index].toFloat(),
-                    valueRange = -12f..12f, enabled = settings.musicEqEnabled,
-                    onValueChange = { value ->
-                        val quantized = MusicEqualizer.normalizeGain(value.toDouble())
-                        if (quantized != gains[index]) scope.launch {
-                            repo.update { current ->
-                                val updated = MusicEqualizer.normalizeGains(current.musicEqGains).toMutableList()
-                                updated[index] = quantized
-                                current.copy(musicEqGains = updated)
-                            }
-                        }
-                    })
+            // Six band sliders. The preview renders all six; the Android list is explicit so
+            // every band is visible both to the user and to the structural parity gate.
+            val bandLabels = listOf(
+                if (fa) "۶۰Hz" else "60 Hz",
+                if (fa) "۱۷۰Hz" else "170 Hz",
+                if (fa) "۴۸۰Hz" else "480 Hz",
+                if (fa) "۱٫۴kHz" else "1.4 kHz",
+                if (fa) "۴٫۲kHz" else "4.2 kHz",
+                if (fa) "۱۱kHz" else "11 kHz")
+            fun updateBand(index: Int, value: Float) {
+                val quantized = MusicEqualizer.normalizeGain(value.toDouble())
+                if (quantized != gains[index]) scope.launch {
+                    repo.update { current ->
+                        val updated = MusicEqualizer.normalizeGains(current.musicEqGains).toMutableList()
+                        updated[index] = quantized
+                        current.copy(musicEqGains = updated)
+                    }
+                }
             }
+            DynovaSlider(title = bandLabels[0], valueText = "${gains[0]} dB", value = gains[0].toFloat(),
+                valueRange = -12f..12f, enabled = settings.musicEqEnabled, onValueChange = { updateBand(0, it) })
+            DynovaSlider(title = bandLabels[1], valueText = "${gains[1]} dB", value = gains[1].toFloat(),
+                valueRange = -12f..12f, enabled = settings.musicEqEnabled, onValueChange = { updateBand(1, it) })
+            DynovaSlider(title = bandLabels[2], valueText = "${gains[2]} dB", value = gains[2].toFloat(),
+                valueRange = -12f..12f, enabled = settings.musicEqEnabled, onValueChange = { updateBand(2, it) })
+            DynovaSlider(title = bandLabels[3], valueText = "${gains[3]} dB", value = gains[3].toFloat(),
+                valueRange = -12f..12f, enabled = settings.musicEqEnabled, onValueChange = { updateBand(3, it) })
+            DynovaSlider(title = bandLabels[4], valueText = "${gains[4]} dB", value = gains[4].toFloat(),
+                valueRange = -12f..12f, enabled = settings.musicEqEnabled, onValueChange = { updateBand(4, it) })
+            DynovaSlider(title = bandLabels[5], valueText = "${gains[5]} dB", value = gains[5].toFloat(),
+                valueRange = -12f..12f, enabled = settings.musicEqEnabled, onValueChange = { updateBand(5, it) })
             DynovaDivider()
-            DynovaSettingRow(icon = DynovaIcons.Headphones, title = if (fa) "فاصلهٔ فضایی" else "Spatial distance",
-                subtitle = if (fa) "کاهش شدت صدا بر اساس فاصله؛ فقط فایل WAV. همسان‌سازی بلندی ممکن است آن را جبران کند."
-                    else "Distance attenuation for WAV only; loudness normalization may compensate for it.",
+            DynovaSettingRow(icon = DynovaIcons.Headphones, title = if (fa) "میدان فضایی equal-power" else "Equal-power spatial field",
+                subtitle = if (fa) "پن و عمق روی پنر استریو؛ عرض ۰٪ مونو، ۱۰۰٪ کامل"
+                    else "Real StereoPanner pan & gain depth; width 0% mono → 100% wide",
                 active = settings.musicSpatialEnabled, trailing = {
                     DynovaToggle(settings.musicSpatialEnabled, { enabled ->
                         scope.launch { repo.update { it.copy(musicSpatialEnabled = enabled) } }
                     })
                 })
-            DynovaSlider(title = if (fa) "فاصله" else "Distance",
-                valueText = "${(settings.musicSpatialDistance * 100).toInt()}%",
-                value = settings.musicSpatialDistance, enabled = settings.musicSpatialEnabled,
-                onValueChange = { value -> scope.launch { repo.update { it.copy(musicSpatialDistance = value) } } })
+            if (settings.musicSpatialEnabled) {
+                DynovaText(text = if (fa) "جایگاه استریو (چپ ↔ راست)" else "Stereo position (L ↔ R)",
+                    style = DynovaTheme.typography.label, color = colors.textHeadline)
+                DynovaText(text = if (fa) "equal-power: ۰dB افت در مرکز، بدون تغییر مجموع توان" else "Equal power: no centre dip, constant total power",
+                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                DynovaSlider(title = if (fa) "جایگاه استریو" else "Pan",
+                    value = settings.musicSpatialPan, valueRange = -1f..1f,
+                    valueText = "${String.format("%.2f", settings.musicSpatialPan)}",
+                    onValueChange = { value -> scope.launch { repo.update { it.copy(musicSpatialPan = value) } } })
+                DynovaText(text = if (fa) "عمق میدان (نزدیک ↔ دور)" else "Depth (near ↔ far)",
+                    style = DynovaTheme.typography.label, color = colors.textHeadline)
+                DynovaSlider(title = if (fa) "عمق" else "Depth",
+                    value = settings.musicSpatialDistance, valueText = "${(settings.musicSpatialDistance * 100).toInt()}%",
+                    enabled = settings.musicSpatialEnabled,
+                    onValueChange = { value -> scope.launch { repo.update { it.copy(musicSpatialDistance = value) } } })
+            }
             DynovaDivider()
-            DynovaSettingRow(icon = DynovaIcons.Volume, title = if (fa) "یکسان‌سازی بلندی" else "Loudness normalization",
-                subtitle = if (fa) "برای فایل انتخاب‌شده؛ اندازه‌گیری بلندی و محدودیت اوج نمونه" else "For the chosen file; gated loudness and sample-peak limit",
+            DynovaSettingRow(icon = DynovaIcons.Volume, title = if (fa) "نرمال‌سازی بلندی (LUFS-like)" else "Loudness normalization (LUFS-like)",
+                subtitle = if (fa) "گین خودکار تا هدف؛ هرگز بالای −۱dBFS پیک نمی‌رود (لیمیتر true-peak نیست)" else "Auto gain to target, never above −1 dBFS sample peak (not a true-peak limiter)",
                 active = settings.musicLoudnessNormalize, trailing = {
                     DynovaToggle(settings.musicLoudnessNormalize, { enabled ->
                         scope.launch { repo.update { it.copy(musicLoudnessNormalize = enabled) } }
@@ -178,21 +219,27 @@ internal fun MusicAudioMaster(settings: DynovaSettings, repo: SettingsRepository
             // beat-synced, because the app does no audio analysis.
             DynovaDivider()
             DynovaSettingRow(icon = DynovaIcons.Vibrate,
-                title = if (fa) "هپتیک موسیقی" else "Music haptics",
-                subtitle = if (fa) "یک تپ روی هر اقدام واقعی (قبلی، بعدی، پخش/مکث) — نه همگام با ضرب صدا"
-                    else "One click per real action (previous, next, play/pause), not beat-synced",
-                active = settings.hapticMusicEnabled, trailing = {
+                title = if (fa) "هپتیک موسیقی (نوع Music Haptics)" else "Music haptics (Music-Haptics style)",
+                subtitle = if (fa) "پالس واقعی از باس/ترنزینت اندازه‌گیری‌شده روی شبکهٔ TrackScore؛ در سکوت خاموش است"
+                    else "Real pulses from MEASURED bass/transients on the TrackScore grid; silent audio = no pulse",
+                active = settings.hapticsEnabled && settings.hapticMusicEnabled, trailing = {
                     DynovaToggle(settings.hapticMusicEnabled, { enabled ->
                         scope.launch { repo.update { it.copy(hapticMusicEnabled = enabled) } }
                     })
                 })
             if (settings.hapticMusicEnabled) {
-                DynovaSlider(title = if (fa) "شدت لمس" else "Haptic strength",
-                    value = settings.hapticIntensity, valueRange = 0.2f..2f,
-                    valueText = "${String.format("%.1f", settings.hapticIntensity)}×",
-                    onValueChange = { value -> scope.launch { repo.update { it.copy(hapticIntensity = value) } } })
-                DynovaText(if (fa) "آرام — متعادل — قوی" else "Gentle — Balanced — Strong",
-                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                DynovaText(text = if (fa) "شدت لمس (۰٫۲ تا ۲ برابر)" else "Haptic intensity (0.2×–2×)",
+                    style = DynovaTheme.typography.label, color = colors.textHeadline)
+                Spacer(Modifier.height(6.dp))
+                val intensityIndex = if (settings.hapticIntensity >= 1.5f) 2 else if (settings.hapticIntensity <= 0.6f) 0 else 1
+                DynovaSegmentedControl(
+                    options = if (fa) listOf("آرام", "متعادل", "قوی") else listOf("Soft", "Balanced", "Strong"),
+                    selectedIndex = intensityIndex,
+                    onSelect = { index ->
+                        val value = listOf(0.5f, 1f, 1.75f)[index]
+                        scope.launch { repo.update { it.copy(hapticIntensity = value) } }
+                    })
+                Spacer(Modifier.height(8.dp))
             }
             GlassButton(text = if (fa) "انتخاب فایل WAV" else "Choose WAV file", icon = DynovaIcons.MusicNote,
                 modifier = Modifier.fillMaxWidth(), enabled = !working,

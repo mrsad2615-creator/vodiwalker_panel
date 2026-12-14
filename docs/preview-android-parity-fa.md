@@ -420,3 +420,11 @@ next = if (am.ringerMode == RINGER_MODE_VIBRATE) RINGER_MODE_NORMAL else RINGER_
 
 - شیت‌های اصلی Shigure و ریگ چندتکهٔ لونا در این مخزن نیستند؛ اگر پوشهٔ `assets/` برسد، `DuetAtlas` همان برش‌ها را می‌شناسد و فقط لایهٔ رسم باید به‌جای اسپرایت اورجینال، `FRAMES` را بکشد.
 - کامپایل Gradle فقط از CI می‌آید و اعتبارسنجی رندر روی دستگاه انجام نشده؛ این نوبت باید با CI تأیید شود.
+
+### تأیید این نوبت (CI و dex)
+
+- گیت parity: اجرای `49306869578` **موفق** (MUSIC 131/131، بدون تغییر).
+- APK: اجرای `49306869517` **موفق**؛ APK تازه: `https://github.com/mrsad2615-creator/vodiwalker_panel/raw/apk-latest/DYNOVA-motion-demo.apk` — ۲۸٬۳۶۷٬۷۵۷ بایت.
+- dex: `DuetAtlas`, `DuetLayout`, `GuestDanceClock`, `DuetGuestSprite`, `GuestSpriteView`, `MusicDuetToggle` همگی در کلاس‌های dex هستند (کامپایل موفق).
+- JVM: ۱۱۷۵ تست، ۰ خطا (شامل ۱۲ تست تازهٔ `DuetStageTests`).
+- همچنان صادقانه: رندر دوئت روی دستگاه دیده نشده؛ dex اثبات کامپایل است نه رندر.

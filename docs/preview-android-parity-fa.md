@@ -456,7 +456,10 @@ next = if (am.ringerMode == RINGER_MODE_VIBRATE) RINGER_MODE_NORMAL else RINGER_
 
 - JVM: ۱۱۹۱ تست، ۰ خطا (شامل ۱۵ تست تازهٔ `LunaDanceEngineTests` + ۲ تست به‌روز `LunaAssetQualityTests`).
 - parity: بدون رگرسیون؛ همهٔ صفحه‌ها مثل قبل (MUSIC ۱۳۱/۱۳۱).
-- کامپایل/APK: فقط از CI تأیید می‌شود (این محیط Gradle/دستگاه ندارد) — بخش «نتیجهٔ CI» در گزارش نهایی همین نوبت ثبت می‌شود.
+- **CI (تأیید نوبت هشتم):**
+  - `Preview Parity` اجرای `49317297751` **موفق**.
+  - `DYNOVA Motion APK` اجرای `49317297829` **موفق** پس از دو اصلاح کامپایل: (۱) `dancePulse` باید پیش از `lightLevel` تعریف شود؛ (۲) `Image(painter=...)` پارامتر `filterQuality` ندارد، پس `LunaPortrait` حالا `Image(bitmap = BitmapFactory.decodeResource(...).asImageBitmap(), filterQuality = FilterQuality.None)` است.
+  - APK منتشرشده روی شاخهٔ `apk-latest` (کامیت `d72317e6`): `https://github.com/mrsad2615-creator/vodiwalker_panel/raw/apk-latest/DYNOVA-motion-demo.apk` — ۲۸٬۰۶۲٬۰۸۰ بایت (کوچک‌تر از نوبت ششم چون `luna_selected.png` حذف شده است).
 
 ### آنچه هنوز درست نیست (صادقانه)
 

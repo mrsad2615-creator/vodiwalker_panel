@@ -335,8 +335,9 @@ internal fun PixelCompanionStage(
                 val beamTop = size.height * 0.06f
                 val beamBottom = size.height * 0.72f
                 listOf(
-                    Triple(0.18f, 0.42f, secondaryAccent),
-                    Triple(0.82f, 0.58f, tertiaryAccent)
+                    Triple(0.10f, 0.35f, secondaryAccent),
+                    Triple(0.40f, 0.55f, accent),
+                    Triple(0.70f, 0.60f, tertiaryAccent)
                 ).forEach { (fromX, toX, tint) ->
                     val path = Path().apply {
                         moveTo(size.width * fromX - size.width * 0.02f, beamTop)
@@ -348,7 +349,7 @@ internal fun PixelCompanionStage(
                     drawPath(
                         path = path,
                         brush = Brush.verticalGradient(
-                            listOf(tint.copy(alpha = 0.14f * lightLevel / 0.20f), Color.Transparent),
+                            listOf(tint.copy(alpha = 0.30f * lightLevel / 0.20f), Color.Transparent),
                             startY = beamTop, endY = beamBottom
                         )
                     )
@@ -374,8 +375,8 @@ internal fun PixelCompanionStage(
 
             // Floor glow: a flattened ellipse under the figure, the preview's deck reflection.
             // In duet mode it moves to the shared team-light axis, widened to cover both figures.
-            val glowX = split?.let { (it.teamLightX / stageW.toDouble()).toFloat() * size.width } ?: (size.width * 0.5f)
-            val glowW = if (split != null) size.width * 0.78f else size.width * 0.62f
+            val glowX = split?.let { (it.teamLightX / stageW.toDouble()).toFloat() * size.width * 0.78f + size.width * 0.12f } ?: (size.width * 0.38f)
+            val glowW = if (split != null) size.width * 0.65f else size.width * 0.55f
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(

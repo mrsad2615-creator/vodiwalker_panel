@@ -53,6 +53,16 @@ class ConnectionStartPolicyTest {
     }
 
     @Test
+    fun socksReadyRetainsEvidenceThatTheDataPlaneWasValidated() {
+        assertTrue(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.DATAPLANE_VALIDATED))
+        assertTrue(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.SOCKS_READY))
+        assertFalse(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.STARTING))
+        assertFalse(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.VALIDATING))
+        assertFalse(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.RECONNECTING))
+        assertFalse(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.ERROR))
+    }
+
+    @Test
     fun liveTunnelUsesTheAdoptedCorePortButStartupAndStoppedSessionsKeepTheConfiguredPort() {
         assertEquals(1_829, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = true))
         assertEquals(1_819, ConnectionStartPolicy.sessionSocksPort(1_819, 1_829, sessionLive = false))

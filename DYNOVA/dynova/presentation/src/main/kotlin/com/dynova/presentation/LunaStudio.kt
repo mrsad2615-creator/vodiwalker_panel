@@ -1,16 +1,12 @@
 package com.dynova.presentation
 
 import android.animation.ValueAnimator
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,8 +26,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,7 +46,9 @@ import com.dynova.designsystem.DynovaTheme
 import com.dynova.designsystem.DynovaToggle
 import com.dynova.designsystem.GlassButton
 import com.dynova.designsystem.GlassCard
+import com.dynova.domain.engine.LunaDanceEngine
 import com.dynova.domain.model.DynovaSettings
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 @Composable
@@ -63,29 +65,77 @@ private fun rememberLunaForeground(): Boolean {
     return resumed
 }
 
+/**
+ * LUNA's portrait: the pixel model (`pixel_companion`), never the old illustration.
+ *
+ * `pixel_companion.png` is one whole-sprite image — the preview's jointed rig layers are not in
+ * this repository — so the motion here is the whole-sprite transform driven by [LunaDanceEngine]
+ * (the preview's own `ja()` choreography: spring-damped root bounce, sway, torso tilt and squash).
+ * This is not frame-by-frame animation and there is no audio analysis; the beat grid comes from
+ * the preview's 104 BPM fallback when no tempo is supplied.
+ */
 @Composable
-private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp) {
+private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp, bpm: Int? = null) {
     val scenePalette = DynovaLunaPalette.scene(scene)
-    val scale = if (animate) {
-        val transition = rememberInfiniteTransition(label = "lunaPortraitMotion")
-        val value by transition.animateFloat(
-            initialValue = 1f, targetValue = 1.018f,
-            animationSpec = infiniteRepeatable(tween(2600), RepeatMode.Reverse), label = "lunaScale"
-        )
-        value
-    } else 1f
+    val danceEngine = remember { LunaDanceEngine.Engine("SYNTHWAVE", 17, 104) }
+    var danceFrame by remember { mutableStateOf<LunaDanceEngine.Frame?>(null) }
+    LaunchedEffect(animate) {
+        if (!animate) {
+            danceEngine.reset()
+            danceFrame = null
+            return@LaunchedEffect
+        }
+        var lastNanos = 0L
+        var posMs = 0.0
+        while (isActive) {
+            val now = System.nanoTime()
+            val dt = if (lastNanos == 0L) 0.04 else ((now - lastNanos) / 1_000_000_000.0).coerceIn(0.0, 0.1)
+            lastNanos = now
+            // The portrait has no player clock: advance the visual beat with wall time.
+            posMs += dt * 1000.0
+            danceFrame = danceEngine.step(
+                playing = true,
+                animate = true,
+                posMs = posMs,
+                dtSeconds = dt,
+                intensity = 1.0,
+                bpm = bpm
+            )
+            kotlinx.coroutines.delay(40L)
+        }
+    }
     Box(
         modifier = Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(22.dp))
             .background(Brush.verticalGradient(listOf(scenePalette.top, scenePalette.bottom)))
             .border(1.dp, scenePalette.border, RoundedCornerShape(22.dp)),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(R.drawable.luna_selected),
-            contentDescription = if (DynovaTheme.isPersian) "تصویر شخصیت لونا" else "Luna character illustration",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize().padding(6.dp).graphicsLayer { scaleX = scale; scaleY = scale }
-        )
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val density = LocalDensity.current
+            val wPx = with(density) { maxWidth.toPx() }
+            val hPx = with(density) { maxHeight.toPx() }
+            Image(
+                painter = painterResource(R.drawable.pixel_companion),
+                contentDescription = if (DynovaTheme.isPersian) "شخصیت پیکسلی لونا" else "Luna pixel character",
+                contentScale = ContentScale.Fit,
+                filterQuality = FilterQuality.None,
+                modifier = Modifier.fillMaxSize().padding(6.dp).graphicsLayer {
+                    val p = danceFrame?.pose
+                    if (p != null) {
+                        // pose units are rig px on the preview's 1200 px-tall canvas.
+                        val padPx = with(density) { 12.dp.toPx() }
+                        val drawnH = minOf(hPx - padPx, wPx / (364f / 1200f))
+                        val unit = (drawnH / 1200f).coerceAtLeast(0.01f)
+                        transformOrigin = TransformOrigin(0.5f, 1f)
+                        rotationZ = p.torsoRot.toFloat()
+                        translationX = p.hipX.toFloat() * unit
+                        translationY = (p.rootY + p.airY).toFloat() * unit
+                        scaleX = 1f + p.squash.toFloat() * 0.7f
+                        scaleY = 1f - p.squash.toFloat()
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -127,8 +177,8 @@ internal fun LunaStudioScreen(deps: DynovaAppDependencies, bottomInset: Dp, onBa
             GlassCard {
                 LunaPortrait(settings.lunaScene, animate, 380.dp)
                 Spacer(Modifier.height(12.dp))
-                DynovaText(if (fa) "تصویر انتخابی شما؛ حرکت فعلی فقط بزرگ‌نمایی ملایم تصویر ثابت است، نه انیمیشن فریمی." else
-                    "Your selected image. Current motion is a subtle scale of a static image, not frame animation.",
+                DynovaText(if (fa) "مدل اصلی لونا پیکسلی است. حرکت فعلی همان رقص اسپرینگِ صحنهٔ پیش‌نمایش است که روی کل تصویر پیکسلی اعمال می‌شود؛ لایه‌های جداگانهٔ ریگ در این مخزن نیستند و انیمیشن فریمی یا تحلیل صدا هم انجام نمی‌شود." else
+                    "LUNA's model is the pixel sprite. The current motion is the preview's spring dance applied to the whole pixel image; the separate rig layers are not in this repository, and there is no frame-by-frame animation or audio analysis.",
                     style = DynovaTheme.typography.label, color = DynovaTheme.colors.textSecondary)
             }
         }

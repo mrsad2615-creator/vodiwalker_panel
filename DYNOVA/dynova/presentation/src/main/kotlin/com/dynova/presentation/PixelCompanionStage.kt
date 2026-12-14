@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import com.dynova.domain.engine.DuetAtlas
 import com.dynova.domain.engine.DuetLayout
+import com.dynova.domain.engine.LunaDanceEngine
 import kotlinx.coroutines.isActive
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -94,6 +95,15 @@ import com.dynova.designsystem.DynovaTheme
  * (`assets/shigure/shigure_sheet_*.webp`) are not in the repository, so the partner is an original
  * 20 x 32 pixel sprite ([DuetGuestSprite]) drawn on the same floor, at the same reserved anchor,
  * under the same shared light and contact shadow — same layout, different (own) artwork.
+ *
+ * Choreography: LUNA's figure is driven by [LunaDanceEngine], the port of the preview's `ja()`
+ * dance (`Gc` phrase grid, `Ka` section table, 12 spring-damper channels, three groove styles).
+ * The preview has no audio analysis either: the tempo is the player's reported BPM when present
+ * and the preview's own 104 BPM fallback otherwise, and the pose is a pure function of playback
+ * position plus that tempo. The multi-part rig (legs / torso / ears / hair on separate layers)
+ * is not in this repository, so the pose is applied to the single `pixel_companion` sprite as a
+ * whole-figure transform (rotate / translate / squash) rather than joint-by-joint; nothing here
+ * claims audio-reactive beat detection.
  */
 @Composable
 internal fun PixelCompanionStage(
@@ -155,7 +165,7 @@ internal fun PixelCompanionStage(
     // Stage light level: the preview gates this on companionStageFx; off means a static, unflickering
     // stage rather than a different-looking one.
     val lightLevel = if (stageFx) {
-        if (animate) 0.20f + 0.06f * bounce else 0.20f
+        if (animate) 0.20f + 0.06f * bounce + 0.10f * dancePulse else 0.20f
     } else 0.10f
 
     // ---- duet dance clock: the preview's `fn`, ticked by a 40 ms loop (≈25 Hz, the preview's own cadence) ----
@@ -185,6 +195,63 @@ internal fun PixelCompanionStage(
             kotlinx.coroutines.delay(40L)
         }
     }
+    // ---- LUNA choreography: the preview's `ja()` dance, ticked at the same 40 ms cadence as the
+    // guest clock above (the preview's own cadence; 25 Hz is enough for spring integration here
+    // and does not force a recomposition every display frame). dt comes from the monotonic clock.
+    val danceEngine = remember { LunaDanceEngine.Engine("SYNTHWAVE", 17, 104) }
+    var danceFrame by remember { mutableStateOf<LunaDanceEngine.Frame?>(null) }
+    val latestIntensity = rememberUpdatedState(intensity)
+    // No player clock (home, demo, paused) -> advance the visual beat with wall time so the
+    // figure still steps through the preview's grid; a real player position overrides it.
+    var heldPosMs = 0.0
+    var lastTickNanos = 0L
+    LaunchedEffect(animate, playing) {
+        if (!animate) {
+            danceEngine.reset()
+            danceFrame = null
+            heldPosMs = 0.0
+            lastTickNanos = 0L
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            val nowNanos = System.nanoTime()
+            val dt = if (lastTickNanos == 0L) 0.04
+            else ((nowNanos - lastTickNanos) / 1_000_000_000.0).coerceIn(0.0, 0.1)
+            lastTickNanos = nowNanos
+            val pos = latestPositionMs.value
+            heldPosMs = pos?.toDouble() ?: (heldPosMs + dt * 1000.0)
+            val b = latestBpm.value
+            danceFrame = danceEngine.step(
+                playing = true,
+                animate = true,
+                posMs = heldPosMs,
+                dtSeconds = dt,
+                intensity = latestIntensity.value.toDouble(),
+                bpm = if (b > 0) b else null
+            )
+            kotlinx.coroutines.delay(40L)
+        }
+    }
+    val dancePulse = danceFrame?.pulse?.toFloat() ?: 0f
+    // Honest HUD: the section label follows the same track-position section table the dance uses
+    // (`Ka` / `Bc`: intro, verse, drop, breakdown, drop), so the stage shows where in the visual
+    // arrangement it is rather than a fixed word. It is a position grid, not audio analysis.
+    val liveSectionLabel: String? = danceFrame?.let { f ->
+        val id = f.section.id
+        if (DynovaTheme.isPersian) {
+            when (id) {
+                "intro" -> "مقدمه"; "verse" -> "ورس"; "build" -> "بیلد"
+                "drop" -> "دراپ"; "breakdown" -> "بریک‌داون"; "outro" -> "پایان"
+                else -> id
+            }
+        } else id.uppercase()
+    }
+    val livePhraseSlots: String? = danceFrame?.let { f ->
+        // 8-bar macro bar: bars 2..3 and 6..7 of each macro bar are the preview's B slot.
+        val mb = f.phrase.macroBar
+        if (mb == 2 || mb == 6) "AABB" else "AABA"
+    }
+
     val shape = RoundedCornerShape(18.dp)
     BoxWithConstraints(
         modifier = Modifier
@@ -362,11 +429,26 @@ internal fun PixelCompanionStage(
                         .wrapContentSize(Alignment.BottomCenter)
                         .padding(top = 26.dp, bottom = 6.dp)
                         .graphicsLayer {
-                            transformOrigin = TransformOrigin(0.5f, 0.95f)
-                            rotationZ = sway * 2.2f * intensity.coerceIn(0.4f, 1.4f)
-                            translationY = -kotlin.math.abs(bounce) * size.height * 0.012f *
-                                intensity.coerceIn(0.4f, 1.4f)
-                            translationX = sway * size.width * 0.004f * intensity.coerceIn(0.4f, 1.4f)
+                            // Pose from the ported `ja()` choreography (preview units are rig px on a
+                            // 1200 px-tall canvas, so one unit is drawnHeight / 1200 here).
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                            val p = danceFrame?.pose
+                            if (p != null) {
+                                // pose units are rig px on the preview's 1200 px-tall canvas.
+                                val padPx = with(density) { 32.dp.toPx() }
+                                val drawnH = minOf(stageH - padPx, stageW / (364f / 1200f))
+                                val unit = (drawnH / 1200f).coerceAtLeast(0.01f)
+                                rotationZ = p.torsoRot.toFloat()
+                                translationX = p.hipX.toFloat() * unit
+                                translationY = (p.rootY + p.airY).toFloat() * unit
+                                scaleX = 1f + p.squash.toFloat() * 0.7f
+                                scaleY = 1f - p.squash.toFloat()
+                            } else {
+                                rotationZ = sway * 2.2f * intensity.coerceIn(0.4f, 1.4f)
+                                translationY = -kotlin.math.abs(bounce) * size.height * 0.012f *
+                                    intensity.coerceIn(0.4f, 1.4f)
+                                translationX = sway * size.width * 0.004f * intensity.coerceIn(0.4f, 1.4f)
+                            }
                         },
                     alignment = Alignment.BottomCenter
                 )
@@ -382,9 +464,19 @@ internal fun PixelCompanionStage(
                         .size(width = with(density) { lunaWpx.toDp() }, height = with(density) { lunaHeightPx.toDp() })
                         .graphicsLayer {
                             transformOrigin = TransformOrigin(0.5f, 1f)
-                            rotationZ = sway * 2.0f * intensity.coerceIn(0.4f, 1.4f)
-                            translationY = -kotlin.math.abs(bounce) * lunaHeightPx * 0.012f *
-                                intensity.coerceIn(0.4f, 1.4f)
+                            val p = danceFrame?.pose
+                            if (p != null) {
+                                val unit = (lunaHeightPx / 1200f).coerceAtLeast(0.01f)
+                                rotationZ = p.torsoRot.toFloat()
+                                translationX = p.hipX.toFloat() * unit
+                                translationY = (p.rootY + p.airY).toFloat() * unit
+                                scaleX = 1f + p.squash.toFloat() * 0.7f
+                                scaleY = 1f - p.squash.toFloat()
+                            } else {
+                                rotationZ = sway * 2.0f * intensity.coerceIn(0.4f, 1.4f)
+                                translationY = -kotlin.math.abs(bounce) * lunaHeightPx * 0.012f *
+                                    intensity.coerceIn(0.4f, 1.4f)
+                            }
                         },
                     alignment = Alignment.BottomCenter
                 )
@@ -447,9 +539,10 @@ internal fun PixelCompanionStage(
                         .clip(CircleShape)
                         .background(Color.White.copy(alpha = 0.35f))
                 )
-                if (sectionLabel != null) {
+                val shownSection = liveSectionLabel ?: sectionLabel
+                if (shownSection != null) {
                     DynovaText(
-                        text = sectionLabel,
+                        text = shownSection,
                         style = DynovaTheme.typography.caption.copy(fontSize = 10.sp),
                         color = Color(0xFFF4F5FA).copy(alpha = 0.84f),
                         maxLines = 1,
@@ -457,14 +550,15 @@ internal fun PixelCompanionStage(
                         modifier = Modifier.padding(start = 5.dp, end = 7.dp)
                     )
                 }
-                if (phraseLabel != null) {
+                val shownPhrase = livePhraseSlots ?: phraseLabel
+                if (shownPhrase != null) {
                     // Phrase bars: four 2dp x 6dp ticks, as the preview draws them.
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(2.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(start = 6.dp)
                     ) {
-                        phraseLabel.take(4).forEach { ch ->
+                        shownPhrase.take(4).forEach { ch ->
                             DynovaText(
                                 text = ch.toString(),
                                 style = DynovaTheme.typography.caption.copy(fontSize = 8.sp),

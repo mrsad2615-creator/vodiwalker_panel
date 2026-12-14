@@ -103,6 +103,7 @@ else
     "$TESTDIR/IslandEffectsTests.kt"
     "$TESTDIR/PanelReachabilityTests.kt"
     "$TESTDIR/DuetStageTests.kt"
+    "$TESTDIR/LunaDanceEngineTests.kt"
   )
 fi
 

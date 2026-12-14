@@ -1015,6 +1015,21 @@ internal fun MusicSettingsScreen(
         loadingApps = false
     }
 
+    // Live playback position for the duet dance clock. 250 ms is enough to land on a bar downbeat
+    // (the preview's window is 45% of a beat) without a per-frame recomposition of the page.
+    var musicPosMs by remember { mutableLongStateOf(-1L) }
+    LaunchedEffect(music?.trackSignature, music?.isPlaying, screenOn) {
+        val m = music
+        if (m == null || !m.isPlaying || !screenOn) {
+            musicPosMs = -1L
+        } else {
+            while (isActive) {
+                musicPosMs = PlaybackPositionCalculator.compute(m, coord.clock.elapsedRealtime()).currentPositionMs
+                kotlinx.coroutines.delay(250L)
+            }
+        }
+    }
+
     Box {
         DynovaPageColumn(
             title = if (isFa) "موتور موسیقی DYNOVA" else "DYNOVA Music Engine",
@@ -1096,7 +1111,8 @@ internal fun MusicSettingsScreen(
                             playing = music?.isPlaying == true,
                             screenOn = screenOn,
                             batterySaver = settings.batterySaverMode,
-                            height = 204.dp,
+                            // Preview: 204dp with the duet on, 182dp solo.
+                            height = if (settings.shigureDuetEnabled) 204.dp else 182.dp,
                             stageFx = settings.companionStageFx,
                             intensity = settings.companionIntensity,
                             accent = music?.accentColorArgb?.let { Color(it) } ?: Color(0xFFFF729F),
@@ -1105,7 +1121,9 @@ internal fun MusicSettingsScreen(
                             bpm = music?.bpm ?: 0,
                             sectionLabel = if (isFa) "استراحت" else "REST",
                             phraseLabel = "AABA",
-                            duetAvailable = false
+                            duetOn = settings.shigureDuetEnabled,
+                            positionMs = musicPosMs.takeIf { it >= 0L },
+                            onToggleDuet = { on -> scope.launch { repo.update { it.copy(shigureDuetEnabled = on) } } }
                         )
                         Spacer(Modifier.height(6.dp))
                         CompanionStageToolbar(
@@ -1167,6 +1185,11 @@ internal fun MusicSettingsScreen(
                         }) })
                     DynovaText(if (isFa) "هم‌گام با موقعیت پخش + BPM حتی در حالت بی‌صدا و بدون هیچ دسترسی میکروفون. دکمهٔ صدا فقط یک لوپ سنتزشدهٔ محلی در مرورگر پخش می‌کند."
                         else "Local preview: follows playback position + BPM even when muted, no mic access. The sound button plays a synthesised local loop in the browser only.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                    // Truthful note: the preview's Shigure sprite sheets are not in this repository, so the
+                    // partner is an original pixel sprite drawn at the preview's exact duet geometry.
+                    DynovaText(if (isFa) "در این نسخه آرت اصلی شیت‌های Shigure در مخزن نیست؛ هم‌رقص یک اسپرایت پیکسلی اورجینال است که در همان هندسهٔ دوئت (خط رزرو، زمین و نور مشترک) کشیده می‌شود."
+                        else "This build ships an original pixel sprite (the preview's Shigure sheets are absent) drawn at the preview's duet geometry: reserved lane, shared ground and shared light.",
                         style = DynovaTheme.typography.caption, color = colors.textSecondary)
                 }
                 }

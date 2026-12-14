@@ -1,6 +1,18 @@
 package com.dynova.presentation
 
 import android.animation.ValueAnimator
+import android.graphics.Bitmap
+import android.os.SystemClock
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.asImageBitmap
+import com.dynova.domain.engine.DuetAtlas
+import com.dynova.domain.engine.DuetLayout
+import kotlinx.coroutines.isActive
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -17,6 +29,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -26,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,6 +87,13 @@ import com.dynova.designsystem.DynovaTheme
  * the lighting and the HUD for real, and composites the app's existing single `pixel_companion`
  * sprite on top with a playback-driven dance motion. The stage is genuine; the articulated
  * multi-part rig is not, and will not be claimed as such.
+ *
+ * Duet mode (`duetOn`): the preview reserves the right lane for the guest's dance and puts LUNA and
+ * a smaller teammate on one shared floor with one shared key light. [DuetLayout] carries that
+ * geometry ported verbatim (`gr`/`go`/`br`). The preview's own guest frames
+ * (`assets/shigure/shigure_sheet_*.webp`) are not in the repository, so the partner is an original
+ * 20 x 32 pixel sprite ([DuetGuestSprite]) drawn on the same floor, at the same reserved anchor,
+ * under the same shared light and contact shadow — same layout, different (own) artwork.
  */
 @Composable
 internal fun PixelCompanionStage(
@@ -88,7 +109,9 @@ internal fun PixelCompanionStage(
     bpm: Int = 0,
     sectionLabel: String? = null,
     phraseLabel: String? = null,
-    duetAvailable: Boolean = false,
+    duetOn: Boolean = false,
+    positionMs: Long? = null,
+    onToggleDuet: ((Boolean) -> Unit)? = null,
     onTapStage: (() -> Unit)? = null
 ) {
     val owner = LocalLifecycleOwner.current
@@ -135,8 +158,35 @@ internal fun PixelCompanionStage(
         if (animate) 0.20f + 0.06f * bounce else 0.20f
     } else 0.10f
 
+    // ---- duet dance clock: the preview's `fn`, ticked by a 40 ms loop (≈25 Hz, the preview's own cadence) ----
+    val guestClock = remember { com.dynova.domain.engine.GuestDanceClock() }
+    var guestPose by remember { mutableIntStateOf(0) }
+    // Latest position is read through rememberUpdatedState, not a LaunchedEffect key: the caller
+    // ticks the position 4×/s and keying on it would cancel and restart this loop on every tick.
+    val latestPositionMs = rememberUpdatedState(positionMs)
+    val latestBpm = rememberUpdatedState(bpm)
+    LaunchedEffect(animate, duetOn) {
+        if (!animate || !duetOn) {
+            guestPose = 0
+            guestClock.reset()
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            val pos = latestPositionMs.value
+            if (pos != null) {
+                val b = latestBpm.value
+                val beat = if (b > 0) 60000.0 / b else 535.7
+                val st = guestClock.update(
+                    playing = true, animate = true, posMs = pos.toDouble(),
+                    beatMs = beat, nowMs = SystemClock.elapsedRealtime().toDouble()
+                )
+                guestPose = if (!st.active) 0 else ((st.clipMs / 220.0).toInt() % 3 + 3) % 3
+            }
+            kotlinx.coroutines.delay(40L)
+        }
+    }
     val shape = RoundedCornerShape(18.dp)
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
@@ -150,6 +200,33 @@ internal fun PixelCompanionStage(
             .border(0.5.dp, Color.White.copy(alpha = 0.12f), shape),
         contentAlignment = Alignment.BottomCenter
     ) {
+        val density = LocalDensity.current
+        val stageW = constraints.maxWidth.toFloat()
+        val stageH = constraints.maxHeight.toFloat()
+        val split = if (duetOn) DuetLayout.split(stageW.toDouble(), stageH.toDouble(), DynovaTheme.isPersian) else null
+        // Where LUNA stands: solo = centre (the preview's `align: center`), duet = the right lane anchor.
+        val lunaAnchorX = split?.djAnchorX?.toFloat() ?: (stageW * 0.5f)
+        val lunaScale = split?.djScale?.toFloat() ?: 0.14f
+        val floorY = split?.floorY?.toFloat() ?: (stageH - 9f)
+        // Guest rectangle (px): the foot comes from the preview's `go(155, shAnchorX, shScale)` and the
+        // sprite is scaled to the guest's standing height (the 378 px source height * shScale).
+        val guestPlacement = split?.let { DuetLayout.placement(DuetAtlas.IDLE_FRAME, it.guestAnchorX, it.guestScale) }
+        // The preview sizes the guest to 543 * shScale (q0: `shH = 543 * u.shScale`); the 378 px
+        // figure height lives inside the 543 px crop box, whose bottom is the shared floor.
+        val guestHeightPx = (split?.guestScale?.toFloat() ?: 0f) * 543f
+        val guestWidthPx = guestHeightPx * (DuetGuestSprite.COLS.toFloat() / DuetGuestSprite.ROWS.toFloat())
+        val guestLeftPx = (guestPlacement?.footX?.toFloat() ?: 0f) - guestWidthPx * 0.5f
+        val shared = if (split != null && guestPlacement != null) {
+            DuetLayout.sharedGround(
+                guestFootX = guestPlacement.footX,
+                guestWidth = guestWidthPx.toDouble(),
+                guestAirN = 0.0,
+                lunaX = lunaAnchorX.toDouble(),
+                lunaScale = lunaScale.toDouble(),
+                pairRight = split.pairRight
+            )
+        } else null
+
         // ---- backdrop: the preview's four washes ----
         Canvas(Modifier.fillMaxSize()) {
             drawRect(Color(0xFF05060A))
@@ -229,39 +306,112 @@ internal fun PixelCompanionStage(
             }
 
             // Floor glow: a flattened ellipse under the figure, the preview's deck reflection.
-            val floorY = size.height * 0.93f
+            // In duet mode it moves to the shared team-light axis, widened to cover both figures.
+            val glowX = split?.let { (it.teamLightX / stageW.toDouble()).toFloat() * size.width } ?: (size.width * 0.5f)
+            val glowW = if (split != null) size.width * 0.78f else size.width * 0.62f
             drawOval(
                 brush = Brush.radialGradient(
                     colors = listOf(
                         accent.copy(alpha = 0.34f * lightLevel / 0.20f),
                         Color.Transparent
                     ),
-                    center = Offset(size.width * 0.5f, floorY),
-                    radius = size.width * 0.62f
+                    center = Offset(glowX, size.height * 0.93f),
+                    radius = glowW
                 ),
-                topLeft = Offset(size.width * 0.5f - size.width * 0.31f, floorY - size.height * 0.07f),
-                size = Size(size.width * 0.62f, size.height * 0.14f)
+                topLeft = Offset(glowX - glowW / 2f, size.height * 0.93f - size.height * 0.07f),
+                size = Size(glowW, size.height * 0.14f)
             )
+
+            // Duet shared contact shadow: one ellipse under the pair (`br()`), not one per figure.
+            if (shared != null) {
+                val cx = shared.cx.toFloat()
+                val rx = shared.rx.toFloat()
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.Black.copy(alpha = shared.alpha.toFloat()),
+                            Color.Black.copy(alpha = shared.alpha.toFloat() * 0.5f),
+                            Color.Transparent
+                        ),
+                        center = Offset(cx, floorY - 1.5f),
+                        radius = rx
+                    ),
+                    topLeft = Offset(cx - rx, floorY - 1.5f - rx * 0.24f),
+                    size = Size(rx * 2f, rx * 0.48f)
+                )
+            }
         }
 
-        // ---- the figure ----
-        Image(
-            painter = painterResource(R.drawable.pixel_companion),
-            contentDescription = if (DynovaTheme.isPersian) "همراه پیکسلی لونا" else "Luna pixel companion",
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 26.dp, bottom = 6.dp)
-                .graphicsLayer {
-                    transformOrigin = TransformOrigin(0.5f, 0.95f)
-                    // Sway rotates, bounce translates. Keeping them on separate properties is what
-                    // stops the motion reading as a single slide.
-                    rotationZ = sway * 2.2f * intensity.coerceIn(0.4f, 1.4f)
-                    translationY = -kotlin.math.abs(bounce) * size.height * 0.012f *
-                        intensity.coerceIn(0.4f, 1.4f)
-                    translationX = sway * size.width * 0.004f * intensity.coerceIn(0.4f, 1.4f)
-                }
-        )
+        // ---- the figures ----
+        // LUNA: the app's `pixel_companion` sprite. Solo = centred; duet = the reserved right lane at
+        // the preview's `djScale` (her standing height ≈ 1200 * djScale), left edge at the anchor.
+        // The preview's rig canvas is 1232 px tall with the heel at 1212; `pixel_companion.png` is
+        // 1200 px with its feet on the last row, so the same scale puts its bottom on `floorY`.
+        val lunaHeightPx = (split?.djScale?.toFloat() ?: 0.14f) * 1200f
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopStart
+        ) {
+            if (split == null) {
+                Image(
+                    painter = painterResource(R.drawable.pixel_companion),
+                    contentDescription = if (DynovaTheme.isPersian) "همراه پیکسلی لونا" else "Luna pixel companion",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .wrapContentSize(Alignment.BottomCenter)
+                        .padding(top = 26.dp, bottom = 6.dp)
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0.5f, 0.95f)
+                            rotationZ = sway * 2.2f * intensity.coerceIn(0.4f, 1.4f)
+                            translationY = -kotlin.math.abs(bounce) * size.height * 0.012f *
+                                intensity.coerceIn(0.4f, 1.4f)
+                            translationX = sway * size.width * 0.004f * intensity.coerceIn(0.4f, 1.4f)
+                        },
+                    alignment = Alignment.BottomCenter
+                )
+            } else {
+                // Duet: LUNA stands in the reserved right lane at the preview's anchor and scale.
+                val lunaWpx = lunaHeightPx * 364f / 1200f
+                Image(
+                    painter = painterResource(R.drawable.pixel_companion),
+                    contentDescription = if (DynovaTheme.isPersian) "همراه پیکسلی لونا" else "Luna pixel companion",
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .offset(x = with(density) { (lunaAnchorX - lunaWpx * 0.5f).toDp() }, y = with(density) { (floorY - lunaHeightPx).toDp() })
+                        .size(width = with(density) { lunaWpx.toDp() }, height = with(density) { lunaHeightPx.toDp() })
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(0.5f, 1f)
+                            rotationZ = sway * 2.0f * intensity.coerceIn(0.4f, 1.4f)
+                            translationY = -kotlin.math.abs(bounce) * lunaHeightPx * 0.012f *
+                                intensity.coerceIn(0.4f, 1.4f)
+                        },
+                    alignment = Alignment.BottomCenter
+                )
+            }
+
+            // Guest teammate: original pixel sprite (`DuetGuestSprite`) drawn at the preview's reserved
+            // anchor (`go()`), standing on the shared floor, pulsing with the beat-locked pose.
+            if (split != null) {
+                GuestSpriteView(
+                    pose = guestPose,
+                    modifier = Modifier
+                        .offset(
+                            x = with(density) { guestLeftPx.toDp() },
+                            y = with(density) { (floorY - guestHeightPx).toDp() }
+                        )
+                        .size(
+                            width = with(density) { guestWidthPx.toDp() },
+                            height = with(density) { guestHeightPx.toDp() }
+                        )
+                        .graphicsLayer {
+                            rotationZ = -sway * 1.8f * intensity.coerceIn(0.4f, 1.4f)
+                            translationY = -kotlin.math.abs(bounce) * guestHeightPx * 0.02f *
+                                intensity.coerceIn(0.4f, 1.4f)
+                        }
+                )
+            }
+        }
 
         // ---- HUD rail: 24dp tall, 8dp radius, inset 9dp/8dp ----
         Row(
@@ -325,16 +475,9 @@ internal fun PixelCompanionStage(
                     }
                 }
             }
-            if (duetAvailable) {
-                // Duet toggle is present but disabled with an explanation elsewhere in the settings
-                // screen: the guest art is not in this build. Drawing it as an active control that
-                // does nothing would be worse than showing it as unavailable.
-                DynovaText(
-                    text = if (DynovaTheme.isPersian) "تکی" else "SOLO",
-                    style = DynovaTheme.typography.caption.copy(fontSize = 9.5.sp),
-                    color = Color.White.copy(alpha = 0.72f),
-                    maxLines = 1
-                )
+            if (onToggleDuet != null) {
+                // Live solo/duet switch (`MusicDuetToggle` in the preview's HUD).
+                MusicDuetToggle(enabled = duetOn, onToggle = onToggleDuet, isFa = DynovaTheme.isPersian)
             }
         }
     }
@@ -357,6 +500,28 @@ private fun DrawScope.drawEllipseWash(
         ),
         topLeft = Offset(center.x - radiusX, center.y - radiusY),
         size = Size(radiusX * 2f, radiusY * 2f)
+    )
+}
+
+/**
+ * Renders one pose of the original duet guest sprite ([DuetGuestSprite]) as a pixel-crisp image.
+ *
+ * The bitmap is built once per pose and cached, so a pose change swaps an ImageBitmap reference
+ * instead of re-rasterising pixels on every 40 ms tick.
+ */
+@Composable
+private fun GuestSpriteView(pose: Int, modifier: Modifier = Modifier) {
+    val bitmap = remember(pose) {
+        val px = DuetGuestSprite.pixels(pose)
+        Bitmap.createBitmap(px, DuetGuestSprite.COLS, DuetGuestSprite.ROWS, Bitmap.Config.ARGB_8888)
+            .asImageBitmap()
+    }
+    androidx.compose.foundation.Image(
+        bitmap = bitmap,
+        contentDescription = if (DynovaTheme.isPersian) "هم‌رقص کوچک‌تر" else "Smaller duet partner",
+        contentScale = ContentScale.Fit,
+        filterQuality = FilterQuality.None,
+        modifier = modifier
     )
 }
 

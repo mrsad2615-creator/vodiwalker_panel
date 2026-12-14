@@ -393,3 +393,30 @@ next = if (am.ringerMode == RINGER_MODE_VIBRATE) RINGER_MODE_NORMAL else RINGER_
 - در dex هر ۱۸ نماد جدید موجود است: `BezelInstrument`, `TimerSegments`, `TimerProgressSpine`, `TorchInstrument`, `TorchLevelSelector`, `TorchPowerButton`, `VolumeDialFrame`, `VolumeHudSlider`, `TimerToggleButton`, `MusicScoreCueRail`, `MusicSignalMonitor`, `TrackScoreSettingsSection`, `DistillSettingsSection`, `MusicEqCurvePreview`, `MusicDuetToggle`, `SettingsSynthToggle`, `trackScoreAutoAnalyze`, `musicSpatialPan`.
 - JVM: ۱۱۶۰ تست، ۰ خطا.
 - همچنان صادقانه: این پنل‌ها روی دستگاه/امولاتور دیده نشده‌اند؛ dex اثبات کامپایل است نه اثبات رندر.
+
+## نوبت ششم: دوئت صحنهٔ موسیقی (ریگ + شیت‌های غایب) — پورت کامل هندسه + هم‌رقص اورجینال
+
+کاربر گفت «در بخش موسیقی هر دو کاراکتر (لونا و کاراکتر ژاپنی) هست و همه‌چیز کامل است». بررسی جامع نشان داد **در سطح کد** درست است، اما **فایل‌های تصویری** در هیچ منبعی موجود نیستند:
+
+- `dynova-preview.html` دو ردیف دارایی خارجی صدا می‌زند: `./assets/shigure/shigure_sheet_0..7.webp` (۸ شیت، ۳۰۱ فریم، کلیپ ۲۴٬۳۶۰ms) و `./assets/dynova_pixel_rig_*.png` (ریگ ۱۰تکه‌ای لونا).
+- جست‌وجو در مخزن، کل تاریخ گیت (`rev-list --objects --all`), `fsck --unreachable`, همهٔ شاخه‌های GitHub (از جمله `apk-latest`), `gh search/code`, Google Drive، Dropbox، Supabase، Figma، و APK فعلی: **هیچ‌کدام این فایل‌ها را ندارند**. HTML پیش‌نمایش هم فقط ۱۴ بلاب base64 دارد که همه فونت‌اند (ttf/woff2)، نه تصویر. بدون پوشهٔ `assets/` پیش‌نمایش در مرورگر هم شن‌های شیکور خالی می‌ماند.
+
+### آنچه در این نوبت ساخته شد
+
+- **موتور پورت‌شدهٔ دوئت** (`domain/.../engine/DuetStage.kt` + `DuetAtlas.kt`):
+  - `DuetAtlas`: جدول کامل `co` (۶۰۹ اسلات ۴۰ms → فریم) و اطلس ۳۰۱ فریمی `at` عیناً از پیش‌نمایش + `frameAt(clipMs)` = `s0`.
+  - `DuetLayout.split` = `gr()` (خط رزرو، `djScale=djHalf`، `guestScale`, `teamLightX`)، `placement` = `go()`، `sharedGround` = `br()` — همه گویا با همان فرمول‌ها.
+  - `GuestDanceClock` = ماشین حالت `fn`: انتظار برای داون‌بیت (`beatFloat % 4 < .45`)، شروع کلیپ در شروع میزان، تشخیص seek/تغییر ترک و ریست، جبران لگ.
+- **تست JVM** `DuetStageTests` (۱۲ تست): یکپارچگی اطلس، فرمول‌های split/placement/sharedGround، رفتار ساعت (داون‌بیت، pause، seek عقب، تغییر ترک، خاموشی انیمیشن). ثبت در `tools/jvm-tests/run.sh`; اجرا: **۱۱۷۵ تست، ۰ خطا**.
+- **رندر دوئت در Compose** (`PixelCompanionStage.kt`):
+  - حالت دوئت: لونا در LANE راست با `djScale`/`djAnchorX` پیش‌نمایش روی `floorY`؛ هم‌رقص در `guestAnchorX` با قد `543*shScale`؛ سایهٔ تماس مشترک (`br()`)؛ نور کف روی محور `teamLightX` و پهن‌تر؛ تیک ۴۰ms برای ساعت رقص از `positionMs` (+ `rememberUpdatedState` تا هر تیک ۲۵۰ms حلقه را ریست نکند).
+  - سوئیچ `MusicDuetToggle` زنده شد (۶۴۰×۱۸dp، ۵dp radius، سگمنت ۱۴dp) و در HUD صحنه هم قرار گرفت؛ هر دو سگمنت فعال.
+  - ارتفاع صحنه مطابق پیش‌نمایش: خانه ۲۱۴dp (دوئت) / ۱۹۶dp (تکی)؛ موسیقی ۲۰۴dp / ۱۸۲dp.
+  - `shigureDuetEnabled` پیش‌فرض به `true` (مثل `shigureDuetEnabled:!0` پیش‌نمایش) تغییر کرد.
+- **هم‌رقص اورجینال** (`DuetGuestSprite.kt`): چون شیت‌های اصلی در دسترس نیستند، یک اسپرایت پیکسلی ۲۰×۳۲ با سه ژست (ایست، هورا، دست باز) در همان هندسهٔ دوئت. زیر ردیف تنظیمات هم صادقانه نوشته شد که آرت اصلی Shigure در مخزن نیست و این اسپرایت اورجینال جایگزین است.
+- گیت parity بدون تغییر: MUSIC **۱۳۱/۱۳۱**، کنترل‌ها ۲۹/۲۶ · ۲۵/۲۴ · ۱۳/۱۲ · ۹/۹ · ۱۰/۹؛ بقیهٔ صفحه‌ها مثل قبل.
+
+### آنچه هنوز درست نیست (صادقانه)
+
+- شیت‌های اصلی Shigure و ریگ چندتکهٔ لونا در این مخزن نیستند؛ اگر پوشهٔ `assets/` برسد، `DuetAtlas` همان برش‌ها را می‌شناسد و فقط لایهٔ رسم باید به‌جای اسپرایت اورجینال، `FRAMES` را بکشد.
+- کامپایل Gradle فقط از CI می‌آید و اعتبارسنجی رندر روی دستگاه انجام نشده؛ این نوبت باید با CI تأیید شود.

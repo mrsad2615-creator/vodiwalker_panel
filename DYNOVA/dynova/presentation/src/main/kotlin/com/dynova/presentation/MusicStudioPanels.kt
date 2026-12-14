@@ -458,11 +458,11 @@ internal fun DistillSettingsSection(
 }
 
 /**
- * `MusicDuetToggle` — the preview's single/duet switch on the companion stage.
+ * `MusicDuetToggle` — the preview's solo/duet switch (`data-comp="MusicDuetToggle"`).
  *
- * The guest dancer artwork is licensed and not shipped in this build, so the toggle is present
- * with disabled state and an explanatory line rather than being a hidden setting. The preference
- * round-trips through [DynovaSettings.shigureDuetEnabled] so it is not lost if the art lands later.
+ * Preview geometry: 18dp tall pill, 5dp radius, 1dp inner pad, 1dp gap, white .05 fill over a
+ * .5dp white .08 rim, each segment 14dp tall with 3.5dp radius and 6dp side padding. Both
+ * segments are live: the duet stage now renders a teammate beside LUNA, so solo/duet both work.
  */
 @Composable
 internal fun MusicDuetToggle(
@@ -472,28 +472,33 @@ internal fun MusicDuetToggle(
 ) {
     val colors = DynovaTheme.colors
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .height(18.dp)
+            .clip(RoundedCornerShape(5.dp))
+            .background(Color.White.copy(alpha = 0.05f))
+            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(5.dp))
+            .padding(1.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+        horizontalArrangement = Arrangement.spacedBy(1.dp)
     ) {
         listOf(if (isFa) "تکی" else "Solo", if (isFa) "دوئت" else "Duet").forEachIndexed { i, label ->
             val selected = (i == 1) == enabled
             Box(
                 modifier = Modifier
-                    .height(22.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .height(14.dp)
+                    .clip(RoundedCornerShape(3.5.dp))
                     .background(
-                        if (selected) colors.textHeadline.copy(alpha = 0.16f)
-                        else colors.textHeadline.copy(alpha = 0.05f)
+                        if (selected) colors.textHeadline.copy(alpha = 0.14f)
+                        else Color.Transparent
                     )
-                    .padding(horizontal = 9.dp)
-                    .dynovaPressable(enabled = i == 0) { onToggle(false) },
+                    .dynovaPressable { onToggle(i == 1) }
+                    .padding(horizontal = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 DynovaText(
                     text = label,
-                    style = DynovaTheme.typography.caption.copy(fontSize = 9.5.sp),
-                    color = if (i == 1) colors.textSecondary.copy(alpha = 0.45f) else colors.textHeadline,
+                    style = DynovaTheme.typography.caption.copy(fontSize = 9.sp, letterSpacing = 0.2.sp),
+                    color = if (selected) colors.textHeadline else Color(0xFFEBEEF7).copy(alpha = 0.60f),
                     maxLines = 1)
             }
         }

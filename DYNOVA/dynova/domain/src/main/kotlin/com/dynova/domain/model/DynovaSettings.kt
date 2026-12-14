@@ -334,13 +334,13 @@ data class DynovaSettings(
      */
     val capsuleWingMode: Int = 0,
     /**
-     * Duet partner on the companion stage.
+     * Duet partner on the companion stage — the preview's `shigureDuetEnabled` (default true).
      *
-     * The preview's guest dancer art is licensed and is not part of this app. This flag is kept so
-     * the setting round-trips and the UI can explain why the option is unavailable, rather than the
-     * value vanishing on save. Nothing renders from it yet; see PixelCompanionStage.
+     * The preview's guest frames (`assets/shigure/shigure_sheet_*.webp`) are not in this repository,
+     * so the partner is an original pixel sprite drawn at the preview's duet geometry and lit by the
+     * same shared key light ([com.dynova.domain.engine.DuetLayout]).
      */
-    val shigureDuetEnabled: Boolean = false,
+    val shigureDuetEnabled: Boolean = true,
     val musicEqEnabled: Boolean = true,
     val musicEqGains: List<Double> = List(6) { 0.0 },
     val musicSpatialEnabled: Boolean = true,

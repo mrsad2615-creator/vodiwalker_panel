@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableLongStateOf
+import kotlinx.coroutines.isActive
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +82,33 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     val fa = DynovaTheme.isPersian
     val scope = rememberCoroutineScope()
     var companionDemo by remember { mutableStateOf(false) }
+    // Live position for the home stage's duet clock; the demo button also drives it from 0.
+    val homeMusicActive = presentation.allActiveActivities
+        .filterIsInstance<com.dynova.domain.model.IslandActivity.Music>()
+        .firstOrNull()
+    var homeMusicPosMs by remember { mutableLongStateOf(-1L) }
+    var demoPosMs by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(homeMusicActive?.trackSignature, homeMusicActive?.isPlaying, screenOn, companionDemo) {
+        if (companionDemo) {
+            val start = coord.clock.elapsedRealtime()
+            while (isActive) {
+                demoPosMs = (coord.clock.elapsedRealtime() - start) % 24360L
+                kotlinx.coroutines.delay(120L)
+            }
+        } else {
+            demoPosMs = 0L
+            val m = homeMusicActive
+            if (m == null || !m.isPlaying || !screenOn) {
+                homeMusicPosMs = -1L
+            } else {
+                while (isActive) {
+                    homeMusicPosMs = com.dynova.domain.engine.PlaybackPositionCalculator
+                        .compute(m, coord.clock.elapsedRealtime()).currentPositionMs
+                    kotlinx.coroutines.delay(250L)
+                }
+            }
+        }
+    }
     val maxWidth = (LocalConfiguration.current.screenWidthDp.dp - 64.dp).coerceIn(220.dp, 380.dp)
     DynovaPageColumn(title = "DYNOVA", subtitle = if (fa) "جزیرهٔ شما، به سبک خودتان" else "Your island, your style", bottomInset = bottomInset) {
         if (storageStatus == SettingsStorageStatus.ERROR) {
@@ -365,19 +395,24 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
             GlassCard {
                 DynovaText(if (fa) "همراه پیکسلی" else "Pixel companion", style = DynovaTheme.typography.title, color = colors.textHeadline)
                 Spacer(Modifier.height(8.dp))
-                val homeMusic = presentation.allActiveActivities
-                    .filterIsInstance<com.dynova.domain.model.IslandActivity.Music>()
-                    .firstOrNull()
+                val homeMusic = homeMusicActive
                 PixelCompanionStage(
                     playing = companionDemo || homeMusic?.isPlaying == true,
-                    screenOn = screenOn, batterySaver = settings.batterySaverMode, height = 200.dp,
+                    screenOn = screenOn, batterySaver = settings.batterySaverMode,
+                    // Preview home stage: 214dp with the duet on, 196dp solo.
+                    height = if (settings.shigureDuetEnabled) 214.dp else 196.dp,
                     stageFx = settings.companionStageFx, intensity = settings.companionIntensity,
                     accent = homeMusic?.accentColorArgb?.let { Color(it) } ?: Color(0xFFFF729F),
                     secondaryAccent = homeMusic?.secondaryAccentArgb?.let { Color(it) } ?: Color(0xFFA477FF),
                     tertiaryAccent = homeMusic?.tertiaryAccentArgb?.let { Color(it) } ?: Color(0xFF20CFFF),
                     bpm = homeMusic?.bpm ?: 0,
                     sectionLabel = if (fa) "استراحت" else "REST",
-                    phraseLabel = "AABA"
+                    phraseLabel = "AABA",
+                    duetOn = settings.shigureDuetEnabled,
+                    positionMs = if (companionDemo) demoPosMs else homeMusicPosMs.takeIf { it >= 0L },
+                    onToggleDuet = { on -> scope.launch {
+                        coord.settingsRepository.update { it.copy(shigureDuetEnabled = on) }
+                    } }
                 )
                 Spacer(Modifier.height(8.dp))
                 // The stage draws real lighting and real playback-driven motion, but it does not

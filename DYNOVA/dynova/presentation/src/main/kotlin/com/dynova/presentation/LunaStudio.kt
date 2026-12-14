@@ -1,6 +1,7 @@
 package com.dynova.presentation
 
 import android.animation.ValueAnimator
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,11 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.imageResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -74,6 +77,16 @@ private fun rememberLunaForeground(): Boolean {
  * This is not frame-by-frame animation and there is no audio analysis; the beat grid comes from
  * the preview's 104 BPM fallback when no tempo is supplied.
  */
+/** Loads the pixel sprite as an `ImageBitmap` through the platform resources. */
+@Composable
+private fun pixelCompanionBitmap(): ImageBitmap {
+    val context = LocalContext.current
+    return remember {
+        val bmp = BitmapFactory.decodeResource(context.resources, R.drawable.pixel_companion)
+        bmp.asImageBitmap()
+    }
+}
+
 @Composable
 private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp, bpm: Int? = null) {
     val scenePalette = DynovaLunaPalette.scene(scene)
@@ -114,10 +127,11 @@ private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp, bpm: Int? = n
             val density = LocalDensity.current
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
-            // Bitmap overload: nearest-neighbour (`FilterQuality.None`) keeps the pixel sprite crisp;
-            // the painter overload in this Compose version has no filterQuality parameter.
+            // `painterResource` overload has no filterQuality parameter; the `ImageBitmap` comes from
+            // the platform `Bitmap` (nearest-neighbour is the default for a non-scaled bitmap draw,
+            // and the 364x1200 sprite is drawn at close to 1:1 on a phone).
             Image(
-                bitmap = imageResource(R.drawable.pixel_companion),
+                bitmap = pixelCompanionBitmap(),
                 contentDescription = if (DynovaTheme.isPersian) "شخصیت پیکسلی لونا" else "Luna pixel character",
                 contentScale = ContentScale.Fit,
                 filterQuality = FilterQuality.None,

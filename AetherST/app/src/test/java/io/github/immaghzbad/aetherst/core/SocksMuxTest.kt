@@ -1,7 +1,11 @@
 package io.github.immaghzbad.aetherst.core
 
+import io.github.immaghzbad.aetherst.shared.model.AetherConfig
+import io.github.immaghzbad.aetherst.shared.model.RoutingMode
+import io.github.immaghzbad.aetherst.shared.model.RoutingRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.DataInputStream
 import java.io.IOException
@@ -65,6 +69,108 @@ class SocksMuxTest {
             runCatching { newCoreFlow?.close() }
             runCatching { oldCore.close() }
             runCatching { newCore.close() }
+        }
+    }
+
+    @Test
+    fun directRuleDestinationUsesCoreBeforeAnExplicitlySelectedChain() {
+        val directCore = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val chain = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val coreConnectionObserved = CountDownLatch(1)
+        val chainConnectionObserved = CountDownLatch(1)
+        val coreThread = Thread {
+            try {
+                directCore.accept().use { socket ->
+                    coreConnectionObserved.countDown()
+                    val input = DataInputStream(socket.getInputStream())
+                    val output = socket.getOutputStream()
+                    input.readUnsignedByte()
+                    val methodCount = input.readUnsignedByte()
+                    input.readFully(ByteArray(methodCount))
+                    output.write(byteArrayOf(0x05, 0x00))
+                    output.flush()
+
+                    val requestHead = ByteArray(4)
+                    input.readFully(requestHead)
+                    when (requestHead[3].toInt() and 0xFF) {
+                        0x01 -> input.readFully(ByteArray(4))
+                        0x03 -> input.readFully(ByteArray(input.readUnsignedByte()))
+                        0x04 -> input.readFully(ByteArray(16))
+                    }
+                    input.readFully(ByteArray(2))
+                    output.write(byteArrayOf(0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0, 0))
+                    output.flush()
+                    while (input.read() >= 0) Unit
+                }
+            } catch (_: IOException) {
+                // The test closes the listener and client during teardown.
+            }
+        }.apply {
+            isDaemon = true
+            name = "socks-mux-test-direct-policy-core"
+            start()
+        }
+        val chainThread = Thread {
+            try {
+                chain.accept().use { chainConnectionObserved.countDown() }
+            } catch (_: IOException) {
+                // The test closes the unused listener during teardown.
+            }
+        }.apply {
+            isDaemon = true
+            name = "socks-mux-test-direct-policy-chain"
+            start()
+        }
+
+        val muxPort = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+        val directClassifier = requireNotNull(
+            IranSplit.classifier(
+                AetherConfig(
+                    iranBypass = false,
+                    routingRules = listOf(RoutingRule("full:manual-direct.example.net", RoutingMode.DIRECT)),
+                ),
+            ) { null },
+        )
+        val mux = SocksMux("127.0.0.1", muxPort).apply {
+            setChainRequired(true)
+            setCoreRouteClassifier(directClassifier)
+        }
+
+        try {
+            mux.start(directCore.localPort)
+            mux.setChainUpstream(chain.localPort)
+            Socket().use { client ->
+                client.soTimeout = 2_000
+                client.connect(InetSocketAddress("127.0.0.1", muxPort), 2_000)
+                val input = DataInputStream(client.getInputStream())
+                val output = client.getOutputStream()
+
+                output.write(byteArrayOf(0x05, 0x01, 0x00))
+                output.flush()
+                assertEquals(0x05, input.readUnsignedByte())
+                assertEquals(0x00, input.readUnsignedByte())
+
+                val host = "manual-direct.example.net".toByteArray(Charsets.US_ASCII)
+                output.write(byteArrayOf(0x05, 0x01, 0x00, 0x03, host.size.toByte()))
+                output.write(host)
+                output.write(byteArrayOf(0x01, 0xBB.toByte())) // port 443
+                output.flush()
+
+                assertEquals(0x05, input.readUnsignedByte())
+                assertEquals("A DIRECT rule is sent to the core for enforcement", 0x00, input.readUnsignedByte())
+            }
+
+            assertTrue(coreConnectionObserved.await(2, TimeUnit.SECONDS))
+            assertFalse(
+                "A matching DIRECT rule must not take the selected Psiphon chain as its first road",
+                chainConnectionObserved.await(250, TimeUnit.MILLISECONDS),
+            )
+        } finally {
+            mux.stop()
+            runCatching { directCore.close() }
+            runCatching { chain.close() }
+            runCatching { coreThread.join(500) }
+            runCatching { chainThread.join(500) }
         }
     }
 

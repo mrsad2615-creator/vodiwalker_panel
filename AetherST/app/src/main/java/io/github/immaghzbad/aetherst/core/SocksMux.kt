@@ -31,10 +31,10 @@ import java.util.concurrent.atomic.AtomicLong
  *    the core passes through untouched; UDP associate relays are addressed directly by the
  *    core's reply, so they bypass the mux exactly as they would without it.
  *  - Chain up (Psiphon over the core): the mux speaks SOCKS5 on both sides and routes every
- *    flow by its destination. Iranian destinations (the system direct list: names and networks)
- *    keep going to the session core, which sends them out through the real interface; everything
- *    else goes to the chain's SOCKS port. When the selected chain is unavailable, non-Iranian
- *    flows fail closed rather than silently falling back to the core. Before this the engine was restarted onto Psiphon
+ *    flow by its destination. Iranian bypass destinations and flows with explicit core routing
+ *    policy (DIRECT/BLOCK) are sent to the session core first; other flows use the chain's SOCKS port.
+ *    When the selected chain is unavailable, flows without a core policy fail closed rather than
+ *    silently falling back to the core. Before this the engine was restarted onto Psiphon
  *    whenever the chain came up or went, which dropped every open flow, and the core's Iran rules
  *    never saw a packet — an Iranian site left through the Psiphon exit country (1.17.0:
  *    "Iranian sites do not work at all"). The engine now stays on this port for the whole
@@ -44,15 +44,15 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     private val upstreamPort = AtomicInteger(0)
     /** SOCKS port of the chain (Psiphon) while it is up, 0 otherwise: see the class comment. */
     private val chainPort = AtomicInteger(0)
-    /** Destination test for the chain split (host name or IP literal, the other null); null = no split. */
+    /** Destination test for core-owned routing policy (host, IP literal, destination port); null = no split. */
     @Volatile
-    private var iranClassifier: ((String?, String?) -> Boolean)? = null
+    private var coreRouteClassifier: ((String?, String?, Int) -> Boolean)? = null
     /** Whether the direct link was alive when the chain was raised: then UDP (QUIC, VoIP, games) prefers the core,
      *  which has a relay of its own and the Iran split; a chain raised because direct is silent gets UDP first. */
     private val chainDirectAlive = AtomicBoolean(true)
-    /** Fail closed for non-Iranian flows while an explicitly selected Psiphon chain is unavailable. */
+    /** Fail closed for flows without a core policy while an explicitly selected Psiphon chain is unavailable. */
     private val chainRequired = AtomicBoolean(false)
-    /** Chain mode: primary (true) = every non-Iranian flow goes over the chain; side road (false) = everything goes
+    /** Chain mode: primary (true) = every flow without core policy goes over the chain; side road (false) = everything goes
      *  over the core except the destinations the core keeps refusing, which the [roadMemory] sends over the chain. */
     private val chainPrimary = AtomicBoolean(true)
     /** What each destination got on each road (see [RoadMemory]); the second road is tried first where it worked. */
@@ -159,8 +159,8 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     }
 
     /** The destination test that decides, while a chain is up, which flows stay on the core. */
-    fun setIranClassifier(classifier: ((String?, String?) -> Boolean)?) {
-        iranClassifier = classifier
+    fun setCoreRouteClassifier(classifier: ((String?, String?, Int) -> Boolean)?) {
+        coreRouteClassifier = classifier
     }
 
     /** Called on the mux's own thread whenever the first road (the core) refused a connection and the side road took it. */
@@ -211,8 +211,9 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
 
     /**
      * The chain's SOCKS port (Psiphon). While it is set, new flows are routed by destination:
-     * Iranian ones to the core, the rest to the chain; open flows are left where they are.
-     * 0 returns optional-chain flows to the core; a required chain stays fail-closed for non-Iranian traffic.
+     * Iran-bypass and explicit core-policy flows to the core first, the rest to the chain; open flows
+     * are left where they are. 0 returns optional-chain flows to the core; a required chain stays
+     * fail-closed for flows without a core policy.
      */
     fun setChainUpstream(port: Int) {
         val before = chainPort.getAndSet(port)
@@ -221,7 +222,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         // side road left over from a rescue.
         if (port == 0) chainPrimary.set(true)
         if (port > 0) {
-            LogRepository.i("[Mux] chain up: new flows split by destination -> 127.0.0.1:$port, Iranian destinations stay on the core 127.0.0.1:${upstreamPort.get()} (open flows untouched)" + if (chainPrimary.get()) "" else " — side road: only destinations the core refuses")
+            LogRepository.i("[Mux] chain up: new flows split by destination -> 127.0.0.1:$port; Iran-bypass and explicit core-policy destinations go to 127.0.0.1:${upstreamPort.get()} first (open flows untouched)" + if (chainPrimary.get()) "" else " — side road: only destinations the core refuses")
         } else {
             LogRepository.i("[Mux] chain down: new flows back on the core 127.0.0.1:${upstreamPort.get()} (open flows untouched)")
         }
@@ -310,18 +311,20 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             val address = readAddress(clientIn, addressType) ?: throw IOException("bad address type $addressType")
             val portBytes = ByteArray(2)
             clientIn.readFully(portBytes)
+            val destinationPort = ((portBytes[0].toInt() and 0xFF) shl 8) or (portBytes[1].toInt() and 0xFF)
 
             // By destination: a name the engine resolved is a name; a name that is really an address is an address.
-            val classifier = iranClassifier
+            val classifier = coreRouteClassifier
             val literal = address.ip ?: address.host?.takeIf { isIpLiteral(it) }
             val name = if (literal == null) address.host else null
             val local = literal != null && isLocalLiteral(literal)
-            val iranian = command == CMD_CONNECT && (local || (classifier != null && classifier(name, literal)))
-            // Fail closed for the non-Iranian flows that were explicitly assigned to Psiphon. A missing or dead
-            // Psiphon listener must not turn a selected chain into direct egress behind the user's back.
-            val requiredChainFlow = chainRequired.get() && !iranian
+            val corePolicyFlow = command == CMD_CONNECT &&
+                (local || (classifier != null && classifier(name, literal, destinationPort)))
+            // Fail closed for flows that must use the explicitly selected Psiphon chain. A missing or dead
+            // Psiphon listener must not turn those flows into direct egress behind the user's back.
+            val requiredChainFlow = chainRequired.get() && !corePolicyFlow
             if (requiredChainFlow && chain <= 0) {
-                LogRepository.d("[Mux] selected Psiphon chain is unavailable -> rejecting a non-Iranian flow instead of routing it direct")
+                LogRepository.d("[Mux] selected Psiphon chain is unavailable -> rejecting a flow without core policy instead of routing it direct")
                 replyFailure(clientOut, REP_UNREACHABLE)
                 return
             }
@@ -332,7 +335,7 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             // the core while the chain is an optional side road. Route memory may not demote a required chain.
             val byRule = when {
                 command == CMD_UDP_ASSOCIATE -> udpFirst
-                iranian || chain == 0 -> corePort
+                corePolicyFlow || chain == 0 -> corePort
                 requiredChainFlow -> chain
                 chainPrimary.get() -> chain
                 else -> corePort

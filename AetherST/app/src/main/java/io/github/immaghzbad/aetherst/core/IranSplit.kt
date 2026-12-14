@@ -2,30 +2,65 @@ package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
+import io.github.immaghzbad.aetherst.shared.model.RoutingMode
+import io.github.immaghzbad.aetherst.shared.model.RoutingRule
 
 /**
- * Destination test for the chain split in [SocksMux]: is this flow's destination Iranian?
+ * Destination test for TCP CONNECT flows in the chain split in [SocksMux]: should this flow use
+ * the session core first?
  *
- * Built from the same system list the core routes by ([IranBypass.SYSTEM_RULES_ASSET]): every name
- * rule (suffix, or `full:` for an exact match) and every network. A flow to an Iranian destination
- * stays on the session core while the Psiphon chain is up, so the core's own direct rules send it
- * out through the real interface; everything else rides the chain. The core still makes the final
- * call on those flows — this test only decides which proxy sees the connection — so a name this
- * test does not recognise is merely tunneled over WireGuard instead of Psiphon, never misrouted.
+ * Iranian system networks/names and custom Iran domains use the core so its `direct` rules can
+ * send them over the real interface. User DIRECT and BLOCK rules also use the core, even when
+ * the Iran bypass toggle is off, so the selected chain cannot skip the core's routing policy.
+ * Explicit user rules take precedence over the broad Iran lists, so TUNNEL is not forced onto the core.
  *
- * Immutable once built; one instance per process (the list is ~57k names and ~2.5k networks).
+ * The large, immutable system list is cached once per process; per-config domains and routing rules
+ * are compiled into the returned classifier so changing settings cannot reuse stale policy.
  */
 object IranSplit {
     @Volatile
     private var cached: Classifier? = null
 
-    /** The classifier, or null when the Iran bypass is off (then every flow rides the chain). */
-    fun classifier(config: AetherConfig, readAsset: (String) -> String?): ((String?, String?) -> Boolean)? {
-        if (!IranBypass.isEnabled(config)) return null
-        cached?.let { return it::isIranian }
-        val built = build(readAsset)
-        cached = built
-        return built::isIranian
+    /**
+     * Returns null when no Iran or user routing policy requires destination-based core selection.
+     * A true result means "send through the core"; it does not mean every such destination is Iranian.
+     */
+    fun classifier(
+        config: AetherConfig,
+        readAsset: (String) -> String?,
+    ): ((String?, String?, Int) -> Boolean)? {
+        val iranBypassEnabled = IranBypass.isEnabled(config)
+        val system = if (iranBypassEnabled) systemClassifier(readAsset) else null
+        val userRules = config.routingRules.takeIf { it.isNotEmpty() }?.let { rules ->
+            RoutingEngine(rules.map { it.copy(pattern = IranBypass.formatEntry(it.pattern)) })
+        }
+        val customDomains = if (iranBypassEnabled && config.iranCustomDomains.isNotEmpty()) {
+            RoutingEngine(config.iranCustomDomains.map {
+                RoutingRule(IranBypass.formatEntry(it), RoutingMode.DIRECT)
+            })
+        } else {
+            null
+        }
+        if (system == null && userRules == null && customDomains == null) return null
+
+        return { host, ip, port ->
+            val userMode = userRules?.resolve(ip.orEmpty(), port, host, null, null)?.matchedRule?.mode
+            when (userMode) {
+                RoutingMode.DIRECT, RoutingMode.BLOCK -> true
+                RoutingMode.TUNNEL -> false
+                null -> {
+                    val customDecision = customDomains?.resolve(ip.orEmpty(), port, host, null, null)
+                    customDecision?.matchedRule?.mode == RoutingMode.DIRECT || system?.isIranian(host, ip) == true
+                }
+            }
+        }
+    }
+
+    private fun systemClassifier(readAsset: (String) -> String?): Classifier {
+        cached?.let { return it }
+        return synchronized(this) {
+            cached ?: build(readAsset).also { cached = it }
+        }
     }
 
     class Classifier internal constructor(

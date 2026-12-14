@@ -578,9 +578,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     m.setChainRequired(selectedPsiphonChain(config))
                     m.start(corePort)
                     m.onFirstRoadRefused = { dest -> onMuxFirstRoadRefused(dest) }
-                    // The chain split (Iranian destinations stay on the core while Psiphon is up) routes by this test.
-                    // The list is ~60k names: parsed once, off the caller's thread.
-                    m.setIranClassifier(withContext(Dispatchers.Default) { IranSplit.classifier(config) { asset -> runCatching { appContext.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull() } })
+                    // Iranian bypass and explicit DIRECT/BLOCK rules stay on the core while Psiphon is up; other
+                    // destinations use the chain. The large system list is parsed once, off the caller's thread.
+                    m.setCoreRouteClassifier(withContext(Dispatchers.Default) { IranSplit.classifier(config) { asset -> runCatching { appContext.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull() } })
                     // A destination the core refuses twice with no other road: Psiphon comes up as a side road for it
                     // (only when Psiphon is there to raise — otherwise the mux keeps its plain byte copying).
                     if (config.psiphonEnabled && !config.psiphonOnly) {
@@ -1485,7 +1485,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 } else if (now - downSince >= RESCUE_GRACE_MS) {
                     if (restarted >= RESCUE_MAX_RESTARTS) {
                         if (selectedPsiphonChain(cfg)) {
-                            LogRepository.w("[Rescue] selected Psiphon dropped ${restarted + 1} times -> keeping non-Iranian flows fail-closed and scheduling a background retry")
+                            LogRepository.w("[Rescue] selected Psiphon dropped ${restarted + 1} times -> keeping flows without core policy fail-closed and scheduling a background retry")
                             chainNotReady(cfg, attemptId, "selected Psiphon rescue chain dropped ${restarted + 1} times")
                         } else {
                             LogRepository.w("[Rescue] optional Psiphon side road dropped ${restarted + 1} times -> releasing it")
@@ -1636,7 +1636,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /**
      * The exit-geography part of [evaluateChainEgress] without a measurement: the chain's exit country is looked up
      * (no download), and when the direct exit geolocates to Iran while the chain leaves elsewhere, the chain takes
-     * the foreign destinations — Iranian destinations stay on the core. Used when nothing else may run after the
+     * the foreign destinations — Iran-bypass and explicit core-policy destinations go to the core first. Used when nothing else may run after the
      * connect (1.18.6).
      */
     private fun applyChainExitGeoRule(attemptId: Long, port: Int) {
@@ -1659,7 +1659,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             mux?.setChainPrimary(true)
             noteExitCountry(coreExitCountryValue)
             chainPrimaryForExitGeo = true
-                LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iranian destinations stay on the core)")
+                LogRepository.w("[ChainEgress] the direct exit geolocates to IR and the chain's exit to $chainCountry -> the chain takes the foreign destinations (Iran-bypass and explicit core-policy destinations go to the core first)")
         }
     }
 
@@ -1821,7 +1821,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         LogRepository.i("[Controller] Tor proxy ready on 127.0.0.1:$torPort")
         if (config.torMode == TorMode.TOR) {
             LogRepository.i("[Controller] Tor settled (stable), switching engine to ${ActiveProxyProvider.torProxyUrl}")
-            // Through the mux when it is armed (Iranian destinations stay on the core), else the engine itself moves.
+            // Through the mux when it is armed (Iran-bypass and explicit core-policy destinations go to the core first), else the engine itself moves.
             pointEngineAt("127.0.0.1", torPort, chain = true)
             delay(800.milliseconds)
             if (activeAttemptId.get() != attemptId) {
@@ -2133,9 +2133,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             "Psiphon-only last-resort is reconnecting; the direct core is stopped"
         }
         chainOnDirectBridge -> if (PsiphonController.isConnected()) {
-            "Psiphon-direct bridge is connected; the core still handles Iranian destinations"
+            "Psiphon-direct bridge is connected; the core still receives Iran-bypass and explicit DIRECT/BLOCK destinations first"
         } else {
-            "Psiphon-direct bridge is reconnecting; the core still handles Iranian destinations"
+            "Psiphon-direct bridge is reconnecting; the core still receives Iran-bypass and explicit DIRECT/BLOCK destinations first"
         }
         Bridge.rescueChainActive.value -> if (PsiphonController.isConnected()) {
             "Psiphon side road is connected for refused destinations"
@@ -2795,7 +2795,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainUpAt = System.currentTimeMillis()
             chainEgressSamples.clear()
             Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.BRIDGED, "", System.currentTimeMillis())
-            LogRepository.i("[Controller] Psiphon is up directly: every foreign destination goes over it until a measured link takes over (Iranian destinations stay on the core road)")
+            LogRepository.i("[Controller] Psiphon is up directly: foreign destinations without core policy go over it until a measured link takes over (Iran-bypass and explicit core-policy destinations go to the core first)")
             true
         } catch (e: CancellationException) {
             throw e
@@ -2967,7 +2967,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /**
      * The mux layout: the cores live behind the mux on +1/+2. Strong or turbo on a scout-capable configuration, and
      * every configuration a Psiphon chain can be raised on, strong or not — the chain's flows are split by
-     * destination there (Iranian destinations stay on the core) and the engine is never restarted onto Psiphon.
+     * destination there (Iran-bypass and explicit core-policy destinations go to the core first) and the engine is never restarted onto Psiphon.
      * Psiphon-only has no core to split for.
      */
     private fun usesScoutLayout(cfg: AetherConfig): Boolean =
@@ -3627,7 +3627,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainUpstream = "http://127.0.0.1:${httpEntryPoint(cfg)}"
             startChainWatch(attemptId)
         }
-        val enginePath = if (chainViaMux()) "engine stays on the mux, new flows go over Psiphon 127.0.0.1:$port (Iranian destinations stay on the core) - primary road" else "engine -> Psiphon 127.0.0.1:$port"
+        val enginePath = if (chainViaMux()) "engine stays on the mux, new flows go over Psiphon 127.0.0.1:$port (Iran-bypass and explicit core-policy destinations go to the core first) - primary road" else "engine -> Psiphon 127.0.0.1:$port"
         LogRepository.i("[Controller] Psiphon chain up over ${cfg.protocol}: $enginePath -> core http://127.0.0.1:${httpEntryPoint(cfg)}")
         // Nothing is measured while Psiphon's handshake is on the radio: a diagnostic comparison comes after
         // the settle time, with one optional follow-up CHAIN_EGRESS_RECHECK_MS later (see evaluateChainEgress).
@@ -3688,7 +3688,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /**
      * A configured Psiphon chain has not yet come up. Keep the TUN alive, report the selected chain as unavailable,
-     * hold non-Iranian flows on the chain path (fail-closed), and retry Psiphon in the background.
+     * hold flows without core policy on the chain path (fail-closed), and retry Psiphon in the background.
      */
     private suspend fun chainNotReady(cfg: AetherConfig, attemptId: Long, reason: String) {
         if (activeAttemptId.get() != attemptId) return
@@ -3740,7 +3740,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (activeAttemptId.get() != attemptId) return
         LogRepository.w("[Controller] selected Psiphon chain not ready ($reason) -> keeping the VPN up and retrying Psiphon instead of treating direct as the chosen route")
         // Keep the direct core available as Psiphon's underlay, but do not report the chain as active. The mux
-        // holds non-Iranian flows on the selected chain path until its local listener is confirmed again.
+        // holds flows without core policy on the selected chain path until its local listener is confirmed again.
         val exit = coreExitCountry().ifBlank { lastDirectExitCountry }
         if (exit.isNotBlank()) noteExitCountry(exit)
         if (_status.value != ConnectionStatus.RUNNING) notifyStatusChanged(appContext, ConnectionStatus.RUNNING)
@@ -3838,7 +3838,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /**
      * Raises the selected Psiphon chain over the active direct core route in the background. The TUN is already
-     * RUNNING and never restarts for the handshake. Until Psiphon is confirmed, the mux keeps non-Iranian flows
+     * RUNNING and never restarts for the handshake. Until Psiphon is confirmed, the mux keeps flows without core policy
      * fail-closed instead of silently using direct egress; a failed bring-up is retried in the background.
      * Once ready the chain is attached in place, so no live flow is cut. A newer connect or stop supersedes it.
      */
@@ -3957,7 +3957,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /**
      * Keeps the selected Psiphon chain alive over the core. After bounded in-place restarts, it marks Psiphon as
-     * unavailable, keeps the TUN up, and schedules background retries without switching non-Iranian flows to direct.
+     * unavailable, keeps the TUN up, and schedules background retries without switching flows without core policy to direct.
      */
     private fun startChainWatch(attemptId: Long) {
         val upstream = chainUpstream ?: return
@@ -3984,7 +3984,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 if (now - lastRestartAt > 10 * 60_000L) restarted = 0
                 if (restarted >= CHAIN_WATCH_MAX_RESTARTS) {
                     val cfg = scoutSessionConfig ?: liveConfig()
-                    LogRepository.e("[Controller] Psiphon chain: Psiphon dropped ${restarted + 1} times -> preserving the selected chain, holding non-Iranian traffic fail-closed, and scheduling another retry")
+                    LogRepository.e("[Controller] Psiphon chain: Psiphon dropped ${restarted + 1} times -> preserving the selected chain, holding traffic without core policy fail-closed, and scheduling another retry")
                     chainNotReady(cfg, attemptId, "Psiphon dropped ${restarted + 1} times in this recovery window")
                     break
                 }

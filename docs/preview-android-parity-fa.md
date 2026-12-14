@@ -428,3 +428,12 @@ next = if (am.ringerMode == RINGER_MODE_VIBRATE) RINGER_MODE_NORMAL else RINGER_
 - dex: `DuetAtlas`, `DuetLayout`, `GuestDanceClock`, `DuetGuestSprite`, `GuestSpriteView`, `MusicDuetToggle` همگی در کلاس‌های dex هستند (کامپایل موفق).
 - JVM: ۱۱۷۵ تست، ۰ خطا (شامل ۱۲ تست تازهٔ `DuetStageTests`).
 - همچنان صادقانه: رندر دوئت روی دستگاه دیده نشده؛ dex اثبات کامپایل است نه رندر.
+
+## نوبت هفتم: بازبینی چشمی آرت لونا (برای تأیید کاربر)
+
+کاربر خواست خودِ لونا دیده شود تا بگوید همان است یا نه. تصویر `docs/luna-assets-review.png` ساخته شد (۶ پنل کنار هم، بدون هیچ ویرایش روی خود آرت):
+۱) `references/LUNA_SELECTED.png` (مرجع اصلی، ۱۰۲۴×۱۵۳۶)؛ ۲) `luna_selected.png` در اپ (۵۱۲×۷۸۴)؛ ۳) `pixel_companion.png` صحنه (۳۶۴×۱۲۰۰)؛ ۴) `pixel_companion_face.png` اورلی (۲۹۹×۴۰۰)؛ ۵) `luna_original.png` و ۶) `luna_companion.png` (هر دو ۵۱۲×۷۶۸، حذف‌شده در تاریخ گیت، از بلاب‌های `7985d4c`/`78928ab`).
+
+**تأیید کاربر:** «۳ و ۴ همون‌ها هستن» — یعنی اسپرایت‌های پیکسلی `pixel_companion.png` و `pixel_companion_face.png` همان لونا هستند (جایگزین پیکسلی تصویر مرجع). **هیچ تغییری در کد لازم نشد** و هیچ فایلی جابه‌جا/حذف نشد.
+
+**بدون تغییر:** شیت‌های مهمان `assets/shigure/shigure_sheet_0..7.webp` و ریگ `assets/dynova_pixel_rig_*.png` هنوز در هیچ منبعی نیستند؛ جای‌گیر `GuestSpriteView`/`DuetGuestSprite.kt` (اسپرایت ۲۰×۳۲ اورجینال) سر جایش است تا فایل‌ها برسند.

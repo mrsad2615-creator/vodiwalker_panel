@@ -274,7 +274,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     lastMeasuredAt = System.currentTimeMillis()
                     val prev = kept
                     val prevSpare = spare
-                    if (p.candidate.ok && (prev == null || candidateUtility(p.candidate) > candidateUtility(prev.candidate))) {
+                    if (LinkIntelligence.isPromotionEligible(p.candidate) &&
+                        (prev == null || candidateUtility(p.candidate) > candidateUtility(prev.candidate))
+                    ) {
                         // The two strongest cores stay alive (the best becomes the session, the runner-up is its
                         // stand-in); every other probe is released now.
                         retired = prevSpare
@@ -285,7 +287,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                                 "kbps=${p.candidate.kbps} score=${(p.candidate.score * 100).toInt()}%) -> its core is kept as the session candidate" +
                                 (prev?.let { ", ${it.candidate.endpoint} stays as the runner-up" } ?: ""),
                         )
-                    } else if (p.candidate.ok && (prevSpare == null || candidateUtility(p.candidate) > candidateUtility(prevSpare.candidate))) {
+                    } else if (LinkIntelligence.isPromotionEligible(p.candidate) &&
+                        (prevSpare == null || candidateUtility(p.candidate) > candidateUtility(prevSpare.candidate))
+                    ) {
                         retired = prevSpare
                         spare = p
                         LogRepository.i("[Scout] ${p.candidate.label} ${p.candidate.endpoint} (score=${(p.candidate.score * 100).toInt()}%) is the runner-up -> its core stays alive as the stand-in")
@@ -305,7 +309,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     ),
                 )
                 // Faster connect: a link that is already strong ends the search instead of measuring every edge.
-                val bestSoFar = snapshot.filter { it.ok }.maxByOrNull(::candidateUtility)
+                val bestSoFar = snapshot.filter { LinkIntelligence.isPromotionEligible(it) }.maxByOrNull(::candidateUtility)
                 val coveredFamilies = snapshot.map(ScoutRoutePlanner::familyKey).toSet()
                 val comparedRouteFamilies = coveredFamilies.containsAll(requiredFamilies)
                 if (bestSoFar != null && comparedRouteFamilies && strongEnough(bestSoFar, snapshot.size)) {
@@ -422,7 +426,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             }
         }
         LinkIntelligence.save(context, memory, LinkIntelligence.Tuning.load(context))
-        val ranked = measured.filter { it.ok }.sortedByDescending(::candidateUtility)
+        val ranked = measured.filter { LinkIntelligence.isPromotionEligible(it) }.sortedByDescending(::candidateUtility)
         // The winner must be a link whose core is alive: the best measured one when its core answered, else the
         // runner-up that just took over. A measured link with no core is only dialled fresh when the measurement
         // is recent enough (see below) and nothing alive outranks it.
@@ -455,13 +459,13 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             extraFields = listOf("probe_slots" to pool.size, "retained_core" to (kept != null)),
         )
         LogRepository.i(
-            "[Scout] pre-connect search finished in ${duration / 1000}s: tested=$tested of $total ok=${ranked.size}" +
-                (winner?.let { " -> ${it.label} ${it.endpoint} latency=${it.latencyMs}ms kbps=${it.kbps}" } ?: " -> nothing answered") +
+            "[Scout] pre-connect search finished in ${duration / 1000}s: tested=$tested of $total usable=${ranked.size}" +
+                (winner?.let { " -> ${it.label} ${it.endpoint} latency=${it.latencyMs}ms kbps=${it.kbps}" } ?: " -> no usable measured route") +
                 (if (kept != null) " (its core is kept alive as the session)" else ""),
         )
         publish(
             ScoutState(
-                // Nothing answered: there is no link to lock, so the card must not claim one (the plain connect follows).
+                // No route met the data-plane floor: do not claim a measured winner; the configured connect follows.
                 phase = if (winner != null) ScoutPhase.LOCKED else ScoutPhase.IDLE,
                 progress = 1f,
                 tested = tested,
@@ -1198,7 +1202,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             probed += probes.map { ScoutRoutePlanner.routeKey(it.candidate) }
             val measured = probes.map { it.candidate }.toMutableList()
             for (p in probes) memory.record(p.candidate)
-            var ranked = probes.filter { it.candidate.ok }.sortedByDescending { LinkIntelligence.utility(it.candidate.score, it.candidate.samples, memory[it.candidate]?.reliability ?: 0.5f) }
+            var ranked = probes.filter { LinkIntelligence.isPromotionEligible(it.candidate) }
+                .sortedByDescending { LinkIntelligence.utility(it.candidate.score, it.candidate.samples, memory[it.candidate]?.reliability ?: 0.5f) }
             // Keep a runner-up warm for a recovery switch. During Turbo optimization the best is eligible to replace
             // the current route, so the next-best is the standby; on an ordinary healthy scheduled look, the best
             // measured route itself is the standby.
@@ -1225,7 +1230,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 measured += second.map { it.candidate }
                 for (p in second) memory.record(p.candidate)
                 probes = second
-                ranked = second.filter { it.candidate.ok }.sortedByDescending { LinkIntelligence.utility(it.candidate.score, it.candidate.samples, memory[it.candidate]?.reliability ?: 0.5f) }
+                ranked = second.filter { LinkIntelligence.isPromotionEligible(it.candidate) }
+                    .sortedByDescending { LinkIntelligence.utility(it.candidate.score, it.candidate.samples, memory[it.candidate]?.reliability ?: 0.5f) }
                 pick = pickVerified(ranked, { judge(it) }) { release(it) }
             }
             // Background probes never become the session unless they win: the rest is released now.
@@ -1812,7 +1818,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             ranked: List<ScoutCandidate>,
             nowMs: Long,
         ): List<SavedBest> {
-            val fresh = ranked.filter { it.ok && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT) }
+            val fresh = ranked.filter {
+                LinkIntelligence.isPromotionEligible(it) && (it.endpoint.contains(":") || it.endpoint == AUTO_ENDPOINT)
+            }
                 .distinctBy(ScoutRoutePlanner::routeKey)
                 .sortedByDescending { LinkIntelligence.utility(it) }
                 .map { candidate ->
@@ -1879,8 +1887,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
         /** A route ends the search only after repeatable samples confirm both interactive latency and usable speed. */
         fun strongEnough(best: ScoutCandidate, tested: Int): Boolean {
-            val repeatableAndUsable = best.ok && best.samples >= 2 &&
-                best.latencyMs in 0 until LinkJudgement.WEAK_RTT_MS && best.kbps >= LinkJudgement.USABLE_KBPS
+            val repeatableAndUsable = LinkIntelligence.isPromotionEligible(best) && best.samples >= 2
             return repeatableAndUsable &&
                 (best.score >= STRONG_LINK_SCORE || (tested >= MIN_TESTED_FOR_GOOD && best.score >= GOOD_LINK_SCORE))
         }

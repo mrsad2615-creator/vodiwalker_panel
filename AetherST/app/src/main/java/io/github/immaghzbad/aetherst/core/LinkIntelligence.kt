@@ -193,6 +193,14 @@ object LinkIntelligence {
     fun utility(candidate: ScoutCandidate, reliability: Float = 0.5f): Float =
         utility(candidate.score, candidate.samples, reliability)
 
+    /**
+     * Whether this candidate may be adopted or switched onto. A successful latency request alone is only evidence
+     * that some traffic answered; promotion also requires a measured, usable download through the same route.
+     */
+    fun isPromotionEligible(candidate: ScoutCandidate): Boolean =
+        candidate.ok && candidate.samples > 0 &&
+            LinkJudgement.hasUsableDataPlane(candidate.latencyMs, candidate.kbps)
+
     /** The switch decision, with everything it was based on so the log can say it in one line. */
     class Decision(
         val switch: Boolean,
@@ -215,17 +223,21 @@ object LinkIntelligence {
      * a faded link is replaced by anything stronger (margin 1.05, no cost); a healthy one only by a clearly
      * better link (margin 1.2), and while the user is downloading the switch itself costs a short dip, so the bar
      * is higher still — and with the chain up, by [CHAIN_SWITCH_COST] more. The throughput guard stays: the number
-     * on the dashboard has to go up, not just the score.
+     * on the dashboard has to go up, not just the score. Even with no live link, an incomplete or sub-floor
+     * candidate is rejected rather than promoted on latency alone.
      */
     fun decide(current: ScoutCandidate?, currentSamples: Int, best: ScoutCandidate, bestSamples: Int, bestReliability: Float, faded: Boolean, busy: Boolean, chainUp: Boolean = false): Decision {
         val margin = if (faded) 1.05f else 1.2f
         val cost = if (faded) 0f else 0.03f + (if (busy) 0.03f else 0f) + (if (chainUp) CHAIN_SWITCH_COST else 0f)
         val cur = current
-        if (cur == null || !cur.ok) {
-            return Decision(true, 0f, utility(best.score, bestSamples, bestReliability), margin, cost, "no live link to keep")
-        }
-        val curU = utility(cur.score, currentSamples, 1f)
         val bestU = utility(best.score, bestSamples, bestReliability)
+        val curU = cur?.takeIf { it.ok }?.let { utility(it.score, currentSamples, 1f) } ?: 0f
+        if (!isPromotionEligible(best) || bestSamples <= 0) {
+            return Decision(false, curU, bestU, margin, cost, "candidate has no usable data-plane measurement")
+        }
+        if (cur == null || !cur.ok) {
+            return Decision(true, 0f, bestU, margin, cost, "no live link to keep")
+        }
         val need = curU * margin + cost
         val kbpsMargin = if (faded) 1.0f else 1.25f
         val reason = when {

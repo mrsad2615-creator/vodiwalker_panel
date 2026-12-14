@@ -73,6 +73,7 @@ class ConnectionQualityDiagnosticsTest {
 
     @Test
     fun policyExplanationsMapToStableDiagnosticCodes() {
+        assertEquals("incomplete_measurement", ConnectionQualityDiagnostics.decisionReasonCode("candidate has no usable data-plane measurement"))
         assertEquals("clear_gain", ConnectionQualityDiagnostics.decisionReasonCode("clearly stronger"))
         assertEquals("gain_below_margin", ConnectionQualityDiagnostics.decisionReasonCode("not enough gain"))
         assertEquals("throughput_guard", ConnectionQualityDiagnostics.decisionReasonCode("throughput 100 < 200 × 1.25"))

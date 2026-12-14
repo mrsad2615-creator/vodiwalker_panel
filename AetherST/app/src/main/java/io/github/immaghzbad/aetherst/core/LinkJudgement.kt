@@ -117,13 +117,20 @@ object LinkJudgement {
         (FADED_RETRY_BASE_SEC shl (retries - 1).coerceIn(0, 4)).coerceAtMost(FADED_RETRY_CAP_SEC)
 
     /**
+     * A route is promotable only after a real download measurement clears the interactive-latency and minimum-speed
+     * floors. A latency-only response (including a probe deliberately gated before downloading) is not switch evidence.
+     */
+    fun hasUsableDataPlane(latencyMs: Int, kbps: Int): Boolean =
+        latencyMs in 0 until WEAK_RTT_MS && kbps >= USABLE_KBPS
+
+    /**
      * A weak link is replaced only by a measured path under the weak-RTT ceiling with a real speed gain. The
      * score/reliability judgement in LinkIntelligence applies an additional confidence and stability margin.
      */
     fun candidateCanReplaceWeakLink(currentKbps: Int, candidateLatencyMs: Int, candidateKbps: Int): Boolean {
-        if (candidateLatencyMs < 0 || candidateLatencyMs >= WEAK_RTT_MS || candidateKbps < USABLE_KBPS) return false
+        if (!hasUsableDataPlane(candidateLatencyMs, candidateKbps)) return false
         val current = currentKbps.coerceAtLeast(0)
-        return candidateKbps >= USABLE_KBPS && candidateKbps.toFloat() >= current * MIN_REPLACEMENT_SPEED_FACTOR
+        return candidateKbps.toFloat() >= current * MIN_REPLACEMENT_SPEED_FACTOR
     }
 
     /**

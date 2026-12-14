@@ -169,6 +169,15 @@ class LinkJudgementTest {
     }
 
     @Test
+    fun usableDataPlaneRequiresACompletedDownloadAboveTheSpeedAndLatencyFloors() {
+        assertTrue(LinkJudgement.hasUsableDataPlane(1_499, LinkJudgement.USABLE_KBPS))
+        assertFalse(LinkJudgement.hasUsableDataPlane(500, -1))
+        assertFalse(LinkJudgement.hasUsableDataPlane(500, LinkJudgement.USABLE_KBPS - 1))
+        assertFalse(LinkJudgement.hasUsableDataPlane(LinkJudgement.WEAK_RTT_MS, 2_000))
+        assertFalse(LinkJudgement.hasUsableDataPlane(-1, 2_000))
+    }
+
+    @Test
     fun aWeakPathNeedsARealFasterMeasuredReplacement() {
         assertTrue(LinkJudgement.candidateCanReplaceWeakLink(358, 900, 430))
         assertTrue(LinkJudgement.candidateCanReplaceWeakLink(-1, 900, LinkJudgement.USABLE_KBPS))

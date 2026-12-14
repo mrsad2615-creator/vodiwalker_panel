@@ -2877,10 +2877,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val result = liveScout.searchBeforeConnect(sessionCfg, remembered, ConnectionScout.PRE_BUDGET_MS)
         liveScout.releaseCore()
         if (activeAttemptId.get() != attemptId) return false
-        val ok = result.results.filter { it.ok && !isRouteQuarantined(it) }
+        val ok = result.results.filter { LinkIntelligence.isPromotionEligible(it) && !isRouteQuarantined(it) }
             .sortedByDescending { LinkIntelligence.utility(it) }
         if (ok.isEmpty()) {
-            LogRepository.w("[Controller] the measured search found no link that carries traffic (${result.tested} edges)")
+            LogRepository.w("[Controller] the measured search found no usable route above the data-plane floor (${result.tested} edges)")
             return false
         }
         val best = ok.first()
@@ -4156,7 +4156,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             return PreSearch(cfg, false, result)
         }
         val winner = result.winner ?: run {
-            LogRepository.i("[Scout] no link answered the search -> normal connect")
+            LogRepository.i("[Scout] no route met the usable data-plane floor -> normal connect")
             return PreSearch(cfg, false, result)
         }
         val chosen = ConnectionScout.SavedBest(winner.protocol, winner.endpoint, winner.transport, winner.label, winner.path)
@@ -4164,7 +4164,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         ConnectionScout.rememberBest(appContext, winner)
         ConnectionScout.rememberTop(appContext, result.results)
         val winnerKey = ScoutRoutePlanner.routeKey(winner)
-        scoutAlternates = result.results.filter { it.ok && ScoutRoutePlanner.routeKey(it) != winnerKey }
+        scoutAlternates = result.results.filter {
+            LinkIntelligence.isPromotionEligible(it) && ScoutRoutePlanner.routeKey(it) != winnerKey
+        }
             .distinctBy(ScoutRoutePlanner::routeKey)
             .sortedByDescending { LinkIntelligence.utility(it) }.toMutableList()
         val pinned = applySavedBest(cfg, chosen)
@@ -4199,7 +4201,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 // The edge that just lost its core is not a stand-in for the stand-in.
                 val standInKey = ScoutRoutePlanner.routeKey(standIn.candidate)
                 scoutAlternates = result.results.filter {
-                    it.ok && ScoutRoutePlanner.routeKey(it) != winnerKey && ScoutRoutePlanner.routeKey(it) != standInKey
+                    LinkIntelligence.isPromotionEligible(it) &&
+                        ScoutRoutePlanner.routeKey(it) != winnerKey && ScoutRoutePlanner.routeKey(it) != standInKey
                 }.distinctBy(ScoutRoutePlanner::routeKey).sortedByDescending { LinkIntelligence.utility(it) }.toMutableList()
                 return PreSearch(altCfg.copy(httpPort = standIn.httpPort.toString()), true, result)
             }

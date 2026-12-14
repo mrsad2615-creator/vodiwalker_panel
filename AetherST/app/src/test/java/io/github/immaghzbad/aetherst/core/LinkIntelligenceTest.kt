@@ -2,6 +2,7 @@ package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -52,6 +53,80 @@ class LinkIntelligenceTest {
         val ranked = memory.rank(liveFamilies + coolingMasqueH3, now, width = 12)
 
         assertTrue(ranked.any { ScoutRoutePlanner.familyKey(it) == ScoutRoutePlanner.familyKey(coolingMasqueH3) })
+    }
+
+    @Test
+    fun switchMarginAndChainHandoffCostStillProtectAHealthyLiveRoute() {
+        val current = candidate("wg", "udp", ScoutRoutePlanner.DIRECT_PATH).copy(
+            ok = true,
+            latencyMs = 300,
+            kbps = 1_000,
+            score = 0.30f,
+            samples = 3,
+        )
+        val contender = current.copy(endpoint = "188.114.96.1:2408", kbps = 1_300, score = 0.45f)
+        val direct = LinkIntelligence.decide(
+            current = current,
+            currentSamples = 3,
+            best = contender,
+            bestSamples = 3,
+            bestReliability = 1f,
+            faded = false,
+            busy = false,
+            chainUp = false,
+        )
+        val chained = LinkIntelligence.decide(
+            current = current,
+            currentSamples = 3,
+            best = contender,
+            bestSamples = 3,
+            bestReliability = 1f,
+            faded = false,
+            busy = false,
+            chainUp = true,
+        )
+
+        assertTrue(direct.switch)
+        assertFalse(chained.switch)
+        assertEquals("not enough gain", chained.reason)
+    }
+
+    @Test
+    fun incompleteOrSubFloorCandidatesCannotBePromotedEvenWhenTheCurrentLinkIsSilent() {
+        val route = candidate("wg", "udp", ScoutRoutePlanner.DIRECT_PATH)
+        val incomplete = route.copy(ok = true, latencyMs = 120, kbps = -1, score = 0.9f, samples = 3)
+        val belowSpeedFloor = incomplete.copy(kbps = LinkJudgement.USABLE_KBPS - 1)
+        val tooSlow = incomplete.copy(latencyMs = LinkJudgement.WEAK_RTT_MS, kbps = 3_000)
+
+        for (measured in listOf(incomplete, belowSpeedFloor, tooSlow)) {
+            assertFalse(LinkIntelligence.isPromotionEligible(measured))
+            val decision = LinkIntelligence.decide(
+                current = route.copy(ok = false),
+                currentSamples = 0,
+                best = measured,
+                bestSamples = measured.samples,
+                bestReliability = 1f,
+                faded = true,
+                busy = false,
+            )
+
+            assertFalse("latency-only or unusable evidence must not replace even a silent path", decision.switch)
+            assertEquals("candidate has no usable data-plane measurement", decision.reason)
+        }
+
+        val usable = incomplete.copy(kbps = LinkJudgement.USABLE_KBPS)
+        assertTrue(LinkIntelligence.isPromotionEligible(usable))
+        assertTrue(
+            LinkIntelligence.decide(
+                current = null,
+                currentSamples = 0,
+                best = usable,
+                bestSamples = usable.samples,
+                bestReliability = 1f,
+                faded = true,
+                busy = false,
+            ).switch,
+        )
     }
 
     private fun candidate(protocol: String, transport: String, path: String) = ScoutCandidate(

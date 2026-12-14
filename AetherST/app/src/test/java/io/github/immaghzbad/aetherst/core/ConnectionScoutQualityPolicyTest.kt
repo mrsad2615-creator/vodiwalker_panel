@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -11,7 +12,32 @@ class ConnectionScoutQualityPolicyTest {
         assertFalse(ConnectionScout.strongEnough(candidate(latencyMs = 400, kbps = 30_000, score = 0.9f, samples = 1), tested = 1))
         assertFalse(ConnectionScout.strongEnough(candidate(latencyMs = 1_500, kbps = 30_000, score = 0.9f, samples = 3), tested = 12))
         assertFalse(ConnectionScout.strongEnough(candidate(latencyMs = 400, kbps = 399, score = 0.9f, samples = 3), tested = 12))
+        assertFalse(ConnectionScout.strongEnough(candidate(latencyMs = 400, kbps = -1, score = 0.9f, samples = 3), tested = 12))
         assertTrue(ConnectionScout.strongEnough(candidate(latencyMs = 400, kbps = 30_000, score = 0.7f, samples = 2), tested = 1))
+    }
+
+    @Test
+    fun incompleteOrWeakRoutesAreNotSavedAsPreviouslyProvenCandidates() {
+        val usable = candidate(latencyMs = 300, kbps = 2_000, score = 0.8f, samples = 3).copy(
+            endpoint = "162.159.192.1:2408",
+            ok = true,
+        )
+        val incomplete = usable.copy(endpoint = "188.114.96.1:2408", kbps = -1)
+        val belowFloor = usable.copy(endpoint = "162.159.193.1:2408", kbps = LinkJudgement.USABLE_KBPS - 1)
+        val tooSlow = usable.copy(endpoint = "188.114.97.1:2408", latencyMs = LinkJudgement.WEAK_RTT_MS)
+
+        val saved = ConnectionScout.mergeRememberedTop(
+            existing = emptyList(),
+            ranked = listOf(usable, incomplete, belowFloor, tooSlow),
+            nowMs = 1_000L,
+        )
+
+        assertEquals(
+            listOf(ScoutRoutePlanner.routeKey(usable)),
+            saved.mapNotNull { savedRoute ->
+                ConnectionScout.savedAsCandidate(savedRoute)?.let { ScoutRoutePlanner.routeKey(it) }
+            },
+        )
     }
 
     @Test

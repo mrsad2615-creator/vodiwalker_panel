@@ -250,8 +250,11 @@ class ScoutRoutePlannerTest {
         )
         val newlyMeasured = candidate("gool", "h2").copy(
             endpoint = "188.114.96.1:443",
-            ok = true,
+            latencyMs = 300,
+            kbps = 2_000,
             score = 0.8f,
+            ok = true,
+            samples = 3,
         )
 
         val merged = ConnectionScout.mergeRememberedTop(listOf(remembered), listOf(newlyMeasured), now)

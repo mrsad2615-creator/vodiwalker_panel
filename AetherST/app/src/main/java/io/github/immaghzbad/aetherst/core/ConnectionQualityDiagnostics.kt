@@ -119,6 +119,7 @@ internal object ConnectionQualityDiagnostics {
 
     /** Map the current policy's human explanations to a stable code without logging arbitrary text. */
     fun decisionReasonCode(reason: String): String = when {
+        reason == "candidate has no usable data-plane measurement" -> "incomplete_measurement"
         reason == "clearly stronger" -> "clear_gain"
         reason == "not enough gain" -> "gain_below_margin"
         reason.startsWith("throughput ") -> "throughput_guard"

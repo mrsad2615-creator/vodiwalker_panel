@@ -1526,7 +1526,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 else -> timeoutMs
             }
             listening = withTimeoutOrNull(handshakeMs) {
-                runner.start(cfg, "$bindHost:$port", onCodeRequired = {}, inputProvider = { "" })
+                runner.start(cfg, "$bindHost:$port", onCodeRequired = {})
                 var up = false
                 while (!up) {
                     val st = runner.connectionStatus.value

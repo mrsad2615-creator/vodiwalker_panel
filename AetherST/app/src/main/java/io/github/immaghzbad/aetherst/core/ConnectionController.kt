@@ -2540,7 +2540,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                                 preWarmGeneration.get() == plan.generation && preWarmConfig === plan.config &&
                                     _status.value == ConnectionStatus.STOPPED && !startInFlight
                             },
-                            start = { runner.start(plan.config, plan.bind, onCodeRequired = {}, inputProvider = { "" }) },
+                            start = { runner.start(plan.config, plan.bind, onCodeRequired = {}) },
                             register = {},
                         )
                     }
@@ -3168,8 +3168,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 val owners = buildList {
                     blocked.forEach { add("${it.label} ${it.port} on ${it.host}") }
                     stillOwned.forEach { runner ->
-                        if (runner.port() > 0) add("runner-owned SOCKS ${runner.port()}")
-                        if (runner.httpPort() > 0) add("runner-owned HTTP ${runner.httpPort()}")
+                        add("runner-owned ${runner.ownershipSnapshot().logDescription()}")
                     }
                 }.distinct().joinToString()
                 LogRepository.w("[Controller] $description ${owners.ifBlank { "listener ownership" }} remain after ${maxMs}ms")
@@ -3191,7 +3190,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /** Brings a core up on [bind] and waits for its data-plane verdict. */
     private suspend fun bringUp(r: AetherProcessRunner, cfg: AetherConfig, bind: String): Boolean {
-        r.start(cfg, bind, onCodeRequired = {}, inputProvider = { "" })
+        r.start(cfg, bind, onCodeRequired = {})
         val deadline = System.currentTimeMillis() + 30_000L
         var reconnectingSince = 0L
         while (System.currentTimeMillis() < deadline) {

@@ -22,9 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedReader
 import java.io.File
-import java.io.BufferedWriter
 import java.io.InputStreamReader
-import java.io.OutputStreamWriter
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -110,14 +108,24 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     @Volatile
     private var bindFailureDetail: String? = null
 
-    /** A child still owns its listener while stop/reaping is in progress, even after the job is cancelled. */
-    private fun ownsPorts(): Boolean = runnerJob?.isActive == true || processStartPending || process?.isAlive == true
+    /** Snapshot process state together with both listener tags for safe allocation and actionable timeout logs. */
+    internal fun ownershipSnapshot(): ProcessOwnershipSnapshot = synchronized(lock) {
+        ProcessOwnershipSnapshot(
+            attemptId = currentAttemptId.get(),
+            status = _connectionStatus.value,
+            processStartPending = processStartPending,
+            runnerJobActive = runnerJob?.isActive == true,
+            processAlive = process?.isAlive == true,
+            socksPort = corePortTag.toIntOrNull() ?: 0,
+            httpPort = coreHttpPortTag.toIntOrNull() ?: 0,
+        )
+    }
 
     /** The port this runner owns (0 before start or after exit): the probe pool must never land on it. */
-    fun port(): Int = if (ownsPorts()) corePortTag.toIntOrNull() ?: 0 else 0
+    fun port(): Int = ownershipSnapshot().let { if (it.ownsPorts) it.socksPort else 0 }
 
     /** HTTP proxy port for this runner, reserved until its process has exited. */
-    fun httpPort(): Int = if (ownsPorts()) coreHttpPortTag.toIntOrNull() ?: 0 else 0
+    fun httpPort(): Int = ownershipSnapshot().let { if (it.ownsPorts) it.httpPort else 0 }
 
     /**
      * Waits (probe cores only) while another core is provisioning the WARP identity, so one identity is created
@@ -151,15 +159,24 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         LogRepository.i(if (ready) "[Core] the WARP identity is in place -> starting" else "[Core] no WARP identity after ${IDENTITY_WAIT_MS / 1000}s (${files.filter { !it.exists() }.joinToString { it.name }} missing) -> starting anyway")
     }
 
-    fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: suspend () -> String = { "" }) {
+    fun start(
+        config: AetherConfig,
+        bindAddress: String,
+        onCodeRequired: () -> Unit = {},
+        inputProvider: (suspend () -> String)? = null,
+    ) {
         synchronized(lock) {
             // Keep ownership tags aligned with the process that actually starts. Updating them before this guard
             // made an already-live runner claim a new port it never bound, hiding the real listener from allocators.
-            if (runnerJob?.isActive == true) return
+            val previousOwnership = ownershipSnapshot()
+            if (previousOwnership.runnerJobActive) return
             val previousProcess = process
-            if (processStartPending || previousProcess?.isAlive == true) {
+            if (!previousOwnership.canStart) {
                 val blockedAttempt = currentAttemptId.incrementAndGet()
-                LogRepository.e("[AetherCore] refusing a new start while the previous process is still being reaped; its listener ports remain reserved", "AetherCore")
+                LogRepository.e(
+                    "[AetherCore] refusing a new start while the previous process is still being reaped; ${previousOwnership.logDescription()}",
+                    "AetherCore",
+                )
                 updateState(ConnectionStatus.ERROR, blockedAttempt)
                 return
             }
@@ -241,7 +258,13 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     // Known debt: the core start-up sequence is one long, branch-heavy function (status lines, retries,
     // fallbacks). It is the connection path and works; splitting it is scheduled behind the agent work.
     @Suppress("CyclomaticComplexMethod", "LongMethod")
-    private suspend fun runBinary(config: AetherConfig, attemptId: Long, bindAddress: String, onCodeRequired: () -> Unit, inputProvider: suspend () -> String): Boolean = coroutineScope {
+    private suspend fun runBinary(
+        config: AetherConfig,
+        attemptId: Long,
+        bindAddress: String,
+        onCodeRequired: () -> Unit,
+        inputProvider: (suspend () -> String)?,
+    ): Boolean = coroutineScope {
         var proc: Process? = null
         try {
             dataPlaneOk = false
@@ -643,25 +666,17 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 return@coroutineScope true
             }
 
-            val inputJob = launch {
-                val writer = BufferedWriter(OutputStreamWriter(proc!!.outputStream))
-                try {
-                    while (isActive) {
-                        val text = inputProvider()
-                        if (text.isNotEmpty()) {
-                            writer.write(text)
-                            writer.newLine()
-                            writer.flush()
-                            LogRepository.d("Sent input to binary")
-                        }
-                    }
-                } catch (_: CancellationException) {
-                } catch (exception: Exception) {
-                    if (currentCoroutineContext().isActive && currentAttemptId.get() == attemptId) {
+            val inputJob = ProcessInputPump.start(
+                scope = this,
+                inputProvider = inputProvider,
+                outputStream = { proc!!.outputStream },
+                onSent = { LogRepository.d("Sent input to binary") },
+                onFailure = { exception ->
+                    if (currentAttemptId.get() == attemptId) {
                         LogRepository.w("Process input pipe closed: ${exception.localizedMessage}")
                     }
-                }
-            }
+                },
+            )
 
             BufferedReader(InputStreamReader(proc!!.inputStream)).use { reader ->
                 var line: String?
@@ -682,7 +697,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 }
             }
 
-            inputJob.cancel()
+            inputJob?.cancel()
             val exitCode = try { withContext(Dispatchers.IO) { proc.waitFor() } } catch (_: Exception) { -1 }
             if (currentAttemptId.get() == attemptId) {
                 LogRepository.i("Core process terminated (Exit code: $exitCode)")
@@ -717,7 +732,9 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         } catch (_: Exception) {
             false
         }
-        if (!exited) LogRepository.w("[Core] process did not exit within ${PORT_RELEASE_WAIT_MS}ms during $reason")
+        if (!exited) {
+            LogRepository.w("[Core] process did not exit within ${PORT_RELEASE_WAIT_MS}ms during $reason; ${ownershipSnapshot().logDescription()}")
+        }
         return exited
     }
 

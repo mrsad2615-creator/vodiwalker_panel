@@ -1,5 +1,6 @@
 package io.github.immaghzbad.aetherst.core
 
+import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -17,6 +18,59 @@ import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
 class ProcessLifecycleGateTest {
+    @Test
+    fun stoppedStatusDoesNotReleasePortsWhileTheNativeProcessIsStillAlive() {
+        val snapshot = ProcessOwnershipSnapshot(
+            attemptId = 8L,
+            status = ConnectionStatus.STOPPED,
+            processStartPending = false,
+            runnerJobActive = false,
+            processAlive = true,
+            socksPort = 1_829,
+            httpPort = 1_929,
+        )
+
+        assertTrue(snapshot.ownsPorts)
+        assertFalse(snapshot.canStart)
+        assertEquals(listOf(1_829, 1_929), snapshot.ownedPorts)
+        assertTrue(snapshot.logDescription().contains("processAlive=true"))
+        assertTrue(snapshot.logDescription().contains("status=STOPPED"))
+    }
+
+    @Test
+    fun runnerJobKeepsListenerReservationUntilItsCleanupFinishes() {
+        val snapshot = ProcessOwnershipSnapshot(
+            attemptId = 8L,
+            status = ConnectionStatus.STOPPED,
+            processStartPending = false,
+            runnerJobActive = true,
+            processAlive = false,
+            socksPort = 1_829,
+            httpPort = 1_929,
+        )
+
+        assertTrue(snapshot.ownsPorts)
+        assertFalse(snapshot.canStart)
+        assertEquals(listOf(1_829, 1_929), snapshot.ownedPorts)
+    }
+
+    @Test
+    fun portsBecomeReusableOnlyAfterTheChildHasExitedAndTheRunnerJobHasEnded() {
+        val snapshot = ProcessOwnershipSnapshot(
+            attemptId = 8L,
+            status = ConnectionStatus.STOPPED,
+            processStartPending = false,
+            runnerJobActive = false,
+            processAlive = false,
+            socksPort = 1_829,
+            httpPort = 1_929,
+        )
+
+        assertFalse(snapshot.ownsPorts)
+        assertTrue(snapshot.canStart)
+        assertTrue(snapshot.ownedPorts.isEmpty())
+    }
+
     @Test
     fun stopWaitsForAnInFlightSpawnAndSnapshotsTheRegisteredChild() {
         val gate = ProcessLifecycleGate()

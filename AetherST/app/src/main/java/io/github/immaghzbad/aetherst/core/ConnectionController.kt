@@ -2098,7 +2098,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         // The core already verified the data plane before reporting; a long fixed settle delay
         // only slows every connect down. Short grace period (longer when it only reported a
         // listening socket rather than a validated data plane).
-        val settleMs = if (runner.connectionStatus.value == ConnectionStatus.DATAPLANE_VALIDATED) 300L else 1500L
+        val settleMs = ConnectionStartPolicy.coreConnectSettleMs(runner.connectionStatus.value)
         delay(settleMs)
         if (activeAttemptId.get() != attemptId) return
         val took = System.currentTimeMillis() - connectStartedAt
@@ -2115,7 +2115,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             "elapsed_ms" to took.coerceAtLeast(0L),
             "route_family" to ConnectionQualityDiagnostics.routeFamily(runCatching { activeSessionEdge() }.getOrNull()),
             "prewarm_adopted" to connectAdopted,
-            "data_plane_validated" to (runner.connectionStatus.value == ConnectionStatus.DATAPLANE_VALIDATED),
+            "data_plane_validated" to ConnectionStartPolicy.isDataPlaneValidated(runner.connectionStatus.value),
         )
         LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took $took ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
     }

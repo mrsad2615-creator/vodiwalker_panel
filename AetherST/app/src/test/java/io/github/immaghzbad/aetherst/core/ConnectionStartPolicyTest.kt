@@ -60,6 +60,9 @@ class ConnectionStartPolicyTest {
         assertFalse(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.VALIDATING))
         assertFalse(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.RECONNECTING))
         assertFalse(ConnectionStartPolicy.isDataPlaneValidated(ConnectionStatus.ERROR))
+        assertEquals(300L, ConnectionStartPolicy.coreConnectSettleMs(ConnectionStatus.DATAPLANE_VALIDATED))
+        assertEquals(300L, ConnectionStartPolicy.coreConnectSettleMs(ConnectionStatus.SOCKS_READY))
+        assertEquals(1_500L, ConnectionStartPolicy.coreConnectSettleMs(ConnectionStatus.RECONNECTING))
     }
 
     @Test

@@ -36,11 +36,17 @@ internal object ConnectionStartPolicy {
     /** Do not attempt to raise the chain until the controller has the live session back in RUNNING. */
     fun canAttemptSelectedChainRetry(status: ConnectionStatus): Boolean = status == ConnectionStatus.RUNNING
 
+    /** SOCKS_READY follows DATAPLANE_VALIDATED when the listener log arrives later; both prove validation this run. */
+    fun isDataPlaneValidated(status: ConnectionStatus): Boolean =
+        status == ConnectionStatus.DATAPLANE_VALIDATED || status == ConnectionStatus.SOCKS_READY
+
+    /** The short settle applies to either ready state; SOCKS_READY does not mean validation was skipped. */
+    fun coreConnectSettleMs(status: ConnectionStatus): Long =
+        if (isDataPlaneValidated(status)) 300L else 1_500L
+
     /** A direct core is a usable Psiphon underlay only after its data plane or SOCKS listener is ready. */
     fun isSelectedChainUnderlayReady(status: ConnectionStatus): Boolean =
-        status == ConnectionStatus.DATAPLANE_VALIDATED ||
-            status == ConnectionStatus.SOCKS_READY ||
-            status == ConnectionStatus.RUNNING
+        isDataPlaneValidated(status) || status == ConnectionStatus.RUNNING
 
     /** A live recovery bridge requires the selected provider, enabled dual-layer recovery, and last-resort permission. */
     fun mayStartSelectedPsiphonBridge(

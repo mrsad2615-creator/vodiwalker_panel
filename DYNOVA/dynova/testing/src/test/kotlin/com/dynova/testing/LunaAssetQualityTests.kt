@@ -158,4 +158,48 @@ class LunaAssetQualityTests {
         )
         assertTrue("luna_selected.png must be removed: LUNA's model is the pixel sprite", !asset.exists())
     }
+
+    @Test fun rigLayersArePresentDisjointAndCoverTheSprite() {
+        // The jointed rig (`LunaRig.kt`) draws five layers on the preview's 396x1232 canvas.
+        // tools/rig/cut_rig.py cuts them from pixel_companion.png and asserts the same
+        // invariants in Python; this test is the guard in the JVM suite.
+        val res = File(File("..").canonicalFile, "presentation/src/main/res/drawable-nodpi")
+        val layers = listOf("ears", "hair", "legs", "torso", "head")
+        val imgs = layers.associateWith { decodeRgbaPng(File(res, "luna_rig_$it.png")) }
+        for ((name, img) in imgs) {
+            assertEquals("luna_rig_$name width", 396, img.width)
+            assertEquals("luna_rig_$name height", 1232, img.height)
+        }
+        val canvasPx = 396 * 1232
+        val seen = BooleanArray(canvasPx)
+        var total = 0
+        for ((_, img) in imgs) {
+            val px = img.pixels
+            for (i in 0 until canvasPx) {
+                if ((px[i * 4 + 3].toInt() and 0xFF) == 0) continue
+                assertTrue("pixel $i is in more than one rig layer", !seen[i])
+                seen[i] = true
+                total++
+            }
+        }
+        assertTrue("rig layers lost pixels: $total", total == 211_478)
+        assertEquals(211_478, total)
+        // every layer is non-empty
+        for ((name, img) in imgs) {
+            var n = 0
+            val px = img.pixels
+            for (i in 0 until canvasPx) if ((px[i * 4 + 3].toInt() and 0xFF) != 0) n++
+            assertTrue("rig layer $name is empty", n > 0)
+        }
+    }
+
+    @Test fun rigCanvasAndJointsMatchThePreview() {
+        // Constants must stay in step with dynova-preview.html (dx/Do/Ge) and LunaRig.kt.
+        val kt = File(File("..").canonicalFile, "presentation/src/main/kotlin/com/dynova/presentation/LunaRig.kt").readText()
+        for (needle in listOf("CANVAS_W = 396f", "CANVAS_H = 1232f", "DL = 192f", "DO = 1212f",
+                              "NECK_X = 192f", "NECK_Y = 312f", "EAR_X = 178f", "EAR_Y = 170f",
+                              "HIP_X = 176f", "HIP_Y = 666f")) {
+            assertTrue("LunaRig.kt is missing $needle", kt.contains(needle))
+        }
+    }
 }

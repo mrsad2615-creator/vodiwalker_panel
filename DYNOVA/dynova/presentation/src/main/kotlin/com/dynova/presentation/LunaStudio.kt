@@ -1,8 +1,6 @@
 package com.dynova.presentation
 
 import android.animation.ValueAnimator
-import android.graphics.BitmapFactory
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -27,14 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.TransformOrigin
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -69,24 +60,13 @@ private fun rememberLunaForeground(): Boolean {
 }
 
 /**
- * LUNA's portrait: the pixel model (`pixel_companion`), never the old illustration.
+ * LUNA's portrait: the jointed pixel rig (`LunaRig`) driven by [LunaDanceEngine].
  *
- * `pixel_companion.png` is one whole-sprite image — the preview's jointed rig layers are not in
- * this repository — so the motion here is the whole-sprite transform driven by [LunaDanceEngine]
- * (the preview's own `ja()` choreography: spring-damped root bounce, sway, torso tilt and squash).
- * This is not frame-by-frame animation and there is no audio analysis; the beat grid comes from
- * the preview's 104 BPM fallback when no tempo is supplied.
+ * The five layers are the cut of her pixel sprite on the preview's 396 x 1232 rig canvas
+ * (`tools/rig/cut_rig.py`); the pose is the ported `ja()` choreography. This is joint
+ * rotation of a layered sprite, not frame-by-frame animation, and there is no audio
+ * analysis: the beat grid comes from the preview's 104 BPM fallback when no tempo is given.
  */
-/** Loads the pixel sprite as an `ImageBitmap` through the platform resources. */
-@Composable
-private fun pixelCompanionBitmap(): ImageBitmap {
-    val context = LocalContext.current
-    return remember {
-        val bmp = BitmapFactory.decodeResource(context.resources, R.drawable.pixel_companion)
-        bmp.asImageBitmap()
-    }
-}
-
 @Composable
 private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp, bpm: Int? = null) {
     val scenePalette = DynovaLunaPalette.scene(scene)
@@ -104,7 +84,6 @@ private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp, bpm: Int? = n
             val now = System.nanoTime()
             val dt = if (lastNanos == 0L) 0.04 else ((now - lastNanos) / 1_000_000_000.0).coerceIn(0.0, 0.1)
             lastNanos = now
-            // The portrait has no player clock: advance the visual beat with wall time.
             posMs += dt * 1000.0
             danceFrame = danceEngine.step(
                 playing = true,
@@ -123,33 +102,22 @@ private fun LunaPortrait(scene: Int, animate: Boolean, height: Dp, bpm: Int? = n
             .border(1.dp, scenePalette.border, RoundedCornerShape(22.dp)),
         contentAlignment = Alignment.Center
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(6.dp)) {
             val density = LocalDensity.current
             val wPx = with(density) { maxWidth.toPx() }
             val hPx = with(density) { maxHeight.toPx() }
-            // `painterResource` overload has no filterQuality parameter; the `ImageBitmap` comes from
-            // the platform `Bitmap` (nearest-neighbour is the default for a non-scaled bitmap draw,
-            // and the 364x1200 sprite is drawn at close to 1:1 on a phone).
-            Image(
-                bitmap = pixelCompanionBitmap(),
-                contentDescription = if (DynovaTheme.isPersian) "شخصیت پیکسلی لونا" else "Luna pixel character",
-                contentScale = ContentScale.Fit,
-                filterQuality = FilterQuality.None,
-                modifier = Modifier.fillMaxSize().padding(6.dp).graphicsLayer {
-                    val p = danceFrame?.pose
-                    if (p != null) {
-                        // pose units are rig px on the preview's 1200 px-tall canvas.
-                        val padPx = with(density) { 12.dp.toPx() }
-                        val drawnH = minOf(hPx - padPx, wPx / (364f / 1200f))
-                        val unit = (drawnH / 1200f).coerceAtLeast(0.01f)
-                        transformOrigin = TransformOrigin(0.5f, 1f)
-                        rotationZ = p.torsoRot.toFloat()
-                        translationX = p.hipX.toFloat() * unit
-                        translationY = (p.rootY + p.airY).toFloat() * unit
-                        scaleX = 1f + p.squash.toFloat() * 0.7f
-                        scaleY = 1f - p.squash.toFloat()
-                    }
-                }
+            // Fit the 396x1232 rig canvas inside the box, keeping aspect; anchor at the heel.
+            val scale = minOf(hPx / 1232f, wPx / 396f)
+            val drawnH = 1232f * scale
+            val anchorX = wPx * 0.5f
+            val floorY = (hPx + drawnH) * 0.5f
+            LunaRigCanvas(
+                pose = danceFrame?.pose ?: LunaRig.neutral(),
+                anchorX = anchorX,
+                floorY = floorY,
+                scale = scale,
+                glintColor = scenePalette.border,
+                modifier = Modifier.fillMaxSize()
             )
         }
     }

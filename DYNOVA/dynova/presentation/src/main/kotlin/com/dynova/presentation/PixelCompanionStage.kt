@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -51,12 +50,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -411,77 +408,25 @@ internal fun PixelCompanionStage(
         }
 
         // ---- the figures ----
-        // LUNA: the app's `pixel_companion` sprite. Solo = centred; duet = the reserved right lane at
-        // the preview's `djScale` (her standing height ≈ 1200 * djScale), left edge at the anchor.
-        // The preview's rig canvas is 1232 px tall with the heel at 1212; `pixel_companion.png` is
-        // 1200 px with its feet on the last row, so the same scale puts its bottom on `floorY`.
-        val lunaHeightPx = (split?.djScale?.toFloat() ?: 0.14f) * 1200f
+        // LUNA is drawn by the jointed rig (see `LunaRig.kt`): the preview's `U0` draw order
+        // over the five layers cut from her pixel sprite. Solo = centred at the preview's
+        // `lunaScale = max(.04, (stageH-15)/1200)` and `floorY = stageH - 9`; duet = the
+        // reserved right lane at `djScale` / `djAnchorX` / `floorY`.
+        val soloScale = kotlin.math.max(0.04f, (stageH - 15f) / 1200f)
+        val rigAnchorX = if (split == null) stageW * 0.5f else lunaAnchorX
+        val rigScale = if (split == null) soloScale else lunaScale.coerceAtLeast(0.04f)
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.TopStart
         ) {
-            if (split == null) {
-                Image(
-                    painter = painterResource(R.drawable.pixel_companion),
-                    contentDescription = if (DynovaTheme.isPersian) "همراه پیکسلی لونا" else "Luna pixel companion",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .wrapContentSize(Alignment.BottomCenter)
-                        .padding(top = 26.dp, bottom = 6.dp)
-                        .graphicsLayer {
-                            // Pose from the ported `ja()` choreography (preview units are rig px on a
-                            // 1200 px-tall canvas, so one unit is drawnHeight / 1200 here).
-                            transformOrigin = TransformOrigin(0.5f, 1f)
-                            val p = danceFrame?.pose
-                            if (p != null) {
-                                // pose units are rig px on the preview's 1200 px-tall canvas.
-                                val padPx = with(density) { 32.dp.toPx() }
-                                val drawnH = minOf(stageH - padPx, stageW / (364f / 1200f))
-                                val unit = (drawnH / 1200f).coerceAtLeast(0.01f)
-                                rotationZ = p.torsoRot.toFloat()
-                                translationX = p.hipX.toFloat() * unit
-                                translationY = (p.rootY + p.airY).toFloat() * unit
-                                scaleX = 1f + p.squash.toFloat() * 0.7f
-                                scaleY = 1f - p.squash.toFloat()
-                            } else {
-                                rotationZ = sway * 2.2f * intensity.coerceIn(0.4f, 1.4f)
-                                translationY = -kotlin.math.abs(bounce) * size.height * 0.012f *
-                                    intensity.coerceIn(0.4f, 1.4f)
-                                translationX = sway * size.width * 0.004f * intensity.coerceIn(0.4f, 1.4f)
-                            }
-                        },
-                    alignment = Alignment.BottomCenter
-                )
-            } else {
-                // Duet: LUNA stands in the reserved right lane at the preview's anchor and scale.
-                val lunaWpx = lunaHeightPx * 364f / 1200f
-                Image(
-                    painter = painterResource(R.drawable.pixel_companion),
-                    contentDescription = if (DynovaTheme.isPersian) "همراه پیکسلی لونا" else "Luna pixel companion",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .offset(x = with(density) { (lunaAnchorX - lunaWpx * 0.5f).toDp() }, y = with(density) { (floorY - lunaHeightPx).toDp() })
-                        .size(width = with(density) { lunaWpx.toDp() }, height = with(density) { lunaHeightPx.toDp() })
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin(0.5f, 1f)
-                            val p = danceFrame?.pose
-                            if (p != null) {
-                                val unit = (lunaHeightPx / 1200f).coerceAtLeast(0.01f)
-                                rotationZ = p.torsoRot.toFloat()
-                                translationX = p.hipX.toFloat() * unit
-                                translationY = (p.rootY + p.airY).toFloat() * unit
-                                scaleX = 1f + p.squash.toFloat() * 0.7f
-                                scaleY = 1f - p.squash.toFloat()
-                            } else {
-                                rotationZ = sway * 2.0f * intensity.coerceIn(0.4f, 1.4f)
-                                translationY = -kotlin.math.abs(bounce) * lunaHeightPx * 0.012f *
-                                    intensity.coerceIn(0.4f, 1.4f)
-                            }
-                        },
-                    alignment = Alignment.BottomCenter
-                )
-            }
+            LunaRigCanvas(
+                pose = danceFrame?.pose ?: LunaRig.neutral(),
+                anchorX = rigAnchorX,
+                floorY = floorY,
+                scale = rigScale,
+                glintColor = accent,
+                modifier = Modifier.fillMaxSize()
+            )
 
             // Guest teammate: original pixel sprite (`DuetGuestSprite`) drawn at the preview's reserved
             // anchor (`go()`), standing on the shared floor, pulsing with the beat-locked pose.

@@ -158,15 +158,15 @@ class RoadMemory(private val maxDestinations: Int = MAX_DESTINATIONS) {
         for (e in stale) destinations.remove(e.key)
     }
 
-    /** One line for the log: the roads' track record across the destinations seen, with the worst-off ones named. */
+    /** Aggregate one-line log summary without printing destination names (which can reveal browsing history). */
     fun summary(roads: Collection<Int>, now: Long): String {
         if (destinations.isEmpty()) return ""
         var ok = 0
         var fail = 0
         for (d in destinations.values) for (r in d.roads.values) { ok += r.ok; fail += r.fail }
-        val failing = roads.flatMap { r -> failingOn(r, roads, now).take(3) }.distinct()
+        val needingAnotherRoad = roads.flatMap { r -> failingOn(r, roads, now).take(3) }.distinct().size
         return "${destinations.size} destinations, $ok opened, $fail refused" +
-            (if (failing.isEmpty()) "" else "; waiting on another road: ${failing.joinToString(", ")}")
+            (if (needingAnotherRoad == 0) "" else "; destinations needing another route: $needingAnotherRoad")
     }
 
     companion object {

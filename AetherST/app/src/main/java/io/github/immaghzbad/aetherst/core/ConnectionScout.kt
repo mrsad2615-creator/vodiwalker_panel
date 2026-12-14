@@ -1119,7 +1119,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 "[Agent] check: ${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms (smoothed ${ewma.toInt()} ms, trend ${LinkIntelligence.trend(rttHistory).toInt()} ms/tick) ${activeNow.kbps} kb/s " +
                     "score=${(activeNow.score * 100).toInt()}%" +
                     (if (faded) " -> faded" else if (trendDegraded) " -> rising RTT" else " -> healthy") +
-                    (host.flowsSummary().takeIf { it.isNotEmpty() }?.let { " | flows since mux up: $it" } ?: "") +
+                    (host.flowsSummary().takeIf { it.isNotEmpty() }?.let { " | mux since up: $it" } ?: "") +
                     (if (host.chainUp()) " | chain up" else ""),
             )
             publish(state(ScoutPhase.KEEPING, intervalSec))

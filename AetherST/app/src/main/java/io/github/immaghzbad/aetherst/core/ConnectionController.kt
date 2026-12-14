@@ -336,7 +336,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             return ConnectionStartPolicy.sessionSocksPort(configuredPort, enginePort, sessionLive)
         }
 
-        /** Where the engine's flows went since the mux came up (direct core / chain / UDP), for the log. */
+        /** Aggregate mux counters for logs: TCP flows/bytes and successful UDP SOCKS associations by road. */
         fun flowsSummary(): String = INSTANCE?.mux?.summary() ?: ""
     }
 

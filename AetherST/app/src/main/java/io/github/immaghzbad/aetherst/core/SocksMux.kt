@@ -68,7 +68,9 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
     /** Flows and bytes per road since the mux came up, for the log: what actually went where. */
     private val directFlows = AtomicLong(0)
     private val chainFlows = AtomicLong(0)
-    private val udpFlows = AtomicLong(0)
+    /** Successful SOCKS UDP_ASSOCIATE handshakes by upstream; UDP payload datagrams bypass the mux. */
+    private val udpCoreAssociations = AtomicLong(0)
+    private val udpChainAssociations = AtomicLong(0)
     private val directBytes = AtomicLong(0)
     private val chainBytes = AtomicLong(0)
     private val clients: MutableSet<Socket> = ConcurrentHashMap.newKeySet()
@@ -196,17 +198,19 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
 
     private fun roadsNow(): List<Int> = listOfNotNull(upstreamPort.get().takeIf { it > 0 }, chainPort.get().takeIf { it > 0 })
 
-    /** "direct 12 flows / 2.1 MB, chain 31 / 18.4 MB, udp 4" (empty before the first flow). */
+    /** Aggregate route counters for logs; UDP counts successful SOCKS associations, not their bypassing datagrams. */
     fun summary(): String {
         val d = directFlows.get()
         val c = chainFlows.get()
-        val u = udpFlows.get()
-        if (d + c + u == 0L) return ""
+        val udpCore = udpCoreAssociations.get()
+        val udpChain = udpChainAssociations.get()
+        if (d + c + udpCore + udpChain == 0L) return ""
         fun mb(b: Long): String = if (b >= 1_000_000) "${b / 100_000 / 10f} MB" else "${b / 1000} kB"
-        val base = "direct $d flows / ${mb(directBytes.get())}, chain $c / ${mb(chainBytes.get())}, udp $u"
+        val base = "direct $d flows / ${mb(directBytes.get())}, chain $c / ${mb(chainBytes.get())}, " +
+            "udp associations core=$udpCore chain=$udpChain"
         val roads = roadsNow()
         val mem = roadMemory.summary(roads, System.currentTimeMillis())
-        return if (mem.isEmpty()) base else "$base; per destination: $mem"
+        return if (mem.isEmpty()) base else "$base; route memory: $mem"
     }
 
     /**
@@ -410,7 +414,8 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
             val road = lastRoad
             val bytes = if (command == CMD_UDP_ASSOCIATE) null else if (road == corePort) directBytes else chainBytes
             when {
-                command == CMD_UDP_ASSOCIATE -> udpFlows.incrementAndGet()
+                command == CMD_UDP_ASSOCIATE && road == chain && chain > 0 -> udpChainAssociations.incrementAndGet()
+                command == CMD_UDP_ASSOCIATE -> udpCoreAssociations.incrementAndGet()
                 road == corePort -> directFlows.incrementAndGet()
                 else -> {
                     chainFlows.incrementAndGet()

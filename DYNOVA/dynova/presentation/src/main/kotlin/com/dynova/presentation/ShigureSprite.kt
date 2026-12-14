@@ -43,7 +43,7 @@ internal object ShigureSprite {
 }
 
 /** Decodes Shigure frames from assets with a bounded LRU cache. */
-internal class ShigureSpriteLoader(context: Context) {
+internal class ShigureSpriteLoader(private val context: Context) {
     private val cache = object : LruCache<Int, Bitmap>((8 * 1024 * 1024).toInt()) {}
 
     fun frame(index: Int): Bitmap? {

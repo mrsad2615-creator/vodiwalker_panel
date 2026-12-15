@@ -257,7 +257,10 @@ fun DashboardScreen(
         // SpaceBetween keeps the connect button pinned to the bottom exactly as before.
         Column(
             modifier = Modifier
+                // Desktop windows can be very wide; keep the control surface readable and centered.
+                .widthIn(max = if (isDesktop) 880.dp else screenWidth)
                 .fillMaxSize()
+                .align(Alignment.TopCenter)
                 .verticalScroll(rememberScrollState())
                 .padding(
                     start = horizontalPadding,
@@ -428,18 +431,20 @@ fun DashboardScreen(
                 // The TUN's state for the button: a core without its interface is shown as reconnecting, never as connected.
                 val tunUp = Bridge.tunActive.collectAsState().value
                 if (!isDesktop) {
-                    // Turbo connect: the mode of the very next connect, so it sits right above the button.
+                    // One choice for the next connect: Normal, Turbo, and Strong are mutually exclusive.
                     StaggeredAppear(index = 2, modifier = Modifier.fillMaxWidth()) {
-                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                        TurboPill(
-                            active = config.turboConnect,
-                            connecting = connectionStatus == ConnectionStatus.STARTING && config.turboConnect,
-                            enabled = connectionStatus == ConnectionStatus.STOPPED || connectionStatus == ConnectionStatus.ERROR || connectionStatus == ConnectionStatus.FAILED,
-                            label = strings.TURBO_CONNECT,
-                            onClick = { onUpdateConfig(config.withConnectStrategy(if (config.turboConnect) null else io.github.immaghzbad.aetherst.shared.model.ConnectStrategy.TURBO)) },
+                        ConnectStrategySelector(
+                            selectedStrategy = config.connectStrategy,
+                            enabled = connectionStatus == ConnectionStatus.STOPPED ||
+                                connectionStatus == ConnectionStatus.ERROR ||
+                                connectionStatus == ConnectionStatus.FAILED,
+                            onSelect = { strategy ->
+                                if (strategy != config.connectStrategy) {
+                                    onUpdateConfig(config.withConnectStrategy(strategy))
+                                }
+                            },
                             scaleFactor = scaleFactor,
                         )
-                    }
                     }
                 }
                 Box(
@@ -680,9 +685,11 @@ fun DashboardScreen(
                         StaggeredAppear(index = 1, modifier = Modifier.fillMaxWidth()) {
                             BestConnectionCard(
                                 config = config,
-                                onToggle = { enabled -> onUpdateConfig(config.withConnectStrategy(if (enabled) io.github.immaghzbad.aetherst.shared.model.ConnectStrategy.STRONG else null)) },
                                 onIntervalChange = { minutes -> onUpdateConfig(config.copy(bestConnectionIntervalMin = minutes)) },
                                 scaleFactor = scaleFactor,
+                                strategyEnabled = connectionStatus == ConnectionStatus.STOPPED ||
+                                    connectionStatus == ConnectionStatus.ERROR ||
+                                    connectionStatus == ConnectionStatus.FAILED,
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))

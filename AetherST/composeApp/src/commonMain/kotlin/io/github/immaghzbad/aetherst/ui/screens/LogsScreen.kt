@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -133,7 +134,9 @@ fun LogsScreen(
 
         Column(
             modifier = Modifier
+                .widthIn(max = if (isDesktop) 760.dp else screenWidth)
                 .fillMaxSize()
+                .align(Alignment.TopCenter)
                 .padding(
                     start = horizontalPadding,
                     top = if (isDesktop) 12.dp else 36.dp,

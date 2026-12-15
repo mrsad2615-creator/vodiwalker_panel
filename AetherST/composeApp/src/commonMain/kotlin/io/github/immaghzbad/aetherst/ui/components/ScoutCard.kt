@@ -26,8 +26,6 @@ import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -56,7 +54,6 @@ import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 private val ScoutSecondary = Color(0xFF9A9CA6)
 private val ScoutGreen = Color(0xFF3CCF7A)
 private val ScoutAmber = Color(0xFFF2B544)
-private val ScoutInactive = Color(0xFF2A2E37)
 
 /** Scheduled re-search intervals offered for the best-connection mode, in minutes (the agent itself reacts at once). */
 val ScoutIntervalOptions: List<Int> = listOf(30, 60)
@@ -68,16 +65,16 @@ fun scoutIntervalLabel(minutes: Int, strings: AppStrings): String =
 /**
  * Dashboard card for the "best & strongest connection" scout. Shows the bounded compatible-route
  * comparison as it happens (radar, progress, live measurements), the active route afterwards and
- * the countdown to the next optional scheduled check. The switch turns the whole mode on or off. Reads the scout state
- * itself: a probe result updates this card only, never the dashboard that hosts it.
+ * the countdown to the next optional scheduled check. Strategy changes use the shared selector above;
+ * this card is the live status surface for the selected Strong strategy.
  */
 @Composable
 fun BestConnectionCard(
     config: AetherConfig,
-    onToggle: (Boolean) -> Unit,
     onIntervalChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     scaleFactor: Float = 1f,
+    strategyEnabled: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
     val s = scaleFactor
@@ -138,25 +135,6 @@ fun BestConnectionCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(modifier = Modifier.width((8 * s).dp))
-                Switch(
-                    checked = config.strongConnection,
-                    onCheckedChange = onToggle,
-                    modifier = Modifier
-                        .testTag("best_connection_switch")
-                        .graphicsLayer {
-                            scaleX = s * 0.9f
-                            scaleY = s * 0.9f
-                        },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = Color.White,
-                        checkedTrackColor = ScoutGreen,
-                        checkedBorderColor = Color.Transparent,
-                        uncheckedThumbColor = Color.White,
-                        uncheckedTrackColor = ScoutInactive,
-                        uncheckedBorderColor = Color.Transparent,
-                    ),
-                )
             }
 
             AnimatedContent(
@@ -185,6 +163,7 @@ fun BestConnectionCard(
                                     options = ScoutIntervalOptions.map { scoutIntervalLabel(it, strings) },
                                     selectedIndex = idx,
                                     onSelect = { i -> onIntervalChange(ScoutIntervalOptions[i]) },
+                                    enabled = strategyEnabled,
                                 )
                             }
                             Spacer(modifier = Modifier.height((8 * s).dp))

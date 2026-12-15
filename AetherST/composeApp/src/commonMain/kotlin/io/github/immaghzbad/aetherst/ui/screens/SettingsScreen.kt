@@ -6,8 +6,10 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,8 +20,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AltRoute
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -34,6 +40,7 @@ import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Business
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CloudUpload
@@ -100,11 +107,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -135,6 +151,7 @@ import io.github.immaghzbad.aetherst.shared.ui.components.IosInputFieldRow
 import io.github.immaghzbad.aetherst.shared.ui.components.IosPickerRow
 import io.github.immaghzbad.aetherst.shared.ui.components.IosPresetItem
 import io.github.immaghzbad.aetherst.shared.ui.components.IosSwitchRow
+import io.github.immaghzbad.aetherst.shared.i18n.AppStrings
 import io.github.immaghzbad.aetherst.shared.i18n.LocalAppStrings
 import io.github.immaghzbad.aetherst.shared.ui.theme.AppPalette
 
@@ -156,6 +173,96 @@ enum class SettingsPage(val title: String) {
     SYSTEM("System & Maintenance"),
     HEV_ENGINE("HEV Engine"),
     INTERFACE("User Interface")
+}
+
+/** Category order for the settings home: daily configuration first, specialized pages next, maintenance last. */
+fun settingsCategoryOrder(isAndroid: Boolean, zeroTrustActive: Boolean): List<SettingsPage> = buildList {
+    add(SettingsPage.PRESETS)
+    add(SettingsPage.CONNECTION)
+    add(SettingsPage.PROTOCOL)
+    add(SettingsPage.NETWORK)
+    add(SettingsPage.SECURITY)
+    if (zeroTrustActive) add(SettingsPage.ZEROTRUST)
+    add(SettingsPage.DIAGNOSTICS)
+    if (isAndroid) add(SettingsPage.HEV_ENGINE)
+    add(SettingsPage.INTERFACE)
+    add(SettingsPage.SYSTEM)
+}
+
+private data class SettingsCategoryUi(
+    val page: SettingsPage,
+    val icon: ImageVector,
+    val iconBg: Color,
+    val title: String,
+    val subtitle: String,
+    val searchTerms: List<String>,
+)
+
+private data class SettingsQuickAction(
+    val icon: ImageVector,
+    val iconBg: Color,
+    val title: String,
+    val subtitle: String,
+    val onClick: () -> Unit,
+)
+
+private fun settingsCategoryUi(page: SettingsPage, strings: AppStrings): SettingsCategoryUi = when (page) {
+    SettingsPage.PRESETS -> SettingsCategoryUi(
+        page, Icons.Default.Tune, AppPalette.textSecondary,
+        strings.CAT_CONFIGURATION_PROFILES, strings.CAT_CONFIGURATION_PROFILES_SUB,
+        listOf("preset", "profile", "configuration", "پروفایل", "پیش‌فرض"),
+    )
+    SettingsPage.CONNECTION -> SettingsCategoryUi(
+        page, Icons.Default.VpnLock, AppPalette.statusConnected,
+        strings.CAT_CONNECTION_TUNNELING, strings.CAT_CONNECTION_TUNNELING_SUB,
+        listOf("connection", "tunnel", "split tunneling", "routing", "route", "vpn", "iran", "bypass", "turbo", "instant", "psiphon", "tor", "chain", "اتصال", "تونل", "مسیر", "ایران", "تفکیک", "توربو", "سایفون", "تور", "زنجیره"),
+    )
+    SettingsPage.PROTOCOL -> SettingsCategoryUi(
+        page, Icons.Default.Shield, IosActiveBlue,
+        strings.CAT_PROTOCOL_TRANSPORT, strings.CAT_PROTOCOL_TRANSPORT_SUB,
+        listOf("protocol", "masque", "wireguard", "gool", "h2", "ech", "obfuscation", "cloak", "mtu", "پروتکل", "وایرگارد", "استتار", "پنهان‌سازی"),
+    )
+    SettingsPage.ZEROTRUST -> SettingsCategoryUi(
+        page, Icons.Default.Business, AppPalette.accentVariant,
+        strings.CAT_ZEROTRUST, strings.CAT_ZEROTRUST_SUB,
+        listOf("zero trust", "cloudflare", "team", "gateway", "access", "zero-trust", "کلادفلر", "تیم", "گیت‌وی"),
+    )
+    SettingsPage.NETWORK -> SettingsCategoryUi(
+        page, Icons.Default.Language, IosActiveBlue,
+        strings.CAT_NETWORK_PARAMETERS, strings.CAT_NETWORK_PARAMETERS_SUB,
+        listOf("network", "dns", "socks", "http", "port", "proxy", "peer", "stack", "شبکه", "دی‌ان‌اس", "پورت", "پراکسی"),
+    )
+    SettingsPage.SECURITY -> SettingsCategoryUi(
+        page, Icons.Default.Lock, AppPalette.statusError,
+        strings.CAT_SECURITY_RELIABILITY, strings.CAT_SECURITY_RELIABILITY_SUB,
+        listOf("security", "privacy", "kill switch", "ipv6", "leak", "reconnect", "battery", "امنیت", "حریم خصوصی", "کیل‌سوئیچ", "نشت", "باتری"),
+    )
+    SettingsPage.DIAGNOSTICS -> SettingsCategoryUi(
+        page, Icons.Default.BugReport, AppPalette.debugCyan,
+        strings.CAT_DIAGNOSTICS_CORE, strings.CAT_DIAGNOSTICS_CORE_SUB,
+        listOf("diagnostics", "logs", "logging", "speed", "performance", "core", "upstream", "عیب‌یابی", "گزارش", "لاگ", "سرعت", "هسته"),
+    )
+    SettingsPage.HEV_ENGINE -> SettingsCategoryUi(
+        page, Icons.Default.Memory, AppPalette.accentVariantAlt,
+        strings.CAT_HEV_ENGINE, strings.CAT_HEV_ENGINE_SUB,
+        listOf("hev", "engine", "timeout", "session", "موتور", "تایم‌اوت", "نشست"),
+    )
+    SettingsPage.INTERFACE -> SettingsCategoryUi(
+        page, Icons.Default.PhoneAndroid, AppPalette.accentVariant,
+        strings.CAT_USER_INTERFACE, strings.CAT_USER_INTERFACE_SUB,
+        listOf("interface", "appearance", "language", "theme", "button", "rtl", "ظاهر", "زبان", "تم", "رابط کاربری"),
+    )
+    SettingsPage.SYSTEM -> SettingsCategoryUi(
+        page, Icons.Default.Settings, AppPalette.textSecondary,
+        strings.CAT_SYSTEM_MAINTENANCE, strings.CAT_SYSTEM_MAINTENANCE_SUB,
+        listOf("system", "maintenance", "backup", "restore", "reset", "vpn settings", "سیستم", "نگهداری", "بکاپ", "بازگردانی", "بازنشانی"),
+    )
+}
+
+/** Case-insensitive, whitespace-tolerant matching shared by settings search and its tests. */
+fun settingsSearchMatches(query: String, values: List<String>): Boolean {
+    val normalizedQuery = query.trim()
+    return normalizedQuery.isEmpty() || values.any { it.contains(normalizedQuery, ignoreCase = true) }
 }
 
 @Composable
@@ -184,6 +291,7 @@ fun SettingsScreen(
     onToggleIranBypass: (Boolean) -> Unit = {},
 ) {
     val strings = LocalAppStrings.current
+    var searchQuery by remember { mutableStateOf("") }
     var currentPage by remember { mutableStateOf(initialPage) }
     LaunchedEffect(initialPage) {
         if (initialPage != null) currentPage = initialPage
@@ -219,53 +327,262 @@ fun SettingsScreen(
     }
 
     val isAndroid = remember { try { Class.forName("android.os.Build"); true } catch (_: Throwable) { false } }
+    val focusManager = LocalFocusManager.current
+    val categoryItems = settingsCategoryOrder(
+        isAndroid = isAndroid,
+        zeroTrustActive = config.protocol == AetherProtocol.ZERO_TRUST,
+    ).map { page -> settingsCategoryUi(page, strings) }
+    val quickActions = listOf(
+        SettingsQuickAction(
+            icon = Icons.Default.Speed,
+            iconBg = AppPalette.statusScanning,
+            title = strings.SPEED_TEST_TITLE,
+            subtitle = strings.SPEED_TEST_SUBTITLE,
+            onClick = onOpenSpeedTest,
+        ),
+        SettingsQuickAction(
+            icon = Icons.Default.Radar,
+            iconBg = AppPalette.accent,
+            title = strings.AUTO_DETECT_TITLE,
+            subtitle = strings.AUTO_DETECT_SUBTITLE,
+            onClick = onOpenAutoDetect,
+        ),
+    )
+    val query = searchQuery.trim()
+    val visibleCategories = categoryItems.filter { category ->
+        settingsSearchMatches(query, listOf(category.title, category.subtitle) + category.searchTerms)
+    }
+    val visibleQuickActions = quickActions.filter { action ->
+        settingsSearchMatches(query, listOf(action.title, action.subtitle))
+    }
+    val openSettingsPage: (SettingsPage) -> Unit = { page ->
+        focusManager.clearFocus()
+        searchQuery = ""
+        currentPage = page
+    }
 
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().background(Color.Transparent),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomContentPadding + 12.dp, top = if (isDesktop) 12.dp else 36.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Column(modifier = Modifier.padding(bottom = 4.dp)) {
-                Text(strings.SETTINGS_TITLE, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 26.sp, lineHeight = 30.sp)
-                Text(strings.SETTINGS_SUBTITLE, color = IosSecondaryLabel, fontSize = 12.sp)
-            }
-        }
-        item {
-            IosGroupCard {
-                Column {
-                    IosActionRow(icon = Icons.Default.Speed, iconBg = AppPalette.statusScanning, title = strings.SPEED_TEST_TITLE, subtitle = strings.SPEED_TEST_SUBTITLE, onClick = onOpenSpeedTest)
-                    HorizontalDivider(color = IosDividerColor, thickness = 0.5.dp)
-                    IosActionRow(icon = Icons.Default.Radar, iconBg = AppPalette.accent, title = strings.AUTO_DETECT_TITLE, subtitle = strings.AUTO_DETECT_SUBTITLE, onClick = onOpenAutoDetect)
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .widthIn(max = if (isDesktop) 760.dp else maxWidth)
+                .fillMaxSize()
+                .align(Alignment.TopCenter)
+                .background(Color.Transparent),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomContentPadding + 12.dp, top = if (isDesktop) 12.dp else 36.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+                    Text(strings.SETTINGS_TITLE, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 26.sp, lineHeight = 30.sp)
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(strings.SETTINGS_SUBTITLE, color = IosSecondaryLabel, fontSize = 13.sp, lineHeight = 18.sp)
                 }
             }
+            item {
+                SettingsSearchField(
+                    value = searchQuery,
+                    placeholder = strings.SETTINGS_SEARCH_HINT,
+                    clearLabel = strings.SETTINGS_SEARCH_CLEAR,
+                    onValueChange = { searchQuery = it },
+                    onClear = {
+                        searchQuery = ""
+                        focusManager.clearFocus()
+                    },
+                )
+            }
+            if (query.isEmpty()) {
+                item { CurrentSetupCard(config = config, isAndroid = isAndroid, strings = strings) }
+            }
+            if (visibleQuickActions.isNotEmpty()) {
+                item { SettingsSectionHeading(strings.SETTINGS_CONNECTION_GROUP) }
+                item {
+                    IosGroupCard {
+                        Column {
+                            visibleQuickActions.forEachIndexed { index, action ->
+                                if (index > 0) HorizontalDivider(color = IosDividerColor, thickness = 0.5.dp)
+                                IosActionRow(
+                                    icon = action.icon,
+                                    iconBg = action.iconBg,
+                                    title = action.title,
+                                    subtitle = action.subtitle,
+                                    onClick = action.onClick,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (visibleCategories.isNotEmpty()) {
+                item { SettingsSectionHeading(strings.SETTINGS_ADVANCED_GROUP) }
+                visibleCategories.forEach { category ->
+                    item {
+                        CategoryCard(
+                            category = category,
+                            onClick = { openSettingsPage(category.page) },
+                        )
+                    }
+                }
+            }
+            if (query.isNotEmpty() && visibleQuickActions.isEmpty() && visibleCategories.isEmpty()) {
+                item { SettingsNoResults(message = strings.SETTINGS_NO_RESULTS) }
+            }
+            item { Spacer(modifier = Modifier.height(8.dp)) }
         }
-        item { CategoryCard(icon = Icons.Default.Tune, iconBg = AppPalette.textSecondary, title = strings.CAT_CONFIGURATION_PROFILES, subtitle = strings.CAT_CONFIGURATION_PROFILES_SUB, onClick = { currentPage = SettingsPage.PRESETS }) }
-        item { CategoryCard(icon = Icons.Default.VpnLock, iconBg = AppPalette.statusConnected, title = strings.CAT_CONNECTION_TUNNELING, subtitle = strings.CAT_CONNECTION_TUNNELING_SUB, onClick = { currentPage = SettingsPage.CONNECTION }) }
-        item { CategoryCard(icon = Icons.Default.Shield, iconBg = IosActiveBlue, title = strings.CAT_PROTOCOL_TRANSPORT, subtitle = strings.CAT_PROTOCOL_TRANSPORT_SUB, onClick = { currentPage = SettingsPage.PROTOCOL }) }
-        if (config.protocol == AetherProtocol.ZERO_TRUST) {
-            item { CategoryCard(icon = Icons.Default.Business, iconBg = AppPalette.accentVariant, title = strings.CAT_ZEROTRUST, subtitle = strings.CAT_ZEROTRUST_SUB, onClick = { currentPage = SettingsPage.ZEROTRUST }) }
-        }
-        item { CategoryCard(icon = Icons.Default.Language, iconBg = IosActiveBlue, title = strings.CAT_NETWORK_PARAMETERS, subtitle = strings.CAT_NETWORK_PARAMETERS_SUB, onClick = { currentPage = SettingsPage.NETWORK }) }
-        item { CategoryCard(icon = Icons.Default.Lock, iconBg = AppPalette.statusError, title = strings.CAT_SECURITY_RELIABILITY, subtitle = strings.CAT_SECURITY_RELIABILITY_SUB, onClick = { currentPage = SettingsPage.SECURITY }) }
-        item { CategoryCard(icon = Icons.Default.BugReport, iconBg = AppPalette.debugCyan, title = strings.CAT_DIAGNOSTICS_CORE, subtitle = strings.CAT_DIAGNOSTICS_CORE_SUB, onClick = { currentPage = SettingsPage.DIAGNOSTICS }) }
-        if (isAndroid) {
-            item { CategoryCard(icon = Icons.Default.Memory, iconBg = AppPalette.accentVariantAlt, title = strings.CAT_HEV_ENGINE, subtitle = strings.CAT_HEV_ENGINE_SUB, onClick = { currentPage = SettingsPage.HEV_ENGINE }) }
-        }
-        item { CategoryCard(icon = Icons.Default.Settings, iconBg = AppPalette.textSecondary, title = strings.CAT_SYSTEM_MAINTENANCE, subtitle = strings.CAT_SYSTEM_MAINTENANCE_SUB, onClick = { currentPage = SettingsPage.SYSTEM }) }
-        item { CategoryCard(icon = Icons.Default.PhoneAndroid, iconBg = AppPalette.accentVariant, title = strings.CAT_USER_INTERFACE, subtitle = strings.CAT_USER_INTERFACE_SUB, onClick = { currentPage = SettingsPage.INTERFACE }) }
-        item { Spacer(modifier = Modifier.height(16.dp)) }
     }
 }
 
 @Composable
-private fun CategoryCard(icon: ImageVector, iconBg: Color, title: String, subtitle: String, onClick: () -> Unit) {
-    Card(modifier = Modifier.fillMaxWidth().clickable { onClick() }, shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = IosCardBg)) {
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IosIconBadge(icon = icon, backgroundColor = iconBg)
+private fun SettingsSearchField(
+    value: String,
+    placeholder: String,
+    clearLabel: String,
+    onValueChange: (String) -> Unit,
+    onClear: () -> Unit,
+) {
+    val focusManager = LocalFocusManager.current
+    var isFocused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Design.glassFillStrong)
+            .border(1.dp, if (isFocused) IosActiveBlue.copy(alpha = 0.72f) else Design.glassBorder, shape)
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Default.Search, contentDescription = null, tint = IosSecondaryLabel, modifier = Modifier.size(20.dp))
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp, vertical = 16.dp)
+                .onFocusChanged { isFocused = it.isFocused }
+                .testTag("settings_search_field")
+                .semantics { contentDescription = placeholder },
+            textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White, fontSize = 14.sp),
+            cursorBrush = SolidColor(IosActiveBlue),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+            singleLine = true,
+            decorationBox = { innerTextField ->
+                androidx.compose.foundation.layout.Box(contentAlignment = Alignment.CenterStart) {
+                    if (value.isEmpty()) Text(placeholder, color = IosSecondaryLabel, fontSize = 14.sp)
+                    innerTextField()
+                }
+            },
+        )
+        if (value.isNotEmpty()) {
+            IconButton(onClick = onClear, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Default.Close, contentDescription = clearLabel, tint = IosSecondaryLabel, modifier = Modifier.size(18.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CurrentSetupCard(config: AetherConfig, isAndroid: Boolean, strings: AppStrings) {
+    val modeLabel = when (config.connectionMode) {
+        ConnectionMode.TUNNEL -> if (isAndroid) strings.TUN_MODE else strings.TUN_MODE_GLOBAL
+        ConnectionMode.SYSTEM_PROXY -> strings.SYSTEM_PROXY
+        else -> strings.PROXY_ONLY
+    }
+    val shape = RoundedCornerShape(18.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth().border(1.dp, Design.glassBorder, shape),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = Design.glassFillStrong),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IosIconBadge(icon = Icons.Default.Shield, backgroundColor = AppPalette.accent)
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(strings.SETTINGS_CURRENT_SETUP, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(strings.SETTINGS_CURRENT_SETUP_SUB, color = IosSecondaryLabel, fontSize = 11.sp, lineHeight = 16.sp)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SetupValueCell(
+                    label = strings.PROTOCOL,
+                    value = config.protocol.displayName,
+                    modifier = Modifier.weight(1f),
+                )
+                SetupValueCell(
+                    label = strings.CONNECTION_MODE,
+                    value = modeLabel,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupValueCell(label: String, value: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(AppPalette.divider.copy(alpha = 0.7f))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(label, color = IosSecondaryLabel, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun SettingsSectionHeading(text: String) {
+    Text(
+        text = text,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+        color = IosSecondaryLabel,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        letterSpacing = 0.2.sp,
+    )
+}
+
+@Composable
+private fun SettingsNoResults(message: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = IosCardBg),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Default.Search, contentDescription = null, tint = IosSecondaryLabel, modifier = Modifier.size(24.dp))
+            Text(message, color = IosSecondaryLabel, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 19.sp)
+        }
+    }
+}
+
+@Composable
+private fun CategoryCard(category: SettingsCategoryUi, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(16.dp)
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClickLabel = category.title, onClick = onClick),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = IosCardBg),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IosIconBadge(icon = category.icon, backgroundColor = category.iconBg)
             Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.SemiBold, color = Color.White, fontSize = 15.sp); Text(subtitle, color = IosSecondaryLabel, fontSize = 12.sp) }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = IosSecondaryLabel, modifier = Modifier.size(20.dp))
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(category.title, fontWeight = FontWeight.SemiBold, color = Color.White, fontSize = 15.sp, lineHeight = 20.sp)
+                Text(category.subtitle, color = IosSecondaryLabel, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = IosSecondaryLabel, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -298,39 +615,51 @@ private fun SettingsSubPage(page: SettingsPage,
 
     io.github.immaghzbad.aetherst.shared.ui.components.PlatformBackHandler(enabled = true, onBack = onBack)
 
-    Column(modifier = Modifier.fillMaxSize().background(Color.Transparent).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { focusManager.clearFocus() }) {
-        val strings = LocalAppStrings.current
-        Row(modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = if (isDesktop) 12.dp else 36.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
-            Text(
-                when (page) {
-                    SettingsPage.PRESETS -> strings.CAT_CONFIGURATION_PROFILES
-                    SettingsPage.CONNECTION -> strings.CAT_CONNECTION_TUNNELING
-                    SettingsPage.PROTOCOL -> strings.CAT_PROTOCOL_TRANSPORT
-                    SettingsPage.ZEROTRUST -> strings.CAT_ZEROTRUST
-                    SettingsPage.NETWORK -> strings.CAT_NETWORK_PARAMETERS
-                    SettingsPage.SECURITY -> strings.CAT_SECURITY_RELIABILITY
-                    SettingsPage.DIAGNOSTICS -> strings.CAT_DIAGNOSTICS_CORE
-                    SettingsPage.HEV_ENGINE -> strings.CAT_HEV_ENGINE
-                    SettingsPage.SYSTEM -> strings.CAT_SYSTEM_MAINTENANCE
-                    SettingsPage.INTERFACE -> strings.CAT_USER_INTERFACE
-                }, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 20.sp
-            )
-        }
-        LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomContentPadding + 12.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            when (page) {
-                SettingsPage.PRESETS -> item { PresetPage(config, onApplyPreset, onShowToast) }
-                SettingsPage.CONNECTION -> item { ConnectionPage(config, isAndroid, onUpdateConfig, onUpdateTunnelEngine, onOpenSplitTunneling, onOpenRoutingRules, onToggleIranBypass) }
-                SettingsPage.PROTOCOL -> item { ProtocolPage(config, onUpdateConfig, onOptimizeMtu, isOptimizingMtu) }
-                SettingsPage.ZEROTRUST -> item { ZeroTrustPage(config, showAdvancedZt, onUpdateConfig) { showAdvancedZt = it } }
-                SettingsPage.NETWORK -> item { NetworkPage(config, onUpdateConfig, onShowToast, onOpenDnsOptimizer) }
-                SettingsPage.SECURITY -> item { SecurityPage(config, isAndroid, isBatteryOptimized, onUpdateConfig, onRequestBatteryOptimization) }
-                SettingsPage.DIAGNOSTICS -> item { DiagnosticsPage(config, onUpdateConfig) }
-                SettingsPage.HEV_ENGINE -> item { HevEnginePage(config, onUpdateConfig) }
-                SettingsPage.SYSTEM -> item { SystemPage(isAndroid, onExportBackup, onImportBackup, onOpenVpnSettings) { showResetDialog = true } }
-                SettingsPage.INTERFACE -> item { InterfacePage(config, onUpdateConfig) }
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(Color.Transparent).clickable(
+            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+            indication = null,
+        ) { focusManager.clearFocus() },
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        Column(
+            modifier = Modifier
+                .widthIn(max = if (isDesktop) 760.dp else maxWidth)
+                .fillMaxSize(),
+        ) {
+            val strings = LocalAppStrings.current
+            Row(modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = if (isDesktop) 12.dp else 36.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+                Text(
+                    when (page) {
+                        SettingsPage.PRESETS -> strings.CAT_CONFIGURATION_PROFILES
+                        SettingsPage.CONNECTION -> strings.CAT_CONNECTION_TUNNELING
+                        SettingsPage.PROTOCOL -> strings.CAT_PROTOCOL_TRANSPORT
+                        SettingsPage.ZEROTRUST -> strings.CAT_ZEROTRUST
+                        SettingsPage.NETWORK -> strings.CAT_NETWORK_PARAMETERS
+                        SettingsPage.SECURITY -> strings.CAT_SECURITY_RELIABILITY
+                        SettingsPage.DIAGNOSTICS -> strings.CAT_DIAGNOSTICS_CORE
+                        SettingsPage.HEV_ENGINE -> strings.CAT_HEV_ENGINE
+                        SettingsPage.SYSTEM -> strings.CAT_SYSTEM_MAINTENANCE
+                        SettingsPage.INTERFACE -> strings.CAT_USER_INTERFACE
+                    }, fontWeight = FontWeight.Bold, color = Color.White, fontSize = 20.sp
+                )
             }
-            item { Spacer(modifier = Modifier.height(16.dp)) }
+            LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = bottomContentPadding + 12.dp, top = 4.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (page) {
+                    SettingsPage.PRESETS -> item { PresetPage(config, onApplyPreset, onShowToast) }
+                    SettingsPage.CONNECTION -> item { ConnectionPage(config, isAndroid, onUpdateConfig, onUpdateTunnelEngine, onOpenSplitTunneling, onOpenRoutingRules, onToggleIranBypass) }
+                    SettingsPage.PROTOCOL -> item { ProtocolPage(config, onUpdateConfig, onOptimizeMtu, isOptimizingMtu) }
+                    SettingsPage.ZEROTRUST -> item { ZeroTrustPage(config, showAdvancedZt, onUpdateConfig) { showAdvancedZt = it } }
+                    SettingsPage.NETWORK -> item { NetworkPage(config, onUpdateConfig, onShowToast, onOpenDnsOptimizer) }
+                    SettingsPage.SECURITY -> item { SecurityPage(config, isAndroid, isBatteryOptimized, onUpdateConfig, onRequestBatteryOptimization) }
+                    SettingsPage.DIAGNOSTICS -> item { DiagnosticsPage(config, onUpdateConfig) }
+                    SettingsPage.HEV_ENGINE -> item { HevEnginePage(config, onUpdateConfig) }
+                    SettingsPage.SYSTEM -> item { SystemPage(isAndroid, onExportBackup, onImportBackup, onOpenVpnSettings) { showResetDialog = true } }
+                    SettingsPage.INTERFACE -> item { InterfacePage(config, onUpdateConfig) }
+                }
+                item { Spacer(modifier = Modifier.height(16.dp)) }
+            }
         }
     }
     val strings = LocalAppStrings.current

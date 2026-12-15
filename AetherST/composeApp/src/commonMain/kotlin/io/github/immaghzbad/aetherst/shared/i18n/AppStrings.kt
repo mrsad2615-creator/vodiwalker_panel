@@ -67,6 +67,13 @@ interface AppStrings {
     val SETTINGS_LOCKED: String
     val SETTINGS_TITLE: String
     val SETTINGS_SUBTITLE: String
+    val SETTINGS_SEARCH_HINT: String
+    val SETTINGS_SEARCH_CLEAR: String
+    val SETTINGS_NO_RESULTS: String
+    val SETTINGS_CONNECTION_GROUP: String
+    val SETTINGS_ADVANCED_GROUP: String
+    val SETTINGS_CURRENT_SETUP: String
+    val SETTINGS_CURRENT_SETUP_SUB: String
     val SPEED_TEST_TITLE: String
     val SPEED_TEST_SUBTITLE: String
     val AUTO_DETECT_TITLE: String
@@ -117,6 +124,15 @@ interface AppStrings {
     /** Turbo connect ("ultra-fast"): connect on the last proven compatible route, then optimize in the background. */
     val TURBO_CONNECT: String
     val TURBO_CONNECT_SUB: String
+    val CONNECT_STRATEGY_TITLE: String
+    val CONNECT_STRATEGY_SUBTITLE: String
+    val CONNECT_STRATEGY_LOCKED: String
+    val CONNECT_STRATEGY_NORMAL: String
+    val CONNECT_STRATEGY_NORMAL_DETAIL: String
+    val CONNECT_STRATEGY_TURBO: String
+    val CONNECT_STRATEGY_TURBO_DETAIL: String
+    val CONNECT_STRATEGY_STRONG: String
+    val CONNECT_STRATEGY_STRONG_DETAIL: String
     /** Hero status while a turbo connect is in flight. */
     val STATUS_TURBO_CONNECTING: String
     /** A tap on a control locked while the tunnel is live. */

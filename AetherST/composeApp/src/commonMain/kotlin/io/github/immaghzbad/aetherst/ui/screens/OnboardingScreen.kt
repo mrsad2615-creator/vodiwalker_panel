@@ -59,7 +59,9 @@ fun OnboardingScreen(
 
         Column(
             modifier = Modifier
+                .widthIn(max = 680.dp)
                 .fillMaxSize()
+                .align(Alignment.Center)
                 .padding(horizontal = horizontalPadding, vertical = (24 * scaleFactor).dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween

@@ -23,7 +23,7 @@ class AetherProcessRunner(private val context: PlatformContext) {
     private val _connectionStatus = MutableStateFlow(ConnectionStatus.STOPPED)
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
 
-    fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: suspend () -> String = { "" }) {
+    fun start(config: AetherConfig, bindAddress: String, onCodeRequired: () -> Unit = {}, inputProvider: (suspend () -> String)? = null) {
         if (runnerJob?.isActive == true) return
         LogRepository.currentAppLogLevel = config.appLogLevel
         LogRepository.currentCoreLogLevel = config.coreLogLevel
@@ -70,7 +70,13 @@ class AetherProcessRunner(private val context: PlatformContext) {
         }
     }
 
-    private suspend fun runBinary(config: AetherConfig, attemptId: Long, bindAddress: String, onCodeRequired: () -> Unit, inputProvider: suspend () -> String): Boolean = coroutineScope {
+    private suspend fun runBinary(
+        config: AetherConfig,
+        attemptId: Long,
+        bindAddress: String,
+        onCodeRequired: () -> Unit,
+        inputProvider: (suspend () -> String)?,
+    ): Boolean = coroutineScope {
         val proc = PlatformProcess()
         try {
             val binaryPath = getBinaryManager(context).prepareBinary()
@@ -254,20 +260,22 @@ class AetherProcessRunner(private val context: PlatformContext) {
                 return@coroutineScope false
             }
             process = proc
-            val inputJob = launch {
-                while (isActive) {
-                    val text = inputProvider()
-                    if (text.isNotEmpty()) {
-                        proc.writeLine(text)
-                        LogRepository.d("Sent input to binary")
+            val inputJob = SharedProcessInputPump.start(
+                scope = this,
+                inputProvider = inputProvider,
+                writeInput = proc::writeLine,
+                onSent = { LogRepository.d("Sent input to binary") },
+                onFailure = { exception ->
+                    if (currentAttemptId.get() == attemptId) {
+                        LogRepository.e("Process input pipe failed: ${exception.localizedMessage}")
                     }
-                }
-            }
+                },
+            )
             while (isActive && currentAttemptId.get() == attemptId) {
                 val line = proc.readLine() ?: break
                 parseOutputLine(line, attemptId, config.protocol, onCodeRequired)
             }
-            inputJob.cancel()
+            inputJob?.cancel()
             val exitCode = proc.waitFor()
             LogRepository.i("Core process terminated (Exit code: $exitCode)")
             exitCode == 0

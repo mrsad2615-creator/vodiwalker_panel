@@ -32,17 +32,17 @@ The Android settings adapter uses `MODE_PRIVATE` SharedPreferences and the share
 
 **Next action:** introduce a narrow platform secret-store API (Android Keystore-backed storage; Windows credential protection/vault), migrate existing values safely, delete legacy plaintext only after successful migration, and test migration/restore/failure paths. Keep non-secret preferences in their existing store. This is a deliberate security change, not a quick format rewrite.
 
-### P1 — Current working-tree changes lack a build/test gate — open
+### P1 — Build/test gate for the redesign — validated on the current UI commit; rerun after follow-up core changes
 
-The last successful Android Actions run available on this branch is for committed baseline `31425a5` (run `49371418767`). Its debug build, screenshot job, and quality job—including unit/Robolectric tests, detekt, lint, and quality scoring—passed. Emulator-install and release jobs were skipped. That run does **not** contain the current uncommitted stdin/lifecycle/Settings changes or this backup-rule fix. Local Gradle verification is blocked because no Java executable or `JAVA_HOME` is available.
+GitHub Actions run `49463552358` for commit `33cb798` passed the debug APK build, Roborazzi screenshots, all unit/Robolectric tests, detekt, Android Lint, and quality scoring (97/100). This includes the backup-rule, Settings, and dashboard-strategy changes. The emulator-install and release jobs were skipped; this is CI evidence, not device connectivity validation. Local Gradle verification remains unavailable because the sandbox has no Java executable or `JAVA_HOME`.
 
-**Next action:** run the full Android CI gate against the completed worktree before merging or publishing; keep device/emulator install evidence distinct from compilation/test evidence.
+**Next action:** rerun this gate after the shared process-input follow-up below; keep device/emulator install evidence distinct from compilation/test evidence.
 
-### P2 — Android/desktop process-runner behavior is not yet at parity — open
+### P2 — Shared process-runner stdin could busy-poll — implementation fixed, CI pending
 
-The Android runner now has an optional stdin pump, but `composeApp/src/commonMain/.../core/AetherProcessRunner.kt` still defaults to an empty provider and starts a loop that repeatedly polls it without a delay. The current desktop controller passes a suspending `loginCodeChannel.receive()` provider, so this audit did **not** establish an active busy-loop incident in that call path. A future/non-interactive caller that relies on the default or returns an empty string could still spin, and the two platforms now have different contracts.
+The Android runner already uses an optional stdin pump and backs off for 100 ms on empty replies. The shared/desktop runner previously defaulted to an empty provider and spun without a delay; the current desktop controller passes a suspending `loginCodeChannel.receive()` provider, so no live incident was established. The shared runner now defaults to no provider, creates no pump for non-interactive cores, and uses the same bounded 100 ms empty-input backoff through `SharedProcessInputPump`. Deterministic coroutine tests cover absent, empty, interactive, and failed-writer paths.
 
-**Next action:** make the shared/desktop input provider optional, back off on empty input, and add deterministic coroutine tests; retain the same interactive-login semantics on both platforms.
+**Validation:** the new shared-pump tests and the full CI gate have not yet run for this follow-up commit.
 
 ### P2 — Connection root cause and recovery quality still need device evidence — open
 

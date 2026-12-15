@@ -24,7 +24,7 @@
 
 **Action taken:** corrected the exclusion in `app/src/main/res/xml/backup_rules.xml` and in both `cloud-backup` and `device-transfer` sections of `data_extraction_rules.xml`. Added `AetherBackupRulesTest` to assert all three rules exclude `sharedpref/aether_settings.xml`.
 
-**Validation:** a local Python XML/resource-name check passes. The Robolectric regression test and Android build have not run in this sandbox because Java/JDK is absent.
+**Validation:** the Python XML/resource-name check passes, and `AetherBackupRulesTest` passes in Android CI run `49463552358`. Local Android tests remain unavailable because this sandbox has no Java/JDK.
 
 ### P1 — Credentials are stored without application-level encryption — open
 
@@ -32,17 +32,17 @@ The Android settings adapter uses `MODE_PRIVATE` SharedPreferences and the share
 
 **Next action:** introduce a narrow platform secret-store API (Android Keystore-backed storage; Windows credential protection/vault), migrate existing values safely, delete legacy plaintext only after successful migration, and test migration/restore/failure paths. Keep non-secret preferences in their existing store. This is a deliberate security change, not a quick format rewrite.
 
-### P1 — Build/test gate for the redesign — validated on the current UI commit; rerun after follow-up core changes
+### P1 — Build/test gate for the current redesign — passed in CI
 
-GitHub Actions run `49463552358` for commit `33cb798` passed the debug APK build, Roborazzi screenshots, all unit/Robolectric tests, detekt, Android Lint, and quality scoring (97/100). This includes the backup-rule, Settings, and dashboard-strategy changes. The emulator-install and release jobs were skipped; this is CI evidence, not device connectivity validation. Local Gradle verification remains unavailable because the sandbox has no Java executable or `JAVA_HOME`.
+GitHub Actions run `49465683349` for commit `e880bcf` passed the debug APK build, Roborazzi screenshots, all unit/Robolectric tests, detekt, Android Lint, and quality scoring (97/100). This includes the backup-rule, Settings, dashboard-strategy, and shared stdin-pump changes. The emulator-install and release jobs were skipped; this is CI evidence, not device connectivity validation. Local Gradle verification remains unavailable because the sandbox has no Java executable or `JAVA_HOME`.
 
-**Next action:** rerun this gate after the shared process-input follow-up below; keep device/emulator install evidence distinct from compilation/test evidence.
+**Next action:** retain the gate on future changes; keep device/emulator install evidence distinct from compilation/test evidence.
 
-### P2 — Shared process-runner stdin could busy-poll — implementation fixed, CI pending
+### P2 — Shared process-runner stdin could busy-poll — fixed and CI-validated
 
 The Android runner already uses an optional stdin pump and backs off for 100 ms on empty replies. The shared/desktop runner previously defaulted to an empty provider and spun without a delay; the current desktop controller passes a suspending `loginCodeChannel.receive()` provider, so no live incident was established. The shared runner now defaults to no provider, creates no pump for non-interactive cores, and uses the same bounded 100 ms empty-input backoff through `SharedProcessInputPump`. Deterministic coroutine tests cover absent, empty, interactive, and failed-writer paths.
 
-**Validation:** the new shared-pump tests and the full CI gate have not yet run for this follow-up commit.
+**Validation:** the new shared-pump tests and all CI jobs applicable to the patch passed in run `49465683349`. Process spawn/stop/reap and port ownership still need their separate real-child/device validation.
 
 ### P2 — Connection root cause and recovery quality still need device evidence — open
 
@@ -56,13 +56,13 @@ The Android Gradle file currently builds `1.18.20` with a `.preview` application
 
 **Next action:** name one canonical source for stable and preview versions/changelogs, then generate or validate README/update metadata from it in CI. Preserve stable-versus-preview semantics explicitly.
 
-### P2 — RTL and responsive UX deserve explicit validation — open
+### P2 — RTL and responsive UX — phone screenshot matrix passed; desktop resize remains open
 
-Persian strings are present, while the Android manifest declares `supportsRtl=false`; the screenshot suite demonstrates useful phone layouts but does not by itself establish correct RTL behavior or Windows/window-resize accessibility. Treat this as a validation item, not a confirmed visual defect: inspect actual composed layout direction and render RTL, large-font, narrow-phone, landscape/tablet, and resizable desktop cases before changing layout behavior.
+Persian strings are present, while the Android manifest still declares `supportsRtl=false`. The latest Roborazzi/layout audit rendered 21 frames, including the 360×760 dp phone in RTL/LTR and normal/large-font variants; CI reported zero overlaps, render failures, or clipped text. This validates the Compose layouts exercised by those screenshots, not native RTL mirroring or Windows/window-resize accessibility.
 
-**Progress in the current worktree (not yet rendered):** the Settings home now has localized search across categories and quick actions, a current-configuration summary, clearer groups, and a no-results state. Dashboard, Settings, and Logs content are capped and centered on wide windows; onboarding has a narrower centered layout; top-level tabs expose selected/tab semantics. These are implementation changes only—the existing RTL, large-font, and layout-audit screenshots remain the acceptance gate and have not been run against this worktree.
+**Progress:** the Settings home now has localized search across categories and quick actions, a current-configuration summary, clearer groups, and a no-results state. Dashboard, Settings, and Logs content are capped and centered on wide windows; onboarding has a narrower centered layout; top-level tabs expose selected/tab semantics. The dashboard's Normal/Turbo/Strong selector is localized and exposes radio-button semantics.
 
-**Next action:** run the layout matrix for narrow phone, RTL, larger font, landscape/tablet, and resized Windows window after the build gate. Keep network/device tests separate so UI validation does not imply any new route or egress behavior.
+**Next action:** review Windows at resized window dimensions and native RTL surfaces before changing the manifest flag. Keep network/device tests separate so UI validation does not imply any new route or egress behavior.
 
 ## Execution roadmap
 
@@ -70,7 +70,7 @@ Persian strings are present, while the Android manifest declares `supportsRtl=fa
 | --- | --- | --- |
 | 0. Stabilize current branch | Run targeted stdin/lifecycle/Settings/backup tests, full Android unit/Robolectric suite, debug build, detekt, lint, screenshots, and quality score. Keep emulator installation separate. | All CI jobs applicable to the patch pass; no unresolved test failures; working-tree change is represented in the tested commit. |
 | 1. Protect credentials | Keep the backup-rule correction; design and implement platform secret storage and safe migration; review logs and exported data paths. | Regression tests prove the actual Android preferences file is excluded in every backup mode; migration tests prove secrets survive upgrade but are removed from legacy storage; no secret appears in logs. |
-| 2. Unify process lifecycle | Bring Android and desktop stdin behavior into parity; validate spawn/stop/reap and port reservation against real child processes; retain structured failure reasons. | Deterministic race tests pass on both targets; no busy loop; no port is considered reusable while an owned process/listener remains. |
+| 2. Unify process lifecycle | **Done:** align optional stdin behavior and empty-input backoff on Android/desktop. **Open:** validate spawn/stop/reap and port reservation against real child processes; retain structured failure reasons. | Stdin-pump coroutine tests pass; remaining lifecycle/race tests pass on both targets; no port is considered reusable while an owned process/listener remains. |
 | 3. Prove connection intelligence | Run the controlled network/device matrix; tune scan and recovery only from measured false-switch, recovery, speed, and resource data. | A documented report separates CI correctness from device outcomes and demonstrates preserved chain/egress policy. |
 | 4. Raise UX quality | Verify RTL, accessibility labels/contrast/large text, onboarding clarity, settings discoverability, and Android/desktop responsive screenshots. | Screenshot and accessibility review passes for agreed device/window profiles; all optional/conditional settings remain reachable and correctly gated. |
 | 5. Release integrity | Establish canonical stable/preview metadata, verify signing/package identity, and exercise fresh install plus upgrade on a clean emulator/device where available. | Published metadata matches the tested artifact; install/update and rollback evidence is recorded; no skipped release gate is described as passed. |
@@ -79,7 +79,7 @@ Persian strings are present, while the Android manifest declares `supportsRtl=fa
 
 | Risk | Impact | Mitigation / decision |
 | --- | --- | --- |
-| Secret-bearing settings were not excluded by the old filename | Credential material could be included in configured Android backup/device transfer | Corrected the filename in all three rule sections and added a regression test; Android test remains to be run. |
+| Secret-bearing settings were not excluded by the old filename | Credential material could be included in configured Android backup/device transfer | Corrected all three exclusion paths; `AetherBackupRulesTest` passed in CI run `49463552358`. |
 | Plaintext secret storage on Android and desktop | Greater impact if app-private files or the desktop user profile are exposed | Treat as the next security design task; do not silently change the storage format before a migration plan exists. |
 | No JDK in the local sandbox | New Kotlin/resource changes cannot be compiled here | Use the repository's JDK 17 GitHub Actions gate before merge; report local verification as blocked, not passed. |
 | No device log or test matrix | Connection/runtime root cause cannot be established from code alone | Keep route-policy changes evidence-driven; request a sanitized, consented diagnostic capture when device validation begins. |
@@ -87,8 +87,11 @@ Persian strings are present, while the Android manifest declares `supportsRtl=fa
 
 ## Verification record
 
-- Local XML check: **passed** for the Android preference filename and all three exclusion paths.
-- `git diff --check`: **passed** for the tracked working-tree diff; Python whitespace check: **passed** for the untracked UI test files.
-- Translation-key coverage check: **passed**, all 916 `AppStrings` properties are implemented in both Persian and English.
-- Python XML/resource-name check: **passed** for the legacy, cloud-backup, and device-transfer exclusions.
-- Settings category-order and search regression tests were added but are **not run**. Android build, Robolectric tests, lint, screenshots, and device/emulator validation for the current worktree are also **not run** because the sandbox has no Java/JDK. The committed baseline's successful CI run is not evidence for uncommitted changes.
+- XML parsing and resource-name checks: **passed** for the legacy, cloud-backup, and device-transfer exclusions of `sharedpref/aether_settings.xml`.
+- `git diff --check`: **passed** for the implementation patches.
+- Translation-key coverage check: **passed**, all 925 `AppStrings` properties are implemented in both Persian and English.
+- Strategy-selector Compose tests cover all three radio choices, selected semantics, callback wiring, and disabled behavior; model tests cover exclusivity and legacy conflicting values. Settings search/category, backup-rule, and shared stdin-pump coroutine tests also passed in the full suite.
+- Android CI run `49465683349` on `e880bcf`: debug APK build, all unit/Robolectric tests, screenshots, detekt, Android Lint, and quality score **97/100** passed. The layout audit reported 21 frames, zero overlaps, zero render failures, and zero clipped text. Three pre-existing detekt findings remain in `ConnectionController` (LongMethod, LargeClass, UnusedPrivateMember).
+- The emulator-install and public release jobs were skipped (`[verify-only]`); no real-device connection, network handoff, battery, or thermal test was run. The empty-input regression test proves at most 10 polls/s, not a measured device CPU or battery improvement.
+- A first push run (`49462709675`) hit a transient Maven Central HTTP 429 while fetching Robolectric's native runtime; subsequent full runs `49463552358` and `49465683349` passed.
+- Local Gradle remains blocked because this sandbox has no Java/JDK; CI supplied the compilation and test evidence.

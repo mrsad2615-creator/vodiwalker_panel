@@ -50,21 +50,21 @@ Solution: Please use the 'com.android.kotlin.multiplatform.library' plugin inste
 See https://kotl.in/gradle/agp-new-kmp for more details.
 
 
-> Task :app:preBuild UP-TO-DATE
-> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :composeApp:preBuild UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
+> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :composeApp:preDebugBuild UP-TO-DATE
 > Task :composeApp:kmpPartiallyResolvedDependenciesChecker
 > Task :composeApp:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :composeApp:convertXmlValueResourcesForAndroidMain NO-SOURCE
 > Task :composeApp:copyNonXmlValueResourcesForAndroidMain NO-SOURCE
-> Task :composeApp:processDebugNavigationResources
 > Task :composeApp:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
-> Task :app:generateDebugResources
-> Task :app:generateDebugBuildConfig
 > Task :composeApp:generateResourceAccessorsForAndroidMain NO-SOURCE
 > Task :composeApp:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :app:generateDebugResources
+> Task :composeApp:processDebugNavigationResources
+> Task :app:generateDebugBuildConfig
 > Task :composeApp:generateComposeResClass
 > Task :composeApp:convertXmlValueResourcesForAndroidDebug NO-SOURCE
 > Task :composeApp:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
@@ -72,8 +72,8 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :composeApp:generateDebugResources
 > Task :composeApp:generateExpectResourceCollectorsForCommonMain
 > Task :composeApp:generateResourceAccessorsForAndroidDebug NO-SOURCE
-> Task :composeApp:javaPreCompileDebug
 > Task :app:packageDebugResources
+> Task :composeApp:javaPreCompileDebug
 > Task :composeApp:writeDebugAarMetadata
 > Task :composeApp:copyNonXmlValueResourcesForCommonMain
 > Task :composeApp:prepareComposeResourcesTaskForCommonMain
@@ -101,21 +101,21 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :composeApp:debugAssetsCopyForAGP NO-SOURCE
 > Task :composeApp:generateDebugAssets UP-TO-DATE
+> Task :composeApp:mergeDebugAssets
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
-> Task :composeApp:mergeDebugAssets
 > Task :app:processDebugManifestForPackage
-> Task :app:mergeDebugUnitTestManifest
-> Task :app:processDebugUnitTestManifest
 > Task :app:mergeDebugAssets
 > Task :app:mergeDebugResources
+> Task :app:mergeDebugUnitTestManifest
+> Task :app:processDebugUnitTestManifest
 > Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:generateDebugUnitTestConfig
 > Task :composeApp:compileDebugKotlinAndroid
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/components/ScoutCard.kt:233:72 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ScoutCandidate'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/screens/DashboardScreen.kt:1696:76 Redundant call of conversion method.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/screens/DashboardScreen.kt:1697:72 Redundant call of conversion method.
+w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/components/ScoutCard.kt:212:72 Unnecessary non-null assertion (!!) on a non-null receiver of type 'ScoutCandidate'.
+w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/screens/DashboardScreen.kt:1703:76 Redundant call of conversion method.
+w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeApp/src/commonMain/kotlin/io/github/immaghzbad/aetherst/ui/screens/DashboardScreen.kt:1704:72 Redundant call of conversion method.
 
 > Task :composeApp:compileDebugJavaWithJavac NO-SOURCE
 > Task :composeApp:processDebugJavaRes
@@ -142,8 +142,8 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/m
 
 > Task :app:processDebugJavaRes
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:kspDebugUnitTestKotlin
 
 > Task :app:compileDebugUnitTestKotlin
@@ -155,7 +155,7 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/t
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797292553968.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797309042880.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/build/reports/problems/problems-report.html
 
@@ -165,6 +165,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 4m 29s
+BUILD SUCCESSFUL in 4m 5s
 58 actionable tasks: 57 executed, 1 from cache
 Configuration cache entry stored.

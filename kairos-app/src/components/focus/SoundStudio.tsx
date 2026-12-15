@@ -95,7 +95,7 @@ const KIND_LABEL: Record<LayerKind, string> = {
  * Source attribution appears below; headphones requirements are explicit.
  */
 export function SoundStudio() {
-  const persisted = useMemo(loadPersisted, []);
+  const persisted = useMemo(() => loadPersisted(), []);
   const [mix, setMix] = useState<SoundMix>(persisted.mix);
   const [master, setMaster] = useState(persisted.master);
   const [playing, setPlaying] = useState(false);

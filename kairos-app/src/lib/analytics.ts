@@ -308,7 +308,8 @@ export function computeAnnualHeatmap(params: {
     const tasksCompleted = tasksDoneByDate.get(dk) ?? 0;
     const focusMinutes = Math.round((focusByDate.get(dk) ?? 0) / 60);
 
-    let state: HeatmapCellState = 'unlogged';
+    // Every branch above assigns a state; no initializer is needed.
+    let state: HeatmapCellState;
     let score = 0;
 
     if (isFuture) {

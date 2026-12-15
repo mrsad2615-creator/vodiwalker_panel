@@ -97,6 +97,7 @@ export {
   Heart,
   Sun,
   Tag,
+  PushPin as Pin,
   Waves,
   CloudRain,
   // system

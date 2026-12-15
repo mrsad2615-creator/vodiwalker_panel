@@ -43,6 +43,10 @@ const CHARACTERS: Record<NavTab, {
 
 function CharacterArt({ section, large = false }: { section: NavTab; large?: boolean }) {
   const artClass = large ? 'section-character__art section-character__art--large' : 'section-character__art';
+  // A section mascot with no image (e.g. the knowledge room) must degrade to the
+  // badge, not render a broken-image glyph. Hide the element once it fails to load.
+  const [failed, setFailed] = useState(false);
+  if (failed) return null;
   return (
     <img
       src={`/section-mascots/${section}.png`}
@@ -51,6 +55,7 @@ function CharacterArt({ section, large = false }: { section: NavTab; large?: boo
       className={`${artClass} section-character__image`}
       loading="lazy"
       decoding="async"
+      onError={() => setFailed(true)}
     />
   );
 }

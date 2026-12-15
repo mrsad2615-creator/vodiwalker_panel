@@ -308,8 +308,15 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <div className="app-safe-content px-4 pt-4">
           <SectionCharacter key={activeTab} section={activeTab} />
+          {/* The assistant is a route like any other: mounted only when active.
+              It reads the full app context (activeTab, toasts, per-second focus
+              ticks) and used to stay mounted — hidden — on every screen, so every
+              navigation and toast re-rendered an 843-line surface the user could
+              not see. It is now fresh-mounted on each visit, same behavior as
+              every other page. The page content stays mounted (hidden) so the
+              task modal and shell-owned hooks keep working exactly as before. */}
           <div hidden={activeTab === 'assistant'}>{children}</div>
-          <div hidden={activeTab !== 'assistant'}><CommandCenter /></div>
+          {activeTab === 'assistant' && <CommandCenter />}
         </div>
         </main>
 

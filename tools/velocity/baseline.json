@@ -1,0 +1,24 @@
+{
+  "note": "Seed baseline: Android metrics @ 3d9a2d8 + web preview pre-optimization CDP profile (before backdrop-filter removal, aurora 2.75x->256px cap, rim uPxScale cap & pre-scaled sprite cache).",
+  "kotlin": {
+    "files": 112,
+    "loc": 31901,
+    "codeLoc": 30758,
+    "composables": 134,
+    "functions": 971,
+    "testFiles": 45,
+    "testMethods": 177,
+    "testsPerKLoc": 5.75,
+    "debtMarkers": 0
+  },
+  "xmlInvalid": 0,
+  "scanMs": 250.0,
+  "gradleTotalSec": null,
+  "web": {
+    "jsGzipKB": 123.36,
+    "buildMs": 46.36,
+    "musicExpandedScriptMs": 826.505,
+    "musicExpandedOffScriptMs": 32.946,
+    "musicCompactScriptMs": 17.466
+  }
+}

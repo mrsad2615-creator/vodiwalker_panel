@@ -1,0 +1,618 @@
+[
+ {
+  "depth": 0,
+  "component": "PageHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "BackButton",
+  "text": "",
+  "aria": "بازگشت",
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "عیب‌یابی و سلامت موتور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "پایش زنده سرویس‌ها، رندر شیشه، حافظه و گزارش رویداد",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "PremiumHeroPanel",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "سلامت موتور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "2 ایراد",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "⁦13/15⁩ بررسی موفق",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "PremiumRingGauge",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "87",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "4/4",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "Overlay",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "4/4",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "Media",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "4/4",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "Engine",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "0/2",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "Signals",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "نیازمند توجه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "ذخیره باتری سیستم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "دستگاه کم‌حافظه (Low RAM)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "Overlay",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "4/4",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور فعال پنجره",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور سوپر نوار وضعیت (W1)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پنجره کپسول متصل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "199×44dp · m=0.00 · gap=32dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "ارتفاع نوار وضعیت سیستم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "84 px (32 dp)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "سپر اپتیکال ضد نفوذ متن",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "#000000 · 1.00 α",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "Media",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "4/4",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "سرویس شنود اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "● OK",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور موسیقی M1 (MediaSession)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "● OK",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور موسیقی M2 (توکن اعلان)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "● OK",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور موسیقی M3 (خروجی صدا)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "● OK",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "Engine",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "4/4",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "شنود باتری و بلوتوث",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "● OK",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پشتیبانی RenderEffect",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "● OK",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "شیدر پیشرفته AGSL",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "● OK",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "حافظه کش کاورها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "3 / 48 items",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "Signals",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "0/2",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "ذخیره باتری سیستم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "○ —",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "دستگاه کم‌حافظه (Low RAM)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "○ —",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "ابزارهای بازیابی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "راه‌اندازی مجدد کپسول شناور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "بازخوانی نشست‌های موسیقی و اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "پاک‌سازی حافظه کش کاور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "گزارش رویدادها (⁦0⁩)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پاک‌کردن",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هیچ خطا یا رویدادی ثبت نشده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تمام رویدادهای سرویس‌ها، نشست‌های موسیقی و هشدارها به‌صورت زنده در اینجا نمایش داده می‌شوند.",
+  "aria": null,
+  "role": null
+ }
+]

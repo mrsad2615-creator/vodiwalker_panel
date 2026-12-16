@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Chrome Outer Rim of Signature DYNOVA Capsule -->
+    <path
+        android:fillColor="#E5E5E5"
+        android:pathData="M35,41h38a13,13 0 0,1 0,26h-38a13,13 0 0,1 0,-26z" />
+    <!-- Piano Black Capsule Core -->
+    <path
+        android:fillColor="#080808"
+        android:pathData="M35.5,42.5h37a11.5,11.5 0 0,1 0,23h-37a11.5,11.5 0 0,1 0,-23z" />
+    <!-- Specular Top Ceiling Highlight -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M40,43.5h28a0.75,0.75 0 0,1 0,1.5h-28a0.75,0.75 0 0,1 0,-1.5z" />
+    <!-- Left Camera Lens Ring -->
+    <path
+        android:fillColor="#BFC3C7"
+        android:pathData="M38,49.5a4.5,4.5 0 1,1 -0.01,0z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M38,51.2a2.8,2.8 0 1,1 -0.01,0z" />
+    <!-- Right Monochrome Music Waveform Bars -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M58,51h2.2v6h-2.2zM62.5,48.5h2.2v11h-2.2zM67,50h2.2v8h-2.2zM71.5,52h2.2v4h-2.2z" />
+</vector>

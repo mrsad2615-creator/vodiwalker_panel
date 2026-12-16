@@ -364,6 +364,29 @@ button, [role='button'], .tab, .sidebar-overlay { -webkit-tap-highlight-color: t
   background-image: linear-gradient(180deg, var(--vw-surface-hi), var(--vw-surface-lo));
   box-shadow: var(--vw-shadow-sm);
 }
+/* Light mode completion: the templates express their surfaces as translucent
+   white overlays, which vanish on a white page.  Re-express the same surfaces
+   with the light token set so the hierarchy survives. */
+[data-theme='light'] :where(.card, .stat-card, .ib-card, .resource-card, .mini-panel,
+  .tpl-preview, .appearance-card, .preview-window) {
+  background-image: linear-gradient(180deg, var(--vw-surface-hi), var(--vw-surface-lo));
+  border-color: var(--vw-line);
+}
+[data-theme='light'] :where(.ib-quickstats > div, .ib-section, .ib-opt, .ib-opt .ib-opt-icon,
+  .message-row, .client-row, .diag-item, .inbound-strip > div, .areq-row,
+  .admins-summary .sum, .command-points span, .preview-side div, .pv-cards span,
+  .appearance-field, .appearance-toggle, .client-create) {
+  background: var(--vw-panel-2);
+  border-color: var(--vw-line);
+}
+[data-theme='light'] :where(.message-row:hover, .tab:hover) {
+  background: var(--vw-accent-soft);
+}
+[data-theme='light'] :where(.tab .bd) { background: var(--vw-line-2); color: var(--vw-text); }
+[data-theme='light'] :where(.tab.on .bd) {
+  background: var(--vw-accent-solid);
+  color: var(--vw-accent-ink);
+}
 [data-theme='light'] :where(.rc-head i, .panel-head small, .diag-item small, .conn-foot) {
   color: var(--vw-sub-2);
 }

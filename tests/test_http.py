@@ -84,3 +84,34 @@ def test_login_page_error_message_is_html_escaped():
     html = main.login_error_html(payload)
     assert "<script>alert(1)</script>" not in html
     assert "&lt;script&gt;" in html
+
+
+def test_dashboard_renders_for_a_valid_session(loop, client, monkeypatch):
+    """Render the real dashboard document with an authenticated session.
+
+    ``is_valid_session`` is stubbed so the test never needs credentials and
+    ``ensure_default_*`` are stubbed so the test never writes to ``data/``.
+    Everything else is the production code path.
+    """
+
+    async def _session_ok(_cookie):
+        return True
+
+    async def _noop():
+        return None
+
+    monkeypatch.setattr(main, "is_valid_session", _session_ok)
+    monkeypatch.setattr(main, "ensure_default_categories", _noop)
+    monkeypatch.setattr(main, "ensure_default_link", _noop)
+
+    response = _get(loop, client, "/dashboard")
+    assert response.status_code == 200
+    body = response.text
+    assert body.count(f'id="{theme.STYLE_ID}"') == 1
+    assert 'data-vw-page="dashboard"' in body
+    assert 'id="vw-main"' in body
+    assert 'class="vw-skip"' in body
+    # the eleven tabs of the control center are all present exactly once
+    for page in ("overview", "links", "clientmgr", "categories", "subgroups",
+                 "plans", "reports", "admins", "activity", "messages", "settings"):
+        assert f'id="pg-{page}"' in body, page

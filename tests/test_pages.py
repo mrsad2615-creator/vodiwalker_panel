@@ -145,3 +145,28 @@ def test_every_i18n_key_in_markup_exists(source, marker, label):
     used = set(re.findall(r"data-i18n(?:-placeholder)?=\"([^\"]+)\"", source))
     missing = sorted(used - known)
     assert missing == [], f"{label}: markup keys without translations: {missing}"
+
+
+DYNAMIC_IDS = {"mBase", "mNetwork", "mSecurity"}  # created at runtime by the link drawer
+
+
+@pytest.mark.parametrize("name,html", [("login", LOGIN), ("dashboard", DASHBOARD)])
+def test_ids_are_unique(name, html):
+    """Duplicate ids silently break getElementById and label/for wiring."""
+
+    ids = re.findall(r'id="([A-Za-z0-9_-]+)"', html)
+    duplicates = {value for value in ids if ids.count(value) > 1}
+    assert duplicates == set(), f"{name}: duplicate ids {sorted(duplicates)}"
+
+
+@pytest.mark.parametrize("name,html", [("login", LOGIN), ("dashboard", DASHBOARD)])
+def test_every_getelementbyid_target_exists(name, html):
+    markup_ids = set(re.findall(r'id="([A-Za-z0-9_-]+)"', html))
+    referenced = set(re.findall(r"getElementById\(\s*['\"]([A-Za-z0-9_-]+)['\"]\s*\)", html))
+    missing = sorted(referenced - markup_ids - DYNAMIC_IDS)
+    assert missing == [], f"{name}: JS looks up ids that do not exist: {missing}"
+
+
+@pytest.mark.parametrize("name,html", [("login", LOGIN), ("dashboard", DASHBOARD)])
+def test_no_unclosed_html_comments(name, html):
+    assert html.count("<!--") == html.count("-->"), f"{name}: unbalanced HTML comments"

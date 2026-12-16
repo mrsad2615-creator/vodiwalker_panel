@@ -22,7 +22,12 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
   const closeRef = useRef(onClose);
   const sheetId = useRef(Symbol('sheet'));
   const reduceMotion = useReducedMotion();
-  closeRef.current = onClose;
+
+  // Keep the latest onClose inside the effect-controlled callback path. Never
+  // assign refs during render — that breaks concurrent semantics.
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
 
   useEffect(() => {
     if (!open) return;

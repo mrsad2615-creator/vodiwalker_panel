@@ -176,11 +176,12 @@ export function ActivityHeatmap({
     return verticalMonths[verticalMonths.length - 1]?.jm ?? 1;
   }, [cells, selectedDateKey, todayKey, verticalMonths]);
 
-  const [focusedMonth, setFocusedMonth] = useState<number>(activeFocusMonth);
-
-  useEffect(() => {
-    setFocusedMonth(activeFocusMonth);
-  }, [activeFocusMonth]);
+  // Month pill / cell selection is a user override; the derived month from the
+  // data (selected day or today) is the fallback. Kept in state only when the
+  // user has actually picked a month, so the fallback can't go stale.
+  const [userMonth, setUserMonth] = useState<{ jm: number; for: number } | null>(null);
+  const focusedMonth = userMonth && userMonth.for === activeFocusMonth ? userMonth.jm : activeFocusMonth;
+  const setFocusedMonth = (jm: number) => setUserMonth({ jm, for: activeFocusMonth });
 
   // Smoothly scroll horizontal grid near today
   useEffect(() => {

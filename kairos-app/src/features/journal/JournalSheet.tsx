@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { Numeric } from '@/components/ui/Numeric';
 import { upsertJournalEntry } from '@/lib/db';
@@ -32,41 +32,37 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
   // Hydrate exactly once per opening — and never again after the reader has
   // touched a field. The live query pushes a new `entry` the instant the mood is
   // stored, so the row can arrive *while* the sentence is being typed: keying the
-  // effect on `entry.id` alone re-hydrated `new-<date>` → `journal-<date>` and
+  // hydration on `entry.id` alone re-hydrated `new-<date>` → `journal-<date>` and
   // wiped the input (the "my note disappeared" bug). Dirty wins over fresh data;
-  // the sheet is a draft until it is saved or closed.
-  const hydratedRef = useRef<string | null>(null);
-  const originalRef = useRef<JournalEntry | null>(null);
-  const dirtyRef = useRef(false);
-  useEffect(() => {
-    if (!open) {
-      hydratedRef.current = null;
-      originalRef.current = null;
-      dirtyRef.current = false;
-      setConfirmOverwrite(false);
-      return;
-    }
-    if (dirtyRef.current) return;
-    const key = entry?.id ?? `new-${dateKey}`;
-    if (hydratedRef.current === key) return;
-    hydratedRef.current = key;
-    originalRef.current = entry ?? null;
+  // the sheet is a draft until it is saved or closed. State is adjusted during
+  // render, never in an effect.
+  const hydrationKey = entry?.id ?? `new-${dateKey}`;
+  const [hydration, setHydration] = useState<{ key: string; original: JournalEntry | null } | null>(null);
+  if (open && hydration?.key !== hydrationKey) {
+    const original = entry ?? null;
     const draft = readJournalDraft(dateKey);
     if (draft) {
-      dirtyRef.current = true;
       setRecoveredDraftDate(dateKey);
       setMood(draft.mood);
       setHighlight(draft.highlight);
       setNote(draft.note);
-      return;
+    } else {
+      setRecoveredDraftDate(null);
+      setMood(original?.mood ?? 3);
+      setHighlight(original?.highlight ?? '');
+      setNote(original?.note ?? '');
     }
-    setMood(entry?.mood ?? 3);
-    setHighlight(entry?.highlight ?? '');
-    setNote(entry?.note ?? '');
-  }, [open, entry, dateKey]);
+    setHydration({ key: hydrationKey, original });
+  }
+  if (!open && hydration !== null) {
+    // Sheet closed — clear hydration and the draft-confirm state entirely;
+    // the fields stay mounted for a buttery exit animation and re-hydrate on
+    // the next open.
+    setHydration(null);
+    setConfirmOverwrite(false);
+  }
 
   const touch = (patch: Partial<Pick<JournalEntry, 'mood' | 'highlight' | 'note'>> = {}) => {
-    dirtyRef.current = true;
     writeJournalDraft(dateKey, {
       mood: patch.mood ?? mood,
       highlight: patch.highlight ?? highlight,
@@ -81,7 +77,7 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
     if (saving) return;
     setSaving(true);
     try {
-      await upsertJournalEntry(dateKey, { mood, highlight: highlight.trim(), note: note.trim() }, originalRef.current);
+      await upsertJournalEntry(dateKey, { mood, highlight: highlight.trim(), note: note.trim() }, hydration?.original ?? null);
       clearJournalDraft(dateKey);
       setRecoveredDraftDate(null);
       pushToast({
@@ -114,7 +110,7 @@ export function JournalSheet({ open, dateKey = getTodayKey(), entry, onClose }: 
           </div>}
           <div className="flex items-center justify-between gap-3">
             <span className="text-[11px] text-[var(--text-3)]">{entry ? 'این روز قبلاً نوشته شده؛ ویرایش می‌شود.' : 'یک خط کافی است.'}</span>
-            <button type="button" onClick={() => { if (originalRef.current) setConfirmOverwrite(true); else void save(); }} disabled={saving}
+            <button type="button" onClick={() => { if (hydration?.original) setConfirmOverwrite(true); else void save(); }} disabled={saving}
               className="min-h-12 rounded-2xl bg-[var(--accent)] px-6 py-3 text-sm font-bold text-[var(--accent-on)] shadow-[0_10px_28px_-16px_var(--accent)] disabled:opacity-60">
               {saving ? 'در حال ذخیره' : 'ذخیرهٔ روز'}
             </button>

@@ -1,0 +1,25 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /kairos-app
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 8
+    groups:
+      production-dependencies:
+        dependency-type: production
+      development-tooling:
+        dependency-type: development
+    labels: [dependencies, automated-review]
+  - package-ecosystem: gradle
+    directory: /kairos-app/android
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies, android]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    labels: [dependencies, github-actions]

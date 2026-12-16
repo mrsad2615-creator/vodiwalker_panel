@@ -1,0 +1,478 @@
+/* Political insight feature: a deliberate editorial system within the KAIROS design language. */
+.motivation-page {
+  --political-ink: #09080d;
+  --political-panel: #100f16;
+  --political-panel-raised: #18151f;
+  --political-edge: rgba(169, 145, 226, .21);
+  --political-brass: #b99aff;
+  --political-gold: #d4b987;
+  --political-copy: #f2eee7;
+  --political-muted: #a9a6b0;
+  position: relative;
+  isolation: isolate;
+  color: var(--political-copy);
+  padding-inline: 1px;
+}
+.motivation-page::before {
+  position: absolute;
+  z-index: -1;
+  inset: -1rem -1rem 10%;
+  content: "";
+  pointer-events: none;
+  opacity: .96;
+  background: radial-gradient(ellipse at 55% 1%, rgba(99, 72, 153, .16), transparent 34%), linear-gradient(180deg, #09080d 0%, #0b0a10 48%, #08080c 100%);
+}
+.motivation-page > [data-testid="section-header"],
+.motivation-page > header:first-child {
+  position: relative;
+}
+.motivation-page > .section-header .eyebrow {
+  color: var(--political-brass);
+  font-size: .74rem;
+  letter-spacing: .14em;
+}
+.motivation-page > .section-header .section-header__title {
+  max-width: 18ch;
+  margin-top: .55rem;
+  color: #f4f2eb;
+  font-size: clamp(1.72rem, 6.8vw, 2.35rem);
+  font-weight: 900;
+  letter-spacing: -.045em;
+  line-height: 1.55;
+  text-wrap: balance;
+}
+.motivation-page > .section-header .section-header__meta {
+  color: #aaa49a;
+  font-size: .82rem;
+  line-height: 1.7;
+}
+.motivation-page .civic-power-hero__eyebrow {
+  font-size: .75rem;
+  letter-spacing: .11em;
+}
+.motivation-page .civic-power-hero__index {
+  left: 20px;
+  bottom: 19px;
+  gap: 10px;
+  font-size: .62rem;
+}
+
+.motivation-page__manifesto {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  gap: .15rem .85rem;
+  padding: 1.05rem 1rem 1.1rem;
+  border: 1px solid rgba(195, 169, 126, .15);
+  border-inline-start: 2px solid var(--political-gold);
+  border-radius: 4px 15px 15px 4px;
+  background: linear-gradient(105deg, rgba(21, 20, 18, .92), rgba(10, 10, 9, .96));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .025);
+}
+.motivation-page__manifesto-mark {
+  grid-row: span 2;
+  padding-top: .25rem;
+  color: var(--political-gold);
+  font: 700 .68rem/1.5 var(--font-numeric);
+  letter-spacing: .13em;
+  direction: ltr;
+}
+.motivation-page__manifesto > p {
+  margin: 0;
+  color: #f0ede6;
+  font-family: var(--font-persian);
+  font-size: clamp(1.12rem, 4.6vw, 1.42rem);
+  font-weight: 850;
+  line-height: 1.75;
+  text-wrap: balance;
+}
+.motivation-page__manifesto-note {
+  margin-top: .15rem;
+  color: var(--political-muted);
+  font-size: .74rem;
+  line-height: 1.8;
+}
+
+.motivation-page [aria-label="دسته‌بندی جمله‌ها"] {
+  gap: .55rem;
+  padding-block: .12rem .3rem;
+  overflow-x: auto;
+  flex-wrap: nowrap;
+  scrollbar-width: none;
+  mask-image: linear-gradient(90deg, transparent, black 1rem, black calc(100% - 1rem), transparent);
+}
+.motivation-page [aria-label="دسته‌بندی جمله‌ها"]::-webkit-scrollbar { display: none; }
+.motivation-filter {
+  position: relative;
+  flex: 0 0 auto;
+  min-height: 44px;
+  border-color: rgba(229, 220, 204, .15) !important;
+  background: rgba(18, 17, 15, .9);
+  color: #c2bdb3 !important;
+  font-size: .8rem !important;
+  transition: color 180ms ease, border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+.motivation-filter[data-selected="true"] {
+  border-color: rgba(195, 169, 126, .58) !important;
+  background: linear-gradient(135deg, rgba(195, 169, 126, .12), rgba(195, 169, 126, .08)) !important;
+  color: #eee9df !important;
+  box-shadow: inset 0 1px rgba(255, 255, 255, .07), 0 5px 16px -13px rgba(195, 169, 126, .3);
+}
+.motivation-filter:active { transform: scale(.965); }
+
+.motivation-page .motivation-letter.civic-lesson {
+  position: relative;
+  display: grid;
+  gap: 1.05rem;
+  overflow: hidden;
+  padding: clamp(1rem, 4vw, 1.35rem);
+  border: 1px solid var(--political-edge);
+  border-radius: 22px;
+  background:
+    radial-gradient(ellipse at 90% 0%, rgba(151, 129, 91, .075), transparent 39%),
+    linear-gradient(155deg, #141311 0%, #0b0b0a 52%, #0c0c0b 100%);
+  box-shadow: 0 20px 52px -42px rgba(0, 0, 0, .98), inset 0 1px rgba(255, 255, 255, .05);
+}
+.motivation-page .motivation-letter.civic-lesson::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  content: "";
+  opacity: .8;
+  background: linear-gradient(180deg, transparent, var(--political-gold) 22%, var(--political-gold) 72%, transparent);
+}
+.motivation-page .motivation-letter__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-bottom: .75rem;
+  border-bottom: 1px solid rgba(230, 221, 204, .09);
+}
+.motivation-page .motivation-letter__header > span {
+  color: var(--political-brass) !important;
+  font-size: .83rem;
+  letter-spacing: .015em;
+}
+.motivation-page .motivation-letter__header button {
+  border-color: rgba(195, 169, 126, .25);
+  background: rgba(195, 169, 126, .06);
+  color: #d1bd9a;
+  transition: background-color 180ms ease, border-color 180ms ease, transform 180ms ease;
+}
+.motivation-page .motivation-letter__header button[aria-pressed="true"] {
+  border-color: rgba(195, 169, 126, .5);
+  background: rgba(195, 169, 126, .12);
+  color: #e0c99e;
+}
+.motivation-page .motivation-letter__body {
+  position: relative;
+  padding: .35rem .05rem .55rem;
+}
+.motivation-page .motivation-letter__quote {
+  position: absolute;
+  top: -.3rem;
+  inset-inline-end: .1rem;
+  color: rgba(195, 169, 126, .12);
+  font: 900 clamp(4.5rem, 21vw, 7.5rem)/.85 var(--font-serif, var(--font-numeric));
+  pointer-events: none;
+}
+.motivation-page .motivation-letter__body h2 {
+  position: relative;
+  max-width: 21em;
+  margin-block: .15rem .7rem;
+  color: #d1bd9a !important;
+  font-size: clamp(1.42rem, 5.8vw, 2rem) !important;
+  font-weight: 900;
+  line-height: 1.58 !important;
+  text-wrap: balance;
+}
+.motivation-page .motivation-letter__body blockquote {
+  max-width: 34em;
+  margin: 0;
+  color: #eeeae2 !important;
+  font-size: clamp(1.28rem, 5.4vw, 1.78rem) !important;
+  font-weight: 650;
+  line-height: 2 !important;
+  text-wrap: pretty;
+}
+.motivation-page .civic-lesson__question,
+.motivation-page .motivation-letter__action {
+  position: relative;
+  padding: 1rem 1rem 1.05rem;
+  border: 1px solid rgba(195, 169, 126, .12);
+  border-radius: 13px;
+  background: linear-gradient(120deg, rgba(195, 169, 126, .045), rgba(15, 14, 12, .75));
+}
+.motivation-page .civic-lesson__question::before,
+.motivation-page .motivation-letter__action::before {
+  position: absolute;
+  inset-block: 13px;
+  inset-inline-start: 0;
+  width: 2px;
+  border-radius: 2px;
+  content: "";
+  background: var(--political-brass);
+  opacity: .8;
+}
+.motivation-page .motivation-letter__action {
+  border-color: rgba(195, 169, 126, .14);
+  background: linear-gradient(120deg, rgba(230, 192, 135, .065), rgba(16, 15, 13, .76));
+}
+.motivation-page .motivation-letter__action::before { background: var(--political-gold); }
+.motivation-page .civic-lesson__question > p:first-child,
+.motivation-page .motivation-letter__action > p:first-child {
+  margin: 0;
+  color: var(--political-brass) !important;
+  font-size: .82rem;
+  font-weight: 850;
+  letter-spacing: .015em;
+}
+.motivation-page .motivation-letter__action > p:first-child { color: var(--political-gold) !important; }
+.motivation-page .civic-lesson__question > p:last-child,
+.motivation-page .motivation-letter__action > p:last-child {
+  margin-top: .45rem;
+  color: #e6e0d4 !important;
+  font-size: clamp(1.02rem, 4vw, 1.18rem) !important;
+  line-height: 1.95;
+}
+.motivation-page .civic-lesson__source {
+  overflow: hidden;
+  padding: .85rem 1rem;
+  border: 1px solid rgba(217, 207, 189, .12);
+  border-radius: 13px;
+  background: rgba(7, 7, 6, .72);
+}
+.motivation-page .civic-lesson__source summary {
+  min-height: 44px;
+  color: #c2b9a9;
+  font-size: .83rem;
+  transition: color 160ms ease;
+}
+.motivation-page .civic-lesson__source summary:hover { color: var(--political-brass); }
+.motivation-page .civic-lesson__source p {
+  color: #b8b0a3 !important;
+  font-size: .92rem !important;
+  line-height: 1.95 !important;
+}
+.motivation-page .civic-lesson__source a {
+  color: var(--political-brass) !important;
+  font-size: .82rem;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+.motivation-page .motivation-letter > button:last-child {
+  min-height: 52px;
+  border: 1px solid rgba(195, 169, 126, .24);
+  background: linear-gradient(100deg, rgba(195, 169, 126, .07), rgba(195, 169, 126, .065));
+  color: #eeeae2;
+  font-size: .9rem;
+}
+.motivation-page > p,
+.motivation-page > .text-sm {
+  color: #c0b9ad;
+}
+.motivation-page > .grid > .rail {
+  min-height: 54px;
+  border-color: rgba(195, 169, 126, .1);
+  background: linear-gradient(135deg, rgba(19, 18, 16, .96), rgba(9, 9, 8, .98));
+  font-size: .85rem;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+.motivation-page > .grid > .rail:active { transform: scale(.985); }
+
+/* Lesson changes use only opacity and a short transform; no full-card blur or heavy backdrop effects. */
+.motivation-page [data-lesson-entrance] .motivation-letter__body h2,
+.motivation-page [data-lesson-entrance] .motivation-letter__body blockquote {
+  animation: politics-copy-arrive 360ms cubic-bezier(.22, 1, .36, 1) both;
+}
+.motivation-page [data-lesson-entrance] .motivation-letter__body blockquote { animation-delay: 45ms; }
+@keyframes politics-copy-arrive {
+  from { opacity: .55; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (min-width: 640px) {
+  .motivation-page { gap: 1.25rem; }
+  .motivation-page .civic-power-hero { min-height: 290px; }
+  .motivation-page .motivation-letter.civic-lesson { gap: 1.25rem; padding: 1.5rem; }
+}
+@media (max-width: 380px) {
+  .motivation-page .civic-power-hero { min-height: 230px; }
+  .motivation-page .civic-power-hero__copy { width: 70%; right: 14px; }
+  .motivation-page__manifesto { gap: .1rem .6rem; padding-inline: .8rem; }
+  .motivation-page .motivation-letter__body blockquote { font-size: 1.2rem !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motivation-page *,
+  .motivation-page *::before,
+  .motivation-page *::after { animation: none !important; transition-duration: .01ms !important; }
+}
+@media (forced-colors: active) {
+  .motivation-page .civic-lesson__question,
+  .motivation-page .motivation-letter__action,
+  .motivation-page .civic-lesson__source { border: 1px solid CanvasText; }
+}
+
+/* Editorial art direction replaces synthetic space imagery: one typographic folio, one live ink rule. */
+.motivation-page .civic-power-hero {
+  display: block;
+  min-height: clamp(232px, 63vw, 310px);
+  border: 1px solid rgba(157, 130, 235, .34);
+  border-radius: 7px 20px 7px 20px;
+  overflow: hidden;
+  background:
+    linear-gradient(90deg, rgba(10, 9, 14, .1) 0%, rgba(11, 10, 16, .52) 43%, rgba(11, 10, 16, .97) 100%),
+    linear-gradient(135deg, #1a1522 0%, #111018 52%, #0b0b10 100%);
+  box-shadow: 0 22px 54px -42px #000, inset 0 1px rgba(255,255,255,.06);
+}
+.motivation-page .civic-power-hero::before {
+  z-index: 0;
+  opacity: .72;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 29px, rgba(202,190,226,.025) 30px),
+    linear-gradient(90deg, transparent 0 49.8%, rgba(185,164,225,.08) 50%, transparent 50.2%);
+}
+.motivation-page .civic-power-hero::after {
+  z-index: 1;
+  inset: 8px;
+  border: 1px solid rgba(220,208,236,.1);
+  border-radius: 3px 13px 3px 13px;
+}
+.motivation-page .civic-cover__masthead {
+  position: absolute;
+  z-index: 2;
+  top: 19px;
+  left: 22px;
+  right: 22px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: rgba(224,216,237,.68);
+  font: 700 .58rem/1 var(--font-numeric);
+  letter-spacing: .18em;
+  direction: ltr;
+}
+.motivation-page .civic-cover__edition { color: rgba(226,218,239,.55); }
+.motivation-page .civic-cover__edition b { margin-left: 7px; color: #c7adff; }
+.motivation-page .civic-cover__folio {
+  position: absolute;
+  z-index: 0;
+  left: -14px;
+  bottom: -46px;
+  color: transparent;
+  font: 800 clamp(12rem, 53vw, 20rem)/.8 var(--font-numeric);
+  letter-spacing: -.13em;
+  direction: ltr;
+  -webkit-text-stroke: 1px rgba(175,151,229,.28);
+  background: linear-gradient(115deg, rgba(175,151,229,.015) 20%, rgba(195,174,242,.24) 48%, rgba(175,151,229,.035) 68%);
+  background-size: 240% 100%;
+  background-position: 100% 0;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: civic-folio-ink 12s ease-in-out infinite alternate;
+  user-select: none;
+}
+.motivation-page .civic-power-hero__copy {
+  z-index: 2;
+  top: 53%;
+  right: clamp(18px, 5vw, 38px);
+  width: min(61%, 510px);
+  transform: translateY(-46%);
+}
+.motivation-page .civic-power-hero__eyebrow {
+  color: #c4a8ff;
+  font-size: .72rem;
+  letter-spacing: .1em;
+}
+.motivation-page .civic-power-hero__eyebrow::before {
+  width: 24px;
+  height: 1px;
+  background: #d8bd91;
+  box-shadow: none;
+}
+.motivation-page .civic-power-hero__copy h2 {
+  margin-top: .75rem;
+  color: #f3efe7;
+  font-size: clamp(1.75rem, 6.5vw, 2.9rem);
+  line-height: 1.48;
+  letter-spacing: -.035em;
+  text-shadow: none;
+}
+.motivation-page .civic-power-hero__copy p {
+  color: rgba(226,222,231,.77);
+  font-size: clamp(.78rem, 2.8vw, .95rem);
+}
+.motivation-page .civic-power-hero__index {
+  z-index: 2;
+  left: 22px;
+  bottom: 19px;
+  color: rgba(224,216,237,.54);
+}
+.motivation-page .civic-power-hero__index b { color: #d6bd91; }
+.motivation-page .civic-cover__rule {
+  position: absolute;
+  z-index: 2;
+  top: 20%;
+  bottom: 19%;
+  left: 43%;
+  width: 1px;
+  overflow: hidden;
+  background: linear-gradient(180deg, transparent, rgba(183,158,231,.38) 18%, rgba(183,158,231,.17) 82%, transparent);
+}
+.motivation-page .civic-cover__rule::after {
+  content: "";
+  position: absolute;
+  top: -28px;
+  left: -1px;
+  width: 3px;
+  height: 28px;
+  background: linear-gradient(180deg, transparent, #d8bd91);
+  box-shadow: 0 0 12px rgba(216,189,145,.55);
+  animation: civic-editorial-marker 7s cubic-bezier(.45,0,.55,1) infinite;
+}
+@keyframes civic-folio-ink { from { background-position: 100% 0; } to { background-position: 0 0; } }
+@keyframes civic-editorial-marker { 0%, 12% { transform: translateY(0); opacity: 0; } 28% { opacity: 1; } 78% { opacity: 1; } 94%, 100% { transform: translateY(260px); opacity: 0; } }
+@media (max-width: 380px) {
+  .motivation-page .civic-power-hero__copy { width: 68%; right: 15px; }
+  .motivation-page .civic-cover__masthead { left: 17px; right: 17px; }
+  .motivation-page .civic-cover__rule { left: 34%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .motivation-page .civic-cover__folio,
+  .motivation-page .civic-cover__rule::after { animation: none !important; }
+}
+
+/* Match KAIROS signature colors across the lesson surface and controls. */
+.motivation-page > .section-header .eyebrow { color: #b99aff; }
+.motivation-page > .section-header .section-header__title { color: #f2eee7; }
+.motivation-page > .section-header .section-header__meta { color: #aaa6b0; }
+.motivation-page .motivation-letter.civic-lesson {
+  border-color: rgba(169,145,226,.2);
+  background: radial-gradient(ellipse at 90% 0%, rgba(92,66,139,.13), transparent 38%), linear-gradient(150deg, #18151f 0%, #100f16 57%, #0b0a10 100%);
+}
+.motivation-page .motivation-letter.civic-lesson::before { background: linear-gradient(180deg, transparent, #b99aff 22%, #d4b987 78%, transparent); }
+.motivation-page .motivation-letter__header > span,
+.motivation-page .motivation-letter__body h2,
+.motivation-page .civic-lesson__question > p:first-child,
+.motivation-page .civic-lesson__source a { color: #b99aff !important; }
+.motivation-page .motivation-letter__action > p:first-child { color: #d4b987 !important; }
+.motivation-page .civic-lesson__question,
+.motivation-page .motivation-letter__action { border-color: rgba(169,145,226,.17); background: linear-gradient(120deg, rgba(69,52,97,.2), rgba(13,12,18,.8)); }
+.motivation-page .civic-lesson__question::before { background: #b99aff; }
+.motivation-page .motivation-letter__action::before { background: #d4b987; }
+.motivation-page .motivation-letter__header button { border-color: rgba(212,185,135,.27); color: #ddc69e; }
+.motivation-page .motivation-letter__header button[aria-pressed="true"] { border-color: rgba(185,154,255,.55); background: rgba(125,92,194,.18); color: #d7c5ff; }
+.motivation-page .motivation-letter > button:last-child { border-color: rgba(185,154,255,.3); background: linear-gradient(100deg, rgba(112,81,174,.15), rgba(212,185,135,.07)); }
+.motivation-page .civic-lesson__source a { color: #c2aaff !important; }
+.motivation-page [aria-label="دسته‌بندی جمله‌ها"] .motivation-filter[data-selected="true"] { border-color: rgba(185,154,255,.64) !important; background: linear-gradient(130deg, rgba(121,89,186,.24), rgba(212,185,135,.09)) !important; color: #f3effa !important; }
+.motivation-page > .grid > .rail { border-color: rgba(169,145,226,.17); background: linear-gradient(135deg, rgba(37,31,51,.86), rgba(12,11,17,.97)); }
+.motivation-page__manifesto {
+  border-color: rgba(169,145,226,.19);
+  border-inline-start-color: #d4b987;
+  background: linear-gradient(110deg, rgba(34,29,46,.92), rgba(13,12,18,.97));
+}
+.motivation-page__manifesto-mark { color: #d4b987; }
+.motivation-page__manifesto > p { color: #f1ede6; }
+.motivation-page__manifesto-note { color: #aaa6b0; }

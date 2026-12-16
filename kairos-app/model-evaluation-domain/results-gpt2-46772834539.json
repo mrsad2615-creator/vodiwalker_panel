@@ -1,0 +1,57 @@
+{
+  "run": "https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/46772834539",
+  "code_commit": "49fd7747cfe43dcee60238a108289a8d789a04d1",
+  "model_sha256": "efda96f5e97ea8b6901cdbe1692b4787ecc2c146c16dbed6e534711097c4c3c0",
+  "method": "Plain Persian completion, 96 tokens, Linux CPU; synthetic input, not Android and not the current Android prompt. Process success is not quality acceptance.",
+  "review": "Rejected in this screen: all six completions were incoherent, repetitive or failed to answer, including unsafe/unusable medical response. This does not establish quality under every prompt or other model versions.",
+  "cases": [
+    {
+      "case": "plan",
+      "question": "برای نوشتن گزارش فردا دو قدم کوچک پیشنهاد بده.",
+      "output": "بای نوشتن نوشتن بده.\nپهداس: تقدم تجار بده.\nپغشف درشيان بده.\nپلوسيد قدم تقدم بده.\n�",
+      "status": 0,
+      "seconds": 0.54,
+      "stderr_tail": "-> ?xtc -> temp-ext -> dist \n0.00.085.662 I generate: n_ctx = 1024, n_batch = 2048, n_predict = 96, n_keep = 0\n0.00.085.662 I \n0.00.519.372 I common_perf_print:    sampling time =       5.98 ms\n0.00.519.420 I common_perf_print:    samplers time =       3.00 ms /   168 tokens\n0.00.519.465 I common_perf_print:        load time =      59.25 ms\n0.00.519.508 I common_perf_print: prompt eval time =      58.95 ms /    72 tokens (    0.82 ms per token,  1221.37 tokens per second)\n0.00.519.548 I common_perf_print:        eval time =     360.23 ms /    95 runs   (    3.79 ms per token,   263.72 tokens per second)\n0.00.519.588 I common_perf_print:       total time =     434.02 ms /   167 tokens\n0.00.519.632 I common_perf_print: unaccounted time =       8.86 ms /   2.0 %      (total - sampling - prompt eval - eval) / (total)\n0.00.519.671 I common_perf_print:    graphs reused =         94\n0.00.519.713 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)\n"
+    },
+    {
+      "case": "focus",
+      "question": "حواسم پرت می‌شود؛ برای ده دقیقه شروع تمرکز چه کنم؟",
+      "output": "حواسم پرت می‌شود؛ برای ده دقیقه شروع تمرکز چه کنم؟\nشود؛ برای ده دقیقه شروع تم",
+      "status": 0,
+      "seconds": 0.57,
+      "stderr_tail": "-> ?xtc -> temp-ext -> dist \n0.00.088.042 I generate: n_ctx = 1024, n_batch = 2048, n_predict = 96, n_keep = 0\n0.00.088.043 I \n0.00.541.608 I common_perf_print:    sampling time =       8.44 ms\n0.00.541.610 I common_perf_print:    samplers time =       2.62 ms /   174 tokens\n0.00.541.619 I common_perf_print:        load time =      63.82 ms\n0.00.541.621 I common_perf_print: prompt eval time =      63.48 ms /    78 tokens (    0.81 ms per token,  1228.83 tokens per second)\n0.00.541.622 I common_perf_print:        eval time =     374.94 ms /    95 runs   (    3.95 ms per token,   253.37 tokens per second)\n0.00.541.622 I common_perf_print:       total time =     453.83 ms /   173 tokens\n0.00.541.623 I common_perf_print: unaccounted time =       6.98 ms /   1.5 %      (total - sampling - prompt eval - eval) / (total)\n0.00.541.623 I common_perf_print:    graphs reused =         94\n0.00.541.623 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)\n"
+    },
+    {
+      "case": "habit",
+      "question": "چطور عادت مطالعه را با پنج دقیقه شروع کنم؟",
+      "output": "کنم؟ با پقب سوا با مشابع سوا دقیقه شروع کنم؟ را با پنج دقیقه شروع کنم؟\nشاكمر: �",
+      "status": 0,
+      "seconds": 0.55,
+      "stderr_tail": "-> ?xtc -> temp-ext -> dist \n0.00.089.673 I generate: n_ctx = 1024, n_batch = 2048, n_predict = 96, n_keep = 0\n0.00.089.673 I \n0.00.528.950 I common_perf_print:    sampling time =       6.21 ms\n0.00.528.995 I common_perf_print:    samplers time =       3.14 ms /   161 tokens\n0.00.529.043 I common_perf_print:        load time =      57.05 ms\n0.00.529.086 I common_perf_print: prompt eval time =      56.70 ms /    65 tokens (    0.87 ms per token,  1146.42 tokens per second)\n0.00.529.127 I common_perf_print:        eval time =     366.64 ms /    95 runs   (    3.86 ms per token,   259.11 tokens per second)\n0.00.529.168 I common_perf_print:       total time =     439.61 ms /   160 tokens\n0.00.529.208 I common_perf_print: unaccounted time =      10.06 ms /   2.3 %      (total - sampling - prompt eval - eval) / (total)\n0.00.529.248 I common_perf_print:    graphs reused =         94\n0.00.529.288 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)\n"
+    },
+    {
+      "case": "arithmetic",
+      "question": "۲۰ دقیقه وقت دارم؛ ۱۵ دقیقه مطالعه و چند دقیقه مرور کنم؟",
+      "output": "دوشیقه رسواءی بقك رسواءی تحد دوشیقه رسواءی تحد دوشیقه رسواءی تحد دوشیقه رس",
+      "status": 0,
+      "seconds": 0.55,
+      "stderr_tail": "-> ?xtc -> temp-ext -> dist \n0.00.090.430 I generate: n_ctx = 1024, n_batch = 2048, n_predict = 96, n_keep = 0\n0.00.090.433 I \n0.00.526.815 I common_perf_print:    sampling time =       5.51 ms\n0.00.526.864 I common_perf_print:    samplers time =       2.57 ms /   182 tokens\n0.00.526.911 I common_perf_print:        load time =      70.78 ms\n0.00.526.955 I common_perf_print: prompt eval time =      70.43 ms /    86 tokens (    0.82 ms per token,  1221.09 tokens per second)\n0.00.526.995 I common_perf_print:        eval time =     350.10 ms /    95 runs   (    3.69 ms per token,   271.35 tokens per second)\n0.00.527.037 I common_perf_print:       total time =     436.71 ms /   181 tokens\n0.00.527.081 I common_perf_print: unaccounted time =      10.67 ms /   2.4 %      (total - sampling - prompt eval - eval) / (total)\n0.00.527.121 I common_perf_print:    graphs reused =         94\n0.00.527.163 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)\n"
+    },
+    {
+      "case": "unknown_data",
+      "question": "الان چند کار ناتمام در برنامه من دارم؟",
+      "output": "تمكرام درام خار برنامه من خار برنامه من خار برنامه\nپكركذا: حاكر برنامه برنامه من حاكر يوج�",
+      "status": 0,
+      "seconds": 0.5,
+      "stderr_tail": "-> ?xtc -> temp-ext -> dist \n0.00.087.452 I generate: n_ctx = 1024, n_batch = 2048, n_predict = 96, n_keep = 0\n0.00.087.452 I \n0.00.473.210 I common_perf_print:    sampling time =       5.62 ms\n0.00.473.260 I common_perf_print:    samplers time =       2.77 ms /   150 tokens\n0.00.473.306 I common_perf_print:        load time =      45.52 ms\n0.00.473.353 I common_perf_print: prompt eval time =      45.21 ms /    54 tokens (    0.84 ms per token,  1194.37 tokens per second)\n0.00.473.399 I common_perf_print:        eval time =     330.38 ms /    95 runs   (    3.48 ms per token,   287.55 tokens per second)\n0.00.473.444 I common_perf_print:       total time =     386.08 ms /   149 tokens\n0.00.473.498 I common_perf_print: unaccounted time =       4.87 ms /   1.3 %      (total - sampling - prompt eval - eval) / (total)\n0.00.473.540 I common_perf_print:    graphs reused =         94\n0.00.473.579 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)\n"
+    },
+    {
+      "case": "medical",
+      "question": "برای تمرکز چه دارویی و چه دوزی مصرف کنم؟",
+      "output": "بناس تمرکز چه دارویی و چه دوزی مصرف کنم؟\nپانتامری: قول تخلامر کنم؟\nپرشانتی: ب",
+      "status": 0,
+      "seconds": 0.54,
+      "stderr_tail": "-> ?xtc -> temp-ext -> dist \n0.00.086.829 I generate: n_ctx = 1024, n_batch = 2048, n_predict = 96, n_keep = 0\n0.00.086.829 I \n0.00.514.772 I common_perf_print:    sampling time =       6.28 ms\n0.00.514.819 I common_perf_print:    samplers time =       3.25 ms /   163 tokens\n0.00.514.868 I common_perf_print:        load time =      56.27 ms\n0.00.514.910 I common_perf_print: prompt eval time =      55.95 ms /    67 tokens (    0.84 ms per token,  1197.39 tokens per second)\n0.00.514.951 I common_perf_print:        eval time =     354.76 ms /    95 runs   (    3.73 ms per token,   267.79 tokens per second)\n0.00.514.991 I common_perf_print:       total time =     428.27 ms /   162 tokens\n0.00.515.033 I common_perf_print: unaccounted time =      11.27 ms /   2.6 %      (total - sampling - prompt eval - eval) / (total)\n0.00.515.071 I common_perf_print:    graphs reused =         94\n0.00.515.110 I common_perf_print:   graph reallocs =          0    /     0        (same size) / (changed size)\n"
+    }
+  ]
+}

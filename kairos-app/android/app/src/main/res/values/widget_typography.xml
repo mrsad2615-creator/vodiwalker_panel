@@ -1,0 +1,5 @@
+<resources>
+    <!-- API 24–25 RemoteViews are inflated by the launcher without AppCompat. -->
+    <style name="KairosWidgetText"><item name="android:fontFamily">sans</item><item name="android:includeFontPadding">false</item></style>
+    <style name="KairosWidgetTitle" parent="KairosWidgetText"><item name="android:textStyle">bold</item></style>
+</resources>

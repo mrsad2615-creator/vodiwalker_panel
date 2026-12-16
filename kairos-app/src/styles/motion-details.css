@@ -1,0 +1,358 @@
+/*
+ * KAIROS motion detail layer.
+ * Semantic hooks in charts, progress rings, buttons and section typography let
+ * each visual respond to user input without altering its meaning or data.
+ */
+
+/* SVG chart materials: quiet glass fill and a drawn-in axis establish depth. */
+.kairos-chart {
+  overflow: visible;
+  contain: layout style;
+  isolation: isolate;
+  --chart-ink: var(--accent-fg);
+  --chart-water: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+.kairos-chart :where(line, path, circle, rect, text) {
+  vector-effect: non-scaling-stroke;
+}
+.kairos-chart :where(line) {
+  transition: stroke-opacity 240ms ease, stroke-width 240ms ease;
+}
+.kairos-chart :where(text) {
+  transition: fill 180ms ease, opacity 180ms ease;
+}
+.kairos-chart--area [data-chart-line] {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: kairos-chart-trace 1.15s var(--motion-ease-out) 80ms forwards;
+}
+.kairos-chart--area path[fill^="url"] {
+  transform-origin: center bottom;
+  animation: kairos-chart-liquid-rise 780ms var(--motion-ease-out) 90ms both;
+}
+.kairos-chart[data-chart-motion="standard"] [data-chart-line] {
+  animation: none !important;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+}
+.kairos-chart[data-chart-motion="standard"] path[fill^="url"] { animation: none !important; }
+.kairos-chart[data-chart-motion="standard"] .kairos-chart__datum > rect:not(:first-child) { animation: none !important; }
+.kairos-chart--area circle:not(.kairos-chart__ripple) {
+  transition: r 190ms var(--motion-ease-spring), fill-opacity 190ms ease;
+}
+.kairos-chart--area circle:not(.kairos-chart__ripple):hover {
+  r: 3;
+  fill-opacity: 1;
+}
+.kairos-chart--bar .kairos-chart__datum {
+  outline: none;
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: opacity 180ms ease;
+}
+.kairos-chart--bar .kairos-chart__datum:focus-visible,
+.kairos-chart--bar .kairos-chart__datum[data-chart-active="true"] {
+  opacity: 1;
+}
+.kairos-chart__ripple {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: kairos-data-ripple 620ms var(--motion-ease-out) both;
+}
+.kairos-chart [data-chart-index]:focus-visible rect:first-child {
+  fill: color-mix(in srgb, var(--accent-fg) 8%, transparent);
+}
+.kairos-chart [data-chart-index]:focus-visible text {
+  fill: var(--accent-fg);
+  font-weight: 800;
+}
+
+/* Card family: the material changes by role, not by applying one glass preset. */
+[data-motion-surface="hero"] {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+[data-motion-surface="hero"]::after {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  content: "";
+  pointer-events: none;
+  opacity: .42;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-fg) 6%, transparent), transparent 38%, color-mix(in srgb, var(--accent) 7%, transparent));
+}
+[data-motion-surface="subtle"] {
+  transition: background-color 260ms ease, border-color 260ms ease;
+}
+[data-motion-surface]:focus-within {
+  border-color: color-mix(in srgb, var(--accent-fg) 26%, var(--border));
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-motion-surface="default"]:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 12px 32px -28px color-mix(in srgb, var(--accent-fg) 45%, transparent);
+  }
+  [data-motion-surface="hero"]:hover::after {
+    opacity: .72;
+    background-position: 100% 0;
+    transition: opacity 340ms ease, background-position 700ms var(--motion-ease-out);
+  }
+}
+
+/* Loaders and skeletons communicate progress without pretending to be content. */
+.kairos-skeleton[data-motion-skeleton] {
+  position: relative;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--surface-2) 88%, var(--text-3) 12%);
+}
+.kairos-skeleton[data-motion-skeleton]::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  transform: translateX(120%);
+  background: linear-gradient(100deg, transparent 10%, color-mix(in srgb, var(--text) 9%, transparent) 48%, transparent 86%);
+  animation: skeleton-sweep 1.8s ease-in-out infinite;
+}
+.kairos-linear-progress[data-progress-motion="active"] > span {
+  transition: width 560ms var(--motion-ease-out);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent-fg) 30%, transparent);
+}
+.kairos-linear-progress[data-progress-motion="indeterminate"] > span {
+  animation: progress-travel 1.35s cubic-bezier(.45, 0, .55, 1) infinite;
+}
+.kairos-linear-progress[data-progress-motion="complete"] > span {
+  box-shadow: 0 0 9px color-mix(in srgb, var(--success) 35%, transparent);
+  transition: width 460ms var(--motion-ease-out), box-shadow 280ms ease;
+}
+.kairos-loading-ring[data-progress-motion="active"] svg circle:last-child {
+}
+[data-motion-empty] .empty-state__icon {
+  box-shadow: 0 8px 24px -20px color-mix(in srgb, var(--accent-fg) 50%, transparent);
+}
+
+/* The ring has three explicit visual states: idle, filling and complete. */
+.kairos-progress-ring { isolation: isolate; }
+.kairos-progress-ring svg { overflow: visible; }
+.kairos-progress-ring circle:last-child {
+  transition: filter 340ms ease, stroke-width 340ms var(--motion-ease-out);
+}
+.kairos-progress-ring[data-progress-motion="active"]::before {
+  position: absolute;
+  z-index: -1;
+  inset: 16%;
+  border-radius: 50%;
+  content: "";
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
+
+}
+.kairos-progress-ring[data-progress-motion="complete"] circle:last-child {
+  animation: progress-complete 520ms var(--motion-ease-spring) both;
+}
+
+/* Water-like motion follows interaction only; no perpetual chart motion. */
+.kairos-chart--area:hover [data-chart-line] {
+}
+.kairos-chart--area:focus-within [data-chart-line] {
+}
+.kairos-chart--area [data-chart-line] {
+  transition: filter 260ms ease;
+}
+.kairos-chart--area [data-chart-line]::after { content: none; }
+.kairos-chart--area [data-chart-line] + path {
+  opacity: .88;
+  transition: opacity 300ms ease;
+}
+.kairos-chart--area:hover [data-chart-line] + path { opacity: 1; }
+
+/* Clickable controls: tactile feedback is local, brief and never shifts neighbors. */
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a[href] {
+  -webkit-tap-highlight-color: transparent;
+}
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active,
+a[href]:active {
+  opacity: .94;
+}
+button:not(:disabled):focus-visible,
+[role="button"]:not([aria-disabled="true"]):focus-visible,
+a[href]:focus-visible {
+  outline-offset: 3px;
+  transition: outline-offset 180ms var(--motion-ease-out), box-shadow 220ms ease;
+}
+button:not(:disabled) > svg,
+[role="button"]:not([aria-disabled="true"]) > svg,
+a[href] > svg {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 220ms var(--motion-ease-out), filter 220ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  button:not(:disabled):hover > svg,
+  [role="button"]:not([aria-disabled="true"]):hover > svg,
+  a[href]:hover > svg {
+    transform: translateY(-1px) rotate(-3deg) scale(1.06);
+  }
+  button:not(:disabled):hover,
+  [role="button"]:not([aria-disabled="true"]):hover,
+  a[href]:hover {
+    box-shadow: 0 5px 18px -15px color-mix(in srgb, var(--accent-fg) 40%, transparent);
+  }
+}
+button:not(:disabled):active > svg,
+[role="button"]:not([aria-disabled="true"]):active > svg,
+a[href]:active > svg {
+  transform: scale(.88);
+  transition-duration: 90ms;
+}
+
+/* Duotone icon emphasis respects icon-library children and remains non-colour-only. */
+:where(button, a, [role="button"]) svg :where(path, circle, rect, line, polyline) {
+  transition: opacity 220ms ease, stroke 220ms ease, fill 220ms ease;
+}
+:where(button, a, [role="button"]):hover svg :where(path, circle, rect, line, polyline) {
+  stroke: color-mix(in srgb, currentColor 92%, var(--accent-fg));
+}
+:where(button, a, [role="button"]):focus-visible svg {
+}
+
+/* A precise active marker makes the floating dock easier to scan at a glance. */
+.kairos-nav-icon::after {
+  position: absolute;
+  inset-inline: 12px;
+  bottom: -4px;
+  height: 2px;
+  border-radius: 99px;
+  content: "";
+  opacity: 0;
+  transform: scaleX(.35);
+  transform-origin: center;
+  background: linear-gradient(90deg, transparent, var(--accent-fg), transparent);
+  transition: opacity 200ms ease, transform 280ms var(--motion-ease-out);
+}
+.kairos-nav-item[data-active="true"] .kairos-nav-icon::after {
+  opacity: .9;
+  transform: scaleX(1);
+}
+.kairos-nav-item[aria-current="page"] .kairos-nav-icon > svg {
+}
+@media (prefers-reduced-motion: reduce) {
+  .kairos-nav-icon::after { transition: none; }
+}
+
+/* Type is a material: variable font weight lifts on focus, not on every frame. */
+:where(h1, h2, h3, [data-motion-title]) {
+  text-wrap: balance;
+  transition: color 180ms ease;
+}
+[data-motion-section="focus"] :where(h1, h2, h3) {
+  text-shadow: 0 2px 24px color-mix(in srgb, var(--section-motion-accent) 12%, transparent);
+}
+[data-motion-section="motivation"] :where(h1, h2, h3) {
+  text-shadow: 0 2px 18px color-mix(in srgb, var(--section-motion-accent) 14%, transparent);
+}
+[data-motion-section="knowledge"] :where(h1, h2, h3) {
+  text-decoration-color: color-mix(in srgb, var(--section-motion-accent) 35%, transparent);
+  text-decoration-thickness: 1px;
+  text-underline-offset: .3em;
+}
+[data-motion-section] .num-geo,
+[data-motion-section] [data-numeric] {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+/* Component-specific spatial language, keyed to active routes. */
+[data-motion-section="tasks"] .kairos-chart--bar .kairos-chart__datum[data-chart-active="true"] { opacity: 1; }
+[data-motion-section="habits"] .kairos-progress-ring[data-progress-motion="complete"] { animation: habit-ring-pop 480ms var(--motion-ease-spring) both; }
+[data-motion-section="calendar"] .kairos-chart :where(line) { stroke-dasharray: 2 5; }
+[data-motion-section="focus"] .kairos-progress-ring[data-progress-motion="active"]::before { animation-duration: 6.2s; }
+[data-motion-section="analytics"] .kairos-chart--bar .kairos-chart__datum { transition-delay: 20ms; }
+[data-motion-section="settings"] :where(button, a) > svg { transition-duration: 180ms; }
+[data-motion-section="motivation"] .kairos-chart--area { --chart-water: color-mix(in srgb, #f0ad77 25%, transparent); }
+[data-motion-section="knowledge"] .kairos-chart :where(text) { letter-spacing: .015em; }
+
+/* Data-density tuning keeps visual hierarchy as the viewport narrows. */
+@media (max-width: 540px) {
+  .kairos-chart--area [data-chart-line] { filter: none; }
+  .kairos-chart__ripple { animation-duration: 480ms; }
+  .kairos-progress-ring[data-progress-motion="active"]::before { inset: 20%; }
+  :where(button, a, [role="button"]):hover > svg { transform: none; filter: none; }
+}
+@media (min-width: 900px) {
+  .kairos-chart--area:hover [data-chart-line] { stroke-width: 2.5; }
+}
+
+/* Motion setting overrides are explicit so standard mode truly stays still. */
+:root[data-motion="standard"] .kairos-chart--area [data-chart-line] {
+  animation: none !important;
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+}
+:root[data-motion="standard"] .kairos-chart__ripple,
+:root[data-motion="standard"] .kairos-progress-ring::before,
+:root[data-motion="standard"] .kairos-progress-ring[data-progress-motion="complete"] circle:last-child {
+  animation: none !important;
+}
+:root[data-motion="standard"] .kairos-progress-ring circle:last-child { transition: none !important; }
+:root[data-motion="ultra"] .kairos-chart__ripple { animation-duration: 780ms; }
+
+@keyframes skeleton-sweep {
+  0% { transform: translateX(120%); }
+  58%, 100% { transform: translateX(-120%); }
+}
+@keyframes progress-travel {
+  0% { transform: translateX(-125%); }
+  100% { transform: translateX(330%); }
+}
+@keyframes kairos-chart-trace {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes kairos-chart-liquid-rise {
+  from { opacity: .12; transform: scaleY(.08); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+@keyframes kairos-data-ripple {
+  0% { opacity: .7; transform: scale(.5); }
+  70% { opacity: .25; }
+  100% { opacity: 0; transform: scale(2.4); }
+}
+@keyframes progress-aura {
+  0%, 100% { opacity: .45; transform: scale(.94); }
+  50% { opacity: .9; transform: scale(1.06); }
+}
+@keyframes progress-complete {
+  0% { transform: scale(.93); }
+  55% { transform: scale(1.045); }
+  100% { transform: scale(1); }
+}
+@keyframes habit-ring-pop {
+  0% { transform: scale(.96); }
+  65% { transform: scale(1.035); }
+  100% { transform: scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kairos-chart *,
+  .kairos-chart *::before,
+  .kairos-chart *::after,
+  .kairos-progress-ring,
+  .kairos-progress-ring *,
+  button > svg,
+  [role="button"] > svg,
+  a > svg {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .kairos-chart--area [data-chart-line] { stroke-dashoffset: 0 !important; }
+}
+@media (forced-colors: active) {
+  .kairos-chart__ripple,
+  .kairos-progress-ring[data-progress-motion="active"]::before { display: none; }
+  .kairos-chart--bar .kairos-chart__datum:focus-visible { outline: 2px solid Highlight; }
+}

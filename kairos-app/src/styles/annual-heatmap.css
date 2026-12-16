@@ -1,0 +1,33 @@
+/* Annual heatmap — a bespoke, data-dense panorama tuned for the Persian calendar. */
+.annual-heatmap-card{position:relative;overflow:hidden;border-color:color-mix(in srgb,var(--accent-fg) 16%,var(--border));background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,var(--accent-fg) 7%,transparent),transparent 42%),var(--surface-1)}
+.annual-heatmap__eyebrow{display:block;color:var(--accent-fg);font:700 .52rem/1.35 var(--font-numeric);letter-spacing:.15em}
+.annual-heatmap__toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 12px;border:1px solid color-mix(in srgb,var(--accent-fg) 20%,var(--border));border-radius:16px;background:linear-gradient(120deg,color-mix(in srgb,var(--accent-fg) 7%,var(--surface-2)),color-mix(in srgb,var(--surface-1) 92%,transparent));box-shadow:inset 0 1px rgba(255,255,255,.045)}
+.annual-heatmap__toolbar-copy{min-width:0}
+.annual-heatmap__view-label{display:block;margin-top:3px;color:var(--text);font-family:var(--font-persian);font-size:.79rem;font-weight:800;line-height:1.65}
+.annual-heatmap__hint{display:block;margin-top:1px;color:var(--text-3);font-family:var(--font-persian);font-size:.59rem;line-height:1.55}
+.annual-heatmap__switch{display:flex;flex:none;align-items:center;gap:3px;padding:3px;border:1px solid var(--border);border-radius:14px;background:color-mix(in srgb,var(--bg) 76%,transparent)}
+.annual-heatmap__switch-button{justify-content:center;border:1px solid transparent;color:var(--text-3)}
+.annual-heatmap__switch-button[aria-pressed=true]{border-color:color-mix(in srgb,var(--accent-fg) 25%,transparent);background:linear-gradient(145deg,color-mix(in srgb,var(--accent-fg) 17%,var(--surface-2)),var(--surface-2));color:var(--accent-fg);box-shadow:inset 0 1px rgba(255,255,255,.07),0 3px 12px -9px var(--accent-fg)}
+.annual-heatmap__switch-button svg{width:14px;height:14px;stroke-width:1.9}
+.annual-heatmap__panorama{position:relative;isolation:isolate;overflow:hidden;padding:11px 9px 8px;border:1px solid color-mix(in srgb,var(--accent-fg) 22%,var(--border));border-radius:17px;background:radial-gradient(ellipse at 88% 8%,color-mix(in srgb,var(--accent-fg) 12%,transparent),transparent 40%),radial-gradient(ellipse at 12% 100%,color-mix(in srgb,var(--accent) 8%,transparent),transparent 45%),linear-gradient(145deg,color-mix(in srgb,var(--surface-2) 86%,#111322),var(--surface-1) 74%);box-shadow:inset 0 1px rgba(255,255,255,.065),0 14px 34px -30px var(--accent-fg);animation:annual-panorama-arrive .55s cubic-bezier(.2,.75,.25,1) both}
+.annual-heatmap__panorama::after{position:absolute;z-index:0;inset:0 auto 0 -44%;width:38%;content:"";pointer-events:none;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--accent-fg) 5%,transparent),transparent);transform:skewX(-16deg);animation:annual-panorama-glint 1.2s .18s ease-out both}
+.annual-heatmap__weekday-axis,.annual-heatmap__scroll{position:relative;z-index:1}
+.annual-heatmap__weekday-axis{flex:none;color:var(--text-3);font-family:var(--font-persian);font-size:.52rem;line-height:1}
+.annual-heatmap__scroll{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent-fg) 36%,transparent) transparent;overscroll-behavior-inline:contain;scrollbar-gutter:stable}
+.annual-heatmap__scroll::-webkit-scrollbar{height:5px}
+.annual-heatmap__scroll::-webkit-scrollbar-track{border-radius:99px;background:color-mix(in srgb,var(--text) 5%,transparent)}
+.annual-heatmap__scroll::-webkit-scrollbar-thumb{border-radius:99px;background:linear-gradient(90deg,color-mix(in srgb,var(--accent) 62%,transparent),color-mix(in srgb,var(--accent-fg) 75%,transparent))}
+.annual-heatmap__grid{padding-inline:2px}
+.annual-heatmap__cell{opacity:.94;transform-origin:center;will-change:transform;}
+.annual-heatmap__cell:hover{z-index:4;opacity:1;filter:brightness(1.18);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent-fg) 36%,transparent),0 4px 12px -5px var(--accent-fg)}
+.annual-heatmap__cell[data-today=true]{z-index:2;opacity:1;outline:1px solid var(--accent-fg);outline-offset:2px;box-shadow:0 0 10px -3px var(--accent-fg)}
+.annual-heatmap__cell[data-selected=true]{z-index:3;opacity:1;outline:2px solid var(--text);outline-offset:2px;box-shadow:0 0 0 4px color-mix(in srgb,var(--accent-fg) 30%,transparent),0 4px 14px -5px var(--accent-fg)}
+.annual-heatmap__cell[data-today=true][data-selected=true]{outline-color:var(--accent-fg)}
+.annual-heatmap__icon{box-shadow:inset 0 1px rgba(255,255,255,.09),0 8px 22px -14px var(--accent-fg)}
+@keyframes annual-panorama-arrive{from{opacity:.5;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@keyframes annual-panorama-glint{0%{opacity:0;transform:translateX(0) skewX(-16deg)}35%{opacity:1}100%{opacity:0;transform:translateX(390%) skewX(-16deg)}}
+@media(max-width:390px){.annual-heatmap__toolbar{gap:7px;padding:9px}.annual-heatmap__view-label{font-size:.72rem}.annual-heatmap__hint{font-size:.54rem}.annual-heatmap__switch{gap:1px}.annual-heatmap__switch-button{gap:3px;padding-inline:7px;font-size:.59rem}.annual-heatmap__panorama{padding-inline:7px}}
+@media(max-width:350px){.annual-heatmap__toolbar{align-items:flex-start;flex-direction:column}.annual-heatmap__switch{align-self:flex-end}}
+:root[data-motion="standard"] .annual-heatmap__panorama,:root[data-motion="standard"] .annual-heatmap__panorama::after{animation:none!important}
+:root[data-motion="standard"] .annual-heatmap__cell,:root[data-motion="standard"] .annual-heatmap__switch-button{will-change:auto;transition-duration:120ms!important}
+@media(prefers-reduced-motion:reduce){.annual-heatmap__panorama,.annual-heatmap__panorama::after{animation:none!important}.annual-heatmap__cell,.annual-heatmap__switch-button{transition:none!important;will-change:auto}}

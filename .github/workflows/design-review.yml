@@ -1,0 +1,84 @@
+name: Design, accessibility and responsive review
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'kairos-app/src/**'
+      - 'kairos-app/public/**'
+      - 'kairos-app/tools/**'
+      - 'kairos-app/package*.json'
+      - '.github/workflows/design-review.yml'
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - 'kairos-app/src/**'
+      - 'kairos-app/public/**'
+      - 'kairos-app/tools/**'
+      - 'kairos-app/package*.json'
+      - '.github/workflows/design-review.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: kairos-app/package-lock.json
+      - name: Install Chrome
+        id: chrome
+        uses: browser-actions/setup-chrome@v2.2.0
+      - name: Install app dependencies
+        working-directory: kairos-app
+        run: npm ci --no-audit --no-fund
+      - name: Build production app
+        working-directory: kairos-app
+        run: npm run build
+      - name: Start production preview
+        working-directory: kairos-app
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/kairos-preview.log 2>&1 &
+          echo $! > /tmp/kairos-preview.pid
+          python3 - <<'PY'
+          import time, urllib.request
+          url = 'http://127.0.0.1:4173'
+          for _ in range(60):
+              try:
+                  urllib.request.urlopen(url, timeout=1).read(64)
+                  print('Production preview ready')
+                  break
+              except Exception:
+                  time.sleep(1)
+          else:
+              raise SystemExit('Production preview did not start')
+          PY
+      - name: Audit responsive screens and accessibility
+        working-directory: kairos-app
+        env:
+          KAIROS_AUDIT_CHROME: ${{ steps.chrome.outputs.chrome-path }}
+          KAIROS_AUDIT_URL: http://127.0.0.1:4173
+        run: npm run audit:design
+      - name: Enforce critical design checks
+        working-directory: kairos-app
+        run: npm run audit:design:gate
+      - name: Publish visual review bundle
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: kairos-design-review-${{ github.run_number }}
+          path: kairos-app/design-audit-output/
+          if-no-files-found: warn
+          retention-days: 14

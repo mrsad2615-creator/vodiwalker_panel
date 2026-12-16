@@ -1,0 +1,35 @@
+name: Product / design feedback
+description: Capture a concrete mismatch or broken interaction against the product brief
+title: "[UX] "
+labels: ["product-feedback"]
+body:
+  - type: markdown
+    attributes:
+      value: "Record the user-visible result; do not include private personal data."
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference or expected result
+      description: Link an image or describe the specific reference section.
+      placeholder: "For example: Companion Studio, expressions panel..."
+    validations:
+      required: true
+  - type: textarea
+    id: observed
+    attributes:
+      label: What the current build does
+      description: Say what was actually seen or clicked.
+    validations:
+      required: true
+  - type: textarea
+    id: desired
+    attributes:
+      label: What should happen instead
+      description: Include visual/interaction expectations and device width if relevant.
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build / commit
+      description: Optional APK build number, app version, or commit SHA.

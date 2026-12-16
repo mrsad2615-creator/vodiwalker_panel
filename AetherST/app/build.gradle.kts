@@ -4,7 +4,7 @@ plugins {
   alias(libs.plugins.kotlin.compose)
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.roborazzi)
-  id("org.jetbrains.kotlin.plugin.serialization") version "2.1.0"
+  alias(libs.plugins.kotlin.serialization)
   alias(libs.plugins.detekt)
 }
 

@@ -48,11 +48,11 @@ jobs:
       VARIANTS: ${{ github.event.inputs.variants || 'app app_pool3 app_empty app_no_list_empty' }}
       PTC_TAG: v2.0.41
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7.0.1
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7.1.0
         with:
-          go-version: "1.26.5"
+          go-version: "1.27.4"
           cache: false
 
       - name: Build psiphon-tunnel-core v2.0.41 (ConsoleClient)
@@ -80,7 +80,7 @@ jobs:
 
       - name: Upload results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: psiphon-bench-results
           path: |

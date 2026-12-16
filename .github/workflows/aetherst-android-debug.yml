@@ -66,10 +66,10 @@ jobs:
       run:
         working-directory: AetherST
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -102,7 +102,7 @@ jobs:
           fi
 
       - name: Upload debug APKs
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: AetherST-debug-apks
           path: |
@@ -193,7 +193,7 @@ jobs:
       actions: read
     steps:
       - name: Download the selected build's APK artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: AetherST-debug-apks
           run-id: ${{ inputs.publish_apk_run_id }}
@@ -286,10 +286,10 @@ jobs:
       run:
         working-directory: AetherST
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -301,7 +301,7 @@ jobs:
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Layout audit from the screenshots job
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: AetherST-ui-screenshots
           path: AetherST/app/build/roborazzi-screens
@@ -388,7 +388,7 @@ jobs:
 
       - name: Upload quality report
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: AetherST-quality
           path: |
@@ -411,10 +411,10 @@ jobs:
       run:
         working-directory: AetherST
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -536,7 +536,7 @@ jobs:
 
       - name: Upload screenshots
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: AetherST-ui-screenshots
           path: |
@@ -555,10 +555,10 @@ jobs:
       contents: write
     steps:
       - name: Check out source to read the app version
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7.0.1
 
       - name: Download APKs built and tested in this run
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: AetherST-debug-apks
           path: dist/input
@@ -606,16 +606,16 @@ jobs:
       actions: read
       contents: read
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6.3.0
         with:
           java-version: '17'
           distribution: 'temurin'
 
       - name: Download the selected run's APK artifact
-        uses: actions/download-artifact@v8
+        uses: actions/download-artifact@v8.0.2
         with:
           name: AetherST-debug-apks
           run-id: ${{ inputs.publish_apk_run_id }}
@@ -662,7 +662,7 @@ jobs:
 
       - name: Install both APK variants on a clean Android emulator
         if: ${{ steps.kvm.outputs.available == 'true' }}
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@v2.38.0
         with:
           api-level: 35
           arch: x86_64

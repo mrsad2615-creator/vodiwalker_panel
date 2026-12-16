@@ -8,10 +8,10 @@ lifecycleRuntimeKtx = "2.8.7"
 lifecycleViewmodelCompose = "2.8.7"
 lifecycleRuntimeCompose = "2.8.7"
 activityCompose = "1.13.0"
-kotlin = "2.4.10"
+kotlin = "2.4.21"
 composeBom = "2024.09.00"
-jetbrainsCompose = "1.11.1"
-googleDevtoolsKsp = "2.3.11"
+jetbrainsCompose = "1.12.2"
+googleDevtoolsKsp = "2.3.14"
 navigationCompose = "2.9.2"
 roomRuntime = "2.7.0"
 roomKtx = "2.7.0"
@@ -37,8 +37,8 @@ okio = "3.6.0"
 moshiKotlin = "1.15.2"
 moshiKotlinCodegen = "1.15.2"
 datastorePreferences = "1.1.7"
-robolectric = "4.16.1"
-roborazzi = "1.59.0"
+robolectric = "4.18.1"
+roborazzi = "1.80.0"
 androidsvg = "1.4"
 detekt = "1.23.8"
 
@@ -104,3 +104,4 @@ detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
 jetbrains-compose = { id = "org.jetbrains.compose", version.ref = "jetbrainsCompose" }
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
 kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlin" }
+kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }

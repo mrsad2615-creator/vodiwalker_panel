@@ -24,5 +24,6 @@ Thumbs.db
 .idea/
 .vscode/
 
-# Runtime state (the app rewrites this on boot)
+# Runtime state — the app rewrites these on boot and migrates .tmp -> .json
 data/vodiwalker_state.json
+data/vodiwalker_state.tmp

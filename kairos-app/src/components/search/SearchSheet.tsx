@@ -44,19 +44,29 @@ export function SearchSheet({ open, onClose }: SearchSheetProps) {
   );
   const results = useMemo(() => searchEverything(query, index), [query, index]);
 
+  // Reset local search state when the sheet opens and whenever the query
+  // changes — adjusted during render, never in an effect.
+  const [prevOpen, setPrevOpen] = useState(open);
+  const [prevQuery, setPrevQuery] = useState(query);
+  if (open !== prevOpen) {
+    setPrevOpen(open);
+    if (open) {
+      setQuery('');
+      setActiveIndex(0);
+    }
+  }
+  if (query !== prevQuery) {
+    setPrevQuery(query);
+    setActiveIndex(0);
+  }
+
   useEffect(() => {
     if (!open) return;
-    setQuery('');
-    setActiveIndex(0);
     // Focus after the sheet is painted, otherwise mobile keyboards open and
     // immediately close as the panel is still mounting.
     const id = window.setTimeout(() => inputRef.current?.focus(), 40);
     return () => window.clearTimeout(id);
   }, [open]);
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [query]);
 
   const choose = (result: SearchResult) => {
     setActiveTab(result.tab);

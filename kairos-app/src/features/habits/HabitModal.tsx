@@ -41,9 +41,44 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
   const [actionDockVisible, setActionDockVisible] = useState(true);
   const actionDockRef = useRef<HTMLDivElement>(null);
 
+  // Reset form state from the habit whenever the modal opens or the target
+  // changes — adjusted during render, never in an effect.
+  const modalKey = `${open}|${habit?.id ?? ''}`;
+  const [prevModalKey, setPrevModalKey] = useState<string | null>(null);
+  if (prevModalKey !== modalKey) {
+    setPrevModalKey(modalKey);
+    if (open) {
+      setActionDockVisible(true);
+      if (habit) {
+        setName(habit.name);
+        setDescription(habit.description);
+        setIcon(habit.icon);
+        setAccentColor(habit.accentColor);
+        setScheduleType(habit.scheduleType);
+        setScheduledDays([...habit.scheduledDays]);
+        setWeeklyTarget(habit.weeklyTarget);
+        setTrackingMode(habit.trackingMode);
+        setTargetValue(habit.targetValue);
+        setUnit(habit.unit);
+        setReminderTime(habit.reminderTime);
+      } else {
+        setName('');
+        setDescription('');
+        setIcon('brain');
+        setAccentColor(HABIT_ACCENT_SWATCHES[0]);
+        setScheduleType('daily');
+        setScheduledDays([0, 1, 2, 3, 4, 5, 6]);
+        setWeeklyTarget(5);
+        setTrackingMode('boolean');
+        setTargetValue(30);
+        setUnit('دقیقه');
+        setReminderTime(null);
+      }
+    }
+  }
+
   useEffect(() => {
     if (!open) return;
-    setActionDockVisible(true);
     const scrollArea = actionDockRef.current?.closest('.luxury-glass-sheet')?.querySelector<HTMLElement>('.overflow-y-auto');
     if (!scrollArea) return;
     let previousTop = scrollArea.scrollTop;
@@ -57,35 +92,6 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
     scrollArea.addEventListener('scroll', handleScroll, { passive: true });
     return () => scrollArea.removeEventListener('scroll', handleScroll);
   }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    if (habit) {
-      setName(habit.name);
-      setDescription(habit.description);
-      setIcon(habit.icon);
-      setAccentColor(habit.accentColor);
-      setScheduleType(habit.scheduleType);
-      setScheduledDays([...habit.scheduledDays]);
-      setWeeklyTarget(habit.weeklyTarget);
-      setTrackingMode(habit.trackingMode);
-      setTargetValue(habit.targetValue);
-      setUnit(habit.unit);
-      setReminderTime(habit.reminderTime);
-    } else {
-      setName('');
-      setDescription('');
-      setIcon('brain');
-      setAccentColor(HABIT_ACCENT_SWATCHES[0]);
-      setScheduleType('daily');
-      setScheduledDays([0, 1, 2, 3, 4, 5, 6]);
-      setWeeklyTarget(5);
-      setTrackingMode('boolean');
-      setTargetValue(30);
-      setUnit('دقیقه');
-      setReminderTime(null);
-    }
-  }, [open, habit]);
 
   const toggleDay = (dayIdx: number) => {
     setScheduledDays((prev) => {

@@ -132,10 +132,14 @@ function KairosRouter() {
     return () => window.clearTimeout(timer);
   }, []);
 
-  // A tap during boot is queued rather than discarded; never reveal before local data is ready.
-  useEffect(() => {
-    if (skipRequested && ready) setPhase('done');
-  }, [ready, skipRequested]);
+  // A tap during boot is queued rather than discarded; never reveal before local data
+  // is ready — adjusted during render, never in an effect.
+  const skipGate = `${ready}|${skipRequested}`;
+  const [prevSkipGate, setPrevSkipGate] = useState<string | null>(null);
+  if (prevSkipGate !== skipGate) {
+    setPrevSkipGate(skipGate);
+    if (ready && skipRequested) setPhase('done');
+  }
 
   // Hand over to the shell once data + fonts are in and the dwell has passed.
   useEffect(() => {

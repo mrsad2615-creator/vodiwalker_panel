@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { toEnDigits } from '@/lib/format';
 
 interface NumericInputProps {
@@ -29,11 +29,13 @@ export function NumericInput({
   const [draft, setDraft] = useState(String(value));
   const [focused, setFocused] = useState(false);
 
-  useEffect(() => {
-    if (!focused) {
-      setDraft(String(value));
-    }
-  }, [value, focused]);
+  // Sync the external value into the draft whenever the control is not focused
+  // — adjusted during render, never in an effect.
+  const [prevValue, setPrevValue] = useState(value);
+  if (!focused && prevValue !== value) {
+    setPrevValue(value);
+    setDraft(String(value));
+  }
 
   const handleChange = (raw: string) => {
     const normalized = toEnDigits(raw).replace(/[^0-9]/g, '');

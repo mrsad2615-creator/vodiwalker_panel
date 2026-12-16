@@ -59,6 +59,15 @@ export function SettingsPage() {
   const [displayName, setDisplayName] = useState(settings.displayName);
   const [dailyFocusGoal, setDailyFocusGoal] = useState(settings.dailyFocusGoalMinutes);
   const [dailyTaskGoal, setDailyTaskGoal] = useState(settings.dailyTaskGoal);
+  // Local copies are re-synced from the live settings row during render (not in
+  // an effect), so the controls never lag a change made elsewhere.
+  const [prevSynced, setPrevSynced] = useState(settings);
+  if (prevSynced.displayName !== settings.displayName || prevSynced.dailyFocusGoalMinutes !== settings.dailyFocusGoalMinutes || prevSynced.dailyTaskGoal !== settings.dailyTaskGoal) {
+    setPrevSynced(settings);
+    setDisplayName(settings.displayName);
+    setDailyFocusGoal(settings.dailyFocusGoalMinutes);
+    setDailyTaskGoal(settings.dailyTaskGoal);
+  }
   const [permState, setPermState] = useState<NotificationPermissionState>('prompt');
   const [confirmWipe, setConfirmWipe] = useState(false);
   const [wiping, setWiping] = useState(false);
@@ -83,18 +92,6 @@ export function SettingsPage() {
     window.addEventListener('kairos-widget-sync-error', fail);
     return () => window.removeEventListener('kairos-widget-sync-error', fail);
   }, []);
-
-  useEffect(() => {
-    setDisplayName(settings.displayName);
-  }, [settings.displayName]);
-
-  useEffect(() => {
-    setDailyFocusGoal(settings.dailyFocusGoalMinutes);
-  }, [settings.dailyFocusGoalMinutes]);
-
-  useEffect(() => {
-    setDailyTaskGoal(settings.dailyTaskGoal);
-  }, [settings.dailyTaskGoal]);
 
   useEffect(() => {
     void getNotificationPermission().then(setPermState);

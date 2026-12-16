@@ -115,3 +115,24 @@ def test_dashboard_renders_for_a_valid_session(loop, client, monkeypatch):
     for page in ("overview", "links", "clientmgr", "categories", "subgroups",
                  "plans", "reports", "admins", "activity", "messages", "settings"):
         assert f'id="pg-{page}"' in body, page
+
+
+def test_design_reference_page_renders(loop, client):
+    response = _get(loop, client, "/design")
+    assert response.status_code == 200
+    body = response.text
+    assert 'data-vw-page="design"' in body
+    assert f'id="{theme.STYLE_ID}"' in body
+    # the page is generated from the tokens, so every contract label appears
+    assert "Contrast contract" in body
+    assert "--vw-accent-solid" in body
+    # and it must not leak paths or runtime secrets
+    assert "vodiwalker_secret" not in body
+    assert "/home/" not in body
+    assert "set-cookie" not in {k.lower() for k in response.headers}
+
+
+def test_design_reference_can_be_disabled(loop, client, monkeypatch):
+    monkeypatch.setattr(main, "DESIGN_PREVIEW_ENABLED", False)
+    response = _get(loop, client, "/design")
+    assert response.status_code == 404

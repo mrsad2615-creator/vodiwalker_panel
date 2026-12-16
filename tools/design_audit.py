@@ -36,6 +36,7 @@ if str(ROOT) not in sys.path:
 
 import tinycss2  # noqa: E402
 
+import design_preview  # noqa: E402
 import pages  # noqa: E402
 import theme  # noqa: E402
 
@@ -106,6 +107,7 @@ def collect_sources() -> dict[str, str]:
     for page_label, html in (
         ("pages.py:LOGIN_HTML", pages.LOGIN_HTML),
         ("pages.py:DASHBOARD_HTML", pages.DASHBOARD_HTML),
+        ("design_preview.py", design_preview.render_design_preview()),
     ):
         blocks = STYLE_BLOCK.findall(html)
         if not blocks:

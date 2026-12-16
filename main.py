@@ -6710,6 +6710,46 @@ async def dashboard(
 
 
 # ============================================================
+# DESIGN REFERENCE
+# ============================================================
+
+DESIGN_PREVIEW_ENABLED = (
+    os.environ.get(
+        "VODIWALKER_DESIGN_PREVIEW",
+        "1",
+    )
+    .strip()
+    .lower()
+    not in {"0", "false", "no", "off"}
+)
+
+
+@app.get(
+    "/design",
+    response_class=HTMLResponse,
+)
+async def design_preview_page():
+    """Live reference for the design system (tokens + components).
+
+    Read-only and data-free: it renders ``theme.py`` itself, so it can never
+    drift from the tokens the panel uses. Disable with
+    ``VODIWALKER_DESIGN_PREVIEW=0``.
+    """
+
+    if not DESIGN_PREVIEW_ENABLED:
+        raise HTTPException(
+            status_code=404,
+            detail="Not found",
+        )
+
+    from design_preview import render_design_preview
+
+    return HTMLResponse(
+        render_design_preview()
+    )
+
+
+# ============================================================
 # TEST
 # ============================================================
 

@@ -1,0 +1,42 @@
+name: Acquire public SHAD APK candidates
+
+on:
+  push:
+    branches: [arena/acf8d326-vodiwalker-panel]
+    paths:
+      - .github/workflows/shad-apk-acquisition.yml
+      - shad-project/tools/acquire_public_apk.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out acquisition tools
+        uses: actions/checkout@v4
+      - name: Fetch public candidate files without executing them
+        id: acquire
+        run: python3 shad-project/tools/acquire_public_apk.py --output-dir "$RUNNER_TEMP/shad-acquisition"
+      - name: Attach acquisition diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shad-acquisition-diagnostics
+          path: |
+            ${{ runner.temp }}/shad-acquisition/report.json
+            ${{ runner.temp }}/shad-acquisition/yekmod-page.html
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Attach APK candidates for independent audit
+        if: steps.acquire.outputs.found == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shad-public-apk-candidates
+          path: ${{ runner.temp }}/shad-acquisition/shad-*.apk
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0

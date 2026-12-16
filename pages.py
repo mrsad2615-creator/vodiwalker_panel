@@ -2664,7 +2664,7 @@ async function changePassword(){
 # Both documents receive the shared token layer (theme.py) at the end of
 # <head>: contrast-checked colours, focus rings, motion preferences, print
 # rules and the surface/elevation scale. Injection is idempotent.
-from theme import apply_design_system as _apply_design_system
+from theme import apply_design_system as _apply_design_system  # noqa: E402
 
 LOGIN_HTML = _apply_design_system(LOGIN_HTML, page="login")
 DASHBOARD_HTML = _apply_design_system(DASHBOARD_HTML, page="dashboard")

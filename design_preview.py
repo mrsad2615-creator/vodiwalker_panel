@@ -48,9 +48,6 @@ TYPE_SCALE = (
     ("--vw-fs-2xs", "۱۰ / 10px", "ریزترین برچسب · Micro label"),
 )
 
-CODE_FONT = "'JetBrains Mono', ui-monospace, monospace"
-
-
 def _swatch(name: str, value: str, theme_name: str) -> str:
     """One token card with a colour chip, the hex value and its ratios."""
 

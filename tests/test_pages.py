@@ -9,7 +9,6 @@ import pytest
 import pages
 import theme
 
-
 LOGIN = pages.LOGIN_HTML
 DASHBOARD = pages.DASHBOARD_HTML
 

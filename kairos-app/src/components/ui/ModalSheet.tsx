@@ -96,7 +96,7 @@ export function ModalSheet({ open, onClose, title, subtitle, children, footer }:
             animate={{ y: 0, opacity: 1 }}
             exit={reduceMotion ? { opacity: 0 } : { y: 36, opacity: 0 }}
             transition={{ duration: reduceMotion ? 0 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-            className="luxury-glass-sheet app-safe-bottom-sheet relative z-10 flex h-[88dvh] min-h-0 max-h-[88dvh] w-full max-w-[480px] flex-col rounded-t-[26px] sm:rounded-[26px] sm:border sm:border-[var(--accent-fg)]/18"
+            className="luxury-glass-sheet app-safe-bottom-sheet relative z-10 flex h-[88dvh] min-h-0 max-h-[88dvh] w-full max-w-[var(--shell-w)] flex-col rounded-t-[26px] sm:rounded-[26px] sm:border sm:border-[var(--accent-fg)]/18"
           >
             <div className="flex justify-center pt-2.5 pb-1 sm:hidden" aria-hidden="true">
               <div className="h-1 w-10 rounded-full bg-[var(--accent-fg)]/22" />

@@ -95,7 +95,7 @@ export function SearchSheet({ open, onClose }: SearchSheetProps) {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <div className="mx-auto w-full max-w-[440px]">
+      <div className="mx-auto w-full max-w-[var(--shell-w)]">
         <div className="flex items-center gap-2 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)] px-3 py-2">
           <Search className="h-4 w-4 shrink-0 text-[var(--text-3)]" />
           <input

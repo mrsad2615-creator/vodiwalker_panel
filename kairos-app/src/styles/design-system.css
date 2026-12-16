@@ -7,6 +7,11 @@
    ============================================================================= */
 
 :root {
+  /* App shell width — one token drives every fixed-width overlay (shell, dock,
+     sheets, toasts). 480px on phones; widens at wider breakpoints so desktop
+     users get breathing room without re-laying out pages. */
+  --shell-w: 480px;
+
   /* Surfaces (neutral, near-black) */
   --bg: #0a0a0c;
   --surface-1: #111114;
@@ -133,6 +138,15 @@ body,
   height: 100vh;
   height: 100dvh;
   max-height: 100dvh;
+}
+
+@media (min-width: 768px) {
+  :root { --shell-w: 704px; }
+  .app-shell { border-inline: 1px solid var(--border); box-shadow: 0 0 70px -28px rgba(0, 0, 0, 0.72); }
+}
+
+@media (min-width: 1180px) {
+  :root { --shell-w: 860px; }
 }
 
 .app-scroll {

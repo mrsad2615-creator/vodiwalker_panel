@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Shell owns the viewport; only `.app-scroll` moves. */}
-      <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[480px]">
+      <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[var(--shell-w)]">
         <a href="#main-content" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[120] focus:rounded-lg focus:bg-[var(--surface-1)] focus:px-4 focus:py-3 focus:text-[var(--text)]">پرش به محتوای اصلی</a>
         <main id="main-content" tabIndex={-1} ref={bindScroller} className="app-scroll">
         {/* The bar is sticky and hides by transform only. Toggling layout height
@@ -280,7 +280,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {focus.isRunning && activeTab !== 'focus' && (
           <div
-            className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[480px] justify-end px-4 transition-opacity duration-200 ${
+            className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[var(--shell-w)] justify-end px-4 transition-opacity duration-200 ${
               chrome.hidden ? 'opacity-100' : 'opacity-0'
             }`}
             style={{ paddingTop: 'calc(var(--safe-top) + 0.5rem)' }}
@@ -322,7 +322,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         <nav
           aria-label="ناوبری اصلی"
-          className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-2"
+          className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[var(--shell-w)] px-2"
         >
           <div className="kairos-nav-dock pointer-events-auto grid grid-cols-5 items-stretch">
             {primaryTabs.map((item) => {
@@ -380,7 +380,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               role="dialog"
               aria-modal="true"
               aria-label="بخش‌های دیگر"
-              className="app-safe-bottom-sheet relative w-full max-w-[480px] px-3"
+              className="app-safe-bottom-sheet relative w-full max-w-[var(--shell-w)] px-3"
             >
               <div className="luxury-glass-sheet max-h-[80dvh] overflow-y-auto p-2">
                 <div className="flex items-center justify-between gap-2 px-3 py-3">

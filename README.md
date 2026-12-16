@@ -19,3 +19,31 @@
 https://t.me/vodiwalkervpn03
 گیت هاب :
 https://github.com/Vodiwalker
+
+---
+
+## توسعه، آزمون و طراحی — Development
+
+پنل یک «سیستم طراحی» مشترک دارد که پوسته تاریک/روشن، کنتراست و دسترس‌پذیری را
+برای هر دو صفحه (ورود و مرکز کنترل) یکسان نگه می‌دارد.
+
+```
+theme.py                    توکن‌ها (رنگ، فاصله، شعاع، حرکت) + لایه CSS مشترک
+tools/design_audit.py       بازبینی ایستا: CSS، var() تعریف‌نشده، کنتراست WCAG
+tests/                      ۴۹ آزمون: توکن، کنتراست، ساختار سند، i18n، HTTP
+docs/DESIGN_SYSTEM.md       توکن‌ها، قاعده‌ها و نحوه‌ی توسعه
+docs/UI_AUDIT_2026-12.md    گزارش بازبینی با اعداد قبل/بعد
+```
+
+اجرا:
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt pytest tinycss2
+pytest -q                     # آزمون‌ها
+python tools/design_audit.py  # گزارش طراحی و کنتراست
+```
+
+قاعده‌ی طلایی: در کد تازه رنگ خام ننویسید؛ از `var(--vw-*)` استفاده کنید و اگر
+ترکیب رنگی تازه‌ای اضافه کردید، ردیفی به `CONTRAST_CONTRACT` در `theme.py`
+بیفزایید تا آزمون خودکار کنتراست آن را بررسی کند.

@@ -1,5 +1,5 @@
 # ============================================================
-# VodiWalker 15.0.0
+# VodiWalker — FastAPI control plane
 # Railway Ready
 # ============================================================
 
@@ -44,7 +44,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 APP_NAME = "VodiWalker"
 SALES_ENABLED = __import__("os").environ.get("VODIWALKER_SALES_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on")
-APP_VERSION = "27.3.0"
+APP_VERSION = "27.4.0"
 
 SUPPORT_USERNAME = "@VodiWalker"
 SUPPORT_URL = "https://t.me/VodiWalker"

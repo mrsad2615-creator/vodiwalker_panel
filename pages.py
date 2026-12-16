@@ -49,7 +49,6 @@ html[dir="rtl"] .lang-switch{left:auto;right:22px}
 .lang-switch button{padding:6px 14px;border:0;background:transparent;color:var(--sub);font-size:12px;font-weight:700;border-radius:100px;transition:.15s}
 .lang-switch button.on{background:linear-gradient(90deg,var(--accent2),var(--accent));color:#fff}
 
-.wrap{position:relative;z-index:1;width:100%;max-width:420px;display:flex;flex-direction:column;align-items:center;animation:rise .55s cubic-bezier(.2,.8,.2,1) both}
 .wrap{position:relative;z-index:1;width:100%;max-width:470px;display:flex;flex-direction:column;align-items:center;animation:rise .65s cubic-bezier(.2,.8,.2,1) both}
 .login-status{display:flex;align-items:center;gap:8px;margin:0 0 12px;padding:7px 11px;border-radius:999px;border:1px solid rgba(62,166,255,.18);background:rgba(10,18,32,.58);box-shadow:0 8px 30px rgba(0,0,0,.18);font-size:9px;letter-spacing:.12em;color:#9ecfff;text-transform:uppercase}.login-status .live{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 5px rgba(52,211,153,.08),0 0 14px rgba(52,211,153,.8);animation:statusPulse 1.8s ease-in-out infinite}@keyframes statusPulse{50%{transform:scale(1.25);opacity:.65}}
 .security-strip{display:flex;justify-content:center;gap:7px;flex-wrap:wrap;margin-top:14px}.security-strip span{font-size:8.5px;color:var(--sub);padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.025)}.security-strip i{color:#8fd9ff;margin-left:3px}
@@ -459,9 +458,6 @@ html{transition:background-color .2s ease}
 html,body{background:var(--bg);color:var(--text);height:100%}
 html{scrollbar-gutter:stable;overflow-anchor:none}
 .body-wrap{overflow-anchor:none}
-@media (prefers-reduced-motion: no-preference){
-  /* Keep the original look, but avoid expensive perpetual compositor work. */
-}
 @media (max-width:1100px){
   *{scroll-behavior:auto!important}
 }
@@ -803,6 +799,7 @@ body{background:radial-gradient(900px 500px at 75% -10%,rgba(124,92,255,.10),tra
     document.documentElement.setAttribute('data-theme', resolved);
   }catch(e){ document.documentElement.setAttribute('data-theme','dark'); }
 })();</script>
+<a class="vw-skip" href="#vw-main">پرش به محتوای اصلی · Skip to content</a>
 <div id="app">
   <div class="sidebar-overlay" onclick="toggleSidebar()"></div>
   <div class="sidebar">
@@ -834,12 +831,12 @@ body{background:radial-gradient(900px 500px at 75% -10%,rgba(124,92,255,.10),tra
     <button class="hamburger" onclick="toggleSidebar()"><i class="ti ti-menu-2"></i></button>
     <div class="page-title"><span id="pageTitleMain" data-i18n="nav_overview">داشبورد</span><span id="pageTitleSub" data-i18n="pt_overview">وضعیت لحظه‌ای سرویس، کانفیگ‌ها و ربات فروش</span></div>
     <div class="top-right">
-      <button class="icon-btn" id="themeToggle" onclick="toggleTheme()" title="تغییر پوسته"><i class="ti ti-moon"></i></button>
+      <button class="icon-btn" id="themeToggle" onclick="toggleTheme()" title="تغییر پوسته" aria-label="تغییر پوسته / Toggle theme"><i class="ti ti-moon"></i></button>
       <a class="icon-btn" href="/logout" title="خروج"><i class="ti ti-logout"></i></a>
     </div>
   </div>
 
-  <div class="body-wrap">
+  <div class="body-wrap" id="vw-main" tabindex="-1">
 
     <!-- OVERVIEW -->
     <div class="page on" id="pg-overview">
@@ -1063,7 +1060,7 @@ body{background:radial-gradient(900px 500px at 75% -10%,rgba(124,92,255,.10),tra
   <div class="dr-foot" id="drFoot"></div>
 </div>
 
-<div id="toastWrap"></div>
+<div id="toastWrap" role="status" aria-live="polite"></div>
 
 <script>
 // ============================================================
@@ -2660,3 +2657,14 @@ async function changePassword(){
 </body>
 </html>
 """
+
+# ---------------------------------------------------------------------------
+# Design system
+# ---------------------------------------------------------------------------
+# Both documents receive the shared token layer (theme.py) at the end of
+# <head>: contrast-checked colours, focus rings, motion preferences, print
+# rules and the surface/elevation scale. Injection is idempotent.
+from theme import apply_design_system as _apply_design_system
+
+LOGIN_HTML = _apply_design_system(LOGIN_HTML, page="login")
+DASHBOARD_HTML = _apply_design_system(DASHBOARD_HTML, page="dashboard")

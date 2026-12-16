@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+
+# Local runtime state & secrets — never commit these
+data/*.key
+data/*.secret
+data/*.log
+*.pem
+*.log
+
+# Editors / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Runtime state (the app rewrites this on boot)
+data/vodiwalker_state.json

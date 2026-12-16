@@ -6,10 +6,11 @@ on:
     paths:
       - .github/workflows/shad-apk-acquisition.yml
       - shad-project/tools/acquire_public_apk.py
+      - shad-project/tools/transfer_apk_chunks.py
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   acquire:
@@ -40,3 +41,8 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+      - name: Transfer public candidates through GitHub Git blobs
+        if: steps.acquire.outputs.found == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 shad-project/tools/transfer_apk_chunks.py publish --repo "$GITHUB_REPOSITORY" --input "$RUNNER_TEMP/shad-acquisition"

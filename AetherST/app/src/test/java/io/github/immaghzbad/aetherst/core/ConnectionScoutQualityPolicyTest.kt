@@ -3,6 +3,7 @@ package io.github.immaghzbad.aetherst.core
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -14,6 +15,22 @@ class ConnectionScoutQualityPolicyTest {
         assertFalse(ConnectionScout.strongEnough(candidate(latencyMs = 400, kbps = 399, score = 0.9f, samples = 3), tested = 12))
         assertFalse(ConnectionScout.strongEnough(candidate(latencyMs = 400, kbps = -1, score = 0.9f, samples = 3), tested = 12))
         assertTrue(ConnectionScout.strongEnough(candidate(latencyMs = 400, kbps = 30_000, score = 0.7f, samples = 2), tested = 1))
+    }
+
+    @Test
+    fun meteredPreconnectSkipsRepeatDownloadAndCapsRequestedPayload() {
+        assertNull(ConnectionScout.preconnectConfirmAboveScore(metered = true))
+        assertTrue(ConnectionScout.preconnectConfirmAboveScore(metered = false) == ConnectionScout.GOOD_LINK_SCORE)
+        assertEquals(1, ConnectionScout.METERED_DOWNLOAD_REQUEST_LIMIT)
+        assertEquals(3, ConnectionScout.UNMETERED_DOWNLOAD_REQUEST_LIMIT)
+        assertEquals(
+            ConnectionScout.METERED_MAX_CANDIDATES.toLong() * ConnectionScout.METERED_PROBE_BYTES,
+            ConnectionScout.preconnectPayloadBudgetBytes(metered = true, candidateCount = 20),
+        )
+        assertEquals(
+            ConnectionScout.UNMETERED_DOWNLOAD_REQUEST_LIMIT.toLong() * ConnectionScout.UNMETERED_PROBE_BYTES,
+            ConnectionScout.preconnectPayloadBudgetBytes(metered = false, candidateCount = 1),
+        )
     }
 
     @Test

@@ -1,6 +1,8 @@
 package io.github.immaghzbad.aetherst.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LinkProbeTest {
@@ -15,5 +17,13 @@ class LinkProbeTest {
     fun noSuccessfulThroughputSampleIsUnmeasured() {
         assertEquals(-1, LinkProbe.representativeKbps(emptyList()))
         assertEquals(-1, LinkProbe.representativeKbps(listOf(-1, 0)))
+    }
+
+    @Test
+    fun meteredRequestBudgetAllowsOneRequestOnly() {
+        val requestLimit = ConnectionScout.METERED_DOWNLOAD_REQUEST_LIMIT
+
+        assertTrue(LinkProbe.hasDownloadRequestBudget(requestsMade = 0, requestLimit = requestLimit))
+        assertFalse(LinkProbe.hasDownloadRequestBudget(requestsMade = 1, requestLimit = requestLimit))
     }
 }

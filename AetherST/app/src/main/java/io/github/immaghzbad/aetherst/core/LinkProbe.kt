@@ -26,8 +26,9 @@ import java.util.Locale
  * download spends its first second ramping up, and a figure taken over the whole download read
  * 2-3x lower than the link's real speed and moved by that much between runs of the same edge,
  * so the search ranked edges on noise. [measure] can also take a second sample on the same
- * connection for an edge that scored well enough to matter ([confirmAboveScore]); the median of
- * the successful samples is reported, so a single burst cannot promote a route that immediately fades.
+ * connection for an edge that scored well enough to matter ([confirmAboveScore]); metered
+ * pre-connect searches cap [maxDownloadRequests] at one so even a failed/short download cannot
+ * trigger another request. Unmetered searches retain their existing confirmation and short-stream retry.
  *
  * The clients are kept per port (a fresh OkHttp client costs a thread pool and a TLS setup every
  * time; the heartbeat alone used to build one every 10 s), and the download reuses the warm
@@ -121,7 +122,8 @@ object LinkProbe {
          confirmAboveScore: Float? = null,
          callTimeoutSec: Long = 12,
          windowNs: Long = DOWNLOAD_WINDOW_NS,
-        gate: (suspend (latencyMs: Int) -> Boolean)? = null): Result = withContext(Dispatchers.IO) {
+        gate: (suspend (latencyMs: Int) -> Boolean)? = null,
+         maxDownloadRequests: Int = 3): Result = withContext(Dispatchers.IO) {
         val c = client(port, callTimeoutSec)
         val ctx = currentCoroutineContext()
         try {
@@ -177,19 +179,21 @@ object LinkProbe {
             var steadySecs = 0.0
             var samplesTaken = 0
             val throughputSamples = ArrayList<Int>(3)
-            // A second download on the same warm connection, only for an edge that scored well enough to be a
-            // contender: it starts with the connection already out of slow start, which is the honest figure.
-            // The rest pay one download — on mobile data every edge's measurement is the user's megabytes.
+            // A second download on the same warm connection is useful only for a contender; callers can impose a
+            // strict request limit (metered pre-connect probes use one request even after a failed response).
             var bytes = downloadBytes
+            var downloadRequests = 0
+            val requestLimit = maxDownloadRequests.coerceAtLeast(0)
             for (round in 0 until 2) {
-                // A cancelled search (the connect was dropped, the probe budget ran out) must not keep downloading.
-                if (!ctx.isActive) break
+                // A cancelled search or exhausted request budget must not keep downloading.
+                if (!ctx.isActive || !hasDownloadRequestBudget(downloadRequests, requestLimit)) break
+                downloadRequests += 1
                 val r = download(c, bytes, best.toLong(), { ctx.isActive }, windowNs)
                 if (r == null) {
-                    // A stream that broke mid-download ("unexpected end of stream", seen on 1.17.2 on mobile data)
-                    // is not a dead link: one smaller retry on the warm connection before giving up on it.
-                    if (round == 0 && bytes > 150_000 && ctx.isActive) {
+                    // A stream that broke mid-download can use one smaller retry, if the caller's data budget allows it.
+                    if (round == 0 && bytes > 150_000 && ctx.isActive && hasDownloadRequestBudget(downloadRequests, requestLimit)) {
                         bytes = bytes / 2
+                        downloadRequests += 1
                         LogRepository.i("[Scout] $tag: download stream broke -> retrying with ${bytes / 1000} KB")
                         val again = download(c, bytes, best.toLong(), { ctx.isActive }, windowNs)
                         if (again != null) {
@@ -224,6 +228,9 @@ object LinkProbe {
             runCatching { c.connectionPool.evictAll() }
         }
     }
+
+    /** True while another HTTP download request fits within the caller's per-candidate budget. */
+    internal fun hasDownloadRequestBudget(requestsMade: Int, requestLimit: Int): Boolean = requestsMade < requestLimit
 
     /** A burst-resistant center estimate for the short steady-state download samples. */
     internal fun representativeKbps(samples: List<Int>): Int {

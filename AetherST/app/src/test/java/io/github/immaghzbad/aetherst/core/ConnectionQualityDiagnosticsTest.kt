@@ -60,12 +60,14 @@ class ConnectionQualityDiagnosticsTest {
                 "reason" to "https://user:secret@example.test/path",
                 "endpoint" to "162.159.192.1:2408",
                 "attempt_id" to 123L,
+                "probe_download_budget_bytes" to 720_000L,
             ),
         )
 
         assertTrue(line.contains("route_family=wg/udp/direct"))
         assertTrue(line.contains("reason=redacted"))
         assertTrue(line.contains("attempt_id=123"))
+        assertTrue(line.contains("probe_download_budget_bytes=720000"))
         assertFalse(line.contains("https://"))
         assertFalse(line.contains("secret"))
         assertFalse(line.contains("162.159.192.1"))

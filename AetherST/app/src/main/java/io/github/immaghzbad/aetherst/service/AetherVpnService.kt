@@ -68,11 +68,11 @@ import kotlin.time.Duration.Companion.milliseconds
 
 @Suppress("VpnServicePolicy")
 class AetherVpnService : VpnService() {
-    private var vpnInterface: ParcelFileDescriptor? = null
-    private var hevEngine: HevTun2SocksEngine? = null
-    private var socksBridge: SocksTunBridge? = null
+    @Volatile private var vpnInterface: ParcelFileDescriptor? = null
+    @Volatile private var hevEngine: HevTun2SocksEngine? = null
+    @Volatile private var socksBridge: SocksTunBridge? = null
     private var routingEngine: RoutingEngine? = null
-    private var activeTunnelEngine: TunnelEngine? = null
+    @Volatile private var activeTunnelEngine: TunnelEngine? = null
 
     private var wakeLock: PowerManager.WakeLock? = null
     private val scope = CrashGuard.ownedScope()
@@ -82,8 +82,8 @@ class AetherVpnService : VpnService() {
     private val commandCounter = AtomicLong(0)
     private var startupJob: Job? = null
     private var statsJob: Job? = null
-    private var lastHevUpstream: String? = null
-    private var lastBridgeUpstream: String? = null
+    @Volatile private var lastHevUpstream: String? = null
+    @Volatile private var lastBridgeUpstream: String? = null
 
     private var isUserInitiatedStop = false
     private var wasEverRunning = false
@@ -507,14 +507,26 @@ class AetherVpnService : VpnService() {
         val engine = hevEngine
         val bridge = socksBridge
         val descriptor = vpnInterface
-        hevEngine = null
+        // Keep the engine reference until it has drained: a quick reconnect must see the old native-loop owner and
+        // wait for it, rather than starting a second loop after this asynchronous cleanup was superseded.
         socksBridge = null
         vpnInterface = null
         activeTunnelEngine = null
         lastHevUpstream = null
         lastBridgeUpstream = null
         CrashGuard.scope.launch {
-            runCatching { engine?.requestStop() }
+            val drained = engineSwitchMutex.withLock {
+                if (commandCounter.get() != revokeCommandId && hevEngine !== engine) {
+                    false
+                } else {
+                    val stopped = awaitHevLoopStopped(engine, "Android VPN revoke")
+                    if (stopped && hevEngine === engine) hevEngine = null
+                    stopped
+                }
+            }
+            if (!drained) {
+                LogRepository.w("[VpnService] revoke cleanup left the previous HEV loop owned; a replacement will wait for it")
+            }
             runCatching { bridge?.stop() }
             runCatching { descriptor?.close() }
             if (commandCounter.get() == revokeCommandId) {
@@ -629,11 +641,6 @@ class AetherVpnService : VpnService() {
                 if (effectiveEngine == TunnelEngine.HEV_TUN2SOCKS) {
                     if (!HevTun2SocksNative.isAvailable) throw IllegalStateException("HEV Native library not available")
 
-                    // The previous attempt's engine, if a cancelled start left one behind on the old interface.
-                    hevEngine?.let { runCatching { it.requestStop() } }
-                    val newEngine = HevTun2SocksEngine()
-                    hevEngine = newEngine
-
                     val hevSettings = HevEngineSettings(
                         logLevel = config.hevLogLevel,
                         connectTimeoutMs = config.hevConnectTimeoutMs,
@@ -647,21 +654,20 @@ class AetherVpnService : VpnService() {
                     )
 
                     val (hevHost, hevPort) = resolveEffectiveSocks(config, ActiveProxyProvider.psiphonProxyUrl)
-                    val ok = newEngine.start(
-                        tunPfd = descriptor,
-                        socksAddress = hevHost,
+                    val startResult = startHevEngine(
+                        descriptor = descriptor,
+                        config = config,
+                        socksHost = hevHost,
                         socksPort = hevPort,
-                        mtu = tunMtuFor(config),
                         attemptId = attemptId,
+                        commandId = commandId,
                         settings = hevSettings,
-                        udpMode = config.hevUdpMode
-                    ) == true
-                    if (!ok) throw IllegalStateException("HEV engine failed to start mtu=${config.mtu}")
-                    if (activeAttemptId.get() != attemptId) {
-                        discardStaleTunResources(attemptId, descriptor, engine = newEngine)
+                    )
+                    if (!startResult.started) throw IllegalStateException("HEV engine failed to start mtu=${config.mtu}")
+                    if (activeAttemptId.get() != attemptId || commandCounter.get() != commandId) {
+                        discardStaleTunResources(attemptId, descriptor, engine = startResult.engine)
                         throw IllegalStateException("Connection attempt invalidated while HEV was starting")
                     }
-                    lastHevUpstream = "$hevHost:$hevPort"
                 } else {
                     val psiphonUrl = ActiveProxyProvider.psiphonProxyUrl
                     val (bridgeHost, bridgePort) = resolveEffectiveSocks(config, psiphonUrl)
@@ -743,15 +749,86 @@ class AetherVpnService : VpnService() {
         }
     }
 
-    private fun discardStaleTunResources(
+    private data class HevEngineStartResult(
+        val started: Boolean,
+        val engine: HevTun2SocksEngine?,
+    )
+
+    /** Stop and drain any previous native loop before claiming the process-wide HEV API for this attempt. */
+    private suspend fun startHevEngine(
+        descriptor: ParcelFileDescriptor,
+        config: AetherConfig,
+        socksHost: String,
+        socksPort: Int,
+        attemptId: Long,
+        commandId: Long,
+        settings: HevEngineSettings,
+    ): HevEngineStartResult = engineSwitchMutex.withLock {
+        fun ownsAttempt(): Boolean = activeAttemptId.get() == attemptId &&
+            commandCounter.get() == commandId && vpnInterface === descriptor &&
+            activeTunnelEngine == TunnelEngine.HEV_TUN2SOCKS
+
+        val mayStart = stateMutex.withLock { ownsAttempt() }
+        if (!mayStart) return@withLock HevEngineStartResult(false, null)
+
+        val previous = hevEngine
+        if (previous != null) {
+            if (!awaitHevLoopStopped(previous, "HEV startup attempt $attemptId")) {
+                return@withLock HevEngineStartResult(false, previous)
+            }
+            stateMutex.withLock {
+                if (hevEngine === previous) hevEngine = null
+            }
+        }
+
+        val engine = HevTun2SocksEngine()
+        val installed = stateMutex.withLock {
+            if (ownsAttempt() && hevEngine == null) {
+                hevEngine = engine
+                true
+            } else {
+                false
+            }
+        }
+        if (!installed) return@withLock HevEngineStartResult(false, null)
+
+        val started = engine.start(
+            tunPfd = descriptor,
+            socksAddress = socksHost,
+            socksPort = socksPort,
+            mtu = tunMtuFor(config),
+            attemptId = attemptId,
+            settings = settings,
+            udpMode = config.hevUdpMode,
+        )
+        val stillOwned = stateMutex.withLock {
+            if (started && ownsAttempt() && hevEngine === engine) {
+                lastHevUpstream = "$socksHost:$socksPort"
+                true
+            } else {
+                false
+            }
+        }
+        if (stillOwned) return@withLock HevEngineStartResult(true, engine)
+
+        val drained = awaitHevLoopStopped(engine, "HEV startup rollback for attempt $attemptId")
+        if (drained) {
+            stateMutex.withLock {
+                if (hevEngine === engine) hevEngine = null
+            }
+        }
+        HevEngineStartResult(false, engine)
+    }
+
+    private suspend fun discardStaleTunResources(
         attemptId: Long,
         descriptor: ParcelFileDescriptor,
         engine: HevTun2SocksEngine? = null,
         bridge: SocksTunBridge? = null,
     ) {
         engine?.let {
-            if (hevEngine === it) hevEngine = null
-            runCatching { it.requestStop() }
+            val stopped = awaitHevLoopStopped(it, "stale attempt $attemptId")
+            if (stopped && hevEngine === it) hevEngine = null
         }
         bridge?.let {
             if (socksBridge === it) socksBridge = null
@@ -1104,41 +1181,54 @@ class AetherVpnService : VpnService() {
         }
     }
 
+    private suspend fun awaitHevLoopStopped(engine: HevTun2SocksEngine?, reason: String): Boolean {
+        if (engine == null) return true
+        val stopped = engine.stopAndAwait()
+        if (!stopped) {
+            LogRepository.e("[VpnService] HEV event loop did not drain within 3000ms during $reason; refusing to overlap it with a replacement")
+        }
+        return stopped
+    }
+
     private suspend fun cleanupResources(
         attemptId: Long,
         forceTeardown: Boolean = false,
         expectedCommandId: Long? = null,
-    ): Boolean = stateMutex.withLock {
-        if (expectedCommandId != null && commandCounter.get() != expectedCommandId) {
-            LogRepository.i("[VpnService] resource cleanup skipped: command $expectedCommandId was superseded by ${commandCounter.get()}")
-            return@withLock false
+    ): Boolean = engineSwitchMutex.withLock {
+        stateMutex.withLock stateLock@{
+            if (expectedCommandId != null && commandCounter.get() != expectedCommandId) {
+                LogRepository.i("[VpnService] resource cleanup skipped: command $expectedCommandId was superseded by ${commandCounter.get()}")
+                return@stateLock false
+            }
+            if (!forceTeardown && activeAttemptId.get() != attemptId) {
+                LogRepository.i("[VpnService] resource cleanup for stale attempt $attemptId skipped (active=${activeAttemptId.get()})")
+                return@stateLock false
+            }
+            val status = ConnectionController.status.value
+            val pauseOnly = !forceTeardown && !isUserInitiatedStop &&
+                    (status == ConnectionStatus.RECONNECTING || status == ConnectionStatus.DATAPLANE_VALIDATED || status == ConnectionStatus.SOCKS_READY)
+            Bridge.tunActive.value = false
+            stopStatsJob()
+            if (pauseOnly) {
+                LogRepository.i("[VpnService] Reconnect in progress; pausing TUN instead of tearing down")
+                hevEngine?.pause()
+            } else {
+                val engine = hevEngine
+                if (awaitHevLoopStopped(engine, "TUN resource cleanup") && hevEngine === engine) {
+                    hevEngine = null
+                }
+                socksBridge?.stop()
+                socksBridge = null
+                closeVpnInterface(attemptId)
+                activeTunnelEngine = null
+                lastHevUpstream = null
+                lastBridgeUpstream = null
+                DnsMap.clear()
+            }
+            runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+            if (forceTeardown) activeAttemptId.compareAndSet(attemptId, 0L)
+            true
         }
-        if (!forceTeardown && activeAttemptId.get() != attemptId) {
-            LogRepository.i("[VpnService] resource cleanup for stale attempt $attemptId skipped (active=${activeAttemptId.get()})")
-            return@withLock false
-        }
-        val status = ConnectionController.status.value
-        val pauseOnly = !forceTeardown && !isUserInitiatedStop &&
-                (status == ConnectionStatus.RECONNECTING || status == ConnectionStatus.DATAPLANE_VALIDATED || status == ConnectionStatus.SOCKS_READY)
-        Bridge.tunActive.value = false
-        stopStatsJob()
-        if (pauseOnly) {
-            LogRepository.i("[VpnService] Reconnect in progress; pausing TUN instead of tearing down")
-            hevEngine?.pause()
-        } else {
-            hevEngine?.requestStop()
-            hevEngine = null
-            socksBridge?.stop()
-            socksBridge = null
-            closeVpnInterface(attemptId)
-            activeTunnelEngine = null
-            lastHevUpstream = null
-            lastBridgeUpstream = null
-            DnsMap.clear()
-        }
-        runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
-        if (forceTeardown) activeAttemptId.compareAndSet(attemptId, 0L)
-        true
     }
 
     private suspend fun handleTunLifecycle(status: ConnectionStatus) {
@@ -1177,42 +1267,13 @@ class AetherVpnService : VpnService() {
                         if (lastHevUpstream != target && hevEngine != null && vpnInterface != null) {
                             LogRepository.i("[VpnService] HEV restart to $target for chain (was $lastHevUpstream)")
                             stopStatsJob()
-                            val restartDescriptor: android.os.ParcelFileDescriptor?
-                            stateMutex.withLock {
-                                hevEngine?.requestStop()
-                                restartDescriptor = vpnInterface
+                            // Share the same stop-and-drain path as explicit switches. The former fixed 400ms delay
+                            // could start another native loop while the old one still owned the process-wide JNI API.
+                            val switched = engineSwitchMutex.withLock { switchHevInternal(targetHost, targetPort) }
+                            if (!switched) LogRepository.w("[VpnService] HEV chain change to $target remains pending; the previous loop was not replaced")
+                            if (statsJob == null && hevEngine?.state?.value == HevTun2SocksEngine.State.RUNNING) {
+                                startStatsJob()
                             }
-                            delay(400.milliseconds)
-                            if (restartDescriptor != null) {
-                                val newEngine = HevTun2SocksEngine()
-                                val hevSettings = HevEngineSettings(
-                                    logLevel = cfg.hevLogLevel,
-                                    connectTimeoutMs = cfg.hevConnectTimeoutMs,
-                                    readWriteTimeoutMs = cfg.hevReadWriteTimeoutMs,
-                                    maxSessionCount = cfg.hevMaxSessionCount,
-                                    mapdnsCacheSize = cfg.hevMapdnsCacheSize
-                                )
-                                val ok = newEngine.start(
-                                    tunPfd = restartDescriptor,
-                                    socksAddress = targetHost,
-                                    socksPort = targetPort,
-                                    mtu = tunMtuFor(cfg),
-                                    attemptId = activeAttemptId.get(),
-                                    settings = hevSettings,
-                                    udpMode = cfg.hevUdpMode
-                                )
-                                stateMutex.withLock {
-                                    if (ok) {
-                                        hevEngine = newEngine
-                                        lastHevUpstream = target
-                                        LogRepository.i("[VpnService] HEV restarted to $target mtu=${cfg.mtu}")
-                                    } else {
-                                        LogRepository.e("[VpnService] HEV restart to $target failed")
-                                        hevEngine?.resume()
-                                    }
-                                }
-                            }
-                            if (statsJob == null) startStatsJob()
                         } else {
                             hevEngine?.resume()
                             if (statsJob == null) startStatsJob()
@@ -1310,7 +1371,7 @@ class AetherVpnService : VpnService() {
             }
         }
         if (!mayStartNew) return false
-        val started = newEngine.start(descriptor, host, port, cfg.mtu.coerceIn(576, 9000), serviceAttempt, hevSettings, cfg.hevUdpMode)
+        val started = newEngine.start(descriptor, host, port, tunMtuFor(cfg), serviceAttempt, hevSettings, cfg.hevUdpMode)
         if (started) {
             val committed = stateMutex.withLock {
                 if (vpnInterface !== descriptor || activeAttemptId.get() != serviceAttempt || commandCounter.get() != serviceCommand ||
@@ -1380,7 +1441,7 @@ class AetherVpnService : VpnService() {
             descriptor,
             previousHost,
             rollbackPort,
-            cfg.mtu.coerceIn(576, 9000),
+            tunMtuFor(cfg),
             serviceAttempt,
             hevSettings,
             cfg.hevUdpMode,
@@ -1473,7 +1534,7 @@ class AetherVpnService : VpnService() {
         statsJob = null
     }
 
-    /** Wire bytes of this app's uid (sockets, incl. the core's child process) when the TUN came up; -1 until then. */
+    /** Per-UID socket-byte baseline when the TUN came up; it is not a device-wide or tunnel-overhead counter. */
     private var dataBaselineTx = -1L
     private var dataBaselineRx = -1L
     private var dataLogTick = 0L
@@ -1481,10 +1542,9 @@ class AetherVpnService : VpnService() {
     private var dataTunRx = 0L
 
     /**
-     * What the phone's counter sees against what the apps got (every 30 s, tag [Data]). Android bills this uid's
-     * socket bytes — the core's child process included — while the apps only ever see the TUN bytes. The gap is
-     * tunnel headers, padding, handshakes, probes and re-sent packets; the 1.18.7 device report ("10 MB consumed,
-     * 1–2 MB delivered") could not be split into those parts from the old log lines.
+     * Side-by-side TUN-engine and Android per-UID socket counters (every 30 s, tag [Data]). UID traffic can include
+     * core, probe, and SDK sockets that are outside the TUN counters; the difference is not a measurement of tunnel
+     * headers, retransmits, or protocol overhead. These counters alone cannot attribute the observed gap.
      */
     private fun logDataAccounting() {
         val tx = TrafficStats.getUidTxBytes(android.os.Process.myUid())
@@ -1497,13 +1557,13 @@ class AetherVpnService : VpnService() {
         }
         dataLogTick++
         if (dataLogTick % 30 != 0L) return
-        val wireTx = tx - dataBaselineTx
-        val wireRx = rx - dataBaselineRx
-        val appTx = dataTunTx
-        val appRx = dataTunRx
-        // The down direction is the one the user compares: wire rx per app rx.
-        val ratio = if (appRx > 0) String.format(java.util.Locale.US, "%.2f", wireRx.toDouble() / appRx.toDouble()) else "n/a"
-        LogRepository.i("[Data] since connect: apps sent ${appTx / 1024} KB, received ${appRx / 1024} KB; phone counted tx ${wireTx / 1024} KB, rx ${wireRx / 1024} KB (wire rx / app rx = $ratio)")
+        val uidTx = tx - dataBaselineTx
+        val uidRx = rx - dataBaselineRx
+        val tunTx = dataTunTx
+        val tunRx = dataTunRx
+        // This comparison is useful for spotting a gap, not for claiming its source or calling it overhead.
+        val ratio = if (tunRx > 0) String.format(java.util.Locale.US, "%.2f", uidRx.toDouble() / tunRx.toDouble()) else "n/a"
+        LogRepository.i("[Data] since connect: TUN tx ${tunTx / 1024} KB, rx ${tunRx / 1024} KB; app UID TrafficStats tx ${uidTx / 1024} KB, rx ${uidRx / 1024} KB (UID rx / TUN rx = $ratio)")
     }
 
     private fun updateTraffic() {
@@ -1774,6 +1834,16 @@ class AetherVpnService : VpnService() {
 
     override fun onDestroy() {
         autoReconnectJob?.cancel()
+        startupJob?.cancel()
+        activeAttemptId.getAndSet(0L)
+        stopStatsJob()
+        val engineToStop = hevEngine
+        val bridgeToStop = socksBridge
+        val descriptorToClose = vpnInterface
+        hevEngine = null
+        socksBridge = null
+        vpnInterface = null
+        activeTunnelEngine = null
         scope.cancel()
         unregisterNetworkMonitor()
         runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
@@ -1784,19 +1854,31 @@ class AetherVpnService : VpnService() {
         manager.cancel(LINK_RECOVERY_NOTIFICATION_ID)
         stopForeground(STOP_FOREGROUND_REMOVE)
         Bridge.tunActive.value = false
-        // The service is gone, so the TUN is gone. A core that still reports a session would be a ghost (the dashboard
-        // "connected" with no VPN — the 1.13 bug): stop it on the guard scope, unless a newer instance took over.
+        // The service is gone, so the TUN and its engine cannot outlive it. Drain the native HEV loop before closing
+        // the duplicated descriptor; the process-wide native stop API is not scoped to a service instance.
         val st = ConnectionController.status.value
-        if (st == ConnectionStatus.RUNNING || st == ConnectionStatus.RECONNECTING || st == ConnectionStatus.VALIDATING || st == ConnectionStatus.STARTING) {
+        val stopOwnedSession = st == ConnectionStatus.RUNNING || st == ConnectionStatus.RECONNECTING ||
+            st == ConnectionStatus.VALIDATING || st == ConnectionStatus.STARTING
+        if (stopOwnedSession) {
             LogRepository.w("[VpnService] service destroyed while $st -> the session cannot outlive its TUN")
+        }
+        if (engineToStop != null || bridgeToStop != null || descriptorToClose != null || stopOwnedSession) {
             CrashGuard.scope.launch {
-                delay(1_500)
-                if (liveInstance != instanceId) {
-                    LogRepository.i("[VpnService] a newer service instance ($liveInstance) owns the session -> leaving the core alone")
-                    return@launch
+                engineSwitchMutex.withLock {
+                    val drained = awaitHevLoopStopped(engineToStop, "VPN service destruction")
+                    if (!drained) LogRepository.w("[VpnService] service destruction left the native HEV owner draining")
+                    runCatching { bridgeToStop?.stop() }
+                    runCatching { descriptorToClose?.close() }
                 }
-                ConnectionController.markStoppedForUi() // drops "connecting" right away
-                runCatching { withTimeoutOrNull(12_000) { getController().stop() } }
+                if (stopOwnedSession) {
+                    delay(1_500)
+                    if (liveInstance != instanceId) {
+                        LogRepository.i("[VpnService] a newer service instance ($liveInstance) owns the session -> leaving the core alone")
+                    } else {
+                        ConnectionController.markStoppedForUi() // drops "connecting" right away
+                        runCatching { withTimeoutOrNull(12_000) { getController().stop() } }
+                    }
+                }
             }
         }
         if (liveInstance == instanceId) {

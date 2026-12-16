@@ -190,7 +190,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val started = System.currentTimeMillis()
         Bridge.scoutCountdown.value = 0
         val deadline = started + budgetMs
-        val bytes = downloadBytes()
+        // Keep the network classification stable for this search: candidate count, request size and confirmation
+        // policy must not disagree if Android changes the active network midway through a repeated lookup.
+        val metered = isMetered()
+        val bytes = downloadBytes(metered)
         val base = host.sessionConfig()
         val bindHost = host.bindHost()
         // Drop cores left from an earlier search before sampling free sockets; otherwise a busy port pool can look
@@ -201,10 +204,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // Edges that failed repeatedly on this device sit out the first part of the pre-connect search (cooldown,
         // see LinkIntelligence.EdgeMemory); the budget goes to the ones that answered before.
         val memory = LinkIntelligence.Memory.load(context)
-        val candidates = memory.rank(buildCandidates(base, seeds), System.currentTimeMillis(), MAX_CANDIDATES)
+        val candidates = memory.rank(buildCandidates(base, seeds, metered), System.currentTimeMillis(), MAX_CANDIDATES)
             .filter { !host.edgeQuarantined(it) }
         val total = candidates.size
         val requiredFamilies = candidates.map(ScoutRoutePlanner::familyKey).toSet()
+        val payloadBudgetBytes = preconnectPayloadBudgetBytes(metered, total)
+        val confirmationThreshold = preconnectConfirmAboveScore(metered)
         ConnectionQualityDiagnostics.log(
             "search_started",
             "mode" to "preconnect",
@@ -212,7 +217,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             "candidate_count" to total,
             "family_count" to requiredFamilies.size,
             "probe_slots" to pool.size,
-            "metered" to isMetered(),
+            "metered" to metered,
+            "probe_download_budget_bytes" to payloadBudgetBytes,
         )
         val measured = ArrayList<ScoutCandidate>(total)
         // A route with a single lucky response should not outrank a repeatable measurement with the same score.
@@ -266,7 +272,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             activeProbePorts += port
             activeProbePorts += httpPort
             try {
-                val p = probeCandidate(base, c, port, bindHost, bytes, timeout, deadlineAtStart = deadline)
+                val p = probeCandidate(
+                    base,
+                    c,
+                    port,
+                    bindHost,
+                    bytes,
+                    timeout,
+                    deadlineAtStart = deadline,
+                    confirmationThreshold = confirmationThreshold,
+                    maxDownloadRequests = if (metered) METERED_DOWNLOAD_REQUEST_LIMIT else UNMETERED_DOWNLOAD_REQUEST_LIMIT,
+                )
                 // The cores to stop once the bookkeeping is done: stopping one waits for its process, never under the lock.
                 var retired: Probe? = null
                 val snapshot = synchronized(lock) {
@@ -456,7 +472,11 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             candidateLimit = total,
             candidates = measured,
             winner = winner,
-            extraFields = listOf("probe_slots" to pool.size, "retained_core" to (kept != null)),
+            extraFields = listOf(
+                "probe_slots" to pool.size,
+                "retained_core" to (kept != null),
+                "probe_download_budget_bytes" to payloadBudgetBytes,
+            ),
         )
         LogRepository.i(
             "[Scout] pre-connect search finished in ${duration / 1000}s: tested=$tested of $total usable=${ranked.size}" +
@@ -1508,7 +1528,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         gate: (suspend (Int) -> Boolean)? = null,
         deadlineAtStart: Long = Long.MAX_VALUE,
         measurementBudgetMs: Long = MEASURE_TIMEOUT_MS,
-        callTimeoutSec: Long = PROBE_CALL_TIMEOUT_SEC): Probe {
+        callTimeoutSec: Long = PROBE_CALL_TIMEOUT_SEC,
+        confirmationThreshold: Float? = GOOD_LINK_SCORE,
+        maxDownloadRequests: Int = 3): Probe {
         val runner = AetherProcessRunner(context, probeMode = true)
         val httpPort = port + PROBE_HTTP_PORT_OFFSET
         val cfg = probeConfig(base, cand, httpPort)
@@ -1563,7 +1585,16 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             val measureBudget = min(measurementBudgetMs, (deadlineAtStart - System.currentTimeMillis()).coerceAtLeast(MIN_MEASURE_MS))
             val r = withTimeoutOrNull(measureBudget) {
                 delay(250)
-                LinkProbe.measure(port, bytes, "${cand.label} ${cand.endpoint}", confirmAboveScore = GOOD_LINK_SCORE, callTimeoutSec = callTimeoutSec, windowNs = windowNs, gate = gate)
+                LinkProbe.measure(
+                    port,
+                    bytes,
+                    "${cand.label} ${cand.endpoint}",
+                    confirmAboveScore = confirmationThreshold,
+                    maxDownloadRequests = maxDownloadRequests,
+                    callTimeoutSec = callTimeoutSec,
+                    windowNs = windowNs,
+                    gate = gate,
+                )
             }
             if (r != null && r.ok) {
                 result = cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures), samples = r.samples)
@@ -1617,15 +1648,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
     // ------------------------------------------------------------------ candidates
 
     /** Builds a capped, fair route set, with compatible remembered routes mixed into their own family. */
-    private fun buildCandidates(base: AetherConfig, seeds: List<ScoutCandidate>): List<ScoutCandidate> =
-        ScoutRoutePlanner.buildCandidates(
-            config = base,
-            seeds = seeds,
-            shuffledIps = ScoutRoutePlanner.edgeIps.shuffled(Random(System.nanoTime())),
-            maxCandidates = if (isMetered()) METERED_MAX_CANDIDATES else MAX_CANDIDATES,
-            preferredProtocol = base.protocol.name.lowercase(),
-            preferredTransport = ScoutRoutePlanner.currentCandidate(base).transport,
-        )
+    private fun buildCandidates(
+        base: AetherConfig,
+        seeds: List<ScoutCandidate>,
+        metered: Boolean = isMetered(),
+    ): List<ScoutCandidate> = ScoutRoutePlanner.buildCandidates(
+        config = base,
+        seeds = seeds,
+        shuffledIps = ScoutRoutePlanner.edgeIps.shuffled(Random(System.nanoTime())),
+        maxCandidates = if (metered) METERED_MAX_CANDIDATES else MAX_CANDIDATES,
+        preferredProtocol = base.protocol.name.lowercase(),
+        preferredTransport = ScoutRoutePlanner.currentCandidate(base).transport,
+    )
 
     private fun mergeResults(old: List<ScoutCandidate>, fresh: List<ScoutCandidate>): List<ScoutCandidate> {
         val freshKeys = fresh.map(ScoutRoutePlanner::routeKey).toSet()
@@ -1638,15 +1672,15 @@ class ConnectionScout(private val context: Context, private val host: Host) {
      */
     private fun probePorts(userPort: Int): List<Int> = List(PROBE_PORT_COUNT) { i -> userPort + 10 + i }
 
-    /** Light profile: ~300 KB per candidate on mobile data, ~1 MB on Wi-Fi. */
+    /** Network classification is sampled once per search so its cap and measurement policy stay consistent. */
     private fun isMetered(): Boolean = try {
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
     } catch (_: Exception) {
         true
     }
 
-    /** Per-probe download of a pre-connect search. On the user's metered link 300 KB per probe (twelve probes) was most of the "consumed but not delivered" bytes (1.18.9 [Data] line: 2.9 MB on the wire for 76 KB the apps saw). */
-    private fun downloadBytes(): Int = if (isMetered()) 120_000 else 1_000_000
+    /** One pre-connect download request per candidate on metered links; unmetered links retain their confirmation pass. */
+    private fun downloadBytes(metered: Boolean): Int = if (metered) METERED_PROBE_BYTES else UNMETERED_PROBE_BYTES
 
     /** Download size of a live wave (the session is carrying the user's traffic next to the probes). */
     private fun liveBytes(metered: Boolean): Int = if (metered) LIVE_BYTES_METERED else LIVE_BYTES_UNMETERED
@@ -1720,6 +1754,27 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val MAX_CANDIDATES = 12
         /** Candidates of one pre-connect search on a metered link (one wave of [PARALLEL]). */
         const val METERED_MAX_CANDIDATES = 6
+        /** Requested body size for a metered pre-connect download. */
+        const val METERED_PROBE_BYTES = 120_000
+        /** Unmetered pre-connect samples retain their 1 MB body and a second request when quality warrants it. */
+        const val UNMETERED_PROBE_BYTES = 1_000_000
+        /** Metered probes get exactly one HTTP download request, including when that request fails. */
+        const val METERED_DOWNLOAD_REQUEST_LIMIT = 1
+        /** Unmetered probes retain the two measurement rounds plus the existing short-stream retry. */
+        const val UNMETERED_DOWNLOAD_REQUEST_LIMIT = 3
+
+        /** Metered routes trade a repeat-download confirmation for a hard one-body candidate budget. */
+        internal fun preconnectConfirmAboveScore(metered: Boolean): Float? = if (metered) null else GOOD_LINK_SCORE
+
+        /** Upper bound on requested download payload (not total radio bytes, which also include protocol overhead). */
+        internal fun preconnectPayloadBudgetBytes(metered: Boolean, candidateCount: Int): Long {
+            val cap = if (metered) METERED_MAX_CANDIDATES else MAX_CANDIDATES
+            val candidates = candidateCount.coerceIn(0, cap).toLong()
+            val requestsPerCandidate = if (metered) METERED_DOWNLOAD_REQUEST_LIMIT else UNMETERED_DOWNLOAD_REQUEST_LIMIT
+            val bytesPerDownload = if (metered) METERED_PROBE_BYTES else UNMETERED_PROBE_BYTES
+            return candidates * requestsPerCandidate.toLong() * bytesPerDownload.toLong()
+        }
+
         /** Maximum number of short-lived cores measuring concurrently during the pre-connect search. */
         const val PARALLEL = 6
         /** Probe cores bind userPort+10..+10+PROBE_PORT_COUNT-1 (their HTTP proxies 100 above). */

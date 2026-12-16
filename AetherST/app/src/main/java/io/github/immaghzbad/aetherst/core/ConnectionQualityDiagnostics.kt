@@ -25,6 +25,7 @@ internal object ConnectionQualityDiagnostics {
         "route_family", "data_plane_validated", "status", "failure_class", "mode", "reason", "outcome",
         "candidate_limit", "candidate_count", "family_count", "probe_slots", "metered", "tested", "succeeded",
         "failed", "sample_count", "rtt_p50_ms", "rtt_p90_ms", "throughput_p50_kbps", "winner_family",
+        "probe_download_budget_bytes",
         "winner_rtt_ms", "winner_kbps", "winner_samples", "current_family", "current_rtt_ms", "current_kbps",
         "current_samples", "current_sample_count", "current_rtt_p50_ms", "current_rtt_p90_ms", "candidate_family",
         "candidate_rtt_ms", "candidate_kbps", "candidate_samples", "reliability_pct", "decision", "reason_code",

@@ -53,6 +53,7 @@ class HevTun2SocksEngine {
     private val active = AtomicBoolean(false)
     private val stopping = AtomicBoolean(false)
     private val currentAttemptId = AtomicLong(0)
+    private val nativeOwnerToken = AtomicLong(0)
     private var engineJob: Job? = null
     private var statsJob: Job? = null
     private var duplicatedFd: ParcelFileDescriptor? = null
@@ -75,14 +76,35 @@ class HevTun2SocksEngine {
         _state.value = State.STARTING
         val started = CompletableDeferred<Boolean>()
         var localEngineJob: Job? = null
+        var acquiredToken = 0L
         try {
+            acquiredToken = awaitNativeLoopOwnership() ?: run {
+                val wasStopped = stopping.get()
+                _state.value = if (wasStopped) State.STOPPED else State.FAILED
+                active.set(false)
+                if (!wasStopped) {
+                    LogRepository.e("[Hev] [attempt=$attemptId] Start rejected; another native event loop did not drain within ${NATIVE_OWNER_WAIT_MS}ms")
+                }
+                return false
+            }
+            nativeOwnerToken.set(acquiredToken)
             lifecycleMutex.withLock {
+                if (stopping.get()) {
+                    _state.value = State.STOPPED
+                    started.complete(false)
+                    return@withLock
+                }
                 val duplicate = ParcelFileDescriptor.dup(tunPfd.fileDescriptor)
                 duplicatedFd = duplicate
                 val fd = duplicate.fd
                 val config = HevTun2SocksConfig.generate(socksAddress, socksPort, mtu, settings, udpMode = udpMode)
+                val ownerToken = acquiredToken
                 localEngineJob = scope.launch {
                     try {
+                        if (stopping.get()) {
+                            _state.value = State.STOPPED
+                            return@launch
+                        }
                         LogRepository.i("[Hev] [attempt=$attemptId] Engine event loop starting")
                         val result = HevTun2SocksNative.nativeStart(config, fd)
                         val expected = stopping.get() || (_state.value == State.STOPPING)
@@ -105,15 +127,16 @@ class HevTun2SocksEngine {
                             started.complete(false)
                         }
                         closeDuplicatedFd(attemptId)
-                        active.set(false)
                         stopStatsPolling()
+                        releaseNativeOwnership(ownerToken)
+                        active.set(false)
                     }
                 }
                 engineJob = localEngineJob
                 scope.launch {
                     delay(800.milliseconds)
                     if (!started.isCompleted) {
-                        val running = localEngineJob?.isActive == true && currentAttemptId.get() == attemptId
+                        val running = localEngineJob?.isActive == true && currentAttemptId.get() == attemptId && ownsNativeLoop()
                         if (running) {
                             _state.value = State.RUNNING
                             startStatsPolling(attemptId)
@@ -123,22 +146,38 @@ class HevTun2SocksEngine {
                     }
                 }
             }
+            if (localEngineJob == null) {
+                closeDuplicatedFd(attemptId)
+                releaseNativeOwnership(acquiredToken)
+                active.set(false)
+                return false
+            }
             return withTimeoutOrNull(3.seconds) { started.await() } ?: false
         } catch (cancellation: CancellationException) {
             stopping.set(true)
-            _state.value = State.STOPPING
-            runCatching { HevTun2SocksNative.nativeStop() }
-            withTimeoutOrNull(3.seconds) { localEngineJob?.join() }
+            if (acquiredToken != 0L && ownsNativeLoop()) {
+                _state.value = State.STOPPING
+                requestNativeStop(acquiredToken)
+                withTimeoutOrNull(3.seconds) { localEngineJob?.join() }
+            } else {
+                _state.value = State.STOPPED
+            }
+            if (localEngineJob?.isActive != true) {
+                closeDuplicatedFd(attemptId)
+                releaseNativeOwnership(acquiredToken)
+                active.set(false)
+            }
             throw cancellation
         } catch (throwable: Throwable) {
             LogRepository.e("[Hev] [attempt=$attemptId] Startup failed: ${throwable.localizedMessage}")
             _state.value = State.FAILED
             if (localEngineJob?.isActive == true) {
                 stopping.set(true)
-                runCatching { HevTun2SocksNative.nativeStop() }
+                requestNativeStop(acquiredToken)
                 withTimeoutOrNull(3.seconds) { localEngineJob?.join() }
             } else {
                 closeDuplicatedFd(attemptId)
+                releaseNativeOwnership(acquiredToken)
                 active.set(false)
             }
             return false
@@ -152,23 +191,50 @@ class HevTun2SocksEngine {
             _state.value = State.STOPPING
         }
         stopStatsPolling()
+        // While this instance is queued behind another loop, nativeStop() would target that other owner.
+        val token = nativeOwnerToken.get()
+        if (token != 0L) requestNativeStop(token)
+    }
+
+    private suspend fun awaitNativeLoopOwnership(): Long? {
+        val deadlineNs = System.nanoTime() + NATIVE_OWNER_WAIT_MS * 1_000_000L
+        while (!stopping.get()) {
+            nativeLoopOwnership.tryAcquire()?.let { return it }
+            if (System.nanoTime() >= deadlineNs) return null
+            delay(NATIVE_OWNER_POLL_MS.milliseconds)
+        }
+        return null
+    }
+
+    private fun ownsNativeLoop(): Boolean = nativeLoopOwnership.isOwnedBy(nativeOwnerToken.get())
+
+    private fun requestNativeStop(token: Long) {
+        if (token == 0L || nativeOwnerToken.get() != token || !nativeLoopOwnership.isOwnedBy(token)) return
         runCatching { HevTun2SocksNative.nativeStop() }
             .onFailure { LogRepository.w("[Hev] Stop request failed: ${it.localizedMessage}") }
+    }
+
+    private fun releaseNativeOwnership(token: Long) {
+        if (token == 0L || nativeOwnerToken.get() != token) return
+        nativeLoopOwnership.release(token)
+        nativeOwnerToken.compareAndSet(token, 0L)
     }
 
     /** Requests native shutdown and waits for the event loop to release its descriptor before another engine starts. */
     suspend fun stopAndAwait(timeoutMs: Long = 3_000L): Boolean {
         requestStop()
-        val job = engineJob ?: return !active.get()
-        val joined = withTimeoutOrNull(timeoutMs.milliseconds) {
-            job.join()
+        val drained = withTimeoutOrNull(timeoutMs.milliseconds) {
+            while (active.get() || ownsNativeLoop()) {
+                val job = engineJob
+                if (job?.isActive == true) job.join() else delay(NATIVE_OWNER_POLL_MS.milliseconds)
+            }
             true
         } ?: false
-        return joined && !active.get()
+        return drained && !active.get() && !ownsNativeLoop()
     }
 
     fun pause() {
-        if (!active.get()) return
+        if (!active.get() || !ownsNativeLoop()) return
         if (_state.value != State.RUNNING && _state.value != State.STARTING) return
         _state.value = State.PAUSED
         stopStatsPolling()
@@ -178,7 +244,7 @@ class HevTun2SocksEngine {
     }
 
     fun resume() {
-        if (!active.get()) return
+        if (!active.get() || !ownsNativeLoop()) return
         if (_state.value != State.PAUSED) return
         _state.value = State.RUNNING
         startStatsPolling(currentAttemptId.get())
@@ -188,7 +254,7 @@ class HevTun2SocksEngine {
     }
 
     fun updateUpstream(host: String, port: Int) {
-        if (!active.get()) return
+        if (!active.get() || !ownsNativeLoop()) return
         runCatching { HevTun2SocksNative.nativeUpdateUpstream(host, port) }
             .onFailure { LogRepository.w("[Hev] UpdateUpstream failed (nativeUpdateUpstream unavailable): ${it.localizedMessage}") }
     }
@@ -196,7 +262,7 @@ class HevTun2SocksEngine {
     private fun startStatsPolling(attemptId: Long) {
         statsJob?.cancel()
         statsJob = scope.launch {
-            while (isActive && _state.value == State.RUNNING && currentAttemptId.get() == attemptId) {
+            while (isActive && _state.value == State.RUNNING && currentAttemptId.get() == attemptId && ownsNativeLoop()) {
                 runCatching { HevTun2SocksNative.nativeGetStats() }
                     .getOrNull()
                     ?.takeIf { it.size >= 4 }
@@ -244,5 +310,12 @@ class HevTun2SocksEngine {
         } else {
             scope.cancel()
         }
+    }
+
+    private companion object {
+        /** All HevTun2SocksEngine instances share the same native start/stop entry points. */
+        val nativeLoopOwnership = ExclusiveNativeLoopOwnership()
+        const val NATIVE_OWNER_WAIT_MS = 3_000L
+        const val NATIVE_OWNER_POLL_MS = 50L
     }
 }

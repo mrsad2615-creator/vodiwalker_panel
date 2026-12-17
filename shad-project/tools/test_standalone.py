@@ -73,8 +73,10 @@ class StandaloneTests(unittest.TestCase):
         source = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/RuntimeProbe.java').read_text(encoding='utf-8')
         for value in ('activity.hasWindowFocus()', 'getScrollState', 'getItemAnimator', 'InputDevice.SOURCE_TOUCHSCREEN',
                       'SystemClock.sleep(100)', 'touch_hit', 'capture("home")', 'selection_after_touch', 'focus_activity',
-                      'tab_shown', 'accessibility_package', 'FLAG_ACTIVITY_REORDER_TO_FRONT'):
+                      'tab_shown', 'accessibility_package', 'FLAG_ACTIVITY_REORDER_TO_FRONT', 'accessibility_windows',
+                      'visible_dialog'):
             self.assertIn(value, source)
+        self.assertNotIn('executeShellCommand("uiautomator', source)
         driver = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/run.py').read_text(encoding='utf-8')
         self.assertIn("for state in ('focus', 'home', 'touch', 'messenger')", driver)
         self.assertIn("'exec-out' if extension == 'png'", driver)

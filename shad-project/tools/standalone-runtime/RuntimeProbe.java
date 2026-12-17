@@ -100,27 +100,50 @@ public final class RuntimeProbe extends Instrumentation {
 
     private void capture(String name) {
         try {
-            for (String command : new String[] {
-                    "screencap -p /sdcard/shad-standalone-probe-" + name + ".png",
-                    "uiautomator dump /sdcard/shad-standalone-probe-" + name + ".xml"}) {
-                ParcelFileDescriptor pipe = getUiAutomation().executeShellCommand(command);
-                InputStream stream = new FileInputStream(pipe.getFileDescriptor());
-                byte[] buffer = new byte[1024];
-                while (stream.read(buffer) != -1) { }
-                stream.close();
-                pipe.close();
-            }
+            ParcelFileDescriptor pipe = getUiAutomation().executeShellCommand("screencap -p /sdcard/shad-standalone-probe-" + name + ".png");
+            InputStream stream = new FileInputStream(pipe.getFileDescriptor());
+            byte[] buffer = new byte[1024];
+            while (stream.read(buffer) != -1) { }
+            stream.close();
+            pipe.close();
         } catch (Throwable error) {
             result.putString("capture_" + name, error.toString());
         }
     }
 
-    private String accessibilityPackage() {
+    private void labels(android.view.accessibility.AccessibilityNodeInfo node, ArrayList<String> values, int depth) {
+        if (node == null || depth > 14 || values.size() >= 25) return;
+        CharSequence text = node.getText();
+        CharSequence description = node.getContentDescription();
+        for (CharSequence value : new CharSequence[] {text, description}) {
+            if (value != null && value.length() > 0 && !values.contains(value.toString()) && values.size() < 25) values.add(value.toString());
+        }
+        for (int i = 0; i < node.getChildCount() && values.size() < 25; i++) {
+            android.view.accessibility.AccessibilityNodeInfo child = node.getChild(i);
+            labels(child, values, depth + 1);
+            if (child != null) child.recycle();
+        }
+    }
+
+    private String accessibilityState() {
         try {
-            android.view.accessibility.AccessibilityNodeInfo node = getUiAutomation().getRootInActiveWindow();
+            android.app.UiAutomation automation = getUiAutomation();
+            android.view.accessibility.AccessibilityNodeInfo node = automation.getRootInActiveWindow();
             if (node == null) return "null";
             CharSequence value = node.getPackageName();
+            ArrayList<String> labels = new ArrayList<String>();
+            labels(node, labels, 0);
+            result.putString("accessibility_labels", labels.toString());
             node.recycle();
+            ArrayList<String> windows = new ArrayList<String>();
+            for (android.view.accessibility.AccessibilityWindowInfo window : automation.getWindows()) {
+                android.view.accessibility.AccessibilityNodeInfo root = window.getRoot();
+                windows.add(window.getId() + ":" + window.getType() + ":" + window.isActive() + ":" + window.isFocused() + ":" +
+                        (root == null ? "null" : root.getPackageName() + "/" + root.getClassName()));
+                if (root != null) root.recycle();
+                window.recycle();
+            }
+            result.putString("accessibility_windows", windows.toString());
             return value == null ? "null" : value.toString();
         } catch (Throwable error) { return error.toString(); }
     }
@@ -265,19 +288,30 @@ public final class RuntimeProbe extends Instrumentation {
                 boolean running = animator != null && (Boolean) call(animator, "isRunning", new Class<?>[0]);
                 result.putString("scroll_state", String.valueOf(scroll));
                 result.putString("animator_running", String.valueOf(running));
-                if (!focus && !broughtForward[0] && SystemClock.uptimeMillis() - focusStart > 2000) {
-                    broughtForward[0] = true;
-                    result.putString("accessibility_package", accessibilityPackage());
-                    Intent foreground = new Intent(Intent.ACTION_MAIN);
-                    foreground.setClassName(TARGET, ACTIVITY);
-                    foreground.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK);
-                    foreground.putExtra("fromIntro", true);
-                    activity.startActivity(foreground);
+                if (!focus && shown && scroll == 0 && !running) {
+                    String active = accessibilityState();
+                    result.putString("accessibility_package", active);
+                    Object dialog = field(activity, "visibleDialog");
+                    result.putString("visible_dialog", dialog == null ? "null" : dialog.getClass().getName() + ":" + call(dialog, "isShowing", new Class<?>[0]));
+                    if (dialog instanceof android.app.Dialog && ((android.app.Dialog) dialog).isShowing()) {
+                        ((android.app.Dialog) dialog).dismiss();
+                        result.putString("dismissed_visible_dialog", "true");
+                        return false;
+                    }
+                    if (!TARGET.equals(active) && !broughtForward[0] && SystemClock.uptimeMillis() - focusStart > 2000) {
+                        broughtForward[0] = true;
+                        Intent foreground = new Intent(Intent.ACTION_MAIN);
+                        foreground.setClassName(TARGET, ACTIVITY);
+                        foreground.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        foreground.putExtra("fromIntro", true);
+                        activity.startActivity(foreground);
+                    }
+                    if (TARGET.equals(active)) return true;
                 }
                 return focus && shown && scroll == 0 && !running;
-            }}, "Messenger tab did not become visible and idle with window focus", 12);
+            }}, "Messenger tab did not become visible and idle in the target window", 12);
         } catch (AssertionError error) {
-            result.putString("accessibility_package", accessibilityPackage());
+            result.putString("accessibility_package", accessibilityState());
             capture("focus");
             throw error;
         }

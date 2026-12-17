@@ -63,4 +63,14 @@ jobs:
             printf '::error::%s\n' "$message"
             exit "$status"
           fi
-          gh release view shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --json assets,url
+          gh release view shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --json assets,url > "$RUNNER_TEMP/release-assets.json"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          data = json.loads((Path(os.environ['RUNNER_TEMP']) / 'release-assets.json').read_text())
+          assets = {asset['name']: asset['size'] for asset in data['assets']}
+          assert assets['Shad_4.0.1_Graphics_Standalone_v7.apk'] == 85522163
+          assert {'SHA256SUMS.txt', 'standalone-build.json', 'standalone-apksigner-v7.txt'} <= set(assets)
+          PY
+          gh release edit shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets,url

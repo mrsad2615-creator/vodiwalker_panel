@@ -66,6 +66,29 @@ jobs:
                   print(f"::error::{ln[:450]}")
           PY
 
+      - name: Emit Failing Unit Test Details on Failure
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          shown = 0
+          for path in sorted(glob.glob("**/build/test-results/**/*.xml", recursive=True)):
+              try:
+                  root = ET.parse(path).getroot()
+              except Exception:
+                  continue
+              for case in root.iter("testcase"):
+                  for bad in list(case.iter("failure")) + list(case.iter("error")):
+                      message = (bad.get("message") or "").strip().splitlines()
+                      first = message[0][:350] if message else "no message"
+                      print(f"::error::{case.get('classname')}.{case.get('name')} -> {first}")
+                      shown += 1
+                      if shown >= 60:
+                          raise SystemExit(0)
+          if shown == 0:
+              print("::error::no test result XML was produced")
+          PY
+
       - name: Verify Air-Gap Manifest & Package Signed v5.0.0 Assets + Source/Design ZIP
         run: |
           set -euo pipefail

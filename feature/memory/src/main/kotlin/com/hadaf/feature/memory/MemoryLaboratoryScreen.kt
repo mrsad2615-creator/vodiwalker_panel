@@ -402,19 +402,22 @@ private fun MemoryTelemetry(
             style = NexusTheme.typography.bodyPrimary,
             color = colors.inkSecondary
         )
-        if (result?.span != null) {
+        // Read the span once: it is a public property of another module, so Kotlin refuses to
+        // smart-cast it inside the branch and a local is the only honest way to narrow it.
+        val spanItems = result?.span
+        if (spanItems != null) {
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = BilingualText(
-                    "فراخنا: ${NexusFormat.int(result.span, lang)} آیتم",
-                    "Span: ${result.span} items"
+                    "فراخنا: ${NexusFormat.int(spanItems, lang)} آیتم",
+                    "Span: ${spanItems} items"
                 ).resolve(lang),
                 style = NexusTheme.typography.titleMedium,
                 color = accent
             )
             // Only the two span protocols have a published reference distribution; the rest are
             // reported as a raw score against a bar, which is what they are.
-            val standardised = ExternalNorms.standardise(state.selectedExercise.name, result.span.toDouble())
+            val standardised = ExternalNorms.standardise(state.selectedExercise.name, spanItems.toDouble())
             if (standardised != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(

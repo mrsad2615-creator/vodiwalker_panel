@@ -927,7 +927,7 @@ private fun BrainExecutiveArena(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             drawCircle(
                                 color = colors.metallicBorder,
-                                radius = minDimension * 0.44f,
+                                radius = size.minDimension * 0.44f,
                                 center = center,
                                 style = Stroke(width = 1.2.dp.toPx())
                             )
@@ -1018,7 +1018,7 @@ private fun BrainExecutiveArena(
                                 Canvas(modifier = Modifier.fillMaxSize()) {
                                     stopSignalSquare(
                                         centre = center,
-                                        sidePx = minDimension * 0.46f,
+                                        sidePx = size.minDimension * 0.46f,
                                         tint = colors.errorCrimson,
                                         ringTint = colors.errorCrimson.copy(alpha = 0.34f)
                                     )

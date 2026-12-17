@@ -188,6 +188,34 @@ TOP_LEVEL_FUN = re.compile(
 )
 
 
+def check_import_conflicts(files: list[Path]) -> None:
+    """Two imports of the same simple name cannot both resolve.
+
+    The automated import inserter added the same line twice in one file and the
+    compiler refused the file outright: every other symbol in it became Any.
+    """
+
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        code = strip_noise(text)
+        imports = re.findall(r"^import\s+([\w.]+)$", code, re.MULTILINE)
+        if len(imports) != len(set(imports)):
+            duplicates = sorted({i for i in imports if imports.count(i) > 1})
+            for duplicate in duplicates:
+                failures.append(
+                    f"{path.relative_to(ROOT)}: duplicate import {duplicate}"
+                )
+        by_simple: dict[str, set[str]] = {}
+        for entry in imports:
+            by_simple.setdefault(entry.rsplit(".", 1)[-1], set()).add(entry)
+        for simple, entries in by_simple.items():
+            if len(entries) > 1:
+                failures.append(
+                    f"{path.relative_to(ROOT)}: {simple} imported from "
+                    + " and ".join(sorted(entries))
+                )
+
+
 def top_level_functions(files: list[Path]) -> dict[str, tuple[str, str]]:
     """PascalCase top-level functions (composables, factories) declared exactly once.
 
@@ -530,6 +558,7 @@ def main() -> int:
     check_sibling_symbols(files)
     check_dao_calls(files)
     check_compose_imports(files)
+    check_import_conflicts(files)
     check_enum_members(files, enum_members(files))
     check_reminder_context()
 

@@ -45,10 +45,8 @@ import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.core.database.analytics.UxReporter
-import com.hadaf.core.database.analytics.UxReporter
 import com.hadaf.domain.psychometrics.goal.GoalEngine
 import com.hadaf.domain.psychometrics.archive.ProfileSnapshot
-import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.reporting.ProgressNarrative
@@ -58,7 +56,6 @@ import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -631,8 +628,10 @@ private fun readingText(reading: UxReporter.Reading, language: AppLanguage): Str
         return BilingualText("— ($n)", "— ($n)").resolve(language)
     }
     val shown = when (reading.measure) {
-        UxReporter.Reading.Measure.EARLY_STOP_MEDIAN_MS,
-        UxReporter.Reading.Measure.TIME_TO_FIRST_TRIAL_MEDIAN_MS ->
+        // Millisecond measures are printed in seconds because that is the unit a person thinks in,
+        // and both are medians, which is why both get the same treatment.
+        UxReporter.Reading.Measure.TIME_TO_FIRST_TRIAL_MEDIAN_MS,
+        UxReporter.Reading.Measure.EARLY_STOP_MEDIAN_MS ->
             BilingualText(
                 "${NexusFormat.decimal(value / 1000.0, 1, AppLanguage.FA)} ثانیه ($n)",
                 "${NexusFormat.decimal(value / 1000.0, 1, language)} s ($n)"
@@ -642,14 +641,15 @@ private fun readingText(reading: UxReporter.Reading, language: AppLanguage): Str
                 "${NexusFormat.percent(value, AppLanguage.FA)} ($n)",
                 "${NexusFormat.percent(value, language)} ($n)"
             ).resolve(language)
-        UxReporter.Reading.Measure.EARLY_STOP_MEDIAN_MS ->
-        BilingualText("میانهٔ زمان تا توقف نیمه‌کاره", "median time before an early stop")
-    UxReporter.Reading.Measure.REMINDER_LIFT_RATIO ->
+        UxReporter.Reading.Measure.REMINDER_LIFT_RATIO ->
             BilingualText(
                 "×${NexusFormat.decimal(value, 2, AppLanguage.FA)} ($n)",
                 "×${NexusFormat.decimal(value, 2, language)} ($n)"
             ).resolve(language)
-        else -> "$n"
+        // Counts are counts: a bare number with its n is the whole truth about them.
+        UxReporter.Reading.Measure.SESSIONS_STARTED,
+        UxReporter.Reading.Measure.OPENS,
+        UxReporter.Reading.Measure.REMINDERS_FIRED -> "$n"
     }
     return if (reading.claimable) shown else BilingualText("$shown · کم", "$shown · too few").resolve(language)
 }

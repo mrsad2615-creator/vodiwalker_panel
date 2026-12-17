@@ -12,8 +12,8 @@ android {
         applicationId = "com.dynova.island"
         minSdk = 29
         targetSdk = 35
-        versionCode = 648
-        versionName = "6.4.5-alpha.1"
+        versionCode = 649
+        versionName = "6.4.5-alpha.2"
         resourceConfigurations += listOf("en", "fa")
     }
 

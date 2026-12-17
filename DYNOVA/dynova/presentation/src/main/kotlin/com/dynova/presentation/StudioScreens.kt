@@ -105,6 +105,8 @@ internal fun ActivitiesScreen(
 
     var timerTab by remember { mutableIntStateOf(0) } // 0 = Countdown, 1 = Stopwatch
     var customMinutes by remember { mutableIntStateOf(5) }
+    var customSeconds by remember { mutableIntStateOf(0) }
+    val customDurationMs = customMinutes * 60_000L + customSeconds * 1_000L
     // Presets start at the built-in four and converge on this person's timers as they use
     // them. Kept in the screen rather than the settings store until the store has a list
     // colour that survives the DataStore round trip.
@@ -330,7 +332,7 @@ internal fun ActivitiesScreen(
                             }
                         }
                     } else if (timerTab == 0) {
-                        TimeFormatter.formatDuration(customMinutes * 60_000L)
+                        TimeFormatter.formatDuration(customDurationMs)
                     } else {
                         "00:00.0"
                     }
@@ -356,8 +358,8 @@ internal fun ActivitiesScreen(
                                 listOf(1, 5, 25, 50).forEach { mins ->
                                     GlassChip(
                                         label = if (mins == 25) (if (isFa) "۲۵د تمرکز" else "25m Focus") else "${mins}m",
-                                        selected = customMinutes == mins,
-                                        onClick = { customMinutes = mins },
+                                        selected = customMinutes == mins && customSeconds == 0,
+                                        onClick = { customMinutes = mins; customSeconds = 0 },
                                         modifier = Modifier.weight(if (mins == 25) 1.3f else 1f)
                                     )
                                 }
@@ -395,6 +397,27 @@ internal fun ActivitiesScreen(
                                 }
                             }
                             Spacer(Modifier.height(DynovaSpacing.Space12))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)
+                            ) {
+                                GlassButton(
+                                    text = "−5s",
+                                    onClick = { customSeconds = (customSeconds - 5).coerceAtLeast(0) }
+                                )
+                                DynovaText(
+                                    text = if (isFa) "$customSeconds ثانیه" else "$customSeconds seconds",
+                                    style = DynovaTheme.typography.caption,
+                                    color = colors.textSecondary,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                GlassButton(
+                                    text = "+5s",
+                                    onClick = { customSeconds = (customSeconds + 5).coerceAtMost(55) }
+                                )
+                            }
+                            Spacer(Modifier.height(DynovaSpacing.Space12))
                             RepeatToggle(
                                 repeatMode = repeatMode,
                                 isFa = isFa,
@@ -416,7 +439,7 @@ internal fun ActivitiesScreen(
                                     }
                                 )
                                 GlassButton(
-                                    text = if (customMinutes == 25) {
+                                    text = if (customMinutes == 25 && customSeconds == 0) {
                                         if (isFa) "شروع پومودورو ۲۵ دقیقه" else "Start 25m Pomodoro"
                                     } else {
                                         if (isFa) "شروع شمارش معکوس" else "Start Countdown"
@@ -424,12 +447,12 @@ internal fun ActivitiesScreen(
                                     icon = DynovaIcons.Play,
                                     primary = true,
                                     onClick = {
-                                        val lbl = when (customMinutes) {
+                                        val lbl = when (if (customSeconds == 0) customMinutes else -1) {
                                             25 -> if (isFa) "پومودورو" else "Pomodoro"
                                             50 -> if (isFa) "تمرکز عمیق" else "Deep Focus"
                                             else -> null
                                         }
-                                        coord.timerEngine.startCountdown(customMinutes * 60_000L, lbl)
+                                        coord.timerEngine.startCountdown(customDurationMs, lbl)
                                     },
                                     modifier = Modifier.weight(1f)
                                 )

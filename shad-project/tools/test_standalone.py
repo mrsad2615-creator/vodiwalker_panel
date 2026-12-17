@@ -74,11 +74,11 @@ class StandaloneTests(unittest.TestCase):
         for value in ('activity.hasWindowFocus()', 'getScrollState', 'getItemAnimator', 'InputDevice.SOURCE_TOUCHSCREEN',
                       'SystemClock.sleep(100)', 'touch_hit', 'capture("home")', 'selection_after_touch', 'focus_activity',
                       'tab_shown', 'accessibility_package', 'FLAG_ACTIVITY_REORDER_TO_FRONT', 'accessibility_windows',
-                      'visible_dialog'):
+                      'visible_dialog', 'dismissChangelog()', 'changelog_dismissed', 'ACTION_CLICK', 'popup_version_after_launch'):
             self.assertIn(value, source)
         self.assertNotIn('executeShellCommand("uiautomator', source)
         driver = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/run.py').read_text(encoding='utf-8')
-        self.assertIn("for state in ('focus', 'home', 'touch', 'messenger')", driver)
+        self.assertIn("for state in ('changelog', 'focus', 'home', 'touch', 'messenger')", driver)
         self.assertIn("'exec-out' if extension == 'png'", driver)
 
     def test_invalid_drawable_stubs_use_same_resource_png(self):

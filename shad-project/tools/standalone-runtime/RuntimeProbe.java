@@ -12,6 +12,7 @@ import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.PrintWriter;
@@ -131,6 +132,7 @@ public final class RuntimeProbe extends Instrumentation {
             android.view.accessibility.AccessibilityNodeInfo node = automation.getRootInActiveWindow();
             if (node == null) return "null";
             CharSequence value = node.getPackageName();
+            result.putString("accessibility_root", String.valueOf(node.getClassName()));
             ArrayList<String> labels = new ArrayList<String>();
             labels(node, labels, 0);
             result.putString("accessibility_labels", labels.toString());
@@ -146,6 +148,58 @@ public final class RuntimeProbe extends Instrumentation {
             result.putString("accessibility_windows", windows.toString());
             return value == null ? "null" : value.toString();
         } catch (Throwable error) { return error.toString(); }
+    }
+
+    private AccessibilityNodeInfo findText(AccessibilityNodeInfo node, String text, int depth) {
+        if (node == null || depth > 14) return null;
+        CharSequence value = node.getText();
+        if (value != null && text.equals(value.toString())) return AccessibilityNodeInfo.obtain(node);
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo child = node.getChild(i);
+            AccessibilityNodeInfo found = findText(child, text, depth + 1);
+            if (child != null) child.recycle();
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private boolean changelogVisible() {
+        String value = result.getString("accessibility_labels", "");
+        return value.contains("لیست تغییرات جدید");
+    }
+
+    private void dismissChangelog() {
+        for (int i = 0; i < 15; i++) {
+            accessibilityState();
+            if (changelogVisible()) {
+                result.putString("changelog_visible", "true");
+                capture("changelog");
+                AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+                AccessibilityNodeInfo button = findText(root, "باشه", 0);
+                if (root != null) root.recycle();
+                if (button != null) {
+                    Rect rect = new Rect();
+                    button.getBoundsInScreen(rect);
+                    result.putString("changelog_button_rect", rect.toShortString());
+                    if (rect.width() > 0 && rect.height() > 0) {
+                        touch(rect.centerX(), rect.centerY());
+                        SystemClock.sleep(450);
+                        accessibilityState();
+                        if (!changelogVisible()) { button.recycle(); result.putString("changelog_dismissed", "touch"); return; }
+                    }
+                    if (button.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+                        SystemClock.sleep(450);
+                        accessibilityState();
+                        if (!changelogVisible()) { button.recycle(); result.putString("changelog_dismissed", "accessibility"); return; }
+                    }
+                    button.recycle();
+                }
+            } else if (i >= 3) {
+                return;
+            }
+            SystemClock.sleep(200);
+        }
+        if (changelogVisible()) throw new AssertionError("first-run changelog could not be dismissed");
     }
 
     private String hit(View view, int x, int y, int depth) {
@@ -186,7 +240,11 @@ public final class RuntimeProbe extends Instrumentation {
         require(fallback.size() == 2, "fallback shortcut count is not two");
         result.putString("fallback_count", String.valueOf(fallback.size()));
 
-        getTargetContext().getSharedPreferences("newPref_0", 0).edit().putString("lastUpdatePopupVersion", "4.0.1").commit();
+        String version = getTargetContext().getPackageManager().getPackageInfo(TARGET, 0).versionName;
+        for (int account = 0; account < 5; account++) {
+            getTargetContext().getSharedPreferences("newPref_" + account, 0).edit().putString("lastUpdatePopupVersion", version).commit();
+        }
+        result.putString("prelaunch_popup_version", getTargetContext().getSharedPreferences("newPref_0", 0).getString("lastUpdatePopupVersion", null));
 
         Intent intent = new Intent(Intent.ACTION_MAIN);
         intent.setClassName(TARGET, ACTIVITY);
@@ -196,6 +254,13 @@ public final class RuntimeProbe extends Instrumentation {
         require(activity != null, "launch activity did not start");
         result.putString("launch_activity", activity.getClass().getName());
         result.putString("launch_finishing", String.valueOf(activity.isFinishing()));
+        Class<?> prefs = target("ir.resaneh1.iptv.helper.AppPreferences");
+        Class<?> key = target("ir.resaneh1.iptv.helper.AppPreferences$Key");
+        Object popupKey = key.getField("lastUpdatePopupVersion").get(null);
+        result.putString("popup_key", String.valueOf(popupKey));
+        Object preferences = prefs.getMethod("getInstance", int.class).invoke(null, 0);
+        result.putString("popup_version_after_launch", String.valueOf(prefs.getMethod("getString", key, String.class).invoke(preferences, popupKey, (Object) null)));
+        result.putString("selected_account", String.valueOf(target("org.rbmain.messenger.UserConfig").getField("selectedAccount").getInt(null)));
         Class<?> apiClass = target("ir.resaneh1.iptv.apiMessanger.ApiRequestMessangerRx");
         Object api = apiClass.getMethod("getInstance", int.class).invoke(null, 0);
         Method gate = apiClass.getDeclaredMethod("isSigntureOk");
@@ -257,6 +322,8 @@ public final class RuntimeProbe extends Instrumentation {
         View retry = (View) field(main, "btnRetry");
         require(retry == null || retry.getVisibility() == View.GONE, "retry overlay obscures fallback content");
         result.putString("home_content", String.valueOf(container.getChildCount()));
+        capture("home");
+        dismissChangelog();
 
         final Object recycler = field(main, "shortcutsListView");
         final boolean[] broughtForward = new boolean[1];
@@ -306,7 +373,7 @@ public final class RuntimeProbe extends Instrumentation {
                         foreground.putExtra("fromIntro", true);
                         activity.startActivity(foreground);
                     }
-                    if (TARGET.equals(active)) return true;
+                    if (TARGET.equals(active) && !changelogVisible()) return true;
                 }
                 return focus && shown && scroll == 0 && !running;
             }}, "Messenger tab did not become visible and idle in the target window", 12);

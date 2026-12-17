@@ -7,7 +7,15 @@ requires-python = ">=3.10"
 [tool.ruff]
 line-length = 110
 target-version = "py311"
-extend-exclude = [".venv", "data"]
+extend-exclude = [
+  ".venv",
+  "data",
+  # tooling that belongs to the restored HADAF Android project
+  "tools/android-check",
+  "tools/design-preview-gen",
+  "tools/ladder-check",
+  "tools/loc",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I"]

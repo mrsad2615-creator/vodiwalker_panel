@@ -28,7 +28,7 @@ jobs:
           pip install pytest tinycss2 ruff
 
       - name: Lint (design system, tools, tests)
-        run: ruff check theme.py design_preview.py tools tests
+        run: ruff check theme.py design_preview.py tools/design_audit.py tests
 
       - name: Design system audit (tokens, contrast, CSS health)
         run: python tools/design_audit.py

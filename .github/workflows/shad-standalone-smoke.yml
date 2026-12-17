@@ -108,6 +108,8 @@ jobs:
                   print('::error::' + error[:6000])
                   diagnostics = json.dumps(data.get('diagnostics', {}), ensure_ascii=False).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
                   if diagnostics != '{}': print('::error::' + diagnostics[:6000])
+              else:
+                  print('::notice::Standalone and official packages coexist; synthetic post-auth Home and Messenger checks passed.')
           PY
       - name: Upload evidence (no APK or private key)
         if: always()

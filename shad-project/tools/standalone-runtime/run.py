@@ -116,7 +116,14 @@ def main() -> int:
         except ET.ParseError:
             diagnostics['ui_texts'] = []
         lines = log.stdout.decode('utf-8', 'replace').splitlines()
-        diagnostics['fatal'] = [line for line in lines if re.search(r'FATAL EXCEPTION|SHAD_STANDALONE_PROBE|AndroidRuntime:|E AndroidRuntime', line, re.I)][-18:]
+        fatal_index = next((i for i, line in enumerate(lines) if 'FATAL EXCEPTION' in line), None)
+        selected = []
+        if fatal_index is not None:
+            selected.extend(lines[fatal_index:fatal_index + 22])
+            selected.extend(line for line in lines[fatal_index + 22:] if re.search(r'Caused by:|Resources\$NotFoundException|org\.rbmain|ir\.resaneh1|ir\.appp', line))
+        else:
+            selected.extend(line for line in lines if 'SHAD_STANDALONE_PROBE' in line)
+        diagnostics['fatal'] = [line[:420] for line in dict.fromkeys(selected)][:30]
         summary['diagnostics'] = diagnostics
         write(args.out / 'summary.json', (json.dumps(summary, indent=2, ensure_ascii=False) + '\n').encode())
     print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)

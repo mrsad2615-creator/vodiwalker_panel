@@ -44,8 +44,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "Release tag: $SHAD_RELEASE_TAG"
-          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SHAD_RELEASE_TAG" --jq '.draft')
-          echo "Draft: $draft"
+          release_id=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[]|select(.tag_name==\"$SHAD_RELEASE_TAG\")|.id")
+          test -n "$release_id"
+          draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '.draft')
+          echo "Release ID: $release_id; draft: $draft"
           if [ "$draft" = true ]; then
             set +e
             gh release upload "$SHAD_RELEASE_TAG" "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --clobber > "$RUNNER_TEMP/shad-release/upload.log" 2>&1
@@ -59,6 +61,6 @@ jobs:
             fi
             gh release edit "$SHAD_RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false
           fi
-          apk_size=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SHAD_RELEASE_TAG" --jq '.assets[]|select(.name=="Shad_4.0.1_Graphics.apk")|.size')
+          apk_size=$(gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '.assets[]|select(.name=="Shad_4.0.1_Graphics.apk")|.size')
           test "$apk_size" = 85219046
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SHAD_RELEASE_TAG" --jq '.assets[]|{name:.name,size:.size,state:.state,url:.browser_download_url}'
+          gh api "repos/$GITHUB_REPOSITORY/releases/$release_id" --jq '.assets[]|{name:.name,size:.size,state:.state,url:.browser_download_url}'

@@ -1,6 +1,10 @@
 name: Publish SHAD graphical APK release asset
 
 on:
+  push:
+    branches: [arena/acf8d326-vodiwalker-panel]
+    paths:
+      - .github/workflows/shad-release-asset.yml
   workflow_dispatch:
     inputs:
       manifest_sha:
@@ -15,6 +19,10 @@ on:
 permissions:
   contents: write
 
+env:
+  SHAD_MANIFEST_SHA: ${{ inputs.manifest_sha || '4c1f7f503546a5005025f18ca23ba3716f45e8ec' }}
+  SHAD_RELEASE_TAG: ${{ inputs.tag || 'shad-graphics-v4.0.1' }}
+
 jobs:
   upload:
     runs-on: ubuntu-latest
@@ -27,7 +35,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           mkdir -p "$RUNNER_TEMP/shad-release"
-          python3 shad-project/tools/transfer_apk_chunks.py retrieve --repo "$GITHUB_REPOSITORY" --manifest-sha "${{ inputs.manifest_sha }}" --output "$RUNNER_TEMP/shad-release"
+          python3 shad-project/tools/transfer_apk_chunks.py retrieve --repo "$GITHUB_REPOSITORY" --manifest-sha "$SHAD_MANIFEST_SHA" --output "$RUNNER_TEMP/shad-release"
           test "$(sha256sum "$RUNNER_TEMP/shad-release/shad-graphics.apk" | cut -d ' ' -f1)" = 87dd727d184e388f00b832f72abf8bf31ff9ac67ab6bc8ae1795219c32d885b0
           mv "$RUNNER_TEMP/shad-release/shad-graphics.apk" "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics.apk"
           printf '%s  %s\n' '87dd727d184e388f00b832f72abf8bf31ff9ac67ab6bc8ae1795219c32d885b0' 'Shad_4.0.1_Graphics.apk' > "$RUNNER_TEMP/shad-release/SHA256SUMS.txt"
@@ -35,5 +43,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${{ inputs.tag }}" "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --clobber
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/${{ inputs.tag }}" --jq '.assets[]|{name:.name,size:.size,state:.state,url:.browser_download_url}'
+          gh release upload "$SHAD_RELEASE_TAG" "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SHAD_RELEASE_TAG" --jq '.assets[]|{name:.name,size:.size,state:.state,url:.browser_download_url}'

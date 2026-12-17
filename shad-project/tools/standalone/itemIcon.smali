@@ -12,8 +12,14 @@
     move-result v2
     iget-object v0, p0, Lir/resaneh1/iptv/activity/ItemTabView;->iconView:Lorg/rbmain/ui/Components/BackupImageView;
     if-eqz v2, :standalone_clear
-    invoke-virtual {v0, v2}, Lorg/rbmain/ui/Components/BackupImageView;->setImageResource(I)V
+    const v3, -0xc0b7b5
+    :try_start_standalone_icon
+    invoke-virtual {v0, v2, v3}, Lorg/rbmain/ui/Components/BackupImageView;->setImageResource(II)V
+    :try_end_standalone_icon
+    .catch Ljava/lang/Exception; {:try_start_standalone_icon .. :try_end_standalone_icon} :standalone_icon_error
     goto :cond_1
+    :standalone_icon_error
+    move-exception v3
     :standalone_clear
     invoke-virtual {v0, v1}, Lorg/rbmain/ui/Components/BackupImageView;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V
     .line 109

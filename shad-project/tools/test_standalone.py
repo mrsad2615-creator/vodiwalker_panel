@@ -14,8 +14,10 @@ class StandaloneTests(unittest.TestCase):
         value = self.snippet('StandaloneShortcuts')
         self.assertIn('standalone-home', value)
         self.assertIn('standalone-messenger', value)
-        self.assertIn('0x7f08036d', value)
-        self.assertIn('0x7f08032f', value)
+        self.assertIn('0x7f080137', value)
+        self.assertIn('0x7f080573', value)
+        self.assertIn('setImageResource(II)V', self.snippet('itemIcon'))
+        self.assertIn(':standalone_icon_error', self.snippet('itemIcon'))
         self.assertIn('StaticCode;->Messenger', value)
         self.assertIn('StaticCode;->Home', value)
 
@@ -79,6 +81,9 @@ class StandaloneTests(unittest.TestCase):
             self.assertTrue(by_name[name]['new'].endswith('.png'))
         self.assertEqual(by_name['ic_home']['old'], 'res/AyR.xml')
         self.assertEqual(by_name['ic_chat_outline']['old'], 'res/uCv.xml')
+        self.assertEqual(by_name['ic_home']['new'], 'res/ccp.png')
+        self.assertEqual(by_name['ic_chat_outline']['new'], 'res/Qez.png')
+        self.assertEqual(by_name['ic_login_logo']['new'], 'res/Vpp.png')
 
     def test_method_replacement_is_exact(self):
         source = '.method private foo()V\n    return-void\n.end method\n.method private bar()V\n    return-void\n.end method'

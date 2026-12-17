@@ -300,26 +300,43 @@ def png_size(data: bytes) -> tuple[int, int]:
 
 
 def repair_drawable_placeholders(data: bytes, archive: zipfile.ZipFile) -> tuple[bytes, list[dict]]:
-    """Use a same-resource PNG when Android 24+ selects a baseline <x /> stub."""
+    """Use real PNGs when Android 24+ selects a baseline <x /> drawable stub."""
     result = bytearray(data)
     edits = []
-    for res_id, entries in drawable_entries(data).items():
-        pngs = [entry for entry in entries if entry['path'].endswith('.png') and entry['path'] in archive.namelist()]
+    names = set(archive.namelist())
+    all_entries = drawable_entries(data)
+    path_indexes = {entry['path']: entry['index'] for entries in all_entries.values() for entry in entries}
+    overrides = {'ic_home': 'res/ccp.png', 'ic_chat_outline': 'res/Qez.png', 'ic_login_logo': 'res/Vpp.png'}
+    png_cache = {}
+    placeholder_cache = {}
+    def dimensions(path):
+        if path not in png_cache:
+            png_cache[path] = png_size(archive.read(path))
+        return png_cache[path]
+    for res_id, entries in all_entries.items():
+        pngs = [entry for entry in entries if entry['path'].endswith('.png') and entry['path'] in names]
         if not pngs:
             continue
         def rank(entry):
-            width, height = png_size(archive.read(entry['path']))
+            width, height = dimensions(entry['path'])
             return (width * height, width, height, entry['path'])
         chosen = max(pngs, key=rank)
-        require(png_size(archive.read(chosen['path'])) != (0, 0), f'invalid PNG alternative for {res_id:#x}')
+        require(dimensions(chosen['path']) != (0, 0), f'invalid PNG alternative for {res_id:#x}')
         for entry in entries:
             path = entry['path']
-            if not path.endswith('.xml') or path not in archive.namelist():
+            if not path.endswith('.xml') or path not in names:
                 continue
-            if sha(archive.read(path)) != PLACEHOLDER_XML_SHA:
+            if path not in placeholder_cache:
+                placeholder_cache[path] = sha(archive.read(path)) == PLACEHOLDER_XML_SHA
+            if not placeholder_cache[path]:
                 continue
-            struct.pack_into('<I', result, entry['offset'], chosen['index'])
-            edits.append({'resource': entry['key'], 'id': hex(res_id), 'offset': entry['offset'], 'old': path, 'new': chosen['path'], 'old_index': entry['index'], 'new_index': chosen['index']})
+            replacement = overrides.get(entry['key'], chosen['path'])
+            require(replacement in names and replacement in path_indexes, f'missing drawable replacement: {replacement}')
+            if entry['key'] in overrides:
+                require(dimensions(replacement)[0] > 1, f'empty drawable replacement: {replacement}')
+            index = path_indexes[replacement]
+            struct.pack_into('<I', result, entry['offset'], index)
+            edits.append({'resource': entry['key'], 'id': hex(res_id), 'offset': entry['offset'], 'old': path, 'new': replacement, 'old_index': entry['index'], 'new_index': index})
     return bytes(result), edits
 
 
@@ -370,7 +387,8 @@ def main() -> int:
         require(original.read('resources.arsc') == rebuilt.read('resources.arsc'), 'raw resources changed in Apktool rebuild')
         replacements, graphics_edits = graphics.graphics_changes(original)
         replacements['AndroidManifest.xml'], manifest_info = manifest(original.read('AndroidManifest.xml'))
-        replacements['resources.arsc'] = resource_package(replacements.get('resources.arsc', original.read('resources.arsc')))
+        repaired_resources, drawable_repairs = repair_drawable_placeholders(replacements.get('resources.arsc', original.read('resources.arsc')), original)
+        replacements['resources.arsc'] = resource_package(repaired_resources)
         for name in DEX:
             replacements[name] = rebuilt.read(name)
         graphics.write_unsigned(args.input, args.output, replacements)

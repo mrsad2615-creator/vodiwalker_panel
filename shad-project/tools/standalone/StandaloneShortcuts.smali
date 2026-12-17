@@ -227,9 +227,9 @@
     :done
     return v0
     :home
-    const v0, 0x7f08036d
+    const v0, 0x7f080137
     return v0
     :messenger
-    const v0, 0x7f08032f
+    const v0, 0x7f080573
     return v0
 .end method

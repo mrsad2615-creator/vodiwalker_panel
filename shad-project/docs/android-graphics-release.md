@@ -4,6 +4,7 @@
 
 ## دانلود و شناسایی
 
+- [دانلود مستقیم عمومی APK با یک کلیک](https://github.com/mrsad2615-creator/vodiwalker_panel/releases/download/shad-graphics-v4.0.1-download/Shad_4.0.1_Graphics.apk)
 - فایل محلی: `shad-project/evidence/artifacts/graphics/Shad_4.0.1_Graphics.apk`
 - حجم: `85,219,046` بایت (حدود ۸۱٫۳ MiB)
 - SHA-256 فایل نهایی: `87dd727d184e388f00b832f72abf8bf31ff9ac67ab6bc8ae1795219c32d885b0`

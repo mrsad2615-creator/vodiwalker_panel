@@ -47,16 +47,13 @@ export function AppearanceStudio() {
   const [backgroundId, setBackgroundId] = useState(persisted.backgroundId);
   const saveTimer = useRef<number | null>(null);
 
-  // Keep local controls in sync when the DB row changes (other device/tab) —
-  // adjust during render, never in an effect.
-  const [prevPersisted, setPrevPersisted] = useState(persisted);
-  if (prevPersisted.accent !== persisted.accent || prevPersisted.motionLevel !== persisted.motionLevel || prevPersisted.backgroundId !== persisted.backgroundId) {
-    setPrevPersisted(persisted);
+  // Keep local controls in sync when the DB row changes (other device/tab).
+  useEffect(() => {
     setAccent(persisted.accent);
     setHexDraft(persisted.accent);
     setMotion(persisted.motionLevel);
     setBackgroundId(persisted.backgroundId);
-  }
+  }, [persisted.accent, persisted.motionLevel, persisted.backgroundId]);
 
   const derived = useMemo(() => deriveAccent(accent), [accent]);
   const onInk = contrastRatio(derived.fg, 'var(--bg)');

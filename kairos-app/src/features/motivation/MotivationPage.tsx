@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer } from '@/components/ui/icons';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
@@ -30,11 +30,10 @@ export function MotivationPage() {
       : storedFavorites.filter((id) => id !== favoriteOverride.id);
   }, [favoriteOverride, storedFavorites]);
 
-  // Clear the optimistic override once the database snapshot catches up with
-  // the optimistic write — adjusted during render, never in an effect.
-  if (favoriteOverride && storedFavorites.includes(favoriteOverride.id) === favoriteOverride.active) {
-    setFavoriteOverride(null);
-  }
+  useEffect(() => {
+    if (!favoriteOverride) return;
+    if (storedFavorites.includes(favoriteOverride.id) === favoriteOverride.active) setFavoriteOverride(null);
+  }, [favoriteOverride, storedFavorites]);
   const lines = useMemo(() => MOTIVATION_LINES.filter((line) =>
     filter === 'all' || (filter === 'favorites' ? favorites.includes(line.id) : line.category === filter)
   ), [filter, favorites]);

@@ -54,9 +54,6 @@ const CHANGE_LABELS = {
   'task.high': 'اولویت بالای وظیفه', 'project.pause': 'مکث پروژه', 'project.resume': 'فعال‌کردن پروژه',
 } as const;
 
-const prefersReducedMotion = () =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
 export function CommandCenter() {
   const [query, setQuery] = useState('');
   const [companionPose, setCompanionPose] = useState<'full' | 'portrait' | 'back' | 'profile' | 'details' | 'face-open' | 'face-soft' | 'face-surprise' | 'face-wink'>('full');
@@ -104,8 +101,7 @@ export function CommandCenter() {
   } as const;
   useEffect(() => {
     if (!cinematicPlay) return;
-    // Reduced motion is honored at the call sites that start the sequence
-    // (never play it); the effect only drives the timing.
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setCinematicPlay(false); return; }
     const timer = window.setInterval(() => {
       setCompanionPose((current) => {
         const index = CINEMATIC_VIEWS.indexOf(current as (typeof CINEMATIC_VIEWS)[number]);
@@ -147,6 +143,7 @@ export function CommandCenter() {
   const { activeTab, setActiveTab, pushToast, focus } = useApp();
   useEffect(() => {
     let active = true;
+    setGalleryPageLoading(true);
     void Promise.all([
       db.companionMedia.count(),
       db.companionMedia.orderBy('createdAt').reverse().offset(galleryPage * PRIVATE_GALLERY_PAGE_SIZE).limit(PRIVATE_GALLERY_PAGE_SIZE).toArray(),
@@ -155,9 +152,6 @@ export function CommandCenter() {
       setGalleryCount(count);
       setUserGallery(rows);
       setGalleryReady(true);
-      // Page data is live — figures render and pagination enables now. Image
-      // decoding continues in the background; the placeholders keep showing progress.
-      if (active) setGalleryPageLoading(false);
       if (!modelRevealed) return;
 
       // Keep memory bounded: fetch one page of ciphertext at a time, decode at
@@ -221,9 +215,8 @@ export function CommandCenter() {
     activationHoldTimer.current = window.setTimeout(() => {
       activationHoldTimer.current = null;
       setActivationHolding(false);
-      setGalleryPageLoading(true);
       setModelRevealed(true);
-      setCinematicPlay(!hasCustomGallery && !prefersReducedMotion());
+      setCinematicPlay(!hasCustomGallery);
       void triggerHaptic('light');
     }, 2000);
   };
@@ -344,16 +337,12 @@ export function CommandCenter() {
 
   // Keep pending messages visible until the live query has observed the write.
   // Removing them on add() resolution can briefly erase an answer from the UI.
-  // Adjusted during render, never in an effect.
-  const [prevSnapshot, setPrevSnapshot] = useState(historySnapshot);
-  if (prevSnapshot !== historySnapshot) {
-    setPrevSnapshot(historySnapshot);
-    if (historySnapshot) {
-      const ids = new Set(historySnapshot.rows.map((row) => row.id));
-      setPendingHistory((rows) => rows.some((row) => !row.failed && ids.has(row.entry.id))
-        ? rows.filter((row) => row.failed || !ids.has(row.entry.id)) : rows);
-    }
-  }
+  useEffect(() => {
+    if (!historySnapshot) return;
+    const ids = new Set(historySnapshot.rows.map((row) => row.id));
+    setPendingHistory((rows) => rows.some((row) => !row.failed && ids.has(row.entry.id))
+      ? rows.filter((row) => row.failed || !ids.has(row.entry.id)) : rows);
+  }, [historySnapshot]);
 
   const persistHistory = (entry: AssistantHistoryEntry) => {
     void db.assistantHistory.add(entry).catch(() => {
@@ -623,13 +612,13 @@ export function CommandCenter() {
               {userGallery.some((row) => row.isHidden) && <details><summary>عکس‌های پنهان این صفحه ({userGallery.filter((row) => row.isHidden).length})</summary>{userGallery.filter((row) => row.isHidden).map((row) => <button key={row.id} type="button" onClick={() => void toggleGalleryHidden(row)}>نمایش عکس</button>)}</details>}
             </div>
             {galleryCount > PRIVATE_GALLERY_PAGE_SIZE && <nav className="flex items-center justify-between gap-3" aria-label="صفحه‌های گالری خصوصی">
-              <button type="button" className="companion-studio__expand" disabled={galleryPage === 0 || galleryPageLoading} onClick={() => { setGalleryPageLoading(true); setGalleryPage((page) => Math.max(0, page - 1)); }}>عکس‌های جدیدتر</button>
+              <button type="button" className="companion-studio__expand" disabled={galleryPage === 0 || galleryPageLoading} onClick={() => setGalleryPage((page) => Math.max(0, page - 1))}>عکس‌های جدیدتر</button>
               <span className="companion-studio__note" aria-live="polite">صفحهٔ {(galleryPage + 1).toLocaleString('fa-IR')} از {galleryPageCount.toLocaleString('fa-IR')} · {galleryCount.toLocaleString('fa-IR')} عکس{galleryPageLoading ? ' · در حال بارگیری' : ''}</span>
-              <button type="button" className="companion-studio__expand" disabled={galleryPage + 1 >= galleryPageCount || galleryPageLoading} onClick={() => { setGalleryPageLoading(true); setGalleryPage((page) => Math.min(galleryPageCount - 1, page + 1)); }}>عکس‌های قدیمی‌تر</button>
+              <button type="button" className="companion-studio__expand" disabled={galleryPage + 1 >= galleryPageCount || galleryPageLoading} onClick={() => setGalleryPage((page) => Math.min(galleryPageCount - 1, page + 1))}>عکس‌های قدیمی‌تر</button>
             </nav>}
           </div>
           {galleryReady && !hasCustomGallery && <>
-          <button type="button" className="companion-studio__cinema" aria-pressed={cinematicPlay} onClick={() => cinematicPlay ? stopCinematic() : setCinematicPlay(!prefersReducedMotion())}>
+          <button type="button" className="companion-studio__cinema" aria-pressed={cinematicPlay} onClick={() => cinematicPlay ? stopCinematic() : setCinematicPlay(true)}>
             <span aria-hidden="true">{cinematicPlay ? 'Ⅱ' : '▶'}</span>{cinematicPlay ? 'توقف حرکت سینمایی قاب‌ها' : 'اجرای حرکت سینمایی قاب‌ها'}
           </button>
           <p className="companion-studio__cinema-note" aria-live="polite">{cinematicPlay ? 'قاب‌های اصلی تصویر مرجع با حرکت نرم در حال نمایش‌اند.' : 'حرکت سینمایی، جابه‌جایی نرم میان قاب‌های اصلی تصویر است؛ انیمیشن بدنی نیست.'}</p>

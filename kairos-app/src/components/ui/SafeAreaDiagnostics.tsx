@@ -4,6 +4,7 @@ import {
   getSafeAreaReport,
   setManualInsets,
   syncSafeArea,
+  type SafeAreaReport,
 } from '@/lib/safeArea';
 
 /**
@@ -13,21 +14,22 @@ import {
  * ROM can still make the layout sit exactly right without waiting for a build.
  */
 export function SafeAreaDiagnostics() {
+  const [report, setReport] = useState<SafeAreaReport | null>(null);
   const [manual, setManual] = useState(getManualInsets());
 
   useEffect(() => {
     syncSafeArea();
+    setReport(getSafeAreaReport());
+    setManual(getManualInsets());
   }, []);
-
-  // Fresh readout per render — safeArea keeps the values in module scope, so
-  // no extra state is needed. Refresh when the user changes the manual insets.
-  const report = getSafeAreaReport();
 
   const apply = (pair: { top: number; bottom: number }) => {
     setManual(pair);
     setManualInsets(pair);
+    setReport(getSafeAreaReport());
   };
 
+  if (!report) return null;
   const { applied, env, capacitor, platform, webViewMajor } = report;
 
   return (

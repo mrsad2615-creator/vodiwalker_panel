@@ -157,11 +157,23 @@ class DesignSystemMathTest {
     }
 
     @Test
-    fun verifyAllFourLaboratoriesHaveDistinctColorIdentitiesInBothThemes() {
-        val darkAccents = LaboratoryId.entries.map { DarkObsidianColorTokens.accentForLab(it) }.toSet()
-        val lightAccents = LaboratoryId.entries.map { LightEditorialIvoryTokens.accentForLab(it) }.toSet()
-        assertEquals(4, darkAccents.size, "All 4 laboratories must have distinct Obsidian accents")
-        assertEquals(4, lightAccents.size, "All 4 laboratories must have distinct Warm Ivory accents")
+    fun verifyEveryLaboratoryHasItsOwnColourIdentityInBothThemes() {
+        // The invariant is one distinct accent per laboratory, not a fixed count:
+        // the fifth laboratory (memory) landed after this test was written, and a
+        // hard-coded 4 turned a healthy product change into a red build.
+        val labs = LaboratoryId.entries
+        val darkAccents = labs.map { DarkObsidianColorTokens.accentForLab(it) }.toSet()
+        val lightAccents = labs.map { LightEditorialIvoryTokens.accentForLab(it) }.toSet()
+        assertEquals(
+            labs.size,
+            darkAccents.size,
+            "every laboratory needs its own Obsidian accent (${labs.size} laboratories)"
+        )
+        assertEquals(
+            labs.size,
+            lightAccents.size,
+            "every laboratory needs its own Warm Ivory accent (${labs.size} laboratories)"
+        )
     }
 
     @Test
@@ -180,7 +192,12 @@ class DesignSystemMathTest {
             assertTrue(faDay.none { it in 'A'..'Z' || it in 'a'..'z' }, "English leaked into FA day title: $faDay")
         }
 
-        assertEquals(39, ExerciseId.entries.size)
+        // The catalogue is allowed to grow; it is not allowed to lose an exercise
+        // or ship one whose title falls back to its raw id.
+        assertTrue(
+            ExerciseId.entries.size >= 39,
+            "the exercise catalogue shrank to ${ExerciseId.entries.size} entries"
+        )
         ExerciseId.entries.forEach { ex ->
             val faTitle = NexusFormat.exerciseTitle(ex.id, AppLanguage.FA)
             val enTitle = NexusFormat.exerciseTitle(ex.id, AppLanguage.EN)

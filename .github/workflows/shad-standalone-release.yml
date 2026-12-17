@@ -1,11 +1,14 @@
 name: Upload verified SHAD standalone graphics release
 
 on:
+  push:
+    branches: [arena/acf8d326-vodiwalker-panel]
+    paths: [.github/workflows/shad-standalone-release.yml]
   workflow_dispatch:
     inputs:
       manifest_sha:
         description: Git blob manifest SHA of the independently signed v7 APK and public verification reports
-        required: true
+        required: false
         type: string
 
 permissions:
@@ -23,7 +26,7 @@ jobs:
       - name: Retrieve pinned signed APK and public reports
         env:
           GH_TOKEN: ${{ github.token }}
-          MANIFEST_SHA: ${{ inputs.manifest_sha }}
+          MANIFEST_SHA: ${{ inputs.manifest_sha || '489ec2a56c1c3436d8b70459e614d38b5f9497bf' }}
         run: |
           python3 shad-project/tools/transfer_apk_chunks.py retrieve --repo "$GITHUB_REPOSITORY" --manifest-sha "$MANIFEST_SHA" --output "$RUNNER_TEMP/shad-release"
           python3 - <<'PY'

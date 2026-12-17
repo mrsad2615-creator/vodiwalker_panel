@@ -9,7 +9,9 @@
     const/4 v0, 0x1
     :try_start_0
     sget-object v1, Lorg/rbmain/messenger/ApplicationLoader;->applicationContext:Landroid/content/Context;
-    if-eqz v1, :package
+    if-eqz v1, :fallback
+    goto :package
+    :fallback
     sget-object v1, Lorg/rbmain/messenger/ApplicationLoader;->applicationActivity:Lorg/rbmain/ui/LaunchActivity;
     :package
     if-eqz v1, :signature

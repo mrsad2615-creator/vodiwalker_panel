@@ -50,10 +50,10 @@ Solution: Please use the 'com.android.kotlin.multiplatform.library' plugin inste
 See https://kotl.in/gradle/agp-new-kmp for more details.
 
 
+> Task :app:preBuild UP-TO-DATE
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :composeApp:preBuild UP-TO-DATE
 > Task :composeApp:preDebugBuild UP-TO-DATE
-> Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :composeApp:kmpPartiallyResolvedDependenciesChecker
 > Task :composeApp:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -62,24 +62,24 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :composeApp:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
 > Task :composeApp:generateResourceAccessorsForAndroidMain NO-SOURCE
 > Task :composeApp:convertXmlValueResourcesForCommonMain NO-SOURCE
-> Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResources
+> Task :app:generateDebugBuildConfig
 > Task :composeApp:processDebugNavigationResources
 > Task :composeApp:generateComposeResClass
 > Task :composeApp:convertXmlValueResourcesForAndroidDebug NO-SOURCE
 > Task :composeApp:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
 > Task :composeApp:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
 > Task :composeApp:generateDebugResources
-> Task :composeApp:copyNonXmlValueResourcesForCommonMain
 > Task :composeApp:generateExpectResourceCollectorsForCommonMain
 > Task :composeApp:generateResourceAccessorsForAndroidDebug NO-SOURCE
-> Task :composeApp:prepareComposeResourcesTaskForCommonMain
 > Task :composeApp:javaPreCompileDebug
 > Task :app:packageDebugResources
-> Task :composeApp:generateResourceAccessorsForCommonMain
-> Task :composeApp:copyDebugComposeResourcesToAndroidAssets
-> Task :composeApp:generateActualResourceCollectorsForAndroidMain
+> Task :composeApp:copyNonXmlValueResourcesForCommonMain
 > Task :composeApp:writeDebugAarMetadata
+> Task :composeApp:prepareComposeResourcesTaskForCommonMain
+> Task :composeApp:generateResourceAccessorsForCommonMain
+> Task :composeApp:generateActualResourceCollectorsForAndroidMain
+> Task :composeApp:copyDebugComposeResourcesToAndroidAssets
 > Task :composeApp:packageDebugResources
 > Task :app:javaPreCompileDebug
 > Task :app:mapDebugSourceSetPaths
@@ -94,6 +94,7 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :composeApp:extractDeepLinksDebug
 > Task :app:compileDebugNavigationResources
 > Task :composeApp:mapDebugSourceSetPaths
+> Task :composeApp:processDebugManifest
 > Task :composeApp:compileDebugLibraryResources
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
 > Task :app:javaPreCompileDebugUnitTest FROM-CACHE
@@ -101,12 +102,11 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :composeApp:debugAssetsCopyForAGP NO-SOURCE
 > Task :composeApp:generateDebugAssets UP-TO-DATE
 > Task :composeApp:mergeDebugAssets
-> Task :composeApp:processDebugManifest
-> Task :app:mergeDebugAssets
-> Task :app:mergeDebugResources
 > Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
+> Task :app:mergeDebugResources
+> Task :app:mergeDebugAssets
 > Task :app:mergeDebugUnitTestManifest
 > Task :app:processDebugUnitTestManifest
 > Task :app:processDebugResources
@@ -143,8 +143,8 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/m
 
 > Task :app:processDebugJavaRes
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:bundleDebugClassesToCompileJar
+> Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:kspDebugUnitTestKotlin
 
 > Task :app:compileDebugUnitTestKotlin
@@ -156,7 +156,7 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/t
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797550285038.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797550597468.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/build/reports/problems/problems-report.html
 
@@ -166,6 +166,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 4m 19s
+BUILD SUCCESSFUL in 4m 28s
 58 actionable tasks: 57 executed, 1 from cache
 Configuration cache entry stored.

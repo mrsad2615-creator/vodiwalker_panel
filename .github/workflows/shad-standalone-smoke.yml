@@ -87,30 +87,26 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -accel ${{ env.SHAD_EMU_ACCEL }}
-          script: |
-            set -e
-            mkdir -p "$RUNNER_TEMP/shad-standalone/runtime"
-            adb install -r -g shad-project/evidence/artifacts/public-acquisition/shad-farsroid.apk | tee "$RUNNER_TEMP/shad-standalone/runtime/install-official.txt"
-            adb install -r -g "$RUNNER_TEMP/shad-standalone/standalone.apk" | tee "$RUNNER_TEMP/shad-standalone/runtime/install-standalone.txt"
-            adb shell pm path ir.medu.shad | tee "$RUNNER_TEMP/shad-standalone/runtime/official-path.txt"
-            adb shell pm path ir.medu.shad.graphics | tee "$RUNNER_TEMP/shad-standalone/runtime/standalone-path.txt"
-            adb install -r "$RUNNER_TEMP/shad-standalone/probe.apk" | tee "$RUNNER_TEMP/shad-standalone/runtime/install-probe.txt"
-            adb shell svc wifi disable || true
-            adb shell svc data disable || true
-            adb shell settings put global airplane_mode_on 1
-            adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
-            adb shell settings get global airplane_mode_on | tee "$RUNNER_TEMP/shad-standalone/runtime/airplane.txt"
-            adb logcat -c
-            adb shell am instrument -w -r ir.medu.shad.graphics.test/ir.medu.shad.graphics.test.RuntimeProbe | tee "$RUNNER_TEMP/shad-standalone/runtime/instrumentation.txt"
-            adb shell dumpsys activity activities > "$RUNNER_TEMP/shad-standalone/runtime/activity.txt" || true
-            adb shell uiautomator dump /sdcard/shad-standalone.xml > "$RUNNER_TEMP/shad-standalone/runtime/uiautomator.txt" || true
-            adb shell cat /sdcard/shad-standalone.xml > "$RUNNER_TEMP/shad-standalone/runtime/ui.xml" || true
-            adb exec-out screencap -p > "$RUNNER_TEMP/shad-standalone/runtime/screenshot.png" || true
-            adb logcat -d -v threadtime > "$RUNNER_TEMP/shad-standalone/runtime/logcat.txt" || true
-            grep -q 'INSTRUMENTATION_RESULT: passed=true' "$RUNNER_TEMP/shad-standalone/runtime/instrumentation.txt"
-            grep -q 'INSTRUMENTATION_CODE: -1' "$RUNNER_TEMP/shad-standalone/runtime/instrumentation.txt"
-            grep -q 'package:/data/app/' "$RUNNER_TEMP/shad-standalone/runtime/official-path.txt"
-            grep -q 'package:/data/app/' "$RUNNER_TEMP/shad-standalone/runtime/standalone-path.txt"
+          script: python3 shad-project/tools/standalone-runtime/run.py --official shad-project/evidence/artifacts/public-acquisition/shad-farsroid.apk --standalone "$RUNNER_TEMP/shad-standalone/standalone.apk" --probe "$RUNNER_TEMP/shad-standalone/probe.apk" --out "$RUNNER_TEMP/shad-standalone/runtime"
+      - name: Summarize runtime evidence
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          path = Path(os.environ['RUNNER_TEMP']) / 'shad-standalone/runtime/summary.json'
+          if not path.exists():
+              print('::error::Standalone runtime driver did not produce a summary')
+          else:
+              data = json.loads(path.read_text())
+              summary = os.environ.get('GITHUB_STEP_SUMMARY')
+              if summary:
+                  with open(summary, 'a') as f:
+                      f.write('### SHAD standalone runtime\n```json\n' + json.dumps(data, indent=2, ensure_ascii=False) + '\n```\n')
+              if not data.get('passed'):
+                  error = str(data.get('error', 'no runtime result')).replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                  print('::error::' + error[:6000])
+          PY
       - name: Upload evidence (no APK or private key)
         if: always()
         uses: actions/upload-artifact@v4

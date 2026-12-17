@@ -48,7 +48,8 @@ class StandaloneTests(unittest.TestCase):
     def test_independent_package_is_allowed_through_signature_gate(self):
         value = self.snippet('signatureGate')
         self.assertIn('ir.medu.shad.graphics', value)
-        self.assertIn('if-nez v1, :package', value)
+        self.assertIn('applicationContext:Landroid/content/Context;\n    if-eqz v1, :package\n    sget-object v1, Lorg/rbmain/messenger/ApplicationLoader;->applicationActivity', value)
+        self.assertIn('if-eqz v1, :signature', value)
         self.assertIn('if-eqz v2, :signature', value)
         self.assertIn('e2f5cf10c6c6b7dde85985d87e9fe79e', value)
         self.assertIn('f7921b1cc89cfac2a2a6a6632c2a79d8', value)

@@ -286,10 +286,10 @@ class VisionLaboratoryViewModel @Inject constructor(
 
     fun enterActiveArenaAfterCountdown() {
         internalState.update { it.copy(stage = VisionStageMode.ACTIVE_ARENA) }
-    }
         // v16.1: the first trial of the visit is the moment home is judged on. Recorded here because
         // this is the only place that knows the countdown truly finished and the arena is on screen.
         viewModelScope.launch { repository.ux().beginSession() }
+    }
 
     fun completeSession(
         startedEpochMs: Long,
@@ -693,8 +693,7 @@ private fun VisionChronometricArena(
     trials: List<VisionTrialSpec>,
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
-    onComplete: (startedEpochMs: Long, durationNanos: Long, List<RawTrialObservation>) -> Unit
-    /** Whether this run will be recorded as a measurement. */
+    onComplete: (startedEpochMs: Long, durationNanos: Long, List<RawTrialObservation>) -> Unit,
     /** Whether this run will be recorded as a measurement. */
     isScored: Boolean = true
 ) {

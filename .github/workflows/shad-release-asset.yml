@@ -43,5 +43,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$SHAD_RELEASE_TAG" "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "Release tag: $SHAD_RELEASE_TAG"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SHAD_RELEASE_TAG" --jq '{id:.id,draft:.draft,tag_name:.tag_name}'
+          set +e
+          gh release upload "$SHAD_RELEASE_TAG" "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" --repo "$GITHUB_REPOSITORY" --clobber > "$RUNNER_TEMP/shad-release/upload.log" 2>&1
+          status=$?
+          set -e
+          cat "$RUNNER_TEMP/shad-release/upload.log"
+          if [ "$status" -ne 0 ]; then
+            message=$(tail -n 8 "$RUNNER_TEMP/shad-release/upload.log" | tr '\n' ' ')
+            echo "::error::$message"
+            exit "$status"
+          fi
           gh api "repos/$GITHUB_REPOSITORY/releases/tags/$SHAD_RELEASE_TAG" --jq '.assets[]|{name:.name,size:.size,state:.state,url:.browser_download_url}'

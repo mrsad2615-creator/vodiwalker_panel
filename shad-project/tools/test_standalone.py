@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+import pathlib
+import unittest
+
+import build_standalone as standalone
+
+
+class StandaloneTests(unittest.TestCase):
+    def snippet(self, name):
+        return standalone.snippet(name + '.smali')
+
+    def test_fallback_has_home_and_messenger(self):
+        value = self.snippet('StandaloneShortcuts')
+        self.assertIn('standalone-home', value)
+        self.assertIn('standalone-messenger', value)
+        self.assertIn('0x7f08036d', value)
+        self.assertIn('0x7f08032f', value)
+        self.assertIn('StaticCode;->Messenger', value)
+        self.assertIn('StaticCode;->Home', value)
+
+    def test_cache_fallback_timeout_and_request_guard(self):
+        value = self.snippet('getShortcuts')
+        for part in ('getShortcuts()Ljava/util/ArrayList', 'sanitize(', 'fallback()', 'timeout(JLjava/util/concurrent/TimeUnit;)', '0xc', ':request_error', ':age_error'):
+            self.assertIn(part, value)
+        self.assertIn('if-gez v6, :request', value)
+        self.assertIn('if-eqz v3, :return', value)
+
+    def test_remote_output_and_selection_are_safe(self):
+        value = self.snippet('onNext')
+        for part in ('StandaloneShortcuts;->output(', 'isEmpty()Z', 'if-nez v0, :return', 'position(', 'if-ltz v2, :default', 'if-ge v2, v3, :default', '$$ExternalSyntheticLambda2'):
+            self.assertIn(part, value)
+        self.assertIn('if-ltz v2, :default', value)
+
+    def test_selection_bounds_and_dynamic_messenger(self):
+        self.assertIn('if-gez p1, :valid', self.snippet('selectPosition'))
+        self.assertIn('if-lt p1, v1, :get', self.snippet('selectPosition'))
+        self.assertIn('if-ltz v0, :default', self.snippet('initialSelection'))
+        self.assertIn('if-lt v0, v2, :select', self.snippet('initialSelection'))
+        value = self.snippet('messengerSelected')
+        self.assertIn('if-gez v1, :valid', value)
+        self.assertIn('if-eq v0, v1, :initial', value)
+
+    def test_adapter_rows_are_enabled(self):
+        value = self.snippet('tabsEnabled')
+        self.assertIn('const/4 p1, 0x1', value)
+        self.assertIn('return p1', value)
+
+    def test_independent_package_is_allowed_through_signature_gate(self):
+        value = self.snippet('signatureGate')
+        self.assertIn('ir.medu.shad.graphics', value)
+        self.assertIn('if-nez v1, :package', value)
+        self.assertIn('if-eqz v2, :signature', value)
+        self.assertIn('e2f5cf10c6c6b7dde85985d87e9fe79e', value)
+        self.assertIn('f7921b1cc89cfac2a2a6a6632c2a79d8', value)
+
+    def test_optional_telemetry_and_official_update_are_isolated(self):
+        source = pathlib.Path(standalone.__file__).read_text(encoding='utf-8')
+        self.assertIn(':try_start_standalone_telemetry', source)
+        self.assertIn(':standalone_telemetry_error', source)
+        self.assertIn('goto :cond_2', source)
+        self.assertIn('standalone official update prompt', source)
+
+    def test_method_replacement_is_exact(self):
+        source = '.method private foo()V\n    return-void\n.end method\n.method private bar()V\n    return-void\n.end method'
+        changed = standalone.method(source, 'foo', '.method private foo()V\n    nop\n.end method')
+        self.assertIn('nop', changed)
+        self.assertIn('.method private bar()V', changed)
+        with self.assertRaises(ValueError): standalone.method(source, 'missing', '')
+
+
+if __name__ == '__main__': unittest.main()

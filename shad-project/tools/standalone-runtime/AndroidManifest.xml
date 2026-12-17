@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="ir.medu.shad.graphics.test" android:versionCode="1" android:versionName="1.0">
+    <uses-sdk android:minSdkVersion="16" android:targetSdkVersion="30" />
+    <instrumentation android:name="ir.medu.shad.graphics.test.RuntimeProbe" android:targetPackage="ir.medu.shad.graphics" android:label="SHAD standalone runtime probe" android:functionalTest="true" />
+    <application android:label="SHAD standalone runtime probe" />
+</manifest>

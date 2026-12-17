@@ -1,0 +1,125 @@
+name: SHAD standalone post-auth and coexistence smoke
+
+on:
+  push:
+    branches: [arena/acf8d326-vodiwalker-panel]
+    paths:
+      - .github/workflows/shad-standalone-smoke.yml
+      - shad-project/tools/build_standalone.py
+      - shad-project/tools/patch_graphics.py
+      - shad-project/tools/test_standalone.py
+      - shad-project/tools/standalone/**
+      - shad-project/tools/standalone-runtime/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve SHA-pinned public baseline
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 shad-project/tools/transfer_apk_chunks.py retrieve --repo "$GITHUB_REPOSITORY" --manifest-sha 19dc07406f6a8491ebaa69ecc1de66974435a570 --output shad-project/evidence/artifacts/public-acquisition
+      - name: Run static tests
+        run: python3 -m unittest discover -s shad-project/tools -p 'test_*.py' -v
+      - name: Download pinned Apktool
+        run: |
+          mkdir -p "$RUNNER_TEMP/shad-standalone"
+          curl -fL https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar -o "$RUNNER_TEMP/shad-standalone/apktool.jar"
+          test "$(sha256sum "$RUNNER_TEMP/shad-standalone/apktool.jar" | cut -d ' ' -f1)" = 7956eb04194300ce0d0a84ad18771eebc94b89fb8d1ddcce8ea4c056818646f4
+      - name: Build standalone unsigned APK
+        run: python3 shad-project/tools/build_standalone.py --project "$RUNNER_TEMP/shad-standalone/decode" --apktool "$RUNNER_TEMP/shad-standalone/apktool.jar" --java java --output "$RUNNER_TEMP/shad-standalone/unsigned.apk" --report "$RUNNER_TEMP/shad-standalone/build.json"
+      - name: Locate Android SDK
+        run: |
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "$sdk/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$sdk/platform-tools" >> "$GITHUB_PATH"
+          echo "$sdk/emulator" >> "$GITHUB_PATH"
+          ls "$sdk/cmdline-tools/latest/bin/sdkmanager" "$sdk/platform-tools/adb"
+      - name: Install Android 11 Google APIs emulator and build tools
+        run: |
+          printf 'y\n%.0s' {1..100} | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platform-tools' 'emulator' 'platforms;android-30' 'build-tools;35.0.0' 'system-images;android-30;google_apis;x86_64'
+      - name: Build instrumentation probe
+        run: python3 shad-project/tools/standalone-runtime/build.py --sdk "$ANDROID_HOME" --output "$RUNNER_TEMP/shad-standalone/probe-unsigned.apk"
+      - name: Sign standalone and probe with same disposable CI key
+        run: |
+          pass=$(openssl rand -hex 32)
+          printf '%s\n%s\n' "$pass" "$pass" > "$RUNNER_TEMP/shad-standalone/password.txt"
+          keytool -genkeypair -alias shadgfx -keyalg RSA -keysize 2048 -sigalg SHA256withRSA -validity 10000 -startdate '2025/01/01 00:00:00' -dname 'CN=SHAD Standalone CI Probe, OU=Independent, O=SHAD Graphics, C=DE' -storetype PKCS12 -keystore "$RUNNER_TEMP/shad-standalone/signing.keystore" -storepass "$pass" -keypass "$pass"
+          for name in standalone probe; do
+            input="$RUNNER_TEMP/shad-standalone/unsigned.apk"
+            if [ "$name" = probe ]; then input="$RUNNER_TEMP/shad-standalone/probe-unsigned.apk"; fi
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/shad-standalone/signing.keystore" --ks-key-alias shadgfx --ks-pass "file:$RUNNER_TEMP/shad-standalone/password.txt" --key-pass "file:$RUNNER_TEMP/shad-standalone/password.txt" --min-sdk-version 16 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$RUNNER_TEMP/shad-standalone/$name.apk" "$input"
+            "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/shad-standalone/$name.apk" > "$RUNNER_TEMP/shad-standalone/$name-signature.txt"
+          done
+      - name: Enable KVM permissions
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo chmod 666 /dev/kvm
+            echo 'SHAD_EMU_ACCEL=on' >> "$GITHUB_ENV"
+          else
+            echo '::warning::/dev/kvm unavailable; software acceleration will be used.'
+            echo 'SHAD_EMU_ACCEL=off' >> "$GITHUB_ENV"
+          fi
+      - name: Install official and standalone; run synthetic post-auth probe offline
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel
+          cores: 2
+          ram-size: 2048M
+          heap-size: 512M
+          disk-size: 4096M
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -accel ${{ env.SHAD_EMU_ACCEL }}
+          script: |
+            set -e
+            mkdir -p "$RUNNER_TEMP/shad-standalone/runtime"
+            adb install -r -g shad-project/evidence/artifacts/public-acquisition/shad-farsroid.apk | tee "$RUNNER_TEMP/shad-standalone/runtime/install-official.txt"
+            adb install -r -g "$RUNNER_TEMP/shad-standalone/standalone.apk" | tee "$RUNNER_TEMP/shad-standalone/runtime/install-standalone.txt"
+            adb shell pm path ir.medu.shad | tee "$RUNNER_TEMP/shad-standalone/runtime/official-path.txt"
+            adb shell pm path ir.medu.shad.graphics | tee "$RUNNER_TEMP/shad-standalone/runtime/standalone-path.txt"
+            adb install -r "$RUNNER_TEMP/shad-standalone/probe.apk" | tee "$RUNNER_TEMP/shad-standalone/runtime/install-probe.txt"
+            adb shell svc wifi disable || true
+            adb shell svc data disable || true
+            adb shell settings put global airplane_mode_on 1
+            adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
+            adb shell settings get global airplane_mode_on | tee "$RUNNER_TEMP/shad-standalone/runtime/airplane.txt"
+            adb logcat -c
+            adb shell am instrument -w -r ir.medu.shad.graphics.test/ir.medu.shad.graphics.test.RuntimeProbe | tee "$RUNNER_TEMP/shad-standalone/runtime/instrumentation.txt"
+            adb shell dumpsys activity activities > "$RUNNER_TEMP/shad-standalone/runtime/activity.txt" || true
+            adb shell uiautomator dump /sdcard/shad-standalone.xml > "$RUNNER_TEMP/shad-standalone/runtime/uiautomator.txt" || true
+            adb shell cat /sdcard/shad-standalone.xml > "$RUNNER_TEMP/shad-standalone/runtime/ui.xml" || true
+            adb exec-out screencap -p > "$RUNNER_TEMP/shad-standalone/runtime/screenshot.png" || true
+            adb logcat -d -v threadtime > "$RUNNER_TEMP/shad-standalone/runtime/logcat.txt" || true
+            grep -q 'INSTRUMENTATION_RESULT: passed=true' "$RUNNER_TEMP/shad-standalone/runtime/instrumentation.txt"
+            grep -q 'INSTRUMENTATION_CODE: -1' "$RUNNER_TEMP/shad-standalone/runtime/instrumentation.txt"
+            grep -q 'package:/data/app/' "$RUNNER_TEMP/shad-standalone/runtime/official-path.txt"
+            grep -q 'package:/data/app/' "$RUNNER_TEMP/shad-standalone/runtime/standalone-path.txt"
+      - name: Upload evidence (no APK or private key)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shad-standalone-smoke-evidence
+          path: |
+            ${{ runner.temp }}/shad-standalone/build.json
+            ${{ runner.temp }}/shad-standalone/*-signature.txt
+            ${{ runner.temp }}/shad-standalone/runtime/**
+          if-no-files-found: warn
+          retention-days: 7
+          compression-level: 6

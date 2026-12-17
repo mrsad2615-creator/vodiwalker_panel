@@ -23,7 +23,7 @@ object LinkIntelligence {
     const val SIGNAL_THROUGHPUT = 2
     const val SIGNAL_TREND = 3
 
-    /** A live handoff needs two successful HTTP downloads, independent of the latency-request sample count. */
+    /** Standard live handoffs need two successful HTTP downloads, independent of the latency-request sample count. */
     const val SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES = 2
 
     private const val KEY_MEMORY = "scout_edge_memory"
@@ -231,29 +231,38 @@ object LinkIntelligence {
      * a faded link is replaced by anything stronger (margin 1.05, no cost); a healthy one only by a clearly
      * better link (margin 1.2), and while the user is downloading the switch itself costs a short dip, so the bar
      * is higher still — and with the chain up, by [CHAIN_SWITCH_COST] more. The throughput guard stays: the number
-     * on the dashboard has to go up, not just the score. Even with no live link, an incomplete or sub-floor
-     * candidate is rejected rather than promoted on latency alone.
+     * on the dashboard has to go up, not just the score. A live handoff still needs two independent downloads; only
+     * when there is no live route to keep may one usable download recover the session (metered probes are capped at
+     * one request, so the old unconditional rule made mobile-data failover impossible).
      */
     fun decide(current: ScoutCandidate?, currentSamples: Int, best: ScoutCandidate, bestSamples: Int, bestReliability: Float, faded: Boolean, busy: Boolean, chainUp: Boolean = false): Decision {
         val margin = if (faded) 1.05f else 1.2f
         val cost = if (faded) 0f else 0.03f + (if (busy) 0.03f else 0f) + (if (chainUp) CHAIN_SWITCH_COST else 0f)
         val cur = current
+        val noLiveRoute = cur == null || !cur.ok
         val bestU = utility(best.score, bestSamples, bestReliability)
         val curU = cur?.takeIf { it.ok }?.let { utility(it.score, currentSamples, 1f) } ?: 0f
         if (!isPromotionEligible(best) || bestSamples <= 0) {
             return Decision(false, curU, bestU, margin, cost, "candidate has no usable data-plane measurement")
         }
-        if (best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES) {
+        val requiredThroughputSamples = if (noLiveRoute) 1 else SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES
+        if (best.throughputSamples < requiredThroughputSamples) {
             return Decision(false, curU, bestU, margin, cost, "candidate throughput lacks independent confirmation")
         }
-        if (cur == null || !cur.ok) {
-            return Decision(true, 0f, bestU, margin, cost, "no live link to keep")
+        if (noLiveRoute) {
+            val reason = if (best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES) {
+                "no live link to keep; one usable recovery sample"
+            } else {
+                "no live link to keep"
+            }
+            return Decision(true, 0f, bestU, margin, cost, reason)
         }
+        val live = cur ?: return Decision(false, curU, bestU, margin, cost, "no live link to keep")
         val need = curU * margin + cost
         val kbpsMargin = if (faded) 1.0f else 1.25f
         val reason = when {
             bestU < need -> "not enough gain"
-            cur.kbps > 0 && best.kbps > 0 && best.kbps < cur.kbps * kbpsMargin -> "throughput ${best.kbps} < ${cur.kbps} × $kbpsMargin"
+            live.kbps > 0 && best.kbps > 0 && best.kbps < live.kbps * kbpsMargin -> "throughput ${best.kbps} < ${live.kbps} × $kbpsMargin"
             else -> "clearly stronger"
         }
         return Decision(bestU >= need && reason == "clearly stronger", curU, bestU, margin, cost, reason)

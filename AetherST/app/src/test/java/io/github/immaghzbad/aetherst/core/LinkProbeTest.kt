@@ -14,6 +14,14 @@ class LinkProbeTest {
     }
 
     @Test
+    fun oneSlowColdResponseDoesNotEndLatencySampling() {
+        assertFalse(LinkProbe.shouldStopLatencySampling(consecutiveSlowReplies = 1, failedRequests = 0))
+        assertFalse(LinkProbe.shouldStopLatencySampling(consecutiveSlowReplies = 1, failedRequests = 1))
+        assertTrue(LinkProbe.shouldStopLatencySampling(consecutiveSlowReplies = 2, failedRequests = 0))
+        assertTrue(LinkProbe.shouldStopLatencySampling(consecutiveSlowReplies = 0, failedRequests = 2))
+    }
+
+    @Test
     fun noSuccessfulThroughputSampleIsUnmeasured() {
         assertEquals(-1, LinkProbe.representativeKbps(emptyList()))
         assertEquals(-1, LinkProbe.representativeKbps(listOf(-1, 0)))

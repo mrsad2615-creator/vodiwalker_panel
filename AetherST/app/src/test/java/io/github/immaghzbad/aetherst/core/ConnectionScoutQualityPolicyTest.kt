@@ -27,6 +27,97 @@ class ConnectionScoutQualityPolicyTest {
     }
 
     @Test
+    fun clearlyStrongStartupRouteCanEndBeforeAllFamiliesButGoodTierStillComparesThem() {
+        val strong = candidate(latencyMs = 350, kbps = 12_000, score = ConnectionScout.STRONG_LINK_SCORE, samples = 2)
+        val requiredFamilies = setOf(
+            ScoutRoutePlanner.familyKey(strong),
+            ScoutRoutePlanner.familyKey(strong.copy(protocol = "masque", transport = "h2")),
+        )
+
+        assertTrue(
+            ConnectionScout.shouldStopPreconnectSearch(
+                best = strong,
+                tested = 1,
+                measured = listOf(strong),
+                requiredFamilies = requiredFamilies,
+            ),
+        )
+
+        val good = strong.copy(score = ConnectionScout.GOOD_LINK_SCORE)
+        assertFalse(
+            ConnectionScout.shouldStopPreconnectSearch(
+                best = good,
+                tested = ConnectionScout.MIN_TESTED_FOR_GOOD,
+                measured = listOf(good),
+                requiredFamilies = requiredFamilies,
+            ),
+        )
+        assertTrue(
+            ConnectionScout.shouldStopPreconnectSearch(
+                best = good,
+                tested = ConnectionScout.MIN_TESTED_FOR_GOOD,
+                measured = listOf(good, good.copy(protocol = "masque", transport = "h2")),
+                requiredFamilies = requiredFamilies,
+            ),
+        )
+    }
+
+    @Test
+    fun preconnectEndsWhenProbesAreDoneOrWhenNoUsableRouteCanStillFinish() {
+        val slowAnswered = candidate(latencyMs = LinkJudgement.WEAK_RTT_MS, kbps = 3_775, score = 0.6f, samples = 1)
+        val usable = candidate(latencyMs = 350, kbps = 2_000, score = 0.6f, samples = 2)
+
+        assertFalse(
+            ConnectionScout.shouldEndPreconnectSearch(
+                listOf(slowAnswered),
+                listeningProbes = 0,
+                activeProbes = 1,
+                giveUpReached = false,
+            ),
+        )
+        assertTrue(
+            ConnectionScout.shouldEndPreconnectSearch(
+                listOf(slowAnswered),
+                listeningProbes = 0,
+                activeProbes = 0,
+                giveUpReached = false,
+            ),
+        )
+        assertFalse(
+            ConnectionScout.shouldEndPreconnectSearch(
+                listOf(slowAnswered),
+                listeningProbes = 1,
+                activeProbes = 1,
+                giveUpReached = true,
+            ),
+        )
+        assertTrue(
+            ConnectionScout.shouldEndPreconnectSearch(
+                listOf(slowAnswered),
+                listeningProbes = 0,
+                activeProbes = 1,
+                giveUpReached = true,
+            ),
+        )
+        assertTrue(
+            ConnectionScout.shouldEndPreconnectSearch(
+                listOf(usable),
+                listeningProbes = 0,
+                activeProbes = 0,
+                giveUpReached = false,
+            ),
+        )
+        assertFalse(
+            ConnectionScout.shouldEndPreconnectSearch(
+                listOf(usable),
+                listeningProbes = 0,
+                activeProbes = 1,
+                giveUpReached = true,
+            ),
+        )
+    }
+
+    @Test
     fun meteredCandidatesKeepOneDownloadAndCannotMeetLiveHandoffEvidence() {
         assertNull(ConnectionScout.preconnectConfirmAboveScore(metered = true))
         assertTrue(ConnectionScout.preconnectConfirmAboveScore(metered = false) == ConnectionScout.GOOD_LINK_SCORE)

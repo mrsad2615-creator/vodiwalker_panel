@@ -255,6 +255,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         val lock = Any()
         // Set once a measured link is strong enough: the edges not started yet are skipped.
         val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+        val strongStop = java.util.concurrent.atomic.AtomicBoolean(false)
         // When the last measurement finished: a link is dialled fresh only while its measurement is this recent.
         var lastMeasuredAt = started
 
@@ -325,9 +326,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 )
                 // Faster connect: a link that is already strong ends the search instead of measuring every edge.
                 val bestSoFar = snapshot.filter { LinkIntelligence.isPromotionEligible(it) }.maxByOrNull(::candidateUtility)
-                val coveredFamilies = snapshot.map(ScoutRoutePlanner::familyKey).toSet()
-                val comparedRouteFamilies = coveredFamilies.containsAll(requiredFamilies)
-                if (bestSoFar != null && comparedRouteFamilies && strongEnough(bestSoFar, snapshot.size)) {
+                if (bestSoFar != null && shouldStopPreconnectSearch(bestSoFar, snapshot.size, snapshot, requiredFamilies)) {
+                    strongStop.set(true)
                     stop.set(true)
                     LogRepository.i(
                         "[Scout] strong link after ${snapshot.size} of $total probes (${bestSoFar.label} ${bestSoFar.endpoint}, " +
@@ -355,24 +355,39 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                         }
                     }
                 }
-                // Nothing answered for most of the budget: nothing is listening. Cut the probes in flight and connect
-                // on the default edge instead of waiting the tail out (the 43 s -> "nothing answered" case).
+                // A response without a usable data plane is not a scout success: once every candidate finishes
+                // without one, return immediately; otherwise stop waiting at the route-sensitive give-up point when
+                // no listener remains. The device log had one 3.7 Mbps probe with a 2 s cold RTT, no usable winner,
+                // and still paid the entire 17 s pre-search budget.
                 launch {
                     // GOOL's probes need longer before their listener is up (see PORT_WAIT_GOOL_MS), so the give-up waits longer too.
                     val giveUpAt = started + (budgetMs * (if (candidates.any { it.protocol.equals("gool", ignoreCase = true) }) 0.86f else PRE_GIVEUP_SHARE)).toLong()
-                    fun anyAnswered(): Boolean = synchronized(lock) { measured.any { it.ok } }
-                    while (isActive && System.currentTimeMillis() < giveUpAt) {
-                        delay(500)
-                        if (anyAnswered()) return@launch
-                    }
-                    // Edges whose listener is up are measuring (slowly, on a throttled link): they keep their
-                    // chance until the deadline. Only when nothing is even listening is the search given up.
-                    val listeningNow = listeningProbes.get()
-                    if (isActive && !anyAnswered() && listeningNow == 0) {
-                        LogRepository.w("[Scout] no edge answered after ${(budgetMs * PRE_GIVEUP_SHARE / 1000).toInt()}s -> giving the search up; the core's own hunt takes over")
-                        probes.forEach { it.cancel() }
-                    } else if (isActive && !anyAnswered() && listeningNow > 0) {
-                        LogRepository.i("[Scout] nothing measured yet after ${(budgetMs * PRE_GIVEUP_SHARE / 1000).toInt()}s, but $listeningNow edge(s) are up and measuring -> they keep the rest of the budget")
+                    var loggedWaitingForMeasurement = false
+                    while (isActive) {
+                        val measuredSnapshot = synchronized(lock) { measured.toList() }
+                        val hasUsableCandidate = measuredSnapshot.any { LinkIntelligence.isPromotionEligible(it) }
+                        val listeningNow = listeningProbes.get()
+                        val activeProbesNow = probes.count { it.isActive }
+                        val giveUpReached = System.currentTimeMillis() >= giveUpAt
+                        if (shouldEndPreconnectSearch(measuredSnapshot, listeningNow, activeProbesNow, giveUpReached)) {
+                            if (activeProbesNow == 0) {
+                                if (!hasUsableCandidate) {
+                                    LogRepository.i("[Scout] all candidate probes finished without a usable route -> the core's own hunt takes over")
+                                }
+                            } else {
+                                val elapsedSec = ((System.currentTimeMillis() - started) / 1000L).toInt()
+                                LogRepository.w("[Scout] no usable route after ${elapsedSec}s and no listener is measuring -> giving the search up; the core's own hunt takes over")
+                                probes.forEach { it.cancel() }
+                            }
+                            stop.set(true)
+                            return@launch
+                        }
+                        if (giveUpReached && !hasUsableCandidate && listeningNow > 0 && !loggedWaitingForMeasurement) {
+                            val elapsedSec = ((giveUpAt - started) / 1000L).toInt()
+                            LogRepository.i("[Scout] no usable route yet after ${elapsedSec}s, but $listeningNow edge(s) are up and measuring -> they keep the rest of the budget")
+                            loggedWaitingForMeasurement = true
+                        }
+                        delay(250)
                     }
                 }
                 // A strong link is found: the probes still in flight get [STRONG_GRACE_MS] to finish a measurement
@@ -382,10 +397,12 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 launch {
                     while (isActive && !stop.get()) delay(200)
                     if (!isActive) return@launch
-                    delay(STRONG_GRACE_MS)
+                    if (strongStop.get()) delay(STRONG_GRACE_MS)
                     if (stop.get() && probes.any { it.isActive }) {
                         val running = probes.count { it.isActive }
-                        LogRepository.i("[Scout] strong link found -> cutting the $running probe(s) still in flight after ${STRONG_GRACE_MS / 1000.0}s")
+                        if (strongStop.get()) {
+                            LogRepository.i("[Scout] strong link found -> cutting the $running probe(s) still in flight after ${STRONG_GRACE_MS / 1000.0}s")
+                        }
                         probes.forEach { it.cancel() }
                     }
                 }
@@ -1839,7 +1856,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         /** The kept core must still answer at the end of the search; past this age a dead one is not trusted. */
         const val KEPT_CORE_MAX_AGE_MS: Long = 30_000L
         /** A measured link at or above this score ends the pre-connect search at once (see LinkProbe.score):
-         *  about 3.5 Mbit/s at 300 ms, or 4 Mbit/s at 450 ms — on these carriers that is as good as an edge gets. */
+         *  roughly 4 Mbit/s at 200 ms, or 10 Mbit/s at 500 ms — a repeatable route at that level is worth connecting on. */
         const val STRONG_LINK_SCORE: Float = 0.62f
         /** After [MIN_TESTED_FOR_GOOD] edges a link at this score (about 2 Mbit/s at 350 ms) is good enough:
          *  measuring every edge costs more than it gains. */
@@ -2002,6 +2019,36 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             return repeatableAndUsable &&
                 (best.score >= STRONG_LINK_SCORE || (tested >= MIN_TESTED_FOR_GOOD && best.score >= GOOD_LINK_SCORE))
         }
+
+        /**
+         * A repeatably strong route is enough to connect on; waiting for every other compatible family in that case
+         * only extends the user's startup while extra cores compete for the same radio. The lower "good" tier still
+         * compares every required family before ending early.
+         */
+        internal fun shouldStopPreconnectSearch(
+            best: ScoutCandidate,
+            tested: Int,
+            measured: List<ScoutCandidate>,
+            requiredFamilies: Set<String>,
+        ): Boolean {
+            if (!strongEnough(best, tested)) return false
+            if (best.score >= STRONG_LINK_SCORE) return true
+            val coveredFamilies = measured.map(ScoutRoutePlanner::familyKey).toSet()
+            return coveredFamilies.containsAll(requiredFamilies)
+        }
+
+        /**
+         * End once every probe is complete; at the give-up point, cancel queued/handshaking probes only when there is
+         * no usable route and no listener is still producing a measurement.
+         */
+        internal fun shouldEndPreconnectSearch(
+            measured: List<ScoutCandidate>,
+            listeningProbes: Int,
+            activeProbes: Int,
+            giveUpReached: Boolean,
+        ): Boolean = activeProbes == 0 || (
+            giveUpReached && listeningProbes == 0 && measured.none { LinkIntelligence.isPromotionEligible(it) }
+        )
 
         fun rememberBest(context: Context, c: ScoutCandidate, key: String = KEY_BEST) {
             runCatching {

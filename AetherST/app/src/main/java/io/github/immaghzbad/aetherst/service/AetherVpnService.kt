@@ -80,12 +80,12 @@ class AetherVpnService : VpnService() {
     private val engineSwitchMutex = Mutex()
     private val activeAttemptId = AtomicLong(0)
     private val commandCounter = AtomicLong(0)
-    private var startupJob: Job? = null
+    @Volatile private var startupJob: Job? = null
     private var statsJob: Job? = null
     @Volatile private var lastHevUpstream: String? = null
     @Volatile private var lastBridgeUpstream: String? = null
 
-    private var isUserInitiatedStop = false
+    @Volatile private var isUserInitiatedStop = false
     private var wasEverRunning = false
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var isNetworkCallbackRegistered = false
@@ -93,7 +93,7 @@ class AetherVpnService : VpnService() {
     @Volatile private var hasAppliedUnderlyingBinding = false
     @Volatile private var publishedUnderlyingNetwork: Network? = null
     @Volatile private var hasPublishedUnderlyingNetwork = false
-    private var autoReconnectJob: Job? = null
+    @Volatile private var autoReconnectJob: Job? = null
     private var lastNetworkLostTime: Long = 0L
     private val instanceId: Int = (instanceSeq.incrementAndGet()).toInt().also { liveInstance = it }
 
@@ -141,6 +141,11 @@ class AetherVpnService : VpnService() {
     }
 
     private fun getController() = ConnectionController.getInstance(this)
+
+    private fun issueCommand(userStop: Boolean? = null): Long = synchronized(commandCounter) {
+        if (userStop != null) isUserInitiatedStop = userStop
+        commandCounter.incrementAndGet()
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -329,44 +334,64 @@ class AetherVpnService : VpnService() {
     }
 
     private fun handleNetworkAvailable() {
+        if (commandInFlight || isUserInitiatedStop || startupJob?.isActive == true) return
         val status = ConnectionController.status.value
         val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
         if (!config.smartReconnect) return
-        if (isUserInitiatedStop) return
-        if (status == ConnectionStatus.RECONNECTING || status == ConnectionStatus.ERROR || status == ConnectionStatus.FAILED) {
-            autoReconnectJob?.cancel()
-            autoReconnectJob = scope.launch {
-                // Wait for the system to validate the new network by polling instead of a fixed
-                // sleep, so a network that is ready right away is used right away.
+        if (status != ConnectionStatus.RECONNECTING && status != ConnectionStatus.ERROR && status != ConnectionStatus.FAILED) return
+        val expectedCommandId = commandCounter.get()
+        val reconnectJob = synchronized(commandCounter) {
+            if (commandCounter.get() != expectedCommandId || commandInFlight || isUserInitiatedStop) return
+            val previous = autoReconnectJob
+            previous?.cancel()
+            scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                previous?.cancelAndJoin()
+                if (commandCounter.get() != expectedCommandId || commandInFlight || isUserInitiatedStop) return@launch
+                // Wait for the system to validate the new network by polling instead of a fixed sleep, so a network
+                // that is ready right away is used right away.
                 var waits = 0
-                while (!isNetworkValidated() && waits < 8) { delay(250.milliseconds); waits++ }
+                while (!isNetworkValidated() && waits < 8) {
+                    delay(250.milliseconds)
+                    if (commandCounter.get() != expectedCommandId || commandInFlight || isUserInitiatedStop) return@launch
+                    waits++
+                }
                 if (!isNetworkValidated()) return@launch
                 val cur = ConnectionController.status.value
                 if (cur == ConnectionStatus.RECONNECTING || cur == ConnectionStatus.ERROR || cur == ConnectionStatus.FAILED) {
                     LogRepository.i("[VpnService] Network restored -> auto-reconnect from $cur")
                     withContext(Dispatchers.Main) {
+                        if (commandCounter.get() != expectedCommandId || commandInFlight || isUserInitiatedStop) return@withContext
                         try {
                             if (vpnInterface == null) {
-                                startAttempt(commandCounter.incrementAndGet())
+                                startAttempt(expectedCommandId)
                             } else {
                                 hevEngine?.resume()
                             }
+                        } catch (e: CancellationException) {
+                            throw e
                         } catch (_: Exception) {
-                            startAttempt(commandCounter.incrementAndGet())
+                            if (commandCounter.get() == expectedCommandId && !commandInFlight && !isUserInitiatedStop) {
+                                startAttempt(expectedCommandId)
+                            }
                         }
                     }
-                    // Give the core a moment to recover by itself; nudge it only if it has not.
+                    // Give the core a moment to recover by itself; nudge it only if this command still owns recovery.
                     var waited = 0
                     while (waited < 3000) {
-                        delay(250.milliseconds); waited += 250
+                        delay(250.milliseconds)
+                        if (commandCounter.get() != expectedCommandId || commandInFlight || isUserInitiatedStop) return@launch
+                        waited += 250
                         if (ConnectionController.status.value != ConnectionStatus.RECONNECTING) return@launch
                     }
-                    if (ConnectionController.status.value == ConnectionStatus.RECONNECTING) {
+                    if (commandCounter.get() == expectedCommandId && !commandInFlight && !isUserInitiatedStop &&
+                        ConnectionController.status.value == ConnectionStatus.RECONNECTING
+                    ) {
                         getController().start()
                     }
                 }
-            }
+            }.also { autoReconnectJob = it }
         }
+        reconnectJob.start()
     }
 
     @Suppress("DEPRECATION")
@@ -383,63 +408,79 @@ class AetherVpnService : VpnService() {
     }
 
     private fun handleAutoReconnectOnStatus(status: ConnectionStatus) {
-        if (isUserInitiatedStop) return
+        if (isUserInitiatedStop || commandInFlight) return
         if (ConnectionController.mimGuardActive) return
         val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value
         if (!cfg.smartReconnect) return
         if (status == ConnectionStatus.ERROR || status == ConnectionStatus.FAILED) {
-            autoReconnectJob?.cancel()
-            autoReconnectJob = scope.launch {
-                var attempts = 0
-                while (attempts < cfg.reconnectRetryLimit && isActive) {
-                    if (!isNetworkValidated()) {
-                        LogRepository.w("[VpnService] Auto-reconnect waiting for network...")
-                        delay(3000.milliseconds)
-                        continue
+            val expectedCommandId = commandCounter.get()
+            val reconnectJob = synchronized(commandCounter) {
+                if (commandCounter.get() != expectedCommandId || isUserInitiatedStop || commandInFlight) return
+                val previous = autoReconnectJob
+                previous?.cancel()
+                scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+                    previous?.cancelAndJoin()
+                    var attempts = 0
+                    while (attempts < cfg.reconnectRetryLimit && isActive &&
+                        commandCounter.get() == expectedCommandId && !isUserInitiatedStop && !commandInFlight
+                    ) {
+                        if (!isNetworkValidated()) {
+                            LogRepository.w("[VpnService] Auto-reconnect waiting for network...")
+                            delay(3000.milliseconds)
+                            continue
+                        }
+                        delay((cfg.reconnectSecs * 1000L).coerceAtLeast(2000L).milliseconds)
+                        if (commandCounter.get() != expectedCommandId || isUserInitiatedStop || commandInFlight) return@launch
+                        val cur = ConnectionController.status.value
+                        if (cur != ConnectionStatus.ERROR && cur != ConnectionStatus.FAILED) break
+                        attempts++
+                        LogRepository.i("[VpnService] Auto-reconnect attempt $attempts/${cfg.reconnectRetryLimit} from $cur")
+                        try {
+                            getController().start()
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            LogRepository.e("[VpnService] Auto-reconnect start failed: ${e.message}")
+                        }
+                        delay(5000.milliseconds)
                     }
-                    delay((cfg.reconnectSecs * 1000L).coerceAtLeast(2000L).milliseconds)
-                    val cur = ConnectionController.status.value
-                    if (cur != ConnectionStatus.ERROR && cur != ConnectionStatus.FAILED) break
-                    if (isUserInitiatedStop) break
-                    attempts++
-                    LogRepository.i("[VpnService] Auto-reconnect attempt $attempts/${cfg.reconnectRetryLimit} from $cur")
-                    try {
-                        getController().start()
-                    } catch (e: Exception) {
-                        LogRepository.e("[VpnService] Auto-reconnect start failed: ${e.message}")
+                    if (commandCounter.get() == expectedCommandId && attempts >= cfg.reconnectRetryLimit) {
+                        LogRepository.e("[VpnService] Auto-reconnect limit reached")
                     }
-                    delay(5000.milliseconds)
-                }
-                if (attempts >= cfg.reconnectRetryLimit) {
-                    LogRepository.e("[VpnService] Auto-reconnect limit reached")
-                }
+                }.also { autoReconnectJob = it }
             }
+            reconnectJob.start()
         } else if (status == ConnectionStatus.RUNNING || status == ConnectionStatus.STOPPED) {
-            autoReconnectJob?.cancel()
-            autoReconnectJob = null
+            synchronized(commandCounter) {
+                // Keep the cancelled job reference until a replacement/stop joins it; clearing it here could let a
+                // just-finished controller.start() outlive the stop command that follows this status update.
+                autoReconnectJob?.cancel()
+            }
         }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                isUserInitiatedStop = false
-                autoReconnectJob?.cancel()
-                autoReconnectJob = null
-                showInitialNotification()
-                startAttempt(commandCounter.incrementAndGet())
+                if (!commandInFlight && startupJob?.isActive == true) {
+                    LogRepository.i("[VpnService] duplicate start received while attempt ${activeAttemptId.get()} is already bringing the tunnel up -> keeping that attempt")
+                    showInitialNotification()
+                } else {
+                    commandInFlight = true
+                    val commandId = issueCommand(userStop = false)
+                    showInitialNotification()
+                    startAfterPendingReconnects(commandId)
+                }
             }
             ACTION_RESTART -> {
-                isUserInitiatedStop = false
                 commandInFlight = true
                 showInitialNotification()
-                restartTunnel(commandCounter.incrementAndGet())
+                restartTunnel(issueCommand(userStop = false))
             }
             ACTION_STOP -> {
-                isUserInitiatedStop = true
                 commandInFlight = true
                 showInitialNotification()
-                stopVpnService(commandCounter.incrementAndGet())
+                stopVpnService(issueCommand(userStop = true))
             }
             ACTION_SWITCH_HEV -> {
                 showInitialNotification()
@@ -470,11 +511,10 @@ class AetherVpnService : VpnService() {
                     // Always-on VPN / reboot: the system started us without an action — bring the
                     // tunnel up on our own so "always-on" really means always-on.
                     LogRepository.i("[VpnService] System-initiated start (always-on VPN) → connecting")
-                    isUserInitiatedStop = false
-                    autoReconnectJob?.cancel()
-                    autoReconnectJob = null
+                    commandInFlight = true
+                    val commandId = issueCommand(userStop = false)
                     showInitialNotification()
-                    scope.launch { runCatching { ConnectionController.getInstance(this@AetherVpnService).start() } }
+                    startAfterPendingReconnects(commandId)
                 } else {
                     LogRepository.i("[VpnService] Ignored unexpected action ${intent.action}")
                 }
@@ -485,20 +525,24 @@ class AetherVpnService : VpnService() {
 
     override fun onRevoke() {
         super.onRevoke()
-        isUserInitiatedStop = false
         val revokedStatus = ConnectionController.status.value
         val hadTun = vpnInterface != null
-        val revokeCommandId = commandCounter.incrementAndGet()
+        val revokeCommandId = issueCommand(userStop = false)
         LogRepository.w(
             "[VpnService] Android called onRevoke (the callback gives no cause); status=$revokedStatus " +
                 "tunPresent=$hadTun command=$revokeCommandId ${revokeNetworkSnapshot()}",
         )
         val config = CrashGuard.guard("read config on revoke") { AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value }
         val attemptId = activeAttemptId.getAndSet(0)
-        runCatching { startupJob?.cancel() }
+        val (reconnectToCancel, startupToCancel) = synchronized(commandCounter) {
+            val reconnect = autoReconnectJob
+            autoReconnectJob = null
+            reconnect?.cancel()
+            val startup = startupJob
+            startup?.cancel()
+            reconnect to startup
+        }
         stopStatsJob()
-        autoReconnectJob?.cancel()
-        autoReconnectJob = null
         // The dashboard stops saying "connected" this instant, whatever the core does next: without a TUN there is no VPN.
         ConnectionController.markStoppedForUi()
         Bridge.tunActive.value = false
@@ -515,6 +559,12 @@ class AetherVpnService : VpnService() {
         lastHevUpstream = null
         lastBridgeUpstream = null
         CrashGuard.scope.launch {
+            val startupDrained = withTimeoutOrNull(3_000) {
+                reconnectToCancel?.cancelAndJoin()
+                startupToCancel?.cancelAndJoin()
+                true
+            } == true
+            if (!startupDrained) LogRepository.w("[VpnService] revoke cleanup reached its startup-job wait bound; attempt ids still fence late work")
             val drained = engineSwitchMutex.withLock {
                 if (commandCounter.get() != revokeCommandId && hevEngine !== engine) {
                     false
@@ -586,20 +636,78 @@ class AetherVpnService : VpnService() {
         }
     }
 
+    /** Start only after any older reconnect/start coroutine has unwound; a newer command makes this continuation stale. */
+    private fun startAfterPendingReconnects(commandId: Long) {
+        val (reconnectToCancel, startupToCancel) = synchronized(commandCounter) {
+            if (commandCounter.get() != commandId || isUserInitiatedStop) return
+            val reconnect = autoReconnectJob
+            autoReconnectJob = null
+            reconnect?.cancel()
+            val startup = startupJob
+            startup?.cancel()
+            reconnect to startup
+        }
+        scope.launch {
+            reconnectToCancel?.cancelAndJoin()
+            startupToCancel?.cancelAndJoin()
+            synchronized(commandCounter) {
+                if (commandCounter.get() != commandId || isUserInitiatedStop) return@launch
+                commandInFlight = false
+                val current = ConnectionController.status.value
+                val reattach = vpnInterface == null &&
+                    (current == ConnectionStatus.RUNNING || current == ConnectionStatus.TUN_ACTIVE)
+                startAttempt(commandId, reattach = reattach)
+            }
+        }
+    }
+
     /**
      * Raises the TUN and its engine, then the core. With [reattach] the core is already running (RUNNING arrived while
      * the interface was gone: a revoke, a destroyed service) and only the TUN is put back in front of it.
      */
     private fun startAttempt(commandId: Long, reattach: Boolean = false) {
-        // One bring-up at a time: a start that arrives while another is still raising its TUN or engine supersedes
-        // it (the attempt ids and the command counter below already decide which one wins; two of them racing for
-        // the interface used to leave the loser's engine running on a descriptor nobody read).
-        startupJob?.cancel()
-        startupJob = scope.launch {
-            if (commandCounter.get() != commandId) return@launch
+        val startupToCancel = synchronized(commandCounter) {
+            if (commandCounter.get() != commandId || isUserInitiatedStop) return
+            // One bring-up at a time: retain the exact prior job and join it before the replacement touches TUN/core
+            // state. Command issuance uses the same monitor, so a stale reconnect can never cancel a newer start.
+            startupJob.also { it?.cancel() }
+        }
+        val newStartupJob = scope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+            startupToCancel?.cancelAndJoin()
+            if (commandCounter.get() != commandId || isUserInitiatedStop) return@launch
             // The status collector may have dropped the foreground state (STOPPED) between the start command and
             // this attempt; a startForegroundService() call is only honoured while the service is foreground.
             ensureForeground()
+
+            val currentStatus = ConnectionController.status.value
+            if (!reattach && vpnInterface != null) {
+                when (currentStatus) {
+                    ConnectionStatus.RUNNING,
+                    ConnectionStatus.TUN_ACTIVE,
+                    ConnectionStatus.VALIDATING,
+                    ConnectionStatus.STARTING,
+                    ConnectionStatus.DATAPLANE_VALIDATED,
+                    ConnectionStatus.SOCKS_READY,
+                    -> return@launch
+                    ConnectionStatus.RECONNECTING,
+                    ConnectionStatus.ERROR,
+                    ConnectionStatus.FAILED,
+                    -> {
+                        if (commandCounter.get() == commandId && !isUserInitiatedStop) {
+                            LogRepository.i("[VpnService] reusing the existing TUN while restarting the core from $currentStatus")
+                            try {
+                                getController().start()
+                            } catch (cancellation: CancellationException) {
+                                throw cancellation
+                            } catch (error: Exception) {
+                                LogRepository.e("[VpnService] core reconnect on the existing TUN failed: ${error.localizedMessage}")
+                            }
+                        }
+                        return@launch
+                    }
+                    else -> Unit
+                }
+            }
 
             val attemptId = stateMutex.withLock {
                 if (commandCounter.get() != commandId) return@launch
@@ -747,6 +855,15 @@ class AetherVpnService : VpnService() {
                 }
             }
         }
+        val accepted = synchronized(commandCounter) {
+            if (commandCounter.get() == commandId && !isUserInitiatedStop) {
+                startupJob = newStartupJob
+                true
+            } else {
+                false
+            }
+        }
+        if (accepted) newStartupJob.start() else newStartupJob.cancel()
     }
 
     private data class HevEngineStartResult(
@@ -1111,14 +1228,19 @@ class AetherVpnService : VpnService() {
 
     private fun stopVpnService(commandId: Long) {
         Bridge.tunActive.value = false
-        autoReconnectJob?.cancel()
-        autoReconnectJob = null
-        // Capture the job synchronously. A newer START can replace startupJob before this coroutine is scheduled;
-        // looking it up later used to cancel that new attempt and then skip cleanup as stale.
-        val startupToCancel = startupJob
-        startupToCancel?.cancel()
+        // Capture both jobs synchronously with command ownership. A queued reconnect must finish before teardown;
+        // otherwise it could start a core after cleanup had already returned.
+        val (reconnectToCancel, startupToCancel) = synchronized(commandCounter) {
+            val reconnect = autoReconnectJob
+            autoReconnectJob = null
+            reconnect?.cancel()
+            val startup = startupJob
+            startup?.cancel()
+            reconnect to startup
+        }
         scope.launch {
             try {
+                reconnectToCancel?.cancelAndJoin()
                 startupToCancel?.cancelAndJoin()
                 val attemptId = activeAttemptId.get()
                 if (!cleanupResources(attemptId, forceTeardown = true, expectedCommandId = commandId)) return@launch
@@ -1151,12 +1273,17 @@ class AetherVpnService : VpnService() {
     }
 
     private fun restartTunnel(commandId: Long) {
-        autoReconnectJob?.cancel()
-        autoReconnectJob = null
-        val startupToCancel = startupJob
-        startupToCancel?.cancel()
+        val (reconnectToCancel, startupToCancel) = synchronized(commandCounter) {
+            val reconnect = autoReconnectJob
+            autoReconnectJob = null
+            reconnect?.cancel()
+            val startup = startupJob
+            startup?.cancel()
+            reconnect to startup
+        }
         scope.launch {
             try {
+                reconnectToCancel?.cancelAndJoin()
                 startupToCancel?.cancelAndJoin()
                 val attemptId = activeAttemptId.get()
                 if (!cleanupResources(attemptId, forceTeardown = true, expectedCommandId = commandId)) return@launch
@@ -1174,7 +1301,7 @@ class AetherVpnService : VpnService() {
                 }
                 // The service never leaves the foreground across a restart: the new attempt keeps the same
                 // foreground state, so no stopForeground()/startForeground() pair can race a system deadline.
-                startAttempt(commandCounter.get())
+                startAttempt(commandId)
             } finally {
                 if (commandCounter.get() == commandId) commandInFlight = false
             }
@@ -1247,13 +1374,13 @@ class AetherVpnService : VpnService() {
             ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> {
                 // The core runs but the interface is gone (a START_STICKY restart after the process was killed, a
                 // destroyed service, a revoked TUN): put it back in front of the core. Nothing else shows "connected".
-                if (vpnInterface == null && !isUserInitiatedStop && startupJob?.isActive != true) {
+                if (vpnInterface == null && !isUserInitiatedStop && !commandInFlight && startupJob?.isActive != true) {
                     val mode = CrashGuard.guard("read mode") {
                         AetherConfigRepository.getInstance(getSettings(PlatformContext(this))).config.value.connectionMode
                     }
                     if (mode == ConnectionMode.TUNNEL) {
                         LogRepository.w("[VpnService] RUNNING without a TUN -> putting the interface back in front of the core")
-                        startAttempt(commandCounter.incrementAndGet(), reattach = true)
+                        startAttempt(commandCounter.get(), reattach = true)
                         return
                     }
                 }

@@ -11,6 +11,13 @@ import org.junit.Test
 
 class ConnectionStartPolicyTest {
     @Test
+    fun stoppedStatusSkipsTeardownOnlyWhenNoControllerAttemptOwnsResources() {
+        assertTrue(ConnectionStartPolicy.maySkipStopTeardown(ConnectionStatus.STOPPED, hasOwnedAttempt = false))
+        assertFalse(ConnectionStartPolicy.maySkipStopTeardown(ConnectionStatus.STOPPED, hasOwnedAttempt = true))
+        assertFalse(ConnectionStartPolicy.maySkipStopTeardown(ConnectionStatus.STARTING, hasOwnedAttempt = false))
+    }
+
+    @Test
     fun sameConfigPendingWarmStartIsNotCancelledBeforeItsPortCheckCompletes() {
         assertTrue(ConnectionStartPolicy.keepPreWarm(sameConfig = true, coreAlive = false, startPending = true))
     }

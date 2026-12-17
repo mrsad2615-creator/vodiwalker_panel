@@ -6,6 +6,10 @@ import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 
 /** Small, pure decisions shared by the connection lifecycle and its regression tests. */
 internal object ConnectionStartPolicy {
+    /** A STOPPED status can still conceal a cancelled, partially-started attempt whose resources need teardown. */
+    fun maySkipStopTeardown(status: ConnectionStatus, hasOwnedAttempt: Boolean): Boolean =
+        status == ConnectionStatus.STOPPED && !hasOwnedAttempt
+
     /** Keep a same-config warm core or an already queued start; don't cancel/relaunch while its port check is pending. */
     fun keepPreWarm(sameConfig: Boolean, coreAlive: Boolean, startPending: Boolean): Boolean =
         sameConfig && (coreAlive || startPending)

@@ -1,12 +1,18 @@
 package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
+import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
@@ -52,7 +58,7 @@ object LinkProbe {
     const val DOWNLOAD_WINDOW_NS = 6_000_000_000L
     /** The steady-state clock needs at least this long after slow start to mean anything. */
     private const val STEADY_MIN_NS = 1_200_000_000L
-    /** A first answer this slow marks the link as slow: the remaining latency samples are skipped. */
+    /** Two consecutive answers this slow indicate a slow route; one can be a cold TLS/first-response outlier. */
     private const val SLOW_RTT_MS = 1_500
     /** A steady state faster than this is not waiting for the whole window (it costs data for nothing). */
     private const val STEADY_FAST_KBPS = 12_000
@@ -84,6 +90,53 @@ object LinkProbe {
         runCatching { c.dispatcher.executorService.shutdown() }
     }
 
+    /**
+     * Run a request asynchronously so coroutine deadlines and user cancellation actually cancel the socket. A blocking
+     * Call.execute() on Dispatchers.IO kept a cancelled search alive until OkHttp's full read timeout, holding its probe
+     * core and the controller's start gate while the user was already trying to stop or reconnect.
+     *
+     * The response is consumed on OkHttp's I/O callback thread. In particular, the tiny latency response body is drained
+     * before closing so the next sample can reuse the TLS connection instead of paying a fresh handshake each time.
+     */
+    private suspend fun <T> executeCancellable(
+        client: OkHttpClient,
+        request: Request,
+        consume: (Call, Response) -> T,
+    ): T = suspendCancellableCoroutine { continuation ->
+        val call = client.newCall(request)
+        continuation.invokeOnCancellation { call.cancel() }
+        if (!continuation.isActive) return@suspendCancellableCoroutine
+        try {
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (continuation.isActive) continuation.resumeWith(kotlin.Result.failure(e))
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    if (!continuation.isActive) {
+                        response.close()
+                        return
+                    }
+                    val result = try {
+                        response.use { kotlin.Result.success(consume(call, it)) }
+                    } catch (e: Throwable) {
+                        kotlin.Result.failure(e)
+                    }
+                    if (continuation.isActive) continuation.resumeWith(result)
+                }
+            })
+        } catch (e: Exception) {
+            if (continuation.isActive) continuation.resumeWith(kotlin.Result.failure(e))
+        }
+    }
+
+    /** A small successful response is drained to EOF so OkHttp can reuse its connection for the next sample. */
+    private fun responseAnswered(response: Response): Boolean {
+        val answered = response.isSuccessful || response.code in 300..399
+        if (answered) response.body?.bytes()
+        return answered
+    }
+
     /** Drops the cached clients (a core on that port is gone; its pooled connections are dead anyway). */
     fun forgetPort(port: Int) {
         for (k in clients.keys.toList()) {
@@ -102,13 +155,17 @@ object LinkProbe {
     /** One small HTTPS request through 127.0.0.1:[port]: the round-trip in ms, -1 when nothing answered. */
     suspend fun ping(port: Int, tag: String, timeoutSec: Int = 4, retryOnFailure: Boolean = true): Int = withContext(Dispatchers.IO) {
         val c = client(port, timeoutSec.toLong())
-        fun once(): Int {
+        suspend fun once(): Int {
             val t0 = System.nanoTime()
-            val ok = runCatching {
-                c.newCall(Request.Builder().url(TRACE_URL).build()).execute().use { resp ->
-                    resp.isSuccessful || resp.code in 300..399
+            val ok = try {
+                executeCancellable(c, Request.Builder().url(TRACE_URL).build()) { _, response ->
+                    responseAnswered(response)
                 }
-            }.getOrDefault(false)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
             return if (ok) ((System.nanoTime() - t0) / 1_000_000L).toInt() else -1
         }
         var rtt = once()
@@ -136,34 +193,47 @@ object LinkProbe {
         val c = client(port, callTimeoutSec)
         val ctx = currentCoroutineContext()
         try {
-            // Median of three: one slow or lost request shows up instead of being hidden by the best sample.
-            // Same host as the download below, so the pooled connection is warm when the download starts.
+            // Three small requests share one drained keep-alive connection. Do not declare a route slow on one
+            // cold TLS/first-response outlier: require two consecutive slow answers (or two failures) before cutting
+            // the latency check short. This prevents a good, high-throughput route from being discarded on its first
+            // 1.5-3 s connection setup while the warm samples are fast.
             val samples = ArrayList<Int>(3)
             var failures = 0
+            var consecutiveSlowReplies = 0
             for (i in 0 until 3) {
                 if (!ctx.isActive) return@withContext Result(-1, -1, false, failures)
                 val t0 = System.nanoTime()
-                val ok = runCatching {
-                    c.newCall(Request.Builder().url(String.format(Locale.ROOT, DOWN_URL, 1000)).build()).execute().use { resp ->
-                        resp.isSuccessful || resp.code in 300..399
+                val ok = try {
+                    executeCancellable(c, Request.Builder().url(String.format(Locale.ROOT, DOWN_URL, 1000)).build()) { _, response ->
+                        responseAnswered(response)
                     }
-                }.getOrDefault(false)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
                 if (ok) {
-                    samples += ((System.nanoTime() - t0) / 1_000_000L).toInt()
+                    val rtt = ((System.nanoTime() - t0) / 1_000_000L).toInt()
+                    samples += rtt
+                    consecutiveSlowReplies = if (rtt >= SLOW_RTT_MS) consecutiveSlowReplies + 1 else 0
                 } else {
                     failures += 1
+                    consecutiveSlowReplies = 0
                 }
-                // On a slow path, the first 1.5 s+ answer already proves it is alive but too slow; use it and
-                // spend the rest of the short budget on throughput/candidates, not two more serial round trips.
-                // Two failures out of three already make this "not a measurement" below: skip the third request.
-                if ((samples.isNotEmpty() && samples.last() >= SLOW_RTT_MS) || (i == 1 && failures >= 2)) break
+                if (shouldStopLatencySampling(consecutiveSlowReplies, failures)) break
             }
             if (samples.isEmpty()) {
                 // The speed endpoint did not answer: one try against the trace endpoint before calling the link dead.
                 val t0 = System.nanoTime()
-                val ok = runCatching {
-                    c.newCall(Request.Builder().url(TRACE_URL).build()).execute().use { resp -> resp.isSuccessful || resp.code in 300..399 }
-                }.getOrDefault(false)
+                val ok = try {
+                    executeCancellable(c, Request.Builder().url(TRACE_URL).build()) { _, response ->
+                        responseAnswered(response)
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    false
+                }
                 if (ok) samples += ((System.nanoTime() - t0) / 1_000_000L).toInt()
             }
             if (samples.isEmpty()) {
@@ -243,6 +313,10 @@ object LinkProbe {
         }
     }
 
+    /** A lone cold/slow response is inconclusive; stop only after two slow answers or two failed latency requests. */
+    internal fun shouldStopLatencySampling(consecutiveSlowReplies: Int, failedRequests: Int): Boolean =
+        consecutiveSlowReplies >= 2 || failedRequests >= 2
+
     /** True while another HTTP download request fits within the caller's per-candidate budget. */
     internal fun hasDownloadRequestBudget(requestsMade: Int, requestLimit: Int): Boolean = requestsMade < requestLimit
 
@@ -268,54 +342,73 @@ object LinkProbe {
      * The connection setup (SOCKS, TCP, TLS through the tunnel) is latency, already measured, and is never
      * charged to the throughput; when the steady part is too short to trust the whole download is used.
      */
-    private fun download(c: OkHttpClient, bytes: Int, latencyMs: Long, alive: () -> Boolean = { true }, windowNs: Long = DOWNLOAD_WINDOW_NS): Download? {
-        var total = 0L
-        var steadyBytes = 0L
-        var firstByteAt = 0L
-        var steadyAt = 0L
-        var endAt = 0L
-        var ok = false
-        runCatching {
-            c.newCall(Request.Builder().url(String.format(Locale.ROOT, DOWN_URL, bytes)).build()).execute().use { resp ->
-                val body = resp.body
-                if (resp.isSuccessful && body != null) {
-                    ok = true
-                    val source = body.byteStream()
-                    val buf = ByteArray(64 * 1024)
-                    while (true) {
-                        if (!alive()) {
-                            ok = false
-                            break
-                        }
-                        val n = source.read(buf)
-                        if (n < 0) break
-                        if (firstByteAt == 0L) {
-                            firstByteAt = System.nanoTime()
-                            steadyAt = firstByteAt + latencyMs * 2_000_000L
-                        }
-                        total += n
-                        endAt = System.nanoTime()
-                        if (endAt >= steadyAt) steadyBytes += n
-                        if (endAt - firstByteAt > windowNs) break
+    private suspend fun download(
+        c: OkHttpClient,
+        bytes: Int,
+        latencyMs: Long,
+        alive: () -> Boolean = { true },
+        windowNs: Long = DOWNLOAD_WINDOW_NS,
+    ): Download? = try {
+        executeCancellable(
+            c,
+            Request.Builder().url(String.format(Locale.ROOT, DOWN_URL, bytes)).build(),
+        ) { call, response ->
+            val body = response.body
+            if (!response.isSuccessful || body == null) {
+                null
+            } else {
+                var total = 0L
+                var steadyBytes = 0L
+                var firstByteAt = 0L
+                var steadyAt = 0L
+                var endAt = 0L
+                var ok = true
+                val source = body.byteStream()
+                val buf = ByteArray(64 * 1024)
+                while (true) {
+                    if (!alive()) {
+                        ok = false
+                        call.cancel()
+                        break
                     }
+                    val n = source.read(buf)
+                    if (n < 0) break
+                    if (firstByteAt == 0L) {
+                        firstByteAt = System.nanoTime()
+                        steadyAt = firstByteAt + latencyMs * 2_000_000L
+                    }
+                    total += n
+                    endAt = System.nanoTime()
+                    if (endAt >= steadyAt) steadyBytes += n
+                    if (endAt - firstByteAt > windowNs) break
+                }
+                if (!ok || firstByteAt == 0L || total <= 0) {
+                    null
+                } else {
+                    val steadyNs = endAt - steadyAt
+                    val wholeSecs = (endAt - firstByteAt) / 1e9
+                    val steadySecs: Double
+                    val kbps: Int
+                    if (steadyNs >= STEADY_MIN_NS && steadyBytes > 0) {
+                        steadySecs = steadyNs / 1e9
+                        kbps = ((steadyBytes * 8) / 1000.0 / steadySecs).toInt()
+                    } else if (wholeSecs > 0.05) {
+                        steadySecs = 0.0
+                        kbps = ((total * 8) / 1000.0 / wholeSecs).toInt()
+                    } else {
+                        // Too short to be a measurement at all: one round trip worth of data, report it as such.
+                        steadySecs = 0.0
+                        kbps = ((total * 8) / 1000.0 / maxOf(wholeSecs, 0.05)).toInt()
+                    }
+                    Download(kbps, steadySecs)
                 }
             }
-        }.onFailure { LogRepository.i("[Scout] download test failed: ${it.localizedMessage}") }
-        if (!ok || firstByteAt == 0L || total <= 0) return null
-        val steadyNs = endAt - steadyAt
-        val wholeSecs = (endAt - firstByteAt) / 1e9
-        var kbps: Int
-        var steadySecs = 0.0
-        if (steadyNs >= STEADY_MIN_NS && steadyBytes > 0) {
-            steadySecs = steadyNs / 1e9
-            kbps = ((steadyBytes * 8) / 1000.0 / steadySecs).toInt()
-        } else if (wholeSecs > 0.05) {
-            kbps = ((total * 8) / 1000.0 / wholeSecs).toInt()
-        } else {
-            // Too short to be a measurement at all: one round trip worth of data, report it as such.
-            kbps = ((total * 8) / 1000.0 / maxOf(wholeSecs, 0.05)).toInt()
         }
-        return Download(kbps, steadySecs)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        LogRepository.i("[Scout] download test failed: ${e.localizedMessage}")
+        null
     }
 
     /**

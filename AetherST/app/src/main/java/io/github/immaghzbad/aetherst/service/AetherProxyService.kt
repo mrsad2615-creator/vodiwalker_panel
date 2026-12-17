@@ -18,13 +18,19 @@ import io.github.immaghzbad.aetherst.core.ConnectionController
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import kotlinx.coroutines.*
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.atomic.AtomicLong
 
 class AetherProxyService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val commandCounter = AtomicLong(0)
-    private var startupJob: Job? = null
+    private val startupRequestLock = Any()
+    private val startupMutex = Mutex()
+    @Volatile private var startupJob: Job? = null
+
+    private fun nextCommandId(): Long = synchronized(startupRequestLock) { commandCounter.incrementAndGet() }
 
     companion object {
         const val ACTION_START = "io.github.immaghzbad.aetherst.PROXY_START"
@@ -83,15 +89,15 @@ class AetherProxyService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 showInitialNotification()
-                startAttempt(commandCounter.incrementAndGet())
+                startAttempt(nextCommandId())
             }
             ACTION_RESTART -> {
                 showInitialNotification()
-                restartProxyService(commandCounter.incrementAndGet())
+                restartProxyService(nextCommandId())
             }
             ACTION_STOP -> {
                 showInitialNotification()
-                stopProxyService(commandCounter.incrementAndGet())
+                stopProxyService(nextCommandId())
             }
             else -> {
                 LogRepository.i("[ProxyService] System-initiated start with null intent ignored (START_NOT_STICKY)")
@@ -101,44 +107,69 @@ class AetherProxyService : Service() {
     }
 
     private fun startAttempt(commandId: Long) {
-        startupJob = scope.launch {
-            if (commandCounter.get() != commandId) return@launch
+        synchronized(startupRequestLock) {
+            if (commandCounter.get() != commandId) return
+            // Cancel and retain this exact job while the replacement waits for it. Looking up startupJob later can
+            // accidentally cancel a newer start that arrived while this coroutine was queued.
+            val startupToCancel = startupJob
+            startupToCancel?.cancel()
+            startupJob = scope.launch {
+                startupToCancel?.cancelAndJoin()
+                startupMutex.withLock {
+                    if (commandCounter.get() != commandId) return@withLock
 
-            if (wakeLock?.isHeld == true) {
-                LogRepository.d("[ProxyService] WakeLock already held, skipping acquire")
-            } else {
-                runCatching { wakeLock?.acquire(24 * 60 * 60 * 1000L) }.onFailure { LogRepository.w("[ProxyService] WakeLock acquire failed: ${it.message}") }
+                    if (wakeLock?.isHeld == true) {
+                        LogRepository.d("[ProxyService] WakeLock already held, skipping acquire")
+                    } else {
+                        runCatching { wakeLock?.acquire(24 * 60 * 60 * 1000L) }
+                            .onFailure { LogRepository.w("[ProxyService] WakeLock acquire failed: ${it.message}") }
+                    }
+
+                    getController().start()
+                }
             }
-
-            getController().start()
         }
     }
 
     private fun restartProxyService(commandId: Long) {
+        val startupToCancel = synchronized(startupRequestLock) {
+            startupJob.also { it?.cancel() }
+        }
         scope.launch {
-            startupJob?.cancelAndJoin()
+            startupToCancel?.cancelAndJoin()
             if (commandCounter.get() != commandId) return@launch
 
-            runCatching { getController().stop() }.onFailure {
-                LogRepository.e("[ProxyService] Controller stop failed during restart: ${it.localizedMessage}")
+            val stopped = startupMutex.withLock {
+                if (commandCounter.get() != commandId) return@withLock false
+                runCatching { getController().stop() }.onFailure {
+                    LogRepository.e("[ProxyService] Controller stop failed during restart: ${it.localizedMessage}")
+                }
+                true
             }
-
-            if (commandCounter.get() != commandId) return@launch
-            startAttempt(commandCounter.incrementAndGet())
+            if (!stopped || commandCounter.get() != commandId) return@launch
+            // The restart action already owns this command id. Do not allocate another one: a newer START
+            // must remain newer than this delayed continuation.
+            startAttempt(commandId)
         }
     }
 
     private fun stopProxyService(commandId: Long) {
+        val startupToCancel = synchronized(startupRequestLock) {
+            startupJob.also { it?.cancel() }
+        }
         scope.launch {
-            startupJob?.cancelAndJoin()
+            startupToCancel?.cancelAndJoin()
             if (commandCounter.get() != commandId) return@launch
 
-            runCatching { getController().stop() }.onFailure {
-                LogRepository.e("[ProxyService] Controller stop failed: ${it.localizedMessage}")
+            val stopped = startupMutex.withLock {
+                if (commandCounter.get() != commandId) return@withLock false
+                runCatching { getController().stop() }.onFailure {
+                    LogRepository.e("[ProxyService] Controller stop failed: ${it.localizedMessage}")
+                }
+                runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
+                true
             }
-            runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
-
-            if (commandCounter.get() != commandId) return@launch
+            if (!stopped || commandCounter.get() != commandId) return@launch
 
             // Same guard as the VPN service: never yank the foreground state out from under a quick re-connect
             // (ForegroundServiceDidNotStartInTimeException on Android 12 when the stop wins the race).

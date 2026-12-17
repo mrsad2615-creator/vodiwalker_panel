@@ -2434,7 +2434,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     override suspend fun stop() {
         mutex.withLock {
-            if (_status.value == ConnectionStatus.STOPPED) {
+            val hasOwnedAttempt = activeAttemptId.get() != 0L || startInFlight
+            if (ConnectionStartPolicy.maySkipStopTeardown(_status.value, hasOwnedAttempt)) {
                 stopTimer()
                 ActiveProxyProvider.psiphonProxyUrl = null
                 ActiveProxyProvider.torProxyUrl = null
@@ -3136,9 +3137,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
-    /** Drops an edge that did not answer from the remembered links, so the next turbo connect does not try it first again. */
+    /** Drops a dead edge from both persisted Turbo memory and the process-local last-proven shortcut. */
     private fun forgetRememberedLink(link: ConnectionScout.SavedBest) {
-        ConnectionScout.savedAsCandidate(link)?.let { ConnectionScout.forgetTopRoute(appContext, it) }
+        val failed = ConnectionScout.savedAsCandidate(link) ?: return
+        val failedKey = ScoutRoutePlanner.routeKey(failed)
+        ConnectionScout.forgetTopRoute(appContext, failed)
+        val proven = lastProvenEdge?.let { ConnectionScout.savedAsCandidate(it) }
+        if (proven != null && ScoutRoutePlanner.routeKey(proven) == failedKey) {
+            lastProvenEdge = null
+            LogRepository.i("[Turbo] failed remembered route removed from both persistent and in-process memory")
+        }
     }
 
     private fun applySavedBest(cfg: AetherConfig, saved: ConnectionScout.SavedBest): AetherConfig {

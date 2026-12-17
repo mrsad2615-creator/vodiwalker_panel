@@ -315,6 +315,76 @@ def check_dao_calls(files: list[Path]) -> None:
 
 
 
+MODIFIER_IMPORTS = {
+    # androidx.compose.foundation.layout
+    "width": "androidx.compose.foundation.layout",
+    "height": "androidx.compose.foundation.layout",
+    "size": "androidx.compose.foundation.layout",
+    "padding": "androidx.compose.foundation.layout",
+    "offset": "androidx.compose.foundation.layout",
+    "fillMaxWidth": "androidx.compose.foundation.layout",
+    "fillMaxHeight": "androidx.compose.foundation.layout",
+    "fillMaxSize": "androidx.compose.foundation.layout",
+    "widthIn": "androidx.compose.foundation.layout",
+    "heightIn": "androidx.compose.foundation.layout",
+    "sizeIn": "androidx.compose.foundation.layout",
+    "aspectRatio": "androidx.compose.foundation.layout",
+    # androidx.compose.foundation
+    "background": "androidx.compose.foundation",
+    "border": "androidx.compose.foundation",
+    "clickable": "androidx.compose.foundation",
+    # androidx.compose.ui.draw
+    "alpha": "androidx.compose.ui.draw",
+    "clip": "androidx.compose.ui.draw",
+    "shadow": "androidx.compose.ui.draw",
+    "drawBehind": "androidx.compose.ui.draw",
+    # androidx.compose.ui.semantics
+    "semantics": "androidx.compose.ui.semantics",
+}
+COMPOSE_RUNTIME_SYMBOLS = {
+    "mutableStateOf": "androidx.compose.runtime",
+    "mutableIntStateOf": "androidx.compose.runtime",
+    "mutableFloatStateOf": "androidx.compose.runtime",
+    "remember": "androidx.compose.runtime",
+    "rememberCoroutineScope": "androidx.compose.runtime",
+    "LaunchedEffect": "androidx.compose.runtime",
+    "DisposableEffect": "androidx.compose.runtime",
+    "derivedStateOf": "androidx.compose.runtime",
+    "collectAsState": "androidx.compose.runtime",
+    "collectAsStateWithLifecycle": "androidx.lifecycle.compose",
+}
+
+
+def check_compose_imports(files: list[Path]) -> None:
+    """A Compose call needs its import; Kotlin will not find it through the receiver.
+
+    This is the third time the same shape broke the build (width, mutableStateOf,
+    detectDragGestures), so it is a gate now rather than a habit.
+    """
+
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        code = strip_noise(text)
+        imports = set(re.findall(r"^import\s+[\w.]+$", code, re.MULTILINE))
+        imported = {line.split()[-1] for line in imports}
+        for name, package in MODIFIER_IMPORTS.items():
+            if f"{package}.{name}" in imported:
+                continue
+            if re.search(rf"\bModifier\s*\.\s*{name}\s*\(", code):
+                failures.append(
+                    f"{path.relative_to(ROOT)}: Modifier.{name}() needs import {package}.{name}"
+                )
+        for name, package in COMPOSE_RUNTIME_SYMBOLS.items():
+            if f"{package}.{name}" in imported:
+                continue
+            pattern = r"(?<![\w.])" + re.escape(name) + r"\s*[({<]"
+            if re.search(pattern, code):
+                failures.append(
+                    f"{path.relative_to(ROOT)}: {name} needs import {package}.{name}"
+                )
+
+
+
 ENUM_DECL = re.compile(r"enum class (\w+)[^{]*\{", re.MULTILINE)
 
 
@@ -426,6 +496,7 @@ def main() -> int:
     check_imports(files, index)
     check_sibling_symbols(files)
     check_dao_calls(files)
+    check_compose_imports(files)
     check_enum_members(files, enum_members(files))
     check_reminder_context()
 

@@ -267,10 +267,9 @@ object LinkIntelligence {
         }
         if (noLiveRoute) {
             val reason = when {
-                cur == null && best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES ->
+                (cur == null || cur.ok == false) &&
+                    best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES ->
                     "no live link to keep; one usable recovery sample"
-                allowSingleSampleRecovery && best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES ->
-                    "current path confirmed unsuitable; one usable recovery sample"
                 cur?.ok == false && !allowSingleSampleRecovery ->
                     "current measurement inconclusive; two-sample recovery"
                 else -> "no live link to keep"
@@ -280,12 +279,16 @@ object LinkIntelligence {
         val live = cur ?: return Decision(false, curU, bestU, margin, cost, "no live link to keep")
         val need = curU * margin + cost
         val kbpsMargin = if (faded) 1.0f else 1.25f
+        val throughputGuardFailed = live.kbps > 0 && best.kbps > 0 && best.kbps < live.kbps * kbpsMargin
+        val clearsSwitchBar = bestU >= need && !throughputGuardFailed
         val reason = when {
             bestU < need -> "not enough gain"
-            live.kbps > 0 && best.kbps > 0 && best.kbps < live.kbps * kbpsMargin -> "throughput ${best.kbps} < ${live.kbps} × $kbpsMargin"
+            throughputGuardFailed -> "throughput ${best.kbps} < ${live.kbps} × $kbpsMargin"
+            allowSingleSampleRecovery && best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES ->
+                "current path confirmed unsuitable; one usable recovery sample"
             else -> "clearly stronger"
         }
-        return Decision(bestU >= need && reason == "clearly stronger", curU, bestU, margin, cost, reason)
+        return Decision(clearsSwitchBar, curU, bestU, margin, cost, reason)
     }
 
     /**

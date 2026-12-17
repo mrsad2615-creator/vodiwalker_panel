@@ -91,6 +91,7 @@ class ConnectionQualityDiagnosticsTest {
         assertEquals("gain_below_margin", ConnectionQualityDiagnostics.decisionReasonCode("not enough gain"))
         assertEquals("throughput_guard", ConnectionQualityDiagnostics.decisionReasonCode("throughput 100 < 200 × 1.25"))
         assertEquals("throughput_unconfirmed", ConnectionQualityDiagnostics.decisionReasonCode("candidate throughput lacks independent confirmation"))
+        assertEquals("no_live_link_one_sample", ConnectionQualityDiagnostics.decisionReasonCode("no live link to keep; one usable recovery sample"))
         assertEquals("unsuitable_path_one_sample", ConnectionQualityDiagnostics.decisionReasonCode("current path confirmed unsuitable; one usable recovery sample"))
         assertEquals("current_probe_inconclusive", ConnectionQualityDiagnostics.decisionReasonCode("current measurement inconclusive; two-sample recovery"))
         assertEquals("other", ConnectionQualityDiagnostics.decisionReasonCode("some arbitrary text"))

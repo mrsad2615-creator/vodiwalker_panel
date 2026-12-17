@@ -128,6 +128,7 @@ internal object ConnectionQualityDiagnostics {
     fun decisionReasonCode(reason: String): String = when {
         reason == "candidate has no usable data-plane measurement" -> "incomplete_measurement"
         reason == "candidate throughput lacks independent confirmation" -> "throughput_unconfirmed"
+        reason == "no live link to keep; one usable recovery sample" -> "no_live_link_one_sample"
         reason.startsWith("current path confirmed unsuitable;") -> "unsuitable_path_one_sample"
         reason.startsWith("current measurement inconclusive;") -> "current_probe_inconclusive"
         reason == "clearly stronger" -> "clear_gain"

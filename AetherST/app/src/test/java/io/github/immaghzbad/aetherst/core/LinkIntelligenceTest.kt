@@ -152,7 +152,8 @@ class LinkIntelligenceTest {
             allowSingleSampleRecovery = true,
         )
         assertTrue("one download may recover a directly measured route beyond the RTT floor", oneSampleRecovery.switch)
-        assertEquals("clearly stronger", oneSampleRecovery.reason)
+        assertEquals("current path confirmed unsuitable; one usable recovery sample", oneSampleRecovery.reason)
+        assertEquals("unsuitable_path_one_sample", ConnectionQualityDiagnostics.decisionReasonCode(oneSampleRecovery.reason))
         assertFalse("one-sample recovery is not sufficient evidence for a hot standby", LinkIntelligence.isSafeHandoffEligible(oneDownload))
 
         val inconclusiveCurrent = LinkIntelligence.decide(
@@ -166,6 +167,19 @@ class LinkIntelligenceTest {
         )
         assertFalse("a single failed measurement is unknown, not permission to weaken the handoff bar", inconclusiveCurrent.switch)
         assertEquals("candidate throughput lacks independent confirmation", inconclusiveCurrent.reason)
+
+        val repeatedRecovery = LinkIntelligence.decide(
+            current = current.copy(ok = false, latencyMs = -1, kbps = -1),
+            currentSamples = 0,
+            best = oneDownload.copy(throughputSamples = 2),
+            bestSamples = oneDownload.samples,
+            bestReliability = 1f,
+            faded = true,
+            busy = false,
+        )
+        assertTrue("an inconclusive current measurement retains the two-download recovery threshold", repeatedRecovery.switch)
+        assertEquals("current measurement inconclusive; two-sample recovery", repeatedRecovery.reason)
+        assertEquals("current_probe_inconclusive", ConnectionQualityDiagnostics.decisionReasonCode(repeatedRecovery.reason))
 
         val repeated = oneDownload.copy(throughputSamples = 2)
         assertTrue(LinkIntelligence.isSafeHandoffEligible(repeated))

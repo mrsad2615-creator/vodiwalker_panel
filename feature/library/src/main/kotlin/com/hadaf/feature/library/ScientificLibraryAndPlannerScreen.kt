@@ -196,6 +196,12 @@ fun ScientificLibraryAndPlannerScreen(
         }
     }
 
+    // LazyListScope is not a composable scope, so the journey note cannot live inside the
+    // PATH_MAP branch with the item builders: it belongs here, keyed on the tab itself.
+    LaunchedEffect(activeTab) {
+        if (activeTab == QuestHubTab.PATH_MAP) viewModel.noteJourneyOpened()
+    }
+
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -342,7 +348,6 @@ fun ScientificLibraryAndPlannerScreen(
             }
 
             QuestHubTab.PATH_MAP -> {
-                LaunchedEffect(Unit) { viewModel.noteJourneyOpened() }
                 // Which protocol's path is on the map. Default: the focus laboratory's furthest-
                 // cleared protocol, because that is the path a person is actually walking; if
                 // nothing is cleared, the laboratory's first protocol, so the map is never blank.

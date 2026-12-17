@@ -14,14 +14,14 @@ on:
       tag:
         description: Existing GitHub release tag
         required: true
-        default: shad-graphics-v4.0.1
+        default: shad-graphics-v4.0.1-download
 
 permissions:
   contents: write
 
 env:
   SHAD_MANIFEST_SHA: ${{ inputs.manifest_sha || '4c1f7f503546a5005025f18ca23ba3716f45e8ec' }}
-  SHAD_RELEASE_TAG: ${{ inputs.tag || 'shad-graphics-v4.0.1' }}
+  SHAD_RELEASE_TAG: ${{ inputs.tag || 'shad-graphics-v4.0.1-download' }}
 
 jobs:
   upload:

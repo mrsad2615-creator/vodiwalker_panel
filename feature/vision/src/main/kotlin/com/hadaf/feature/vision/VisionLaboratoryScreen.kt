@@ -304,7 +304,7 @@ class VisionLaboratoryViewModel @Inject constructor(
                 seedDomain = if (current.isPracticeMode) StimulusSeedDomain.PRACTICE else StimulusSeedDomain.ADAPTIVE_TRAINING,
                 deterministicSeed = current.activeSeed,
                 isPractice = current.isPracticeMode,
-                startedAtEpochMs = startedAtEpochMs,
+                startedAtEpochMs = startedEpochMs,
                 durationNanos = durationNanos,
                 rawObservations = observations
             )
@@ -1027,7 +1027,7 @@ private fun MotTrialView(
                     .clip(RoundedCornerShape(18.dp))
                     .background(colors.surfaceRecessed)
                     .border(1.dp, accent.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-                    .fieldChrome(accent = accent, lattice = true, fixation = true)
+                    .fieldChrome(accentColor = accent, lattice = true, fixation = true)
                     .semantics { contentDescription = motDesc }
                     .pointerInput(phase, bodies) {
                         if (phase == "SELECT") {
@@ -1097,7 +1097,7 @@ private fun DiscriminationTrialView(
                         .clip(RoundedCornerShape(18.dp))
                         .background(colors.surfaceRecessed)
                         .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                        .fieldChrome(accent = accent, lattice = false, fixation = false)
+                        .fieldChrome(accentColor = accent, lattice = false, fixation = false)
                     .semantics { contentDescription = gaborDesc }
                 ) {
                     fun drawGrating(center: Offset, angleDeg: Float, contrast: Float) {
@@ -1171,7 +1171,7 @@ private fun PeripheralUfovTrialView(
                     .clip(RoundedCornerShape(20.dp))
                     .background(colors.surfaceRecessed)
                     .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-                    .fieldChrome(accent = accent, lattice = true, fixation = true)
+                    .fieldChrome(accentColor = accent, lattice = true, fixation = true)
                     .semantics { contentDescription = ufovDesc }
                     .pointerInput(trial, flashVisible) {
                         if (!flashVisible) {
@@ -1374,7 +1374,7 @@ private fun AttentionCueingTrialView(
                         .clip(RoundedCornerShape(18.dp))
                         .background(colors.surfaceRecessed)
                         .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(18.dp))
-                        .fieldChrome(accent = accent, lattice = true, fixation = true)
+                        .fieldChrome(accentColor = accent, lattice = true, fixation = true)
                     .semantics { contentDescription = cueDesc }
                         .pointerInput(trial, showTarget) {
                             if (showTarget) {

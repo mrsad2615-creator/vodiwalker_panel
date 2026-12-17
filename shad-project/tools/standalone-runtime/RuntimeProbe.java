@@ -5,11 +5,15 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.graphics.Rect;
 import android.os.Bundle;
+import android.os.ParcelFileDescriptor;
 import android.os.SystemClock;
 import android.util.Log;
+import android.view.InputDevice;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import java.io.FileInputStream;
+import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
 import java.lang.reflect.Field;
@@ -94,6 +98,51 @@ public final class RuntimeProbe extends Instrumentation {
 
     private interface Check { boolean ok() throws Exception; }
 
+    private void capture(String name) {
+        try {
+            for (String command : new String[] {
+                    "screencap -p /sdcard/shad-standalone-probe-" + name + ".png",
+                    "uiautomator dump /sdcard/shad-standalone-probe-" + name + ".xml"}) {
+                ParcelFileDescriptor pipe = getUiAutomation().executeShellCommand(command);
+                InputStream stream = new FileInputStream(pipe.getFileDescriptor());
+                byte[] buffer = new byte[1024];
+                while (stream.read(buffer) != -1) { }
+                stream.close();
+                pipe.close();
+            }
+        } catch (Throwable error) {
+            result.putString("capture_" + name, error.toString());
+        }
+    }
+
+    private String hit(View view, int x, int y, int depth) {
+        if (view == null || depth > 28 || view.getVisibility() != View.VISIBLE) return "";
+        Rect rect = new Rect();
+        if (!view.getGlobalVisibleRect(rect) || !rect.contains(x, y)) return "";
+        String own = view.getClass().getName() + "[" + view.getId() + "," + view.isClickable() + "," + view.isEnabled() + "]";
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = group.getChildCount() - 1; i >= 0; i--) {
+                String child = hit(group.getChildAt(i), x, y, depth + 1);
+                if (child.length() > 0) return own + ">" + child;
+            }
+        }
+        return own;
+    }
+
+    private void touch(int x, int y) {
+        long start = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(start, start, MotionEvent.ACTION_DOWN, x, y, 0);
+        down.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        sendPointerSync(down);
+        SystemClock.sleep(100);
+        MotionEvent up = MotionEvent.obtain(start, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, x, y, 0);
+        up.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+        sendPointerSync(up);
+        down.recycle();
+        up.recycle();
+    }
+
     private void runProbe() throws Exception {
         result.putString("mode", "offline synthetic post-auth; no credentials or live service calls");
         require(TARGET.equals(getTargetContext().getPackageName()), "wrong target package");
@@ -176,26 +225,49 @@ public final class RuntimeProbe extends Instrumentation {
         require(retry == null || retry.getVisibility() == View.GONE, "retry overlay obscures fallback content");
         result.putString("home_content", String.valueOf(container.getChildCount()));
 
-        Object recycler = field(main, "shortcutsListView");
+        final Object recycler = field(main, "shortcutsListView");
+        waitUntil(new Check() { public boolean ok() throws Exception {
+            if (!activity.hasWindowFocus()) return false;
+            Object holder = call(recycler, "findViewHolderForAdapterPosition", new Class<?>[] { int.class }, 1);
+            if (holder == null) return false;
+            View tab = (View) holder.getClass().getField("itemView").get(holder);
+            Object animator = call(recycler, "getItemAnimator", new Class<?>[0]);
+            return tab.isShown() && ((Integer) call(recycler, "getScrollState", new Class<?>[0])) == 0 &&
+                    (animator == null || !((Boolean) call(animator, "isRunning", new Class<?>[0])));
+        }}, "Messenger tab did not become visible and idle with window focus", 12);
+        waitForIdleSync();
         Object holder = call(recycler, "findViewHolderForAdapterPosition", new Class<?>[] { int.class }, 1);
         require(holder != null, "Messenger tab holder not found");
         final View tab = (View) holder.getClass().getField("itemView").get(holder);
         final Rect rect = new Rect();
         require(tab.getGlobalVisibleRect(rect) && rect.width() > 0 && rect.height() > 0, "Messenger tab is not visible");
-        final float x = rect.centerX();
-        final float y = rect.centerY();
-        long now = SystemClock.uptimeMillis();
-        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
-        MotionEvent up = MotionEvent.obtain(now + 70, now + 70, MotionEvent.ACTION_UP, x, y, 0);
-        sendPointerSync(down);
-        sendPointerSync(up);
-        down.recycle();
-        up.recycle();
+        final int x = rect.centerX();
+        final int y = rect.centerY();
+        result.putString("touch_rect", rect.toShortString());
+        result.putString("window_focus", String.valueOf(activity.hasWindowFocus()));
+        result.putString("touch_hit", hit(activity.getWindow().getDecorView(), x, y, 0));
+        result.putString("tab_clickable", String.valueOf(tab.isClickable()));
+        Object listener = field(recycler, "onItemClickListener");
+        result.putString("tab_listener", listener == null ? "null" : listener.getClass().getName());
+        View icon = (View) field(tab, "iconView");
+        Object receiver = call(icon, "getImageReceiver", new Class<?>[0]);
+        Object drawable = call(receiver, "getDrawable", new Class<?>[0]);
+        result.putString("messenger_icon", drawable == null ? "null" : drawable.getClass().getName());
+        capture("home");
+        touch(x, y);
 
-        waitUntil(new Check() { public boolean ok() throws Exception {
-            int selected = (Integer) call(main, "getSelectedTabIndex", new Class<?>[0]);
-            return selected == 1;
-        }}, "touch did not select Messenger", 8);
+        try {
+            waitUntil(new Check() { public boolean ok() throws Exception {
+                int selected = (Integer) call(main, "getSelectedTabIndex", new Class<?>[0]);
+                return selected == 1;
+            }}, "touch did not select Messenger", 8);
+        } catch (AssertionError error) {
+            result.putString("selection_after_touch", String.valueOf(call(main, "getSelectedTabIndex", new Class<?>[0])));
+            result.putString("current_child", String.valueOf(field(recycler, "currentChildView")));
+            result.putString("current_position", String.valueOf(field(recycler, "currentChildPosition")));
+            capture("touch");
+            throw error;
+        }
         boolean messenger = (Boolean) call(main, "isMessengerTabsSelected", new Class<?>[0]);
         require(messenger, "Messenger selection flag is false at fallback index 1");
         Object current = privateCall(main, "getCurrentFragment", new Class<?>[0]);
@@ -203,5 +275,6 @@ public final class RuntimeProbe extends Instrumentation {
         require(container.getChildCount() > 0, "Messenger fragment has no visible content");
         result.putString("messenger_touch", "selected index 1");
         result.putString("messenger_fragment", current.getClass().getName());
+        capture("messenger");
     }
 }

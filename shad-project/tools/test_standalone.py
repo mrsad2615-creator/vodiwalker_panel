@@ -69,6 +69,15 @@ class StandaloneTests(unittest.TestCase):
         self.assertIn('intent.putExtra("fromIntro", true)', source)
         self.assertIn('getActionBarLayout', source)
 
+    def test_probe_waits_for_focus_and_sends_real_touch_events(self):
+        source = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/RuntimeProbe.java').read_text(encoding='utf-8')
+        for value in ('activity.hasWindowFocus()', 'getScrollState', 'getItemAnimator', 'InputDevice.SOURCE_TOUCHSCREEN',
+                      'SystemClock.sleep(100)', 'touch_hit', 'capture("home")', 'selection_after_touch'):
+            self.assertIn(value, source)
+        driver = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/run.py').read_text(encoding='utf-8')
+        self.assertIn("for state in ('home', 'touch', 'messenger')", driver)
+        self.assertIn("'exec-out' if extension == 'png'", driver)
+
     def test_invalid_drawable_stubs_use_same_resource_png(self):
         with zipfile.ZipFile(standalone.BASELINE) as archive:
             original = archive.read('resources.arsc')

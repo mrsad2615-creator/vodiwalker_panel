@@ -100,6 +100,14 @@ def main() -> int:
         run('uiautomator', 'shell', 'uiautomator', 'dump', '/sdcard/shad-standalone.xml')
         ui = run('ui', 'shell', 'cat', '/sdcard/shad-standalone.xml')
         run('screenshot', 'exec-out', 'screencap', '-p', timeout=30, binary=True)
+        for state in ('home', 'touch', 'messenger'):
+            for extension in ('png', 'xml'):
+                name = 'probe-' + state + '-' + extension
+                result = run(name, 'exec-out' if extension == 'png' else 'shell', 'cat',
+                             '/sdcard/shad-standalone-probe-' + state + '.' + extension,
+                             binary=extension == 'png')
+                if not result.stdout or b'No such file' in result.stdout or b'Permission denied' in result.stdout:
+                    (args.out / (name + ('.png' if extension == 'png' else '.txt'))).unlink(missing_ok=True)
         log = run('logcat', 'logcat', '-d', '-v', 'threadtime', timeout=60)
         diagnostics = {}
         focused = [line.strip() for line in activity.stdout.decode('utf-8', 'replace').splitlines() if re.search(r'mResumedActivity|topResumedActivity|mFocusedActivity|mCurrentFocus', line, re.I)]

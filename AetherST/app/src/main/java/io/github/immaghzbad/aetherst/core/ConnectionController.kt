@@ -103,11 +103,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private var timerJob: Job? = null
     // ---- Flagship/strong mode: one connect at a time, and a self-healing Psiphon chain ---------
 
-    /** Set for the life of a start(): a second start() arriving meanwhile (network-restored auto-reconnect,
-     *  always-on VPN, a double tap) is ignored instead of racing the first one or its teardown. */
-    @Volatile private var startInFlight = false
-    /** The attempt the in-flight start() belongs to, so only its finally block can release the gate. */
-    @Volatile private var startInFlightAttempt: Long = 0L
+    /** One owner for the full start coroutine; release is tied to that attempt and runs on cancellation/early return. */
+    private val startGate = ConnectionStartGate()
     /** Keeps the Psiphon chain (Psiphon over the active core route) alive while it is up. */
     @Volatile private var chainWatchJob: Job? = null
     /** Retries the explicitly selected Psiphon chain after a failed initial bring-up; it never changes the user's setting. */
@@ -448,8 +445,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // One connect at a time. A start() arriving while another is still working (the service's
             // network-restored auto-reconnect, always-on VPN, a second tap) used to race it: two cores on one
             // port, "Core failed direct", and a session torn down from under the user.
-            if (startInFlight) {
-                LogRepository.w("[Controller] start() ignored: a connect or its teardown is already in flight (status ${_status.value}, attempt $startInFlightAttempt)")
+            val inFlightAttempt = startGate.ownerAttempt()
+            if (inFlightAttempt != 0L) {
+                val heldForMs = startGate.ownerElapsedMs()
+                LogRepository.w("[Controller] start() ignored: a connect or its teardown is already in flight (status ${_status.value}, attempt $inFlightAttempt, held ${heldForMs}ms)")
                 return
             }
             connectStartedAt = System.currentTimeMillis()
@@ -459,8 +458,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainRetryJob = null
             attemptId = System.currentTimeMillis()
             activeAttemptId.set(attemptId)
-            startInFlight = true
-            startInFlightAttempt = attemptId
             Bridge.fastestResult.value = null
             Bridge.fastestMeasuring.value = false
             Bridge.chainAutoReleasedRatio.value = 0f
@@ -469,7 +466,17 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainEgressCheckJob?.cancel()
             earlyPsiphon = false
             notifyStatusChanged(appContext, ConnectionStatus.STARTING)
+            check(startGate.tryAcquire(attemptId)) { "start attempt $attemptId could not claim the controller start gate" }
         }
+        val gateStartedAt = System.currentTimeMillis()
+        try {
+            startGate.runClaimed(attemptId) { runStartAttempt(attemptId) }
+        } finally {
+            LogRepository.i("[Controller] start attempt $attemptId released its gate after ${System.currentTimeMillis() - gateStartedAt}ms")
+        }
+    }
+
+    private suspend fun runStartAttempt(attemptId: Long) {
         try {
             val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
             // Best-connection mode: the cores live on +1/+2 and the mux owns the configured port,
@@ -1387,8 +1394,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             } else {
                 LogRepository.w("[Controller] Startup check failed but core is running: ${e.localizedMessage}")
             }
-        } finally {
-            if (startInFlightAttempt == attemptId) startInFlight = false
         }
     }
 
@@ -2434,7 +2439,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     override suspend fun stop() {
         mutex.withLock {
-            val hasOwnedAttempt = activeAttemptId.get() != 0L || startInFlight
+            val hasOwnedAttempt = activeAttemptId.get() != 0L || startGate.isOwned
             if (ConnectionStartPolicy.maySkipStopTeardown(_status.value, hasOwnedAttempt)) {
                 stopTimer()
                 ActiveProxyProvider.psiphonProxyUrl = null
@@ -2480,7 +2485,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     fun preWarm() {
         if (!preWarmMutex.tryLock()) return
         try {
-            if (_status.value != ConnectionStatus.STOPPED || startInFlight) return
+            if (_status.value != ConnectionStatus.STOPPED || startGate.isOwned) return
             val repo = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext)))
             if (!repo.isOnboardingComplete.value) return
             val config = repo.config.value.effectiveZeroTrustConfig()
@@ -2524,7 +2529,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val warmPort = corePortFor(config)
             val warmBind = "$warmHost:$warmPort"
             val plan = preWarmLifecycle.withLock {
-                if (_status.value != ConnectionStatus.STOPPED || startInFlight) {
+                if (_status.value != ConnectionStatus.STOPPED || startGate.isOwned) {
                     null
                 } else {
                     preWarmStartJob?.cancel()
@@ -2539,7 +2544,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             LogRepository.i("[Controller] Pre-warming core on ${plan.bind} (instant connect${if (layout) ", scout layout, http ${coreCfg.httpPort}" else ""})")
             val scheduled = preWarmLifecycle.withLock {
                 if (preWarmGeneration.get() != plan.generation || preWarmConfig !== plan.config ||
-                    _status.value != ConnectionStatus.STOPPED || startInFlight
+                    _status.value != ConnectionStatus.STOPPED || startGate.isOwned
                 ) {
                     false
                 } else {
@@ -2557,7 +2562,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         preWarmLifecycle.startIfCurrent(
                             isCurrent = {
                                 preWarmGeneration.get() == plan.generation && preWarmConfig === plan.config &&
-                                    _status.value == ConnectionStatus.STOPPED && !startInFlight
+                                    _status.value == ConnectionStatus.STOPPED && !startGate.isOwned
                             },
                             start = { runner.start(plan.config, plan.bind, onCodeRequired = {}) },
                             register = {},
@@ -2566,7 +2571,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     preWarmWatchJob?.cancel()
                     preWarmWatchJob = scope.launch {
                         delay(10 * 60_000L)
-                        if (_status.value == ConnectionStatus.STOPPED && !startInFlight && preWarmConfig != null) {
+                        if (_status.value == ConnectionStatus.STOPPED && !startGate.isOwned && preWarmConfig != null) {
                             LogRepository.i("[Controller] Pre-warm idle for 10 min -> releasing core")
                             cancelPreWarm()
                         }
@@ -2579,7 +2584,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                             while (isActive) {
                                 delay(WARM_KEEPALIVE_MS)
                                 if (preWarmGeneration.get() != plan.generation || preWarmConfig !== plan.config) break
-                                if (_status.value != ConnectionStatus.STOPPED || startInFlight || !warmCoreAlive() || !isNetworkAvailable()) continue
+                                if (_status.value != ConnectionStatus.STOPPED || startGate.isOwned || !warmCoreAlive() || !isNetworkAvailable()) continue
                                 runCatching { LinkProbe.ping(plan.port, "warm-keepalive", 5) }
                             }
                         }

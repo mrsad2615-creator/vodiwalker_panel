@@ -61,6 +61,24 @@ object LinkJudgement {
     fun weak(latencyMs: Int, kbps: Int): Boolean =
         latencyMs < 0 || latencyMs >= WEAK_RTT_MS || (kbps > 0 && kbps < WEAK_KBPS)
 
+    /** A pre-connect route at/above the interactive RTT ceiling cannot be promoted, so don't pay for its download. */
+    fun hasUsableLatency(latencyMs: Int): Boolean = latencyMs in 0 until WEAK_RTT_MS
+
+    /**
+     * One independent download may recover a route only when there is positive evidence the current path is unusable:
+     * it has gone silent, or its own successful measurement violates the existing RTT / throughput floor. A failed
+     * or incomplete current measurement is unknown, not proof of degradation, and keeps the normal two-sample bar.
+     */
+    fun singleSampleRecoveryAllowed(
+        silent: Boolean,
+        currentMeasurementAnswered: Boolean,
+        latencyMs: Int,
+        kbps: Int,
+    ): Boolean = silent || (
+        currentMeasurementAnswered &&
+            (latencyMs >= WEAK_RTT_MS || (kbps > 0 && kbps < WEAK_KBPS))
+        )
+
     /**
      * May the agent move off the current link? A truly silent link may be left immediately; an answering one only
      * when a heartbeat, measured user-throughput drop, enabled scheduled check, or sustained RTT trend authorized a
@@ -121,7 +139,7 @@ object LinkJudgement {
      * floors. A latency-only response (including a probe deliberately gated before downloading) is not switch evidence.
      */
     fun hasUsableDataPlane(latencyMs: Int, kbps: Int): Boolean =
-        latencyMs in 0 until WEAK_RTT_MS && kbps >= USABLE_KBPS
+        hasUsableLatency(latencyMs) && kbps >= USABLE_KBPS
 
     /**
      * A weak link is replaced only by a measured path under the weak-RTT ceiling with a real speed gain. The

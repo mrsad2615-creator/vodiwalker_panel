@@ -27,6 +27,79 @@ class ConnectionScoutQualityPolicyTest {
     }
 
     @Test
+    fun singleSampleRecoveryRequiresSilenceOrAConfirmedWeakLiveMeasurement() {
+        assertTrue(
+            LinkJudgement.singleSampleRecoveryAllowed(
+                silent = true,
+                currentMeasurementAnswered = false,
+                latencyMs = -1,
+                kbps = -1,
+            ),
+        )
+        assertTrue(
+            LinkJudgement.singleSampleRecoveryAllowed(
+                silent = false,
+                currentMeasurementAnswered = true,
+                latencyMs = LinkJudgement.WEAK_RTT_MS,
+                kbps = 4_000,
+            ),
+        )
+        assertTrue(
+            LinkJudgement.singleSampleRecoveryAllowed(
+                silent = false,
+                currentMeasurementAnswered = true,
+                latencyMs = 500,
+                kbps = LinkJudgement.WEAK_KBPS - 1,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.singleSampleRecoveryAllowed(
+                silent = false,
+                currentMeasurementAnswered = true,
+                latencyMs = 500,
+                kbps = LinkJudgement.WEAK_KBPS,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.singleSampleRecoveryAllowed(
+                silent = false,
+                currentMeasurementAnswered = false,
+                latencyMs = -1,
+                kbps = -1,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.singleSampleRecoveryAllowed(
+                silent = false,
+                currentMeasurementAnswered = true,
+                latencyMs = 500,
+                kbps = -1,
+            ),
+        )
+        assertFalse(
+            LinkJudgement.singleSampleRecoveryAllowed(
+                silent = false,
+                currentMeasurementAnswered = true,
+                latencyMs = 500,
+                kbps = 2_000,
+            ),
+        )
+        val recoveryMinimum = LinkIntelligence.handoffMinimumThroughputSamples(currentPathUnsuitable = true)
+        val ordinaryMinimum = LinkIntelligence.handoffMinimumThroughputSamples(currentPathUnsuitable = false)
+        assertEquals(1, recoveryMinimum)
+        assertEquals(2, ordinaryMinimum)
+        assertFalse(LinkProbe.needsMoreThroughputSamples(samplesTaken = 1, minimumSamples = recoveryMinimum))
+        assertTrue(LinkProbe.needsMoreThroughputSamples(samplesTaken = 1, minimumSamples = ordinaryMinimum))
+    }
+
+    @Test
+    fun startupDoesNotSpendDownloadPayloadOnAnRttThatCannotBePromoted() {
+        assertTrue(LinkJudgement.hasUsableLatency(LinkJudgement.WEAK_RTT_MS - 1))
+        assertFalse(LinkJudgement.hasUsableLatency(LinkJudgement.WEAK_RTT_MS))
+        assertFalse(LinkJudgement.hasUsableLatency(-1))
+    }
+
+    @Test
     fun clearlyStrongStartupRouteCanEndBeforeAllFamiliesButGoodTierStillComparesThem() {
         val strong = candidate(latencyMs = 350, kbps = 12_000, score = ConnectionScout.STRONG_LINK_SCORE, samples = 2)
         val requiredFamilies = setOf(
@@ -118,7 +191,7 @@ class ConnectionScoutQualityPolicyTest {
     }
 
     @Test
-    fun meteredCandidatesKeepOneDownloadAndCannotMeetLiveHandoffEvidence() {
+    fun meteredCandidatesKeepOneDownloadForConfirmedRecoveryNotOrdinaryHandoffs() {
         assertNull(ConnectionScout.preconnectConfirmAboveScore(metered = true))
         assertTrue(ConnectionScout.preconnectConfirmAboveScore(metered = false) == ConnectionScout.GOOD_LINK_SCORE)
         assertEquals(1, ConnectionScout.METERED_DOWNLOAD_REQUEST_LIMIT)

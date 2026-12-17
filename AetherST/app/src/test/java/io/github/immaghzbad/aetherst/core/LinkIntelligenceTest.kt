@@ -93,7 +93,7 @@ class LinkIntelligenceTest {
     }
 
     @Test
-    fun liveHandoffRequiresIndependentThroughputSamplesWithoutReinterpretingLatencySamples() {
+    fun healthyLiveHandoffRequiresIndependentThroughputSamplesWithoutReinterpretingLatencySamples() {
         val current = candidate("wg", "udp", ScoutRoutePlanner.DIRECT_PATH).copy(
             ok = true,
             latencyMs = 300,
@@ -135,9 +135,37 @@ class LinkIntelligenceTest {
             bestReliability = 1f,
             faded = true,
             busy = false,
+            allowSingleSampleRecovery = true,
         )
         assertTrue("one usable metered sample must be able to restore a silent session", silentRecovery.switch)
         assertEquals("no live link to keep; one usable recovery sample", silentRecovery.reason)
+
+        val weakButResponsive = current.copy(latencyMs = LinkJudgement.WEAK_RTT_MS)
+        val oneSampleRecovery = LinkIntelligence.decide(
+            current = weakButResponsive,
+            currentSamples = 1,
+            best = oneDownload,
+            bestSamples = oneDownload.samples,
+            bestReliability = 1f,
+            faded = true,
+            busy = false,
+            allowSingleSampleRecovery = true,
+        )
+        assertTrue("one download may recover a directly measured route beyond the RTT floor", oneSampleRecovery.switch)
+        assertEquals("clearly stronger", oneSampleRecovery.reason)
+        assertFalse("one-sample recovery is not sufficient evidence for a hot standby", LinkIntelligence.isSafeHandoffEligible(oneDownload))
+
+        val inconclusiveCurrent = LinkIntelligence.decide(
+            current = current.copy(ok = false, latencyMs = -1, kbps = -1),
+            currentSamples = 0,
+            best = oneDownload,
+            bestSamples = oneDownload.samples,
+            bestReliability = 1f,
+            faded = true,
+            busy = false,
+        )
+        assertFalse("a single failed measurement is unknown, not permission to weaken the handoff bar", inconclusiveCurrent.switch)
+        assertEquals("candidate throughput lacks independent confirmation", inconclusiveCurrent.reason)
 
         val repeated = oneDownload.copy(throughputSamples = 2)
         assertTrue(LinkIntelligence.isSafeHandoffEligible(repeated))

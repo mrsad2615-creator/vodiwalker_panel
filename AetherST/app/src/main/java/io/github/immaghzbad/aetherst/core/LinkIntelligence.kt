@@ -23,8 +23,12 @@ object LinkIntelligence {
     const val SIGNAL_THROUGHPUT = 2
     const val SIGNAL_TREND = 3
 
-    /** Standard live handoffs need two successful HTTP downloads, independent of the latency-request sample count. */
+    /** Normal live handoffs and hot standbys need two successful HTTP downloads, independent of RTT samples. */
     const val SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES = 2
+
+    /** A single download is enough only for a silent or independently measured unusable current route. */
+    fun handoffMinimumThroughputSamples(currentPathUnsuitable: Boolean): Int =
+        if (currentPathUnsuitable) 1 else SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES
 
     private const val KEY_MEMORY = "scout_edge_memory"
     private const val KEY_TUNING = "scout_agent_tuning"
@@ -205,7 +209,7 @@ object LinkIntelligence {
         candidate.ok && candidate.samples > 0 &&
             LinkJudgement.hasUsableDataPlane(candidate.latencyMs, candidate.kbps)
 
-    /** Live handoff evidence is stricter than startup promotion: the reported speed must have two downloads behind it. */
+    /** A hot standby (or an ordinary live handoff) needs repeatable speed evidence; emergency recovery is decided separately. */
     fun isSafeHandoffEligible(candidate: ScoutCandidate): Boolean =
         isPromotionEligible(candidate) && candidate.throughputSamples >= SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES
 
@@ -231,11 +235,22 @@ object LinkIntelligence {
      * a faded link is replaced by anything stronger (margin 1.05, no cost); a healthy one only by a clearly
      * better link (margin 1.2), and while the user is downloading the switch itself costs a short dip, so the bar
      * is higher still — and with the chain up, by [CHAIN_SWITCH_COST] more. The throughput guard stays: the number
-     * on the dashboard has to go up, not just the score. A live handoff still needs two independent downloads; only
-     * when there is no live route to keep may one usable download recover the session (metered probes are capped at
-     * one request, so the old unconditional rule made mobile-data failover impossible).
+     * on the dashboard has to go up, not just the score. Ordinary live handoffs still need two independent downloads;
+     * one is sufficient only when there is no current route, or the current route is positively known to be silent or
+     * below its quality floor. An unanswered current measurement alone does not qualify. The candidate still needs a
+     * usable measured data plane.
      */
-    fun decide(current: ScoutCandidate?, currentSamples: Int, best: ScoutCandidate, bestSamples: Int, bestReliability: Float, faded: Boolean, busy: Boolean, chainUp: Boolean = false): Decision {
+    fun decide(
+        current: ScoutCandidate?,
+        currentSamples: Int,
+        best: ScoutCandidate,
+        bestSamples: Int,
+        bestReliability: Float,
+        faded: Boolean,
+        busy: Boolean,
+        chainUp: Boolean = false,
+        allowSingleSampleRecovery: Boolean = false,
+    ): Decision {
         val margin = if (faded) 1.05f else 1.2f
         val cost = if (faded) 0f else 0.03f + (if (busy) 0.03f else 0f) + (if (chainUp) CHAIN_SWITCH_COST else 0f)
         val cur = current
@@ -245,15 +260,20 @@ object LinkIntelligence {
         if (!isPromotionEligible(best) || bestSamples <= 0) {
             return Decision(false, curU, bestU, margin, cost, "candidate has no usable data-plane measurement")
         }
-        val requiredThroughputSamples = if (noLiveRoute) 1 else SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES
+        val singleSampleRecovery = cur == null || allowSingleSampleRecovery
+        val requiredThroughputSamples = handoffMinimumThroughputSamples(singleSampleRecovery)
         if (best.throughputSamples < requiredThroughputSamples) {
             return Decision(false, curU, bestU, margin, cost, "candidate throughput lacks independent confirmation")
         }
         if (noLiveRoute) {
-            val reason = if (best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES) {
-                "no live link to keep; one usable recovery sample"
-            } else {
-                "no live link to keep"
+            val reason = when {
+                cur == null && best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES ->
+                    "no live link to keep; one usable recovery sample"
+                allowSingleSampleRecovery && best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES ->
+                    "current path confirmed unsuitable; one usable recovery sample"
+                cur?.ok == false && !allowSingleSampleRecovery ->
+                    "current measurement inconclusive; two-sample recovery"
+                else -> "no live link to keep"
             }
             return Decision(true, 0f, bestU, margin, cost, reason)
         }

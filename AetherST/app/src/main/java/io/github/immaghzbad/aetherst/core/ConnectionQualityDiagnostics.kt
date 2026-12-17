@@ -24,11 +24,12 @@ internal object ConnectionQualityDiagnostics {
         "route_family", "data_plane_validated", "status", "failure_class", "mode", "reason", "outcome",
         "candidate_limit", "candidate_count", "family_count", "probe_slots", "metered", "tested", "succeeded",
         "failed", "rtt_sample_count", "throughput_sample_count", "rtt_p50_ms", "rtt_p90_ms", "throughput_p50_kbps", "winner_family",
-        "probe_download_budget_bytes",
+        "probe_download_budget_bytes", "budget_ms", "tail_ms", "budget_exhausted",
         "winner_rtt_ms", "winner_kbps", "winner_rtt_samples", "winner_throughput_samples",
         "current_family", "current_rtt_ms", "current_kbps", "current_rtt_samples", "current_rtt_sample_count",
         "current_throughput_samples", "current_rtt_p50_ms", "current_rtt_p90_ms", "candidate_family",
         "candidate_rtt_ms", "candidate_kbps", "candidate_rtt_samples", "candidate_throughput_samples",
+        "single_sample_recovery", "candidate_min_throughput_samples", "required_throughput_samples",
         "reliability_pct", "decision", "reason_code",
         "chain_up", "fallback_eligible", "fallback_started",
         "signal", "width", "parallel", "handoff", "old_family", "new_family",
@@ -127,6 +128,8 @@ internal object ConnectionQualityDiagnostics {
     fun decisionReasonCode(reason: String): String = when {
         reason == "candidate has no usable data-plane measurement" -> "incomplete_measurement"
         reason == "candidate throughput lacks independent confirmation" -> "throughput_unconfirmed"
+        reason.startsWith("current path confirmed unsuitable;") -> "unsuitable_path_one_sample"
+        reason.startsWith("current measurement inconclusive;") -> "current_probe_inconclusive"
         reason == "clearly stronger" -> "clear_gain"
         reason == "not enough gain" -> "gain_below_margin"
         reason.startsWith("throughput ") -> "throughput_guard"

@@ -62,6 +62,11 @@ class ConnectionQualityDiagnosticsTest {
                 "endpoint" to "162.159.192.1:2408",
                 "attempt_id" to 123L,
                 "probe_download_budget_bytes" to 720_000L,
+                "budget_ms" to 14_000L,
+                "tail_ms" to 3_000L,
+                "budget_exhausted" to true,
+                "single_sample_recovery" to true,
+                "required_throughput_samples" to 1,
             ),
         )
 
@@ -69,6 +74,11 @@ class ConnectionQualityDiagnosticsTest {
         assertTrue(line.contains("reason=redacted"))
         assertTrue(line.contains("attempt_id=123"))
         assertTrue(line.contains("probe_download_budget_bytes=720000"))
+        assertTrue(line.contains("budget_ms=14000"))
+        assertTrue(line.contains("tail_ms=3000"))
+        assertTrue(line.contains("budget_exhausted=true"))
+        assertTrue(line.contains("single_sample_recovery=true"))
+        assertTrue(line.contains("required_throughput_samples=1"))
         assertFalse(line.contains("https://"))
         assertFalse(line.contains("secret"))
         assertFalse(line.contains("162.159.192.1"))
@@ -81,6 +91,8 @@ class ConnectionQualityDiagnosticsTest {
         assertEquals("gain_below_margin", ConnectionQualityDiagnostics.decisionReasonCode("not enough gain"))
         assertEquals("throughput_guard", ConnectionQualityDiagnostics.decisionReasonCode("throughput 100 < 200 × 1.25"))
         assertEquals("throughput_unconfirmed", ConnectionQualityDiagnostics.decisionReasonCode("candidate throughput lacks independent confirmation"))
+        assertEquals("unsuitable_path_one_sample", ConnectionQualityDiagnostics.decisionReasonCode("current path confirmed unsuitable; one usable recovery sample"))
+        assertEquals("current_probe_inconclusive", ConnectionQualityDiagnostics.decisionReasonCode("current measurement inconclusive; two-sample recovery"))
         assertEquals("other", ConnectionQualityDiagnostics.decisionReasonCode("some arbitrary text"))
     }
 

@@ -281,6 +281,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     timeout,
                     deadlineAtStart = deadline,
                     confirmationThreshold = confirmationThreshold,
+                    // A route at/above the RTT promotion ceiling can never win, so skip its payload download.
+                    gate = { latencyMs -> LinkJudgement.hasUsableLatency(latencyMs) },
                     maxDownloadRequests = candidateDownloadRequestLimit(metered),
                 )
                 // The cores to stop once the bookkeeping is done: stopping one waits for its process, never under the lock.
@@ -345,7 +347,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         // retransmitting, a download in flight) are cut this much later; whatever was measured by then is the result.
         // Every edge gets its own coroutine at once; the semaphore keeps only [PARALLEL] of them measuring.
         val probes = ArrayList<Job>()
-        withTimeoutOrNull(budgetMs + PRE_TAIL_MS) {
+        val searchCompletedWithinBudget = withTimeoutOrNull(budgetMs + PRE_TAIL_MS) {
             coroutineScope {
                 candidates.forEach { c ->
                     probes += launch {
@@ -407,7 +409,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     }
                 }
             }
-        }
+            true
+        } ?: false
         // A kept core that stopped answering while the rest was measured is no session candidate.
         // The runner-up is checked first: when it answers, it takes the best one's place at once (no second
         // search, no unmeasured edge) — the best core is still given its one chance after that.
@@ -492,6 +495,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 "probe_slots" to pool.size,
                 "retained_core" to (kept != null),
                 "probe_download_budget_bytes" to payloadBudgetBytes,
+                "budget_ms" to budgetMs,
+                "tail_ms" to PRE_TAIL_MS,
+                "budget_exhausted" to !searchCompletedWithinBudget,
             ),
         )
         LogRepository.i(
@@ -731,6 +737,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             gate: suspend (Int) -> Boolean,
             measurementBudgetMs: Long,
             callTimeoutSec: Long,
+            minimumThroughputSamples: Int,
             stopWhenUseful: (ScoutCandidate) -> Boolean,
         ): List<Probe> {
             val nowMs = System.currentTimeMillis()
@@ -788,9 +795,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                                         measurementBudgetMs = measurementBudgetMs,
                                         callTimeoutSec = callTimeoutSec,
                                         maxDownloadRequests = candidateDownloadRequestLimit(metered),
-                                        // A single metered download is not enough evidence for the two-sample live handoff,
-                                        // so the route can be measured but will not be promoted automatically.
-                                        minimumThroughputSamples = LinkIntelligence.SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES,
+                                        // Recovery callers may lower this to one only after the live route is confirmed
+                                        // unsuitable; ordinary handoffs and standby candidates retain two-sample proof.
+                                        minimumThroughputSamples = minimumThroughputSamples,
                                     )
                                     finished += probe
                                     probeFinished = true
@@ -1112,6 +1119,14 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // (996-2739 ms), carried almost nothing for three minutes, and every search kept it because it was not
             // silent by the agent's count - the notice said "speed drop, looking for a stronger road" and nothing moved.
             val liveWeak = LinkJudgement.weak(now.latencyMs, now.kbps)
+            // One download may be enough to recover a silent or measured-weak route. A timeout or incomplete live
+            // measurement is only uncertainty, so it keeps the normal two-download handoff requirement.
+            val singleSampleRecovery = LinkJudgement.singleSampleRecoveryAllowed(
+                silent = silent,
+                currentMeasurementAnswered = now.ok,
+                latencyMs = now.latencyMs,
+                kbps = now.kbps,
+            )
             val replaceable = LinkJudgement.replaceable(
                 silent = silent,
                 searchAuthorized = asked || weakRetry || scheduled || trendDegraded,
@@ -1181,6 +1196,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 "current_rtt_p50_ms" to (liveRttStats.p50Ms ?: -1),
                 "current_rtt_p90_ms" to (liveRttStats.p90Ms ?: -1),
                 "chain_up" to host.chainUp(),
+                "single_sample_recovery" to singleSampleRecovery,
+                "candidate_min_throughput_samples" to LinkIntelligence.handoffMinimumThroughputSamples(singleSampleRecovery),
                 "fallback_eligible" to shouldTryPsiphonFallback,
                 "width" to width,
                 "parallel" to parallel,
@@ -1220,7 +1237,17 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     return false
                 }
                 val rel = memory[c]?.reliability ?: 0.5f
-                val d = LinkIntelligence.decide(activeNow, curSamples, c, c.samples, rel, faded || trendDegraded, busy, host.chainUp())
+                val d = LinkIntelligence.decide(
+                    current = activeNow,
+                    currentSamples = curSamples,
+                    best = c,
+                    bestSamples = c.samples,
+                    bestReliability = rel,
+                    faded = faded || trendDegraded,
+                    busy = busy,
+                    chainUp = host.chainUp(),
+                    allowSingleSampleRecovery = singleSampleRecovery,
+                )
                 ConnectionQualityDiagnostics.log(
                     "candidate_decision",
                     "mode" to "live",
@@ -1235,6 +1262,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     "current_throughput_samples" to activeNow.throughputSamples,
                     "candidate_rtt_samples" to c.samples,
                     "candidate_throughput_samples" to c.throughputSamples,
+                    "single_sample_recovery" to singleSampleRecovery,
+                    "required_throughput_samples" to LinkIntelligence.handoffMinimumThroughputSamples(singleSampleRecovery),
                     "reliability_pct" to (rel * 100f).toInt(),
                     "decision" to if (d.switch) "switch" else "keep",
                     "reason_code" to ConnectionQualityDiagnostics.decisionReasonCode(d.reason),
@@ -1254,6 +1283,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 gate = gate,
                 measurementBudgetMs = measureBudgetMs,
                 callTimeoutSec = callTimeoutSec,
+                minimumThroughputSamples = LinkIntelligence.handoffMinimumThroughputSamples(singleSampleRecovery),
                 stopWhenUseful = { candidate ->
                     replaceable && judge(candidate) && LinkJudgement.decisiveRecoveryCandidate(
                         candidate.latencyMs,

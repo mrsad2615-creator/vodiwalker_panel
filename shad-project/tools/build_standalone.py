@@ -2,11 +2,12 @@
 """Build a separately installable SHAD 4.0.1 graphical APK from the pinned baseline.
 
 This script preserves the original ZIP entries except the graphics, manifest/resource
-package and three DEX files. It intentionally keeps the original API package value
-and store-rating links; Android installation identity and provider authorities use
-ir.medu.shad.graphics. The separate package is allowed through the client signature
-gate and does not open the official app's forced updater. Sign separately with the
-existing key; this script is unsigned.
+package and three DEX files. It also redirects invalid baseline drawable XML stubs
+to same-resource PNG alternatives. It intentionally keeps the original API package
+value and store-rating links; Android installation identity and provider authorities
+use ir.medu.shad.graphics. The separate package is allowed through the client
+signature gate and does not open the official app's forced updater. Sign separately
+with the existing key; this script is unsigned.
 """
 from __future__ import annotations
 
@@ -33,6 +34,7 @@ PACKAGE = 'ir.medu.shad.graphics'
 LABEL = 'شاد گرافیکی'
 DEX = {'classes.dex', 'classes4.dex', 'classes5.dex'}
 UNCHANGED_DEX = {'classes2.dex', 'classes3.dex', 'classes6.dex'}
+PLACEHOLDER_XML_SHA = '31794062cf1f8af54f47f64425cdf4da3ddc380f91d7c63bc68bbbb55b663540'
 
 
 def sha(data: bytes) -> str:
@@ -230,6 +232,97 @@ def manifest(data: bytes) -> tuple[bytes, dict]:
     return bytes(output), {'package': PACKAGE, 'label': LABEL, 'label_index': label_index, 'pool_replacements': replacements}
 
 
+def drawable_entries(data: bytes) -> dict[int, list[dict]]:
+    kind, header, size = graphics.chunk(data, 0, len(data))
+    require(kind == 2 and header == 12 and size == len(data), 'invalid resource root')
+    pool = None
+    packages = []
+    position = header
+    while position < len(data):
+        kind, _, size = graphics.chunk(data, position, len(data))
+        if kind == 1:
+            require(pool is None, 'multiple global resource pools')
+            pool = graphics.StringPool(data, position, len(data))
+        elif kind == 0x200:
+            packages.append((position, size))
+        position += size
+    require(pool is not None, 'global resource pool missing')
+    entries = {}
+    for start, package_size in packages:
+        _, inner_header, _ = graphics.chunk(data, start, start + package_size)
+        package_id = graphics.u32(data, start + 8)
+        name = data[start + 12:start + 268].decode('utf-16le').split('\0', 1)[0]
+        if name != OLD_PACKAGE:
+            continue
+        type_pool = graphics.StringPool(data, start + graphics.u32(data, start + 268), start + package_size)
+        key_pool = graphics.StringPool(data, start + graphics.u32(data, start + 276), start + package_size)
+        position = start + inner_header
+        while position < start + package_size:
+            kind, type_header, size = graphics.chunk(data, position, start + package_size)
+            if kind == 0x201:
+                type_id = data[position + 8]
+                flags = data[position + 9]
+                if type_pool.get(type_id - 1) == 'drawable':
+                    count = graphics.u32(data, position + 12)
+                    base = position + graphics.u32(data, position + 16)
+                    index_start = position + type_header
+                    if flags & 1:
+                        sparse_count = graphics.u32(data, index_start)
+                        indexes = ((graphics.u32(data, index_start + 4 + i * 8), graphics.u32(data, index_start + 8 + i * 8)) for i in range(sparse_count))
+                    elif flags & 2:
+                        indexes = ((i, graphics.u16(data, index_start + i * 2) * 4) for i in range(count) if graphics.u16(data, index_start + i * 2) != 0xFFFF)
+                    else:
+                        indexes = ((i, graphics.u32(data, index_start + i * 4)) for i in range(count) if graphics.u32(data, index_start + i * 4) != graphics.NO_INDEX)
+                    for index, relative in indexes:
+                        entry = base + relative
+                        entry_size = graphics.u16(data, entry)
+                        entry_flags = graphics.u16(data, entry + 2)
+                        if entry_flags & 1 or entry_size != 8:
+                            continue
+                        key = key_pool.get(graphics.u32(data, entry + 4))
+                        value_type = data[entry + entry_size + 3]
+                        if value_type != graphics.TYPE_STRING:
+                            continue
+                        offset = entry + entry_size + 4
+                        string_index = graphics.u32(data, offset)
+                        path = pool.get(string_index)
+                        res_id = (package_id << 24) | (type_id << 16) | index
+                        entries.setdefault(res_id, []).append({'key': key, 'path': path, 'index': string_index, 'offset': offset})
+            position += size
+    require(entries, 'drawable resource entries missing')
+    return entries
+
+
+def png_size(data: bytes) -> tuple[int, int]:
+    if len(data) < 24 or data[:8] != b'\x89PNG\r\n\x1a\n' or data[12:16] != b'IHDR':
+        return (0, 0)
+    return struct.unpack_from('>II', data, 16)
+
+
+def repair_drawable_placeholders(data: bytes, archive: zipfile.ZipFile) -> tuple[bytes, list[dict]]:
+    """Use a same-resource PNG when Android 24+ selects a baseline <x /> stub."""
+    result = bytearray(data)
+    edits = []
+    for res_id, entries in drawable_entries(data).items():
+        pngs = [entry for entry in entries if entry['path'].endswith('.png') and entry['path'] in archive.namelist()]
+        if not pngs:
+            continue
+        def rank(entry):
+            width, height = png_size(archive.read(entry['path']))
+            return (width * height, width, height, entry['path'])
+        chosen = max(pngs, key=rank)
+        require(png_size(archive.read(chosen['path'])) != (0, 0), f'invalid PNG alternative for {res_id:#x}')
+        for entry in entries:
+            path = entry['path']
+            if not path.endswith('.xml') or path not in archive.namelist():
+                continue
+            if sha(archive.read(path)) != PLACEHOLDER_XML_SHA:
+                continue
+            struct.pack_into('<I', result, entry['offset'], chosen['index'])
+            edits.append({'resource': entry['key'], 'id': hex(res_id), 'offset': entry['offset'], 'old': path, 'new': chosen['path'], 'old_index': entry['index'], 'new_index': chosen['index']})
+    return bytes(result), edits
+
+
 def resource_package(data: bytes) -> bytes:
     result = bytearray(data)
     position = 12
@@ -295,7 +388,7 @@ def main() -> int:
             require(output.read('AndroidManifest.xml') == replacements['AndroidManifest.xml'], 'manifest mismatch')
             require(output.read('resources.arsc') == replacements['resources.arsc'], 'resource mismatch')
     args.report.parent.mkdir(parents=True, exist_ok=True)
-    report = {'package': PACKAGE, 'label': LABEL, 'baseline_sha256': graphics.BASELINE_SHA256, 'output_sha256': graphics.file_sha256(args.output), 'output_size': args.output.stat().st_size, 'manifest': manifest_info, 'changed_smali': changes, 'changed_dex': sorted(DEX), 'unchanged_dex': sorted(UNCHANGED_DEX), 'graphics_edits': graphics_edits, 'apktool': str(args.apktool), 'project': str(args.project)}
+    report = {'package': PACKAGE, 'label': LABEL, 'baseline_sha256': graphics.BASELINE_SHA256, 'output_sha256': graphics.file_sha256(args.output), 'output_size': args.output.stat().st_size, 'manifest': manifest_info, 'changed_smali': changes, 'changed_dex': sorted(DEX), 'unchanged_dex': sorted(UNCHANGED_DEX), 'graphics_edits': graphics_edits, 'drawable_repairs': drawable_repairs, 'apktool': str(args.apktool), 'project': str(args.project)}
     args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
     print(json.dumps({'package': PACKAGE, 'sha256': report['output_sha256'], 'size': report['output_size'], 'smali_files': len(changes)}, ensure_ascii=False))
     return 0

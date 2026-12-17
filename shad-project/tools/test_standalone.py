@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import pathlib
 import unittest
+import zipfile
 
 import build_standalone as standalone
 
@@ -65,6 +66,19 @@ class StandaloneTests(unittest.TestCase):
         source = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/RuntimeProbe.java').read_text(encoding='utf-8')
         self.assertIn('intent.putExtra("fromIntro", true)', source)
         self.assertIn('getActionBarLayout', source)
+
+    def test_invalid_drawable_stubs_use_same_resource_png(self):
+        with zipfile.ZipFile(standalone.BASELINE) as archive:
+            original = archive.read('resources.arsc')
+            patched, edits = standalone.repair_drawable_placeholders(original, archive)
+        self.assertEqual(len(original), len(patched))
+        self.assertEqual(len(edits), 69)
+        by_name = {edit['resource']: edit for edit in edits}
+        for name in ('ic_home', 'ic_chat_outline', 'ic_login_logo'):
+            self.assertTrue(by_name[name]['old'].endswith('.xml'))
+            self.assertTrue(by_name[name]['new'].endswith('.png'))
+        self.assertEqual(by_name['ic_home']['old'], 'res/AyR.xml')
+        self.assertEqual(by_name['ic_chat_outline']['old'], 'res/uCv.xml')
 
     def test_method_replacement_is_exact(self):
         source = '.method private foo()V\n    return-void\n.end method\n.method private bar()V\n    return-void\n.end method'

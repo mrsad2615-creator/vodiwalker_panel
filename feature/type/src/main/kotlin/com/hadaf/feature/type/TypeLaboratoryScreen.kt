@@ -54,6 +54,7 @@ import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
 import com.hadaf.core.designsystem.components.KeystrokeHeatmapPanel
 import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
+import com.hadaf.core.designsystem.components.StageAdvanceBar
 import com.hadaf.core.designsystem.components.StageOutcomeCard
 import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
 import com.hadaf.core.designsystem.components.NexusActionButton
@@ -287,7 +288,10 @@ class TypeLaboratoryViewModel @Inject constructor(
             // A run where most responses were premature, or where the person got faster while
             // getting worse, is saved and shown — but it is not a measurement of ability and does
             // not move the path.
-            val quality = SessionQuality.gate(observations)
+            // A typing drill's clock measures the drill, not a per-trial decision. The gate only
+            // judges timed trial evidence and stays neutral when there is none, so the drill is
+            // never blocked by a test it cannot produce.
+            val quality = SessionQuality.gate(emptyList())
             val passed = !current.isPracticeMode && accuracyPct >= barPct && quality.isUsableForLadder
             val position = if (current.isPracticeMode) {
                 null

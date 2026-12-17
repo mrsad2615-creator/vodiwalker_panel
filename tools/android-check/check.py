@@ -182,6 +182,39 @@ TYPE_DECL = re.compile(
 PACKAGE_DECL = re.compile(r"^package\s+([\w.]+)", re.MULTILINE)
 
 
+TOP_LEVEL_FUN = re.compile(
+    r"(?P<decl>(?:(?:public|internal|suspend|inline|operator|infix)\s+)*fun\s+"
+    r"(?:<[^>]*>\s*)?(?P<name>[A-Z]\w*)\s*\()"
+)
+
+
+def top_level_functions(files: list[Path]) -> dict[str, tuple[str, str]]:
+    """PascalCase top-level functions (composables, factories) declared exactly once.
+
+    `StageAdvanceBar` is a composable, not a type, and it was used in
+    TypeLaboratoryScreen with no import: the sibling check only knew about types,
+    so the compiler found it instead. Private helpers are skipped because they are
+    file-local and two files may share a name.
+    """
+
+    seen: dict[str, list[tuple[str, str]]] = {}
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        package_match = PACKAGE_DECL.search(text)
+        package = package_match.group(1) if package_match else ""
+        code = strip_noise(text)
+        for match in TOP_LEVEL_FUN.finditer(code):
+            line_start = code.rfind("\n", 0, match.start()) + 1
+            if code[line_start : match.start()].strip():
+                continue  # indented: a member, not a top-level declaration
+            if "private" in match.group("decl"):
+                continue
+            seen.setdefault(match.group("name"), []).append(
+                (package, str(path.relative_to(ROOT)))
+            )
+    return {name: entries[0] for name, entries in seen.items() if len(entries) == 1}
+
+
 def top_level_types(files: list[Path]) -> dict[str, tuple[str, str]]:
     """Simple name -> (package, relative path) for types declared exactly once.
 
@@ -229,7 +262,7 @@ def check_sibling_symbols(files: list[Path]) -> None:
     it did have resolved cleanly.
     """
 
-    index = top_level_types(files)
+    index = {**top_level_types(files), **top_level_functions(files)}
     for path in files:
         text = path.read_text(encoding="utf-8")
         package_match = PACKAGE_DECL.search(text)

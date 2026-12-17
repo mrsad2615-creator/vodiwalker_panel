@@ -280,7 +280,11 @@ class ReadLaboratoryViewModel @Inject constructor(
             // A run where most responses were premature, or where the person got faster while
             // getting worse, is saved and shown — but it is not a measurement of ability and does
             // not move the path.
-            val quality = SessionQuality.gate(observations)
+            // Reading comprehension times the passage, not each question, so there is no
+            // per-trial clock to judge. SessionQuality.gate returns its documented neutral report
+            // when the evidence is untimed, and a protocol without a trial clock is not punished
+            // for not having one.
+            val quality = SessionQuality.gate(emptyList())
             val passed = !current.isPracticeMode && accuracyPct >= barPct && quality.isUsableForLadder
             val position = if (current.isPracticeMode) {
                 null

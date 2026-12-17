@@ -10,7 +10,6 @@ import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
 import io.github.immaghzbad.aetherst.shared.model.AetherScanMode
-import io.github.immaghzbad.aetherst.shared.model.ChainProvider
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
@@ -281,7 +280,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     timeout,
                     deadlineAtStart = deadline,
                     confirmationThreshold = confirmationThreshold,
-                    maxDownloadRequests = if (metered) METERED_DOWNLOAD_REQUEST_LIMIT else UNMETERED_DOWNLOAD_REQUEST_LIMIT,
+                    maxDownloadRequests = candidateDownloadRequestLimit(metered),
                 )
                 // The cores to stop once the bookkeeping is done: stopping one waits for its process, never under the lock.
                 var retired: Probe? = null
@@ -771,6 +770,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                                         gate = gate,
                                         measurementBudgetMs = measurementBudgetMs,
                                         callTimeoutSec = callTimeoutSec,
+                                        maxDownloadRequests = candidateDownloadRequestLimit(metered),
+                                        // A single metered download is not enough evidence for the two-sample live handoff,
+                                        // so the route can be measured but will not be promoted automatically.
+                                        minimumThroughputSamples = LinkIntelligence.SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES,
                                     )
                                     finished += probe
                                     probeFinished = true
@@ -1040,9 +1043,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                             ok = true,
                             isCurrent = true,
                             samples = max(liveSamples, 1),
+                            throughputSamples = 0,
                         )
                     } else {
-                        fallback.copy(latencyMs = -1, kbps = currentFromTrafficKbps, score = 0f, ok = false, isCurrent = true, samples = 0)
+                        fallback.copy(
+                            latencyMs = -1,
+                            kbps = currentFromTrafficKbps,
+                            score = 0f,
+                            ok = false,
+                            isCurrent = true,
+                            samples = 0,
+                            throughputSamples = 0,
+                        )
                     }
                 }
                 busy -> fallback.copy(isCurrent = true)
@@ -1052,12 +1064,28 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     }
                     timed?.copy(isCurrent = true) ?: run {
                         LogRepository.w("[Agent] live-link measurement exceeded ${measureBudgetMs / 1000}s -> testing candidates without waiting for another long timeout")
-                        fallback.copy(latencyMs = -1, kbps = -1, score = 0f, ok = false, isCurrent = true, samples = 0)
+                        fallback.copy(
+                            latencyMs = -1,
+                            kbps = -1,
+                            score = 0f,
+                            ok = false,
+                            isCurrent = true,
+                            samples = 0,
+                            throughputSamples = 0,
+                        )
                     }
                 }
             }
             current = now
-            val activeNow = prev?.copy(latencyMs = now.latencyMs, kbps = now.kbps, score = now.score, ok = now.ok, isCurrent = true, samples = if (silent) prev.samples else now.samples) ?: now
+            val activeNow = prev?.copy(
+                latencyMs = now.latencyMs,
+                kbps = now.kbps,
+                score = now.score,
+                ok = now.ok,
+                isCurrent = true,
+                samples = if (silent) prev.samples else now.samples,
+                throughputSamples = if (silent) prev.throughputSamples else now.throughputSamples,
+            ) ?: now
             active = activeNow
             // The share test needs a baseline measured on the live path (its throughput too): against the probe core's
             // idle-radio score every live sample read "faded" a minute after each switch (1.17.3: 54 % vs 84 %).
@@ -1072,7 +1100,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 searchAuthorized = asked || weakRetry || scheduled || trendDegraded,
                 linkMeasuredWeak = liveWeak || trendDegraded,
             )
-            val selectedPsiphonChain = cfg.psiphonEnabled && !cfg.psiphonOnly && cfg.chainProvider == ChainProvider.PSIPHON
+            val selectedPsiphonChain = cfg.isPsiphonChainSelected()
             val shouldTryPsiphonFallback = LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
                 silent = silent,
                 // A latency trend may compare direct alternatives, but alone is not permission to bypass the
@@ -1130,8 +1158,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 "current_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
                 "current_rtt_ms" to activeNow.latencyMs,
                 "current_kbps" to activeNow.kbps,
-                "current_samples" to curSamples,
-                "current_sample_count" to liveRttStats.sampleCount,
+                "current_rtt_samples" to curSamples,
+                "current_throughput_samples" to activeNow.throughputSamples,
+                "current_rtt_sample_count" to liveRttStats.sampleCount,
                 "current_rtt_p50_ms" to (liveRttStats.p50Ms ?: -1),
                 "current_rtt_p90_ms" to (liveRttStats.p90Ms ?: -1),
                 "chain_up" to host.chainUp(),
@@ -1165,7 +1194,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                         "candidate_rtt_ms" to c.latencyMs,
                         "current_kbps" to activeNow.kbps,
                         "candidate_kbps" to c.kbps,
-                        "candidate_samples" to c.samples,
+                        "candidate_rtt_samples" to c.samples,
+                        "candidate_throughput_samples" to c.throughputSamples,
                         "decision" to "keep",
                         "reason_code" to "weak_link_floor",
                     )
@@ -1184,8 +1214,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     "candidate_rtt_ms" to c.latencyMs,
                     "current_kbps" to activeNow.kbps,
                     "candidate_kbps" to c.kbps,
-                    "current_samples" to curSamples,
-                    "candidate_samples" to c.samples,
+                    "current_rtt_samples" to curSamples,
+                    "current_throughput_samples" to activeNow.throughputSamples,
+                    "candidate_rtt_samples" to c.samples,
+                    "candidate_throughput_samples" to c.throughputSamples,
                     "reliability_pct" to (rel * 100f).toInt(),
                     "decision" to if (d.switch) "switch" else "keep",
                     "reason_code" to ConnectionQualityDiagnostics.decisionReasonCode(d.reason),
@@ -1228,7 +1260,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             // the current route, so the next-best is the standby; on an ordinary healthy scheduled look, the best
             // measured route itself is the standby.
             val switchEligible = replaceable || optimizeSearch
-            val standbyPick = ranked.getOrNull(if (switchEligible) 1 else 0)
+            // A retained core can become an automatic fallback, so do not keep it unless independent downloads
+            // confirmed the speed measurement; this count is separate from candidate.samples (latency requests).
+            val standbyRanked = ranked.filter { LinkIntelligence.isSafeHandoffEligible(it.candidate) }
+            val standbyPick = standbyRanked.getOrNull(if (switchEligible) 1 else 0)
             warmStandby?.let { if (it !== standbyPick) release(it) }
             warmStandby = standbyPick
             ranked = ranked.filter { it !== standbyPick }
@@ -1236,7 +1271,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             if (pick == null && switchEligible) {
                 // A candidate that did not clear the switch margin stays warm as an emergency road; Turbo's initial
                 // pass uses the same rule when the current route is already usable. Do not throw away the best core.
-                val fallback = ranked.firstOrNull { LinkProbe.portOpen(it.port) }
+                val fallback = ranked.firstOrNull {
+                    LinkIntelligence.isSafeHandoffEligible(it.candidate) && LinkProbe.portOpen(it.port)
+                }
                 if (fallback != null && fallback !== warmStandby) {
                     warmStandby?.let { release(it) }
                     warmStandby = fallback
@@ -1329,8 +1366,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                         "current_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
                         "current_rtt_ms" to activeNow.latencyMs,
                         "current_kbps" to activeNow.kbps,
-                        "current_samples" to curSamples,
-                        "current_sample_count" to liveRttStats.sampleCount,
+                        "current_rtt_samples" to curSamples,
+                        "current_throughput_samples" to activeNow.throughputSamples,
+                        "current_rtt_sample_count" to liveRttStats.sampleCount,
                         "current_rtt_p50_ms" to (liveRttStats.p50Ms ?: -1),
                         "current_rtt_p90_ms" to (liveRttStats.p90Ms ?: -1),
                         "chain_up" to host.chainUp(),
@@ -1367,8 +1405,9 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     "current_family" to ConnectionQualityDiagnostics.routeFamily(activeNow),
                     "current_rtt_ms" to activeNow.latencyMs,
                     "current_kbps" to activeNow.kbps,
-                    "current_samples" to curSamples,
-                    "current_sample_count" to liveRttStats.sampleCount,
+                    "current_rtt_samples" to curSamples,
+                    "current_throughput_samples" to activeNow.throughputSamples,
+                    "current_rtt_sample_count" to liveRttStats.sampleCount,
                     "current_rtt_p50_ms" to (liveRttStats.p50Ms ?: -1),
                     "current_rtt_p90_ms" to (liveRttStats.p90Ms ?: -1),
                     "chain_up" to host.chainUp(),
@@ -1387,7 +1426,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 "candidate_rtt_ms" to winner.latencyMs,
                 "current_kbps" to activeNow.kbps,
                 "candidate_kbps" to winner.kbps,
-                "candidate_samples" to winner.samples,
+                "candidate_rtt_samples" to winner.samples,
+                "candidate_throughput_samples" to winner.throughputSamples,
                 "chain_up" to host.chainUp(),
             )
             val ok = try {
@@ -1410,7 +1450,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 "candidate_rtt_ms" to winner.latencyMs,
                 "current_kbps" to activeNow.kbps,
                 "candidate_kbps" to winner.kbps,
-                "candidate_samples" to winner.samples,
+                "candidate_rtt_samples" to winner.samples,
+                "candidate_throughput_samples" to winner.throughputSamples,
                 "chain_up" to host.chainUp(),
             )
             if (ok) {
@@ -1507,6 +1548,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             ok = r.ok,
             isCurrent = true,
             samples = r.samples,
+            throughputSamples = r.throughputSamples,
         )
     }
 
@@ -1530,7 +1572,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         measurementBudgetMs: Long = MEASURE_TIMEOUT_MS,
         callTimeoutSec: Long = PROBE_CALL_TIMEOUT_SEC,
         confirmationThreshold: Float? = GOOD_LINK_SCORE,
-        maxDownloadRequests: Int = 3): Probe {
+        maxDownloadRequests: Int = 3,
+        minimumThroughputSamples: Int = 1): Probe {
         val runner = AetherProcessRunner(context, probeMode = true)
         val httpPort = port + PROBE_HTTP_PORT_OFFSET
         val cfg = probeConfig(base, cand, httpPort)
@@ -1594,10 +1637,18 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     callTimeoutSec = callTimeoutSec,
                     windowNs = windowNs,
                     gate = gate,
+                    minimumThroughputSamples = minimumThroughputSamples,
                 )
             }
             if (r != null && r.ok) {
-                result = cand.copy(ok = true, latencyMs = r.latencyMs, kbps = r.kbps, score = LinkProbe.score(r.latencyMs, r.kbps, r.failures), samples = r.samples)
+                result = cand.copy(
+                    ok = true,
+                    latencyMs = r.latencyMs,
+                    kbps = r.kbps,
+                    score = LinkProbe.score(r.latencyMs, r.kbps, r.failures),
+                    samples = r.samples,
+                    throughputSamples = r.throughputSamples,
+                )
                 LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: listening after $readyAfterMs ms, measured in ${System.currentTimeMillis() - startedAt - readyAfterMs} ms")
             } else {
                 LogRepository.i("[Scout] ${cand.label} ${cand.endpoint} on port $port: no answer (${if (r == null) "measurement did not finish in ${measureBudget / 1000}s" else "measurement failed"})")
@@ -1758,19 +1809,23 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val METERED_PROBE_BYTES = 120_000
         /** Unmetered pre-connect samples retain their 1 MB body and a second request when quality warrants it. */
         const val UNMETERED_PROBE_BYTES = 1_000_000
-        /** Metered probes get exactly one HTTP download request, including when that request fails. */
+        /** Every metered candidate probe gets exactly one HTTP download request, including when it fails. */
         const val METERED_DOWNLOAD_REQUEST_LIMIT = 1
-        /** Unmetered probes retain the two measurement rounds plus the existing short-stream retry. */
+        /** Unmetered probes retain two measurement rounds plus the existing short-stream retry. */
         const val UNMETERED_DOWNLOAD_REQUEST_LIMIT = 3
 
-        /** Metered routes trade a repeat-download confirmation for a hard one-body candidate budget. */
+        /** A per-candidate data cap shared by startup and live scouting. */
+        internal fun candidateDownloadRequestLimit(metered: Boolean): Int =
+            if (metered) METERED_DOWNLOAD_REQUEST_LIMIT else UNMETERED_DOWNLOAD_REQUEST_LIMIT
+
+        /** Metered startup probes trade a repeat-download confirmation for a hard one-body candidate budget. */
         internal fun preconnectConfirmAboveScore(metered: Boolean): Float? = if (metered) null else GOOD_LINK_SCORE
 
         /** Upper bound on requested download payload (not total radio bytes, which also include protocol overhead). */
         internal fun preconnectPayloadBudgetBytes(metered: Boolean, candidateCount: Int): Long {
             val cap = if (metered) METERED_MAX_CANDIDATES else MAX_CANDIDATES
             val candidates = candidateCount.coerceIn(0, cap).toLong()
-            val requestsPerCandidate = if (metered) METERED_DOWNLOAD_REQUEST_LIMIT else UNMETERED_DOWNLOAD_REQUEST_LIMIT
+            val requestsPerCandidate = candidateDownloadRequestLimit(metered)
             val bytesPerDownload = if (metered) METERED_PROBE_BYTES else UNMETERED_PROBE_BYTES
             return candidates * requestsPerCandidate.toLong() * bytesPerDownload.toLong()
         }
@@ -1802,7 +1857,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val AGENT_TICK_MS: Long = 5_000L
         /** This many ticks without an answer while the user is idle: the link is silent, replaced at once. */
         const val AGENT_SILENT_TICKS = 2
-        /** Any sustained real download above 20 KB/s is protected; probes switch to one tiny sample alongside it. */
+        /** Any sustained real download above 20 KB/s is protected; recovery probes use tiny repeated samples beside it. */
         const val USER_ACTIVE_BPS = 20_000L
         /** A faded link that a search could not replace is rechecked at this minimum interval. */
         const val AGENT_COOLDOWN_MS: Long = 20_000L
@@ -1940,7 +1995,8 @@ class ConnectionScout(private val context: Context, private val host: Host) {
             )
         }
 
-        /** A route ends the search only after repeatable samples confirm both interactive latency and usable speed. */
+        /** Startup stops after repeatable latency samples and usable speed; [ScoutCandidate.throughputSamples] stays separate.
+         *  Metered pre-connect probes intentionally keep one download per candidate, so only live handoffs require two. */
         fun strongEnough(best: ScoutCandidate, tested: Int): Boolean {
             val repeatableAndUsable = LinkIntelligence.isPromotionEligible(best) && best.samples >= 2
             return repeatableAndUsable &&

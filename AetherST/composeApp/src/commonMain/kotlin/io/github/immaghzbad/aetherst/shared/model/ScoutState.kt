@@ -32,8 +32,10 @@ data class ScoutCandidate(
     val ok: Boolean = false,
     /** Marks the link the tunnel is currently running on. */
     val isCurrent: Boolean = false,
-    /** How many latency samples the measurement rests on (1..3): one is a hint, three a fact. */
+    /** How many latency requests the measurement rests on (1..3); this is not the throughput-download count. */
     val samples: Int = 1,
+    /** How many successful, independent HTTP downloads produced [kbps]. */
+    val throughputSamples: Int = 0,
 )
 
 /** One point of the agent's live history: the round trip of a tick, and the throughput when one was taken. */

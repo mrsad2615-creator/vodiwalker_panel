@@ -14,7 +14,6 @@ import io.github.immaghzbad.aetherst.shared.data.AetherConfigRepository
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.i18n.formatLinkNotice
 import io.github.immaghzbad.aetherst.shared.i18n.getEffectiveStrings
-import io.github.immaghzbad.aetherst.shared.model.ChainProvider
 import io.github.immaghzbad.aetherst.shared.model.LinkNotice
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
 import io.github.immaghzbad.aetherst.shared.model.LinkNoticeKind
@@ -96,8 +95,7 @@ internal object LinkRecoveryNotifier {
             AetherConfigRepository.getInstance(getSettings(PlatformContext(context))).config.value
         }.getOrNull() ?: return null
         val strings = getEffectiveStrings(config.appLanguage)
-        val psiphonLayerActive = config.psiphonEnabled && !config.psiphonOnly &&
-            config.chainProvider == ChainProvider.PSIPHON &&
+        val psiphonLayerActive = config.isPsiphonChainSelected() &&
             Bridge.dualLayerActive.value && Bridge.psiphonConnected.value
         return formatLinkNotice(notice, strings, psiphonLayerActive)
     }

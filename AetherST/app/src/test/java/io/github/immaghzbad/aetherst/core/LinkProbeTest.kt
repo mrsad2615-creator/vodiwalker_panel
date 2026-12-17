@@ -20,6 +20,14 @@ class LinkProbeTest {
     }
 
     @Test
+    fun handoffCanRequireTwoSuccessfulDownloadsWithoutCountingLatencySamples() {
+        assertTrue(LinkProbe.needsMoreThroughputSamples(samplesTaken = 0, minimumSamples = 2))
+        assertTrue(LinkProbe.needsMoreThroughputSamples(samplesTaken = 1, minimumSamples = 2))
+        assertFalse(LinkProbe.needsMoreThroughputSamples(samplesTaken = 2, minimumSamples = 2))
+        assertFalse(LinkProbe.needsMoreThroughputSamples(samplesTaken = 1, minimumSamples = 1))
+    }
+
+    @Test
     fun meteredRequestBudgetAllowsOneRequestOnly() {
         val requestLimit = ConnectionScout.METERED_DOWNLOAD_REQUEST_LIMIT
 

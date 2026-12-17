@@ -279,15 +279,15 @@ data class AetherConfig(
     /** Minutes between optional scheduled background re-searches while best-connection mode is on (30 or 60). */
     val bestConnectionIntervalMin: Int = 30,
     /**
-     * Last-resort fallback: Psiphon may establish a tunnel when the configured core route cannot come up. During
-     * live recovery, a direct bridge requires an explicitly selected Psiphon chain plus enabled dual-layer and
-     * last-resort settings; a weak-but-answering underlay additionally requires smart-chain egress.
+     * Last-resort fallback: Psiphon may establish a tunnel only when the user explicitly selected the Psiphon chain
+     * and enabled this option. During live recovery, a direct bridge also requires dual-layer recovery; a
+     * weak-but-answering underlay additionally requires smart-chain egress.
      */
     val lastResortFallback: Boolean = true,
     /**
-     * Two-layer link (v7): the Cloudflare tunnel (WireGuard/GOOL/MASQUE) dials through Psiphon, so the outer
-     * handshake is DPI-hidden while the exit IP stays Cloudflare. If the Psiphon leg fails, the connect
-     * falls back to the single-layer link automatically. Needs [lastResortFallback] semantics: never offline.
+     * Enables two-layer/strong recovery behavior for a Psiphon chain the user explicitly selected and enabled.
+     * This flag never selects Psiphon on its own. A failed selected chain remains fail-closed unless the separately
+     * enabled [lastResortFallback] policy permits a last-resort route change.
      */
     val dualLayer: Boolean = true,
     /**
@@ -407,6 +407,9 @@ data class AetherConfig(
     }
 
     fun isPsiphonActive(): Boolean = chainProvider == ChainProvider.PSIPHON && psiphonEnabled
+
+    /** Psiphon-only is a selected provider, but it is not an inner Psiphon chain over a core route. */
+    fun isPsiphonChainSelected(): Boolean = isPsiphonActive() && !psiphonOnly
 
     fun isTorActive(): Boolean = chainProvider == ChainProvider.TOR && torEnabled
 }

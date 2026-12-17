@@ -116,6 +116,7 @@ private val IosNavInactiveGrey = AppPalette.textSecondary
 private val BarContentHeight = 90.dp
 private val ButtonSize = 56.dp
 private val ButtonCenterY = 20.dp
+private val ButtonShadowExtent = 16.dp
 private val CircleGap = 6.dp
 private val BarTopY = 20.dp
 private val ItemBottomPadding = 12.dp
@@ -288,7 +289,10 @@ private fun DashboardContent(viewModel: AetherViewModel, scaleFactor: Float, pla
     }
 
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val totalNavBarHeight = BarContentHeight + navBarPadding
+    // Match the scaled bar and reserve the selected circular tab's protrusion plus its elevation shadow.
+    // DashboardScreen adds a further 10dp breathing gap, keeping its last control clear of the floating button.
+    val navButtonTopOverlap = (ButtonSize.value / 2f - ButtonCenterY.value).coerceAtLeast(0f)
+    val totalNavBarHeight = ((BarContentHeight.value + navButtonTopOverlap + ButtonShadowExtent.value) * scaleFactor).dp + navBarPadding
 
     // Iran-bypass counters (domains / networks / apps) parsed off the main thread.
     val iranStats by produceState(Triple(0, 0, 0), config.iranBypass, config.iranBypassApps, config.iranCustomDomains, config.iranCustomApps, config.routingRules) {
@@ -776,7 +780,7 @@ private fun CurvedNavBar(
                     modifier = Modifier
                         .size(scaledButtonSize)
                         .shadow(
-                            elevation = (16 * scaleFactor).dp,
+                            elevation = (ButtonShadowExtent.value * scaleFactor).dp,
                             shape = CircleShape,
                             spotColor = Color.Black.copy(alpha = 0.6f)
                         )

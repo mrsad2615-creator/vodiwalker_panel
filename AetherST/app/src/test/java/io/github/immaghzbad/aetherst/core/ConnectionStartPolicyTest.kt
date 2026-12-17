@@ -1,5 +1,7 @@
 package io.github.immaghzbad.aetherst.core
 
+import io.github.immaghzbad.aetherst.shared.model.AetherConfig
+import io.github.immaghzbad.aetherst.shared.model.ChainProvider
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import org.junit.Assert.assertEquals
@@ -111,6 +113,35 @@ class ConnectionStartPolicyTest {
         assertEquals(45, ConnectionStartPolicy.psiphonChainWaitSeconds(-1, 400, 45, 100))
         assertEquals(45, ConnectionStartPolicy.psiphonChainWaitSeconds(399, 400, 45, 100))
         assertEquals(100, ConnectionStartPolicy.psiphonChainWaitSeconds(400, 400, 45, 100))
+    }
+
+    @Test
+    fun aPsiphonToggleIsNotSelectionWhenAnotherProviderOwnsTheChain() {
+        assertTrue(ConnectionStartPolicy.isPsiphonExplicitlySelected(true, ChainProvider.PSIPHON))
+        assertFalse(ConnectionStartPolicy.isPsiphonExplicitlySelected(false, ChainProvider.PSIPHON))
+        assertFalse(ConnectionStartPolicy.isPsiphonExplicitlySelected(true, ChainProvider.TOR))
+    }
+
+    @Test
+    fun explicitlySelectedPsiphonOnlyRemainsSupported() {
+        val config = AetherConfig(
+            psiphonEnabled = true,
+            psiphonOnly = true,
+            chainProvider = ChainProvider.PSIPHON,
+        )
+        assertTrue(PsiphonController.isSupported(config))
+        assertFalse(config.isPsiphonChainSelected())
+        assertTrue(config.copy(psiphonOnly = false).isPsiphonChainSelected())
+        assertFalse(config.copy(psiphonEnabled = false, psiphonOnly = false).isPsiphonChainSelected())
+        assertFalse(config.copy(chainProvider = ChainProvider.TOR, psiphonOnly = false).isPsiphonChainSelected())
+        assertFalse(PsiphonController.isSupported(config.copy(chainProvider = ChainProvider.TOR)))
+    }
+
+    @Test
+    fun startupLastResortCannotStartUnselectedPsiphon() {
+        assertTrue(ConnectionStartPolicy.mayStartPsiphonLastResort(selectedPsiphonChain = true, lastResortFallbackEnabled = true))
+        assertFalse(ConnectionStartPolicy.mayStartPsiphonLastResort(selectedPsiphonChain = false, lastResortFallbackEnabled = true))
+        assertFalse(ConnectionStartPolicy.mayStartPsiphonLastResort(selectedPsiphonChain = true, lastResortFallbackEnabled = false))
     }
 
     @Test

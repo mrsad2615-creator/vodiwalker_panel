@@ -2,7 +2,6 @@ package io.github.immaghzbad.aetherst.core
 
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.AetherConfig
-import io.github.immaghzbad.aetherst.shared.model.ChainProvider
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 import io.github.immaghzbad.aetherst.shared.model.ScoutCandidate
 
@@ -24,11 +23,13 @@ internal object ConnectionQualityDiagnostics {
         "retained_core", "elapsed_ms",
         "route_family", "data_plane_validated", "status", "failure_class", "mode", "reason", "outcome",
         "candidate_limit", "candidate_count", "family_count", "probe_slots", "metered", "tested", "succeeded",
-        "failed", "sample_count", "rtt_p50_ms", "rtt_p90_ms", "throughput_p50_kbps", "winner_family",
+        "failed", "rtt_sample_count", "throughput_sample_count", "rtt_p50_ms", "rtt_p90_ms", "throughput_p50_kbps", "winner_family",
         "probe_download_budget_bytes",
-        "winner_rtt_ms", "winner_kbps", "winner_samples", "current_family", "current_rtt_ms", "current_kbps",
-        "current_samples", "current_sample_count", "current_rtt_p50_ms", "current_rtt_p90_ms", "candidate_family",
-        "candidate_rtt_ms", "candidate_kbps", "candidate_samples", "reliability_pct", "decision", "reason_code",
+        "winner_rtt_ms", "winner_kbps", "winner_rtt_samples", "winner_throughput_samples",
+        "current_family", "current_rtt_ms", "current_kbps", "current_rtt_samples", "current_rtt_sample_count",
+        "current_throughput_samples", "current_rtt_p50_ms", "current_rtt_p90_ms", "candidate_family",
+        "candidate_rtt_ms", "candidate_kbps", "candidate_rtt_samples", "candidate_throughput_samples",
+        "reliability_pct", "decision", "reason_code",
         "chain_up", "fallback_eligible", "fallback_started",
         "signal", "width", "parallel", "handoff", "old_family", "new_family",
     )
@@ -37,7 +38,8 @@ internal object ConnectionQualityDiagnostics {
         val tested: Int,
         val succeeded: Int,
         val failed: Int,
-        val sampleCount: Int,
+        val rttSampleCount: Int,
+        val throughputSampleCount: Int,
         val rttP50Ms: Int?,
         val rttP90Ms: Int?,
         val throughputP50Kbps: Int?,
@@ -67,7 +69,8 @@ internal object ConnectionQualityDiagnostics {
             tested = candidates.size,
             succeeded = succeeded.size,
             failed = candidates.size - succeeded.size,
-            sampleCount = succeeded.sumOf { it.samples.coerceIn(0, 3) },
+            rttSampleCount = succeeded.sumOf { it.samples.coerceIn(0, 3) },
+            throughputSampleCount = succeeded.sumOf { it.throughputSamples.coerceIn(0, 3) },
             rttP50Ms = rtt.p50Ms,
             rttP90Ms = rtt.p90Ms,
             throughputP50Kbps = median(throughputs),
@@ -106,14 +109,16 @@ internal object ConnectionQualityDiagnostics {
             "tested" to summary.tested,
             "succeeded" to summary.succeeded,
             "failed" to summary.failed,
-            "sample_count" to summary.sampleCount,
+            "rtt_sample_count" to summary.rttSampleCount,
+            "throughput_sample_count" to summary.throughputSampleCount,
             "rtt_p50_ms" to (summary.rttP50Ms ?: -1),
             "rtt_p90_ms" to (summary.rttP90Ms ?: -1),
             "throughput_p50_kbps" to (summary.throughputP50Kbps ?: -1),
             "winner_family" to routeFamily(winner),
             "winner_rtt_ms" to (winner?.latencyMs ?: -1),
             "winner_kbps" to (winner?.kbps ?: -1),
-            "winner_samples" to (winner?.samples ?: 0),
+            "winner_rtt_samples" to (winner?.samples ?: 0),
+            "winner_throughput_samples" to (winner?.throughputSamples ?: 0),
         ) + extraFields
         log(event, *fields.toTypedArray())
     }
@@ -121,6 +126,7 @@ internal object ConnectionQualityDiagnostics {
     /** Map the current policy's human explanations to a stable code without logging arbitrary text. */
     fun decisionReasonCode(reason: String): String = when {
         reason == "candidate has no usable data-plane measurement" -> "incomplete_measurement"
+        reason == "candidate throughput lacks independent confirmation" -> "throughput_unconfirmed"
         reason == "clearly stronger" -> "clear_gain"
         reason == "not enough gain" -> "gain_below_margin"
         reason.startsWith("throughput ") -> "throughput_guard"
@@ -159,7 +165,7 @@ internal object ConnectionQualityDiagnostics {
                 else -> "normal"
             },
             "path" to ScoutRoutePlanner.pathFor(config),
-            "chain_selected" to (config.psiphonEnabled && !config.psiphonOnly && config.chainProvider == ChainProvider.PSIPHON),
+            "chain_selected" to config.isPsiphonChainSelected(),
             "prewarm_available" to prewarmAvailable,
         )
     }

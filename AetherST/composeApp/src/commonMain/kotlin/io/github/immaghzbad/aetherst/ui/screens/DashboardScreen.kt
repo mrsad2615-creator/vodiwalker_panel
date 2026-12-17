@@ -56,6 +56,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -156,6 +157,7 @@ import io.github.immaghzbad.aetherst.shared.model.TorMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
 import io.github.immaghzbad.aetherst.shared.model.PsiphonChainMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
+import io.github.immaghzbad.aetherst.shared.model.LinkNoticeKind
 import io.github.immaghzbad.aetherst.shared.model.ScoutPhase
 import io.github.immaghzbad.aetherst.shared.core.ConnectionController
 import io.github.immaghzbad.aetherst.shared.platform.Bridge
@@ -1242,8 +1244,8 @@ fun IosStatusHeroCard(
     val lastResort = Bridge.lastResortActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     val dualLayer = Bridge.dualLayerActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     // Direct-underlay notices must not hide a separately confirmed, explicitly selected Psiphon egress path.
-    val psiphonLayerActive = dualLayer && config.psiphonEnabled && !config.psiphonOnly &&
-        config.chainProvider == ChainProvider.PSIPHON && Bridge.psiphonConnected.collectAsState().value
+    val psiphonLayerActive = dualLayer && config.isPsiphonChainSelected() &&
+        Bridge.psiphonConnected.collectAsState().value
     // The chain is up but the direct link carries the session (the chain was clearly slower): said as it is.
     val chainStandby = Bridge.chainStandby.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     // Per-destination side road: Psiphon carries only the sites the core keeps refusing (everything else stays direct).
@@ -1255,14 +1257,15 @@ fun IosStatusHeroCard(
     // The VPN service's word on the TUN: in TUNNEL mode this is what "connected" is conditioned on.
     val tunActive = Bridge.tunActive.collectAsState().value
     val chainReleased = chainReleasedRatio > 0f && connectionStatus == ConnectionStatus.RUNNING
-    // The link event of the moment (searching after a fade, bridged over Psiphon directly, a new link) is the status line while it is current.
-    val linkNotice = Bridge.linkNotice.collectAsState().value.let {
-        linkNoticeText(it, strings, psiphonLayerActive = psiphonLayerActive)
-    }
+    // Route events get their own full-width notice so a long explanation never squeezes the protocol badge.
+    val linkNoticeState = Bridge.linkNotice.collectAsState().value
+    val linkNotice = linkNoticeText(linkNoticeState, strings, psiphonLayerActive = psiphonLayerActive)
+    val linkNoticeColor = if (linkNoticeState.kind == LinkNoticeKind.REPLACED) IosActiveGreen else IosScanningAmber
+    val connectMs by Bridge.connectDurationMs.collectAsState()
+    val connectInstant by Bridge.connectInstant.collectAsState()
     val statusText = when (connectionStatus) {
         // TUNNEL mode: the core alone is not a VPN — "connected" needs the interface up (Bridge.tunActive).
         ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> when {
-            linkNotice != null -> linkNotice
             config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
             else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"
                  dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"
@@ -1295,6 +1298,7 @@ fun IosStatusHeroCard(
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
+            .wrapContentHeight(align = Alignment.Top)
             .testTag("status_hero_card"),
         cornerRadius = Design.radiusLg,
         glowColor = if (connectionStatus == ConnectionStatus.RUNNING) statusColor else null,
@@ -1305,13 +1309,18 @@ fun IosStatusHeroCard(
                 .clip(RoundedCornerShape(Design.radiusLg))
                 .background(statusColor.copy(alpha = 0.07f))
         ) {
-            Column(modifier = Modifier.padding((14 * scaleFactor).dp)) {
+            Column(
+                modifier = Modifier.wrapContentHeight(align = Alignment.Top).padding((14 * scaleFactor).dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy((8 * scaleFactor).dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         // Status dot with a halo that breathes outward while the tunnel is up, and a
                         // one-shot burst of rings and sparks the moment the tunnel comes up.
                         Box(modifier = Modifier.size((18 * scaleFactor).dp), contentAlignment = Alignment.Center) {
@@ -1323,11 +1332,11 @@ fun IosStatusHeroCard(
                                 ripple = connectionStatus == ConnectionStatus.RUNNING
                             )
                         }
-                        Spacer(modifier = Modifier.width((2 * scaleFactor).dp))
-                        // The status label cross-fades on every change (scale 0.96 → 1 + fade), so a
-                        // new state reads as an event rather than a text swap. Only this label animates.
+                        Spacer(modifier = Modifier.width((4 * scaleFactor).dp))
+                        // The status cross-fades, then ellipsizes instead of crowding the route badge.
                         AnimatedContent(
                             targetState = statusText,
+                            modifier = Modifier.weight(1f),
                             transitionSpec = {
                                 (fadeIn(tween(260)) + scaleIn(initialScale = 0.96f, animationSpec = tween(260)))
                                     .togetherWith(fadeOut(tween(160)))
@@ -1338,16 +1347,18 @@ fun IosStatusHeroCard(
                                 text = label,
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
+                                letterSpacing = 0.25.sp,
                                 color = statusColor,
-                                fontSize = (8.5 * scaleFactor).sp,
+                                fontSize = (9 * scaleFactor).sp,
                                 maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                softWrap = false,
                             )
                         }
                     }
 
                     Surface(
-                        modifier = Modifier.popOnChange(activeLinkKey),
+                        modifier = Modifier.popOnChange(activeLinkKey).widthIn(max = 116.dp).testTag("status_protocol_badge"),
                         shape = RoundedCornerShape(Design.radiusSm),
                         color = Design.inset
                     ) {
@@ -1359,66 +1370,104 @@ fun IosStatusHeroCard(
                         }
                         Text(
                             text = protocolText,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
                             color = IosActiveBlue,
-                            fontSize = (8.5 * scaleFactor).sp
+                            fontSize = (9 * scaleFactor).sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            softWrap = false,
                         )
                     }
-                    val connectMs by Bridge.connectDurationMs.collectAsState()
-                    val connectInstant by Bridge.connectInstant.collectAsState()
-                    if (connectionStatus == ConnectionStatus.RUNNING && connectMs != null) {
-                        Spacer(modifier = Modifier.width((6 * scaleFactor).dp))
-                        Surface(
-                            shape = RoundedCornerShape(Design.radiusSm),
-                            color = IosActiveBlue.copy(alpha = 0.16f)
+                }
+
+                if (linkNotice != null && (connectionStatus == ConnectionStatus.RUNNING || connectionStatus == ConnectionStatus.TUN_ACTIVE)) {
+                    Spacer(modifier = Modifier.height((8 * scaleFactor).dp))
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().testTag("status_link_notice"),
+                        shape = RoundedCornerShape(Design.radiusSm),
+                        color = linkNoticeColor.copy(alpha = 0.12f),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = (7 * scaleFactor).dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Bolt,
-                                    contentDescription = null,
-                                    tint = if (turboActive) IosScanningAmber else IosActiveBlue,
-                                    modifier = Modifier.size((10 * scaleFactor).dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = if (connectInstant) strings.CONNECT_INSTANT else strings.CONNECTED_IN.replace("{s}", formatConnectSeconds(connectMs ?: 0L)),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = IosActiveBlue,
-                                    fontSize = (8.5 * scaleFactor).sp
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = linkNoticeColor,
+                                modifier = Modifier.size((14 * scaleFactor).dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = linkNotice,
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = linkNoticeColor,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = (10 * scaleFactor).sp,
+                                lineHeight = (14 * scaleFactor).sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
-                    if (chainReleased) {
-                        Spacer(modifier = Modifier.width((6 * scaleFactor).dp))
-                        Surface(
-                            shape = RoundedCornerShape(Design.radiusSm),
-                            color = IosScanningAmber.copy(alpha = 0.16f)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = (7 * scaleFactor).dp, vertical = 3.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.LinkOff,
-                                    contentDescription = null,
-                                    tint = IosScanningAmber,
-                                    modifier = Modifier.size((10 * scaleFactor).dp)
-                                )
-                                Spacer(modifier = Modifier.width(3.dp))
-                                Text(
-                                    text = strings.CHAIN_RELEASED_SHORT.replace("{x}", formatTenths(chainReleasedRatio)),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = IosScanningAmber,
-                                    fontSize = (8.5 * scaleFactor).sp
-                                )
+                }
+
+                if ((connectionStatus == ConnectionStatus.RUNNING && connectMs != null) || chainReleased) {
+                    Spacer(modifier = Modifier.height((6 * scaleFactor).dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (connectionStatus == ConnectionStatus.RUNNING && connectMs != null) {
+                            Surface(shape = RoundedCornerShape(Design.radiusSm), color = IosActiveBlue.copy(alpha = 0.14f)) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Bolt,
+                                        contentDescription = null,
+                                        tint = if (turboActive) IosScanningAmber else IosActiveBlue,
+                                        modifier = Modifier.size((10 * scaleFactor).dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = if (connectInstant) strings.CONNECT_INSTANT else strings.CONNECTED_IN.replace("{s}", formatConnectSeconds(connectMs ?: 0L)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = IosActiveBlue,
+                                        fontSize = (8.5 * scaleFactor).sp,
+                                        maxLines = 1,
+                                    )
+                                }
+                            }
+                        }
+                        if (chainReleased) {
+                            Surface(shape = RoundedCornerShape(Design.radiusSm), color = IosScanningAmber.copy(alpha = 0.14f)) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.LinkOff,
+                                        contentDescription = null,
+                                        tint = IosScanningAmber,
+                                        modifier = Modifier.size((10 * scaleFactor).dp),
+                                    )
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = strings.CHAIN_RELEASED_SHORT.replace("{x}", formatTenths(chainReleasedRatio)),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = IosScanningAmber,
+                                        fontSize = (8.5 * scaleFactor).sp,
+                                        maxLines = 1,
+                                    )
+                                }
                             }
                         }
                     }
@@ -1461,7 +1510,7 @@ fun IosStatusHeroCard(
                                 } else {
                                     Icon(
                                         imageVector = Icons.Default.Speed,
-                                        contentDescription = "Ping",
+                                        contentDescription = strings.DASHBOARD_PING,
                                         tint = if (pingState.error != null) IosErrorRed else IosActiveBlue,
                                         modifier = Modifier.size((15 * scaleFactor).dp)
                                     )
@@ -1471,14 +1520,17 @@ fun IosStatusHeroCard(
                             Text(
                                 text = when {
                                     pingState.isPinging -> "..."
-                                    pingState.error != null -> "TIMEOUT"
-                                    pingState.ms >= 0 -> "${pingState.ms}ms"
-                                    else -> "PING"
+                                    pingState.error != null -> strings.DASHBOARD_PING_TIMEOUT
+                                    pingState.ms >= 0 -> "${pingState.ms} ms"
+                                    else -> strings.DASHBOARD_PING
                                 },
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = if (pingState.error != null) IosErrorRed else IosActiveBlue,
-                                fontSize = (12 * scaleFactor).sp
+                                fontSize = (11 * scaleFactor).sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                softWrap = false,
                             )
                         }
                     } else {
@@ -1531,9 +1583,11 @@ fun IosStatusHeroCard(
                                     size = (20 * scaleFactor).dp
                                 )
                             } else {
-                                Text(
-                                    text = "🌐",
-                                    fontSize = (16 * scaleFactor).sp
+                                Icon(
+                                    imageVector = Icons.Default.Public,
+                                    contentDescription = null,
+                                    tint = IosActiveBlue,
+                                    modifier = Modifier.size((20 * scaleFactor).dp),
                                 )
                             }
                             Spacer(modifier = Modifier.width(6.dp))
@@ -1676,13 +1730,25 @@ fun IosStatusHeroCard(
 private fun ElapsedTimeLeaf(scaleFactor: Float) {
     val injected = LocalSessionSnapshot.current
     val live by ConnectionController.elapsedSeconds.collectAsState()
-    Text(
-        text = formatTime(injected?.elapsedSeconds ?: live),
-        style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
-        fontWeight = FontWeight.Bold,
-        color = Color.White,
-        fontSize = (30 * scaleFactor).sp
-    )
+    val strings = LocalAppStrings.current
+    Column(horizontalAlignment = Alignment.Start) {
+        Text(
+            text = strings.DASHBOARD_SESSION_TIME,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = IosSecondaryLabel,
+            fontSize = (9 * scaleFactor).sp,
+            maxLines = 1,
+        )
+        Text(
+            text = formatTime(injected?.elapsedSeconds ?: live),
+            style = MaterialTheme.typography.headlineLarge.copy(fontFeatureSettings = "tnum"),
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            fontSize = (29 * scaleFactor).sp,
+            maxLines = 1,
+        )
+    }
 }
 
 /** Upload/download totals of a running session — a leaf for the same reason as [ElapsedTimeLeaf]. */
@@ -1691,6 +1757,7 @@ private fun SessionTrafficLeaf(scaleFactor: Float) {
     val injected = LocalSessionSnapshot.current
     val live by ConnectionController.sessionTraffic.collectAsState()
     val sessionTraffic = injected?.traffic ?: live
+    val strings = LocalAppStrings.current
     // One-minute throughput window for the chart below the totals. Kept outside Compose state (a
     // plain ring buffer): the chart redraws on [tick], the numbers above it ease on their own, and
     // the card around them is never re-composed by the once-a-second traffic tick.
@@ -1714,7 +1781,7 @@ private fun SessionTrafficLeaf(scaleFactor: Float) {
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             TrafficValue(
-                label = "UPLOAD",
+                label = strings.DASHBOARD_UPLOAD,
                 value = formatTrafficBytes(sessionTraffic.uploadedBytes),
                 speed = upSpeed,
                 color = IosActiveBlue,
@@ -1723,7 +1790,7 @@ private fun SessionTrafficLeaf(scaleFactor: Float) {
                 scaleFactor = scaleFactor
             )
             TrafficValue(
-                label = "DOWNLOAD",
+                label = strings.DASHBOARD_DOWNLOAD,
                 value = formatTrafficBytes(sessionTraffic.downloadedBytes),
                 speed = downSpeed,
                 color = IosActiveGreen,
@@ -1739,7 +1806,7 @@ private fun SessionTrafficLeaf(scaleFactor: Float) {
             downColor = IosActiveGreen,
             upColor = IosActiveBlue,
             live = true,
-            height = (56 * scaleFactor).dp,
+            height = (46 * scaleFactor).dp,
         )
     }
 }

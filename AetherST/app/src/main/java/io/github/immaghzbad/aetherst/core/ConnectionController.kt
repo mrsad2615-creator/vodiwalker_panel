@@ -494,7 +494,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // same pin is used here and in the pre-warm, so the two configurations match and the core is adopted.
             val turboPin = if (turboMode && !strongMode) turboRememberedLink(config) else null
             val sessionBase = if (turboPin != null) applySavedBest(config, turboPin) else config
-            val chainSearchWanted = strongMode && config.psiphonEnabled && !config.psiphonOnly && scoutSearchAllowed(config) &&
+            val chainSearchWanted = strongMode && selectedPsiphonChain(config) && scoutSearchAllowed(config) &&
                 (config.protocol == AetherProtocol.WG || config.protocol == AetherProtocol.GOOL)
             val useMux = usesScoutLayout(config)
             val userPort = config.socksPort.toIntOrNull() ?: 1819
@@ -558,9 +558,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
             }
             // Strong/Turbo may select another compatible core route for this session, but they never turn a chain
-            // on or off or change its configuration. Psiphon is in the path only when the user enabled the chain
-            // (Psiphon over the direct core) or as the emergency last resort; optimization never adds a layer itself.
-            val psiphonSupported = PsiphonController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.PSIPHON
+            // on or off or change its configuration. Psiphon is in the path only when the user enabled and selected
+            // its provider; last-resort use also requires its fallback toggle. Optimization never adds a layer itself.
+            // isSupported requires the Psiphon toggle and provider selection but deliberately allows psiphonOnly:
+            // that is an explicit Psiphon choice too, even though it is not a Psiphon-over-core chain.
+            val psiphonSupported = PsiphonController.isSupported(effectiveConfig)
             val torSupported = TorController.isSupported(effectiveConfig) && effectiveConfig.chainProvider == ChainProvider.TOR
             val bindHost = if (effectiveConfig.shareHotspot) "0.0.0.0" else "127.0.0.1"
             activeCorePort = corePort
@@ -583,7 +585,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     m.setCoreRouteClassifier(withContext(Dispatchers.Default) { IranSplit.classifier(config) { asset -> runCatching { appContext.assets.open(asset).bufferedReader().use { it.readText() } }.getOrNull() } })
                     // A destination the core refuses twice with no other road: Psiphon comes up as a side road for it
                     // (only when Psiphon is there to raise — otherwise the mux keeps its plain byte copying).
-                    if (config.psiphonEnabled && !config.psiphonOnly) {
+                    if (selectedPsiphonChain(config)) {
                         m.rescueCapable = true
                         m.onDestinationStuck = { dest -> raiseRescueChain(dest) }
                     }
@@ -1418,7 +1420,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     private fun raiseRescueChain(dest: String) {
         val attemptId = activeAttemptId.get()
         val cfg = scoutSessionConfig ?: liveConfig()
-        if (!cfg.psiphonEnabled || cfg.psiphonOnly || !PsiphonController.isSupported(cfg)) return
+        if (!selectedPsiphonChain(cfg) || !PsiphonController.isSupported(cfg)) return
         if (_status.value != ConnectionStatus.RUNNING || mux?.isActive != true) return
         if (chainTunnelsUp() || Bridge.lastResortActive.value) return
         if (rescueRaiseJob?.isActive == true) return
@@ -1562,6 +1564,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         label: String,
         attemptId: Long? = null,
     ): Boolean {
+        if (!PsiphonController.isSupported(cfg)) {
+            LogRepository.i("[Controller] Psiphon start suppressed: it is not the explicitly selected chain provider")
+            return false
+        }
         if (attemptId != null && activeAttemptId.get() != attemptId) return false
         if (PsiphonController.isRunning()) {
             LogRepository.i("[Controller] Psiphon already running -> reusing its tunnel")
@@ -1579,13 +1585,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /** Turbo: Psiphon is raised while the core validates; it dials the HTTP mux, which answers as soon as the core does. */
     private fun startPsiphonEarly(cfg: AetherConfig) {
-        if (PsiphonController.isRunning()) return
+        if (!selectedPsiphonChain(cfg) || PsiphonController.isRunning()) return
         earlyPsiphon = true
         val port = httpEntryPoint(cfg)
         scope.launch {
             runCatching {
                 psiphonStartMutex.withLock {
-                    if (PsiphonController.isRunning()) return@withLock
+                    if (!selectedPsiphonChain(cfg) || PsiphonController.isRunning()) return@withLock
                     val ok = runNativeBounded<Unit>(30000L, "Turbo.Psiphon.start") { PsiphonController.start(appContext, cfg, upstream = "http://127.0.0.1:$port") } != null
                     LogRepository.i("[Turbo] Psiphon ${if (ok) "started" else "did not start"} in parallel with the core (upstream http://127.0.0.1:$port)")
                 }
@@ -1707,14 +1713,22 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * Last resort: the direct link did not come up on this network, Psiphon comes up on its own so the user is not
-     * left offline (the dashboard says so). True when the fallback was started; the caller then leaves the direct
-     * path. The session config stays pure: only this attempt rides on Psiphon.
+     * Last resort: the direct link did not come up on this network. Psiphon may carry this attempt only when the user
+     * explicitly selected its chain and enabled the fallback; otherwise the direct connect fails closed. True when
+     * the fallback was started; the session config stays pure and only this attempt rides on Psiphon.
      */
     private suspend fun startLastResort(config: AetherConfig, attemptId: Long, bindHost: String, corePort: Int): Boolean {
         val psiphonLibraryPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
-        if (!config.lastResortFallback || !psiphonLibraryPresent || activeAttemptId.get() != attemptId) return false
-        LogRepository.w("[Controller] active direct core route ${config.protocol} failed -> last-resort fallback: Psiphon")
+        if (!ConnectionStartPolicy.mayStartPsiphonLastResort(
+                selectedPsiphonChain = selectedPsiphonChain(config),
+                lastResortFallbackEnabled = config.lastResortFallback,
+            )
+        ) {
+            LogRepository.i("[Controller] last-resort Psiphon suppressed: it must be explicitly selected and enabled")
+            return false
+        }
+        if (!psiphonLibraryPresent || activeAttemptId.get() != attemptId) return false
+        LogRepository.w("[Controller] active direct core route ${config.protocol} failed -> explicitly selected last-resort Psiphon")
         stopScout()
         psiphonChaining = true
         Bridge.dualLayerActive.value = false
@@ -1731,6 +1745,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     private suspend fun startPsiphonOnly(config: AetherConfig, attemptId: Long) {
+        // Psiphon-only is a valid explicit provider choice even though it is not a Psiphon-over-core chain.
+        if (!PsiphonController.isSupported(config)) {
+            abortPsiphonOnly("Psiphon-only mode requires Psiphon to be explicitly enabled and selected")
+        }
         // A Psiphon left trying by the two-layer link is reused here rather than started a second time.
         if (!PsiphonController.isRunning()) {
             startPsiphonOnce(config, null, "Psiphon.start")
@@ -2471,7 +2489,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val coreCfg = preWarmCoreCfg(config)
             val sameWarmConfig = preWarmConfig?.coreSignature() == coreCfg.coreSignature()
             val warmStartPending = preWarmStartJob?.isActive == true
-            val psiphonFirst = config.psiphonEnabled && config.protocol == AetherProtocol.MASQUE && config.psiphonMasqueOrder.lowercase().trim() == "psiphon_first"
+            val psiphonFirst = selectedPsiphonChain(config) && config.protocol == AetherProtocol.MASQUE && config.psiphonMasqueOrder.lowercase().trim() == "psiphon_first"
             val skip = when {
                 !config.instantConnect -> "disabled in settings"
                 config.strongConnection && scoutSearchAllowed(config) -> "strong connection measures before the connect"
@@ -2765,15 +2783,21 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      */
     private suspend fun bridgeOverPsiphonDirect(cfg: AetherConfig, attemptId: Long): Boolean {
         if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING) return false
+        if (!ConnectionStartPolicy.mayStartSelectedPsiphonBridge(
+                selectedPsiphonChain = selectedPsiphonChain(cfg),
+                dualLayerEnabled = cfg.dualLayer,
+                lastResortFallbackEnabled = cfg.lastResortFallback,
+            )
+        ) return false
         if (Bridge.lastResortActive.value || chainOnDirectBridge) return false
-        LogRepository.w("[Controller] the direct path is silent/too weak and no measured route can replace it -> Psiphon is restarted without the upstream until a measured link takes over")
+        LogRepository.w("[Controller] the direct path is silent/too weak and no measured route can replace it -> explicitly selected Psiphon is restarted without the upstream until a measured link takes over")
         return try {
             psiphonStartMutex.withLock {
                 runCatching { PsiphonController.stop() }
                 delay(600.milliseconds)
                 if (activeAttemptId.get() == attemptId) {
                     runNativeBounded<Unit>(30_000L, "Bridge.PsiphonDirect.start") {
-                        PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = null)
+                        PsiphonController.start(appContext, cfg, upstream = null)
                     }
                 }
             }
@@ -2816,6 +2840,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             delay(CHAIN_RESTORE_DELAY_MS)
             val cfg = scoutSessionConfig ?: liveConfig()
             if (activeAttemptId.get() != attemptId || _status.value != ConnectionStatus.RUNNING || !chainOnDirectBridge) return@launch
+            if (!selectedPsiphonChain(cfg)) {
+                LogRepository.i("[Controller] Psiphon underlay restore suppressed: the chain is no longer explicitly selected")
+                return@launch
+            }
             if (LinkProbe.ping(activeCorePort, "chain-restore") < 0) {
                 LogRepository.i("[Controller] the new link does not answer yet -> Psiphon stays direct for now")
                 chainRestoreJob = null
@@ -2828,7 +2856,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 delay(600.milliseconds)
                 if (activeAttemptId.get() == attemptId) {
                     runNativeBounded<Unit>(30_000L, "Bridge.PsiphonUpstream.restore") {
-                        PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = "http://127.0.0.1:${httpEntryPoint(cfg)}")
+                        PsiphonController.start(appContext, cfg, upstream = "http://127.0.0.1:${httpEntryPoint(cfg)}")
                     }
                 }
             }
@@ -2943,7 +2971,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     /** Routes can be scouted only when the session can keep its non-core settings intact during a core swap. */
     private fun scoutSupported(cfg: AetherConfig): Boolean {
-        if (cfg.psiphonEnabled || cfg.psiphonOnly || cfg.torEnabled || cfg.cloakEnabled || cfg.mimEnabled) return false
+        if (selectedPsiphonChain(cfg) || cfg.psiphonOnly || cfg.torEnabled || cfg.cloakEnabled || cfg.mimEnabled) return false
         if (cfg.connectionMode == ConnectionMode.TUNNEL && cfg.tunnelEngine != TunnelEngine.HEV_TUN2SOCKS) return false
         return ScoutRoutePlanner.compatibleProtocols(cfg).isNotEmpty()
     }
@@ -2954,10 +2982,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * to WG and GOOL; it never restarts or changes the user's configured chain.
      */
     private fun scoutSearchAllowed(cfg: AetherConfig): Boolean {
-        if (cfg.psiphonEnabled && !cfg.psiphonOnly &&
+        if (selectedPsiphonChain(cfg) &&
             (cfg.protocol == AetherProtocol.WG || cfg.protocol == AetherProtocol.GOOL)
         ) {
-            if (cfg.chainProvider != ChainProvider.PSIPHON || cfg.torEnabled || cfg.cloakEnabled || cfg.mimEnabled) return false
+            if (cfg.torEnabled || cfg.cloakEnabled || cfg.mimEnabled) return false
             if (cfg.connectionMode == ConnectionMode.TUNNEL && cfg.tunnelEngine != TunnelEngine.HEV_TUN2SOCKS) return false
             return ScoutRoutePlanner.compatibleProtocols(cfg).isNotEmpty()
         }
@@ -2971,10 +2999,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * Psiphon-only has no core to split for.
      */
     private fun usesScoutLayout(cfg: AetherConfig): Boolean =
-        ((cfg.strongConnection || cfg.turboConnect) && scoutSearchAllowed(cfg)) || (cfg.psiphonEnabled && !cfg.psiphonOnly)
+        ((cfg.strongConnection || cfg.turboConnect) && scoutSearchAllowed(cfg)) || selectedPsiphonChain(cfg)
 
-    private fun selectedPsiphonChain(cfg: AetherConfig): Boolean =
-        cfg.psiphonEnabled && !cfg.psiphonOnly && cfg.chainProvider == ChainProvider.PSIPHON
+    private fun selectedPsiphonChain(cfg: AetherConfig): Boolean = cfg.isPsiphonChainSelected()
 
     /** Port the core itself listens on: the configured one, or +1 when the mux owns the configured one. */
     private fun corePortFor(cfg: AetherConfig): Int {
@@ -3928,13 +3955,18 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     /**
-     * Flagship/strong mode never leaves the user offline: when the selected direct core route cannot come
-     * up, Psiphon is raised on its own, exactly like the direct branch's last resort. Strict mode (flagship off)
-     * or the emergency toggle off keeps the failure.
+     * Strong mode can use Psiphon-only as a last resort only for an explicitly selected Psiphon chain with the
+     * fallback enabled. Otherwise a failed direct route remains a failure rather than silently changing egress.
      */
     private suspend fun lastResortPsiphon(base: AetherConfig, attemptId: Long, reason: String) {
         val libraryPresent = runCatching { Class.forName("ca.psiphon.PsiphonTunnel") }.isSuccess
-        if (!base.dualLayer || !base.lastResortFallback || !libraryPresent || activeAttemptId.get() != attemptId) {
+        if (!base.dualLayer ||
+            !ConnectionStartPolicy.mayStartPsiphonLastResort(
+                selectedPsiphonChain = selectedPsiphonChain(base),
+                lastResortFallbackEnabled = base.lastResortFallback,
+            ) ||
+            !libraryPresent || activeAttemptId.get() != attemptId
+        ) {
             throw IllegalStateException(reason)
         }
         LogRepository.w("[Controller] $reason -> last-resort fallback: Psiphon")
@@ -3994,8 +4026,12 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 delay(600.milliseconds)
                 if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) break
                 val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
+                if (!selectedPsiphonChain(cfg)) {
+                    LogRepository.w("[Controller] Psiphon chain restart suppressed: the chain is no longer explicitly selected")
+                    break
+                }
                 runNativeBounded<Unit>(30_000L, "Psiphon.chain.restart") {
-                    PsiphonController.start(appContext, cfg.copy(psiphonEnabled = true, psiphonOnly = false), upstream = upstream)
+                    PsiphonController.start(appContext, cfg, upstream = upstream)
                 }
                 downSince = 0L
             }
@@ -4116,7 +4152,11 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      * its turn. False when the bound is hit, exactly like a core that gave up.
      */
     private suspend fun startAetherBounded(config: AetherConfig, bindAddress: String, attemptId: Long): Boolean {
-        val bound = if (config.lastResortFallback) CORE_BRING_UP_BOUND_MS else null
+        val hasSelectedLastResort = ConnectionStartPolicy.mayStartPsiphonLastResort(
+            selectedPsiphonChain = selectedPsiphonChain(config),
+            lastResortFallbackEnabled = config.lastResortFallback,
+        )
+        val bound = if (hasSelectedLastResort) CORE_BRING_UP_BOUND_MS else null
         if (bound == null) return startAetherInternal(config, bindAddress, attemptId)
         return try {
             startAetherInternal(config, bindAddress, attemptId, maxWaitMs = bound)

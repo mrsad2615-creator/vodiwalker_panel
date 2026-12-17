@@ -44,9 +44,9 @@ object PsiphonController {
         vpnServiceRef = WeakReference(service)
     }
 
-    fun isSupported(config: AetherConfig): Boolean {
-        return config.psiphonEnabled
-    }
+    /** A centralized start guard: standalone Psiphon is valid, but a toggle without provider selection is not. */
+    fun isSupported(config: AetherConfig): Boolean =
+        ConnectionStartPolicy.isPsiphonExplicitlySelected(config.psiphonEnabled, config.chainProvider)
 
     fun getUpstreamProxy(): String {
         return "socks5://127.0.0.1:${tunnelState.socksPort()}"

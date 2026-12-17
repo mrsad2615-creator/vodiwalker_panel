@@ -1,5 +1,6 @@
 package io.github.immaghzbad.aetherst.core
 
+import io.github.immaghzbad.aetherst.shared.model.ChainProvider
 import io.github.immaghzbad.aetherst.shared.model.ConnectionMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 
@@ -48,12 +49,23 @@ internal object ConnectionStartPolicy {
     fun isSelectedChainUnderlayReady(status: ConnectionStatus): Boolean =
         isDataPlaneValidated(status) || status == ConnectionStatus.RUNNING
 
+    /** A Psiphon toggle alone is not a selection when another provider owns the configured chain. */
+    fun isPsiphonExplicitlySelected(psiphonEnabled: Boolean, chainProvider: ChainProvider): Boolean =
+        psiphonEnabled && chainProvider == ChainProvider.PSIPHON
+
+    /** Startup last-resort fallback is permitted only when the user selected Psiphon and enabled the fallback. */
+    fun mayStartPsiphonLastResort(
+        selectedPsiphonChain: Boolean,
+        lastResortFallbackEnabled: Boolean,
+    ): Boolean = selectedPsiphonChain && lastResortFallbackEnabled
+
     /** A live recovery bridge requires the selected provider, enabled dual-layer recovery, and last-resort permission. */
     fun mayStartSelectedPsiphonBridge(
         selectedPsiphonChain: Boolean,
         dualLayerEnabled: Boolean,
         lastResortFallbackEnabled: Boolean,
-    ): Boolean = selectedPsiphonChain && dualLayerEnabled && lastResortFallbackEnabled
+    ): Boolean = selectedPsiphonChain && dualLayerEnabled &&
+        mayStartPsiphonLastResort(selectedPsiphonChain, lastResortFallbackEnabled)
 
     /** A network loss matters to the session only while reconnect is enabled and a live TUN session owns it. */
     fun shouldMarkReconnectingOnNetworkLoss(

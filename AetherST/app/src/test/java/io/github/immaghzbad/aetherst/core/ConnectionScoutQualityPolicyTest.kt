@@ -18,10 +18,24 @@ class ConnectionScoutQualityPolicyTest {
     }
 
     @Test
-    fun meteredPreconnectSkipsRepeatDownloadAndCapsRequestedPayload() {
+    fun startupLatencyConfidenceRemainsSeparateFromLiveHandoffThroughputConfirmation() {
+        val oneDownload = candidate(latencyMs = 400, kbps = 30_000, score = 0.7f, samples = 2).copy(throughputSamples = 1)
+
+        assertTrue(ConnectionScout.strongEnough(oneDownload, tested = 1))
+        assertTrue(LinkIntelligence.isPromotionEligible(oneDownload))
+        assertFalse(LinkIntelligence.isSafeHandoffEligible(oneDownload))
+    }
+
+    @Test
+    fun meteredCandidatesKeepOneDownloadAndCannotMeetLiveHandoffEvidence() {
         assertNull(ConnectionScout.preconnectConfirmAboveScore(metered = true))
         assertTrue(ConnectionScout.preconnectConfirmAboveScore(metered = false) == ConnectionScout.GOOD_LINK_SCORE)
         assertEquals(1, ConnectionScout.METERED_DOWNLOAD_REQUEST_LIMIT)
+        assertEquals(1, ConnectionScout.candidateDownloadRequestLimit(metered = true))
+        assertEquals(3, ConnectionScout.candidateDownloadRequestLimit(metered = false))
+        val oneMeteredDownload = candidate(latencyMs = 400, kbps = 30_000, score = 0.9f, samples = 3)
+            .copy(throughputSamples = ConnectionScout.METERED_DOWNLOAD_REQUEST_LIMIT)
+        assertFalse(LinkIntelligence.isSafeHandoffEligible(oneMeteredDownload))
         assertEquals(3, ConnectionScout.UNMETERED_DOWNLOAD_REQUEST_LIMIT)
         assertEquals(
             ConnectionScout.METERED_MAX_CANDIDATES.toLong() * ConnectionScout.METERED_PROBE_BYTES,

@@ -63,6 +63,7 @@ class LinkIntelligenceTest {
             kbps = 1_000,
             score = 0.30f,
             samples = 3,
+            throughputSamples = 2,
         )
         val contender = current.copy(endpoint = "188.114.96.1:2408", kbps = 1_300, score = 0.45f)
         val direct = LinkIntelligence.decide(
@@ -92,6 +93,56 @@ class LinkIntelligenceTest {
     }
 
     @Test
+    fun liveHandoffRequiresIndependentThroughputSamplesWithoutReinterpretingLatencySamples() {
+        val current = candidate("wg", "udp", ScoutRoutePlanner.DIRECT_PATH).copy(
+            ok = true,
+            latencyMs = 300,
+            kbps = 1_000,
+            score = 0.30f,
+            samples = 3,
+            throughputSamples = 2,
+        )
+        val oneDownload = current.copy(
+            endpoint = "188.114.96.1:2408",
+            latencyMs = 180,
+            kbps = 2_000,
+            score = 0.9f,
+            samples = 3,
+            throughputSamples = 1,
+        )
+
+        assertEquals(3, oneDownload.samples)
+        assertEquals(1, oneDownload.throughputSamples)
+        assertTrue(LinkIntelligence.isPromotionEligible(oneDownload))
+        assertFalse(LinkIntelligence.isSafeHandoffEligible(oneDownload))
+        val rejected = LinkIntelligence.decide(
+            current = current,
+            currentSamples = 3,
+            best = oneDownload,
+            bestSamples = oneDownload.samples,
+            bestReliability = 1f,
+            faded = false,
+            busy = false,
+        )
+        assertFalse(rejected.switch)
+        assertEquals("candidate throughput lacks independent confirmation", rejected.reason)
+
+        val repeated = oneDownload.copy(throughputSamples = 2)
+        assertTrue(LinkIntelligence.isSafeHandoffEligible(repeated))
+        assertTrue(
+            LinkIntelligence.decide(
+                current = current,
+                currentSamples = 3,
+                best = repeated,
+                bestSamples = repeated.samples,
+                bestReliability = 1f,
+                faded = false,
+                busy = false,
+            ).switch,
+        )
+    }
+
+    @Test
     fun incompleteOrSubFloorCandidatesCannotBePromotedEvenWhenTheCurrentLinkIsSilent() {
         val route = candidate("wg", "udp", ScoutRoutePlanner.DIRECT_PATH)
         val incomplete = route.copy(ok = true, latencyMs = 120, kbps = -1, score = 0.9f, samples = 3)
@@ -114,7 +165,7 @@ class LinkIntelligenceTest {
             assertEquals("candidate has no usable data-plane measurement", decision.reason)
         }
 
-        val usable = incomplete.copy(kbps = LinkJudgement.USABLE_KBPS)
+        val usable = incomplete.copy(kbps = LinkJudgement.USABLE_KBPS, throughputSamples = 2)
         assertTrue(LinkIntelligence.isPromotionEligible(usable))
         assertTrue(
             LinkIntelligence.decide(

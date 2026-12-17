@@ -27,8 +27,8 @@ class ConnectionQualityDiagnosticsTest {
     fun aggregateUsesSuccessfulSamplesAndDoesNotTreatFailuresAsZero() {
         val summary = ConnectionQualityDiagnostics.summarize(
             listOf(
-                candidate(latencyMs = 100, kbps = 1_000, samples = 2, ok = true),
-                candidate(latencyMs = 300, kbps = 3_000, samples = 3, ok = true),
+                candidate(latencyMs = 100, kbps = 1_000, samples = 2, throughputSamples = 1, ok = true),
+                candidate(latencyMs = 300, kbps = 3_000, samples = 3, throughputSamples = 2, ok = true),
                 candidate(latencyMs = -1, kbps = -1, samples = 0, ok = false),
             ),
         )
@@ -36,7 +36,8 @@ class ConnectionQualityDiagnosticsTest {
         assertEquals(3, summary.tested)
         assertEquals(2, summary.succeeded)
         assertEquals(1, summary.failed)
-        assertEquals(5, summary.sampleCount)
+        assertEquals(5, summary.rttSampleCount)
+        assertEquals(3, summary.throughputSampleCount)
         assertEquals(200, summary.rttP50Ms)
         assertEquals(300, summary.rttP90Ms)
         assertEquals(2_000, summary.throughputP50Kbps)
@@ -79,6 +80,7 @@ class ConnectionQualityDiagnosticsTest {
         assertEquals("clear_gain", ConnectionQualityDiagnostics.decisionReasonCode("clearly stronger"))
         assertEquals("gain_below_margin", ConnectionQualityDiagnostics.decisionReasonCode("not enough gain"))
         assertEquals("throughput_guard", ConnectionQualityDiagnostics.decisionReasonCode("throughput 100 < 200 × 1.25"))
+        assertEquals("throughput_unconfirmed", ConnectionQualityDiagnostics.decisionReasonCode("candidate throughput lacks independent confirmation"))
         assertEquals("other", ConnectionQualityDiagnostics.decisionReasonCode("some arbitrary text"))
     }
 
@@ -87,6 +89,7 @@ class ConnectionQualityDiagnosticsTest {
         latencyMs: Int = -1,
         kbps: Int = -1,
         samples: Int = 1,
+        throughputSamples: Int = 0,
         ok: Boolean = false,
     ) = ScoutCandidate(
         label = "WireGuard",
@@ -99,5 +102,6 @@ class ConnectionQualityDiagnosticsTest {
         score = 0f,
         ok = ok,
         samples = samples,
+        throughputSamples = throughputSamples,
     )
 }

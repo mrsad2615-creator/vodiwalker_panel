@@ -23,6 +23,9 @@ object LinkIntelligence {
     const val SIGNAL_THROUGHPUT = 2
     const val SIGNAL_TREND = 3
 
+    /** A live handoff needs two successful HTTP downloads, independent of the latency-request sample count. */
+    const val SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES = 2
+
     private const val KEY_MEMORY = "scout_edge_memory"
     private const val KEY_TUNING = "scout_agent_tuning"
     private const val MEMORY_TTL_MS = 7 * 24 * 60 * 60 * 1000L
@@ -194,12 +197,17 @@ object LinkIntelligence {
         utility(candidate.score, candidate.samples, reliability)
 
     /**
-     * Whether this candidate may be adopted or switched onto. A successful latency request alone is only evidence
-     * that some traffic answered; promotion also requires a measured, usable download through the same route.
+     * Whether this candidate can be promoted at startup. A successful latency request alone is only evidence that
+     * some traffic answered; promotion also requires a usable download through the same route. Live handoffs apply
+     * the stricter [isSafeHandoffEligible] rule and require independently repeated throughput evidence.
      */
     fun isPromotionEligible(candidate: ScoutCandidate): Boolean =
         candidate.ok && candidate.samples > 0 &&
             LinkJudgement.hasUsableDataPlane(candidate.latencyMs, candidate.kbps)
+
+    /** Live handoff evidence is stricter than startup promotion: the reported speed must have two downloads behind it. */
+    fun isSafeHandoffEligible(candidate: ScoutCandidate): Boolean =
+        isPromotionEligible(candidate) && candidate.throughputSamples >= SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES
 
     /** The switch decision, with everything it was based on so the log can say it in one line. */
     class Decision(
@@ -234,6 +242,9 @@ object LinkIntelligence {
         val curU = cur?.takeIf { it.ok }?.let { utility(it.score, currentSamples, 1f) } ?: 0f
         if (!isPromotionEligible(best) || bestSamples <= 0) {
             return Decision(false, curU, bestU, margin, cost, "candidate has no usable data-plane measurement")
+        }
+        if (best.throughputSamples < SAFE_HANDOFF_MIN_THROUGHPUT_SAMPLES) {
+            return Decision(false, curU, bestU, margin, cost, "candidate throughput lacks independent confirmation")
         }
         if (cur == null || !cur.ok) {
             return Decision(true, 0f, bestU, margin, cost, "no live link to keep")

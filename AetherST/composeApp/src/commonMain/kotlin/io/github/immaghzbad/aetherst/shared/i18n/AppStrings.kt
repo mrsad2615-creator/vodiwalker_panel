@@ -448,6 +448,11 @@ interface AppStrings {
     val LOGS_LEVEL_DEBUG: String
     val DASHBOARD_NO_UPLINK: String
     val DASHBOARD_RETRY: String
+    val DASHBOARD_PING: String
+    val DASHBOARD_PING_TIMEOUT: String
+    val DASHBOARD_SESSION_TIME: String
+    val DASHBOARD_UPLOAD: String
+    val DASHBOARD_DOWNLOAD: String
     val DASHBOARD_IP_WAIT: String
     val DASHBOARD_IP_ERROR: String
     val DASHBOARD_IP_UNKNOWN: String

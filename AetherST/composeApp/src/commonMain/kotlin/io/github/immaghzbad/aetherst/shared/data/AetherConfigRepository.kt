@@ -44,13 +44,13 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             pureLinkMigrationPending = false
             val cfg = _config.value
             if (cfg.psiphonEnabled || cfg.psiphonOnly || !cfg.lastResortFallback) {
-                LogRepository.i("Upgrading to the two-layer link: Cloudflare tunnel inside Psiphon, single-layer as automatic fallback")
+                LogRepository.i("Upgrading to the two-layer profile: the direct route stays selected; Psiphon fallback requires its chain to be explicitly selected and enabled")
                 val upgraded = enforceWireGuardConstraints(cfg.copy(psiphonEnabled = false, psiphonOnly = false, lastResortFallback = true, dualLayer = true))
                 saveToSettings("", upgraded)
                 saveToSettings("manual_", upgraded)
                 _config.value = upgraded
             } else {
-                LogRepository.i("Two-layer link profile already in place (direct ${cfg.protocol} inside Psiphon, single-layer as fallback)")
+                LogRepository.i("Two-layer profile already in place (direct ${cfg.protocol} selected; Psiphon fallback requires its chain to be explicitly selected and enabled)")
             }
         }
     }
@@ -89,10 +89,9 @@ class AetherConfigRepository private constructor(private val settings: Settings)
     }
 
     /**
-     * One-time move to the two-layer link (v7): Psiphon is no longer "last resort only"; it becomes the inner
-     * road of the Cloudflare tunnel. Psiphon-only stays off, and the single-layer link remains the automatic
-     * fallback. Users coming from the pure-link profile (v6) keep a pure single-layer config except that the
-     * two-layer flag turns on.
+     * One-time migration of the two-layer profile marker (v7). It leaves the direct route selected and keeps
+     * Psiphon-only off; Psiphon can enter the path only after the user explicitly selects and enables its chain. Users
+     * coming from the pure-link profile (v6) keep their single-layer config except that the two-layer flag turns on.
      */
     private fun migratePureLink() {
         if (settings.getBoolean("two_layer_v7", false)) return
@@ -594,7 +593,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             "ultimate" -> base.copy(
                 presetId = "ultimate",
                 // Flagship = pure WireGuard: no chain in front, no TLS fragmenting, turbo scan that reuses the
-                // last good edge, and Psiphon only as the automatic last resort when the direct link fails.
+                // last good edge. The fallback toggle may be on, but Psiphon stays unavailable until explicitly selected.
                 protocol = AetherProtocol.WG,
                 noise = AetherNoise.BALANCED,
                 scanMode = AetherScanMode.TURBO,

@@ -35,8 +35,16 @@ import java.util.Locale
  * connection of the latency probes, so the throughput figure is the link's, not the handshakes'.
  */
 object LinkProbe {
-    /** [samples]: how many of the latency requests answered (1..3) — the agent's confidence in the figure. */
-    data class Result(val latencyMs: Int, val kbps: Int, val ok: Boolean, val failures: Int = 0, val samples: Int = 1)
+    data class Result(
+        val latencyMs: Int,
+        val kbps: Int,
+        val ok: Boolean,
+        val failures: Int = 0,
+        /** Answered HTTP latency requests (1..3), used only as latency confidence. */
+        val samples: Int = 1,
+        /** Successful independent downloads that produced [kbps]; never inferred from [samples]. */
+        val throughputSamples: Int = 0,
+    )
 
     private const val TRACE_URL = "https://www.cloudflare.com/cdn-cgi/trace"
     private const val DOWN_URL = "https://speed.cloudflare.com/__down?bytes=%d"
@@ -123,7 +131,8 @@ object LinkProbe {
          callTimeoutSec: Long = 12,
          windowNs: Long = DOWNLOAD_WINDOW_NS,
         gate: (suspend (latencyMs: Int) -> Boolean)? = null,
-         maxDownloadRequests: Int = 3): Result = withContext(Dispatchers.IO) {
+         maxDownloadRequests: Int = 3,
+         minimumThroughputSamples: Int = 1): Result = withContext(Dispatchers.IO) {
         val c = client(port, callTimeoutSec)
         val ctx = currentCoroutineContext()
         try {
@@ -179,12 +188,16 @@ object LinkProbe {
             var steadySecs = 0.0
             var samplesTaken = 0
             val throughputSamples = ArrayList<Int>(3)
-            // A second download on the same warm connection is useful only for a contender; callers can impose a
-            // strict request limit (metered pre-connect probes use one request even after a failed response).
+            // Ordinarily the second warm-connection download confirms only a contender; a live handoff may require
+            // repeated downloads regardless of the first score. The caller's request limit still caps all attempts.
             var bytes = downloadBytes
             var downloadRequests = 0
             val requestLimit = maxDownloadRequests.coerceAtLeast(0)
-            for (round in 0 until 2) {
+            val minimumSampleCount = minimumThroughputSamples.coerceAtLeast(1)
+            // A strict handoff can spend the remaining request budget to recover from one failed sample and still
+            // collect two successful independent downloads. The ordinary pre-connect measurement remains two rounds.
+            val maxRounds = if (minimumSampleCount > 1) requestLimit else 2
+            for (round in 0 until maxRounds) {
                 // A cancelled search or exhausted request budget must not keep downloading.
                 if (!ctx.isActive || !hasDownloadRequestBudget(downloadRequests, requestLimit)) break
                 downloadRequests += 1
@@ -209,6 +222,7 @@ object LinkProbe {
                 throughputSamples += r.kbps
                 kbps = representativeKbps(throughputSamples)
                 steadySecs = maxOf(steadySecs, r.steadySecs)
+                if (needsMoreThroughputSamples(samplesTaken, minimumSampleCount)) continue
                 if (round > 0 || confirmAboveScore == null) break
                 // Not a contender, or already clearly fast: a second download would cost data for nothing.
                 if (score(best, kbps) < confirmAboveScore || kbps >= STEADY_FAST_KBPS) break
@@ -222,7 +236,7 @@ object LinkProbe {
                         "kbps=$kbps (steady ${STEADY_FMT.format(steadySecs)}s, ${if (samplesTaken > 1) "median of $samplesTaken" else "1 sample"})",
                 )
             }
-            Result(best, kbps, true, failures, samples.size)
+            Result(best, kbps, true, failures, samples.size, samplesTaken)
         } finally {
             // Keep the client (pooled) but drop its idle connections: a probe port is gone in a moment.
             runCatching { c.connectionPool.evictAll() }
@@ -231,6 +245,10 @@ object LinkProbe {
 
     /** True while another HTTP download request fits within the caller's per-candidate budget. */
     internal fun hasDownloadRequestBudget(requestsMade: Int, requestLimit: Int): Boolean = requestsMade < requestLimit
+
+    /** A live handoff may require multiple successful downloads; latency samples never satisfy this count. */
+    internal fun needsMoreThroughputSamples(samplesTaken: Int, minimumSamples: Int): Boolean =
+        samplesTaken < minimumSamples.coerceAtLeast(1)
 
     /** A burst-resistant center estimate for the short steady-state download samples. */
     internal fun representativeKbps(samples: List<Int>): Int {

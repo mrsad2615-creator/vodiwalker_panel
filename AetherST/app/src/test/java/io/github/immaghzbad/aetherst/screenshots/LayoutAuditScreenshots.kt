@@ -28,7 +28,11 @@ import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.fetchSemanticsNode
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
@@ -42,6 +46,8 @@ import io.github.immaghzbad.aetherst.shared.model.AetherConfig
 import io.github.immaghzbad.aetherst.shared.model.AetherProtocol
 import io.github.immaghzbad.aetherst.shared.model.AetherScanMode
 import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
+import io.github.immaghzbad.aetherst.shared.model.LinkNotice
+import io.github.immaghzbad.aetherst.shared.model.LinkNoticeKind
 import io.github.immaghzbad.aetherst.shared.model.FastestResult
 import io.github.immaghzbad.aetherst.shared.model.OnboardingState
 import io.github.immaghzbad.aetherst.shared.model.OnboardingStep
@@ -67,6 +73,7 @@ import io.github.immaghzbad.aetherst.shared.model.RoutingMode
 import io.github.immaghzbad.aetherst.shared.ui.theme.Design
 import java.io.File
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Rule
 import org.junit.Test
@@ -374,6 +381,56 @@ class LayoutAuditScreenshots {
             ip = IpInfo(ip = "104.28.212.9", country = "آلمان", countryCode = "DE"),
             ping = PingState(ms = 38L),
         )
+    }
+
+    @Test
+    fun audit_dashboard_fa_bridged_notice_keeps_route_badge_readable() {
+        val previousNotice = Bridge.linkNotice.value
+        val previousTun = Bridge.tunActive.value
+        val previousDualLayer = Bridge.dualLayerActive.value
+        val previousPsiphon = Bridge.psiphonConnected.value
+        val previousScout = Bridge.scoutState.value
+        val previousConnectDuration = Bridge.connectDurationMs.value
+        val previousConnectInstant = Bridge.connectInstant.value
+        Bridge.linkNotice.value = LinkNotice(LinkNoticeKind.BRIDGED, at = System.currentTimeMillis())
+        Bridge.tunActive.value = true
+        Bridge.dualLayerActive.value = true
+        Bridge.psiphonConnected.value = true
+        Bridge.scoutState.value = null
+        Bridge.connectDurationMs.value = null
+        Bridge.connectInstant.value = false
+        try {
+            frame("audit_dashboard_fa_bridged_notice", rtl = true, fa = true, fontScale = 1f) {
+                Dashboard(
+                    fa = true,
+                    status = ConnectionStatus.RUNNING,
+                    elapsed = 4 * 60L + 8L,
+                    ip = IpInfo(ip = "172.233.255.24"),
+                    ping = PingState(error = "timeout"),
+                    cfg = config(fa = true).copy(
+                        protocol = AetherProtocol.WG,
+                        dualLayer = true,
+                        psiphonEnabled = true,
+                    ),
+                )
+            }
+            composeTestRule.onNodeWithTag("status_link_notice").assertExists()
+            composeTestRule.onNodeWithText(StringsFa.DASHBOARD_PING_TIMEOUT).assertExists()
+            val cardHeightDp = composeTestRule.onNodeWithTag("status_hero_card")
+                .fetchSemanticsNode().boundsInRoot.height / composeTestRule.density.density
+            val protocolWidthDp = composeTestRule.onNodeWithTag("status_protocol_badge")
+                .fetchSemanticsNode().boundsInRoot.width / composeTestRule.density.density
+            assertTrue("Status card should wrap its content, not fill the phone height: ${cardHeightDp}dp", cardHeightDp < 520f)
+            assertTrue("Protocol badge should remain horizontal and readable: ${protocolWidthDp}dp", protocolWidthDp >= 50f)
+        } finally {
+            Bridge.linkNotice.value = previousNotice
+            Bridge.tunActive.value = previousTun
+            Bridge.dualLayerActive.value = previousDualLayer
+            Bridge.psiphonConnected.value = previousPsiphon
+            Bridge.scoutState.value = previousScout
+            Bridge.connectDurationMs.value = previousConnectDuration
+            Bridge.connectInstant.value = previousConnectInstant
+        }
     }
 
     /**

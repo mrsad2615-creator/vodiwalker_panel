@@ -115,6 +115,16 @@ public final class RuntimeProbe extends Instrumentation {
         }
     }
 
+    private String accessibilityPackage() {
+        try {
+            android.view.accessibility.AccessibilityNodeInfo node = getUiAutomation().getRootInActiveWindow();
+            if (node == null) return "null";
+            CharSequence value = node.getPackageName();
+            node.recycle();
+            return value == null ? "null" : value.toString();
+        } catch (Throwable error) { return error.toString(); }
+    }
+
     private String hit(View view, int x, int y, int depth) {
         if (view == null || depth > 28 || view.getVisibility() != View.VISIBLE) return "";
         Rect rect = new Rect();
@@ -226,15 +236,51 @@ public final class RuntimeProbe extends Instrumentation {
         result.putString("home_content", String.valueOf(container.getChildCount()));
 
         final Object recycler = field(main, "shortcutsListView");
-        waitUntil(new Check() { public boolean ok() throws Exception {
-            if (!activity.hasWindowFocus()) return false;
-            Object holder = call(recycler, "findViewHolderForAdapterPosition", new Class<?>[] { int.class }, 1);
-            if (holder == null) return false;
-            View tab = (View) holder.getClass().getField("itemView").get(holder);
-            Object animator = call(recycler, "getItemAnimator", new Class<?>[0]);
-            return tab.isShown() && ((Integer) call(recycler, "getScrollState", new Class<?>[0])) == 0 &&
-                    (animator == null || !((Boolean) call(animator, "isRunning", new Class<?>[0])));
-        }}, "Messenger tab did not become visible and idle with window focus", 12);
+        final boolean[] broughtForward = new boolean[1];
+        final long focusStart = SystemClock.uptimeMillis();
+        try {
+            waitUntil(new Check() { public boolean ok() throws Exception {
+                boolean focus = activity.hasWindowFocus();
+                result.putString("focus_activity", String.valueOf(focus));
+                result.putString("focus_decor", String.valueOf(activity.getWindow().getDecorView().hasWindowFocus()));
+                result.putString("activity_finishing", String.valueOf(activity.isFinishing()));
+                result.putString("activity_resumed", String.valueOf(target(ACTIVITY).getField("isResumed").getBoolean(null)));
+                result.putString("window_visibility", String.valueOf(activity.getWindow().getDecorView().getWindowVisibility()));
+                result.putString("recycler_shown", String.valueOf(((View) recycler).isShown()));
+                Object holder = call(recycler, "findViewHolderForAdapterPosition", new Class<?>[] { int.class }, 1);
+                result.putString("tab_holder", holder == null ? "null" : holder.getClass().getName());
+                boolean shown = false;
+                if (holder != null) {
+                    View tab = (View) holder.getClass().getField("itemView").get(holder);
+                    shown = tab.isShown();
+                    result.putString("tab_shown", String.valueOf(shown));
+                    result.putString("tab_enabled", String.valueOf(tab.isEnabled()));
+                    result.putString("tab_attached", String.valueOf(tab.isAttachedToWindow()));
+                    Rect rect = new Rect();
+                    tab.getGlobalVisibleRect(rect);
+                    result.putString("tab_rect", rect.toShortString());
+                }
+                int scroll = (Integer) call(recycler, "getScrollState", new Class<?>[0]);
+                Object animator = call(recycler, "getItemAnimator", new Class<?>[0]);
+                boolean running = animator != null && (Boolean) call(animator, "isRunning", new Class<?>[0]);
+                result.putString("scroll_state", String.valueOf(scroll));
+                result.putString("animator_running", String.valueOf(running));
+                if (!focus && !broughtForward[0] && SystemClock.uptimeMillis() - focusStart > 2000) {
+                    broughtForward[0] = true;
+                    result.putString("accessibility_package", accessibilityPackage());
+                    Intent foreground = new Intent(Intent.ACTION_MAIN);
+                    foreground.setClassName(TARGET, ACTIVITY);
+                    foreground.addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    foreground.putExtra("fromIntro", true);
+                    activity.startActivity(foreground);
+                }
+                return focus && shown && scroll == 0 && !running;
+            }}, "Messenger tab did not become visible and idle with window focus", 12);
+        } catch (AssertionError error) {
+            result.putString("accessibility_package", accessibilityPackage());
+            capture("focus");
+            throw error;
+        }
         waitForIdleSync();
         Object holder = call(recycler, "findViewHolderForAdapterPosition", new Class<?>[] { int.class }, 1);
         require(holder != null, "Messenger tab holder not found");

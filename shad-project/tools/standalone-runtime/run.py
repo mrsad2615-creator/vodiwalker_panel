@@ -100,7 +100,7 @@ def main() -> int:
         run('uiautomator', 'shell', 'uiautomator', 'dump', '/sdcard/shad-standalone.xml')
         ui = run('ui', 'shell', 'cat', '/sdcard/shad-standalone.xml')
         run('screenshot', 'exec-out', 'screencap', '-p', timeout=30, binary=True)
-        for state in ('home', 'touch', 'messenger'):
+        for state in ('focus', 'home', 'touch', 'messenger'):
             for extension in ('png', 'xml'):
                 name = 'probe-' + state + '-' + extension
                 result = run(name, 'exec-out' if extension == 'png' else 'shell', 'cat',

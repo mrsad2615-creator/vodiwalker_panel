@@ -72,10 +72,11 @@ class StandaloneTests(unittest.TestCase):
     def test_probe_waits_for_focus_and_sends_real_touch_events(self):
         source = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/RuntimeProbe.java').read_text(encoding='utf-8')
         for value in ('activity.hasWindowFocus()', 'getScrollState', 'getItemAnimator', 'InputDevice.SOURCE_TOUCHSCREEN',
-                      'SystemClock.sleep(100)', 'touch_hit', 'capture("home")', 'selection_after_touch'):
+                      'SystemClock.sleep(100)', 'touch_hit', 'capture("home")', 'selection_after_touch', 'focus_activity',
+                      'tab_shown', 'accessibility_package', 'FLAG_ACTIVITY_REORDER_TO_FRONT'):
             self.assertIn(value, source)
         driver = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/run.py').read_text(encoding='utf-8')
-        self.assertIn("for state in ('home', 'touch', 'messenger')", driver)
+        self.assertIn("for state in ('focus', 'home', 'touch', 'messenger')", driver)
         self.assertIn("'exec-out' if extension == 'png'", driver)
 
     def test_invalid_drawable_stubs_use_same_resource_png(self):

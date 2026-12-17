@@ -3,17 +3,8 @@ name: Build & Publish HADAF Release APK
 on:
   workflow_dispatch:
   push:
-    # Only build the Android app when its own sources change; the repository
-    # also hosts the VodiWalker panel (Python), and panel-only pushes should
-    # not spend 45 minutes on an APK build.
-    paths:
-      - "app/**"
-      - "core/**"
-      - "domain/**"
-      - "feature/**"
-      - "gradle/**"
-      - "*.gradle.kts"
-      - "gradle.properties"
+    branches:
+      - arena/b325af42-vodiwalker-panel
 
 permissions:
   contents: write

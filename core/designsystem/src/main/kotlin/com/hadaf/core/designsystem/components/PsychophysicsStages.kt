@@ -118,9 +118,9 @@ fun SearchFieldStage(
     val barHalfField = 0.075f
 
     val placed = remember(items) {
-        val targets = items.map { item ->
+        val targets = items.mapIndexed { index, item ->
             SearchFieldGeometry.Target(
-                id = item.index,
+                id = index,
                 lateral = (item.normalizedX - 0.5f) * 2f,
                 depth = (1f - item.normalizedY).coerceIn(0.03f, 0.92f)
             )
@@ -144,9 +144,9 @@ fun SearchFieldStage(
             searchGroundPlane(horizon = horizon, unit = unit, gridColor = colors.inkMuted)
 
             // Far first, so a nearer bar covers a further one and the depth order is legible.
-            val ordered = items.sortedByDescending { placed[it.index]?.depth ?: 0f }
-            ordered.forEach { item ->
-                val marker = placed[item.index] ?: return@forEach
+            val ordered = items.withIndex().sortedByDescending { (index, _) -> placed[index]?.depth ?: 0f }
+            ordered.forEach { (index, item) ->
+                val marker = placed[index] ?: return@forEach
                 val center = Offset(
                     horizon.x + marker.screenX * unit,
                     horizon.y + marker.screenY * unit
@@ -772,7 +772,7 @@ fun VisuospatialMark(
             }
         )
     Canvas(modifier = mark) {
-        drawVisuospatialMark(code, tint, minDimension, strokeRatio)
+        drawVisuospatialMark(code, tint, size.minDimension, strokeRatio)
     }
 }
 

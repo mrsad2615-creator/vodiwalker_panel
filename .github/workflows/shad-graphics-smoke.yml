@@ -55,6 +55,19 @@ jobs:
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign --ks "$RUNNER_TEMP/shad-graphics/signing.keystore" --ks-key-alias shadgfx --ks-pass "file:$RUNNER_TEMP/shad-graphics/password.txt" --key-pass "file:$RUNNER_TEMP/shad-graphics/password.txt" --min-sdk-version 16 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --v4-signing-enabled false --out "$RUNNER_TEMP/shad-graphics/signed.apk" "$RUNNER_TEMP/shad-graphics/unsigned.apk"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$RUNNER_TEMP/shad-graphics/signed.apk" > "$RUNNER_TEMP/shad-graphics/apksigner.txt"
           python3 shad-project/tools/patch_graphics.py --verify --strict-raw --output "$RUNNER_TEMP/shad-graphics/signed.apk" --report "$RUNNER_TEMP/shad-graphics/signed-audit.json"
+      - name: Enable KVM permissions for the emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            sudo chmod 666 /dev/kvm
+            ls -l /dev/kvm
+            echo 'SHAD_EMU_ACCEL=on' >> "$GITHUB_ENV"
+          else
+            echo '::warning::/dev/kvm is unavailable; the emulator will use software acceleration.'
+            echo 'SHAD_EMU_ACCEL=off' >> "$GITHUB_ENV"
+          fi
       - name: Install and launch offline on Android 11 emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -68,8 +81,17 @@ jobs:
           disk-size: 4096M
           disable-animations: true
           emulator-boot-timeout: 900
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -accel ${{ env.SHAD_EMU_ACCEL }}
           script: python3 shad-project/tools/android_smoke.py --apk "$RUNNER_TEMP/shad-graphics/signed.apk" --out "$RUNNER_TEMP/shad-graphics/runtime"
+      - name: Summarize runtime result
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/shad-graphics/runtime/summary.json" ]; then
+            echo '### Android runtime smoke test' >> "$GITHUB_STEP_SUMMARY"
+            echo '```json' >> "$GITHUB_STEP_SUMMARY"
+            cat "$RUNNER_TEMP/shad-graphics/runtime/summary.json" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Upload static and runtime evidence (no APK or private key)
         if: always()
         uses: actions/upload-artifact@v4

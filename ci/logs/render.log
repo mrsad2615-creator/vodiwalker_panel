@@ -50,10 +50,10 @@ Solution: Please use the 'com.android.kotlin.multiplatform.library' plugin inste
 See https://kotl.in/gradle/agp-new-kmp for more details.
 
 
-> Task :composeApp:preBuild UP-TO-DATE
-> Task :app:preBuild UP-TO-DATE
-> Task :composeApp:preDebugBuild UP-TO-DATE
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :composeApp:preBuild UP-TO-DATE
+> Task :composeApp:preDebugBuild UP-TO-DATE
+> Task :app:preBuild UP-TO-DATE
 > Task :app:preDebugBuild UP-TO-DATE
 > Task :composeApp:kmpPartiallyResolvedDependenciesChecker
 > Task :composeApp:checkKotlinGradlePluginConfigurationErrors SKIPPED
@@ -62,24 +62,24 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :composeApp:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
 > Task :composeApp:generateResourceAccessorsForAndroidMain NO-SOURCE
 > Task :composeApp:convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :app:generateDebugBuildConfig
 > Task :app:generateDebugResources
 > Task :composeApp:processDebugNavigationResources
-> Task :app:generateDebugBuildConfig
 > Task :composeApp:generateComposeResClass
 > Task :composeApp:convertXmlValueResourcesForAndroidDebug NO-SOURCE
 > Task :composeApp:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
 > Task :composeApp:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
 > Task :composeApp:generateDebugResources
+> Task :composeApp:copyNonXmlValueResourcesForCommonMain
 > Task :composeApp:generateExpectResourceCollectorsForCommonMain
 > Task :composeApp:generateResourceAccessorsForAndroidDebug NO-SOURCE
+> Task :composeApp:prepareComposeResourcesTaskForCommonMain
 > Task :composeApp:javaPreCompileDebug
 > Task :app:packageDebugResources
-> Task :composeApp:writeDebugAarMetadata
-> Task :composeApp:copyNonXmlValueResourcesForCommonMain
-> Task :composeApp:prepareComposeResourcesTaskForCommonMain
 > Task :composeApp:generateResourceAccessorsForCommonMain
-> Task :composeApp:generateActualResourceCollectorsForAndroidMain
 > Task :composeApp:copyDebugComposeResourcesToAndroidAssets
+> Task :composeApp:generateActualResourceCollectorsForAndroidMain
+> Task :composeApp:writeDebugAarMetadata
 > Task :composeApp:packageDebugResources
 > Task :app:javaPreCompileDebug
 > Task :app:mapDebugSourceSetPaths
@@ -100,15 +100,15 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :app:generateDebugAssets UP-TO-DATE
 > Task :composeApp:debugAssetsCopyForAGP NO-SOURCE
 > Task :composeApp:generateDebugAssets UP-TO-DATE
-> Task :composeApp:processDebugManifest
-> Task :app:processDebugMainManifest
 > Task :composeApp:mergeDebugAssets
+> Task :composeApp:processDebugManifest
+> Task :app:mergeDebugAssets
+> Task :app:mergeDebugResources
+> Task :app:processDebugMainManifest
 > Task :app:processDebugManifest
 > Task :app:processDebugManifestForPackage
-> Task :app:mergeDebugResources
 > Task :app:mergeDebugUnitTestManifest
 > Task :app:processDebugUnitTestManifest
-> Task :app:mergeDebugAssets
 > Task :app:processDebugResources
 > Task :app:packageDebugUnitTestForUnitTest
 > Task :app:generateDebugUnitTestConfig
@@ -119,8 +119,8 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/composeAp
 
 > Task :composeApp:compileDebugJavaWithJavac NO-SOURCE
 > Task :composeApp:processDebugJavaRes
-> Task :composeApp:bundleLibRuntimeToJarDebug
 > Task :composeApp:bundleLibCompileToJarDebug
+> Task :composeApp:bundleLibRuntimeToJarDebug
 > Task :app:kspDebugKotlin
 
 > Task :app:compileDebugKotlin
@@ -139,7 +139,7 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/m
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/CrashGuard.kt:30:37 Unnecessary safe call on a non-null receiver of type 'Array<(out) StackTraceElement!>'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/HevTun2SocksEngine.kt:139:53 Unnecessary safe call on a non-null receiver of type 'Job'.
 w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/HevTun2SocksEngine.kt:177:62 Unnecessary safe call on a non-null receiver of type 'Job'.
-w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/LinkIntelligence.kt:280:24 Elvis operator (?:) always returns the left operand of non-nullable type 'ScoutCandidate'.
+w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/main/java/io/github/immaghzbad/aetherst/core/LinkIntelligence.kt:279:24 Elvis operator (?:) always returns the left operand of non-nullable type 'ScoutCandidate'.
 
 > Task :app:processDebugJavaRes
 > Task :app:compileDebugJavaWithJavac
@@ -156,7 +156,7 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/t
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797549450291.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797550285038.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/build/reports/problems/problems-report.html
 
@@ -166,6 +166,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 3m 54s
+BUILD SUCCESSFUL in 4m 19s
 58 actionable tasks: 57 executed, 1 from cache
 Configuration cache entry stored.

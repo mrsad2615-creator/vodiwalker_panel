@@ -560,7 +560,7 @@ private fun BrainExecutiveArena(
     trials: List<BrainTrialSpec>,
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
-    onComplete: (startedEpochMs: Long, durationNanos: Long, observations: List<RawTrialObservation>) -> Unit
+    onComplete: (startedEpochMs: Long, durationNanos: Long, observations: List<RawTrialObservation>) -> Unit,
     /** Whether this run will be recorded as a measurement. */
     isScored: Boolean = true
 ) {
@@ -733,7 +733,7 @@ private fun BrainExecutiveArena(
                 progressLabel = "${NexusFormat.int(index + 1, lang)} / ${NexusFormat.int(trials.size, lang)}",
                 accentColor = accent,
                 onAbort = onAbort,
-                progressFraction = (index + 1).toFloat() / trials.size.toFloat()
+                progressFraction = (index + 1).toFloat() / trials.size.toFloat(),
                 isScored = isScored
             )
             ArenaFeedbackBanner(

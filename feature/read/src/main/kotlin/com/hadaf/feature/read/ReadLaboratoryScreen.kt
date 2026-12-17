@@ -538,7 +538,7 @@ private fun ReadChronometricArena(
     sessionSpec: ReadingExerciseSessionSpec,
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
-    onComplete: (startedEpochMs: Long, readingDurationNanos: Long, questionOutcomes: List<Boolean>, recallText: String) -> Unit
+    onComplete: (startedEpochMs: Long, readingDurationNanos: Long, questionOutcomes: List<Boolean>, recallText: String) -> Unit,
     /** Whether this run will be recorded as a measurement. */
     isScored: Boolean = true
 ) {
@@ -1055,7 +1055,6 @@ private fun ReadTelemetryReport(
                 advancedToStage = state.lastAdvancedToStage,
                 clearedStages = state.clearedStages,
                 accentColor = accent
-                isScored = isScored
             )
         }
 

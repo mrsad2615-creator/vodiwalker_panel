@@ -571,7 +571,7 @@ private fun TypeChronometricArena(
     drill: TypingDrillPromptSpec,
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
-    onComplete: (startedEpochMs: Long, durationNanos: Long, typedText: String, List<KeystrokeEventRecord>) -> Unit
+    onComplete: (startedEpochMs: Long, durationNanos: Long, typedText: String, List<KeystrokeEventRecord>) -> Unit,
     /** Whether this run will be recorded as a measurement. */
     isScored: Boolean = true
 ) {
@@ -747,7 +747,6 @@ private fun TypeChronometricArena(
                 text = "${BilingualText("سرعت:", "Speed:").resolve(lang)} ${NexusFormat.wpm(liveWpm, lang)}",
                 style = NexusTheme.typography.metricTabularSmall,
                 color = accent
-                isScored = isScored
             )
             Text(
                 text = "${BilingualText("دقت:", "Accuracy:").resolve(lang)} ${NexusFormat.percent(liveAcc, lang)}",

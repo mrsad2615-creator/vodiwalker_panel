@@ -74,7 +74,7 @@ class UxReporter @Inject constructor(
         days: Long = 28
     ): List<Reading> {
         val fromEpochMs = nowEpochMs - days * 86_400_000L
-        val events = database.profileDao().getAllUxEventsRaw()
+        val events = database.assessmentAndPlannerDao().getAllUxEventsRaw()
             .filter { it.createdAtEpochMs >= fromEpochMs }
 
         fun count(event: UxInstrumentation.Event): Int = events.count { it.eventName == event.wireName }

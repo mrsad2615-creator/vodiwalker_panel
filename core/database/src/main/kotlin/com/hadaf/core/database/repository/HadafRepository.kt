@@ -256,15 +256,15 @@ class HadafRepository @Inject constructor(
                 createdAtEpochMs = atEpochMs
             )
         }
-        database.profileDao().insertXpAwards(rows)
+        database.assessmentAndPlannerDao().insertXpAwards(rows)
     }
 
     /** Lifetime XP, read from the ledger rather than recomputed. */
-    suspend fun totalXp(): Int = database.profileDao().totalXp(HadafDatabase.DEFAULT_PROFILE_ID)
+    suspend fun totalXp(): Int = database.assessmentAndPlannerDao().totalXp(HadafDatabase.DEFAULT_PROFILE_ID)
 
     /** The ledger since a day, newest last, for the league and the strip. */
     suspend fun xpAwardsSince(epochDay: Long): List<XpAward> =
-        database.profileDao().xpAwardsSince(HadafDatabase.DEFAULT_PROFILE_ID, epochDay)
+        database.assessmentAndPlannerDao().xpAwardsSince(HadafDatabase.DEFAULT_PROFILE_ID, epochDay)
 
     /**
      * Lifts a row written before the ladder existed onto stage 1 … 36 without losing the user's
@@ -412,7 +412,7 @@ class HadafRepository @Inject constructor(
         val target = plan?.targetDaysPerWeek?.coerceIn(1, GoalEngine.MAX_TARGET_SESSIONS) ?: 5
 
         val chosenWeekdays = (1..7).filter { iso -> weekdaysMask and (1 shl (iso - 1)) != 0 }.toSet()
-        val remindersSent = database.profileDao().countUxEventsSince(
+        val remindersSent = database.assessmentAndPlannerDao().countUxEventsSince(
             profileId = HadafDatabase.DEFAULT_PROFILE_ID,
             eventName = UxInstrumentation.Event.REMINDER_FIRED.wireName,
             fromEpochMs = weekStart * 86_400_000L

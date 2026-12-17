@@ -252,6 +252,69 @@ def check_sibling_symbols(files: list[Path]) -> None:
 
 
 
+DAO_FILE = "core/database/src/main/kotlin/com/hadaf/core/database/dao/HadafDaos.kt"
+DAO_ACCESSOR = re.compile(r"abstract\s+fun\s+(\w+)\(\)\s*:\s*(\w+)")
+
+
+def dao_methods(files: list[Path]) -> dict[str, set[str]]:
+    """DAO interface name -> method names, plus accessor name -> interface."""
+
+    path = ROOT / DAO_FILE
+    if not path.exists():
+        return {}
+    text = path.read_text(encoding="utf-8")
+    code = strip_noise(text)
+    methods: dict[str, set[str]] = {}
+    current: str | None = None
+    depth = 0
+    for line in code.splitlines():
+        match = re.match(r"\s*interface\s+(\w+)", line)
+        if match and depth == 0:
+            current = match.group(1)
+            methods.setdefault(current, set())
+        for decl in re.finditer(r"\bfun\s+(\w+)\s*\(", line):
+            if current:
+                methods[current].add(decl.group(1))
+        depth += line.count("{") - line.count("}")
+        if depth <= 0:
+            current = None if current else current
+            depth = 0
+    return methods
+
+
+def check_dao_calls(files: list[Path]) -> None:
+    """`database.<someDao>().method()` must belong to that DAO.
+
+    The UX log lived on AssessmentAndPlannerDao while four call sites asked
+    profileDao() for it, which the compiler only reports once the module is
+    actually compiled. This check reports it in the static gate instead.
+    """
+
+    methods = dao_methods(files)
+    if not methods:
+        return
+    accessor_to_interface: dict[str, str] = {}
+    db_path = ROOT / "core/database/src/main/kotlin/com/hadaf/core/database/HadafDatabase.kt"
+    if db_path.exists():
+        for match in DAO_ACCESSOR.finditer(db_path.read_text(encoding="utf-8")):
+            accessor_to_interface[match.group(1)] = match.group(2)
+
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        for match in re.finditer(r"\b\w+\.(\w+)\(\)\.(\w+)\s*\(", text):
+            accessor, method = match.group(1), match.group(2)
+            interface = accessor_to_interface.get(accessor)
+            if not interface or interface not in methods:
+                continue
+            if method not in methods[interface]:
+                owners = sorted(i for i, m in methods.items() if method in m)
+                hint = f" (declared on {', '.join(owners)})" if owners else " (no DAO declares it)"
+                failures.append(
+                    f"{path.relative_to(ROOT)}: {accessor}().{method}() is not on {interface}{hint}"
+                )
+
+
+
 ENUM_DECL = re.compile(r"enum class (\w+)[^{]*\{", re.MULTILINE)
 
 
@@ -362,6 +425,7 @@ def main() -> int:
     index = declared_names(files)
     check_imports(files, index)
     check_sibling_symbols(files)
+    check_dao_calls(files)
     check_enum_members(files, enum_members(files))
     check_reminder_context()
 

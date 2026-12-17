@@ -52,7 +52,7 @@ class UxRecorder @Inject constructor(
         }
         val preference = database.profileDao().getPreference(HadafDatabase.DEFAULT_PROFILE_ID)
         if (preference != null && !preference.uxEventsEnabled) return false
-        database.profileDao().insertUxEvent(
+        database.assessmentAndPlannerDao().insertUxEvent(
             UxEvent(
                 eventId = "ux_${UUID.randomUUID()}",
                 profileId = HadafDatabase.DEFAULT_PROFILE_ID,
@@ -128,8 +128,8 @@ class UxRecorder @Inject constructor(
     }
 
     suspend fun countSince(event: UxInstrumentation.Event, fromEpochMs: Long): Int =
-        database.profileDao().countUxEventsSince(HadafDatabase.DEFAULT_PROFILE_ID, event.wireName, fromEpochMs)
+        database.assessmentAndPlannerDao().countUxEventsSince(HadafDatabase.DEFAULT_PROFILE_ID, event.wireName, fromEpochMs)
 
     suspend fun averageSince(event: UxInstrumentation.Event, fromEpochMs: Long): Double? =
-        database.profileDao().averageUxValueSince(HadafDatabase.DEFAULT_PROFILE_ID, event.wireName, fromEpochMs)
+        database.assessmentAndPlannerDao().averageUxValueSince(HadafDatabase.DEFAULT_PROFILE_ID, event.wireName, fromEpochMs)
 }

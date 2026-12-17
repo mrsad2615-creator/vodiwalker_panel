@@ -333,7 +333,7 @@ class TransactionalBackupManager(
             })
 
             put("xpAwards", JSONArray().apply {
-                database.profileDao().getAllXpAwardsRaw().forEach { award ->
+                database.assessmentAndPlannerDao().getAllXpAwardsRaw().forEach { award ->
                     put(JSONObject().apply {
                         put("awardId", award.awardId)
                         put("profileId", award.profileId)
@@ -485,7 +485,7 @@ class TransactionalBackupManager(
                 )
             }
             if (snap.xpAwards.isNotEmpty()) {
-                database.profileDao().insertXpAwards(snap.xpAwards)
+                database.assessmentAndPlannerDao().insertXpAwards(snap.xpAwards)
             }
 
             snap.sessions.forEach { database.sessionDao().insertSession(it) }

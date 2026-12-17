@@ -1,0 +1,54 @@
+name: Upload verified SHAD standalone graphics release
+
+on:
+  workflow_dispatch:
+    inputs:
+      manifest_sha:
+        description: Git blob manifest SHA of the independently signed v7 APK and public verification reports
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Retrieve pinned signed APK and public reports
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MANIFEST_SHA: ${{ inputs.manifest_sha }}
+        run: |
+          python3 shad-project/tools/transfer_apk_chunks.py retrieve --repo "$GITHUB_REPOSITORY" --manifest-sha "$MANIFEST_SHA" --output "$RUNNER_TEMP/shad-release"
+          python3 - <<'PY'
+          import hashlib, json, os, shutil, zipfile
+          from pathlib import Path
+          folder = Path(os.environ['RUNNER_TEMP']) / 'shad-release'
+          source = folder / 'shad-standalone-v7.apk'
+          target = folder / 'Shad_4.0.1_Graphics_Standalone_v7.apk'
+          expected = '6dfa79890369f80c43f5162488f4daeb21208ad870193e60dc7c57e948659792'
+          assert source.stat().st_size == 85522163
+          assert hashlib.sha256(source.read_bytes()).hexdigest() == expected
+          with zipfile.ZipFile(source) as archive:
+              assert archive.testzip() is None
+              assert 'AndroidManifest.xml' in archive.namelist() and 'classes.dex' in archive.namelist()
+          shutil.move(source, target)
+          (folder / 'SHA256SUMS.txt').write_text(expected + '  ' + target.name + '\n')
+          report = json.loads((folder / 'report.json').read_text())
+          assert report['signed_sha256'] == expected
+          (folder / 'standalone-build.json').write_text(json.dumps(report['build_report'], indent=2, ensure_ascii=False) + '\n')
+          (folder / 'standalone-apksigner-v7.txt').write_text(report['apksigner'])
+          print('::notice::Verified standalone v7 signed APK, checksum and public reports.')
+          PY
+      - name: Upload release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload shad-graphics-v4.0.1-standalone-v7 "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics_Standalone_v7.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" "$RUNNER_TEMP/shad-release/standalone-build.json" "$RUNNER_TEMP/shad-release/standalone-apksigner-v7.txt" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release view shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --json assets,url

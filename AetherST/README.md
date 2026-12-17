@@ -110,7 +110,7 @@ A unified UI layer sharing logic between Android and Desktop:
 ## 🚀 Getting Started
 
 ### Installation
-1. Go to the [Releases](https://github.com/immaghzbad/AetherST/releases) page.
+1. For the upstream stable app, visit the [AetherST Releases](https://github.com/immaghzbad/AetherST/releases). For this repository's tested preview APKs, use the [VodiWalker Releases](https://github.com/mrsad2615-creator/vodiwalker_panel/releases), which publish direct APK assets after CI passes.
 2. **Android:** Download the APK compatible with your device architecture (`arm64-v8a` is recommended).
 3. **Windows:** Download the `.msi` or `.exe` installer.
 4. Install and grant the necessary permissions (VPN on Android).

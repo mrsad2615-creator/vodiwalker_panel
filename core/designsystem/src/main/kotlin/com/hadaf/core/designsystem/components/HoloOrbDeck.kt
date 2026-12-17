@@ -160,7 +160,7 @@ private const val ORB_CAMERA: Float = 4.2f
  * which is the difference between perspective that reads as curvature and perspective that reads as a
  * bug. (For camera 4.2 the factor is 1.0296, so the normalisation is 0.9712.)
  */
-private const val ORB_NORM: Float = sqrt(ORB_CAMERA * ORB_CAMERA - 1f) / ORB_CAMERA
+private val ORB_NORM: Float = sqrt(ORB_CAMERA * ORB_CAMERA - 1f) / ORB_CAMERA
 
 private fun orbProject(x: Float, y: Float, z: Float): SpatialStage3D.Projected {
     val projected = SpatialStage3D.project(x, y, z, camera = ORB_CAMERA)

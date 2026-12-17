@@ -173,6 +173,85 @@ def check_imports(files: list[Path], index: dict[str, set[str]]) -> None:
             # Cross-module imports are the normal case in this project, so nothing is reported.
 
 
+TYPE_DECL = re.compile(
+    r"^(?:@\w+(?:\([^\n]*\))?\s*)*(?:public\s+|internal\s+|private\s+)?"
+    r"(?:sealed\s+|data\s+|value\s+|abstract\s+|open\s+|enum\s+)*"
+    r"(?:class|object|interface)\s+([A-Za-z_]\w*)",
+    re.MULTILINE,
+)
+PACKAGE_DECL = re.compile(r"^package\s+([\w.]+)", re.MULTILINE)
+
+
+def top_level_types(files: list[Path]) -> dict[str, tuple[str, str]]:
+    """Simple name -> (package, relative path) for types declared exactly once.
+
+    Only unambiguous names are returned; a name declared in two packages cannot
+    be resolved without the compiler, so it is left alone.
+    """
+
+    seen: dict[str, list[tuple[str, str]]] = {}
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        package_match = PACKAGE_DECL.search(text)
+        package = package_match.group(1) if package_match else ""
+        code = strip_noise(text)
+        depth = 0
+        line_start = 0
+        for i, ch in enumerate(code):
+            if ch == "\n":
+                line_start = i + 1
+            if ch == "{":
+                depth += 1
+                continue
+            if ch == "}":
+                depth = max(0, depth - 1)
+                continue
+            if depth != 0:
+                continue
+            match = TYPE_DECL.match(code, line_start)
+            if match and i == line_start:
+                seen.setdefault(match.group(1), []).append(
+                    (package, str(path.relative_to(ROOT)))
+                )
+                line_start = code.find("\n", i)
+                if line_start == -1:
+                    break
+    return {name: entries[0] for name, entries in seen.items() if len(entries) == 1}
+
+
+def check_sibling_symbols(files: list[Path]) -> None:
+    """A type used as `Name.member` must be imported (or declared) in that file.
+
+    `check_imports` proves that every import points at something real; this is
+    the other direction, and it is the one that actually broke the build:
+    `NexusSprings` and `BilingualText` were used in three files that never
+    imported them, so `core:designsystem` could not compile while every import
+    it did have resolved cleanly.
+    """
+
+    index = top_level_types(files)
+    for path in files:
+        text = path.read_text(encoding="utf-8")
+        package_match = PACKAGE_DECL.search(text)
+        package = package_match.group(1) if package_match else ""
+        code = strip_noise(text)
+        imported = set(re.findall(r"^import\s+(?:com\.hadaf\.)?([\w.]+)$", code, re.MULTILINE))
+        imported_simple = {entry.rsplit(".", 1)[-1] for entry in imported}
+        for name, (owner_package, owner_path) in index.items():
+            if owner_package == package or name in imported_simple:
+                continue
+            if re.search(rf"\b{name}\s*[.(]", code) is None:
+                continue
+            # A `Name.member` use inside the file that declares it is fine.
+            if owner_path == str(path.relative_to(ROOT)):
+                continue
+            failures.append(
+                f"{path.relative_to(ROOT)}: uses {name} without "
+                f"import {owner_package}.{name}"
+            )
+
+
+
 ENUM_DECL = re.compile(r"enum class (\w+)[^{]*\{", re.MULTILINE)
 
 
@@ -282,6 +361,7 @@ def main() -> int:
     check_delimiters(files)
     index = declared_names(files)
     check_imports(files, index)
+    check_sibling_symbols(files)
     check_enum_members(files, enum_members(files))
     check_reminder_context()
 

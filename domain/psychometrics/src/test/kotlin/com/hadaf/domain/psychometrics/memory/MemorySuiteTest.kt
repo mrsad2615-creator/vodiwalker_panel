@@ -5,6 +5,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.hadaf.domain.psychometrics.model.AppLanguage
 
 /**
  * The MEMORY laboratory's rules, pinned before a single screen exists.

@@ -77,6 +77,7 @@ import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.StimulusSeedDomain
+import com.hadaf.domain.psychometrics.quality.SessionQuality
 import com.hadaf.domain.psychometrics.reading.ReadingPsychometricsEngine
 import com.hadaf.domain.psychometrics.reading.ReadingValidityStatus
 import dagger.hilt.android.lifecycle.HiltViewModel

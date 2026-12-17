@@ -78,6 +78,7 @@ import androidx.compose.ui.window.Dialog
 import com.hadaf.core.designsystem.theme.NexusColorMath
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusMotion
+import com.hadaf.core.designsystem.theme.NexusSprings
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.LaboratoryId

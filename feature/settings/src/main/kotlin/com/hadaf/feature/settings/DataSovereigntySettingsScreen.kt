@@ -52,6 +52,8 @@ import androidx.compose.ui.text.AnnotatedString
 import com.hadaf.core.database.reminder.ReminderDecisionSource
 import com.hadaf.core.database.reminder.ReminderScheduler
 import com.hadaf.core.database.repository.HadafRepository
+import com.hadaf.domain.psychometrics.archive.ProfileExport
+import com.hadaf.domain.psychometrics.archive.ProfileSnapshot
 import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.core.designsystem.components.AnimatedStatusIndicator
 import com.hadaf.core.designsystem.components.ContextualControlPanel
@@ -66,8 +68,10 @@ import androidx.compose.ui.semantics.Role
 import com.hadaf.core.designsystem.components.SpatialPanel
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
+import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.RenderingTier
 import dagger.hilt.android.lifecycle.HiltViewModel

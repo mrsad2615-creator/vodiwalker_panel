@@ -1,5 +1,6 @@
 package com.hadaf.domain.psychometrics.goal
 
+import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import kotlin.test.Test

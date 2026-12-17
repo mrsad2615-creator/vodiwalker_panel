@@ -1,6 +1,7 @@
 package com.hadaf.domain.psychometrics.reporting
 
 import com.hadaf.domain.psychometrics.composite.CompositeIndex
+import com.hadaf.domain.psychometrics.measurement.ScoreBand
 import com.hadaf.domain.psychometrics.measurement.StandardScoreScale
 import com.hadaf.domain.psychometrics.model.BilingualText
 import com.hadaf.domain.psychometrics.model.LaboratoryId

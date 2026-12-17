@@ -4,6 +4,7 @@ import com.hadaf.domain.psychometrics.adaptive.AdaptiveInputVector
 import com.hadaf.domain.psychometrics.adaptive.BayesianAdaptiveEngine
 import com.hadaf.domain.psychometrics.adaptive.StaircaseRule
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
+import com.hadaf.domain.psychometrics.generators.BrainTrialSpec
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
 import com.hadaf.domain.psychometrics.generators.MotPhysicsEngine
 import com.hadaf.domain.psychometrics.generators.VisionTrialSpec

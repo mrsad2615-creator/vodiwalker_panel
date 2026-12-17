@@ -4,8 +4,8 @@
 
 ## دانلود و شناسایی
 
-- [دانلود مستقیم APK اصلاح‌شده](https://github.com/mrsad2615-creator/vodiwalker_panel/releases/download/shad-graphics-v4.0.1-standalone-v7/Shad_4.0.1_Graphics_Standalone_v7.apk)
-- [صفحهٔ انتشار مستقل](https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/shad-graphics-v4.0.1-standalone-v7)
+- [دانلود مستقیم APK اصلاح‌شده](https://github.com/mrsad2615-creator/vodiwalker_panel/releases/download/shad-graphics-v4.0.1-standalone-v7-final/Shad_4.0.1_Graphics_Standalone_v7.apk)
+- [صفحهٔ انتشار مستقل](https://github.com/mrsad2615-creator/vodiwalker_panel/releases/tag/shad-graphics-v4.0.1-standalone-v7-final)
 - فایل محلی: `shad-project/evidence/working/graphics/Shad_4.0.1_Graphics_Standalone_v7.apk`
 - حجم APK امضاشده: `85,522,163` بایت.
 - SHA-256 فایل امضاشده: `6dfa79890369f80c43f5162488f4daeb21208ad870193e60dc7c57e948659792`

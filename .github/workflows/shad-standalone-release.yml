@@ -54,8 +54,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh --version
+          if gh release view shad-graphics-v4.0.1-standalone-v7-final --repo "$GITHUB_REPOSITORY" --json isDraft,assets,url > "$RUNNER_TEMP/existing-release.json"; then
+            python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          folder = Path(os.environ['RUNNER_TEMP'])
+          data = json.loads((folder / 'existing-release.json').read_text())
+          assets = {asset['name']: asset['size'] for asset in data['assets']}
+          expected = {'SHA256SUMS.txt', 'standalone-build.json', 'standalone-apksigner-v7.txt', 'Shad_4.0.1_Graphics_Standalone_v7.apk'}
+          if not data['isDraft']:
+              assert expected <= set(assets) and assets['Shad_4.0.1_Graphics_Standalone_v7.apk'] == 85522163, 'published immutable release lacks expected assets'
+              (folder / 'release-already-published').write_text('true')
+          PY
+            if [ -f "$RUNNER_TEMP/release-already-published" ]; then
+              echo '::notice::Standalone v7 release is already published with all expected assets.'
+              exit 0
+            fi
+          fi
           set +e
-          gh release upload shad-graphics-v4.0.1-standalone-v7 "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics_Standalone_v7.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" "$RUNNER_TEMP/shad-release/standalone-build.json" "$RUNNER_TEMP/shad-release/standalone-apksigner-v7.txt" --repo "$GITHUB_REPOSITORY" --clobber > "$RUNNER_TEMP/release-upload.log" 2>&1
+          gh release upload shad-graphics-v4.0.1-standalone-v7-final "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics_Standalone_v7.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" "$RUNNER_TEMP/shad-release/standalone-build.json" "$RUNNER_TEMP/shad-release/standalone-apksigner-v7.txt" --repo "$GITHUB_REPOSITORY" --clobber > "$RUNNER_TEMP/release-upload.log" 2>&1
           status=$?
           cat "$RUNNER_TEMP/release-upload.log"
           if [ "$status" -ne 0 ]; then
@@ -63,7 +80,7 @@ jobs:
             printf '::error::%s\n' "$message"
             exit "$status"
           fi
-          gh release view shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --json assets,url > "$RUNNER_TEMP/release-assets.json"
+          gh release view shad-graphics-v4.0.1-standalone-v7-final --repo "$GITHUB_REPOSITORY" --json assets,url > "$RUNNER_TEMP/release-assets.json"
           python3 - <<'PY'
           import json, os
           from pathlib import Path
@@ -72,5 +89,5 @@ jobs:
           assert assets['Shad_4.0.1_Graphics_Standalone_v7.apk'] == 85522163
           assert {'SHA256SUMS.txt', 'standalone-build.json', 'standalone-apksigner-v7.txt'} <= set(assets)
           PY
-          gh release edit shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --draft=false
-          gh release view shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets,url
+          gh release edit shad-graphics-v4.0.1-standalone-v7-final --repo "$GITHUB_REPOSITORY" --draft=false
+          gh release view shad-graphics-v4.0.1-standalone-v7-final --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets,url

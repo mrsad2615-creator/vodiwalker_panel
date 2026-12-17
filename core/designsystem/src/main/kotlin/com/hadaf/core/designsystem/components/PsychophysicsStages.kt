@@ -772,7 +772,7 @@ fun VisuospatialMark(
             }
         )
     Canvas(modifier = mark) {
-        drawVisuospatialMark(code, tint, size.minDimension, strokeRatio)
+        drawVisuospatialMark(code, tint, this.size.minDimension, strokeRatio)
     }
 }
 

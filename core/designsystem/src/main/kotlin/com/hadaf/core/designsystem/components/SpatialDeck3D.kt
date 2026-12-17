@@ -191,9 +191,14 @@ fun <T> SpatialDeck3D(
                         )
                         val duration = (NexusMotion.large * budget.durationFactor).toInt()
                         if (duration == 0) {
-                            yawState.snapTo(-target * spreadDegrees)
+                            scope.launch { yawState.snapTo(-target * spreadDegrees) }
                         } else {
-                            yawState.animateTo(-target * spreadDegrees, tween(durationMillis = duration))
+                            scope.launch {
+                                yawState.animateTo(
+                                    -target * spreadDegrees,
+                                    tween(durationMillis = duration)
+                                )
+                            }
                         }
                         if (target != focusIndex) onFocusChange(target)
                     },

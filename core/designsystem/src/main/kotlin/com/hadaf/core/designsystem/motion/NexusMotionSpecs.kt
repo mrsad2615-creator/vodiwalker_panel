@@ -15,10 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.IntOffset
 import com.hadaf.core.designsystem.theme.NexusMotion
 import com.hadaf.core.designsystem.theme.NexusTheme
+import com.hadaf.domain.psychometrics.math.Orbit3D
+import com.hadaf.domain.psychometrics.model.RenderingTier
 import kotlin.math.cos
 import kotlin.math.sin
-import com.hadaf.domain.psychometrics.model.RenderingTier
-import com.hadaf.domain.psychometrics.math.Orbit3D
 
 /**
  * The motion vocabulary, in one place, with one rule that outranks the rest.
@@ -125,7 +125,7 @@ data class MotionBudget(
             return MotionBudget(
                 measurementRunning = measurementRunning,
                 reducedMotion = reduced,
-                batteryTier = tier != com.hadaf.core.designsystem.theme.RenderingTier.ULTRA
+                batteryTier = tier != RenderingTier.ULTRA
             )
         }
     }

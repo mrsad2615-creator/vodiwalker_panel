@@ -6,9 +6,11 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
+import xml.etree.ElementTree as ET
 
 OFFICIAL = 'ir.medu.shad'
 PACKAGE = 'ir.medu.shad.graphics'
@@ -94,11 +96,28 @@ def main() -> int:
     except (OSError, RuntimeError) as exc:
         summary['error'] = str(exc)
     finally:
-        run('activity', 'shell', 'dumpsys', 'activity', 'activities')
+        activity = run('activity', 'shell', 'dumpsys', 'activity', 'activities')
         run('uiautomator', 'shell', 'uiautomator', 'dump', '/sdcard/shad-standalone.xml')
-        run('ui', 'shell', 'cat', '/sdcard/shad-standalone.xml')
+        ui = run('ui', 'shell', 'cat', '/sdcard/shad-standalone.xml')
         run('screenshot', 'exec-out', 'screencap', '-p', timeout=30, binary=True)
-        run('logcat', 'logcat', '-d', '-v', 'threadtime', timeout=60)
+        log = run('logcat', 'logcat', '-d', '-v', 'threadtime', timeout=60)
+        diagnostics = {}
+        focused = [line.strip() for line in activity.stdout.decode('utf-8', 'replace').splitlines() if re.search(r'mResumedActivity|topResumedActivity|mFocusedActivity|mCurrentFocus', line, re.I)]
+        diagnostics['foreground'] = focused[:12]
+        try:
+            root = ET.fromstring(ui.stdout)
+            labels = []
+            for node in root.iter('node'):
+                for attr in ('text', 'content-desc'):
+                    value = node.attrib.get(attr, '').strip()
+                    if value and value not in labels:
+                        labels.append(value)
+            diagnostics['ui_texts'] = labels[:25]
+        except ET.ParseError:
+            diagnostics['ui_texts'] = []
+        lines = log.stdout.decode('utf-8', 'replace').splitlines()
+        diagnostics['fatal'] = [line for line in lines if re.search(r'FATAL EXCEPTION|SHAD_STANDALONE_PROBE|AndroidRuntime:|E AndroidRuntime', line, re.I)][-18:]
+        summary['diagnostics'] = diagnostics
         write(args.out / 'summary.json', (json.dumps(summary, indent=2, ensure_ascii=False) + '\n').encode())
     print(json.dumps(summary, indent=2, ensure_ascii=False), flush=True)
     return 0 if summary['passed'] else 1

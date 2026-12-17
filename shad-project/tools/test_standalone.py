@@ -61,6 +61,11 @@ class StandaloneTests(unittest.TestCase):
         self.assertIn('goto :cond_2', source)
         self.assertIn('standalone official update prompt', source)
 
+    def test_probe_skips_fresh_install_intro_to_reach_auth(self):
+        source = (pathlib.Path(standalone.__file__).parent / 'standalone-runtime/RuntimeProbe.java').read_text(encoding='utf-8')
+        self.assertIn('intent.putExtra("fromIntro", true)', source)
+        self.assertIn('getActionBarLayout', source)
+
     def test_method_replacement_is_exact(self):
         source = '.method private foo()V\n    return-void\n.end method\n.method private bar()V\n    return-void\n.end method'
         changed = standalone.method(source, 'foo', '.method private foo()V\n    nop\n.end method')

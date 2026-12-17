@@ -71,19 +71,24 @@ public final class RuntimeProbe extends Instrumentation {
 
     private Object lastFragment(Activity activity) throws Exception {
         Object layout = call(activity, "getActionBarLayout", new Class<?>[0]);
+        if (layout == null) return null;
         return call(layout, "getLastFragment", new Class<?>[0]);
     }
 
     private void waitUntil(final Check check, String message, int seconds) throws Exception {
         long end = SystemClock.uptimeMillis() + seconds * 1000L;
+        Throwable lastError = null;
         while (SystemClock.uptimeMillis() < end) {
             final boolean[] ready = new boolean[1];
+            final Throwable[] errors = new Throwable[1];
             runOnMainSync(new Runnable() { public void run() {
-                try { ready[0] = check.ok(); } catch (Throwable ignored) { }
+                try { ready[0] = check.ok(); } catch (Throwable error) { errors[0] = error; }
             }});
             if (ready[0]) return;
+            if (errors[0] != null) lastError = errors[0];
             SystemClock.sleep(200);
         }
+        if (lastError != null) throw new AssertionError(message, lastError);
         throw new AssertionError(message);
     }
 
@@ -104,8 +109,11 @@ public final class RuntimeProbe extends Instrumentation {
         Intent intent = new Intent(Intent.ACTION_MAIN);
         intent.setClassName(TARGET, ACTIVITY);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        intent.putExtra("fromIntro", true);
         final Activity activity = startActivitySync(intent);
         require(activity != null, "launch activity did not start");
+        result.putString("launch_activity", activity.getClass().getName());
+        result.putString("launch_finishing", String.valueOf(activity.isFinishing()));
         Class<?> apiClass = target("ir.resaneh1.iptv.apiMessanger.ApiRequestMessangerRx");
         Object api = apiClass.getMethod("getInstance", int.class).invoke(null, 0);
         Method gate = apiClass.getDeclaredMethod("isSigntureOk");

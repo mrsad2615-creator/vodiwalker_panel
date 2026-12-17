@@ -10,7 +10,8 @@
 - ابزار ممیزی APK و پچ گرافیکی آماده‌اند؛ ۱۶ تست Python موفق بودند. Java محلی برای امضا موجود است؛ SDK/ADB/emulator محلی موجود نیست، اما تست نصب و راه‌اندازی آفلاین روی Android 11/API 30 در GitHub Actions موفق بود.
 - مستندات شامل ۳۳ منبع، ۱۸ قابلیت و ۱۶ صفحهٔ پیش‌نمایش مستقل است؛ تصاویر عمومی بازار نیز برای مبنای تصویری جدید ثبت شده‌اند. این‌ها تأیید رفتار APK نیستند.
 - پیش‌نمایش پیش‌فرض اکنون «طراحی پیشنهادی» است؛ در دسکتاپ، مرجع بازار کنار آن قرار دارد و در موبایل با دکمهٔ «مرجع بازار» در دسترس است. حالت «مقایسه» مرجع را با بازسازی تعاملیِ بدون تغییر ظاهری کنار هم نشان می‌دهد. پیش‌نمایش مستقل قبلی فقط با `?mode=lab#/home` در دسترس است. داده‌ها ساختگی و محلی‌اند؛ اسکلت مستقل Android نیز آماده اما ساخته نشده است.
-- پیش‌نمایش React همچنان مستقل است. خروجی Android واقعی جداگانه ساخته شده است: [راهنمای نسخهٔ گرافیکی](docs/android-graphics-release.md) و [لینک مستقیم عمومی دانلود APK](https://github.com/mrsad2615-creator/vodiwalker_panel/releases/download/shad-graphics-v4.0.1-download/Shad_4.0.1_Graphics.apk). فقط ۹ منبع گرافیکی تغییر کرده‌اند؛ DEX، مانیفست، native و دارایی‌ها دست‌نخورده‌اند.
+- نسخهٔ اصلاح‌شدهٔ مستقل Android با شناسهٔ `ir.medu.shad.graphics` برای نصب کنار نسخهٔ رسمی آماده است: [راهنما و حدود تأیید](docs/android-graphics-standalone.md) و [دانلود مستقیم APK مستقل v7](https://github.com/mrsad2615-creator/vodiwalker_panel/releases/download/shad-graphics-v4.0.1-standalone-v7/Shad_4.0.1_Graphics_Standalone_v7.apk). [تست آفلاین Android 11](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/50078021530) نصب هم‌زمان، خانه و انتخاب تب پیام‌رسان با دادهٔ مصنوعی را تأیید کرد؛ ورود واقعی، پیام زنده، push و رسانه تأیید نشده‌اند.
+- [راهنمای انتشار تاریخی](docs/android-graphics-release.md) و [لینک قدیمی](https://github.com/mrsad2615-creator/vodiwalker_panel/releases/download/shad-graphics-v4.0.1-download/Shad_4.0.1_Graphics.apk) بدون تغییر باقی مانده‌اند؛ آن خروجی شناسهٔ رسمی `ir.medu.shad` دارد و جایگزین نسخهٔ مستقل نیست. نسخهٔ رسمی یا داده‌های آن را برای نصب نسخهٔ مستقل حذف نکنید.
 
 ## اجرای پیش‌نمایش
 
@@ -44,7 +45,8 @@ python3 -m unittest discover -s shad-project/tools -p 'test_*.py' -v
 
 ## نقشهٔ خروجی‌ها
 
-- [راهنمای نسخهٔ گرافیکی Android و دانلود](docs/android-graphics-release.md)
+- [راهنمای نسخهٔ مستقل اصلاح‌شده Android و دانلود](docs/android-graphics-standalone.md)
+- [راهنمای انتشار تاریخی Android](docs/android-graphics-release.md)
 - [گزارش مهندسی معکوس و وضعیت شواهد](docs/reverse-engineering.md)
 - [فهرست قابلیت‌ها](docs/features.md) / [CSV](docs/features.csv)
 - [مبنای تصویری رسمی عمومی و منابع تصاویر](docs/visual-baseline.md)

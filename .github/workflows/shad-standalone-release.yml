@@ -53,5 +53,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload shad-graphics-v4.0.1-standalone-v7 "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics_Standalone_v7.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" "$RUNNER_TEMP/shad-release/standalone-build.json" "$RUNNER_TEMP/shad-release/standalone-apksigner-v7.txt" --repo "$GITHUB_REPOSITORY" --clobber
+          gh --version
+          set +e
+          gh release upload shad-graphics-v4.0.1-standalone-v7 "$RUNNER_TEMP/shad-release/Shad_4.0.1_Graphics_Standalone_v7.apk" "$RUNNER_TEMP/shad-release/SHA256SUMS.txt" "$RUNNER_TEMP/shad-release/standalone-build.json" "$RUNNER_TEMP/shad-release/standalone-apksigner-v7.txt" --repo "$GITHUB_REPOSITORY" --clobber > "$RUNNER_TEMP/release-upload.log" 2>&1
+          status=$?
+          cat "$RUNNER_TEMP/release-upload.log"
+          if [ "$status" -ne 0 ]; then
+            message=$(tail -c 3000 "$RUNNER_TEMP/release-upload.log" | sed -e 's/%/%25/g' -e 's/\r/%0D/g' -e ':a;N;$!ba;s/\n/%0A/g')
+            printf '::error::%s\n' "$message"
+            exit "$status"
+          fi
           gh release view shad-graphics-v4.0.1-standalone-v7 --repo "$GITHUB_REPOSITORY" --json assets,url

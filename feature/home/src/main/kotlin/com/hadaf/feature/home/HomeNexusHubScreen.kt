@@ -615,7 +615,7 @@ fun HomeNexusHubScreen(
                                 "برنامهٔ خودت این روز را استراحت گذاشته است. استراحت بخشی از پروتکل است، نه وقفه‌ای در آن.",
                                 "Your own plan set this day aside for rest. Rest is part of the protocol, not a break from it."
                             ).resolve(lang),
-                            style = NexusTheme.typography.bodySmall,
+                            style = NexusTheme.typography.captionLabel,
                             color = colors.inkSecondary
                         )
                         Spacer(modifier = Modifier.height(10.dp))
@@ -655,7 +655,7 @@ fun HomeNexusHubScreen(
                                 "هر جلسهٔ بیشتر اختیاری است؛ هدف هفته عوض نمی‌شود و لیگ هم فقط با هفته‌های خودت مقایسه می‌شود.",
                                 "Anything more is optional: the target does not move, and the league still only compares you with your own weeks."
                             ).resolve(lang),
-                            style = NexusTheme.typography.bodySmall,
+                            style = NexusTheme.typography.captionLabel,
                             color = colors.inkSecondary
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -914,7 +914,7 @@ fun HomeNexusHubScreen(
                                 "برای سنجش آهنگ هفته، به برنامهٔ فعال نیاز است.",
                                 "Measuring the week's pace needs an active plan."
                             ).resolve(lang),
-                        style = NexusTheme.typography.bodyMedium,
+                        style = NexusTheme.typography.bodyPrimary,
                         color = colors.inkPrimary
                     )
 
@@ -1026,7 +1026,7 @@ fun HomeNexusHubScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = momentum.leagueLine.resolve(lang),
-                            style = NexusTheme.typography.bodySmall,
+                            style = NexusTheme.typography.captionLabel,
                             color = colors.inkPrimary
                         )
                         Spacer(modifier = Modifier.height(3.dp))

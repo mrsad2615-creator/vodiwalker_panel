@@ -770,14 +770,13 @@ private fun VisionChronometricArena(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         ArenaPrecisionHeader(
-            labTitle = LaboratoryId.VISION.title.resolve(lang,
-            isScored = isScored
-        )
+            labTitle = LaboratoryId.VISION.title.resolve(lang),
             exerciseName = spec.name.resolve(lang),
             progressLabel = "${NexusFormat.int(currentIndex + 1, lang)} / ${NexusFormat.int(trials.size, lang)}",
             accentColor = accent,
             onAbort = onAbort,
-            progressFraction = (currentIndex + 1).toFloat() / trials.size.toFloat()
+            progressFraction = (currentIndex + 1).toFloat() / trials.size.toFloat(),
+            isScored = isScored
         )
 
         ArenaFeedbackBanner(

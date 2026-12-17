@@ -228,7 +228,7 @@ fun PerformanceCenterScreen(
                 sentences.forEach { sentence ->
                     Text(
                         text = "• $sentence",
-                        style = NexusTheme.typography.bodyMedium,
+                        style = NexusTheme.typography.bodyPrimary,
                         color = colors.inkSecondary,
                         modifier = Modifier.padding(vertical = 2.dp)
                     )

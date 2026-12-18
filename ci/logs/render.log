@@ -50,11 +50,11 @@ Solution: Please use the 'com.android.kotlin.multiplatform.library' plugin inste
 See https://kotl.in/gradle/agp-new-kmp for more details.
 
 
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :composeApp:preBuild UP-TO-DATE
 > Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :app:preBuild UP-TO-DATE
+> Task :composeApp:preBuild UP-TO-DATE
 > Task :composeApp:preDebugBuild UP-TO-DATE
+> Task :app:preDebugBuild UP-TO-DATE
 > Task :composeApp:kmpPartiallyResolvedDependenciesChecker
 > Task :composeApp:checkKotlinGradlePluginConfigurationErrors SKIPPED
 > Task :composeApp:convertXmlValueResourcesForAndroidMain NO-SOURCE
@@ -62,37 +62,37 @@ See https://kotl.in/gradle/agp-new-kmp for more details.
 > Task :composeApp:prepareComposeResourcesTaskForAndroidMain NO-SOURCE
 > Task :composeApp:generateResourceAccessorsForAndroidMain NO-SOURCE
 > Task :composeApp:convertXmlValueResourcesForCommonMain NO-SOURCE
-> Task :app:generateDebugBuildConfig
 > Task :composeApp:processDebugNavigationResources
 > Task :app:generateDebugResources
+> Task :app:generateDebugBuildConfig
 > Task :composeApp:generateComposeResClass
 > Task :composeApp:convertXmlValueResourcesForAndroidDebug NO-SOURCE
-> Task :composeApp:copyNonXmlValueResourcesForCommonMain
 > Task :composeApp:copyNonXmlValueResourcesForAndroidDebug NO-SOURCE
 > Task :composeApp:prepareComposeResourcesTaskForAndroidDebug NO-SOURCE
-> Task :composeApp:prepareComposeResourcesTaskForCommonMain
 > Task :composeApp:generateDebugResources
-> Task :app:packageDebugResources
 > Task :composeApp:generateExpectResourceCollectorsForCommonMain
 > Task :composeApp:generateResourceAccessorsForAndroidDebug NO-SOURCE
+> Task :app:packageDebugResources
 > Task :composeApp:javaPreCompileDebug
-> Task :composeApp:copyDebugComposeResourcesToAndroidAssets
-> Task :composeApp:packageDebugResources
+> Task :composeApp:writeDebugAarMetadata
+> Task :composeApp:copyNonXmlValueResourcesForCommonMain
+> Task :composeApp:prepareComposeResourcesTaskForCommonMain
 > Task :composeApp:generateResourceAccessorsForCommonMain
 > Task :composeApp:generateActualResourceCollectorsForAndroidMain
-> Task :composeApp:writeDebugAarMetadata
-> Task :composeApp:parseDebugLocalResources
+> Task :composeApp:copyDebugComposeResourcesToAndroidAssets
+> Task :composeApp:packageDebugResources
 > Task :app:javaPreCompileDebug
 > Task :app:mapDebugSourceSetPaths
+> Task :composeApp:parseDebugLocalResources
 > Task :composeApp:generateDebugRFile
 > Task :app:processDebugNavigationResources
 > Task :app:checkDebugAarMetadata
-> Task :app:parseDebugLocalResources
 > Task :app:compileDebugNavigationResources
-> Task :app:generateDebugRFile
-> Task :app:extractDeepLinksDebug
 > Task :app:createDebugCompatibleScreenManifests
+> Task :app:parseDebugLocalResources
+> Task :app:extractDeepLinksDebug
 > Task :composeApp:extractDeepLinksDebug
+> Task :app:generateDebugRFile
 > Task :composeApp:mapDebugSourceSetPaths
 > Task :composeApp:compileDebugLibraryResources
 > Task :app:preDebugUnitTestBuild UP-TO-DATE
@@ -156,7 +156,7 @@ w: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/app/src/t
 > Task :app:processDebugUnitTestJavaRes
 > Task :app:testDebugUnitTest
 > Task :app:finalizeTestRoborazziDebug
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797581239413.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1797614957183.json
 
 [Incubating] Problems report is available at: file:///home/runner/work/vodiwalker_panel/vodiwalker_panel/AetherST/build/reports/problems/problems-report.html
 
@@ -166,6 +166,6 @@ You can use '--warning-mode all' to show the individual deprecation warnings and
 
 For more on this, please refer to https://docs.gradle.org/9.9.3/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
 
-BUILD SUCCESSFUL in 4m 18s
+BUILD SUCCESSFUL in 4m 47s
 58 actionable tasks: 57 executed, 1 from cache
 Configuration cache entry stored.

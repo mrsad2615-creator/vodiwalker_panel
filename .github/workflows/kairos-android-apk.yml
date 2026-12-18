@@ -4,12 +4,6 @@ name: Build KAIROS Android APK
 # public APK until signing-key custody and continuity are resolved.
 on:
   workflow_dispatch:
-    inputs:
-      publish_direct:
-        description: 'Publish the APK as a direct-download GitHub Release asset (for this run only)'
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: write
@@ -141,10 +135,10 @@ jobs:
       # One release per build (tag = kairos-v<version>-b<run>). The create path is
       # the reliable one, and it gives every build an immutable, unique URL — no
       # overwriting a shared asset, no stale download.
-      # Feature-branch publishing stays disabled unless explicitly requested for
-      # this manual run, so ordinary builds never become public releases.
       - name: Publish to GitHub Release
-        if: github.ref == 'refs/heads/main' || inputs.publish_direct == true
+        # Feature branches produce the downloadable workflow artifact only.
+        # Public GitHub releases are reserved for the main branch.
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

@@ -1,4 +1,5 @@
 package com.dynova.overlay
+import com.dynova.domain.model.DynovaThemeMode
 
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.unit.sp
@@ -482,7 +483,9 @@ fun DynovaIslandCapsule(
         surfacePalette = surfacePalette,
         metallicRim = settings.titanium.enabled || settings.legacyAdditions.metallicRim,
         rimIntensity = (if (settings.titanium.enabled) settings.titanium.edgeIntensity else settings.legacyAdditions.rimIntensity).coerceIn(0f, 1f),
-        accentColor = accentColor
+        accentColor = accentColor,
+        titaniumDarkShell = settings.titanium.enabled && !colors.isLight &&
+            colors.mode != DynovaThemeMode.NOIR_GLASS
     )
     val expandedMeasureMaxHeightPx = with(density) { 420.dp.roundToPx() }
     val hasExpandedHeightCallback = onExpandedHeightMeasured != null

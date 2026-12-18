@@ -49,8 +49,16 @@ internal class IslandMorphSurfaceStyle(
     val surfacePalette: ConcertPalette?,
     val metallicRim: Boolean,
     val rimIntensity: Float,
-    val accentColor: Color?
-)
+    val accentColor: Color?,
+    val titaniumDarkShell: Boolean
+) {
+    val titaniumFinish = if (titaniumDarkShell) Brush.verticalGradient(
+        0f to Color(0xFF26292D),
+        0.16f to Color(0xFF17191C),
+        0.54f to Color(0xFF0B0C0E),
+        1f to Color(0xFF17191C)
+    ) else null
+}
 
 /**
  * Solid anti-bleed shield + activity surface tint + expanded top sheen + Fresnel rim + arrival glow.
@@ -94,6 +102,12 @@ internal fun Modifier.islandMorphSurface(style: IslandMorphSurfaceStyle): Modifi
             ),
             cornerRadius = cr
         )
+    }
+
+    // Keep the camera capsule black; the graphite finish resolves as the panel opens.
+    val titaniumFinish = style.titaniumFinish
+    if (titaniumFinish != null && m > 0.01f) {
+        drawRoundRect(brush = titaniumFinish, cornerRadius = cr, alpha = m)
     }
 
     // A static, activity-specific colour field; the compact camera centre remains black.

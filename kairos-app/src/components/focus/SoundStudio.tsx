@@ -95,7 +95,7 @@ const KIND_LABEL: Record<LayerKind, string> = {
  * Source attribution appears below; headphones requirements are explicit.
  */
 export function SoundStudio() {
-  const persisted = useMemo(() => loadPersisted(), []);
+  const persisted = useMemo(loadPersisted, []);
   const [mix, setMix] = useState<SoundMix>(persisted.mix);
   const [master, setMaster] = useState(persisted.master);
   const [playing, setPlaying] = useState(false);
@@ -130,18 +130,11 @@ export function SoundStudio() {
     }
   }, [mix, master, patternId]);
 
-  // A new play session starts from a clean error state — adjusted during render,
-  // never in an effect. The effect still owns the graph's lifetime.
-  const [prevPlaying, setPrevPlaying] = useState(playing);
-  if (prevPlaying !== playing) {
-    setPrevPlaying(playing);
-    if (playing) setPlaybackError(false);
-  }
-
   // ── engine ────────────────────────────────────────────────────────────────
   // Start/stop owns the graph's lifetime…
   useEffect(() => {
     if (!playing) return;
+    setPlaybackError(false);
     void audioController.start(mix, master).catch(() => { setPlaybackError(true); setPlaying(false); });
     return () => {
       void audioController.stop();
@@ -334,17 +327,12 @@ export function SoundStudio() {
   }, [playing]);
 
   // ── sleep timer ───────────────────────────────────────────────────────────
-  // Re-arm the countdown when the session or the duration changes — adjusted
-  // during render, never in an effect. The effect only runs the tick clock.
-  const sleepKey = `${playing}|${sleepMinutes}`;
-  const [prevSleepKey, setPrevSleepKey] = useState(sleepKey);
-  if (prevSleepKey !== sleepKey) {
-    setPrevSleepKey(sleepKey);
-    setSleepLeft(playing && sleepMinutes > 0 ? sleepMinutes * 60 : 0);
-  }
-
   useEffect(() => {
-    if (!playing || sleepMinutes <= 0) return;
+    if (!playing || sleepMinutes <= 0) {
+      setSleepLeft(0);
+      return;
+    }
+    setSleepLeft(sleepMinutes * 60);
     const timer = window.setInterval(() => {
       setSleepLeft((left) => {
         if (left <= 1) {

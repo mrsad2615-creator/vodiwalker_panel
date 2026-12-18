@@ -219,7 +219,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Shell owns the viewport; only `.app-scroll` moves. */}
-      <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[var(--shell-w)]">
+      <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[480px]">
         <a href="#main-content" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[120] focus:rounded-lg focus:bg-[var(--surface-1)] focus:px-4 focus:py-3 focus:text-[var(--text)]">پرش به محتوای اصلی</a>
         <main id="main-content" tabIndex={-1} ref={bindScroller} className="app-scroll">
         {/* The bar is sticky and hides by transform only. Toggling layout height
@@ -280,7 +280,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
         {focus.isRunning && activeTab !== 'focus' && (
           <div
-            className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[var(--shell-w)] justify-end px-4 transition-opacity duration-200 ${
+            className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[480px] justify-end px-4 transition-opacity duration-200 ${
               chrome.hidden ? 'opacity-100' : 'opacity-0'
             }`}
             style={{ paddingTop: 'calc(var(--safe-top) + 0.5rem)' }}
@@ -308,21 +308,14 @@ export function AppShell({ children }: { children: ReactNode }) {
         )}
         <div className="app-safe-content px-4 pt-4">
           <SectionCharacter key={activeTab} section={activeTab} />
-          {/* The assistant is a route like any other: mounted only when active.
-              It reads the full app context (activeTab, toasts, per-second focus
-              ticks) and used to stay mounted — hidden — on every screen, so every
-              navigation and toast re-rendered an 843-line surface the user could
-              not see. It is now fresh-mounted on each visit, same behavior as
-              every other page. The page content stays mounted (hidden) so the
-              task modal and shell-owned hooks keep working exactly as before. */}
           <div hidden={activeTab === 'assistant'}>{children}</div>
-          {activeTab === 'assistant' && <CommandCenter />}
+          <div hidden={activeTab !== 'assistant'}><CommandCenter /></div>
         </div>
         </main>
 
         <nav
           aria-label="ناوبری اصلی"
-          className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[var(--shell-w)] px-2"
+          className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-2"
         >
           <div className="kairos-nav-dock pointer-events-auto grid grid-cols-5 items-stretch">
             {primaryTabs.map((item) => {
@@ -380,7 +373,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               role="dialog"
               aria-modal="true"
               aria-label="بخش‌های دیگر"
-              className="app-safe-bottom-sheet relative w-full max-w-[var(--shell-w)] px-3"
+              className="app-safe-bottom-sheet relative w-full max-w-[480px] px-3"
             >
               <div className="luxury-glass-sheet max-h-[80dvh] overflow-y-auto p-2">
                 <div className="flex items-center justify-between gap-2 px-3 py-3">

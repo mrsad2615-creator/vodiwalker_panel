@@ -301,21 +301,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const settingsRef = useRef(settings);
   const committedSettingsRef = useRef(settings);
   const pendingChronoSettings = useRef<Record<string, number>>({});
+  committedSettingsRef.current = settings;
+  // Dexie's live query can lag behind an optimistic timer configuration. Keep
+  // the user's latest values until the corresponding database values arrive.
+  for (const [key, value] of Object.entries(pendingChronoSettings.current)) {
+    if (settings[key as keyof UserSettings] === value) delete pendingChronoSettings.current[key];
+  }
+  settingsRef.current = { ...settings, ...pendingChronoSettings.current };
   const tasksRef = useRef(allTasks);
-
-  // Latest-values sync lives in an effect instead of the render body: reading or
-  // mutating refs during render breaks concurrent semantics. Everything below
-  // reads these refs inside async callbacks, so effect-time sync is sufficient.
-  useEffect(() => {
-    // Dexie's live query can lag behind an optimistic timer configuration.
-    // Keep the user's latest values until the corresponding database values arrive.
-    for (const [key, value] of Object.entries(pendingChronoSettings.current)) {
-      if (settings[key as keyof UserSettings] === value) delete pendingChronoSettings.current[key];
-    }
-    committedSettingsRef.current = settings;
-    settingsRef.current = { ...settings, ...pendingChronoSettings.current };
-    tasksRef.current = allTasks;
-  });
+  tasksRef.current = allTasks;
 
   const commitFocusRecord = useCallback(
     async (
@@ -387,12 +381,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // was frozen. State is only replaced when a visible value changes, which means
   // one render per second instead of four.
   const focusRef = useRef(focus);
-
-  // The focus ref follows the live focus state — sync in an effect, not the
-  // render body, so it is never touched mid-render.
-  useEffect(() => {
-    focusRef.current = focus;
-  });
+  focusRef.current = focus;
   // A completed phase and its recovery state must reach disk together. During
   // that small critical section controls cannot replace the same session.
   const focusCommitInFlight = useRef(false);

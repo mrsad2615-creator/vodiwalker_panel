@@ -7,11 +7,6 @@
    ============================================================================= */
 
 :root {
-  /* App shell width — one token drives every fixed-width overlay (shell, dock,
-     sheets, toasts). 480px on phones; widens at wider breakpoints so desktop
-     users get breathing room without re-laying out pages. */
-  --shell-w: 480px;
-
   /* Surfaces (neutral, near-black) */
   --bg: #0a0a0c;
   --surface-1: #111114;
@@ -138,15 +133,6 @@ body,
   height: 100vh;
   height: 100dvh;
   max-height: 100dvh;
-}
-
-@media (min-width: 768px) {
-  :root { --shell-w: 704px; }
-  .app-shell { border-inline: 1px solid var(--border); box-shadow: 0 0 70px -28px rgba(0, 0, 0, 0.72); }
-}
-
-@media (min-width: 1180px) {
-  :root { --shell-w: 860px; }
 }
 
 .app-scroll {
@@ -1891,60 +1877,3 @@ button.rail-row::after, .assistant-example::after, .segmented > button::after {
 .habit-modal__action-dock{position:sticky;inset-block-end:-1rem;z-index:30;margin:0 -1.25rem -1rem;padding:1rem 1.25rem calc(1rem + var(--safe-bottom));border-top:1px solid var(--border-strong);background:var(--surface-1);box-shadow:0 -18px 34px -16px rgba(0,0,0,.9);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);transition:transform .2s ease,opacity .18s ease;}
 .habit-modal__action-dock[data-visible="false"]{transform:translateY(calc(100% + 1.5rem));opacity:0;pointer-events:none;}
 .companion-studio__preview-placeholder{display:grid;min-height:110px;place-items:center;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2);color:var(--text-2);font-size:11px;text-align:center;}
-
-/* =============================================================================
-   KNOWLEDGE — luxury notes vault. Same surface/geometry rhythm as the rest of
-   the product: one accent, neutral surfaces, hairlines. The only addition is a
-   summary strip, a live-previewed editor and a real card treatment.
-   ============================================================================= */
-.knowledge-summary { display:flex;flex-wrap:wrap;gap:.45rem; }
-.knowledge-chip { display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .7rem;border-radius:999px;border:1px solid var(--border);background:var(--surface-2);color:var(--text-2);font-size:.7rem;font-weight:700;letter-spacing:.01em; }
-.knowledge-chip svg { color:var(--accent-fg); }
-.knowledge-search { position:relative; }
-.knowledge-search__icon { position:absolute;top:50%;inset-inline-start:.85rem;transform:translateY(-50%);width:16px;height:16px;color:var(--text-3);pointer-events:none; }
-.knowledge-search .luxury-input { padding-inline-start:2.4rem; }
-.knowledge-empty { display:flex;flex-direction:column;align-items:center;gap:.75rem;padding:2.75rem 1.5rem;text-align:center; }
-.knowledge-empty__mark { display:grid;place-items:center;width:64px;height:64px;border-radius:18px;background:radial-gradient(circle at 50% 40%,color-mix(in srgb,var(--accent) 26%,transparent),color-mix(in srgb,var(--accent) 8%,transparent) 70%);color:var(--accent-fg);box-shadow:inset 0 1px 0 rgba(255,255,255,.06); }
-.knowledge-empty h2 { font-size:1.05rem;font-weight:800;color:var(--text); }
-.knowledge-empty p { max-width:26rem;font-size:.82rem;line-height:1.75;color:var(--text-2); }
-.knowledge-list-head { display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.85rem .9rem .5rem; }
-.knowledge-list-head__title { font-size:.8rem;font-weight:800;color:var(--text);letter-spacing:.02em; }
-.knowledge-list-head__plus { width:12px;height:12px;display:inline-block;vertical-align:-2px;margin-inline-end:2px; }
-.knowledge-list { display:flex;flex-direction:column;gap:.55rem;padding:.45rem .65rem .85rem; }
-.knowledge-list__empty { padding:1rem .3rem .5rem;text-align:center;font-size:.85rem;color:var(--text-3); }
-.knowledge-card { border:1px solid var(--border);border-radius:14px;background:var(--surface-2);padding:.8rem;transition:border-color var(--dur-base) var(--ease-out),background var(--dur-base) var(--ease-out),transform var(--dur-base) var(--ease-out); }
-.knowledge-card:hover { border-color:color-mix(in srgb,var(--border-strong) 80%,transparent); }
-.knowledge-card--pinned { border-color:color-mix(in srgb,var(--accent-fg) 22%,var(--border)); }
-.knowledge-card--active { border-color:color-mix(in srgb,var(--accent-fg) 38%,var(--border));background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 7%,var(--surface-2)),var(--surface-2)); }
-.knowledge-card__main { display:flex;align-items:flex-start;gap:.4rem; }
-.knowledge-card__open { min-width:0;flex:1;text-align:start;min-height:48px;padding:0;background:none;border:none;cursor:pointer;color:inherit; }
-.knowledge-card__open:focus-visible { outline:2px solid var(--accent-fg);outline-offset:3px;border-radius:10px; }
-.knowledge-card__title-row { display:flex;align-items:baseline;justify-content:space-between;gap:.6rem; }
-.knowledge-card__title { font-size:.95rem;font-weight:800;color:var(--text);line-height:1.6; }
-.knowledge-card__date { flex:none;font-size:.62rem;font-weight:600;color:var(--text-3); }
-.knowledge-card__preview { display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:.25rem;font-size:.78rem;line-height:1.7;color:var(--text-2); }
-.knowledge-card__pin { display:grid;place-items:center;min-width:44px;min-height:44px;color:var(--text-3);border-radius:10px;transition:color var(--dur-base) var(--ease-out),background var(--dur-base) var(--ease-out); }
-.knowledge-card__pin:hover { color:var(--text);background:var(--surface-3); }
-.knowledge-card__pin--on { color:var(--accent-fg); }
-.knowledge-card__tags { display:flex;flex-wrap:wrap;gap:.35rem;list-style:none;margin:.55rem 0 0;padding:0; }
-.knowledge-tag { display:inline-flex;align-items:center;padding:.2rem .5rem;border-radius:999px;border:1px solid color-mix(in srgb,var(--accent-fg) 18%,var(--border));background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--text-2);font-size:.62rem;font-weight:600;line-height:1.5; }
-.knowledge-tag--live { border-color:color-mix(in srgb,var(--accent-fg) 28%,var(--border));color:var(--accent-fg); }
-.knowledge-editor { padding:1rem .9rem .9rem; }
-.knowledge-editor__head { display:flex;align-items:center;justify-content:space-between;gap:.6rem;margin-bottom:.6rem; }
-.knowledge-editor__head h2 { font-size:1rem;font-weight:800;color:var(--text);letter-spacing:.01em; }
-.knowledge-editor__new { font-size:.7rem;font-weight:700;color:var(--accent-fg);min-height:44px;padding-inline:.6rem; }
-.knowledge-editor__new:focus-visible { outline:2px solid var(--accent-fg);outline-offset:2px;border-radius:8px; }
-.knowledge-editor__notice { border-radius:12px;border:1px solid color-mix(in srgb,var(--accent) 22%,transparent);background:color-mix(in srgb,var(--accent) 12%,transparent);padding:.55rem .7rem;margin-bottom:.75rem;font-size:.72rem;line-height:1.7;color:var(--text-2); }
-.knowledge-editor__label { display:block;font-size:.72rem;font-weight:700;color:var(--text-2); }
-.knowledge-editor__count { display:block;text-align:end;margin-top:.4rem;font-size:.62rem;color:var(--text-3); }
-.knowledge-editor__chips { display:flex;flex-wrap:wrap;gap:.4rem;list-style:none;margin:.6rem 0 0;padding:0; }
-.knowledge-editor__alert { margin-top:.5rem;padding:.55rem .7rem;border-radius:12px;border:1px solid color-mix(in srgb,var(--danger) 30%,transparent);background:color-mix(in srgb,var(--danger) 12%,transparent);font-size:.72rem;line-height:1.7;color:var(--danger-fg); }
-.knowledge-editor__actions { display:flex;gap:.55rem;margin-top:.9rem;flex-wrap:wrap; }
-.knowledge-editor__delete { display:inline-flex;align-items:center;border:1px solid color-mix(in srgb,var(--danger) 30%,var(--border));color:var(--danger-fg);border-radius:var(--r-field);transition:background var(--dur-base) var(--ease-out); }
-.knowledge-editor__delete:hover { background:color-mix(in srgb,var(--danger) 10%,transparent); }
-.knowledge-editor__delete:focus-visible { outline:2px solid var(--danger-fg);outline-offset:2px; }
-/* Motion: soft reveal, reduced-motion aware. */
-@media (prefers-reduced-motion: no-preference) {
-  .knowledge-card,.knowledge-empty__mark { animation: knowledge-rise .32s var(--ease-out) both; }
-  @keyframes knowledge-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-}

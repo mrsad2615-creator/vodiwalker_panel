@@ -835,8 +835,9 @@ class AetherVpnService : VpnService() {
                 } else {
                     val socksPort = ConnectionController.sessionSocksPort(config.socksPort.toIntOrNull() ?: 1819)
                     runCatching {
-                        val domainCode = probeCoreSocks5(config.socksHost, socksPort, domainTarget = "www.cloudflare.com", ipLiteralTarget = null)
-                        val ipCode = probeCoreSocks5(config.socksHost, socksPort, domainTarget = null, ipLiteralTarget = "1.1.1.1")
+                        val sessionSocksHost = ConnectionController.sessionSocksHost(config.socksHost)
+                        val domainCode = probeCoreSocks5(sessionSocksHost, socksPort, domainTarget = "www.cloudflare.com", ipLiteralTarget = null)
+                        val ipCode = probeCoreSocks5(sessionSocksHost, socksPort, domainTarget = null, ipLiteralTarget = "1.1.1.1")
                         LogRepository.i("[VpnService] Core proxy probe: domain-reply=$domainCode ip-literal-reply=$ipCode (0x00=granted)")
                     }.onFailure {
                         // Informational (how the engine's SOCKS answers a domain and an IP literal): in Psiphon-only mode
@@ -1437,8 +1438,18 @@ class AetherVpnService : VpnService() {
     private suspend fun switchHevInternal(host: String, port: Int): Boolean {
         val target = "$host:$port"
         if (ConnectionController.chainViaMux() && !Bridge.lastResortActive.value) {
-            LogRepository.i("[VpnService] chain change to $target goes through the mux (per-flow routing); the engine keeps its upstream")
-            return true
+            val muxPort = ConnectionController.sessionSocksPort(port)
+            val normalizedHost = host.removeSurrounding("[", "]").lowercase()
+            val isLocalHost = normalizedHost in setOf("127.0.0.1", "localhost", "::1", "0.0.0.0")
+            if (!ConnectionStartPolicy.isSafeRequiredMuxTarget(muxPort, port, isLocalHost)) {
+                LogRepository.e("[VpnService] refusing engine switch to $target while the selected chain requires mux $normalizedHost:$muxPort")
+                return false
+            }
+            if (lastHevUpstream == target || lastBridgeUpstream == target) {
+                LogRepository.i("[VpnService] chain change to $target already uses the active fail-closed mux; the engine keeps its upstream")
+                return true
+            }
+            LogRepository.i("[VpnService] retargeting the tunnel engine to the active fail-closed mux at $target")
         }
         if (activeTunnelEngine == TunnelEngine.SOCKS_TUN_BRIDGE) {
             if (lastBridgeUpstream == target) return true
@@ -1548,7 +1559,11 @@ class AetherVpnService : VpnService() {
         }
         LogRepository.e("[VpnService] HEV switch to $target failed; restoring the previous upstream before returning")
         val oldSeparator = previousEndpoint?.lastIndexOf(':') ?: -1
-        val previousHost = if (oldSeparator > 0) previousEndpoint!!.substring(0, oldSeparator) else cfg.socksHost
+        val previousHost = if (oldSeparator > 0) {
+            previousEndpoint!!.substring(0, oldSeparator)
+        } else {
+            ConnectionController.sessionSocksHost(cfg.socksHost)
+        }
         val previousPort = if (oldSeparator > 0) previousEndpoint!!.substring(oldSeparator + 1).toIntOrNull() else null
         val rollbackPort = previousPort?.takeIf { it in 1..65_535 }
             ?: ConnectionController.sessionSocksPort(cfg.socksPort.toIntOrNull() ?: 1819)
@@ -1618,7 +1633,9 @@ class AetherVpnService : VpnService() {
         // With the mux armed the engine never leaves the user port: the mux routes each flow to the chain or the core
         // by destination (Psiphon or Tor as the chain), and a chain change is not an engine restart (which dropped
         // every open flow).
-        if (ConnectionController.chainViaMux()) return config.socksHost to configuredCorePort
+        if (ConnectionController.chainViaMux()) {
+            return ConnectionController.sessionSocksHost(config.socksHost) to ConnectionController.sessionSocksPort(configuredCorePort)
+        }
         val torPort = localSocksPort(ActiveProxyProvider.torProxyUrl)
         if (torPort != null) return "127.0.0.1" to torPort
         if (livePsiphonPort != null || config.psiphonOnly) return "127.0.0.1" to psiphonPort

@@ -14,9 +14,25 @@ internal object ConnectionStartPolicy {
     fun keepPreWarm(sameConfig: Boolean, coreAlive: Boolean, startPending: Boolean): Boolean =
         sameConfig && (coreAlive || startPending)
 
+    /** A private Android tunnel can be atomically retargeted to a measured core or an alternate local mux port. */
+    fun canRetargetTunnelEngine(connectionMode: ConnectionMode): Boolean =
+        connectionMode == ConnectionMode.TUNNEL
+
     /** Without a SOCKS mux only tunnel mode can retarget its private engine to the measured core's allocated port. */
     fun canAdoptMeasuredCoreWithoutMux(connectionMode: ConnectionMode): Boolean =
-        connectionMode == ConnectionMode.TUNNEL
+        canRetargetTunnelEngine(connectionMode)
+
+    /** A selected Psiphon chain may move its enforcement mux only when a private tunnel can be confirmed on it. */
+    fun mayRebindSelectedPsiphonMux(selectedPsiphonChain: Boolean, connectionMode: ConnectionMode): Boolean =
+        selectedPsiphonChain && canRetargetTunnelEngine(connectionMode)
+
+    /** While a required chain is active, the TUN may target only the local socket owned by that mux. */
+    fun isSafeRequiredMuxTarget(requiredMuxPort: Int, targetPort: Int, targetHostIsLocal: Boolean): Boolean =
+        requiredMuxPort in 1..65_535 && targetPort == requiredMuxPort && targetHostIsLocal
+
+    /** A mux is always a process-local listener; do not carry a configured remote SOCKS host onto its port. */
+    fun sessionSocksHost(configuredHost: String, muxActive: Boolean): String =
+        if (muxActive) "127.0.0.1" else configuredHost.takeIf { it.isNotBlank() } ?: "127.0.0.1"
 
     /**
      * A live route change without the SOCKS mux must not break an active chain unless a stable HTTP mux keeps

@@ -27,8 +27,9 @@ internal data class ProcessOwnershipSnapshot(
 }
 
 /**
- * Serializes a child-process spawn with stop invalidation and reaping. In particular, stop must not take its
- * process snapshot between ProcessBuilder.start() beginning and the child being registered.
+ * Serializes child-process spawn with controller/runner invalidation and reaping. Stop must not take its process
+ * snapshot between ProcessBuilder.start() beginning and the child being registered, and controller invalidation must
+ * not pass the final start check before that in-flight spawn settles.
  */
 internal class ProcessLifecycleGate {
     private val monitor = Any()

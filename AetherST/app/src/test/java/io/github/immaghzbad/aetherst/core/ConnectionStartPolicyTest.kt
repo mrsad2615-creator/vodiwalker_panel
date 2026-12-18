@@ -34,6 +34,30 @@ class ConnectionStartPolicyTest {
     }
 
     @Test
+    fun onlyATunnelMayRetargetToAnAlternateFailClosedMuxPort() {
+        assertTrue(ConnectionStartPolicy.canRetargetTunnelEngine(ConnectionMode.TUNNEL))
+        assertFalse(ConnectionStartPolicy.canRetargetTunnelEngine(ConnectionMode.PROXY_ONLY))
+        assertTrue(ConnectionStartPolicy.mayRebindSelectedPsiphonMux(true, ConnectionMode.TUNNEL))
+        assertFalse(ConnectionStartPolicy.mayRebindSelectedPsiphonMux(false, ConnectionMode.TUNNEL))
+        assertFalse(ConnectionStartPolicy.mayRebindSelectedPsiphonMux(true, ConnectionMode.PROXY_ONLY))
+    }
+
+    @Test
+    fun requiredChainEngineMayTargetOnlyTheLocalMuxPort() {
+        assertTrue(ConnectionStartPolicy.isSafeRequiredMuxTarget(28_765, 28_765, targetHostIsLocal = true))
+        assertFalse(ConnectionStartPolicy.isSafeRequiredMuxTarget(28_765, 1_819, targetHostIsLocal = true))
+        assertFalse(ConnectionStartPolicy.isSafeRequiredMuxTarget(28_765, 28_765, targetHostIsLocal = false))
+        assertFalse(ConnectionStartPolicy.isSafeRequiredMuxTarget(0, 0, targetHostIsLocal = true))
+    }
+
+    @Test
+    fun activeMuxAlwaysUsesTheLocalSocketEvenWhenTheConfiguredSocksHostIsRemote() {
+        assertEquals("127.0.0.1", ConnectionStartPolicy.sessionSocksHost("198.18.0.1", muxActive = true))
+        assertEquals("198.18.0.1", ConnectionStartPolicy.sessionSocksHost("198.18.0.1", muxActive = false))
+        assertEquals("127.0.0.1", ConnectionStartPolicy.sessionSocksHost("", muxActive = false))
+    }
+
+    @Test
     fun directTunnelCanSwitchWithoutMuxButAnActiveChainNeedsAStableHttpMux() {
         assertTrue(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = false, stableHttpMux = false))
         assertFalse(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = true, stableHttpMux = false))

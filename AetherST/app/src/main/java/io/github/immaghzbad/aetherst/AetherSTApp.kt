@@ -26,8 +26,8 @@ class AetherSTApp : Application() {
         setupCrashHandler()
         // Before anything binds a port: the cores a crashed or killed app process left behind still hold them.
         CrashGuard.guard("orphan cores") {
-            val killed = io.github.immaghzbad.aetherst.core.CoreOrphans.killOrphanCores()
-            if (killed > 0) io.github.immaghzbad.aetherst.shared.data.LogRepository.w("[Core] $killed orphan core process(es) from an earlier app process killed at start")
+            val signalled = io.github.immaghzbad.aetherst.core.CoreOrphans.killOrphanCores(this@AetherSTApp)
+            if (signalled > 0) io.github.immaghzbad.aetherst.shared.data.LogRepository.w("[Core] termination requested for $signalled orphan core process(es) from an earlier app process at start")
         }
         observeStatusForWidgets()
         logLastExitReason()

@@ -1,12 +1,18 @@
 package io.github.immaghzbad.aetherst.core
 
+import kotlinx.coroutines.Job
+
 /** Tracks the one controller start attempt that owns startup/teardown until its coroutine actually exits. */
 internal class ConnectionStartGate {
     private val lock = Any()
     private var owner = 0L
+    private var ownerJob: Job? = null
     private var acquiredAtMs = 0L
 
     fun ownerAttempt(): Long = synchronized(lock) { owner }
+
+    /** The coroutine which owns startup, so stop can cancel and drain it before tearing resources down. */
+    fun ownerJob(): Job? = synchronized(lock) { if (owner == 0L) null else ownerJob }
 
     val isOwned: Boolean get() = ownerAttempt() != 0L
 
@@ -14,9 +20,10 @@ internal class ConnectionStartGate {
         if (owner == 0L) 0L else (nowMs - acquiredAtMs).coerceAtLeast(0L)
     }
 
-    fun tryAcquire(attemptId: Long): Boolean = synchronized(lock) {
+    fun tryAcquire(attemptId: Long, job: Job? = null): Boolean = synchronized(lock) {
         if (attemptId <= 0L || owner != 0L) return@synchronized false
         owner = attemptId
+        ownerJob = job
         acquiredAtMs = System.currentTimeMillis()
         true
     }
@@ -25,6 +32,7 @@ internal class ConnectionStartGate {
     fun release(attemptId: Long): Boolean = synchronized(lock) {
         if (attemptId <= 0L || owner != attemptId) return@synchronized false
         owner = 0L
+        ownerJob = null
         acquiredAtMs = 0L
         true
     }

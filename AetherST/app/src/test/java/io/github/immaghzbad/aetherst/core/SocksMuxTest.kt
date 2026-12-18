@@ -175,6 +175,81 @@ class SocksMuxTest {
     }
 
     @Test
+    fun occupiedConfiguredMuxPortCanMoveToAnOsAssignedPortAndRebindAfterStop() {
+        val occupied = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val directCore = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val directConnectionObserved = CountDownLatch(1)
+        val directCoreThread = Thread {
+            try {
+                directCore.accept().use { directConnectionObserved.countDown() }
+            } catch (_: IOException) {
+                // The test closes the listener during teardown.
+            }
+        }.apply {
+            isDaemon = true
+            name = "socks-mux-test-os-assigned-required-chain-core"
+            start()
+        }
+        val occupiedPort = occupied.localPort
+        val configured = SocksMux("127.0.0.1", occupiedPort).apply { setChainRequired(true) }
+        val fallback = SocksMux("127.0.0.1", 0).apply { setChainRequired(true) }
+
+        try {
+            try {
+                configured.start(1_820)
+                throw AssertionError("configured mux bind should fail while another listener owns the port")
+            } catch (_: java.net.BindException) {
+                // The controller may only fall back to another local mux port, never to a direct core route.
+            }
+            assertFalse(configured.isActive)
+            assertFalse(configured.chainActive())
+
+            fallback.start(directCore.localPort)
+            val actualPort = fallback.listenPort
+            assertTrue(actualPort in 1..65_535)
+            assertTrue(actualPort != occupiedPort)
+            assertFalse("the mux should own the OS-assigned endpoint", LocalPortAvailability.canBind("127.0.0.1", actualPort))
+            assertTrue(fallback.isActive)
+            Socket().use { client ->
+                client.soTimeout = 2_000
+                client.connect(InetSocketAddress("127.0.0.1", actualPort), 2_000)
+                val input = DataInputStream(client.getInputStream())
+                val output = client.getOutputStream()
+                output.write(byteArrayOf(0x05, 0x01, 0x00))
+                output.flush()
+                assertEquals(0x05, input.readUnsignedByte())
+                assertEquals(0x00, input.readUnsignedByte())
+                val host = "example.com".toByteArray(Charsets.US_ASCII)
+                output.write(byteArrayOf(0x05, 0x01, 0x00, 0x03, host.size.toByte()))
+                output.write(host)
+                output.write(byteArrayOf(0x01, 0xBB.toByte()))
+                output.flush()
+                assertEquals(0x05, input.readUnsignedByte())
+                assertEquals(0x03, input.readUnsignedByte())
+            }
+            assertFalse(
+                "rebinding a required chain must not route to the direct core while the chain is absent",
+                directConnectionObserved.await(250, TimeUnit.MILLISECONDS),
+            )
+
+            fallback.stop()
+            assertFalse(fallback.isActive)
+            assertTrue("stop must release the alternate mux socket", LocalPortAvailability.canBind("127.0.0.1", actualPort))
+
+            fallback.start(1_820)
+            assertTrue("the same mux object must support a clean reconnect", fallback.isActive)
+        } finally {
+            fallback.stop()
+            configured.stop()
+            occupied.close()
+            runCatching { directCore.close() }
+            runCatching { directCoreThread.join(500) }
+        }
+
+        assertTrue("the originally configured port becomes available after its owner closes", LocalPortAvailability.canBind("127.0.0.1", occupiedPort))
+    }
+
+    @Test
     fun requiredChainRejectsNonIranianConnectInsteadOfFallingBackToDirectCore() {
         val directCore = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
         val directConnectionObserved = CountDownLatch(1)

@@ -1,6 +1,7 @@
 package io.github.immaghzbad.aetherst.core
 
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.launch
@@ -48,6 +49,31 @@ class ConnectionStartGateTest {
 
         assertEquals("done", result)
         assertEquals(0L, gate.ownerAttempt())
+        assertFalse(gate.isOwned)
+    }
+
+    @Test
+    fun stopCanCancelAndDrainTheCoroutineThatOwnsStartup() = runTest {
+        val gate = ConnectionStartGate()
+        val attemptId = 404L
+        val entered = CompletableDeferred<Unit>()
+        val start = launch(start = CoroutineStart.LAZY) {
+            gate.runClaimed(attemptId) {
+                entered.complete(Unit)
+                awaitCancellation()
+            }
+        }
+
+        assertTrue(gate.tryAcquire(attemptId, start))
+        assertEquals(start, gate.ownerJob())
+        start.start()
+        entered.await()
+
+        gate.ownerJob()?.cancel()
+        start.join()
+
+        assertEquals(0L, gate.ownerAttempt())
+        assertEquals(null, gate.ownerJob())
         assertFalse(gate.isOwned)
     }
 }

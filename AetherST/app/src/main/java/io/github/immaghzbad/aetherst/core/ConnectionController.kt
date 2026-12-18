@@ -98,6 +98,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     @Volatile private var chainPrimaryForExitGeo = false
     private val mutex = Mutex()
     private val activeAttemptId = AtomicLong(0)
+    private val startAttemptSequence = AtomicLong(System.currentTimeMillis())
     private val loginCodeChannel = Channel<String>(Channel.CONFLATED)
 
     private var timerJob: Job? = null
@@ -319,6 +320,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
 
         /** The direct session core may use a measured probe port when the configured local port is already occupied. */
+        fun sessionSocksHost(configuredHost: String): String {
+            val controller = INSTANCE ?: return ConnectionStartPolicy.sessionSocksHost(configuredHost, muxActive = false)
+            return ConnectionStartPolicy.sessionSocksHost(
+                configuredHost,
+                muxActive = controller.mux?.isActive == true,
+            )
+        }
+
         fun sessionSocksPort(configuredPort: Int): Int {
             val controller = INSTANCE ?: return configuredPort
             val sessionLive = when (_status.value) {
@@ -329,8 +338,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 ConnectionStatus.RECONNECTING -> true
                 else -> false
             }
-            val enginePort = controller.mux?.takeIf { it.isActive }?.listenPort ?: controller.activeCorePort
-            return ConnectionStartPolicy.sessionSocksPort(configuredPort, enginePort, sessionLive)
+            val liveMuxPort = controller.mux?.takeIf { it.isActive }?.listenPort
+            if (liveMuxPort != null) return liveMuxPort
+            return ConnectionStartPolicy.sessionSocksPort(configuredPort, controller.activeCorePort, sessionLive)
         }
 
         /** Aggregate mux counters for logs: TCP flows/bytes and successful UDP SOCKS associations by road. */
@@ -439,6 +449,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     }
 
     override suspend fun start() {
+        val startJob = currentCoroutineContext()[Job]
         val attemptId: Long
         mutex.withLock {
             if (_status.value == ConnectionStatus.RUNNING || _status.value == ConnectionStatus.VALIDATING) return
@@ -456,7 +467,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainFallbackDone = false
             chainRetryJob?.cancel()
             chainRetryJob = null
-            attemptId = System.currentTimeMillis()
+            attemptId = startAttemptSequence.incrementAndGet()
             activeAttemptId.set(attemptId)
             Bridge.fastestResult.value = null
             Bridge.fastestMeasuring.value = false
@@ -466,7 +477,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             chainEgressCheckJob?.cancel()
             earlyPsiphon = false
             notifyStatusChanged(appContext, ConnectionStatus.STARTING)
-            check(startGate.tryAcquire(attemptId)) { "start attempt $attemptId could not claim the controller start gate" }
+            check(startGate.tryAcquire(attemptId, startJob)) { "start attempt $attemptId could not claim the controller start gate" }
         }
         val gateStartedAt = System.currentTimeMillis()
         try {
@@ -530,7 +541,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     // owned ports as well as the warm config: a stale process can outlive its status/config metadata.
                     val staleListeners = warmSnapshot.listenerBindings()
                     if (staleListeners.isNotEmpty() &&
-                        !waitForRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "stale warm-core listener(s)")) {
+                        !stopAndAwaitRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "stale warm-core listener(s)")) {
                         throw IllegalStateException("Previous warm-core listener(s) are still owned; refusing overlapping core startup")
                     }
                 }
@@ -541,7 +552,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 runCatching { runner.stop() }
                 val staleListeners = warmSnapshot.listenerBindings()
                 if (staleListeners.isNotEmpty() &&
-                    !waitForRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "orphaned core listener(s)")) {
+                    !stopAndAwaitRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "orphaned core listener(s)")) {
                     throw IllegalStateException("Runner-owned core listener(s) remain unavailable; refusing overlapping startup")
                 }
             }
@@ -577,15 +588,36 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (useMux) {
                 runCatching { mux?.stop() }
                 mux = null
-                val m = SocksMux(bindHost, userPort)
+                var m = SocksMux(bindHost, userPort)
+                var movedRequiredMux = false
                 try {
-                    // A recently released core or mux may keep the socket bound briefly. Probe bindability (not
-                    // connectability), then let the mux report any race that happens after this check.
-                    if (!waitForPortFree(bindHost, userPort, 8_000L)) {
-                        LogRepository.w("[Controller] port $userPort is still held by another process -> the mux bind will be attempted once, and the core will not be started on a taken port")
+                    // A recently released listener may clear during this short grace. For a selected Psiphon chain,
+                    // do not spend eight seconds waiting on a permanently occupied engine port: bind the required
+                    // mux on an OS-assigned local port instead, then retarget the private TUN to that mux.
+                    ensureCurrentStart(attemptId)
+                    val configuredMuxWaitMs = if (selectedPsiphonChain(config) &&
+                        ConnectionStartPolicy.canRetargetTunnelEngine(config.connectionMode)
+                    ) 1_000L else 8_000L
+                    if (!waitForPortFree(bindHost, userPort, configuredMuxWaitMs)) {
+                        LogRepository.w("[Controller] port $userPort is still held -> attempting the configured mux bind once")
                     }
+                    ensureCurrentStart(attemptId)
                     m.setChainRequired(selectedPsiphonChain(config))
-                    m.start(corePort)
+                    try {
+                        m.start(corePort)
+                    } catch (bindFailure: java.net.BindException) {
+                        val canMoveRequiredMux = ConnectionStartPolicy.mayRebindSelectedPsiphonMux(
+                            selectedPsiphonChain(config),
+                            config.connectionMode,
+                        )
+                        if (!canMoveRequiredMux) throw bindFailure
+                        runCatching { m.stop() }
+                        m = SocksMux(bindHost, 0)
+                        m.setChainRequired(true)
+                        m.start(corePort)
+                        movedRequiredMux = true
+                        LogRepository.w("[Controller] required Psiphon mux could not bind configured port $userPort -> fail-closed mux rebound to OS-assigned port ${m.listenPort}")
+                    }
                     m.onFirstRoadRefused = { dest -> onMuxFirstRoadRefused(dest) }
                     // Iranian bypass and explicit DIRECT/BLOCK rules stay on the core while Psiphon is up; other
                     // destinations use the chain. The large system list is parsed once, off the caller's thread.
@@ -596,16 +628,26 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                         m.rescueCapable = true
                         m.onDestinationStuck = { dest -> raiseRescueChain(dest) }
                     }
+                    ensureCurrentStart(attemptId)
+                    if (movedRequiredMux) {
+                        val engineHost = "127.0.0.1"
+                        if (!switchEngineRouteAndAwait(engineHost, m.listenPort, attemptId)) {
+                            throw IllegalStateException("VPN engine could not switch to the required fail-closed Psiphon mux on port ${m.listenPort}")
+                        }
+                        LogRepository.i("[Controller] VPN engine confirmed on fail-closed Psiphon mux port ${m.listenPort}; no direct-core fallback was used")
+                    }
+                    ensureCurrentStart(attemptId)
                     mux = m
-                    LogRepository.i("[Controller] Link switching armed: core on $bindHost:$corePort, engine dials $bindHost:$userPort via mux")
+                    LogRepository.i("[Controller] Link switching armed: core on $bindHost:$corePort, engine dials 127.0.0.1:${m.listenPort} via mux")
                 } catch (e: Exception) {
                     // Dispose even if the mux bound before a later setup step failed; never leak its listening socket.
+                    if (mux === m) mux = null
                     runCatching { m.stop() }
+                    if (e is CancellationException) throw e
                     if (selectedPsiphonChain(config)) {
-                        // A direct-core fallback here would silently bypass the user's explicitly selected egress:
-                        // chainRequired only has meaning while the mux owns the engine-facing SOCKS port. Refuse to
-                        // continue on a direct route when that enforcement point could not be established.
-                        LogRepository.e("[Controller] required Psiphon mux could not bind $bindHost:$userPort -> refusing direct-core fallback to preserve fail-closed egress")
+                        // Never bypass the user's selected egress. Moving the mux is allowed only when the TUN is
+                        // confirmed on it; every other failure remains fail-closed.
+                        LogRepository.e("[Controller] required Psiphon routing mux could not be established -> refusing direct-core fallback to preserve fail-closed egress")
                         runCatching { runner.stop() }
                         throw IllegalStateException("Required Psiphon routing mux could not be started", e)
                     }
@@ -630,7 +672,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     }
                 }
                 if (muxHttpPort > 0) {
-                    effectiveConfig = armHttpMux(bindHost, userPort, muxHttpPort, effectiveConfig)
+                    effectiveConfig = armHttpMux(bindHost, userPort, muxHttpPort, effectiveConfig, attemptId)
                 }
             } else {
                 runCatching { mux?.stop() }
@@ -1359,6 +1401,10 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         } catch (e: CancellationException) {
             // A connect the user stopped (or that a newer one superseded) ends as a cancellation, not a failure
             // (1.17.2 logged "Startup failed: StandaloneCoroutine was cancelled" as an error on every stop).
+            // Also invalidate a caller-cancelled attempt so its independent runner job cannot retry or spawn later.
+            withContext(NonCancellable + Dispatchers.IO) {
+                runner.invalidateControllerAttempt { activeAttemptId.compareAndSet(attemptId, 0L) }
+            }
             ConnectionQualityDiagnostics.connectCancelled(attemptId, connectStartedAt, _status.value)
             LogRepository.i("[Controller] connect $attemptId cancelled: ${e.localizedMessage}")
             throw e
@@ -1883,7 +1929,15 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             notifyStatusChanged(appContext, ConnectionStatus.VALIDATING)
         }
         LogRepository.i("[Controller] Tor-only mode, bringing up plain Tor without tunnel at $bindAddress")
-        runner.start(config, bindAddress, onCodeRequired = { updateIsWaitingForCode(true) }, inputProvider = { loginCodeChannel.receive() })
+        ensureCurrentStart(attemptId)
+        runner.start(
+            config,
+            bindAddress,
+            onCodeRequired = { updateIsWaitingForCode(true) },
+            inputProvider = { loginCodeChannel.receive() },
+            shouldStart = { activeAttemptId.get() == attemptId },
+        )
+        ensureCurrentStart(attemptId)
         val bindPort = config.socksPort.toIntOrNull() ?: 1819
         val deadline = System.currentTimeMillis() + 180_000
         var lastStatus = runner.connectionStatus.value
@@ -2091,13 +2145,14 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
         publishSessionSocksEndpoint(config)
         val configuredPort = config.socksPort.toIntOrNull() ?: 1819
-        if (mux?.isActive != true && activeCorePort != configuredPort &&
-            ConnectionStartPolicy.canAdoptMeasuredCoreWithoutMux(config.connectionMode)) {
-            val host = config.socksHost.takeIf { it.isNotBlank() } ?: "127.0.0.1"
-            if (!switchEngineRouteAndAwait(host, activeCorePort, attemptId)) {
-                throw IllegalStateException("VPN engine could not switch to the validated core on port $activeCorePort")
+        val liveMux = mux?.takeIf { it.isActive }
+        val enginePort = liveMux?.listenPort ?: activeCorePort
+        if ((enginePort != configuredPort || liveMux != null) && ConnectionStartPolicy.canRetargetTunnelEngine(config.connectionMode)) {
+            val host = ConnectionStartPolicy.sessionSocksHost(config.socksHost, muxActive = liveMux != null)
+            if (!switchEngineRouteAndAwait(host, enginePort, attemptId)) {
+                throw IllegalStateException("VPN engine could not switch to the active SOCKS entry point on port $enginePort")
             }
-            LogRepository.i("[Controller] TUN engine confirmed on the active core port $activeCorePort")
+            LogRepository.i("[Controller] TUN engine confirmed on the active SOCKS entry point $host:$enginePort")
         }
         publishCoreActive(activeCorePort, attemptId)
         // Remember the exact live route (including a GOOL outer hop, transport, and proxy path) for Turbo's next warm core.
@@ -2337,8 +2392,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
         LogRepository.i("[Controller] Starting core at $bindAddress (event-driven, awaiting core verdict)")
         // Whatever is pooled for this port belongs to a core that is gone or about to be replaced on it.
+        ensureCurrentStart(attemptId)
         LinkProbe.forgetPort(activeCorePort)
-        runner.start(coreCfg, bindAddress, onCodeRequired = { updateIsWaitingForCode(true) }, inputProvider = { loginCodeChannel.receive() })
+        runner.start(
+            coreCfg,
+            bindAddress,
+            onCodeRequired = { updateIsWaitingForCode(true) },
+            inputProvider = { loginCodeChannel.receive() },
+            shouldStart = { activeAttemptId.get() == attemptId },
+        )
+        ensureCurrentStart(attemptId)
         val proxyPort = activeCorePort
         var dpValidated = false
         var lastStatus = runner.connectionStatus.value
@@ -2449,8 +2512,26 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
         psiphonChaining = false
         torChaining = false
-        val attemptId = activeAttemptId.get()
+        val ownedStartAttempt = startGate.ownerAttempt()
+        val attemptId = activeAttemptId.get().takeIf { it != 0L } ?: ownedStartAttempt
+        val stopJob = currentCoroutineContext()[Job]
         notifyStatusChanged(appContext, ConnectionStatus.STOPPING)
+        if (attemptId != 0L) {
+            runner.invalidateControllerAttempt { activeAttemptId.compareAndSet(attemptId, 0L) }
+        }
+        val startJob = startGate.ownerJob()
+        if (startJob != null && startJob !== stopJob) {
+            startJob.cancel(CancellationException("connection stop requested"))
+            val drained = withContext(NonCancellable) {
+                withTimeoutOrNull(3_000L) {
+                    startJob.join()
+                    true
+                } ?: false
+            }
+            if (!drained) {
+                LogRepository.w("[Controller] start attempt $ownedStartAttempt did not unwind within 3000ms; its start gate remains owned and blocks any overlapping retry")
+            }
+        }
         LogRepository.i("[Controller] Stopping core")
 
         try {
@@ -3034,7 +3115,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         userPort: Int,
         preferredPort: Int,
         config: AetherConfig,
+        attemptId: Long,
     ): AetherConfig {
+        ensureCurrentStart(attemptId)
         runCatching { httpMux?.stop() }
         httpMux = null
         var candidateMux: SocksMux? = null
@@ -3052,12 +3135,16 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             if (!waitForPortFree(bindHost, selectedPort, 3_000L)) {
                 throw java.net.BindException("HTTP mux port $selectedPort is still occupied")
             }
+            ensureCurrentStart(attemptId)
             val initialHttpUpstream = activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET
             newMux.start(initialHttpUpstream)
+            ensureCurrentStart(attemptId)
             httpMux = newMux
-            LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:$selectedPort -> core http $initialHttpUpstream")
+            LogRepository.i("[Controller] HTTP mux armed: http://$bindHost:${newMux.listenPort} -> core http $initialHttpUpstream")
         } catch (e: Exception) {
             runCatching { candidateMux?.stop() }
+            if (httpMux === candidateMux) httpMux = null
+            if (e is CancellationException) throw e
             LogRepository.w("[Controller] HTTP mux could not bind $bindHost:$selectedPort (${e.localizedMessage}) -> the cores expose their HTTP proxies directly")
             effectiveConfig = effectiveConfig.copy(httpPort = (activeCorePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString())
         }
@@ -3176,6 +3263,13 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         mimScan = configured.mimScan,
     )
 
+    private suspend fun ensureCurrentStart(attemptId: Long) {
+        currentCoroutineContext().ensureActive()
+        if (activeAttemptId.get() != attemptId) {
+            throw CancellationException("connection start $attemptId no longer owns the session")
+        }
+    }
+
     private suspend fun waitForPortFree(host: String, port: Int, maxMs: Long): Boolean {
         val available = LocalPortAvailability.awaitBindable(host, listOf(port), maxMs)
         if (!available) LogRepository.w("[Controller] port $port on $host is still not bindable after ${maxMs}ms")
@@ -3216,6 +3310,23 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
             delay(100)
         }
+    }
+
+    /** After a requested stop, reap only this app's exact core binary if the listener did not drain promptly. */
+    private suspend fun stopAndAwaitRunnerAndListenerBindingsFree(
+        runners: Collection<AetherProcessRunner>,
+        bindings: Collection<LocalListenerBinding>,
+        maxMs: Long,
+        description: String,
+    ): Boolean {
+        val totalWaitMs = maxMs.coerceAtLeast(0L)
+        val initialWaitMs = minOf(totalWaitMs, 1_000L)
+        if (waitForRunnerAndListenerBindingsFree(runners, bindings, initialWaitMs, description)) return true
+        val signalled = CoreOrphans.killOrphanCores(appContext)
+        if (signalled > 0) LogRepository.w("[Controller] requested termination of $signalled remaining app-owned core process(es) before retrying the listener drain")
+        val remainingWaitMs = totalWaitMs - initialWaitMs
+        return remainingWaitMs > 0L &&
+            waitForRunnerAndListenerBindingsFree(runners, bindings, remainingWaitMs, "$description after core reap")
     }
 
     /** Waits for the complete local listener pair, reporting whether SOCKS or HTTP is still owned. */
@@ -4104,7 +4215,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val cfg = config ?: return
         val port = mux?.takeIf { it.isActive }?.listenPort ?: activeCorePort
         if (port !in 1..65_535) return
-        Bridge.sessionSocksHost.value = cfg.socksHost.takeIf { it.isNotBlank() } ?: "127.0.0.1"
+        Bridge.sessionSocksHost.value = ConnectionStartPolicy.sessionSocksHost(cfg.socksHost, mux?.isActive == true)
         Bridge.sessionSocksPort.value = port
     }
 
@@ -4450,9 +4561,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 add(LocalListenerBinding(sessionBindHostAtTeardown, httpMuxPortAtTeardown, "HTTP mux"))
             }
         }
-        if (live == attemptId) {
-            activeAttemptId.set(0)
-        }
+        runner.invalidateControllerAttempt { activeAttemptId.compareAndSet(attemptId, 0L) }
         heartbeatJob?.cancel()
         heartbeatJob = null
         stopScout()
@@ -4509,8 +4618,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         LinkProbe.forgetPort(activeCorePort)
         val teardownRunners = (runnersToRelease + runner).toList()
         preWarmLifecycle.withLock { runner.stop() }
-        if (!waitForRunnerAndListenerBindingsFree(teardownRunners, listenersToAwait, 1_000L, "teardown listener(s)")) {
-            LogRepository.w("[Controller] teardown finished with one or more local listeners still unavailable")
+        if (!stopAndAwaitRunnerAndListenerBindingsFree(teardownRunners, listenersToAwait, 3_000L, "teardown listener(s)")) {
+            LogRepository.w("[Controller] teardown finished with one or more local listeners still unavailable; the next start will remain fail-closed until bind checks pass")
         }
         updateIsWaitingForCode(false)
         runCatching {

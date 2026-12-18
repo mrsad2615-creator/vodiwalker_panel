@@ -223,6 +223,24 @@ class ProcessLifecycleGateTest {
         assertEquals(0, starts.get())
     }
 
+    @Test
+    fun cancelledConnectionOwnerBlocksSpawnEvenWhenRunnerGenerationIsUnchanged() {
+        val gate = ProcessLifecycleGate()
+        val runnerAttempt = AtomicInteger(1)
+        val connectionOwnerActive = AtomicBoolean(true)
+        val starts = AtomicInteger()
+        connectionOwnerActive.set(false)
+
+        val child = gate.startIfCurrent(
+            isCurrent = { runnerAttempt.get() == 1 && connectionOwnerActive.get() },
+            start = { starts.incrementAndGet(); FakeProcess() },
+            register = {},
+        )
+
+        assertNull(child)
+        assertEquals(0, starts.get())
+    }
+
     private class FakeProcess : Process() {
         private val alive = AtomicBoolean(true)
         private val exited = CountDownLatch(1)

@@ -40,7 +40,11 @@ import java.util.concurrent.atomic.AtomicLong
  *    "Iranian sites do not work at all"). The engine now stays on this port for the whole
  *    session: a chain change is one flip here, not a new engine.
  */
-class SocksMux(private val listenHost: String, val listenPort: Int) {
+class SocksMux(private val listenHost: String, private val requestedListenPort: Int) {
+    @Volatile
+    private var boundListenPort: Int = requestedListenPort
+    val listenPort: Int get() = server?.localPort ?: boundListenPort
+
     private val upstreamPort = AtomicInteger(0)
     /** SOCKS port of the chain (Psiphon) while it is up, 0 otherwise: see the class comment. */
     private val chainPort = AtomicInteger(0)
@@ -120,38 +124,51 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         return closed
     }
 
+    @Synchronized
     fun start(initialUpstreamPort: Int) {
+        check(server?.isClosed != false) { "SOCKS mux is already listening on $listenHost:$listenPort" }
         upstreamPort.set(initialUpstreamPort)
         val s = ServerSocket()
-        s.reuseAddress = true
-        s.bind(InetSocketAddress(listenHost, listenPort), 128)
-        server = s
-        val p = Executors.newCachedThreadPool(DaemonThreads("socks-mux"))
-        pool = p
-        val t = Thread({
-            while (!s.isClosed) {
-                val client = try {
-                    s.accept()
-                } catch (_: IOException) {
-                    break
+        var createdPool: ExecutorService? = null
+        try {
+            s.reuseAddress = true
+            s.bind(InetSocketAddress(listenHost, requestedListenPort), 128)
+            boundListenPort = s.localPort
+            server = s
+            val p = Executors.newCachedThreadPool(DaemonThreads("socks-mux"))
+            createdPool = p
+            pool = p
+            val t = Thread({
+                while (!s.isClosed) {
+                    val client = try {
+                        s.accept()
+                    } catch (_: IOException) {
+                        break
+                    }
+                    try {
+                        client.tcpNoDelay = true
+                    } catch (_: SocketException) {
+                    }
+                    clients.add(client)
+                    try {
+                        p.execute { handle(client) }
+                    } catch (_: Exception) {
+                        clients.remove(client)
+                        runCatching { client.close() }
+                    }
                 }
-                try {
-                    client.tcpNoDelay = true
-                } catch (_: SocketException) {
-                }
-                clients.add(client)
-                try {
-                    p.execute { handle(client) }
-                } catch (_: Exception) {
-                    clients.remove(client)
-                    runCatching { client.close() }
-                }
-            }
-        }, "socks-mux-accept")
-        t.isDaemon = true
-        t.priority = Thread.NORM_PRIORITY + 1
-        t.start()
-        LogRepository.i("[Mux] listening on $listenHost:$listenPort -> 127.0.0.1:$initialUpstreamPort")
+            }, "socks-mux-accept")
+            t.isDaemon = true
+            t.priority = Thread.NORM_PRIORITY + 1
+            t.start()
+            LogRepository.i("[Mux] listening on $listenHost:$listenPort -> 127.0.0.1:$initialUpstreamPort")
+        } catch (failure: Throwable) {
+            runCatching { s.close() }
+            createdPool?.shutdownNow()
+            if (server === s) server = null
+            if (pool === createdPool) pool = null
+            throw failure
+        }
     }
 
     /** New flows go to [port]; flows already established keep their core. */
@@ -232,17 +249,20 @@ class SocksMux(private val listenHost: String, val listenPort: Int) {
         }
     }
 
+    @Synchronized
     fun stop() {
-        runCatching { server?.close() }
+        val oldServer = server
+        val oldPool = pool
         server = null
+        pool = null
+        runCatching { oldServer?.close() }
         for (c in clients) runCatching { c.close() }
         for (u in upstreams) runCatching { u.close() }
         clients.clear()
         upstreams.clear()
         flowPorts.clear()
         flowClients.clear()
-        pool?.shutdownNow()
-        pool = null
+        oldPool?.shutdownNow()
         LogRepository.i("[Mux] stopped")
     }
 

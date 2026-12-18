@@ -164,8 +164,13 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         bindAddress: String,
         onCodeRequired: () -> Unit = {},
         inputProvider: (suspend () -> String)? = null,
+        shouldStart: () -> Boolean = { true },
     ) {
         synchronized(lock) {
+            if (!shouldStart()) {
+                LogRepository.i("[AetherCore] start request ignored: its owning connection attempt was invalidated")
+                return
+            }
             // Keep ownership tags aligned with the process that actually starts. Updating them before this guard
             // made an already-live runner claim a new port it never bound, hiding the real listener from allocators.
             val previousOwnership = ownershipSnapshot()
@@ -192,7 +197,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             runnerJob = scope.launch {
                 var retryCount = 0
 
-                while (isActive && (currentAttemptId.get() == attemptId)) {
+                while (isActive && currentAttemptId.get() == attemptId && shouldStart()) {
                     if (!config.smartReconnect && retryCount > 0) {
                         LogRepository.e("Smart Reconnect disabled -> stopping retry")
                         updateState(ConnectionStatus.ERROR, attemptId)
@@ -223,7 +228,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                     bindFailed.set(false)
                     bindFailureDetail = null
                     try {
-                        val result = runBinary(config, attemptId, bindAddress, onCodeRequired, inputProvider)
+                        val result = runBinary(config, attemptId, bindAddress, onCodeRequired, inputProvider, shouldStart)
                         if (currentAttemptId.get() != attemptId) break
                         if (!result && bindFailed.get()) {
                             // 1.18.1 log: another VPN instance held 1819, the warm core failed to bind four times
@@ -264,13 +269,14 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         bindAddress: String,
         onCodeRequired: () -> Unit,
         inputProvider: (suspend () -> String)?,
+        shouldStart: () -> Boolean,
     ): Boolean = coroutineScope {
         var proc: Process? = null
         try {
             dataPlaneOk = false
             everReady = false
             val binaryFile = BinaryManager.prepareBinary(context)
-            if (currentAttemptId.get() != attemptId) return@coroutineScope true
+            if (currentAttemptId.get() != attemptId || !shouldStart()) return@coroutineScope true
 
             val commandList = mutableListOf<String>()
             commandList.add(binaryFile.absolutePath)
@@ -630,7 +636,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             // where stop returns before ProcessBuilder has produced a child.
             proc = withContext(Dispatchers.IO + NonCancellable) {
                 processLifecycle.startIfCurrent(
-                    isCurrent = { currentAttemptId.get() == attemptId },
+                    isCurrent = { currentAttemptId.get() == attemptId && shouldStart() },
                     start = {
                         processStartPending = true
                         try {
@@ -658,7 +664,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                     },
                 )
             }
-            if (proc == null || currentAttemptId.get() != attemptId) {
+            if (proc == null || currentAttemptId.get() != attemptId || !shouldStart()) {
                 proc?.let { child ->
                     stopAndWaitForProcess(child, "invalidated start attempt $attemptId")
                     if (!child.isAlive) synchronized(lock) { if (process === child) process = null }
@@ -974,6 +980,11 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
         return if (isIp) "ip:$trimmed" else "domain:$trimmed"
     }
 
+    /** Serialize controller-attempt invalidation with the final check immediately before ProcessBuilder.start(). */
+    fun invalidateControllerAttempt(invalidate: () -> Unit) {
+        processLifecycle.withLock(invalidate)
+    }
+
     fun stop() {
         val waitedForStartAt = System.currentTimeMillis()
         // Change the attempt id and snapshot ownership under the same gate as ProcessBuilder.start(). If a spawn is
@@ -1030,24 +1041,49 @@ object CoreOrphans {
      * Kills the core processes an earlier app process left behind (a crash or a kill ends the app, not its
      * children). They go on holding the core ports — "Mux could not bind 127.0.0.1:1819 (EADDRINUSE)" in the
      * 1.18.7 and 1.18.9 device logs, a session with no listener behind the TUN — and keep sending handshakes
-     * and padding on the user's data. Called when the app process starts, when nothing of this process is live.
+     * and padding on the user's data. Called at app startup and after the relevant session runners have been asked to stop.
+     * The exact app-owned executable and UID are checked so an unrelated process with the same filename is never targeted.
      */
-    fun killOrphanCores(): Int {
-        var killed = 0
+    fun killOrphanCores(context: Context): Int {
+        val ownUid = android.os.Process.myUid()
+        val ownedExecutables = setOf(
+            File(context.applicationInfo.nativeLibraryDir, "libaether.so"),
+            File(context.filesDir, "bin/aether_core"),
+        ).mapNotNull { runCatching { it.canonicalPath }.getOrNull() }.toSet()
+        if (ownedExecutables.isEmpty()) return 0
+
+        var signalled = 0
         val entries = runCatching { File("/proc").listFiles() }.getOrNull() ?: return 0
         for (entry in entries) {
             val pid = entry.name.toIntOrNull() ?: continue
             if (pid == android.os.Process.myPid()) continue
-            val cmdline = runCatching { File(entry, "cmdline").readBytes() }.getOrNull() ?: continue
-            val end = cmdline.indexOf(0).let { if (it <= 0) cmdline.size else it }
-            val exe = String(cmdline, 0, end)
-            if (!exe.endsWith("/libaether.so")) continue
-            val ok = runCatching { android.os.Process.killProcess(pid); true }.getOrDefault(false)
-            if (ok) {
-                killed++
-                LogRepository.w("[Core] orphan core process $pid killed (left by an earlier app process, still holding its ports)")
+            if (processUid(entry) != ownUid) continue
+            if (processExecutables(entry).none { isOwnedCoreExecutable(it, ownedExecutables) }) continue
+            val sent = runCatching { android.os.Process.killProcess(pid); true }.getOrDefault(false)
+            if (sent) {
+                signalled++
+                LogRepository.w("[Core] orphan core process $pid termination requested (owned binary still held its ports)")
             }
         }
-        return killed
+        return signalled
     }
+
+    internal fun isOwnedCoreExecutable(executablePath: String, ownedExecutables: Set<String>): Boolean =
+        executablePath.removeSuffix(" (deleted)") in ownedExecutables
+
+    private fun processExecutables(entry: File): List<String> {
+        val procExe = runCatching { File(entry, "exe").canonicalPath }.getOrNull()
+        val cmdline = runCatching { File(entry, "cmdline").readBytes() }.getOrNull()
+        val firstArgument = cmdline?.let { bytes ->
+            val end = bytes.indexOf(0).let { if (it <= 0) bytes.size else it }
+            String(bytes, 0, end).takeIf { it.isNotBlank() }
+        }
+        return listOfNotNull(procExe, firstArgument).map { it.removeSuffix(" (deleted)") }.distinct()
+    }
+
+    private fun processUid(entry: File): Int? = runCatching {
+        val line = File(entry, "status").useLines { lines -> lines.firstOrNull { it.startsWith("Uid:") } }
+            ?: return@runCatching null
+        line.substringAfter(':').trim().split(Regex("\\s+")).firstOrNull()?.toIntOrNull()
+    }.getOrNull()
 }

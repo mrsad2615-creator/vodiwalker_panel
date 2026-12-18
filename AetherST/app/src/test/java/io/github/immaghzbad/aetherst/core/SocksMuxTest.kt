@@ -234,7 +234,15 @@ class SocksMuxTest {
 
             fallback.stop()
             assertFalse(fallback.isActive)
-            assertTrue("stop must release the alternate mux socket", LocalPortAvailability.canBind("127.0.0.1", actualPort))
+            val muxPortCanBeRebound = runCatching {
+                ServerSocket().use { probe ->
+                    // Match SocksMux's SO_REUSEADDR setting so a recent TCP TIME_WAIT does not
+                    // look like a still-open listener after stop() has released the port.
+                    probe.reuseAddress = true
+                    probe.bind(InetSocketAddress("127.0.0.1", actualPort), 1)
+                }
+            }.isSuccess
+            assertTrue("stop must release the alternate mux socket for rebind", muxPortCanBeRebound)
 
             fallback.start(1_820)
             assertTrue("the same mux object must support a clean reconnect", fallback.isActive)

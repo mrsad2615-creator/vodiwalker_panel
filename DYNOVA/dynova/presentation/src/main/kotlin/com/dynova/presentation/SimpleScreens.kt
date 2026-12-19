@@ -121,6 +121,17 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
+        item(key = "activity_hub") {
+            val sceneStatus = when {
+                settings.movieModeActive() -> if (fa) "حالت فیلم فعال است" else "Movie mode active"
+                !settings.islandEnabled -> if (fa) "جزیره خاموش است" else "Island is off"
+                settings.temporarilyHidden -> if (fa) "جزیره موقتاً پنهان است" else "Island temporarily hidden"
+                !permission.anyOverlayReady -> if (fa) "دسترسی نمایش لازم است" else "Display access needed"
+                attachedEngine == ActiveOverlayEngine.NONE -> if (fa) "در انتظار اتصال پنجره" else "Waiting for the island window"
+                else -> if (fa) "جزیره آماده است" else "Island ready"
+            }
+            HomeLaunchStage(settings.titanium.enabled, sceneStatus, fa) { onNavigate(DynovaScreen.ACTIVITY_HUB) }
+        }
         item(key = "status") {
             GlassHeroCard {
                 val windowAttached = attachedEngine != ActiveOverlayEngine.NONE
@@ -324,10 +335,6 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     }
                 }
             }
-        }
-        item(key = "activity_hub") {
-            GlassButton(text = if (fa) "مرکز فعالیت‌ها" else "Activity hub", icon = DynovaIcons.Layers,
-                modifier = Modifier.fillMaxWidth(), primary = true, onClick = { onNavigate(DynovaScreen.ACTIVITY_HUB) })
         }
         item(key = "home_daily_stats") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

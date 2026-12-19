@@ -59,3 +59,28 @@ internal fun EmbeddedIslandStage(
         }
     }
 }
+
+/** Web Home's cinematic entry, separate from the embedded live controls below it. */
+@Composable
+internal fun HomeLaunchStage(titanium: Boolean, status: String, isFa: Boolean, onLaunch: () -> Unit) {
+    val shade = remember {
+        Brush.verticalGradient(listOf(Color.Black.copy(alpha = .68f), Color.Black.copy(alpha = .37f), Color.Black.copy(alpha = .87f)))
+    }
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp))) {
+        Image(painterResource(R.drawable.dynova_home_silver_flow), contentDescription = null,
+            modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+        Box(Modifier.matchParentSize().background(shade))
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxWidth().padding(20.dp),
+            verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+        ) {
+            com.dynova.designsystem.DynovaText(if (titanium) "DYNOVA / TITANIUM" else "DYNOVA / STANDARD",
+                style = DynovaTheme.typography.caption, color = Color.LightGray)
+            com.dynova.designsystem.DynovaText(if (isFa) "جزیرهٔ زنده" else "Live island",
+                style = DynovaTheme.typography.titleLarge, color = Color.White)
+            com.dynova.designsystem.DynovaText(status, style = DynovaTheme.typography.label, color = Color.White)
+            com.dynova.designsystem.GlassButton(text = if (isFa) "مرکز فعالیت‌ها" else "Activity hub",
+                modifier = Modifier.fillMaxWidth(), primary = true, onClick = onLaunch)
+        }
+    }
+}

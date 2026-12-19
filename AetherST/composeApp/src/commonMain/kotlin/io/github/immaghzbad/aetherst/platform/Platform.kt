@@ -83,7 +83,11 @@ interface Settings {
 
     /** OS-backed/encrypted credential storage. Never fall back to ordinary settings for new writes. */
     fun getSecureString(key: String): SecureStringResult = SecureStringResult.Unsupported
+
+    /** An empty value removes the key from secure storage. */
     fun putSecureString(key: String, value: String): Boolean = false
+
+    /** Empty values remove their keys from secure storage. */
     fun putSecureStrings(values: Map<String, String>): Boolean = values.all { (key, value) -> putSecureString(key, value) }
     fun removeSecureString(key: String): Boolean = false
 

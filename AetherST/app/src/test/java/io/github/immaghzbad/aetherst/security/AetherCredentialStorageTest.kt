@@ -155,7 +155,7 @@ class AetherCredentialStorageTest {
         }
         override fun putSecureString(key: String, value: String): Boolean {
             if (rejectSecureWrites) return false
-            secure[key] = value
+            if (value.isEmpty()) secure.remove(key) else secure[key] = value
             return true
         }
         override fun removeSecureString(key: String): Boolean {

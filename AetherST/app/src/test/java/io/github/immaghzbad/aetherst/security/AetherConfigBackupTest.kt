@@ -7,7 +7,6 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AetherConfigBackupTest {
@@ -26,9 +25,10 @@ class AetherConfigBackupTest {
         assertFalse(json.contains("service-secret"))
         assertFalse(json.contains("session-token"))
         assertFalse(json.contains("user:password"))
-        assertTrue(json.contains("\"upstreamProxyEnabled\":false"))
+        assertFalse(json.contains("\"upstreamProxyEnabled\":true"))
 
         val imported = Json.decodeFromString<AetherConfig>(json)
+        assertFalse(imported.upstreamProxyEnabled)
         val restored = imported.preserveMissingCredentialsFrom(current)
         assertEquals("service-id", restored.accessId)
         assertEquals("service-secret", restored.accessSecret)

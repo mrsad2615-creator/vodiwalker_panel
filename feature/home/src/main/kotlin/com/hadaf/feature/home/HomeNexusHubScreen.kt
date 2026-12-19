@@ -41,6 +41,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -57,6 +58,7 @@ import com.hadaf.core.designsystem.components.NexusActionButton
 import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusShadowedIconMedallion
 import com.hadaf.core.designsystem.components.NexusSpecularCard
+import com.hadaf.core.designsystem.graphics.NexusHoloOrb
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusMotion
 import com.hadaf.core.designsystem.theme.NexusTheme
@@ -72,6 +74,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Immutable
 data class DailyProtocolSlotUi(
@@ -734,48 +739,56 @@ private fun HarmonyRingsEmblem(
     progress: Float
 ) {
     val colors = NexusTheme.colors
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(26.dp)
     Box(
         modifier = Modifier
-            .size(92.dp)
+            .size(112.dp)
             .shadow(
-                elevation = 6.dp,
+                elevation = 8.dp,
                 shape = shape,
-                ambientColor = visionAccent.copy(alpha = 0.25f),
-                spotColor = visionAccent.copy(alpha = 0.32f)
+                ambientColor = visionAccent.copy(alpha = 0.22f),
+                spotColor = visionAccent.copy(alpha = 0.30f)
             )
             .clip(shape)
-            .background(colors.surfaceRecessed)
-            .border(1.dp, visionAccent.copy(alpha = 0.24f), shape),
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(colors.surfaceElevated, colors.canvasPrimary)
+                )
+            )
+            .border(1.dp, visionAccent.copy(alpha = 0.22f), shape),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(72.dp)) {
-            val strokeW = 5.dp.toPx()
-            val rings = listOf(visionAccent, typeAccent, readAccent, brainAccent)
-            rings.forEachIndexed { idx, col ->
-                val inset = idx * (strokeW + 2.5.dp.toPx())
-                val d = size.minDimension - inset * 2f
-                if (d > 8f) {
-                    drawArc(
-                        color = col.copy(alpha = 0.18f),
-                        startAngle = 0f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = Size(d, d),
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        color = col,
-                        startAngle = -90f,
-                        sweepAngle = (260f * progress.coerceIn(0.25f, 1f)) - idx * 18f,
-                        useCenter = false,
-                        topLeft = Offset(inset, inset),
-                        size = Size(d, d),
-                        style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                    )
-                }
+        // The observatory: a projected wireframe sphere with depth-sorted satellites,
+        // and the four studios as stations on the same orbit. It replaces four flat arcs
+        // because the four arcs carried a number and nothing else.
+        NexusHoloOrb(
+            accentColor = colors.kineticAccent,
+            modifier = Modifier.fillMaxSize().padding(4.dp),
+            progress = progress,
+            particleCount = 40,
+            radiusFraction = 0.33f
+        )
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val stations = listOf(visionAccent, typeAccent, readAccent, brainAccent)
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val orbit = size.minDimension * 0.42f
+            stations.forEachIndexed { index, accent ->
+                val angle = (-PI / 2.0 + index * (PI / 2.0)).toFloat()
+                val point = Offset(center.x + orbit * cos(angle), center.y + orbit * sin(angle))
+                drawCircle(
+                    color = accent.copy(alpha = 0.16f),
+                    radius = 7.dp.toPx(),
+                    center = point
+                )
+                drawCircle(color = accent, radius = 2.4.dp.toPx(), center = point)
             }
+            // A hairline orbit ring ties the four stations to the sphere they belong to.
+            drawCircle(
+                color = colors.inkMuted.copy(alpha = 0.22f),
+                radius = orbit,
+                center = center,
+                style = Stroke(width = 1f)
+            )
         }
     }
 }

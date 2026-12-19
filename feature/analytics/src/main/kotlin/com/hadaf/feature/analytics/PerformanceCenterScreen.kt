@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -33,6 +34,8 @@ import com.hadaf.core.designsystem.components.NexusQuadDomainRadarChart
 import com.hadaf.core.designsystem.components.NexusRtHistogramChart
 import com.hadaf.core.designsystem.components.NexusSpecularCard
 import com.hadaf.core.designsystem.components.NexusSpeedAccuracyChart
+import com.hadaf.core.designsystem.graphics.NexusConsistencyHeatmap
+import com.hadaf.core.designsystem.graphics.NexusGaugeRing
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
@@ -121,6 +124,24 @@ fun PerformanceCenterScreen(
 
     val rtSamples = labSessions.mapNotNull { it.metric?.medianRtMs }
 
+    // The consistency grid and the weekly gauge are derived here rather than in the
+    // ViewModel because they are a pure function of the sessions already in state.
+    val dayMillis = 86_400_000L
+    val nowEpochMs = System.currentTimeMillis()
+    val consistencyDays = run {
+        val buckets = IntArray(35)
+        state.allSessions.forEach { rel ->
+            val age = nowEpochMs - rel.session.completedAtEpochMs
+            val daysAgo = (age / dayMillis).toInt()
+            if (daysAgo in 0..34) buckets[daysAgo] += 1
+        }
+        val peak = (buckets.maxOrNull() ?: 0).coerceAtLeast(1)
+        (34 downTo 0).map { index -> buckets[index].toFloat() / peak.toFloat() }
+    }
+    val sessionsThisWeek = state.allSessions.count {
+        nowEpochMs - it.session.completedAtEpochMs in 0..(7 * dayMillis)
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -164,6 +185,46 @@ fun PerformanceCenterScreen(
                 domainScoresNormalized = state.currentRadarScores,
                 modifier = Modifier.fillMaxWidth().height(210.dp)
             )
+        }
+
+        // Consistency: the shape of practice, not a score for it.
+        NexusSpecularCard {
+            Text(
+                text = BilingualText("پیوستگی تمرین", "Practice Consistency").resolve(lang),
+                style = NexusTheme.typography.titleMedium,
+                color = colors.inkPrimary
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                NexusGaugeRing(
+                    progress = (sessionsThisWeek / 7f).coerceIn(0f, 1f),
+                    label = NexusFormat.int(sessionsThisWeek, lang),
+                    caption = BilingualText("۷ روز", "7 days").resolve(lang),
+                    accentColor = colors.verifiedMint,
+                    modifier = Modifier.size(112.dp)
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text(
+                        text = BilingualText(
+                            "هر خانه یک روز است؛ روشن‌تر یعنی تمرین بیشتر. شکاف‌ها هم بخشی از تصویرند.",
+                            "One tile per day; brighter means more practice. The gaps are part of the picture too."
+                        ).resolve(lang),
+                        style = NexusTheme.typography.captionLabel,
+                        color = colors.inkSecondary
+                    )
+                    NexusConsistencyHeatmap(
+                        dailyValues = consistencyDays,
+                        modifier = Modifier.fillMaxWidth().height(104.dp)
+                    )
+                }
+            }
         }
 
         // Laboratory Filter Selector using human localized names!

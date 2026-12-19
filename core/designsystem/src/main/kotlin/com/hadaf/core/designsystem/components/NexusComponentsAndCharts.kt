@@ -74,6 +74,11 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import com.hadaf.core.designsystem.graphics.NexusHistogramPro
+import com.hadaf.core.designsystem.graphics.NexusRadarChartPro
+import com.hadaf.core.designsystem.graphics.NexusScatterChartPro
+import com.hadaf.core.designsystem.graphics.NexusTrendChartPro
+
 
 enum class NexusGlyph {
     NEXUS_HUB,
@@ -1067,65 +1072,7 @@ fun NexusQuadDomainRadarChart(
     domainScoresNormalized: Map<LaboratoryId, Float>,
     modifier: Modifier = Modifier
 ) {
-    val colors = NexusTheme.colors
-    val labs = listOf(LaboratoryId.VISION, LaboratoryId.TYPE, LaboratoryId.READ, LaboratoryId.BRAIN)
-
-    Canvas(modifier = modifier) {
-        val cx = size.width * 0.5f
-        val cy = size.height * 0.5f
-        val maxR = minOf(size.width, size.height) * 0.40f
-
-        for (ring in 1..4) {
-            val r = maxR * (ring / 4f)
-            drawCircle(
-                color = colors.inkMuted.copy(alpha = 0.20f),
-                radius = r,
-                center = Offset(cx, cy),
-                style = Stroke(width = 1.dp.toPx())
-            )
-        }
-
-        val dataPath = Path()
-        labs.forEachIndexed { idx, lab ->
-            val angle = (-PI / 2.0 + idx * (PI / 2.0)).toFloat()
-            val endX = cx + maxR * cos(angle)
-            val endY = cy + maxR * sin(angle)
-            drawLine(
-                color = colors.inkMuted.copy(alpha = 0.28f),
-                start = Offset(cx, cy),
-                end = Offset(endX, endY),
-                strokeWidth = 1.dp.toPx()
-            )
-
-            val normVal = (domainScoresNormalized[lab] ?: 0.2f).coerceIn(0.10f, 1.0f)
-            val vx = cx + maxR * normVal * cos(angle)
-            val vy = cy + maxR * normVal * sin(angle)
-            if (idx == 0) dataPath.moveTo(vx, vy) else dataPath.lineTo(vx, vy)
-        }
-        dataPath.close()
-
-        drawPath(
-            path = dataPath,
-            color = colors.luminousHighlight.copy(alpha = 0.22f)
-        )
-        drawPath(
-            path = dataPath,
-            color = colors.luminousHighlight,
-            style = Stroke(width = 2.4.dp.toPx(), join = StrokeJoin.Round)
-        )
-
-        labs.forEachIndexed { idx, lab ->
-            val angle = (-PI / 2.0 + idx * (PI / 2.0)).toFloat()
-            val normVal = (domainScoresNormalized[lab] ?: 0.2f).coerceIn(0.10f, 1.0f)
-            val vx = cx + maxR * normVal * cos(angle)
-            val vy = cy + maxR * normVal * sin(angle)
-            drawCircle(
-                color = colors.accentForLab(lab),
-                radius = 5.5.dp.toPx(),
-                center = Offset(vx, vy)
-            )
-        }
-    }
+    NexusRadarChartPro(scores = domainScoresNormalized, modifier = modifier)
 }
 
 /**
@@ -1135,44 +1082,17 @@ fun NexusQuadDomainRadarChart(
 fun NexusLongitudinalTrendChart(
     series: List<Float>,
     accentColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    unitSuffix: String = "",
+    passBar: Float? = null
 ) {
-    val colors = NexusTheme.colors
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        if (w <= 4f || h <= 4f) return@Canvas
-
-        for (i in 0..3) {
-            val gy = h * (i / 3f)
-            drawLine(
-                color = colors.inkMuted.copy(alpha = 0.16f),
-                start = Offset(0f, gy),
-                end = Offset(w, gy),
-                strokeWidth = 1f
-            )
-        }
-
-        if (series.isEmpty()) return@Canvas
-        val minVal = series.minOrNull() ?: 0f
-        val maxVal = max(minVal + 1e-3f, series.maxOrNull() ?: 1f)
-        val path = Path()
-
-        series.forEachIndexed { index, value ->
-            val x = if (series.size == 1) w * 0.5f else w * (index.toFloat() / (series.size - 1).toFloat())
-            val norm = ((value - minVal) / (maxVal - minVal)).coerceIn(0f, 1f)
-            val y = h * (0.88f - norm * 0.76f)
-            if (index == 0) path.moveTo(x, y) else path.lineTo(x, y)
-            drawCircle(color = accentColor, radius = 4.dp.toPx(), center = Offset(x, y))
-        }
-        if (series.size >= 2) {
-            drawPath(
-                path = path,
-                color = accentColor,
-                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-            )
-        }
-    }
+    NexusTrendChartPro(
+        series = series,
+        accentColor = accentColor,
+        modifier = modifier,
+        unitSuffix = unitSuffix,
+        passBar = passBar
+    )
 }
 
 /**
@@ -1184,43 +1104,7 @@ fun NexusRtHistogramChart(
     accentColor: Color,
     modifier: Modifier = Modifier
 ) {
-    val colors = NexusTheme.colors
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        if (reactionTimesMs.isEmpty() || w <= 4f || h <= 4f) return@Canvas
-
-        val binCount = 8
-        val minRt = (reactionTimesMs.minOrNull() ?: 150.0).coerceAtLeast(50.0)
-        val maxRt = max(minRt + 80.0, reactionTimesMs.maxOrNull() ?: 800.0)
-        val span = (maxRt - minRt) / binCount.toDouble()
-        val bins = IntArray(binCount)
-        for (rt in reactionTimesMs) {
-            val b = (((rt - minRt) / span).toInt()).coerceIn(0, binCount - 1)
-            bins[b]++
-        }
-        val peak = (bins.maxOrNull() ?: 1).coerceAtLeast(1)
-        val barWidth = (w / binCount.toFloat()) * 0.74f
-        val gap = (w / binCount.toFloat()) * 0.26f
-
-        for (i in 0 until binCount) {
-            val ratio = bins[i].toFloat() / peak.toFloat()
-            val barH = (h * 0.85f * ratio).coerceAtLeast(4f)
-            val x = i * (barWidth + gap) + gap * 0.5f
-            drawRoundRect(
-                color = accentColor.copy(alpha = 0.35f + 0.65f * ratio),
-                topLeft = Offset(x, h - barH),
-                size = Size(barWidth, barH),
-                cornerRadius = CornerRadius(8f, 8f)
-            )
-        }
-        drawLine(
-            color = colors.inkMuted.copy(alpha = 0.35f),
-            start = Offset(0f, h - 1f),
-            end = Offset(w, h - 1f),
-            strokeWidth = 1.dp.toPx()
-        )
-    }
+    NexusHistogramPro(values = reactionTimesMs, accentColor = accentColor, modifier = modifier)
 }
 
 /**
@@ -1231,35 +1115,7 @@ fun NexusSpeedAccuracyChart(
     pointsSpeedVsAccuracy: List<Pair<Float, Float>>,
     modifier: Modifier = Modifier
 ) {
-    val colors = NexusTheme.colors
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        if (w <= 4f || h <= 4f) return@Canvas
-
-        val y60 = h * (1f - 0.60f)
-        drawLine(
-            color = colors.errorCrimson.copy(alpha = 0.45f),
-            start = Offset(0f, y60),
-            end = Offset(w, y60),
-            strokeWidth = 1.2.dp.toPx()
-        )
-
-        if (pointsSpeedVsAccuracy.isEmpty()) return@Canvas
-        val minSpd = pointsSpeedVsAccuracy.minOf { it.first }
-        val maxSpd = max(minSpd + 1f, pointsSpeedVsAccuracy.maxOf { it.first })
-
-        for ((spd, acc) in pointsSpeedVsAccuracy) {
-            val nx = ((spd - minSpd) / (maxSpd - minSpd)).coerceIn(0.05f, 0.95f)
-            val ny = (1f - acc.coerceIn(0f, 1f)).coerceIn(0.06f, 0.94f)
-            val dotColor = if (acc >= 0.80f) colors.verifiedMint else if (acc >= 0.60f) colors.prestigeGold else colors.errorCrimson
-            drawCircle(
-                color = dotColor,
-                radius = 5.dp.toPx(),
-                center = Offset(w * nx, h * ny)
-            )
-        }
-    }
+    NexusScatterChartPro(pointsSpeedVsAccuracy = pointsSpeedVsAccuracy, modifier = modifier)
 }
 
 /**

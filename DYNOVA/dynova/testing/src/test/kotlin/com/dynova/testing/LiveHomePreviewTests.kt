@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.dynova.domain.model.AppLanguage
@@ -47,5 +48,18 @@ class LiveHomePreviewTests {
         rule.onNodeWithTag("activity_panel_TIMER", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("End preview").performScrollTo().performClick()
         rule.runOnIdle { assertEquals(null, harness.deps.coordinator.activeTestScenario.value) }
+    }
+    @Test fun titaniumSettingsReturnsToTheActivityHubThatOpenedIt() {
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        val settings = harness.settingsFlow.value
+        harness.settingsFlow.value = settings.copy(titanium = settings.titanium.copy(enabled = true))
+        rule.setContent { DynovaAppRoot(harness.deps) }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("activity_hub")
+        rule.onNodeWithText("Activity hub").performScrollTo().performClick()
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("island_mode")
+        rule.onNodeWithText("Titanium settings").performScrollTo().performClick()
+        rule.onNodeWithTag("screen_TITANIUM", useUnmergedTree = true).assertExists()
+        rule.onNodeWithContentDescription("Back").performClick()
+        rule.onNodeWithTag("screen_ACTIVITY_HUB", useUnmergedTree = true).assertExists()
     }
 }

@@ -114,7 +114,7 @@ internal class DesktopCredentialStore(private val file: File) {
 
     private fun protectWithDpapi(input: ByteArray, protect: Boolean): ByteArray? {
         val operation = if (protect) "Protect" else "Unprotect"
-        val dollar = "$"
+        val dollar = "\$"
         val script = """
             ${dollar}ErrorActionPreference = 'Stop'
             try {

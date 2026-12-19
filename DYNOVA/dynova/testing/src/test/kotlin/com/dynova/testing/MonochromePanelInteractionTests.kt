@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaTheme
@@ -44,6 +45,14 @@ class MonochromePanelInteractionTests {
         rule.onNodeWithText("Vibrate").performClick().assertIsSelected()
         rule.onNodeWithText("Sound").performClick().assertIsSelected()
         rule.onNodeWithText("Silent").performClick().assertIsSelected()
+    }
+
+    @Test fun torchSampleTogglesInPlaceWithoutEndingThePreview() {
+        show(TestScenario.FLASHLIGHT, titanium = false)
+        rule.onNodeWithContentDescription("Turn off flashlight").performClick()
+        rule.onNodeWithContentDescription("Turn on flashlight").assertExists().performClick()
+        rule.onNodeWithContentDescription("Turn off flashlight").assertExists()
+        rule.onNodeWithText("Level changes the visual beam only").assertExists()
     }
 
     private fun show(scenario: TestScenario, titanium: Boolean) {

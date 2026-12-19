@@ -9,9 +9,12 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.AbsoluteAlignment
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
@@ -98,4 +101,41 @@ internal fun RingerGlassScene(position: Int, animate: Boolean) {
             }
         }
     })
+}
+
+/** The display beam starts on the lens; its width selection is not hardware telemetry. */
+@Composable
+internal fun TorchProductScene(on: Boolean, level: Int, animate: Boolean) {
+    val beam = animateFloatAsState(if (on) 1f else 0f, if (animate) tween(420) else snap(), label = "torch beam")
+    androidx.compose.foundation.layout.BoxWithConstraints(
+        Modifier.fillMaxWidth().height(116.dp).clip(SceneShape).drawWithCache {
+            val charcoal = Brush.verticalGradient(listOf(DynovaPalette.Obsidian, DynovaPalette.AbsoluteBlack))
+            onDrawBehind { drawRect(charcoal) }
+        }
+    ) {
+        val imageWidth = maxWidth * .72f
+        androidx.compose.foundation.Image(
+            painter = androidx.compose.ui.res.painterResource(R.drawable.dynova_torch_industrial),
+            contentDescription = null,
+            modifier = Modifier.width(imageWidth).height(116.dp).align(AbsoluteAlignment.CenterLeft)
+                .graphicsLayer { alpha = if (on) 1f else .72f },
+            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds
+        )
+        Spacer(Modifier.matchParentSize().drawWithCache {
+            val start = size.width * .62f
+            val origin = start
+            val end = size.width
+            val spread = size.height * (.14f + level.coerceIn(1, 3) * .065f)
+            val middle = size.height * .50f
+            val shape = Path().apply {
+                moveTo(origin, middle - size.height * .11f)
+                lineTo(end, middle - spread)
+                lineTo(end, middle + spread)
+                lineTo(origin, middle + size.height * .11f)
+                close()
+            }
+            val light = Brush.horizontalGradient(listOf(Color.White.copy(alpha = .70f), Color.Transparent), startX = origin, endX = end)
+            onDrawBehind { if (beam.value > 0f) drawPath(shape, light, alpha = beam.value) }
+        })
+    }
 }

@@ -957,6 +957,7 @@ private fun ExpandedActivityBody(
         expAct is IslandActivity.Battery -> {
             ExpandedBatteryContent(
                 battery = expAct,
+                sceneMotion = sceneMotion,
                 isFa = isFa
             )
         }
@@ -3399,6 +3400,7 @@ private fun TimerToggleButton(
 @Composable
 private fun ExpandedBatteryContent(
     battery: IslandActivity.Battery,
+    sceneMotion: Boolean,
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
@@ -3434,7 +3436,7 @@ private fun ExpandedBatteryContent(
             verticalAlignment = Alignment.CenterVertically) {
             // ChargingOrb: 52dp radial orb with a orbiting conic arc while current is flowing, so a
             // live charge reads as live rather than as a static battery glyph.
-            val orbSpin by if (battery.isCharging) {
+            val orbSpin by if (battery.isCharging && sceneMotion) {
                 val t = rememberInfiniteTransition(label = "chargeArc")
                 t.animateFloat(0f, 360f,
                     infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "arc")
@@ -3513,13 +3515,9 @@ private fun ExpandedBatteryContent(
         Row(Modifier.fillMaxWidth().height(26.dp), horizontalArrangement = Arrangement.spacedBy(3.dp),
             verticalAlignment = Alignment.Bottom) {
             val cells = 10
-            val full = (battery.percentage / 100f * cells)
+            val full = battery.percentage.coerceIn(0, 100) / 100f * cells
             repeat(cells) { i ->
-                val alpha = when {
-                    i + 1 <= full.toInt() -> 1f
-                    i == full.toInt() -> 0.45f
-                    else -> 0.10f
-                }
+                val alpha = .10f + (full - i).coerceIn(0f, 1f) * .90f
                 Box(
                     Modifier
                         .weight(1f)
@@ -3579,12 +3577,10 @@ private fun ExpandedConnectivityContent(
     if (conn.kind == ConnectivityEventKind.FLASHLIGHT_ON ||
         conn.kind == ConnectivityEventKind.FLASHLIGHT_OFF
     ) {
-        val torchOn = conn.kind == ConnectivityEventKind.FLASHLIGHT_ON
-        // Preview `TorchDeckBody`: lamp instrument under a 3-pip status header, a 3-level selector
-        // (artwork/state only — hardware torch is on/off), a 38dp power button and a reach footer.
-        // Torch level is UI-only by hardware reality; the power button is what toggles the torch.
-        var torchLevel by remember(conn.kind) { mutableIntStateOf(2) }
-        val torchAccent = SignalAmber
+        var sampleTorch by remember(conn.eventId) { mutableStateOf(conn.kind == ConnectivityEventKind.FLASHLIGHT_ON) }
+        val torchOn = if (conn.isTestSimulation) sampleTorch else conn.kind == ConnectivityEventKind.FLASHLIGHT_ON
+        var torchLevel by remember { mutableIntStateOf(2) }
+        val torchAccent = Color.LightGray
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -3594,10 +3590,7 @@ private fun ExpandedConnectivityContent(
                 .padding(9.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                TorchInstrument(level = torchLevel, on = torchOn, accent = torchAccent,
-                    width = 112.dp, height = 84.dp)
-            }
+            TorchProductScene(on = torchOn, level = torchLevel, animate = sceneMotion)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 TorchLevelSelector(
@@ -3616,35 +3609,22 @@ private fun ExpandedConnectivityContent(
                     description = if (torchOn) (if (isFa) "خاموش کردن چراغ‌قوه" else "Turn off flashlight")
                         else (if (isFa) "روشن کردن چراغ‌قوه" else "Turn on flashlight"),
                     onClick = {
-                        if (conn.isTestSimulation) coordinator.stopTestMode() else coordinator.onToggleTorch()
+                        if (conn.isTestSimulation) sampleTorch = !sampleTorch else coordinator.onToggleTorch()
                     })
             }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DynovaText(
-                    text = if (isFa) "برد" else "Throw",
-                    style = DynovaTheme.typography.caption.copy(fontSize = 7.sp),
-                    color = colors.textSecondary, maxLines = 1)
-                DynovaText(
-                    text = if (torchOn && torchLevel == 3) "24 m" else if (torchLevel == 1) "10 m" else "18 m",
-                    style = DynovaTheme.typography.captionTabular.copy(fontSize = 9.5.sp),
-                    color = colors.textHeadline, maxLines = 1)
-                Box(modifier = Modifier.weight(1f)) {
-                    PanelStreakBars(
-                        values = listOf(0.25f, 0.36f, 0.5f, 0.64f, 0.78f, 0.9f, 1f)
-                            .map { if (torchOn) it * (0.6f + 0.2f * torchLevel) else it * 0.45f },
-                        color = torchAccent, height = 9.dp, gap = 2.dp)
-                }
-            }
+            DynovaText(if (isFa) "سطح فقط شکل پرتو را تغییر می‌دهد" else "Level changes the visual beam only",
+                style = DynovaTheme.typography.caption, color = colors.textSecondary)
+
         }
         return
     }
 
     if (conn.kind == ConnectivityEventKind.VOLUME_CHANGED) {
-        val volPct = (conn.batteryPercent ?: 0).coerceIn(0, 100)
+        var sampleVolume by remember(conn.eventId) { mutableIntStateOf((conn.batteryPercent ?: 0).coerceIn(0, 100)) }
+        val volPct = if (conn.isTestSimulation) sampleVolume else (conn.batteryPercent ?: 0).coerceIn(0, 100)
         val animFrac by animateFloatAsState(
             targetValue = volPct / 100f,
-            animationSpec = DynovaTheme.motion.pressSpring(),
+            animationSpec = if (sceneMotion) DynovaTheme.motion.pressSpring() else androidx.compose.animation.core.snap(),
             label = "expVolBar"
         )
         // Preview parity — measured geometry of «صدای رسانه»:
@@ -3710,7 +3690,8 @@ private fun ExpandedConnectivityContent(
                     fraction = animFrac,
                     accent = SignalIce,
                     onFractionChange = { f ->
-                        coordinator.onSetMusicVolume((f * 100f).roundToInt().coerceIn(0, 100))
+                        val level = (f * 100f).roundToInt().coerceIn(0, 100)
+                        if (conn.isTestSimulation) sampleVolume = level else coordinator.onSetMusicVolume(level)
                     })
             }
         }

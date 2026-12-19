@@ -3258,62 +3258,45 @@ private fun ExpandedTimerContent(
         else -> timer.label ?: (if (isFa) "تایمر معکوس" else "Timer")
     }
 
-    // Preview parity — measured geometry of the «تایمر تمرکز» panel:
-    //  - header datum row: 22dp orb icon, 9.5px title, right-side «پایان HH:MM» 8.5px
-    //  - body: BezelInstrument 104x104 (41px time inside), beside a column with pulse dot +
-    //    «تمرکز» 13px, «قطعه‌ها / N/5» 7px/8.5px, TimerSegments 5 vertical columns 40dp
-    //  - meta row 6.5px/8.5px: «مدت 5 دقیقه» / «شروع 11:37»
-    //  - TimerProgressSpine 26dp: 20-bar waveform + 2px cursor
-    //  - button row: pill «مکث/ادامه» r=999, pill «۱ دقیقه», 1px vertical divider, 42dp circle
     val isCountdown = timer.mode == TimerMode.COUNTDOWN && timer.totalDurationMs > 0L
     val remainingFrac = if (isCountdown) {
         if (timer.isFinished) 0f
         else (displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
     } else ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
     val elapsedFrac = 1f - remainingFrac
-    val segmentsTotal = 5
-    val segmentsDone = (elapsedFrac * segmentsTotal).toInt().coerceIn(0, segmentsTotal)
-
     val sdf = remember { SimpleDateFormat("HH:mm", Locale.US) }
-    val endLabel = sdf.format(Date(System.currentTimeMillis() + displayMs))
     val startLabel = sdf.format(Date(System.currentTimeMillis() - (timer.totalDurationMs - displayMs).coerceAtLeast(0L)))
     val minutesTotal = (timer.totalDurationMs / 60_000L).coerceAtLeast(1L)
 
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-        // Body: bezel instrument + column.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            BezelInstrument(progress = remainingFrac, color = SignalAmber, size = 104.dp, stroke = 6.dp) {
-                DynovaText(
-                    text = TimeFormatter.formatDuration(displayMs),
-                    style = DynovaTheme.typography.displayCompact.copy(fontSize = 41.sp),
-                    color = SignalAmber, maxLines = 1)
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PanelPulseDot(color = SignalAmber, size = 5.5.dp, active = timer.isRunning && !timer.isFinished)
-                    DynovaText(
-                        text = if (timer.isRunning && !timer.isFinished) (if (isFa) "تمرکز" else "Focus")
-                            else if (timer.isFinished) (if (isFa) "پایان" else "Done")
-                            else (if (isFa) "درنگ" else "Paused"),
-                        style = DynovaTheme.typography.title.copy(fontSize = 13.sp),
-                        color = colors.textHeadline, maxLines = 1)
-                }
-                if (isCountdown) {
-                    Row(verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        DynovaText(
-                            text = if (isFa) "قطعه‌ها" else "Segments",
-                            style = DynovaTheme.typography.caption.copy(fontSize = 7.sp),
-                            color = colors.textSecondary, maxLines = 1)
-                        DynovaText(
-                            text = "$segmentsDone/$segmentsTotal",
-                            style = DynovaTheme.typography.captionTabular.copy(fontSize = 8.5.sp),
-                            color = colors.textHeadline, maxLines = 1)
+        Box(
+            Modifier.fillMaxWidth().height(122.dp).clip(RoundedCornerShape(16.dp))
+                .background(Brush.verticalGradient(listOf(Color(0xFF343434), Color(0xFF101010)))),
+            contentAlignment = Alignment.Center
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                repeat(5) { index ->
+                    val reserve = ((remainingFrac - index / 5f) * 5f).coerceIn(0.06f, 1f)
+                    val w = size.width
+                    val h = size.height
+                    val top = h * (0.12f + index * 0.07f)
+                    val path = androidx.compose.ui.graphics.Path().apply {
+                        moveTo(w * (1f - .83f * reserve), top + h * .46f)
+                        lineTo(w * (1f - .49f * reserve), top)
+                        lineTo(w, top)
+                        lineTo(w * (1f - .27f * reserve), top + h * .46f)
+                        lineTo(w * .96f, top + h * .57f)
+                        close()
                     }
+                    drawPath(path, Brush.linearGradient(listOf(Color(0xFF262626), Color(0xFF888888), Color(0xFF232323))), alpha = .72f - index * .08f)
                 }
-                TimerSegments(fraction = elapsedFrac, color = SignalAmber, columns = segmentsTotal, height = 40.dp, gap = 4.dp)
+            }
+            Column(
+                Modifier.clip(RoundedCornerShape(11.dp)).background(Color(0xE6191919)).padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact.copy(fontSize = 32.sp), color = Color.White, maxLines = 1)
+                DynovaText(subtitle, style = DynovaTheme.typography.caption, color = Color(0xFFD3D3D3), maxLines = 1)
             }
         }
 

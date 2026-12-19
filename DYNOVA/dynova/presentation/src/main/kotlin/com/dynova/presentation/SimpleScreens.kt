@@ -120,6 +120,10 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
+        item(key = "activity_hub") {
+            GlassButton(text = if (fa) "مرکز فعالیت‌ها" else "Activity hub", icon = DynovaIcons.Layers,
+                modifier = Modifier.fillMaxWidth(), primary = true, onClick = { onNavigate(DynovaScreen.ACTIVITY_HUB) })
+        }
         item(key = "status") {
             GlassHeroCard {
                 val windowAttached = attachedEngine != ActiveOverlayEngine.NONE

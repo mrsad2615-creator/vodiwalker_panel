@@ -4,6 +4,7 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.dynova.domain.model.AppLanguage
@@ -31,5 +32,20 @@ class LiveHomePreviewTests {
         rule.runOnIdle { assertEquals(TestScenario.TIMER, harness.deps.coordinator.activeTestScenario.value) }
         rule.onNodeWithText("Sample mode can also appear in the floating island; some general actions still change real settings.").assertExists()
         rule.onNodeWithText("Stop test").assertExists()
+    }
+    @Test fun activityHubRendersSampleInsideTheAppAndCanEndIt() {
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        rule.setContent { DynovaAppRoot(harness.deps) }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("activity_hub")
+        rule.onNodeWithText("Activity hub").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("island_stage")
+        rule.onNodeWithTag("embedded_island_stage").assertExists()
+        rule.onNodeWithText("Timer").performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.runOnIdle { assertEquals(TestScenario.TIMER, harness.deps.coordinator.activeTestScenario.value) }
+        rule.onNodeWithTag("activity_panel_TIMER", useUnmergedTree = true).assertExists()
+        rule.onNodeWithText("End preview").performScrollTo().performClick()
+        rule.runOnIdle { assertEquals(null, harness.deps.coordinator.activeTestScenario.value) }
     }
 }

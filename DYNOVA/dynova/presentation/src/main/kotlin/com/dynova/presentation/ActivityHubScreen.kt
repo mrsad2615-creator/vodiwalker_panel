@@ -2,6 +2,8 @@ package com.dynova.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -11,6 +13,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaText
@@ -21,8 +24,11 @@ import kotlinx.coroutines.launch
 import com.dynova.designsystem.DynovaTextField
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.designsystem.GlassButton
+import com.dynova.designsystem.GlassChip
+import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.GlassHeroCard
 import com.dynova.domain.model.IslandVisualSize
+import com.dynova.domain.model.IslandDisplayState
 import com.dynova.domain.model.TimerMode
 import com.dynova.domain.model.isTimerModeEnabled
 import com.dynova.overlay.TestScenario
@@ -33,7 +39,6 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
     val coordinator = deps.coordinator
     val settings by coordinator.settingsRepository.settings.collectAsStateWithLifecycle()
     val active by coordinator.timerEngine.activeTimer.collectAsStateWithLifecycle()
-    val preview by coordinator.activeTestScenario.collectAsStateWithLifecycle()
     val colors = DynovaTheme.colors
     val fa = DynovaTheme.isPersian
     fun text(persian: String, english: String) = if (fa) persian else english
@@ -70,6 +75,9 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
                     })
             }
         }
+        item(key = "island_stage") {
+            ActivityHubIslandStage(deps, scenes)
+        }
         item(key = "live_tools") {
             GlassHeroCard {
                 DynovaText(text("ابزارهای زنده", "Live tools"), style = DynovaTheme.typography.title, color = colors.textHeadline)
@@ -105,19 +113,47 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
                 })
             }
         }
-        item(key = "scenes") {
-            GlassHeroCard {
-                DynovaText(text("سناریوهای شبیه‌سازی‌شده", "Simulated scenarios"), style = DynovaTheme.typography.title, color = colors.textHeadline)
-                DynovaText(text("برای دیدن پنل‌ها؛ بدون اجرای عمل سخت‌افزاری.", "Inspect panels without invoking hardware actions."), style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                scenes.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { (scene, label) ->
-                            GlassButton(text = label, primary = preview == scene, modifier = Modifier.weight(1f), onClick = { coordinator.previewTestScenario(scene, IslandVisualSize.LARGE) })
-                        }
-                    }
-                }
-                if (preview != null) GlassButton(text = text("پایان پیش‌نمایش", "End preview"), modifier = Modifier.fillMaxWidth(), onClick = coordinator::stopTestMode)
+    }
+}
+
+@Composable
+private fun ActivityHubIslandStage(deps: DynovaAppDependencies, scenes: List<Pair<TestScenario, String>>) {
+    val coordinator = deps.coordinator
+    val settings by coordinator.settingsRepository.settings.collectAsStateWithLifecycle()
+    val preview by coordinator.activeTestScenario.collectAsStateWithLifecycle()
+    val presentation by coordinator.presentation.collectAsStateWithLifecycle()
+    val quick by coordinator.quickActionState.collectAsStateWithLifecycle()
+    val screenInteractive by coordinator.batteryMonitor.isScreenInteractive.collectAsStateWithLifecycle()
+    val fa = DynovaTheme.isPersian
+    val colors = DynovaTheme.colors
+    val expanded = presentation.displayState == IslandDisplayState.EXPANDED || presentation.displayState == IslandDisplayState.INTERACTIVE
+    GlassHeroCard {
+        DynovaText(if (fa) "جزیره در برنامه" else "Island in the app",
+            style = DynovaTheme.typography.title, color = colors.textHeadline)
+        DynovaText(
+            if (presentation.isTestModeActive) {
+                if (fa) "فعالیت نمایشی" else "Simulated activity"
+            } else if (preview != null) {
+                if (fa) "فعالیت زنده در اولویت است" else "A live activity takes priority"
+            } else {
+                if (fa) "نمای زنده؛ برای دیدن پنل‌ها یک نمونه انتخاب کنید." else "Live view. Choose a sample to inspect a panel."
+            }, style = DynovaTheme.typography.caption, color = colors.textSecondary)
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("hub_scenario_picker"),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            scenes.forEach { (scene, label) ->
+                GlassChip(label = label, selected = preview == scene,
+                    onClick = { coordinator.previewTestScenario(scene, IslandVisualSize.LARGE) })
             }
         }
+        EmbeddedIslandStage(coordinator, presentation, settings, quick, screenInteractive)
+        if (preview != null || presentation.primaryActivity != null) {
+            DynovaSegmentedControl(
+                options = if (fa) listOf("خلاصه", "پنل فعالیت") else listOf("Summary", "Activity panel"),
+                selectedIndex = if (expanded) 1 else 0,
+                onSelect = { index -> coordinator.setDisplayState(if (index == 1) IslandDisplayState.EXPANDED else IslandDisplayState.COMPACT) }
+            )
+        }
+        if (preview != null) GlassButton(text = if (fa) "پایان پیش‌نمایش" else "End preview",
+            modifier = Modifier.fillMaxWidth(), onClick = coordinator::stopTestMode)
     }
 }

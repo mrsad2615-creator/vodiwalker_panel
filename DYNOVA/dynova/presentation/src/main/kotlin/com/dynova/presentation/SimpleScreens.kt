@@ -1,16 +1,9 @@
 package com.dynova.presentation
 
 import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -35,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaDivider
@@ -60,10 +52,8 @@ import com.dynova.domain.repository.SettingsStorageStatus
 import com.dynova.domain.model.DynovaThemeMode
 import com.dynova.domain.model.IslandVisualSize
 import com.dynova.domain.model.visualSize
-import com.dynova.domain.model.forIslandRendering
 import com.dynova.domain.model.movieModeActive
 import com.dynova.domain.model.activeMovieDurationMinutes
-import com.dynova.overlay.DynovaIslandCapsule
 import com.dynova.overlay.DynovaOverlayRuntime
 import com.dynova.overlay.ActiveOverlayEngine
 import com.dynova.overlay.TestScenario
@@ -121,7 +111,6 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
             }
         }
     }
-    val maxWidth = (LocalConfiguration.current.screenWidthDp.dp - 64.dp).coerceIn(220.dp, 380.dp)
     DynovaPageColumn(title = "DYNOVA", subtitle = if (fa) "جزیرهٔ شما، به سبک خودتان" else "Your island, your style", bottomInset = bottomInset) {
         if (storageStatus == SettingsStorageStatus.ERROR) {
             item(key = "settings_storage_error") {
@@ -321,22 +310,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                                 onClick = { coord.previewTestScenario(scenario, IslandVisualSize.LARGE) })
                         }
                     }
-                    Box(
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp).clip(RoundedCornerShape(18.dp)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(painterResource(R.drawable.dynova_home_silver_flow), contentDescription = null,
-                            modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop)
-                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
-                            Color.Black.copy(alpha = .35f), Color.Black.copy(alpha = .68f), Color.Black.copy(alpha = .82f)
-                        ))))
-                        val islandSettings = settings.forIslandRendering()
-                        DynovaTheme(settings = islandSettings, animateThemeTransition = false) {
-                            DynovaIslandCapsule(presentation = presentation, settings = islandSettings, coordinator = coord,
-                                artworkCache = coord.artworkCache, quickActionState = qa, screenInteractive = screenOn,
-                                maxAvailableWidth = maxWidth, isInlinePreview = true)
-                        }
-                    }
+                    EmbeddedIslandStage(coord, presentation, settings, qa, screenOn)
                     DynovaSegmentedControl(options = if (fa) listOf("خلاصه", "پنل فعالیت") else listOf("Summary", "Activity panel"),
                         selectedIndex = if (presentation.displayState == com.dynova.domain.model.IslandDisplayState.EXPANDED ||
                             presentation.displayState == com.dynova.domain.model.IslandDisplayState.INTERACTIVE) 1 else 0,

@@ -41,7 +41,9 @@ import com.dynova.overlay.TestScenario
 private data class HubTimerPreset(val durationMs: Long, val face: String, val label: String, val detail: String)
 
 @Composable
-internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onBack: () -> Unit) {
+internal fun ActivityHubScreen(
+    deps: DynovaAppDependencies, bottomInset: Dp, onBack: () -> Unit, onOpenTitanium: () -> Unit
+) {
     val scope = rememberCoroutineScope()
     val coordinator = deps.coordinator
     val settings by coordinator.settingsRepository.settings.collectAsStateWithLifecycle()
@@ -85,6 +87,10 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
                             }
                         })
                     })
+                if (settings.titanium.enabled) GlassButton(
+                    text = text("تنظیمات تیتانیوم", "Titanium settings"), icon = DynovaIcons.Sliders,
+                    modifier = Modifier.fillMaxWidth(), onClick = onOpenTitanium
+                )
             }
         }
         item(key = "island_stage") {
@@ -136,7 +142,13 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
                     DynovaTextField(minutesText, { minutesText = it.filter(Char::isDigit).take(2) }, text("دقیقه", "Minutes"), Modifier.weight(1f))
                     DynovaTextField(secondsText, { secondsText = it.filter(Char::isDigit).take(2) }, text("ثانیه", "Seconds"), Modifier.weight(1f))
                 }
-                DynovaText(text("بازه: ۰۰:۰۱ تا ۵۹:۵۹", "Range: 00:01 to 59:59"), style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                val help = when {
+                    !countdown -> text("تایمر در تنظیمات جزیره غیرفعال است", "Countdown is disabled in island settings")
+                    active != null -> text("ابتدا زمان‌سنج جاری را پایان دهید", "Stop the current timer or stopwatch first")
+                    duration == 0L -> text("زمانی از ۱ ثانیه تا ۵۹:۵۹ وارد کنید", "Enter a duration between 1 second and 59:59")
+                    else -> text("بازه: ۰۰:۰۱ تا ۵۹:۵۹", "Range: 00:01 to 59:59")
+                }
+                DynovaText(help, style = DynovaTheme.typography.caption, color = colors.textSecondary)
                 GlassButton(text = text("شروع شمارش", "Start countdown"), enabled = countdown && active == null && duration > 0L, modifier = Modifier.fillMaxWidth(), onClick = {
                     if (duration > 0L && coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(TimerMode.COUNTDOWN)) coordinator.onStartInstantTimer(duration, label.trim().ifBlank { text("تایمر سفارشی", "Custom timer") })
                 })

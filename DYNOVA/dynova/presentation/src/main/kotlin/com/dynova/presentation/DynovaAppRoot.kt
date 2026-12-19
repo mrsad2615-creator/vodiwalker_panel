@@ -116,17 +116,24 @@ fun DynovaAppRoot(deps: DynovaAppDependencies) {
         runCatching { DynovaScreen.valueOf(currentScreenName) }.getOrDefault(DynovaScreen.DASHBOARD)
     }
 
+    var titaniumFromHub by rememberSaveable { mutableStateOf(false) }
     val navigateTo: (DynovaScreen) -> Unit = { target ->
+        if (target == DynovaScreen.TITANIUM && currentScreen != DynovaScreen.TITANIUM) {
+            titaniumFromHub = currentScreen == DynovaScreen.ACTIVITY_HUB
+        }
         currentScreenName = target.name
     }
-
-    BackHandler(enabled = currentScreen != DynovaScreen.DASHBOARD) {
-        currentScreenName = when (currentScreen) {
+    val navigateBack: () -> Unit = {
+        val target = when (currentScreen) {
+            DynovaScreen.TITANIUM -> if (titaniumFromHub) DynovaScreen.ACTIVITY_HUB else DynovaScreen.SETTINGS
             DynovaScreen.APPEARANCE, DynovaScreen.MUSIC, DynovaScreen.NOTIFICATIONS,
-            DynovaScreen.CUSTOMIZATION, DynovaScreen.TITANIUM, DynovaScreen.LEGACY_ADDITIONS, DynovaScreen.PROFILES, DynovaScreen.PERMISSIONS, DynovaScreen.DIAGNOSTICS -> DynovaScreen.SETTINGS.name
-            else -> DynovaScreen.DASHBOARD.name
+            DynovaScreen.CUSTOMIZATION, DynovaScreen.LEGACY_ADDITIONS, DynovaScreen.PROFILES,
+            DynovaScreen.PERMISSIONS, DynovaScreen.DIAGNOSTICS -> DynovaScreen.SETTINGS
+            else -> DynovaScreen.DASHBOARD
         }
+        navigateTo(target)
     }
+    BackHandler(enabled = currentScreen != DynovaScreen.DASHBOARD, onBack = navigateBack)
 
     // Refresh permissions & media sessions whenever user returns from Android system settings
     DisposableEffect(lifecycleOwner) {
@@ -253,7 +260,7 @@ fun DynovaAppRoot(deps: DynovaAppDependencies) {
                             deps = deps,
                             bottomInset = DynovaSpacing.Space24,
                             onNavigate = navigateTo,
-                            onBack = { navigateTo(DynovaScreen.DASHBOARD) },
+                            onBack = navigateBack,
                             onToggleMaster = toggleMasterOverlay,
                             onOpenAccessibilitySettings = openAccessibilitySettings,
                             onOpenAppDetailsSettings = openAppDetailsSettings,
@@ -279,7 +286,7 @@ fun DynovaAppRoot(deps: DynovaAppDependencies) {
                         deps = deps,
                         bottomInset = 108.dp, // 27 * 4dp clearance for floating bottom bar
                         onNavigate = navigateTo,
-                        onBack = { navigateTo(DynovaScreen.DASHBOARD) },
+                        onBack = navigateBack,
                         onToggleMaster = toggleMasterOverlay,
                         onOpenAccessibilitySettings = openAccessibilitySettings,
                         onOpenAppDetailsSettings = openAppDetailsSettings,
@@ -370,7 +377,7 @@ private fun ScreenRouter(
     ) { target ->
         Box(Modifier.testTag("screen_${target.name}"), propagateMinConstraints = true) {
             when (target) {
-                DynovaScreen.ACTIVITY_HUB -> ActivityHubScreen(deps, bottomInset, onBack)
+                DynovaScreen.ACTIVITY_HUB -> ActivityHubScreen(deps, bottomInset, onBack, onOpenTitanium = { onNavigate(DynovaScreen.TITANIUM) })
                 DynovaScreen.LUNA_STUDIO -> LunaStudioScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.DASHBOARD) })
                 DynovaScreen.DASHBOARD -> SimpleHomeScreen(deps = deps, bottomInset = bottomInset,
                     onNavigate = onNavigate, onToggleMaster = onToggleMaster)
@@ -394,7 +401,7 @@ private fun ScreenRouter(
                     bottomInset = bottomInset
                 )
                 DynovaScreen.PROFILES -> SavedProfilesScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
-                DynovaScreen.TITANIUM -> TitaniumSettingsScreen(deps = deps, bottomInset = bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
+                DynovaScreen.TITANIUM -> TitaniumSettingsScreen(deps = deps, bottomInset = bottomInset, onBack = onBack)
                 DynovaScreen.LEGACY_ADDITIONS -> LegacyAdditionsScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
                 DynovaScreen.CUSTOMIZATION -> CustomizationScreen(
                     deps = deps,

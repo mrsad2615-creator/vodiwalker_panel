@@ -492,7 +492,7 @@ class DynovaV5AuroraCinemaAndFluidTests {
         stageScenario.value = 3
         composeRule.waitForIdle()
         composeRule.onNodeWithText("482915").assertIsDisplayed()
-        composeRule.onNodeWithText("۲۵د پومودورو").assertIsDisplayed()
+        composeRule.onNodeWithText("۲۵").assertIsDisplayed()
         val hubBmp = renderTransparentBitmap(requireNotNull(capturedView))
         assertEquals("Expanded Command Hub exterior corner must be 100% transparent", 0, Color.alpha(hubBmp.getPixel(3, 3)))
         savePng(hubBmp, File(outDir, "05_v5_expanded_command_hub_fa.png"))

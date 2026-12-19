@@ -1,13 +1,12 @@
 package com.dynova.testing
 
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollTo
 import com.dynova.domain.model.AppLanguage
-import com.dynova.domain.model.DynovaThemeMode
 import com.dynova.overlay.TestScenario
 import com.dynova.presentation.DynovaAppRoot
 import org.junit.Assert.assertEquals
@@ -26,12 +25,11 @@ class LiveHomePreviewTests {
     @Test fun selectingTimerFromHomeStartsExpandedSample() {
         val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
         rule.setContent { DynovaAppRoot(harness.deps) }
-        val previewIndex = if (harness.settingsFlow.value.themeMode == DynovaThemeMode.NOIR_GLASS) 3 else 4
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(previewIndex)
+        rule.onNode(hasScrollToKeyAction()).performScrollToKey("preview")
         rule.onNodeWithText("Timer").performScrollTo().performClick()
         rule.waitForIdle()
         rule.runOnIdle { assertEquals(TestScenario.TIMER, harness.deps.coordinator.activeTestScenario.value) }
         rule.onNodeWithText("Sample mode can also appear in the floating island; some general actions still change real settings.").assertExists()
-        rule.onNodeWithText("End sample").assertExists()
+        rule.onNodeWithText("Stop test").assertExists()
     }
 }

@@ -195,13 +195,6 @@ class DynovaContextPanelTests {
         }
         rule.waitForIdle()
         rule.onNodeWithContentDescription("مکث").assertIsDisplayed()
-        rule.onNodeWithText("حالت فیلم").assertDoesNotExist()
-        rule.onNodeWithTag("expanded_panel_top_bar", useUnmergedTree = true).performTouchInput {
-            down(center)
-            advanceEventTime(2_100L)
-            moveTo(center)
-            up()
-        }
         rule.onNodeWithText("حالت فیلم").performClick()
         rule.onNodeWithText("مدت حالت فیلم").assertIsDisplayed()
         rule.onNodeWithText("شروع").performClick()

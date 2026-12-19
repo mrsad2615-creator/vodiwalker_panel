@@ -156,10 +156,6 @@ def go_home():
         if find("پیشرفت", visible) and find("خانه", visible):
             break
         back(1.4)
-    # a retained scroll position is why the next studio tap missed: reset it
-    for _ in range(3):
-        sh("adb shell input swipe 540 700 540 1900 260")
-        time.sleep(0.6)
     return True
 
 

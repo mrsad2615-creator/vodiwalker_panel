@@ -73,7 +73,7 @@ jobs:
           if-no-files-found: warn
 
       - name: Commit screenshots back to the branch
-        if: always()
+        if: success()
         run: |
           set -e
           if [ -z "$(ls -A design-previews/app/shots 2>/dev/null)" ]; then

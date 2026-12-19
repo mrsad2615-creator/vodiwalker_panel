@@ -12,6 +12,7 @@ import {
   RotateCcw,
   SkipForward,
   Sliders,
+  Target,
   Trash2,
 } from '@/components/ui/icons';
 import { deleteFocusSession, setTaskStatus } from '@/lib/db';
@@ -23,6 +24,10 @@ import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { CinematicFocusTimer } from '@/components/focus/CinematicFocusTimer';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { FocusScene } from '@/components/scenes/FocusScene';
+import { SmartLens } from '@/components/intel/SmartLens';
+import { sectionEyebrow } from '@/lib/sections';
 import { DepthStage } from '@/components/motion/DepthStage';
 import { ChronoTimeline } from '@/components/focus/ChronoTimeline';
 import { SoundStudio } from '@/components/focus/SoundStudio';
@@ -300,72 +305,61 @@ export function FocusPage() {
       )}
 
       {/* ── THRESHOLD ────────────────────────────────────────────────────────
-          Focus opens like a room you step into, not a dashboard: a Latin
-          eyebrow, the section title, and a single hairline that carries today's
-          real minutes. The stage below owns the rest of the screen. */}
-      <header className="-mx-4 px-4 pb-3 pt-1">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="font-display-caps text-xs font-semibold text-[var(--accent-fg)]">
-              FOCUS
-            </span>
-            <h1 className="section-header__title mt-1.5 font-bold text-[var(--text)]">
-              محیط تمرکز
-            </h1>
-            <p className="mt-1.5 flex flex-wrap items-center gap-1 text-xs text-[var(--text-2)]">
-              <Numeric
-                value={formatDurationShort(todayTotalMin)}
-                className="font-semibold text-[var(--text)]"
-              />
-              <span>از</span>
-              <Numeric value={formatDurationShort(dailyGoalMin)} className="text-[var(--text-2)]" />
-              <span className="opacity-50">·</span>
-              <Numeric value={focus.completedCycles} variant="geo" className="text-[var(--text-2)]" />
-              <span>چرخه</span>
-            </p>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-1.5">
+          Focus opens like a room you step into: the breathing nebula (breathe
+          with it while idle; its inner arc is the running session, the outer
+          one today's minutes against the goal). The stage below owns the rest. */}
+      <FlagshipHero
+        section="focus"
+        icon={Target}
+        eyebrow={sectionEyebrow('focus')}
+        title="محیط تمرکز"
+        meta={
+          <>
+            <Numeric value={formatDurationShort(todayTotalMin)} className="font-semibold text-[var(--text)]" />{' '}
+            <span>از</span>{' '}
+            <Numeric value={formatDurationShort(dailyGoalMin)} />
+            <span className="opacity-50"> · </span>
+            <Numeric value={focus.completedCycles} variant="geo" />{' '}
+            <span>چرخه</span>
+          </>
+        }
+        action={
+          <>
             <button
               type="button"
               onClick={() => setCinemaMode(true)}
               aria-label="ورود به حالت سینمایی تمام‌صفحه"
               title="حالت سینمایی تمام‌صفحه"
-              className="grid h-11 w-11 place-items-center rounded-full border border-[var(--accent-fg)]/35 text-[var(--accent-fg)] transition hover:bg-[color-mix(in_srgb,var(--accent)_22%,transparent)]"
+              className="flagship-icon-btn"
             >
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Maximize2 className="h-4 w-4" />
             </button>
             <button
               type="button"
               onClick={() => setShowCustomConfig((v) => !v)}
               aria-label="تنظیم زمان‌های تمرکز"
               aria-pressed={showCustomConfig}
-              className={`grid h-11 w-11 place-items-center rounded-full border transition ${
-                showCustomConfig
-                  ? 'border-[var(--accent)] text-[var(--accent-fg)]'
-                  : 'border-[var(--border)] text-[var(--text-2)] hover:border-[var(--border-strong)]'
-              }`}
+              className="flagship-icon-btn flagship-icon-btn--quiet"
             >
-              <Sliders className="h-3.5 w-3.5" />
+              <Sliders className="h-4 w-4" />
             </button>
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center gap-2">
-          <span className="font-display-caps text-xs font-semibold text-[var(--text-3)]">TODAY</span>
-          <span className="h-[2px] flex-1 overflow-hidden rounded-full bg-white/8">
-            <span
-              className="block h-full rounded-full transition-[width] duration-500"
-              style={{ width: `${dailyGoalPercent}%`, background: 'var(--accent)' }}
-            />
-          </span>
-          <Numeric
-            value={dailyGoalPercent}
-            suffix="%"
-            className="text-xs font-semibold text-[var(--accent-fg)]"
+          </>
+        }
+        stats={[
+          { label: 'هدف امروز', value: <><Numeric value={dailyGoalPercent} /><span className="flagship-unit">٪</span></>, tone: 'accent' },
+          { label: 'جلسهٔ ثبت‌شده', value: <Numeric value={recordedTodayCount} /> },
+          { label: 'چرخهٔ کامل', value: <Numeric value={focus.completedCycles} /> },
+        ]}
+        scene={
+          <FocusScene
+            running={focus.isRunning && focus.phase === 'focus'}
+            session={sessionHasProgress ? progressPercent / 100 : 0}
+            today={dailyGoalPercent / 100}
           />
-        </div>
-      </header>
+        }
+      />
+
+      <SmartLens section="focus" />
 
       {/* ── MODE LINE ────────────────────────────────────────────────────────
           Four modes as editorial tabs on a rule — no segmented pill. The hint is

@@ -136,6 +136,13 @@ export {
   SealCheck,
   Lightbulb,
   ChatCircleText,
+  // living rooms (dashboard, tasks, habits, projects, focus, analytics, motivation)
+  Planet,
+  Dna,
+  Buildings,
+  ChartLineUp,
+  Scales,
+  Triangle,
 } from '@phosphor-icons/react';
 
 export { IconContext } from '@phosphor-icons/react';

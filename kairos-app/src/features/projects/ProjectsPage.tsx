@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'framer-motion';
-import { Check, Plus, Trash2 } from '@/components/ui/icons';
+import { Buildings, Check, Plus, Trash2 } from '@/components/ui/icons';
 import { Numeric } from '@/components/ui/Numeric';
 import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { Rail, RailRow } from '@/components/ui/Rail';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { ProjectsScene } from '@/components/scenes/ProjectsScene';
+import { SmartLens } from '@/components/intel/SmartLens';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { ConfirmDeleteButton } from '@/components/ui/ConfirmDeleteButton';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
@@ -73,11 +76,22 @@ export function ProjectsPage() {
     [projects, stages, tasks, todayKey]
   );
   const riskById = useMemo(() => new Map(risks.map((risk) => [risk.projectId, risk])), [risks]);
+  // Skyline: one tower per project still in play, as tall as its real progress.
+  const skyline = useMemo(() => active.map((project) => {
+    const progress = computeProjectProgress(
+      stages.filter((stage) => stage.projectId === project.id),
+      tasks.filter((task) => task.projectId === project.id)
+    );
+    return { id: project.id, progress: progress.percent / 100, late: riskById.get(project.id)?.reason === 'overdue' || riskById.get(project.id)?.reason === 'behind' };
+  }), [active, stages, tasks, riskById]);
+  const averageProgress = skyline.length ? Math.round((skyline.reduce((sum, tower) => sum + tower.progress, 0) / skyline.length) * 100) : 0;
+  const stagesDone = stages.filter((stage) => stage.done && active.some((project) => project.id === stage.projectId)).length;
 
   return (
     <div className="space-y-5 pb-4" data-testid="projects-ready">
-      <SectionHeader
-        size="page"
+      <FlagshipHero
+        section="projects"
+        icon={Buildings}
         eyebrow="PROJECTS"
         title="پروژه‌ها"
         meta={
@@ -87,17 +101,20 @@ export function ProjectsPage() {
           </span>
         }
         action={
-          <button
-            type="button"
-            onClick={() => setCreating(true)}
-            className="flex items-center gap-1 rounded-full border border-[var(--border-strong)] px-3 py-1.5 text-[11px] font-medium text-[var(--accent-fg)]"
-          >
-            <Plus className="h-3 w-3" />
+          <button type="button" onClick={() => setCreating(true)} className="btn-ghost-luxury flagship-btn flagship-btn--tight text-[var(--accent-fg)]">
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             پروژه جدید
           </button>
         }
+        stats={[
+          { label: 'میانگین پیشرفت', value: <><Numeric value={averageProgress} /><span className="flagship-unit">٪</span></>, tone: 'accent' },
+          { label: 'مرحلهٔ تمام‌شده', value: <Numeric value={stagesDone} /> },
+          { label: 'پروژهٔ فعال', value: <Numeric value={active.length} /> },
+        ]}
+        scene={<ProjectsScene towers={skyline} />}
       />
 
+      <SmartLens section="projects" />
 
       {!hasSampleProject && settings.sampleVisible !== false && (confirmSample ? (
         <div role="region" aria-label="تأیید پروژهٔ نمونه" className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 text-[11px] leading-6">

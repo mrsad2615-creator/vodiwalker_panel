@@ -8,12 +8,19 @@ import { CalendarScene, type SkyDay } from '@/components/scenes/CalendarScene';
 import { KnowledgeScene, buildConstellation } from '@/components/scenes/KnowledgeScene';
 import { PlannerScene } from '@/components/scenes/PlannerScene';
 import { SettingsScene } from '@/components/scenes/SettingsScene';
+import { DashboardScene } from '@/components/scenes/DashboardScene';
+import { TasksScene } from '@/components/scenes/TasksScene';
+import { HabitsScene } from '@/components/scenes/HabitsScene';
+import { ProjectsScene } from '@/components/scenes/ProjectsScene';
+import { FocusScene } from '@/components/scenes/FocusScene';
+import { AnalyticsScene } from '@/components/scenes/AnalyticsScene';
+import { MotivationScene } from '@/components/scenes/MotivationScene';
 import { SCENE_H, SCENE_W, hashString } from '@/components/scenes/sceneMath';
 
 /**
  * Room scenes are decoration. They may never add a name, role, text or focus
  * stop to a room, never show a character, and only animate where motion is
- * welcome. These tests pin that contract for all five rooms.
+ * welcome. These tests pin that contract for all twelve rooms.
  */
 
 const notes = Array.from({ length: 9 }, (_, index) => ({
@@ -37,6 +44,13 @@ const scenes: Array<[string, ReactElement]> = [
   ['settings', <SettingsScene hue={262} motion="cinematic" backgroundIndex={2} />],
   ['planner', <PlannerScene nodes={['done', 'done', 'planned', 'overflow']} progress={0.5} />],
   ['calendar', <CalendarScene minutes={13 * 60 + 5} days={days} />],
+  ['dashboard', <DashboardScene tasks={{ value: 0.5 }} habits={{ value: 1 }} focus={{ value: 0.25 }} />],
+  ['tasks', <TasksScene high={2} medium={5} low={0} rate={0.4} />],
+  ['habits', <HabitsScene days={[0, 0.5, 1, 1, 0.25, 1, 0, 1, 1, 1, 0.5, 1, 1, 0.75]} />],
+  ['projects', <ProjectsScene towers={[{ progress: 0.8 }, { progress: 0.2, late: true }, { progress: 0 }]} />],
+  ['focus', <FocusScene running session={0.4} today={0.6} />],
+  ['analytics', <AnalyticsScene series={[0, 25, 50, 0, 90, 40, 30, 0, 60, 45, 10, 0, 75, 20]} />],
+  ['motivation', <MotivationScene weights={[3, 1, 0, 2]} active={1} />],
 ];
 
 afterEach(() => {
@@ -61,6 +75,52 @@ describe('room scenes', () => {
     expect(container.querySelector('.room-scene')).toHaveAttribute('data-state', 'idle');
     rerender(<AssistantScene thinking activity={[]} pulseKey={1} />);
     expect(container.querySelector('.room-scene')).toHaveAttribute('data-state', 'active');
+  });
+
+  it('the focus nebula reports a running session and draws its arc only while one exists', () => {
+    const { container, rerender } = render(<FocusScene running={false} session={0} today={0.3} />);
+    expect(container.querySelector('.room-scene')).toHaveAttribute('data-state', 'idle');
+    expect(container.querySelector('.sf-session')).toBeNull();
+    rerender(<FocusScene running session={0.5} today={0.3} />);
+    expect(container.querySelector('.room-scene')).toHaveAttribute('data-state', 'active');
+    expect(container.querySelector('.sf-session')).toHaveAttribute('stroke-dasharray', '0.5 1');
+    expect(container.querySelector('.sf-today')).toHaveAttribute('stroke-dasharray', '0.3 1');
+  });
+
+  it('draws the new rooms from their real numbers', () => {
+    const home = render(<DashboardScene tasks={{ value: 0.5 }} habits={{ value: 2 }} focus={{ value: -1 }} />);
+    const arcs = Array.from(home.container.querySelectorAll('.sd-arc')).map((arc) => arc.getAttribute('stroke-dasharray'));
+    expect(arcs).toEqual(['0.5 1', '1 1', '0 1']); // clamped to 0–1
+    home.unmount();
+
+    const helix = render(<HabitsScene days={Array.from({ length: 20 }, (_, index) => (index % 2 ? 1 : 0))} />);
+    expect(helix.container.querySelectorAll('.sh-rung')).toHaveLength(14); // the last fourteen days
+    expect(helix.container.querySelectorAll('.sh-rung[data-today="true"]')).toHaveLength(1);
+    expect(helix.container.querySelectorAll('.sh-rung[data-full="true"]')).toHaveLength(7);
+    helix.unmount();
+
+    const skyline = render(<ProjectsScene towers={[{ progress: 1 }, { progress: 0.5, late: true }]} />);
+    expect(skyline.container.querySelectorAll('.sp-tower')).toHaveLength(2);
+    expect(skyline.container.querySelectorAll('.sp-tower[data-late="true"] .sp-warning')).toHaveLength(1);
+    expect(skyline.container.querySelector('.sp-beacon')).not.toBeNull();
+    skyline.unmount();
+
+    const spectrum = render(<AnalyticsScene series={[10, 20, 30]} />);
+    expect(spectrum.container.querySelectorAll('.sa-bar')).toHaveLength(3);
+    expect(spectrum.container.querySelectorAll('.sa-bar[data-today="true"]')).toHaveLength(1);
+    spectrum.unmount();
+
+    const prism = render(<TasksScene high={0} medium={3} low={1} rate={0} />);
+    expect(prism.container.querySelector('.st-lane[data-lane="high"]')).toHaveAttribute('data-empty', 'true');
+    expect(prism.container.querySelector('.st-lane[data-lane="medium"]')).toHaveAttribute('data-empty', 'false');
+    expect(prism.container.querySelectorAll('.st-out-pulse')).toHaveLength(0);
+    prism.unmount();
+
+    const agora = render(<MotivationScene weights={[0, 0, 4, 0]} active={2} />);
+    const clusters = Array.from(agora.container.querySelectorAll('.sm-cluster'));
+    expect(clusters).toHaveLength(4);
+    expect(clusters[2]).toHaveAttribute('data-active', 'true');
+    expect(clusters[2].querySelectorAll('.sm-voice').length).toBeGreaterThan(clusters[0].querySelectorAll('.sm-voice').length);
   });
 
   it('pauses when the scene leaves the screen or the app goes to the background', () => {
@@ -143,7 +203,14 @@ function withoutMotionBlocks(css: string) {
 }
 
 describe('room scene and feature styles', () => {
-  const files = ['src/styles/room-scenes.css', 'src/styles/room-features.css'].map((file) => [file, stripComments(readFileSync(join(process.cwd(), file), 'utf8'))] as const);
+  const files = [
+    'src/styles/room-scenes.css',
+    'src/styles/room-features.css',
+    'src/styles/section-scenes.css',
+    'src/styles/signature.css',
+    'src/styles/living-shell.css',
+    'src/styles/smart-lens.css',
+  ].map((file) => [file, stripComments(readFileSync(join(process.cwd(), file), 'utf8'))] as const);
 
   it.each(files)('%s animates only under prefers-reduced-motion: no-preference and a non-standard motion level', (_file, css) => {
     const outside = withoutMotionBlocks(css);

@@ -10,20 +10,21 @@ import { completeFirstRun } from '@/test/helpers/firstRun';
  * The section characters (one mascot card on top of every room, plus the study
  * figure in the planner hero) were removed on request. These checks keep them
  * from returning through the shell, a page or a stray asset reference, and
- * check that the five upgraded rooms open with exactly one flagship hero.
+ * check that every room opens with exactly one flagship hero (an abstract
+ * emblem and a living scene, never a figure) and exactly one h1.
  */
 
-const ROOMS: { label: string; flagship?: string }[] = [
-  { label: 'خانه' },
+const ROOMS: { label: string; flagship: string }[] = [
+  { label: 'خانه', flagship: 'dashboard' },
   { label: 'برنامه‌ریز', flagship: 'planner' },
   { label: 'دستیار', flagship: 'assistant' },
-  { label: 'وظایف' },
-  { label: 'عادت‌ها' },
-  { label: 'تمرکز' },
-  { label: 'بینش سیاسی' },
-  { label: 'پروژه‌ها' },
+  { label: 'وظایف', flagship: 'tasks' },
+  { label: 'عادت‌ها', flagship: 'habits' },
+  { label: 'تمرکز', flagship: 'focus' },
+  { label: 'بینش سیاسی', flagship: 'motivation' },
+  { label: 'پروژه‌ها', flagship: 'projects' },
   { label: 'تقویم', flagship: 'calendar' },
-  { label: 'تحلیل عملکرد' },
+  { label: 'تحلیل عملکرد', flagship: 'analytics' },
   { label: 'تنظیمات', flagship: 'settings' },
   { label: 'خزانه دانش', flagship: 'knowledge' },
 ];
@@ -70,7 +71,7 @@ describe('section characters are gone', () => {
     expect(existsSync(join(process.cwd(), 'public', 'study-' + 'mascot-cutout.png'))).toBe(false);
   });
 
-  it('opens all twelve rooms without a character and gives the five flagship rooms one hero each', async () => {
+  it('opens all twelve rooms without a character, each with one flagship hero and one h1', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
@@ -85,13 +86,16 @@ describe('section characters are gone', () => {
         expect(screen.queryByRole('status', { name: 'در حال آماده‌سازی بخش' })).toBeNull();
         expect(visibleRoom().textContent?.trim().length ?? 0).toBeGreaterThan(20);
         const heroes = visibleRoom().querySelectorAll('.flagship-hero');
-        expect(heroes).toHaveLength(room.flagship ? 1 : 0);
-        if (room.flagship) expect(heroes[0]).toHaveAttribute('data-flagship', room.flagship);
+        expect(heroes).toHaveLength(1);
+        expect(heroes[0]).toHaveAttribute('data-flagship', room.flagship);
+        expect(visibleRoom().querySelectorAll('h1')).toHaveLength(1);
       }, { timeout: 15000 });
       expectNoCharacter(document);
-      const hero = visibleRoom().querySelector<HTMLElement>('.flagship-hero');
-      if (room.flagship) expect(within(hero as HTMLElement).getByRole('heading', { level: 1 })).toBeInTheDocument();
-      else expect(hero).toBeNull();
+      const hero = visibleRoom().querySelector<HTMLElement>('.flagship-hero') as HTMLElement;
+      expect(within(hero).getByRole('heading', { level: 1 })).toBeInTheDocument();
+      // The emblem is an abstract icon and the scene is text-free decoration.
+      expect(hero.querySelector('.flagship-hero__emblem')).toHaveAttribute('aria-hidden', 'true');
+      hero.querySelectorAll('.room-scene').forEach((scene) => expect(scene).toHaveAttribute('aria-hidden', 'true'));
     }
   }, 120_000);
 });

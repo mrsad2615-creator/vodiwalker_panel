@@ -6,10 +6,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaText
+import com.dynova.designsystem.DynovaTextField
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.designsystem.GlassButton
 import com.dynova.designsystem.GlassHeroCard
@@ -29,6 +33,12 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
     fun text(persian: String, english: String) = if (fa) persian else english
     val countdown = settings.isTimerModeEnabled(TimerMode.COUNTDOWN)
     val stopwatch = settings.isTimerModeEnabled(TimerMode.STOPWATCH)
+    var label by rememberSaveable { mutableStateOf("") }
+    var minutesText by rememberSaveable { mutableStateOf("5") }
+    var secondsText by rememberSaveable { mutableStateOf("0") }
+    val minutes = minutesText.toIntOrNull()
+    val seconds = secondsText.toIntOrNull()
+    val duration = if (minutes != null && seconds != null && minutes in 0..59 && seconds in 0..59) (minutes * 60L + seconds) * 1000 else 0L
     val presets = listOf(25 to text("تمرکز", "Focus"), 5 to text("وقفه", "Break"), 3 to text("دم‌آوری", "Brew"))
     val scenes = listOf(
         TestScenario.MUSIC to text("موسیقی", "Music"), TestScenario.INCOMING_CALL to text("تماس", "Call"),
@@ -56,6 +66,20 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
                 }
                 GlassButton(text = text("کرنومتر", "Stopwatch"), enabled = stopwatch && active == null, modifier = Modifier.fillMaxWidth(), onClick = {
                     if (coordinator.timerEngine.activeTimer.value == null) coordinator.onStartInstantStopwatch(null)
+                })
+            }
+        }
+        item(key = "custom_countdown") {
+            GlassHeroCard {
+                DynovaText(text("تایمر سفارشی", "Custom timer"), style = DynovaTheme.typography.title, color = colors.textHeadline)
+                DynovaTextField(label, { label = it.take(40) }, text("نام (اختیاری)", "Name (optional)"))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    DynovaTextField(minutesText, { minutesText = it.filter(Char::isDigit).take(2) }, text("دقیقه", "Minutes"), Modifier.weight(1f))
+                    DynovaTextField(secondsText, { secondsText = it.filter(Char::isDigit).take(2) }, text("ثانیه", "Seconds"), Modifier.weight(1f))
+                }
+                DynovaText(text("بازه: ۰۰:۰۱ تا ۵۹:۵۹", "Range: 00:01 to 59:59"), style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                GlassButton(text = text("شروع شمارش", "Start countdown"), enabled = countdown && active == null && duration > 0L, modifier = Modifier.fillMaxWidth(), onClick = {
+                    if (duration > 0 && coordinator.timerEngine.activeTimer.value == null) coordinator.onStartInstantTimer(duration, label.trim().ifBlank { text("تایمر سفارشی", "Custom timer") })
                 })
             }
         }

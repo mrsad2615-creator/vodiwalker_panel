@@ -8,15 +8,17 @@
 ## Coverage matrix
 | Web surface | Native implementation state | Required verification |
 |---|---|---|
-| Home, activity hub | Existing home preserved; new native hub, ten scenario entries, preset timers, stopwatch and active tool actions | Build, route and RTL checks; custom form and cinematic home parity still open |
+| Home, activity hub | Existing home preserved; new native hub, ten scenario entries, preset timers, stopwatch and active tool actions | Build, route and RTL checks; custom countdown implemented; cinematic home parity still open |
 | Activities, appearance, settings, customization, profiles, legacy, diagnostics | Existing native routes retained | Compare route features and persistence against current web |
 | Permissions | Existing Android flows retained | Denial/return/resume and OS-version behavior |
 | Expanded timer | Native layered monochrome scene, existing timer engine/controls | Timer and stopwatch transitions, layout, reduced motion |
 | Music, call, notifications, battery, flashlight, volume, focus, ringer, connectivity | Existing native activities remain; current web artwork and interaction parity not yet verified or fully ported | Standard/Titanium matrix, privacy, lifecycle, accessibility, device integrations |
-| Titanium policy | Existing engine retained | Compare graphite palette and sizing, port and verify 2-second Movie action reveal |
+| Titanium policy | Existing engine retained | Compare graphite palette and sizing, 2-second Movie action reveal implemented; visual and gesture validation pending |
 
 ## Execution and delivery
 1. Freeze the current web reference on this branch; compare page and overlay matrices against native routes.
 2. Use modular Compose components, current state flows and native controls. Do not duplicate engines or add polling to graphical layers.
 3. Run native regression suite and emulator navigation. Capture error excerpts and audit the physical-device-only capabilities separately.
 4. Retain a verified debug APK as CI evidence only after gates pass. No public release or permission escalation in CI.
+
+Run `50503634008`: debug build passed; regression suite returned 7 failures out of 1376 tests and prevented emulator/APK delivery. This branch moved the new overlay colors out of hardcoded hex literals; remaining failures require separate diagnosis and a fresh CI run.

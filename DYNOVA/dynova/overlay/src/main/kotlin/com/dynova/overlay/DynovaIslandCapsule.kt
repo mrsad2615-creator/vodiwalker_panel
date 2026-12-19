@@ -705,7 +705,9 @@ private fun ExpandedPanelSlot(
         if (auroraActivity is IslandActivity.Music) settings.musicAuroraBackdrop && activityLightEnabled else activityLightEnabled
     val expSnap = if (isExpanded) activePres else cachedExpandedPres
     val expAct = expSnap.primaryActivity
-    val showMovieButton = (settings.titanium.enabled || settings.legacyAdditions.movieButtonInPanel) && !replyOpen
+    var titaniumMovieRevealed by remember(isExpanded, settings.titanium.enabled, expAct?.activityKey) { mutableStateOf(false) }
+    val observeMovieHold = settings.titanium.enabled && isExpanded && !replyOpen && !titaniumMovieRevealed
+    val showMovieButton = !replyOpen && if (settings.titanium.enabled) titaniumMovieRevealed else settings.legacyAdditions.movieButtonInPanel
     val showSampleBadge = expSnap.isTestModeActive && !(expSnap.showQuickActions || expAct == null)
     var movieChooserOpen by remember(expAct?.activityKey) { mutableStateOf(false) }
     DisposableEffect(movieChooserOpen) {
@@ -719,6 +721,24 @@ private fun ExpandedPanelSlot(
         modifier = Modifier
             .layoutId(SLOT_EXPANDED)
             .testTag("activity_panel_${expAct?.visualCategory()?.name ?: "QUICK_ACTIONS"}")
+            .pointerInput(observeMovieHold) {
+                if (!observeMovieHold) return@pointerInput
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val endedEarly = withTimeoutOrNull(2_000L) {
+                        var stillHolding = true
+                        while (stillHolding) {
+                            val event = awaitPointerEvent(PointerEventPass.Final)
+                            val tracked = event.changes.firstOrNull { it.id == down.id }
+                            stillHolding = tracked != null && tracked.pressed && !tracked.isConsumed &&
+                                (tracked.position - down.position).getDistance() <= viewConfiguration.touchSlop &&
+                                event.changes.count { it.pressed } == 1
+                        }
+                        true
+                    }
+                    if (endedEarly == null) titaniumMovieRevealed = true
+                }
+            }
             .fillMaxWidth()
             .onSizeChanged { onExpandedHeightMeasured?.invoke(it.height) }
     ) {
@@ -3271,7 +3291,7 @@ private fun ExpandedTimerContent(
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Box(
             Modifier.fillMaxWidth().height(122.dp).clip(RoundedCornerShape(16.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF343434), Color(0xFF101010)))),
+                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .19f), Color.Black))),
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.matchParentSize()) {
@@ -3288,15 +3308,15 @@ private fun ExpandedTimerContent(
                         lineTo(w * .96f, top + h * .57f)
                         close()
                     }
-                    drawPath(path, Brush.linearGradient(listOf(Color(0xFF262626), Color(0xFF888888), Color(0xFF232323))), alpha = .72f - index * .08f)
+                    drawPath(path, Brush.linearGradient(listOf(Color.DarkGray, Color.LightGray, Color.DarkGray)), alpha = .72f - index * .08f)
                 }
             }
             Column(
-                Modifier.clip(RoundedCornerShape(11.dp)).background(Color(0xE6191919)).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.clip(RoundedCornerShape(11.dp)).background(Color.Black.copy(alpha = .9f)).padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact.copy(fontSize = 32.sp), color = Color.White, maxLines = 1)
-                DynovaText(subtitle, style = DynovaTheme.typography.caption, color = Color(0xFFD3D3D3), maxLines = 1)
+                DynovaText(subtitle, style = DynovaTheme.typography.caption, color = Color.LightGray, maxLines = 1)
             }
         }
 

@@ -53,10 +53,10 @@ internal class IslandMorphSurfaceStyle(
     val titaniumDarkShell: Boolean
 ) {
     val titaniumFinish = if (titaniumDarkShell) Brush.verticalGradient(
-        0f to Color(0xFF26292D),
-        0.16f to Color(0xFF17191C),
-        0.54f to Color(0xFF0B0C0E),
-        1f to Color(0xFF17191C)
+        0f to lerpColor(Color.Black, DynovaPalette.ChromeSilver, .23f),
+        0.16f to lerpColor(Color.Black, DynovaPalette.ChromeSilver, .13f),
+        0.54f to lerpColor(Color.Black, DynovaPalette.ChromeSilver, .06f),
+        1f to lerpColor(Color.Black, DynovaPalette.ChromeSilver, .13f)
     ) else null
 }
 

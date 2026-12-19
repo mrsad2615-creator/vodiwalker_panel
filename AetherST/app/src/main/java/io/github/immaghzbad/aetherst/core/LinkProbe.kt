@@ -15,7 +15,6 @@ import okhttp3.Response
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Proxy
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.Locale
 
@@ -64,29 +63,28 @@ object LinkProbe {
     private const val STEADY_FAST_KBPS = 12_000
     private const val MAX_CACHED_CLIENTS = 48
 
-    private val clients = ConcurrentHashMap<String, OkHttpClient>()
+    private val clients = BoundedLruCache<String, OkHttpClient>(MAX_CACHED_CLIENTS, ::evictIdleConnections)
     private val STEADY_FMT = java.text.DecimalFormat("0.0", java.text.DecimalFormatSymbols(java.util.Locale.ROOT))
 
     private fun client(port: Int, callTimeoutSec: Long): OkHttpClient {
         val key = "$port:$callTimeoutSec"
-        clients[key]?.let { return it }
-        if (clients.size >= MAX_CACHED_CLIENTS) {
-            val old = clients.keys.toList()
-            for (k in old) clients.remove(k)?.let { shutdown(it) }
+        return clients.getOrPut(key) {
+            OkHttpClient.Builder()
+                .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)))
+                .connectTimeout(4, TimeUnit.SECONDS)
+                .readTimeout(callTimeoutSec, TimeUnit.SECONDS)
+                .callTimeout(callTimeoutSec, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false)
+                .build()
         }
-        val c = OkHttpClient.Builder()
-            .proxy(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", port)))
-            .connectTimeout(4, TimeUnit.SECONDS)
-            .readTimeout(callTimeoutSec, TimeUnit.SECONDS)
-            .callTimeout(callTimeoutSec, TimeUnit.SECONDS)
-            .retryOnConnectionFailure(false)
-            .build()
-        clients[key] = c
-        return c
+    }
+
+    private fun evictIdleConnections(c: OkHttpClient) {
+        runCatching { c.connectionPool.evictAll() }
     }
 
     private fun shutdown(c: OkHttpClient) {
-        runCatching { c.connectionPool.evictAll() }
+        evictIdleConnections(c)
         runCatching { c.dispatcher.executorService.shutdown() }
     }
 
@@ -137,11 +135,9 @@ object LinkProbe {
         return answered
     }
 
-    /** Drops the cached clients (a core on that port is gone; its pooled connections are dead anyway). */
+    /** Drop cached clients for a replaced core and retire their idle pools/dispatchers. */
     fun forgetPort(port: Int) {
-        for (k in clients.keys.toList()) {
-            if (k.startsWith("$port:")) clients.remove(k)?.let { shutdown(it) }
-        }
+        clients.removeWhere({ it.startsWith("$port:") }, disposeRemoved = false).forEach(::shutdown)
     }
 
     /** True when something accepts TCP on 127.0.0.1:[port]. */

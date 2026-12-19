@@ -20,12 +20,13 @@ from main import (
     now_ir,
 )
 from speed_limit import throttle
+from relay_socket import tune_stream_writer
 
 # ══════════════════════════════════════════════════════════════════════════════
-# VLESS Relay — بهینه‌شده برای حداکثر throughput
+# VLESS Relay — low-latency with bounded per-flow buffering
 # ══════════════════════════════════════════════════════════════════════════════
 
-RELAY_BUF = 256 * 1024   # 256 KB buffer
+RELAY_BUF = 128 * 1024   # bounded 128 KiB read/write window per direction
 
 def _ws_client_ip(ws: WebSocket) -> str:
     fwd = ws.headers.get("x-forwarded-for")
@@ -58,13 +59,17 @@ async def parse_vless_header(chunk: bytes):
     return command, address, port, chunk[pos:]
 
 async def check_and_use(uid: str, n: int) -> bool:
+    if n < 0:
+        return False
     async with LINKS_LOCK:
         link = LINKS.get(uid)
-        if link is None:
+        if link is None or not is_link_allowed(link):
             return False
-        if not is_link_allowed(link):
+        limit = int(link.get("limit_bytes", 0) or 0)
+        used = int(link.get("used_bytes", 0) or 0)
+        if limit > 0 and used + n > limit:
             return False
-        link["used_bytes"] += n
+        link["used_bytes"] = used + n
         stats["total_bytes"] += n
         hourly_traffic[now_ir().strftime("%H:00")] += n
     return True
@@ -166,10 +171,7 @@ async def websocket_tunnel(ws: WebSocket, uuid: str):
             asyncio.open_connection(address, port),
             timeout=10.0
         )
-        sock = writer.transport.get_extra_info('socket')
-        if sock:
-            import socket
-            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        tune_stream_writer(writer)
 
         if payload:
             writer.write(payload)

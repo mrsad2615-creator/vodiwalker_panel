@@ -2531,16 +2531,23 @@ async def shutdown():
             pass
         USAGE_PERSIST_TASK = None
 
-    await save_state()
-
-    if http_client:
-        await http_client.aclose()
+    try:
+        import xhttp_siz10
+        await xhttp_siz10.shutdown_xhttp()
+    except Exception as exc:
+        logger.warning("XHTTP relay shutdown incomplete: %s", exc)
 
     try:
         import tcp_relay
         await tcp_relay.stop_tcp_relay()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("VLESS-TCP relay shutdown incomplete: %s", exc)
+
+    # Flush final relay accounting only after all owned stream tasks have stopped.
+    await save_state()
+
+    if http_client:
+        await http_client.aclose()
 
 
 # ============================================================
@@ -7516,5 +7523,9 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=PORT,
         log_level="info",
-        workers=1,
+        workers=1,  # in-memory links/quotas are not shared across workers
+        backlog=safe_int(os.environ.get("UVICORN_BACKLOG", "2048"), 2048, 128, 65_535),
+        timeout_keep_alive=safe_int(os.environ.get("UVICORN_KEEP_ALIVE_SEC", "30"), 30, 1, 600),
+        ws_ping_interval=safe_int(os.environ.get("WS_PING_INTERVAL_SEC", "20"), 20, 5, 300),
+        ws_ping_timeout=safe_int(os.environ.get("WS_PING_TIMEOUT_SEC", "60"), 60, 5, 600),
     )

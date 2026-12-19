@@ -1,0 +1,89 @@
+name: VodiWalker relay checks
+
+on:
+  push:
+    branches: ["**"]
+    paths:
+      - "main.py"
+      - "relay_vless.py"
+      - "tcp_relay.py"
+      - "xhttp_siz10.py"
+      - "relay_socket.py"
+      - "speed_limit.py"
+      - "Dockerfile.txt"
+      - "env.example"
+      - "requirements.txt"
+      - "tests/**"
+      - ".github/workflows/vodiwalker-relay.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "main.py"
+      - "relay_vless.py"
+      - "tcp_relay.py"
+      - "xhttp_siz10.py"
+      - "relay_socket.py"
+      - "speed_limit.py"
+      - "Dockerfile.txt"
+      - "env.example"
+      - "requirements.txt"
+      - "tests/**"
+      - ".github/workflows/vodiwalker-relay.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vodiwalker-relay-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  relay:
+    name: Relay tests and import smoke check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install server dependencies
+        run: python -m pip install -r requirements.txt
+
+      - name: Compile server modules
+        run: python -m compileall -q main.py relay_vless.py tcp_relay.py xhttp_siz10.py speed_limit.py relay_socket.py tests
+
+      - name: Import production app and relays
+        env:
+          DATA_DIR: ${{ runner.temp }}/vodiwalker-ci-data
+          SECRET_KEY: ci-only-not-a-production-secret
+        run: python -c "import main, relay_vless, tcp_relay, xhttp_siz10; print('server and relay imports passed')"
+
+      - name: Exercise FastAPI startup and shutdown
+        env:
+          DATA_DIR: ${{ runner.temp }}/vodiwalker-lifecycle-data
+          SECRET_KEY: ci-only-not-a-production-secret
+        run: |
+          python - <<'PY'
+          import os
+          import socket
+          from fastapi.testclient import TestClient
+
+          with socket.socket() as sock:
+              sock.bind(("127.0.0.1", 0))
+              os.environ["TCP_LISTEN_PORT"] = str(sock.getsockname()[1])
+
+          import main
+
+          with TestClient(main.app) as client:
+              assert client.get("/login").status_code == 200
+          print("startup/shutdown smoke passed")
+          PY
+
+      - name: Run relay lifecycle and protocol tests
+        run: python -m unittest discover -s tests -v

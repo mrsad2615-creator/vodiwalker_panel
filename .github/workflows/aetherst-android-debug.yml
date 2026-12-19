@@ -81,9 +81,23 @@ jobs:
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
       - name: Compile desktop JVM source set
+        shell: bash
         run: |
           chmod +x gradlew
-          ./gradlew :composeApp:compileKotlinDesktop --no-daemon --stacktrace
+          mkdir -p ../ci/logs
+          set +e
+          ./gradlew :composeApp:compileKotlinDesktop --no-daemon --stacktrace 2>&1 | tee ../ci/logs/desktop-compile.log
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" -ne 0 ]; then
+            grep -E '^e: ' ../ci/logs/desktop-compile.log | sed -E 's#^e: file:///home/runner/work/[^/]+/[^/]+/##' | cut -c1-400 | head -n 20 | while IFS= read -r line; do echo "::error title=kotlinc::$line"; done
+            why=$(grep -A12 'What went wrong' ../ci/logs/desktop-compile.log | head -n 14 | cut -c1-200 | tr '\n' '|' | sed 's/^[ |]*//')
+            if [ -z "$why" ]; then
+              why=$(grep -E "$GRADLE_ERROR_PATTERN" ../ci/logs/desktop-compile.log | grep -vE '^e: ' | tail -n 12 | cut -c1-180 | tr '\n' '|')
+            fi
+            echo "::error title=Desktop JVM compilation failed (exit $status)::${why:0:1400}"
+            exit "$status"
+          fi
 
       - name: Build debug APKs
         run: |

@@ -18,7 +18,7 @@ from pathlib import Path
 OUT = Path("design-previews/app/shots")
 PKG = "com.hadaf.app"
 APK = os.environ.get("APK", "app/build/outputs/apk/debug/app-debug.apk")
-MIN_SHOTS = int(os.environ.get("MIN_SHOTS", "9"))
+MIN_SHOTS = int(os.environ.get("MIN_SHOTS", "16"))
 
 ANR_HINTS = ("isn't responding", "is not responding", "پاسخ نمی‌دهد", "باز نمی‌شود")
 
@@ -208,31 +208,81 @@ def main():
     sh("adb shell am start -W -n %s/.MainActivity" % PKG, timeout=150)
     time.sleep(10)
 
-    log("visible on launch: " + " | ".join(t for t, _, _ in texts())[:900])
-    shot("01-welcome")
+    # --- onboarding, both palettes -------------------------------------------
+    shot("01-welcome-light")
+    if tap("شب مخملی گرم", wait=2.5):
+        shot("02-welcome-dark")
+        tap("کتان خام لطیف", wait=2.5)
     tap("ورود به آتلیه هدف", wait=7)
-    shot("02-home")
+    shot("03-home-empty")
 
-    open_studio("بینایی", "03-vision", "جستجوی دیداری")
-    open_studio("تایپ", "04-type", "اسپرینت زمان‌سنجی")
-    open_studio("تندخوانی", "05-read", "ارائه سریالی")
-    open_studio("تمرکز", "06-brain", "حافظه کاری")
-
-    go_home()
-    if tap("پیشرفت", wait=4):
-        shot("07-analytics")
-        if tap("شروع", wait=6):
-            shot("08-assessment")
+    # --- each studio: list, briefing, arena ---------------------------------
+    plan = [
+        ("بینایی", "04-vision", "جستجوی دیداری"),
+        ("تایپ", "05-type", "اسپرینت زمان‌سنجی"),
+        ("تندخوانی", "06-read", "ارائه سریالی"),
+        ("تمرکز", "07-brain", "حافظه کاری"),
+    ]
+    for studio, prefix, exercise in plan:
+        scroll_to(studio)
+        if not tap(studio, wait=3):
             go_home()
-    go_home()
+            continue
+        shot(prefix + "-list")
+        scroll_to(exercise)
+        if not tap(exercise, wait=3):
+            go_home()
+            continue
+        shot(prefix + "-brief")
+        if tap("شروع", wait=11):
+            shot(prefix + "-arena")
+            # finish whatever the arena offers so the report screen is reachable
+            for label in ("پایان نوبت", "ثبت توالی", "ثبت و پایان", "بررسی پاسخ", "پایان تمرین", "ثبت"):
+                if tap(label, wait=4):
+                    break
+            else:
+                go_home()
+                continue
+            shot(prefix + "-report")
+        go_home()
+
+    # --- a finished session changes the home screen --------------------------
+    shot("08-home-with-history")
+
+    # --- analytics and the assessment battery --------------------------------
+    if tap("پیشرفت", wait=4):
+        shot("09-analytics")
+        sh("adb shell input swipe 540 1750 540 800 300")
+        time.sleep(1.5)
+        shot("10-analytics-lower")
+        if tap("شروع", wait=7):
+            shot("11-assessment")
+        go_home()
+
+    # --- library tabs --------------------------------------------------------
     if tap("برنامه", wait=4):
-        shot("09-library")
-    go_home()
+        shot("12-library-evidence")
+        for label, name in (("برنامه‌ساز", "13-library-planner"), ("نقاط عطف", "14-library-milestones")):
+            if tap(label, wait=3):
+                shot(name)
+        go_home()
+
+    # --- settings, including the vault and both palettes ---------------------
     if tap("تنظیمات", wait=4):
-        shot("10-settings")
+        shot("15-settings-top")
+        sh("adb shell input swipe 540 1900 540 750 300")
+        time.sleep(1.5)
+        shot("16-settings-vault")
         sh("adb shell input swipe 540 1900 540 700 300")
         time.sleep(1.5)
-        shot("11-settings-vault")
+        shot("17-settings-danger")
+        if tap("شب مخملی گرم", wait=3):
+            shot("18-settings-dark")
+            go_home()
+            shot("19-home-dark")
+            tap("تنظیمات", wait=3)
+            tap("کتان خام لطیف", wait=3)
+        go_home()
 
     captured = sorted(p.name for p in OUT.glob("*.png"))
     log("captured %d: %s" % (len(captured), ", ".join(captured)))

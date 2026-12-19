@@ -1,7 +1,7 @@
 package com.dynova.testing
 
 import androidx.compose.ui.test.performScrollToKey
-import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -28,10 +28,10 @@ class MusicAudioMasterUiTests {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
         rule.setContent { DynovaAppRoot(h.deps) }
         rule.onNodeWithTag("navigation_SETTINGS").performClick()
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey("settings_look_sound")
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("settings_look_sound")
         rule.onNodeWithText("موسیقی").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey("music_audio_master")
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("music_audio_master")
         rule.onNodeWithText("باس").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(MusicEqualizer.presetGains(MusicEqualizer.Preset.BASS_BOOST), h.settingsFlow.value.musicEqGains)

@@ -1,7 +1,6 @@
 package com.dynova.testing
 
 import androidx.compose.ui.test.performScrollToKey
-import androidx.compose.ui.test.hasScrollToKeyAction
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
@@ -45,7 +44,7 @@ class DynovaV620ThemeUiTests {
             offsetYDp = -7, sizedActivityVisualProfiles = profiles)
         var host: View? = null
         rule.setContent { host = LocalView.current; DynovaAppRoot(h.deps) }
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey("noir_glass")
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("noir_glass")
         rule.onNodeWithText("فعال‌کردن شیشهٔ مشکی").performScrollTo()
         rule.mainClock.advanceTimeBy(500)
         rule.onNodeWithText("فعال‌کردن شیشهٔ مشکی").performClick()

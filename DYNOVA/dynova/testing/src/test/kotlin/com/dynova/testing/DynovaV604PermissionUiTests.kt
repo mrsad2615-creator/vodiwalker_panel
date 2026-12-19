@@ -2,7 +2,7 @@ package com.dynova.testing
 
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
-import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -35,10 +35,10 @@ class DynovaV604PermissionUiTests {
         DynovaOverlayRuntime.reportEngineWindowAttached(ActiveOverlayEngine.FLOATING_SAFE, true)
         composeRule.setContent { DynovaAppRoot(deps = h.deps) }
         composeRule.waitForIdle()
-        composeRule.onNode(hasScrollToKeyAction()).performScrollToKey("status")
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToKey("status")
         composeRule.onNodeWithText("بررسی جایگاه و اتصال").performScrollTo().performClick()
         composeRule.waitForIdle()
-        composeRule.onNode(hasScrollToKeyAction()).performScrollToKey("placement_status")
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToKey("placement_status")
         composeRule.onNodeWithText("حالت ایمن انتخاب شده؛ جزیره زیر نوار وضعیت است").assertIsDisplayed()
         composeRule.onNodeWithText("تنظیم جایگاه روی نوار وضعیت").performScrollTo().performClick()
         composeRule.waitForIdle()

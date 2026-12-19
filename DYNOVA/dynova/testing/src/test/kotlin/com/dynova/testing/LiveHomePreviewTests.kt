@@ -1,7 +1,7 @@
 package com.dynova.testing
 
 import androidx.compose.ui.test.performScrollToKey
-import androidx.compose.ui.test.hasScrollToKeyAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -25,7 +25,7 @@ class LiveHomePreviewTests {
     @Test fun selectingTimerFromHomeStartsExpandedSample() {
         val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
         rule.setContent { DynovaAppRoot(harness.deps) }
-        rule.onNode(hasScrollToKeyAction()).performScrollToKey("preview")
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("preview")
         rule.onNodeWithText("Timer").performScrollTo().performClick()
         rule.waitForIdle()
         rule.runOnIdle { assertEquals(TestScenario.TIMER, harness.deps.coordinator.activeTestScenario.value) }

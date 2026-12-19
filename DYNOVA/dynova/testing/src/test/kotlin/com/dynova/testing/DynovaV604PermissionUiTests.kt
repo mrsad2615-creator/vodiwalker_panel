@@ -1,5 +1,7 @@
 package com.dynova.testing
 
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.hasScrollToIndexAction
@@ -39,13 +41,13 @@ class DynovaV604PermissionUiTests {
         composeRule.onNodeWithText("بررسی جایگاه و اتصال").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNode(hasScrollToIndexAction()).performScrollToKey("placement_status")
-        composeRule.onNodeWithText("حالت ایمن انتخاب شده؛ جزیره زیر نوار وضعیت است").assertIsDisplayed()
+        composeRule.onNodeWithTag("permission_placement_state").performScrollTo().assertIsDisplayed().assertTextEquals("حالت ایمن انتخاب شده؛ جزیره زیر نوار وضعیت است")
         composeRule.onNodeWithText("تنظیم جایگاه روی نوار وضعیت").performScrollTo().performClick()
         composeRule.waitForIdle()
         assertEquals(OverlayEngineMode.HYBRID_AUTO, h.settingsFlow.value.overlayEngineMode)
         assertEquals(StatusBarPlacement.COVER_STATUS_BAR, h.settingsFlow.value.statusBarPlacement)
         assertEquals(0, h.settingsFlow.value.offsetYDp)
-        composeRule.onNodeWithText("در تنظیمات روشن است، اما سرویس متصل نیست").assertIsDisplayed()
+        composeRule.onNodeWithTag("permission_placement_state").performScrollTo().assertIsDisplayed().assertTextEquals("در تنظیمات روشن است، اما سرویس متصل نیست")
         DynovaOverlayRuntime.reportEngineWindowAttached(ActiveOverlayEngine.FLOATING_SAFE, false)
     }
 }

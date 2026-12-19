@@ -1,5 +1,6 @@
 package com.dynova.presentation
 
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -1500,7 +1501,7 @@ internal fun PermissionsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
                 DynovaSectionHeader(title = if (isFa) "۱. جایگاه جزیره" else "1. ISLAND POSITION")
                 GlassCard {
-                    DynovaText(stateText, style = DynovaTheme.typography.title, color = colors.textHeadline)
+                    DynovaText(stateText, modifier = Modifier.testTag("permission_placement_state"), style = DynovaTheme.typography.title, color = colors.textHeadline)
                     Spacer(Modifier.height(DynovaSpacing.Space8))
                     DynovaText(
                         text = if (isFa) "برای قرارگیری روی نوار وضعیت، سرویس دسترس‌پذیری باید واقعاً متصل باشد. نمایش دقیق به سازنده و تنظیمات گوشی بستگی دارد."

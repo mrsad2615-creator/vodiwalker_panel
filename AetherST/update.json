@@ -1,0 +1,7 @@
+{
+  "version": "1.18.13",
+  "version_code": 50,
+  "is_beta": false,
+  "changelog": "Preserves the configured Psiphon chain as the selected egress; throughput samples remain diagnostic and cannot demote or stop it. Adds bind-based local TCP port preflight and safe SOCKS/HTTP probe-port pairing. Hardens connection switching, cancellation cleanup, and TUN/HEV/SOCKS bridge lifecycle handling against superseded attempts. Adds focused port-availability and Psiphon policy tests to CI.",
+  "release_url": "https://github.com/mrsad2615-creator/vodiwalker_panel/releases"
+}

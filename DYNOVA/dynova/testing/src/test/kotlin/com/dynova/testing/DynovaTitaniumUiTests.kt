@@ -5,6 +5,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.hasScrollToIndexAction
 import com.dynova.domain.model.IslandVisualSize
 import com.dynova.domain.model.IslandDisplayState
 import com.dynova.overlay.TestScenario
@@ -68,6 +70,7 @@ class DynovaTitaniumUiTests {
         rule.runOnIdle { h.settingsFlow.value = h.settingsFlow.value.copy(titanium =
             h.settingsFlow.value.titanium.copy(enabled = true, movieDurationMinutes = 0)) }
         rule.waitForIdle()
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("movie_mode")
         rule.onNodeWithText("شروع حالت فیلم").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(-1L, h.settingsFlow.value.titanium.movieUntilEpochMs)
@@ -128,6 +131,7 @@ class DynovaTitaniumUiTests {
         rule.runOnIdle { h.settingsFlow.value = h.settingsFlow.value.copy(legacyAdditions =
             h.settingsFlow.value.legacyAdditions.copy(movieDurationMinutes = 0)) }
         rule.waitForIdle()
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("movie_mode")
         rule.onNodeWithText("شروع حالت فیلم").performScrollTo().performClick()
         rule.waitForIdle()
         assertEquals(-1L, h.settingsFlow.value.legacyAdditions.movieUntilEpochMs)

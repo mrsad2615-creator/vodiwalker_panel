@@ -28,7 +28,7 @@ class BoundedLruCacheTest {
         cache.getOrPut("1821:4") { "other-core" }
         cache.getOrPut("1820:12") { "old-core-slow-timeout" }
 
-        assertEquals(2, cache.removeWhere { it.startsWith("1820:") }.size)
+        assertEquals(2, cache.removeWhere({ it.startsWith("1820:") }).size)
         assertEquals(listOf("old-core", "old-core-slow-timeout"), evicted)
         assertEquals(1, cache.size)
         assertEquals("other-core", cache.getOrPut("1821:4") { "unexpected-replacement" })

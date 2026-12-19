@@ -140,7 +140,14 @@
       var raw = localStorage.getItem("hadaf-preview");
       if (raw) Object.assign(state, JSON.parse(raw));
     } catch (e) {}
-    state.view = state.onboarded ? (state.view === "welcome" ? "home" : state.view) : "welcome";
+    if (!LABS[state.lab]) state.lab = "VISION";
+    var VIEWS = ["home", "lab", "brief", "arena", "report", "analytics", "assessment", "library", "settings"];
+    if (state.onboarded) {
+      if (VIEWS.indexOf(state.view) < 0) state.view = "home";
+      if (["brief", "arena", "report"].indexOf(state.view) >= 0 && !state.ex) state.view = "lab";
+    } else {
+      state.view = "welcome";
+    }
     state.panel = false;
   }
 

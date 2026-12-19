@@ -2,6 +2,10 @@ package com.dynova.presentation
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,11 +31,14 @@ import com.dynova.designsystem.GlassButton
 import com.dynova.designsystem.GlassChip
 import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.GlassHeroCard
+import com.dynova.designsystem.GlassCard
 import com.dynova.domain.model.IslandVisualSize
 import com.dynova.domain.model.IslandDisplayState
 import com.dynova.domain.model.TimerMode
 import com.dynova.domain.model.isTimerModeEnabled
 import com.dynova.overlay.TestScenario
+
+private data class HubTimerPreset(val durationMs: Long, val face: String, val label: String, val detail: String)
 
 @Composable
 internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onBack: () -> Unit) {
@@ -51,7 +58,12 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
     val minutes = parseDigits(minutesText)
     val seconds = parseDigits(secondsText)
     val duration = if (minutes != null && seconds != null && minutes in 0..59 && seconds in 0..59) (minutes * 60L + seconds) * 1000 else 0L
-    val presets = listOf(25 to text("تمرکز", "Focus"), 5 to text("وقفه", "Break"), 3 to text("دم‌آوری", "Brew"))
+    val presets = listOf(
+        HubTimerPreset(1_500_000L, "25:00", text("جلسه تمرکز", "Focus session"), text("۲۵ دقیقه شمارش معکوس", "25-minute countdown")),
+        HubTimerPreset(300_000L, "05:00", text("وقفه کوتاه", "Short break"), text("۵ دقیقه شمارش معکوس", "5-minute countdown")),
+        HubTimerPreset(180_000L, "03:00", text("دم‌آوری", "Brew timer"), text("۳ دقیقه شمارش معکوس", "3-minute countdown")),
+        HubTimerPreset(0L, "00:00", text("کرنومتر", "Stopwatch"), text("اندازه‌گیری زمان سپری‌شده", "Measure elapsed time"))
+    )
     val scenes = listOf(
         TestScenario.MUSIC to text("موسیقی", "Music"), TestScenario.INCOMING_CALL to text("تماس", "Call"),
         TestScenario.NOTIFICATION to text("اعلان", "Notification"), TestScenario.TIMER to text("تایمر", "Timer"),
@@ -89,14 +101,31 @@ internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onB
                         GlassButton(text = text("پایان", "Stop"), modifier = Modifier.weight(1f), onClick = { coordinator.timerEngine.stopAndClear() })
                     }
                 }
-                presets.forEach { (minutes, label) ->
-                    GlassButton(text = text("$label · $minutes دقیقه", "$label · $minutes min"), enabled = countdown && active == null, modifier = Modifier.fillMaxWidth(), onClick = {
-                        if (coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(TimerMode.COUNTDOWN)) coordinator.onStartInstantTimer(minutes * 60_000L, label)
-                    })
+                if (active != null) DynovaText(text("برای شروع ابزار دیگری، ابتدا زمان‌سنج فعلی را پایان بده.",
+                    "Stop the current tool before starting another."), style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                presets.chunked(2).forEach { pair ->
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { preset ->
+                            val mode = if (preset.durationMs > 0) TimerMode.COUNTDOWN else TimerMode.STOPWATCH
+                            val allowed = if (mode == TimerMode.COUNTDOWN) countdown else stopwatch
+                            val start: (() -> Unit)? = if (allowed && active == null) ({
+                                if (coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(mode)) {
+                                    if (mode == TimerMode.COUNTDOWN) coordinator.onStartInstantTimer(preset.durationMs, preset.label)
+                                    else coordinator.onStartInstantStopwatch(null)
+                                }
+                            }) else null
+                            GlassCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp), onClick = start) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    DynovaText(preset.face, style = DynovaTheme.typography.title, color = colors.textHeadline)
+                                    DynovaText(preset.label, style = DynovaTheme.typography.label, color = colors.textHeadline)
+                                    DynovaText(if (allowed) preset.detail else text("در تنظیمات جزیره غیرفعال است", "Disabled in island settings"),
+                                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                                }
+                            }
+                        }
+                    }
                 }
-                GlassButton(text = text("کرنومتر", "Stopwatch"), enabled = stopwatch && active == null, modifier = Modifier.fillMaxWidth(), onClick = {
-                    if (coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(TimerMode.STOPWATCH)) coordinator.onStartInstantStopwatch(null)
-                })
             }
         }
         item(key = "custom_countdown") {

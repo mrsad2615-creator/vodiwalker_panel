@@ -39,6 +39,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
@@ -367,59 +368,61 @@ private fun ScreenRouter(
         },
         label = "screenTransition"
     ) { target ->
-        when (target) {
-            DynovaScreen.ACTIVITY_HUB -> ActivityHubScreen(deps, bottomInset, onBack)
-            DynovaScreen.LUNA_STUDIO -> LunaStudioScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.DASHBOARD) })
-            DynovaScreen.DASHBOARD -> SimpleHomeScreen(deps = deps, bottomInset = bottomInset,
-                onNavigate = onNavigate, onToggleMaster = onToggleMaster)
-            DynovaScreen.SETTINGS -> SimpleSettingsScreen(deps = deps, bottomInset = bottomInset, onNavigate = onNavigate)
-            DynovaScreen.APPEARANCE -> AppearanceScreen(
-                deps = deps,
-                bottomInset = bottomInset
-            )
-            DynovaScreen.MUSIC -> MusicSettingsScreen(
-                deps = deps,
-                bottomInset = bottomInset,
-                onOpenListenerSettings = onOpenListenerSettings
-            )
-            DynovaScreen.NOTIFICATIONS -> NotificationsSettingsScreen(
-                deps = deps,
-                bottomInset = bottomInset,
-                onOpenListenerSettings = onOpenListenerSettings
-            )
-            DynovaScreen.ACTIVITIES -> ActivitiesScreen(
-                deps = deps,
-                bottomInset = bottomInset
-            )
-            DynovaScreen.PROFILES -> SavedProfilesScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
-            DynovaScreen.TITANIUM -> TitaniumSettingsScreen(deps = deps, bottomInset = bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
-            DynovaScreen.LEGACY_ADDITIONS -> LegacyAdditionsScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
-            DynovaScreen.CUSTOMIZATION -> CustomizationScreen(
-                deps = deps,
-                bottomInset = bottomInset,
-                onBack = onBack,
-                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-                onOpenOverlaySettings = onOpenOverlaySettings
-            )
-            DynovaScreen.PERMISSIONS -> PermissionsScreen(
-                deps = deps,
-                bottomInset = bottomInset,
-                onBack = onBack,
-                onOpenAccessibilitySettings = onOpenAccessibilitySettings,
-                onOpenAppDetailsSettings = onOpenAppDetailsSettings,
-                onOpenOverlaySettings = onOpenOverlaySettings,
-                onOpenListenerSettings = onOpenListenerSettings,
-                onRequestPostNotif = onRequestPostNotif,
-                onRequestBluetooth = onRequestBluetooth,
-                onRequestCallPermissions = onRequestCallPermissions,
-                onOpenBatterySettings = onOpenBatterySettings
-            )
-            DynovaScreen.DIAGNOSTICS -> DiagnosticsScreen(
-                deps = deps,
-                bottomInset = bottomInset,
-                onBack = onBack,
-                onRestartOverlay = onRestartOverlay
-            )
+        Box(Modifier.testTag("screen_${target.name}"), propagateMinConstraints = true) {
+            when (target) {
+                DynovaScreen.ACTIVITY_HUB -> ActivityHubScreen(deps, bottomInset, onBack)
+                DynovaScreen.LUNA_STUDIO -> LunaStudioScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.DASHBOARD) })
+                DynovaScreen.DASHBOARD -> SimpleHomeScreen(deps = deps, bottomInset = bottomInset,
+                    onNavigate = onNavigate, onToggleMaster = onToggleMaster)
+                DynovaScreen.SETTINGS -> SimpleSettingsScreen(deps = deps, bottomInset = bottomInset, onNavigate = onNavigate)
+                DynovaScreen.APPEARANCE -> AppearanceScreen(
+                    deps = deps,
+                    bottomInset = bottomInset
+                )
+                DynovaScreen.MUSIC -> MusicSettingsScreen(
+                    deps = deps,
+                    bottomInset = bottomInset,
+                    onOpenListenerSettings = onOpenListenerSettings
+                )
+                DynovaScreen.NOTIFICATIONS -> NotificationsSettingsScreen(
+                    deps = deps,
+                    bottomInset = bottomInset,
+                    onOpenListenerSettings = onOpenListenerSettings
+                )
+                DynovaScreen.ACTIVITIES -> ActivitiesScreen(
+                    deps = deps,
+                    bottomInset = bottomInset
+                )
+                DynovaScreen.PROFILES -> SavedProfilesScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
+                DynovaScreen.TITANIUM -> TitaniumSettingsScreen(deps = deps, bottomInset = bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
+                DynovaScreen.LEGACY_ADDITIONS -> LegacyAdditionsScreen(deps, bottomInset, onBack = { onNavigate(DynovaScreen.SETTINGS) })
+                DynovaScreen.CUSTOMIZATION -> CustomizationScreen(
+                    deps = deps,
+                    bottomInset = bottomInset,
+                    onBack = onBack,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenOverlaySettings = onOpenOverlaySettings
+                )
+                DynovaScreen.PERMISSIONS -> PermissionsScreen(
+                    deps = deps,
+                    bottomInset = bottomInset,
+                    onBack = onBack,
+                    onOpenAccessibilitySettings = onOpenAccessibilitySettings,
+                    onOpenAppDetailsSettings = onOpenAppDetailsSettings,
+                    onOpenOverlaySettings = onOpenOverlaySettings,
+                    onOpenListenerSettings = onOpenListenerSettings,
+                    onRequestPostNotif = onRequestPostNotif,
+                    onRequestBluetooth = onRequestBluetooth,
+                    onRequestCallPermissions = onRequestCallPermissions,
+                    onOpenBatterySettings = onOpenBatterySettings
+                )
+                DynovaScreen.DIAGNOSTICS -> DiagnosticsScreen(
+                    deps = deps,
+                    bottomInset = bottomInset,
+                    onBack = onBack,
+                    onRestartOverlay = onRestartOverlay
+                )
+            }
         }
     }
 }

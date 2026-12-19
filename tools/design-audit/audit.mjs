@@ -6,6 +6,7 @@ import path from 'node:path';
 const base = process.env.DYNOVA_AUDIT_URL || 'http://127.0.0.1:8000';
 const out = process.env.DYNOVA_AUDIT_OUT || 'qa-output/design';
 const scenes = ['MUSIC','INCOMING_CALL','TIMER','CHARGING','FLASHLIGHT','VOLUME_HUD','FOCUS_DND','RINGER_SILENT','NOTIFICATION','HEADPHONES'];
+const routes=['ACTIVITY_LIBRARY','ACTIVITIES','SETTINGS','APPEARANCE','MUSIC','NOTIFICATIONS','TITANIUM','LEGACY_ADDITIONS','PROFILES','CUSTOMIZATION','PERMISSIONS','DIAGNOSTICS'];
 const cases = [];
 await mkdir(out,{recursive:true});
 const browser = await chromium.launch();
@@ -35,6 +36,17 @@ try {
         if(visible)await page.screenshot({path:path.join(out,`${width}-${name}.png`),animations:'disabled'});
       };
       await check('home','.dynova-home');
+      if(width===430){
+        for(const screen of routes){
+          await page.evaluate(screen=>window.__dynovaStore.dispatch({type:'NAVIGATE',screen}),screen);
+          await page.waitForFunction(screen=>window.__dynovaStore.screen===screen,screen);
+          const target=page.locator(screen==='ACTIVITY_LIBRARY'?'.activity-library':`[data-studio-screen="${screen}"]`).last();
+          await target.waitFor({state:'visible'});
+          await target.screenshot({path:path.join(out,'aesthetic-input',`page-${screen.toLowerCase()}.png`),animations:'disabled',timeout:5000});
+        }
+        await page.evaluate(()=>window.__dynovaStore.dispatch({type:'NAVIGATE',screen:'DASHBOARD'}));
+      }
+
       for (const titanium of [false,true]) {
         await page.evaluate(value=>window.__dynovaStore.dispatch({type:'SET_TITANIUM',key:'enabled',value}),titanium);
         for(const scenario of scenes){

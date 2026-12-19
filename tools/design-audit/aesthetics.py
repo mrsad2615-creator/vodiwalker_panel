@@ -11,8 +11,8 @@ from transformers import CLIPModel, CLIPProcessor
 
 root = Path(os.environ.get("DYNOVA_AUDIT_OUT", "qa-output/design"))
 files = sorted((root / "aesthetic-input").glob("*.png"))
-if len(files) != 21:
-    raise SystemExit(f"Expected 21 panel captures; found {len(files)}. No score issued.")
+if len(files) != 33:
+    raise SystemExit(f"Expected 33 page and panel captures; found {len(files)}. No score issued.")
 
 model_id = "openai/clip-vit-base-patch32"
 revision = "3d74acf9a28c67741b2f4f2ea7635f0aaf6f0268"
@@ -43,6 +43,7 @@ with torch.inference_mode():
 mean = sum(row["raw_score"] for row in rows) / len(rows)
 report = {"model": "LAION aesthetic-predictor V1 / CLIP ViT-B/32", "mean_raw": round(mean, 3), "scenes": rows,
           "limitations": "Still-image estimate from a general photography model; not validated for this UI, not a motion or accessibility score. No pass threshold."}
+report["review_order"] = sorted(rows, key=lambda row: row["raw_score"])
 (root / "aesthetic-score.json").write_text(json.dumps(report, indent=2) + "\n")
 summary = "## Automatic aesthetic estimate\n\n" + f"Mean raw model score: **{mean:.2f}** across {len(rows)} captures.\n\n" + report["limitations"] + "\n\n| Scene | Raw estimate |\n|---|---:|\n" + "".join(f"| {row['scene']} | {row['raw_score']:.2f} |\n" for row in rows)
 (root / "aesthetic-summary.md").write_text(summary)

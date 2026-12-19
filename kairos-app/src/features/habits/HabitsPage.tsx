@@ -21,6 +21,7 @@ import {
   Plus,
   Trash2,
   X,
+  Dna,
 } from '@/components/ui/icons';
 import type { Habit, HabitLog } from '@/types/domain';
 import { clearHabitLog, deleteHabit, updateHabit, upsertHabitLog } from '@/lib/db';
@@ -43,7 +44,9 @@ import { triggerHaptic } from '@/lib/native';
 import { useApp } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { HabitsScene } from '@/components/scenes/HabitsScene';
+import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { HabitIcon } from '@/components/ui/KairosMark';
 import {
@@ -156,6 +159,19 @@ export function HabitsPage() {
     });
     return map;
   }, [activeHabits, habitLogs, todayKey]);
+
+  // The helix: completion share of each of the last 14 days (oldest first, today last).
+  const helixDays = useMemo(() => {
+    return Array.from({ length: 14 }, (_, index) => {
+      const day = addDays(todayKey, index - 13);
+      const scheduled = activeHabits.filter((h) => isHabitScheduledOnDate(h, day));
+      if (!scheduled.length) return 0;
+      const done = scheduled.filter((h) => logLookup.get(`${h.id}::${day}`)?.status === 'completed').length;
+      return done / scheduled.length;
+    });
+  }, [activeHabits, logLookup, todayKey]);
+  const helixFullDays = helixDays.filter((share) => share >= 0.999).length;
+  const helixConsistency = Math.round((helixDays.reduce((sum, share) => sum + share, 0) / helixDays.length) * 100);
 
   // Last 7 days ending on selectedDateKey (for interactive 7-day vertical matrix strip)
   const last7Days = useMemo(() => {
@@ -381,12 +397,21 @@ export function HabitsPage() {
   return (
     <div className="space-y-4">
       {/* Page header — one rhythm across the product */}
-      <SectionHeader
+      <FlagshipHero
+        section="habits"
+        icon={Dna}
         eyebrow={sectionEyebrow('habits')}
         title="مدیریت حرفه‌ای عادت‌ها"
-        meta={<span>چیدمان عمودی و افقی، ثبت ۷ روزه و تفکیک روزهای ثبت‌نشده</span>}
-        action={null}
+        meta="چیدمان عمودی و افقی، ثبت ۷ روزه و تفکیک روزهای ثبت‌نشده"
+        stats={[
+          { label: 'روز کامل در ۱۴ روز', value: <Numeric value={helixFullDays} />, tone: 'accent' },
+          { label: 'پایداری دو هفته', value: <><Numeric value={helixConsistency} /><span className="flagship-unit">٪</span></> },
+          { label: 'عادت فعال', value: <Numeric value={activeHabits.length} /> },
+        ]}
+        scene={<HabitsScene days={helixDays} />}
       />
+
+      <SmartLens section="habits" />
 
       <button
         type="button"

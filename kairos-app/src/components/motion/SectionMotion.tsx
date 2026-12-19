@@ -52,10 +52,12 @@ export function SectionRouteMotion({ section, direction = 1, children }: RouteMo
   const delta = style.distance * direction;
   const offset = style.axis === 'x' ? { x: delta } : { y: delta };
   const exitOffset = style.axis === 'x' ? { x: -delta * 0.65 } : { y: -delta * 0.65 };
+  // ULTRA arrives with depth: the room rises from slightly behind the glass.
+  const ultra = level === 'ultra';
   const variants: Variants = quiet ? reducedRoute : {
-    initial: { opacity: 0, ...offset },
-    animate: { opacity: 1, x: 0, y: 0, transition: { duration: level === 'ultra' ? style.duration * 1.12 : style.duration, ease: easeOutQuint } },
-    exit: { opacity: 0, ...exitOffset, transition: { duration: style.duration * 0.72, ease: 'easeIn' } },
+    initial: { opacity: 0, ...offset, scale: ultra ? 0.982 : 1 },
+    animate: { opacity: 1, x: 0, y: 0, scale: 1, transition: { duration: ultra ? style.duration * 1.35 : style.duration, ease: easeOutQuint } },
+    exit: { opacity: 0, ...exitOffset, scale: ultra ? 1.01 : 1, transition: { duration: style.duration * 0.72, ease: 'easeIn' } },
   };
   return (
     <m.div

@@ -16,6 +16,7 @@ import {
   Search,
   SlidersHorizontal,
   Trash2,
+  Triangle,
 } from '@/components/ui/icons';
 import type {
   EisenhowerQuadrant,
@@ -43,6 +44,9 @@ import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { EmptyState } from '@/components/ui/EmptyState';
 import { MotionPop } from '@/components/motion/SectionMotion';
 import { TaskConstellation } from '@/components/tasks/TaskConstellation';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { TasksScene } from '@/components/scenes/TasksScene';
+import { SmartLens } from '@/components/intel/SmartLens';
 
 type TaskViewMode = 'list' | 'kanban' | 'eisenhower' | 'archive';
 type TaskGroupId = 'overdue' | 'today' | 'upcoming' | 'unscheduled' | 'completed';
@@ -100,6 +104,15 @@ export function TasksPage() {
   }, [tasks]);
 
   const completionRate = counts.total ? Math.round((counts.done / counts.total) * 100) : 0;
+  // Open work by priority: the three beams entering the prism.
+  const openByPriority = useMemo(() => {
+    const open = tasks.filter((t) => !t.archived && t.status !== 'completed');
+    return {
+      high: open.filter((t) => t.priority === 'high').length,
+      medium: open.filter((t) => t.priority === 'medium').length,
+      low: open.filter((t) => t.priority !== 'high' && t.priority !== 'medium').length,
+    };
+  }, [tasks]);
 
   const handleStatusChange = async (task: Task, nextStatus: TaskStatus) => {
     const { spawnedNext } = await setTaskStatus(task.id, nextStatus);
@@ -375,27 +388,27 @@ export function TasksPage() {
 
   return (
     <div className="tasks-page-shell space-y-5">
-      <section className="tasks-hero" aria-labelledby="tasks-page-title">
-        <div className="tasks-hero__topline"><span>{sectionEyebrow('tasks')}</span><span className="tasks-hero__live"><i /> نمای امروز</span></div>
-        <div className="tasks-hero__main">
-          <div className="tasks-hero__copy">
-            <h1 id="tasks-page-title">مدیریت وظایف</h1>
-            <p>کارهای مهمت را با تمرکز جلو ببر؛ هر قدم کوچک، بخشی از پیشرفت توست.</p>
-          </div>
-          <button type="button" onClick={() => openCreateTask({ defaultDueDate: todayKey })} className="tasks-hero__add">
-            <Plus aria-hidden="true" /><span>وظیفه جدید</span>
-          </button>
-        </div>
-        <div className="tasks-hero__insights">
-          <div className="tasks-hero__metric tasks-hero__metric--progress">
-            <div className="tasks-hero__ring" style={{ '--progress': `${completionRate}%` } as React.CSSProperties} aria-label={`${completionRate} درصد وظایف تکمیل شده`}><span><Numeric value={`${completionRate}`} />٪</span></div>
-            <div><strong>پیشرفت کلی</strong><small><Numeric value={counts.done} /> از <Numeric value={counts.total} /> وظیفه</small></div>
-          </div>
-          <div className="tasks-hero__metric"><span className="tasks-hero__metric-icon"><Clock aria-hidden="true" /></span><div><strong><Numeric value={counts.inProgress} /></strong><small>در حال انجام</small></div></div>
-          <div className="tasks-hero__metric"><span className="tasks-hero__metric-icon tasks-hero__metric-icon--archive"><Archive aria-hidden="true" /></span><div><strong><Numeric value={counts.archived} /></strong><small>در آرشیو</small></div></div>
-        </div>
-        <div className="tasks-hero__progress-track" aria-hidden="true"><span style={{ width: `${completionRate}%` }} /></div>
-      </section>
+      <FlagshipHero
+        section="tasks"
+        className="tasks-flagship"
+        icon={Triangle}
+        eyebrow={sectionEyebrow('tasks')}
+        badge="نمای امروز"
+        title={<span id="tasks-page-title">مدیریت وظایف</span>}
+        meta="کارهای مهمت را با تمرکز جلو ببر؛ هر قدم کوچک، بخشی از پیشرفت توست."
+        stats={[
+          { label: 'پیشرفت کلی', value: <><Numeric value={completionRate} /><span className="flagship-unit">٪</span></>, tone: 'accent' },
+          { label: 'در حال انجام', value: <Numeric value={counts.inProgress} /> },
+          { label: 'در آرشیو', value: <Numeric value={counts.archived} /> },
+        ]}
+        scene={<TasksScene high={openByPriority.high} medium={openByPriority.medium} low={openByPriority.low} rate={counts.total ? counts.done / counts.total : 0} />}
+      >
+        <button type="button" onClick={() => openCreateTask({ defaultDueDate: todayKey })} className="tasks-hero__add tasks-flagship__add">
+          <Plus aria-hidden="true" /><span>وظیفه جدید</span>
+        </button>
+      </FlagshipHero>
+
+      <SmartLens section="tasks" />
 
       {viewMode !== 'archive' && filteredTasks.some((task) => task.status !== 'completed') && (
         <TaskConstellation

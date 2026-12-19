@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Trash2 } from '@/components/ui/icons';
 import type { Goal, TaskCategory } from '@/types/domain';
 import { createGoal, deleteGoal, updateGoal } from '@/lib/db';
@@ -28,32 +28,27 @@ export function GoalModal({ open, goal, onClose }: GoalModalProps) {
   const [deadline, setDeadline] = useState<string | null>(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
-  // Form fields reset from the goal whenever the modal opens — adjusted
-  // during render, never in an effect.
-  const [prevKey, setPrevKey] = useState<string | null>(null);
-  if (prevKey !== `${open}|${goal?.id ?? ''}`) {
-    setPrevKey(`${open}|${goal?.id ?? ''}`);
-    if (open) {
-      if (goal) {
-        setTitle(goal.title);
-        setDescription(goal.description);
-        setCategory(goal.category);
-        setCurrentValue(goal.currentValue);
-        setTargetValue(goal.targetValue);
-        setUnit(goal.unit);
-        setDeadline(goal.deadline);
-      } else {
-        setTitle('');
-        setDescription('');
-        setCategory('work');
-        setCurrentValue(0);
-        setTargetValue(10);
-        setUnit('ساعت');
-        setDeadline(null);
-      }
-      setShowDatePicker(false);
+  useEffect(() => {
+    if (!open) return;
+    if (goal) {
+      setTitle(goal.title);
+      setDescription(goal.description);
+      setCategory(goal.category);
+      setCurrentValue(goal.currentValue);
+      setTargetValue(goal.targetValue);
+      setUnit(goal.unit);
+      setDeadline(goal.deadline);
+    } else {
+      setTitle('');
+      setDescription('');
+      setCategory('work');
+      setCurrentValue(0);
+      setTargetValue(10);
+      setUnit('ساعت');
+      setDeadline(null);
     }
-  }
+    setShowDatePicker(false);
+  }, [open, goal]);
 
   const handleSave = async () => {
     if (!title.trim()) {

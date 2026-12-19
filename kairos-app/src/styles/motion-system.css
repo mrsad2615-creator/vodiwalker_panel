@@ -20,17 +20,7 @@
 
 /* Route transitions. Geometry is restrained so content remains readable during travel. */
 [data-motion-section] { position: relative; isolation: isolate; }
-[data-motion-section="dashboard"] { --section-motion-accent: #d8b16a; --section-motion-glow: rgba(216,177,106,.12); }
-[data-motion-section="assistant"] { --section-motion-accent: #b7a5ff; --section-motion-glow: rgba(157,132,232,.1); }
-[data-motion-section="tasks"] { --section-motion-accent: #87b7e3; --section-motion-glow: rgba(87,160,225,.13); }
-[data-motion-section="habits"] { --section-motion-accent: #79d5b2; --section-motion-glow: rgba(75,207,152,.13); }
-[data-motion-section="projects"] { --section-motion-accent: #b8a0f1; --section-motion-glow: rgba(158,126,235,.15); }
-[data-motion-section="calendar"] { --section-motion-accent: #e2a58a; --section-motion-glow: rgba(223,143,111,.12); }
-[data-motion-section="focus"] { --section-motion-accent: #d6b36b; --section-motion-glow: rgba(220,177,83,.16); }
-[data-motion-section="analytics"] { --section-motion-accent: #72d4c4; --section-motion-glow: rgba(67,194,177,.13); }
-[data-motion-section="settings"] { --section-motion-accent: #9db5ce; --section-motion-glow: rgba(132,174,211,.11); }
-[data-motion-section="motivation"] { --section-motion-accent: #f0ad77; --section-motion-glow: rgba(233,133,74,.15); }
-[data-motion-section="knowledge"] { --section-motion-accent: #b5ce84; --section-motion-glow: rgba(150,191,95,.13); }
+/* Per-room atmosphere colours come from the section signature (signature.css). */
 
 [data-motion-section]::before {
   position: absolute;
@@ -74,11 +64,12 @@
     box-shadow: inset 0 1px rgba(255,255,255,.035), 0 14px 30px -28px var(--section-motion-accent);
   }
 }
+/* Focus rings are controls: they keep the user's accent in every room. */
 [data-motion-section] :where(button, a, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--section-motion-accent) 78%, white);
+  outline: 2px solid color-mix(in srgb, var(--accent-fg) 78%, white);
   outline-offset: 3px;
   transition: outline-offset var(--motion-duration-quick) var(--motion-ease-out), box-shadow var(--motion-duration-quick) ease;
-  box-shadow: 0 0 0 5px color-mix(in srgb, var(--section-motion-accent) 15%, transparent);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent-fg) 15%, transparent);
 }
 
 /* Micro-interactions for controls: keep the active hit area stable. */

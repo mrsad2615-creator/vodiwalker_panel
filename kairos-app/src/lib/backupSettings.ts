@@ -23,6 +23,7 @@ export function restorableSettings(input: unknown): Partial<UserSettings> {
   copy('accentColor', (value) => typeof value === 'string' && isHexColor(value));
   copy('backgroundId', choice(['obsidian', 'nebula', 'aurora', 'alpine', 'ember', 'graphite']));
   copy('motionLevel', choice(['standard', 'cinematic', 'ultra']));
+  copy('motionAuto', boolean);
   copy('homeMode', choice(['cinematic', 'compact', 'detailed']));
   copy('dailyFocusGoalMinutes', count(1, 1440));
   copy('dailyTaskGoal', count(1, 1000));

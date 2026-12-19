@@ -14,14 +14,14 @@ import { db, DEFAULT_SETTINGS } from './db';
 import type { Table } from 'dexie';
 
 /** Shared by every normal view, search, recommendations and reminder scheduling. */
-async function visibleRows<T extends { sample?: boolean }>(table: Table<T, string>): Promise<T[]> {
+export async function visibleRows<T extends { sample?: boolean }>(table: Table<T, string>): Promise<T[]> {
   const [rows, settings] = await Promise.all([table.toArray(), db.settings.get('default')]);
   return settings?.sampleVisible === false ? rows.filter((row) => row.sample !== true) : rows;
 }
 
 /** A log or stage belongs to its parent; hide it with a marked sample parent
  * even when an older write did not copy the sample flag. Rows stay untouched. */
-async function visibleChildren<T extends { sample?: boolean }>(
+export async function visibleChildren<T extends { sample?: boolean }>(
   table: Table<T, string>, parents: Table<{ id: string; sample?: boolean }, string>, parentId: (row: T) => string
 ): Promise<T[]> {
   const [rows, settings] = await Promise.all([table.toArray(), db.settings.get('default')]);

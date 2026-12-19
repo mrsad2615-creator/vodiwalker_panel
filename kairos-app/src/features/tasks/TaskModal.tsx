@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { clearTaskDraft, readTaskDraft, writeTaskDraft } from '@/lib/taskDraft';
 import { Bell, Calendar, Check, Clock, Plus, Repeat, Tag, Trash2, X } from '@/components/ui/icons';
 import type {
@@ -58,60 +58,53 @@ export function TaskModal() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [recoveredDraft, setRecoveredDraft] = useState(false);
 
-  // Reset the form whenever the modal opens or its target task / defaults
-  // change — adjusted during render, never in an effect.
-  const modalKey = `${taskModal.open}|${editing?.id ?? 'new'}|${taskModal.defaultDueDate ?? ''}|${taskModal.defaultQuadrant ?? ''}`;
-  const [prevModalKey, setPrevModalKey] = useState<string | null>(null);
-  if (prevModalKey !== modalKey) {
-    setPrevModalKey(modalKey);
-    if (taskModal.open) {
-      if (editing) {
-        setTitle(editing.title);
-        setDescription(editing.description);
-        setDueDate(editing.dueDate);
-        setDueTime(editing.dueTime ?? '');
-        setPlannedStartTime(editing.plannedStartTime ?? '');
-        setPriority(editing.priority);
-        setQuadrant(editing.quadrant);
-        setCategory(editing.category);
-        setStatus(editing.status);
-        setTags([...editing.tags]);
-        setSubtasks(editing.subtasks.map((s) => ({ ...s })));
-        setRecurrence(editing.recurrence);
-        setReminderEnabled(editing.reminderEnabled);
-        setReminderOffsetMin(editing.reminderOffsetMin);
-        setGoalId(editing.goalId ?? '');
-        setProjectId(editing.projectId ?? '');
-        setEstimateMin(editing.estimateMin ? String(editing.estimateMin) : '');
-        setRecoveredDraft(false);
-      } else {
-        const defQ = taskModal.defaultQuadrant ?? 'q2';
-        const draft = readTaskDraft();
-        setTitle(draft?.title ?? '');
-        setDescription(draft?.description ?? '');
-        setRecoveredDraft(Boolean(draft?.title || draft?.description));
-        setDueDate(taskModal.defaultDueDate ?? null);
-        setDueTime('');
-        setPlannedStartTime('');
-        setQuadrant(defQ);
-        setPriority(defQ === 'q1' ? 'high' : defQ === 'q4' ? 'low' : 'medium');
-        setCategory('work');
-        setStatus('todo');
-        setTags([]);
-        setSubtasks([]);
-        setRecurrence('none');
-        setReminderEnabled(false);
-        setReminderOffsetMin(15);
-        setGoalId('');
-        setProjectId('');
-        setEstimateMin('');
-      }
-      setTagInput('');
-      setSubtaskInput('');
-      setShowDatePicker(false);
-      setConfirmDelete(false);
+  useEffect(() => {
+    if (!taskModal.open) return;
+    if (editing) {
+      setTitle(editing.title);
+      setDescription(editing.description);
+      setDueDate(editing.dueDate);
+      setDueTime(editing.dueTime ?? '');
+      setPlannedStartTime(editing.plannedStartTime ?? '');
+      setPriority(editing.priority);
+      setQuadrant(editing.quadrant);
+      setCategory(editing.category);
+      setStatus(editing.status);
+      setTags([...editing.tags]);
+      setSubtasks(editing.subtasks.map((s) => ({ ...s })));
+      setRecurrence(editing.recurrence);
+      setReminderEnabled(editing.reminderEnabled);
+      setReminderOffsetMin(editing.reminderOffsetMin);
+      setGoalId(editing.goalId ?? '');
+      setProjectId(editing.projectId ?? '');
+      setEstimateMin(editing.estimateMin ? String(editing.estimateMin) : '');
+    } else {
+      const defQ = taskModal.defaultQuadrant ?? 'q2';
+      const draft = readTaskDraft();
+      setTitle(draft?.title ?? '');
+      setDescription(draft?.description ?? '');
+      setRecoveredDraft(Boolean(draft?.title || draft?.description));
+      setDueDate(taskModal.defaultDueDate ?? null);
+      setDueTime('');
+      setPlannedStartTime('');
+      setQuadrant(defQ);
+      setPriority(defQ === 'q1' ? 'high' : defQ === 'q4' ? 'low' : 'medium');
+      setCategory('work');
+      setStatus('todo');
+      setTags([]);
+      setSubtasks([]);
+      setRecurrence('none');
+      setReminderEnabled(false);
+      setReminderOffsetMin(15);
+      setGoalId('');
+      setProjectId('');
+      setEstimateMin('');
     }
-  }
+    setTagInput('');
+    setSubtaskInput('');
+    setShowDatePicker(false);
+    setConfirmDelete(false);
+  }, [taskModal.open, editing, taskModal.defaultDueDate, taskModal.defaultQuadrant]);
 
   const handleAddTag = () => {
     const clean = tagInput.trim().replace(/^#/, '');

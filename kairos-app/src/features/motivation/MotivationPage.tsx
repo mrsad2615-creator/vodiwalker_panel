@@ -1,9 +1,13 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
-import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer } from '@/components/ui/icons';
+import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer, Scales } from '@/components/ui/icons';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { MotivationScene } from '@/components/scenes/MotivationScene';
+import { SmartLens } from '@/components/intel/SmartLens';
+import { Numeric } from '@/components/ui/Numeric';
 import { useApp } from '@/context/AppContext';
+import { useMotionLevel } from '@/lib/useAppearance';
 import { updateSettings } from '@/lib/db';
 import { getTodayKey } from '@/lib/date';
 import { dailyLineIndex, MOTIVATION_CATEGORIES, MOTIVATION_LINES, type MotivationCategory } from '@/lib/motivation';
@@ -15,7 +19,9 @@ type Filter = 'all' | 'favorites' | MotivationCategory;
 export function MotivationPage() {
   const { settings, setActiveTab, pushToast } = useApp();
   const systemReduceMotion = useReducedMotion();
-  const motionEnabled = !systemReduceMotion && settings.motionLevel !== 'standard';
+  // The effective level (battery-governed in auto mode), not the stored preference.
+  const motionLevel = useMotionLevel();
+  const motionEnabled = !systemReduceMotion && motionLevel !== 'standard';
   const [filter, setFilter] = useState<Filter>('all');
   const [offset, setOffset] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -30,15 +36,21 @@ export function MotivationPage() {
       : storedFavorites.filter((id) => id !== favoriteOverride.id);
   }, [favoriteOverride, storedFavorites]);
 
-  // Clear the optimistic override once the database snapshot catches up with
-  // the optimistic write — adjusted during render, never in an effect.
-  if (favoriteOverride && storedFavorites.includes(favoriteOverride.id) === favoriteOverride.active) {
-    setFavoriteOverride(null);
-  }
+  useEffect(() => {
+    if (!favoriteOverride) return;
+    if (storedFavorites.includes(favoriteOverride.id) === favoriteOverride.active) setFavoriteOverride(null);
+  }, [favoriteOverride, storedFavorites]);
   const lines = useMemo(() => MOTIVATION_LINES.filter((line) =>
     filter === 'all' || (filter === 'favorites' ? favorites.includes(line.id) : line.category === filter)
   ), [filter, favorites]);
   const line = lines.length ? lines[(dailyLineIndex(getTodayKey(), lines.length) + offset) % lines.length] : undefined;
+
+  // The agora: interest per theme from the saved lessons (even when nothing is saved yet).
+  const themeWeights = useMemo(
+    () => MOTIVATION_CATEGORIES.map((category) => favorites.filter((id) => MOTIVATION_LINES.find((item) => item.id === id)?.category === category.id).length),
+    [favorites]
+  );
+  const activeTheme = Math.max(0, MOTIVATION_CATEGORIES.findIndex((category) => category.id === line?.category));
 
   const select = (value: Filter) => { setFilter(value); setOffset(0); };
   const toggleFavorite = async () => {
@@ -59,8 +71,21 @@ export function MotivationPage() {
   };
 
   return (
-    <div className="motivation-page space-y-5 pb-6" data-testid="motivation-page" data-motion-mode={motionEnabled ? settings.motionLevel : 'standard'}>
-      <SectionHeader eyebrow={sectionEyebrow('motivation')} title="قدرت و روان‌شناسی سیاست" meta="فکر مستقل · کنش مؤثر" />
+    <div className="motivation-page space-y-5 pb-6" data-testid="motivation-page" data-motion-mode={motionEnabled ? motionLevel : 'standard'}>
+      <FlagshipHero
+        section="motivation"
+        icon={Scales}
+        eyebrow={sectionEyebrow('motivation')}
+        title="قدرت و روان‌شناسی سیاست"
+        meta="فکر مستقل · کنش مؤثر"
+        stats={[
+          { label: 'درس در کتابخانه', value: <Numeric value={MOTIVATION_LINES.length} />, tone: 'accent' },
+          { label: 'ذخیره‌شده', value: <Numeric value={favorites.length} /> },
+          { label: 'محور', value: <Numeric value={MOTIVATION_CATEGORIES.length} /> },
+        ]}
+        scene={<MotivationScene weights={themeWeights} active={activeTheme} />}
+      />
+      <SmartLens section="motivation" />
       <CivicPowerHero />
       <div className="motivation-page__manifesto" aria-label="رویکرد این بخش">
         <span className="motivation-page__manifesto-mark" aria-hidden="true">۰۱ / ۰۴</span>

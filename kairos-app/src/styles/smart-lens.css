@@ -1,0 +1,197 @@
+/* ===========================================================================
+   KAIROS · Smart lens (on-device intelligence, one per room)
+   Glass panel on the room's signature light. Controls (the action button,
+   the «چرا؟» toggle focus ring) keep the user's accent; the lens decoration
+   takes the room signature. Same motion contract as the other living styles.
+   =========================================================================== */
+
+.smart-lens {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 0.85rem 0.85rem 0.75rem;
+  border: 1px solid var(--sig-rim);
+  border-radius: var(--r-hero);
+  background:
+    radial-gradient(120% 80% at 100% 0%, color-mix(in oklab, var(--sig) 13%, transparent), transparent 60%),
+    linear-gradient(170deg, color-mix(in srgb, var(--surface-2) 94%, transparent), color-mix(in srgb, var(--surface-1) 96%, transparent));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 22px 44px -34px var(--sig-glow);
+}
+/* Scan line: a soft band that passes over the lens like a reading light. */
+.smart-lens::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: 40%;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent, color-mix(in oklab, var(--sig) 10%, transparent) 50%, transparent);
+  opacity: 0;
+  transform: translateY(-110%);
+}
+
+.smart-lens__head { display: flex; align-items: center; gap: 0.7rem; }
+.smart-lens__core {
+  position: relative;
+  display: block;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.smart-lens__core i {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid transparent;
+}
+.smart-lens__core i:nth-child(1) { border-top-color: var(--sig); border-inline-end-color: color-mix(in oklab, var(--sig) 40%, transparent); }
+.smart-lens__core i:nth-child(2) { inset: 18%; border-bottom-color: var(--sig-ink); border-inline-start-color: color-mix(in oklab, var(--sig-ink) 35%, transparent); }
+.smart-lens__core i:nth-child(3) {
+  inset: 38%;
+  border: 0;
+  background: radial-gradient(circle, var(--sig-ink), var(--sig) 60%, transparent 72%);
+  box-shadow: 0 0 14px var(--sig-glow);
+}
+.smart-lens__heading { min-width: 0; flex: 1; }
+.smart-lens__title { margin: 0; color: var(--text); font-size: 0.9375rem; font-weight: 800; line-height: 1.5; }
+.smart-lens__sub { margin: 0; color: var(--text-3); font-size: 0.75rem; line-height: 1.5; }
+.smart-lens__count {
+  display: grid;
+  flex: none;
+  min-width: 1.9rem;
+  height: 1.9rem;
+  place-items: center;
+  border-radius: var(--r-pill);
+  border: 1px solid color-mix(in oklab, var(--sig) 30%, var(--border));
+  color: var(--sig-ink);
+  font-size: 0.8125rem;
+  font-weight: 800;
+}
+
+/* Several signals ride a snap rail that bleeds to the lens edges: the lead
+   card is read first (inline-start), the next one peeks in to invite a swipe. */
+.smart-lens__list {
+  display: grid;
+  grid-auto-flow: column;
+  /* A fixed share, not minmax(0, …): flexible tracks would shrink to fit. */
+  grid-auto-columns: 86%;
+  gap: 0.6rem;
+  margin: 0.75rem -0.85rem 0;
+  padding: 0 0.85rem 0.15rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 0.85rem;
+  scrollbar-width: none;
+  list-style: none;
+}
+.smart-lens__list::-webkit-scrollbar { display: none; }
+.smart-lens__list[data-count='1'] { grid-auto-columns: 100%; }
+@media (min-width: 560px) {
+  .smart-lens__list:not([data-count='1']) { grid-auto-columns: 70%; }
+}
+.smart-lens__card {
+  --kind: var(--sig);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  scroll-snap-align: start;
+  padding: 0.7rem 0.75rem 0.6rem;
+  padding-inline-start: 0.95rem;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
+}
+.smart-lens__card::before {
+  content: '';
+  position: absolute;
+  inset-block: 0.7rem;
+  inset-inline-start: 0.4rem;
+  width: 3px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--kind), color-mix(in oklab, var(--kind) 25%, transparent));
+  box-shadow: 0 0 10px color-mix(in oklab, var(--kind) 50%, transparent);
+}
+.smart-lens__card:first-child {
+  border-color: color-mix(in oklab, var(--sig) 26%, var(--border));
+  background:
+    radial-gradient(90% 120% at 0% 0%, color-mix(in oklab, var(--kind) 10%, transparent), transparent 70%),
+    color-mix(in srgb, var(--surface-1) 86%, transparent);
+}
+.smart-lens__card[data-kind='alert'] { --kind: var(--warn); }
+.smart-lens__card[data-kind='learning'] { --kind: color-mix(in oklab, var(--text-3) 80%, var(--sig)); }
+
+.smart-lens__meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.6rem; }
+.smart-lens__kind { color: color-mix(in oklab, var(--kind) 55%, var(--text)); font-size: 0.75rem; font-weight: 800; }
+.smart-lens__confidence { color: var(--text-3); font-size: 0.75rem; }
+.smart-lens__headline { margin: 0.25rem 0 0; color: var(--text); font-size: 0.875rem; font-weight: 750; line-height: 1.75; overflow-wrap: anywhere; }
+.smart-lens__card:first-child .smart-lens__headline { font-size: 0.9375rem; }
+.smart-lens__detail { margin: 0.15rem 0 0; color: var(--text-2); font-size: 0.8125rem; line-height: 1.8; overflow-wrap: anywhere; }
+
+.smart-lens__meter {
+  display: block;
+  overflow: hidden;
+  height: 4px;
+  margin-top: 0.55rem;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.smart-lens__meter > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transform-origin: right center;
+  background: linear-gradient(270deg, var(--kind), color-mix(in oklab, var(--kind) 45%, var(--sig-ink)));
+}
+:root[dir='ltr'] .smart-lens__meter > span { transform-origin: left center; }
+
+.smart-lens__foot { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.35rem 0.6rem; margin-top: auto; padding-top: 0.35rem; }
+.smart-lens__why { min-width: 0; flex: 1 1 10rem; color: var(--text-3); font-size: 0.75rem; }
+.smart-lens__why > summary {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  cursor: pointer;
+  color: var(--text-2);
+  font-weight: 700;
+  list-style: none;
+}
+.smart-lens__why > summary::-webkit-details-marker { display: none; }
+.smart-lens__why > summary::before { content: '›'; display: inline-block; margin-inline-end: 0.35rem; transform: rotate(180deg); transition: transform 180ms ease; }
+.smart-lens__why[open] > summary::before { transform: rotate(90deg); }
+.smart-lens__why > summary:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; border-radius: 6px; }
+.smart-lens__why > p { margin: 0 0 0.35rem; line-height: 1.85; overflow-wrap: anywhere; }
+.smart-lens__action {
+  min-height: 2.75rem;
+  padding: 0.35rem 0.85rem;
+  border: 1px solid color-mix(in srgb, var(--accent-fg) 40%, var(--border));
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent-fg);
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+.smart-lens__action:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion='standard']) .smart-lens::before { animation: lens-scan 6.5s ease-in-out infinite; }
+  :root:not([data-motion='standard']) .smart-lens__core i:nth-child(1) { animation: lens-spin 7s linear infinite; }
+  :root:not([data-motion='standard']) .smart-lens__core i:nth-child(2) { animation: lens-spin 4.6s linear infinite reverse; }
+  :root:not([data-motion='standard']) .smart-lens__core i:nth-child(3) { animation: lens-breathe 3.2s ease-in-out infinite; }
+  :root:not([data-motion='standard']) .smart-lens__card { animation: lens-card-in 520ms cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 120ms); }
+  :root:not([data-motion='standard']) .smart-lens__meter > span { animation: lens-meter 1.1s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 320ms); }
+  :root:not([data-motion='standard']) .smart-lens__card[data-kind='alert']::before { animation: lens-alert 2.4s ease-in-out infinite; }
+  :root[data-motion='ultra'] .smart-lens::before { animation-duration: 4.8s; }
+}
+@keyframes lens-scan {
+  0% { opacity: 0; transform: translateY(-110%); }
+  20% { opacity: 1; }
+  70% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(260%); }
+}
+@keyframes lens-spin { to { transform: rotate(1turn); } }
+@keyframes lens-breathe { 0%, 100% { transform: scale(0.86); opacity: 0.8; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes lens-card-in { from { opacity: 0; transform: translateY(8px); } }
+@keyframes lens-meter { from { transform: scaleX(0); } }
+@keyframes lens-alert { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }

@@ -9,7 +9,7 @@ interface ToastHostProps {
 
 export function ToastHost({ toasts, onDismiss }: ToastHostProps) {
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-3 z-[70] mx-auto flex w-full max-w-[var(--shell-w)] flex-col gap-2 px-4">
+    <div className="pointer-events-none fixed inset-x-0 top-3 z-[70] mx-auto flex w-full max-w-[440px] flex-col gap-2 px-4">
       <AnimatePresence>
         {toasts.map((toast) => {
           const Icon =

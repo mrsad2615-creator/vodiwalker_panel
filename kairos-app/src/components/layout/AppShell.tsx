@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   BarChart3,
   CalendarDays,
   CheckSquare,
-  ChevronLeft,
   Home,
   Flame,
   MoreHorizontal,
@@ -17,6 +16,7 @@ import {
 } from '@/components/ui/icons';
 import type { NavTab } from '@/types/domain';
 import { applySectionAppearance } from '@/lib/sections';
+import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
 import { INITIAL_CHROME, resolveScrollChrome, type ScrollChrome } from '@/lib/scrollChrome';
 import { useApp } from '@/context/AppContext';
 import { KairosMarkTile } from '@/components/ui/KairosMark';
@@ -32,7 +32,8 @@ import { WidgetSync } from '@/components/settings/WidgetSync';
 import { Folder as FolderOpen } from '@/components/ui/icons';
 import { changeShortcut, normalizeShortcuts, SHORTCUTS, type ShortcutTab } from '@/lib/navigation';
 import { updateSettings } from '@/lib/db';
-import { SectionCharacter } from '@/components/ui/SectionCharacter';
+import { SIGNATURE_HUES } from '@/lib/sectionSignature';
+import { LivingBackdrop } from './LivingBackdrop';
 
 const DESTINATIONS: { id: NavTab; label: string; hint: string; icon: typeof Home }[] = [
   { id: 'dashboard', label: 'خانه', hint: 'نمای کلی روز', icon: Home },
@@ -71,19 +72,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   const moreTriggerRef = useRef<HTMLButtonElement>(null);
   const moreDialogRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLElement | null>(null);
+  const chromeRef = useRef<HTMLDivElement | null>(null);
   const wasMoreOpenRef = useRef(false);
 
-  // One palette for the product; the section only records which room it is.
+  // One interactive accent for the product; the section records which room it
+  // is, and CSS derives that room's decorative signature from it (hybrid palette).
+  const effectiveMotion = useEffectiveMotion(settings).level;
   useEffect(() => {
     applySectionAppearance(
       {
         accent: settings.accentColor,
         backgroundId: settings.backgroundId,
-        motionLevel: settings.motionLevel,
+        motionLevel: effectiveMotion,
       },
       activeTab
     );
-  }, [activeTab, settings.accentColor, settings.backgroundId, settings.motionLevel]);
+  }, [activeTab, settings.accentColor, settings.backgroundId, effectiveMotion]);
 
   const handleNav = (tab: NavTab) => {
     setMoreOpen(false);
@@ -177,6 +181,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const assistant = DESTINATIONS.find((item) => item.id === 'assistant')!;
   primaryTabs.push(assistant);
   const isSecondaryActive = !primaryTabs.some((item) => item.id === activeTab);
+  const primaryIndex = primaryTabs.findIndex((item) => item.id === activeTab);
+  const navIndex = primaryIndex >= 0 ? primaryIndex : primaryTabs.length;
+  const activeLabel = DESTINATIONS.find((item) => item.id === activeTab)?.label ?? '';
 
   // The shell scrolls its <main>, not the document, so a tab change has to reset
   // the scroll position explicitly (otherwise you land mid-page on a new screen).
@@ -206,6 +213,10 @@ export function AppShell({ children }: { children: ReactNode }) {
 
     const onScroll = () => {
       setChrome((prev) => resolveScrollChrome(prev, node.scrollTop));
+      // Reading progress is a CSS variable on the bar: no React render per frame.
+      const room = node.scrollHeight - node.clientHeight;
+      const progress = room > 8 ? Math.min(1, Math.max(0, node.scrollTop / room)) : 0;
+      chromeRef.current?.style.setProperty('--scroll-progress', progress.toFixed(3));
     };
 
     node.addEventListener('scroll', onScroll, { passive: true });
@@ -214,18 +225,20 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="kairos-ambient-bg h-full w-full">
+      <LivingBackdrop section={activeTab} />
       <ToastHost toasts={toasts} onDismiss={dismissToast} />
       <WidgetSync onNavigate={setActiveTab} onOpenTask={openEditTask} onCreateTask={openCreateTask} />
       <SearchSheet open={searchOpen} onClose={() => setSearchOpen(false)} />
 
       {/* Shell owns the viewport; only `.app-scroll` moves. */}
-      <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[var(--shell-w)]">
+      <div className="app-shell app-safe-frame relative mx-auto w-full max-w-[480px]">
         <a href="#main-content" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }} className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[120] focus:rounded-lg focus:bg-[var(--surface-1)] focus:px-4 focus:py-3 focus:text-[var(--text)]">پرش به محتوای اصلی</a>
         <main id="main-content" tabIndex={-1} ref={bindScroller} className="app-scroll">
         {/* The bar is sticky and hides by transform only. Toggling layout height
             (the 1.4.4 approach) shifted the content under the finger, which
             re-fired scroll events and made the bar bounce up and down. */}
         <div
+          ref={chromeRef}
           data-chrome={chrome.hidden ? 'hidden' : 'visible'}
           className="sticky top-0 z-30 transition-transform duration-300 ease-out"
           style={{ transform: chrome.hidden ? 'translateY(-104%)' : 'translateY(0)' }}
@@ -233,24 +246,30 @@ export function AppShell({ children }: { children: ReactNode }) {
           inert={chrome.hidden}
         >
         <header
-          className="app-safe-header flex min-h-0 items-center justify-between border-b border-[var(--border)] px-4 pb-3"
+          className="shell-header app-safe-header flex min-h-0 items-center justify-between gap-2 border-b border-[var(--border)] px-4 pb-3"
           style={{
             backgroundColor: 'color-mix(in srgb, var(--bg) 84%, transparent)',
             backdropFilter: 'blur(14px) saturate(120%)',
             WebkitBackdropFilter: 'blur(14px) saturate(120%)',
           }}
         >
+          <div className="flex min-w-0 items-center gap-2.5">
           <button
             type="button"
             onClick={() => handleNav('dashboard')}
             aria-label="خانه KAIROS"
-            className="flex min-h-11 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
+            className="flex min-h-11 shrink-0 items-center gap-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--accent-fg)]"
           >
             <KairosMarkTile size={26} />
-            <span className="font-display text-[14px] font-semibold leading-none tracking-[0.12em] text-[var(--text)]">
+            <span className="shell-brand-word font-display text-[14px] font-semibold leading-none tracking-[0.12em] text-[var(--text)]">
               KAIROS
             </span>
           </button>
+          {/* Room chip: the label is drawn by CSS (attr) so it adds no duplicate text to the page. */}
+          <span key={activeTab} className="shell-section-chip" data-label={activeLabel} aria-hidden="true">
+            <span className="shell-section-chip__dot" />
+          </span>
+          </div>
 
           <div className="flex items-center gap-2">
           <button
@@ -275,12 +294,13 @@ export function AppShell({ children }: { children: ReactNode }) {
             </button>
           )}
           </div>
+          <span className="shell-scroll-progress" aria-hidden="true" />
         </header>
         </div>
 
         {focus.isRunning && activeTab !== 'focus' && (
           <div
-            className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[var(--shell-w)] justify-end px-4 transition-opacity duration-200 ${
+            className={`pointer-events-none fixed inset-x-0 top-0 z-40 mx-auto flex w-full max-w-[480px] justify-end px-4 transition-opacity duration-200 ${
               chrome.hidden ? 'opacity-100' : 'opacity-0'
             }`}
             style={{ paddingTop: 'calc(var(--safe-top) + 0.5rem)' }}
@@ -307,24 +327,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="app-safe-content px-4 pt-4">
-          <SectionCharacter key={activeTab} section={activeTab} />
-          {/* The assistant is a route like any other: mounted only when active.
-              It reads the full app context (activeTab, toasts, per-second focus
-              ticks) and used to stay mounted — hidden — on every screen, so every
-              navigation and toast re-rendered an 843-line surface the user could
-              not see. It is now fresh-mounted on each visit, same behavior as
-              every other page. The page content stays mounted (hidden) so the
-              task modal and shell-owned hooks keep working exactly as before. */}
           <div hidden={activeTab === 'assistant'}>{children}</div>
-          {activeTab === 'assistant' && <CommandCenter />}
+          <div hidden={activeTab !== 'assistant'}><CommandCenter /></div>
         </div>
         </main>
 
         <nav
           aria-label="ناوبری اصلی"
-          className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[var(--shell-w)] px-2"
+          className="app-safe-tabbar app-safe-x pointer-events-none fixed inset-x-0 bottom-0 z-40 mx-auto w-full max-w-[480px] px-2"
         >
-          <div className="kairos-nav-dock pointer-events-auto grid grid-cols-5 items-stretch">
+          <div className="kairos-nav-dock pointer-events-auto grid grid-cols-5 items-stretch" style={{ '--nav-index': navIndex } as CSSProperties}>
+            <span className="kairos-nav-glider" aria-hidden="true" />
             {primaryTabs.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -380,7 +393,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               role="dialog"
               aria-modal="true"
               aria-label="بخش‌های دیگر"
-              className="app-safe-bottom-sheet relative w-full max-w-[var(--shell-w)] px-3"
+              className="app-safe-bottom-sheet relative w-full max-w-[480px] px-3"
             >
               <div className="luxury-glass-sheet max-h-[80dvh] overflow-y-auto p-2">
                 <div className="flex items-center justify-between gap-2 px-3 py-3">
@@ -404,36 +417,32 @@ export function AppShell({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                 )}
-                {DESTINATIONS.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activeTab === item.id;
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => handleNav(item.id)}
-                      aria-label={`بخش ${item.label}`}
-                      className="flex w-full items-center gap-3 rounded-[12px] px-3 py-3 text-right transition-colors hover:bg-[var(--surface-3)]"
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-[var(--border)] bg-[var(--surface-1)] ${
-                          isActive ? 'text-[var(--accent-fg)]' : 'text-[var(--text-2)]'
-                        }`}
+                <div className="shell-sheet__grid">
+                  {DESTINATIONS.map((item, index) => {
+                    const Icon = item.icon;
+                    const isActive = activeTab === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => handleNav(item.id)}
+                        aria-label={`بخش ${item.label}`}
+                        aria-current={isActive ? 'page' : undefined}
+                        data-active={isActive}
+                        className="shell-sheet-tile"
+                        style={{ '--tile-h': SIGNATURE_HUES[item.id], '--tile-i': index } as CSSProperties}
                       >
-                        <Icon size={16} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-medium text-[var(--text)]">
-                          {item.label}
+                        <span className="shell-sheet-tile__icon" aria-hidden="true">
+                          <Icon size={19} weight={isActive ? 'fill' : 'duotone'} />
                         </span>
-                        <span className="mt-0.5 block truncate text-[11px] text-[var(--text-3)]">
-                          {item.hint}
+                        <span className="shell-sheet-tile__copy">
+                          <span className="shell-sheet-tile__label">{item.label}</span>
+                          <span className="shell-sheet-tile__hint">{item.hint}</span>
                         </span>
-                      </span>
-                      <ChevronLeft className="h-4 w-4 shrink-0 text-[var(--text-3)]" />
-                    </button>
-                  );
-                })}
+                      </button>
+                    );
+                  })}
+                </div>
                 <div className="mt-1 border-t border-[var(--border)] px-3 pt-2.5 pb-1 text-center">
                   <span className="num-geo text-[10px] text-[var(--text-3)]">
                     KAIROS {APP_VERSION} · b{BUILD_NUMBER}

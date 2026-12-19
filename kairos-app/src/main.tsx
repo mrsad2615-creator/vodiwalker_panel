@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 
 // Typography: variable fonts, bundled offline — one file per family covers
 // every weight (no 8 static faces to download, smoother interpolation).
-import '@fontsource-variable/vazirmatn';
+import '@fontsource-variable/estedad';
 import '@fontsource-variable/space-grotesk';
 import '@fontsource-variable/fraunces';
 
@@ -15,6 +15,13 @@ import '@/styles/motion-details.css';
 import '@/styles/motivation-flagship.css';
 import '@/styles/annual-heatmap.css';
 import '@/styles/habit-day-status.css';
+import '@/styles/section-flagship.css';
+import '@/styles/room-scenes.css';
+import '@/styles/room-features.css';
+import '@/styles/signature.css';
+import '@/styles/living-shell.css';
+import '@/styles/smart-lens.css';
+import '@/styles/section-scenes.css';
 import { startSafeAreaSync } from '@/lib/safeArea';
 import { bootstrapAppearance } from '@/lib/theme';
 import { installAudioUnlock } from '@/lib/audioContext';
@@ -30,7 +37,7 @@ startSafeAreaSync();
 
 // Warm the two faces the shell paints with (avoids a late swap mid-launch).
 if (typeof document !== 'undefined' && document.fonts?.load) {
-  void document.fonts.load('600 16px "Vazirmatn Variable"').catch(() => undefined);
+  void document.fonts.load('600 16px "Estedad Variable"').catch(() => undefined);
   void document.fonts.load('600 16px "Space Grotesk Variable"').catch(() => undefined);
   void document.fonts.load('600 16px "Fraunces Variable"').catch(() => undefined);
 }

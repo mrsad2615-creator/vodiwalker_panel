@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'framer-motion';
-import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Plus, Timer } from '@/components/ui/icons';
+import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Planet, Plus, Timer } from '@/components/ui/icons';
 import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
 import {
   clearHabitLog,
@@ -56,6 +56,9 @@ import {
 } from '@/lib/homeMetrics';
 import type { HomeMode } from '@/types/domain';
 import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { DashboardScene } from '@/components/scenes/DashboardScene';
+import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { GoalModal } from './GoalModal';
 import { MotionProgress } from '@/components/motion/SectionMotion';
@@ -299,40 +302,50 @@ export function DashboardPage() {
     // `home-ready` is the stable hook the suite waits on: the visual language has
     // changed twice behind it, and tests should not care which one is current.
     <div className="space-y-5 pb-2" data-testid="home-ready">
-      {/* ── PAGE HEADER ───────────────────────────────────────────────────── */}
-      <div
-        className="relative -mx-4 px-4 pb-1 pt-1"
-        style={{
-          background:
-            'linear-gradient(180deg, color-mix(in srgb, var(--accent) 9%, transparent) 0%, transparent 78%)',
-        }}
-      >
-        <SectionHeader
-          eyebrow={sectionEyebrow('dashboard')}
-          title={`${getPersianGreeting()}، ${settings.displayName}`}
-          meta={
-            <>
-              <span>{dateInfo.weekday}</span>
-              <span className="opacity-50">·</span>
-              <Numeric value={dateInfo.day} variant="geo" className="text-[var(--text-2)]" />
-              <span>{dateInfo.month}</span>
-              <Numeric value={dateInfo.year} variant="geo" />
-              <span className="opacity-50">·</span>
-              <span className="num-geo tabular-nums text-[var(--text-2)]">{clock}</span>
-            </>
-          }
-          action={
-            <button
-              type="button"
-              onClick={() => openCreateTask({ defaultDueDate: todayKey })}
-              aria-label="افزودن سریع کار"
-              className="grid h-11 min-w-11 place-items-center rounded-[var(--r-field)] border border-[var(--border-strong)] text-[var(--accent-fg)] transition-colors hover:border-[var(--accent-fg)]/45"
-            >
-              <Plus className="h-4 w-4" strokeWidth={2} />
-            </button>
-          }
-        />
-      </div>
+      {/* ── PAGE HEADER ─────────────────────────────────────────────────────
+          The day as an orrery: tasks, habits and focus orbit the sun, each lit
+          as far as today's real progress. The numbers beside it are the legend. */}
+      <FlagshipHero
+        section="dashboard"
+        icon={Planet}
+        eyebrow={sectionEyebrow('dashboard')}
+        title={`${getPersianGreeting()}، ${settings.displayName}`}
+        meta={
+          <>
+            <span>{dateInfo.weekday}</span>
+            <span className="opacity-50"> · </span>
+            <Numeric value={dateInfo.day} variant="geo" className="text-[var(--text-2)]" />{' '}
+            <span>{dateInfo.month}</span>{' '}
+            <Numeric value={dateInfo.year} variant="geo" />
+            <span className="opacity-50"> · </span>
+            <span className="num-geo tabular-nums text-[var(--text-2)]">{clock}</span>
+          </>
+        }
+        action={
+          <button
+            type="button"
+            onClick={() => openCreateTask({ defaultDueDate: todayKey })}
+            aria-label="افزودن سریع کار"
+            className="flagship-icon-btn"
+          >
+            <Plus className="h-4 w-4" strokeWidth={2} />
+          </button>
+        }
+        stats={[
+          { label: 'مدار کار', value: <><Numeric value={summary.todayTasksCompleted} /><span className="flagship-unit">از</span><Numeric value={summary.todayTasksTotal} /></>, tone: 'accent' },
+          { label: 'مدار عادت', value: <><Numeric value={habitPct} /><span className="flagship-unit">٪</span></> },
+          { label: 'مدار تمرکز', value: <><Numeric value={summary.todayFocusMinutes} /><span className="flagship-unit">دقیقه</span></> },
+        ]}
+        scene={
+          <DashboardScene
+            tasks={{ value: summary.todayTasksTotal ? summary.todayTasksCompleted / summary.todayTasksTotal : 0 }}
+            habits={{ value: summary.todayHabitsScheduled ? summary.todayHabitsCompleted / summary.todayHabitsScheduled : 0 }}
+            focus={{ value: summary.todayFocusMinutes / Math.max(1, summary.focusGoalMinutes) }}
+          />
+        }
+      />
+
+      <SmartLens section="dashboard" />
 
       {/* ── BOARD MODE ─────────────────────────────────────────────────────
           The first screen is a board, not a fixed page: three honest layouts

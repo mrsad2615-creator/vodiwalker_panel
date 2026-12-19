@@ -11,6 +11,7 @@ import {
   Flame,
   Sparkles,
   TrendingUp,
+  ChartLineUp,
 } from '@/components/ui/icons';
 import { useFocusSessions, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
 import { ShareReportCard } from '@/components/analytics/ShareReportCard';
@@ -35,7 +36,9 @@ import { formatDurationShort } from '@/lib/format';
 import { useApp } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { AnalyticsScene } from '@/components/scenes/AnalyticsScene';
+import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { ActivityHeatmap } from '@/components/charts/ActivityHeatmap';
 import { LuxuryBarChart } from '@/components/charts/LuxuryBarChart';
@@ -176,6 +179,20 @@ export function AnalyticsPage() {
     [annualYear, activeHabits, habitLogs, tasks, focusSessions, todayKey]
   );
 
+  // Spectrum: real focus minutes of each of the last 14 days (today last).
+  const spectrum = useMemo(() => {
+    const days = Array.from({ length: 14 }, (_, index) => addDays(todayKey, index - 13));
+    const focus = days.map((day) => Math.round(sumFocusMinutes(focusSessions.filter((session) => session.dateKey === day))));
+    const since = days[0];
+    const tasksDone = tasks.filter((task) => task.status === 'completed' && task.completedDate && task.completedDate >= since && task.completedDate <= todayKey).length;
+    const activeDays = days.filter((day, index) =>
+      focus[index] > 0 ||
+      tasks.some((task) => task.status === 'completed' && task.completedDate === day) ||
+      habitLogs.some((log) => log.dateKey === day && log.status === 'completed')
+    ).length;
+    return { focus, focusTotal: focus.reduce((sum, minutes) => sum + minutes, 0), tasksDone, activeDays };
+  }, [focusSessions, tasks, habitLogs, todayKey]);
+
   const shiftReviewMonth = (delta: number) => {
     const next = shiftJalaaliMonth(reviewYear, reviewMonth, delta);
     setReviewYear(next.jy);
@@ -184,11 +201,21 @@ export function AnalyticsPage() {
 
   return (
     <div className="space-y-4">
-      <SectionHeader
+      <FlagshipHero
+        section="analytics"
+        icon={ChartLineUp}
         eyebrow={sectionEyebrow('analytics')}
         title="تحلیل و گزارش عملکرد"
-        meta={<span>آمار واقعی از داده‌های ثبت‌شدهٔ شما · مرور ماهانه و سالانه</span>}
+        meta="آمار واقعی از داده‌های ثبت‌شدهٔ شما · مرور ماهانه و سالانه"
+        stats={[
+          { label: 'تمرکز دو هفته', value: <Numeric value={formatDurationShort(spectrum.focusTotal)} />, tone: 'accent' },
+          { label: 'کار انجام‌شده', value: <Numeric value={spectrum.tasksDone} /> },
+          { label: 'روز پرکار', value: <><Numeric value={spectrum.activeDays} /><span className="flagship-unit">از ۱۴</span></> },
+        ]}
+        scene={<AnalyticsScene series={spectrum.focus} />}
       />
+
+      <SmartLens section="analytics" />
 
       {/* Sub-Navigation Switcher */}
       <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--accent-fg)]/12 bg-[var(--surface-2)] p-1">

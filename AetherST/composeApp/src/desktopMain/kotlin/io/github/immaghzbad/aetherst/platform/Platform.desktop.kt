@@ -37,12 +37,22 @@ class DesktopVpnController(private val context: PlatformContext) : VpnController
         connectionController.stop()
     }
 
+    override fun restartVpn() {
+        connectionController.stop()
+        connectionController.start()
+    }
+
     override fun startProxy() {
         connectionController.start()
     }
 
     override fun stopProxy() {
         connectionController.stop()
+    }
+
+    override fun restartProxy() {
+        connectionController.stop()
+        connectionController.start()
     }
 
     override fun submitLoginCode(code: String) {
@@ -310,10 +320,9 @@ class DesktopSystemUtils : SystemUtils {
             fc.dialogTitle = "Select Backup File"
             fc.fileSelectionMode = javax.swing.JFileChooser.FILES_ONLY
             fc.isAcceptAllFileFilterUsed = true
-            fc.addChoosableFileFilter(object : javax.swing.filechooser.FileNameExtensionFilter("AetherST files (*.astf)", "astf") {
-                override fun accept(f: File): Boolean = f.isDirectory || f.name.endsWith(".astf")
-                override fun getDescription(): String = "AetherST files (*.astf)"
-            })
+            fc.addChoosableFileFilter(
+                javax.swing.filechooser.FileNameExtensionFilter("AetherST files (*.astf)", "astf")
+            )
             fc.fileFilter = fc.choosableFileFilters.last()
             val result = fc.showOpenDialog(null)
             if (result == javax.swing.JFileChooser.APPROVE_OPTION) {

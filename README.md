@@ -1,57 +1,31 @@
-# HADAF (هدف) — v5.0.0 NEXUS CORE
+# HADAF (هدف) — Offline Bilingual Psychometric & Motor-Cognitive Laboratory
 
-**100% Air-Gapped Psychometric Instrument & Cognitive Performance Observatory for Android**
+**Platform:** Android 8.0+ (`minSdk 26`, `targetSdk 35`) • **Architecture:** 16-Module Clean Architecture + MVI • **Privacy:** 100% Air-Gapped (`0` Network Permissions)
 
-HADAF (`v5.0.0`, `versionCode = 50000`) is a native Kotlin + Jetpack Compose 16-module Android flagship engineered with **Calibrated Scientific Luxury** (**OBSIDIAN** Dark `#09090B` + **WARM EDITORIAL IVORY** Light `#F4EFE6`), WCAG 2.2 AA/AAA optical luminance contrast (`NexusColorMath.optimalOnColor`), sub-millisecond `elapsedRealtimeNanos` chronometry, Bayesian `QUEST+` adaptive difficulty, Room SQLite v2 immutability, and `AES-256-GCM` sovereign encrypted backups.
+**HADAF (`هدف`)** is a research-grounded, bilingual (**Persian RTL** + **English LTR**) Android cognitive-motor instrument built around four specialized laboratories and **31 playable, chronometrically instrumented protocols**:
 
----
+1. **LAB 1 — VISION (7 Protocols):** Feature & Conjunction Visual Search, Elastic Multiple Object Tracking (MOT), Orientation/Contrast Discrimination, Peripheral UFOV Detection, Spatial Matrix Induction, Posner Endogenous/Exogenous Cueing, and Corsi-Block Sequence Recall.
+2. **LAB 2 — TYPE (9 Protocols):** Zero-Error Precision, 60s Chronometric Sprint, Algorithmic Weak-Digraph Practice, Metronomic Cadence (`IKI CV`), Blind/Masked Typing, Lexical Fluency, Persian ZWNJ (`U+200C`, نیم‌فاصله) & Orthography Normalization (`ي/ك` $\to$ `ی/ک`), Error-Recovery Latency, and Custom Local Corpus Practice.
+3. **LAB 3 — READ (7 Protocols):** Spotlight Paced Reading, Deep Comprehension, Consolidation-Buffered Recall, Distractor-Resilient Reading, Script-Aware Optimal Recognition Point (`ORP`) RSVP, Live Adaptive Pace, and Long-Term Retention — protected by the mandatory `<60%` comprehension **Anti-Skimming Guardrail** ($\text{ERR} = \text{WPM} \times \text{Comprehension}\%$).
+4. **LAB 4 — BRAIN (8 Protocols):** Dual Spatial-Symbolic N-Back, Go/No-Go & Eriksen Flanker Inhibitory Control, Monsell Task Switching, Forward/Backward Sequence Span, Deductive Syllogisms, Fluid Pattern Induction, Chained Mental Arithmetic, and Sustained Divided Vigilance.
 
-## Key Capabilities in v5.1.0
+## Key Engineering Highlights
 
-1. **Five Specialized Cognitive Laboratories — 39 Verified Dedicated Protocols (`7 + 9 + 7 + 8 + 8 = 39`) + 4-Stage Standardized Battery**:
-   - **LAB 01 — VISION (7 Protocols):** Conjunction Visual Search, 60fps Multiple Object Tracking (`MOT`), Gabor Tilt Discrimination, Radial Peripheral `UFOV`, Matrix Pattern Completion, Spatial Attention Saccade, and Visuospatial Sequence Recall.
-   - **LAB 02 — TYPE (9 Protocols):** Zero-Error Precision, Chronometric Sprint, Weak Digraph Remediation, Metronomic Cadence, Blind Masked Typing, Lexical Fluency, Persian `ZWNJ` Orthography, Technical/Numeric Fluency, and Custom Offline Corpus — with **Real Per-Key Accuracy % & Inter-Keystroke Latency (IKI ms) Heatmap**.
-   - **LAB 03 — READ (7 Protocols):** Guided Word-Spotlight, Deep Analytical Comprehension, Delayed Keyword Recall, Distractor-Resilient Reading, `ORP` Focal `RSVP`, Self-Regulated Adaptive Pace, and Long-Term Retention — powered by **Shuffled 4-Option Psychometric Question Cards**, cognitive-type badges, post-answer rationales, and the **Anti-Skimming Guardrail** (`ERR = WPM × Comprehension`, clamped to `0` below `60%`).
-   - **LAB 04 — BRAIN (8 Protocols):** `3x3` Dual N-Back (`1/2/3-Back`), Theme-Calibrated **Stroop** Inhibition, **Eriksen Flanker & Go/No-Go** (`■`), Executive Task-Set Rule Switching, Reverse Sequence Span, **Zero-Spoiler Deductive Syllogisms** with formal logical rationales, Chained Mental Arithmetic, and Dual-Modality Vigilance (`CPT`).
-   - **LAB 05 — MEMORY (8 Protocols):** Verbal Forward Span, Verbal Backward Span, Paired Associates, Delayed Free Recall, Event-Based Prospective Memory, Implicit Sequence Learning (SRT), Visuospatial Pattern Memory, and Running Memory Updating — each with its own scoring rule (WAIS staircase, serial-position bins, intrusion-subtracted recall, calibrated prospective hits, RT-derived implicit index), and none pooled with BRAIN's working memory.
-2. **NEXUS CORE v5.1 Optical & Accessibility Engine**:
-   - Verified WCAG 2.2 AAA primary text (`>= 15.6:1`), AAA secondary text (`>= 8.9:1`), AA muted labels (`>= 5.1:1`), and automatic luminance-matched button text (`5.38:1` to `9.43:1` across every Dark & Light laboratory accent).
-   - Unified 20-glyph `NexusVectorIcon` canvas system (`1.85dp` optical stroke), RTL-aware `CustomSlider`, TalkBack chart `contentDescription` summaries, `>= 48dp` minimum touch targets, and Reduced Motion support.
-   - Full bilingual **Persian (`RTL`, Vazirmatn)** and **English (`LTR`, Space Grotesk + Fraunces)** support with tabular numerals (`tnum`).
-3. **100% Sovereign Offline Privacy**:
-   - `0` network permissions (`INTERNET` and `ACCESS_NETWORK_STATE` verified absent from the merged APK via `aapt2`).
-   - `AES-256-GCM` + `PBKDF2-HMAC-SHA256` (`120,000` iterations) encrypted backup and atomic transactional restore.
+- **Hardware Monotonic Chronometry (`:core:chronometry`):** Uses `SystemClock.elapsedRealtimeNanos()` + `withFrameNanos` VSYNC onset capture, append-only `TrialEvent` SQLite immutability triggers, and non-destructive `<100ms` anticipatory & `>3 MAD` (`1.4826 * MAD`) outlier classification.
+- **Glass-Box Bayesian Adaptation (`:domain:psychometrics`):** Hybrid Transformed 3-Down/1-Up Staircase + Weibull Bayesian QUEST threshold estimator with bilingual factor breakdowns and 1-tap `Inspect / Accept / Override` user governance.
+- **NEXUS CORE Spatial Design System (`:core:designsystem`):** Obsidian (`#090911`) & Warm Editorial Ivory (`#F1E8D6`) lighting themes (WCAG 2.2 AAA `10.23:1 – 18.38:1`), bundled variable `Vazirmatn`, `Space Grotesk` (`tnum`), and `Fraunces` fonts, interactive 3D geodesic lattice + AGSL `RuntimeShader` (automatically locked to a flat 2D plane during active timed trials), critically damped springs, and procedural 44.1 kHz PCM audio/haptics.
+- **19-Entity Room Database & AES-256-GCM SAF Vault (`:core:database`, `:core:security`):** Pre-seeded offline catalog (`20` verified DOIs/PMIDs, `31` protocols, `62` `E1–E4` evidence records, `10` bilingual passages, `30` comprehension questions) and `PBKDF2-HMAC-SHA256` (`210,000` iterations) + `AES-256-GCM` authenticated backups (`*.hdfbak`) with two-phase transactional Restore Preview.
 
----
+## Building & Verifying
 
-## Verification Without an Android SDK
-
-Two gates run on any machine with a JDK and node — no Gradle, no Android SDK, no emulator:
+In a Maven-connected Android Studio Ladybug+ or CI environment (`JDK 21`):
 
 ```bash
-npm --prefix /tmp install kotlin-compiler            # once
-LADDER_CHECK_CACHE=/tmp/kc-cache tools/ladder-check/run.sh   # 22 ladder tests on the real Kotlin sources
+./gradlew testDebugUnitTest assembleRelease
 ```
 
-`tools/ladder-check` compiles `StageLadder.kt` with the JVM Kotlin compiler and runs the full ladder suite
-(`22 tests, 22 passed, 0 failed`). Compose composables and Room cannot be compiled this way — they are
-syntax-checked and hand-verified; Gradle remains the gate for those.
+## Complete Specification Index (`/docs`)
 
-## Documentation Index (ASD-STE100)
-
-- [دکترین محصول — چه باید داشته باشد و چه نه](docs/PRODUCT_DOCTRINE_FA.md)
-- [گرافیک موتورها — هر میدان چطور کشیده می‌شود و چرا](docs/ENGINE_GRAPHICS_FA.md)
-- [بندر نردبان به Kotlin — چه وصل شد و چه نه](docs/LADDER_PORT_KOTLIN_FA.md)
-- [برگه‌های طراحی v12.0](design-previews/v12.0/README.md)
-- [استاندارد پرچمدار — ده محور با عدد](docs/FLAGSHIP_STANDARD_FA.md)
-- [نردبان ۳۶ مرحله‌ای — طراحی و پشتوانهٔ علمی](docs/STAGE_LADDER_36_FA.md)
-- [System Architecture](docs/PRODUCT_ARCHITECTURE.md)
-- [NEXUS CORE v5.0 Design System](docs/DESIGN_SYSTEM.md)
-- [Motion & AGSL Shader Specification](docs/MOTION_AND_SHADER_SPECIFICATION.md)
-- [39 Laboratory Protocol Specifications](docs/EXERCISE_PROTOCOLS.md)
-- [Chronometric & Psychometric Measurement](docs/MEASUREMENT_SPECIFICATION.md)
-- [Database Schema & Non-Destructive Migration](docs/DATA_MODEL.md)
-- [Security & AES-256-GCM Backup Vault](docs/SECURITY_MODEL.md)
-- [Accessibility & Bilingual Localization](docs/ACCESSIBILITY_AUDIT.md)
-- [Build & Verification Guide](docs/BUILD_AND_VERIFICATION.md)
-- [Changelog](docs/CHANGELOG.md)
+- Product & Design: [`PRODUCT_REQUIREMENTS.md`](docs/PRODUCT_REQUIREMENTS.md) • [`PRODUCT_ARCHITECTURE.md`](docs/PRODUCT_ARCHITECTURE.md) • [`DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) • [`BRAND_IDENTITY.md`](docs/BRAND_IDENTITY.md)
+- Science & Psychometrics: [`SCIENTIFIC_FOUNDATION.md`](docs/SCIENTIFIC_FOUNDATION.md) • [`EVIDENCE_REGISTER.md`](docs/EVIDENCE_REGISTER.md) • [`EXERCISE_PROTOCOLS.md`](docs/EXERCISE_PROTOCOLS.md) • [`MEASUREMENT_SPECIFICATION.md`](docs/MEASUREMENT_SPECIFICATION.md) • [`SCIENTIFIC_LIMITATIONS.md`](docs/SCIENTIFIC_LIMITATIONS.md) • [`RESEARCH_CHANGELOG.md`](docs/RESEARCH_CHANGELOG.md)
+- Data, Security & QA: [`DATA_MODEL.md`](docs/DATA_MODEL.md) • [`SECURITY_MODEL.md`](docs/SECURITY_MODEL.md) • [`ACCESSIBILITY_AUDIT.md`](docs/ACCESSIBILITY_AUDIT.md) • [`PERFORMANCE_REPORT.md`](docs/PERFORMANCE_REPORT.md) • [`TEST_PLAN.md`](docs/TEST_PLAN.md) • [`TEST_RESULTS.md`](docs/TEST_RESULTS.md) • [`RELEASE_CHECKLIST.md`](docs/RELEASE_CHECKLIST.md) • [`CHANGELOG.md`](docs/CHANGELOG.md)

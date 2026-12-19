@@ -4,7 +4,6 @@ import com.hadaf.domain.psychometrics.adaptive.AdaptiveInputVector
 import com.hadaf.domain.psychometrics.adaptive.BayesianAdaptiveEngine
 import com.hadaf.domain.psychometrics.adaptive.StaircaseRule
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
-import com.hadaf.domain.psychometrics.generators.BrainTrialSpec
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
 import com.hadaf.domain.psychometrics.generators.MotPhysicsEngine
 import com.hadaf.domain.psychometrics.generators.VisionTrialSpec
@@ -33,14 +32,13 @@ import kotlin.test.assertTrue
 class PsychometricsSuiteTest {
 
     @Test
-    fun verifyComplete48ExercisesAndScientificRegistry() {
-        assertEquals(48, ExerciseId.entries.size)
-        assertEquals(10, ExerciseId.byLaboratory(LaboratoryId.VISION).size)
+    fun verifyComplete31ExercisesAndScientificRegistry() {
+        assertEquals(31, ExerciseId.entries.size)
+        assertEquals(7, ExerciseId.byLaboratory(LaboratoryId.VISION).size)
         assertEquals(9, ExerciseId.byLaboratory(LaboratoryId.TYPE).size)
-        assertEquals(10, ExerciseId.byLaboratory(LaboratoryId.READ).size)
-        assertEquals(11, ExerciseId.byLaboratory(LaboratoryId.BRAIN).size)
-        assertEquals(8, ExerciseId.byLaboratory(LaboratoryId.MEMORY).size)
-        assertEquals(48, HadafScientificCatalog.exerciseProtocols.size)
+        assertEquals(7, ExerciseId.byLaboratory(LaboratoryId.READ).size)
+        assertEquals(8, ExerciseId.byLaboratory(LaboratoryId.BRAIN).size)
+        assertEquals(31, HadafScientificCatalog.exerciseProtocols.size)
         assertTrue(HadafScientificCatalog.scientificReferences.size >= 20)
         HadafScientificCatalog.scientificReferences.forEach { ref ->
             assertTrue(ref.doi.startsWith("10."), "Invalid DOI on ${ref.refId}: ${ref.doi}")
@@ -231,71 +229,6 @@ class PsychometricsSuiteTest {
             val assess = LaboratoryTrialGenerators.generateBrainTrials(ex, 4, StimulusSeedDomain.INDEPENDENT_ASSESSMENT, 1)
             assertTrue(train.isNotEmpty(), "Empty brain trials for $ex")
             assertNotEquals(train, assess, "Seed collision between training and standardized assessment on $ex")
-        }
-    }
-
-    @Test
-    fun verifyQuestionBankIntegrityUnbiasedOptionsAndZeroSpoilers() {
-        // 1. Static catalog option indices must be balanced across 0..3 (never concentrated on Option 0)
-        val allCatalogQuestions = HadafScientificCatalog.readingCorpus.flatMap { it.questions }
-        assertEquals(30, allCatalogQuestions.size)
-        val staticCounts = IntArray(4)
-        allCatalogQuestions.forEach { q ->
-            assertEquals(4, q.options.distinct().size, "Duplicate options in ${q.questionId}")
-            assertTrue(q.correctOptionIndex in 0..3)
-            staticCounts[q.correctOptionIndex]++
-        }
-        staticCounts.forEachIndexed { idx, cnt ->
-            assertTrue(cnt in 6..9, "Static option index $idx imbalanced: $cnt / 30")
-        }
-
-        // 2. Dynamic session shuffling permutes option positions deterministically without bias
-        val dynamicCounts = IntArray(4)
-        for (ord in 1..20) {
-            val sFa = LaboratoryTrialGenerators.generateReadingSession(ExerciseId.READ_DEEP_COMPREHENSION, AppLanguage.FA, 3, sessionOrdinal = ord)
-            val sEn = LaboratoryTrialGenerators.generateReadingSession(ExerciseId.READ_DEEP_COMPREHENSION, AppLanguage.EN, 3, sessionOrdinal = ord)
-            (sFa.passage.questions + sEn.passage.questions).forEach { q ->
-                dynamicCounts[q.correctOptionIndex]++
-            }
-        }
-        dynamicCounts.forEachIndexed { idx, cnt ->
-            assertTrue(cnt >= 18, "Shuffled option index $idx under-represented: $cnt / 120")
-        }
-
-        // 3. Deductive syllogisms must never leak spoilers ('مغالطه' / 'fallacy') inside candidateConclusion
-        val deductive = LaboratoryTrialGenerators.generateBrainTrials(
-            ExerciseId.BRAIN_DEDUCTIVE_RELATIONAL,
-            difficultyLevel = 5,
-            overrideTrialCount = 16
-        ).filterIsInstance<com.hadaf.domain.psychometrics.generators.BrainTrialSpec.DeductiveSyllogismTrial>()
-        assertEquals(16, deductive.size)
-        deductive.forEach { d ->
-            assertFalse(d.candidateConclusion.fa.contains("مغالطه"), "Spoiler leaked in FA conclusion: ${d.candidateConclusion.fa}")
-            assertFalse(d.candidateConclusion.en.lowercase().contains("fallacy"), "Spoiler leaked in EN conclusion: ${d.candidateConclusion.en}")
-            assertTrue(d.rationale.fa.isNotBlank() && d.rationale.en.isNotBlank())
-        }
-
-        // 4. Short-battery Task Switching (4 trials) must exercise both PARITY and MAGNITUDE and include SWITCH
-        val shortSwitch = LaboratoryTrialGenerators.generateBrainTrials(
-            ExerciseId.BRAIN_TASK_SWITCHING,
-            difficultyLevel = 3,
-            overrideTrialCount = 4
-        ).filterIsInstance<com.hadaf.domain.psychometrics.generators.BrainTrialSpec.TaskSwitchingTrial>()
-        assertEquals(2, shortSwitch.map { it.activeRule }.distinct().size, "Short battery failed to switch rules")
-        assertTrue(shortSwitch.any { it.conditionTag == "SWITCH" }, "Short battery lacked SWITCH condition")
-
-        // 5. Fluid pattern & mental arithmetic must produce 4 unique options containing exact answer
-        val patterns = LaboratoryTrialGenerators.generateBrainTrials(ExerciseId.BRAIN_FLUID_PATTERN, 6, overrideTrialCount = 16)
-            .filterIsInstance<com.hadaf.domain.psychometrics.generators.BrainTrialSpec.FluidPatternTrial>()
-        patterns.forEach { p ->
-            assertEquals(4, p.options.distinct().size)
-            assertTrue(p.correctOptionIndex in 0..3)
-        }
-        val arith = LaboratoryTrialGenerators.generateBrainTrials(ExerciseId.BRAIN_MENTAL_ARITHMETIC, 6, overrideTrialCount = 16)
-            .filterIsInstance<com.hadaf.domain.psychometrics.generators.BrainTrialSpec.MentalArithmeticTrial>()
-        arith.forEach { a ->
-            assertEquals(4, a.options.distinct().size)
-            assertEquals(a.exactAnswer, a.options[a.correctOptionIndex])
         }
     }
 }

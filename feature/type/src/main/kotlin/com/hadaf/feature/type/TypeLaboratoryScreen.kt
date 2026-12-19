@@ -1,6 +1,7 @@
 package com.hadaf.feature.type
 
 import android.os.SystemClock
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +43,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
@@ -51,20 +54,16 @@ import com.hadaf.core.database.entity.ExerciseDefinition
 import com.hadaf.core.database.repository.CommittedSessionOutcome
 import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.ArenaPrecisionHeader
+import com.hadaf.core.designsystem.components.EvidenceBadgeChip
 import com.hadaf.core.designsystem.components.GlassBoxAdaptationCard
 import com.hadaf.core.designsystem.components.KeystrokeHeatmapPanel
-import com.hadaf.core.designsystem.components.LaboratoryBriefingDeck
-import com.hadaf.core.designsystem.components.StageAdvanceBar
-import com.hadaf.core.designsystem.components.StageOutcomeCard
-import com.hadaf.core.designsystem.components.LaboratoryProtocolDeck
+import com.hadaf.core.designsystem.components.LabTopAppBar
 import com.hadaf.core.designsystem.components.NexusActionButton
-import com.hadaf.core.designsystem.components.NexusGlyph
 import com.hadaf.core.designsystem.components.NexusSpecularCard
-import com.hadaf.core.designsystem.components.RecentLabRunUi
-import com.hadaf.core.designsystem.components.SpatialPanel
+import com.hadaf.core.designsystem.components.QuickDifficultySelector
 import com.hadaf.core.designsystem.synesthetics.SynestheticFeedbackController
-import com.hadaf.core.designsystem.theme.NexusColorMath
 import com.hadaf.core.designsystem.theme.NexusFormat
+import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.catalog.HadafScientificCatalog
 import com.hadaf.domain.psychometrics.generators.LaboratoryTrialGenerators
@@ -72,11 +71,9 @@ import com.hadaf.domain.psychometrics.generators.TypingDrillPromptSpec
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.BilingualText
-import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.StimulusSeedDomain
-import com.hadaf.domain.psychometrics.quality.SessionQuality
 import com.hadaf.domain.psychometrics.typing.KeystrokeEventRecord
 import com.hadaf.domain.psychometrics.typing.PersianOrthographyNormalizer
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -89,7 +86,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
-import kotlin.math.roundToInt
 
 enum class TypeStageMode {
     OVERVIEW,
@@ -102,7 +98,6 @@ enum class TypeStageMode {
 data class TypeLabUiState(
     val stage: TypeStageMode = TypeStageMode.OVERVIEW,
     val exercises: List<ExerciseDefinition> = emptyList(),
-    val totalSessionCount: Int = 0,
     val recentSessions: List<SessionWithTelemetryRelation> = emptyList(),
     val selectedExercise: ExerciseId = ExerciseId.TYPE_CHRONOMETRIC_SPRINT,
     val activeDifficulty: Int = 2,
@@ -111,15 +106,7 @@ data class TypeLabUiState(
     val customCorpusText: String = "",
     val historicalWeakDigraphs: List<String> = emptyList(),
     val activeDrillSpec: TypingDrillPromptSpec? = null,
-    val lastOutcome: CommittedSessionOutcome? = null,
-    /** The stage of this protocol's 36-stage path that is open. */
-    val activeStage: Int = 1,
-    val clearedStages: Int = 0,
-    val lastStagePassed: Boolean? = null,
-    val lastStageAccuracyPct: Int = 0,
-    val lastStageBarPct: Int = 70,
-    val lastStagePlayed: Int = 0,
-    val lastAdvancedToStage: Int? = null
+    val lastOutcome: CommittedSessionOutcome? = null
 )
 
 @HiltViewModel
@@ -137,7 +124,6 @@ class TypeLaboratoryViewModel @Inject constructor(
     ) { local, dbExercises, history, pref ->
         local.copy(
             exercises = dbExercises,
-            totalSessionCount = history.size,
             recentSessions = history.take(10),
             customCorpusText = pref?.customTypingCorpus.orEmpty()
         )
@@ -149,39 +135,19 @@ class TypeLaboratoryViewModel @Inject constructor(
 
     fun selectExercise(exerciseId: ExerciseId) {
         viewModelScope.launch {
-            val position = repository.ladderPosition(exerciseId)
+            val lvl = repository.getExerciseDifficulty(exerciseId)
             internalState.update {
                 it.copy(
                     stage = TypeStageMode.BRIEFING,
                     selectedExercise = exerciseId,
-                    activeStage = position.stage,
-                    clearedStages = position.clearedStages,
-                    activeDifficulty = position.dials.load,
-                    lastStagePassed = null,
-                    lastAdvancedToStage = null
+                    activeDifficulty = lvl
                 )
             }
         }
     }
 
-    /** Practice-only nudge; the scored drill takes its load from the open stage. */
     fun setManualDifficulty(level: Int) {
         internalState.update { it.copy(activeDifficulty = level.coerceIn(1, 10)) }
-    }
-
-    /** Opens a stage the path already allows; locked stages are road not yet reached. */
-    fun selectStage(stage: Int) {
-        val current = internalState.value
-        if (!StageLadder.isUnlocked(current.clearedStages, stage)) return
-        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
-        internalState.update {
-            it.copy(
-                activeStage = target,
-                activeDifficulty = StageLadder.load(target),
-                lastStagePassed = null,
-                lastAdvancedToStage = null
-            )
-        }
     }
 
     fun saveCustomCorpus(text: String) {
@@ -192,51 +158,20 @@ class TypeLaboratoryViewModel @Inject constructor(
 
     fun quickStartExercise(exerciseId: ExerciseId, language: AppLanguage) {
         viewModelScope.launch {
-            val position = repository.ladderPosition(exerciseId)
-            internalState.update {
-                it.copy(
-                    selectedExercise = exerciseId,
-                    activeStage = position.stage,
-                    clearedStages = position.clearedStages
-                )
-            }
-            launchDrill(exerciseId, position.dials.load, language, isPractice = false)
+            val lvl = repository.getExerciseDifficulty(exerciseId)
+            launchDrill(exerciseId, lvl, language, isPractice = false)
         }
-    }
-
-    /**
-     * Starts the stage the finish screen offered. The unlock is re-checked here rather than trusted
-     * from the button, so a stale screen cannot start a locked stage.
-     */
-    fun startOfferedStage(stage: Int, language: AppLanguage) {
-        val current = internalState.value
-        val target = stage.coerceIn(1, StageLadder.STAGE_COUNT)
-        if (!StageLadder.isUnlocked(current.clearedStages, target)) return
-        internalState.update {
-            it.copy(
-                activeStage = target,
-                activeDifficulty = StageLadder.load(target),
-                lastStagePassed = null,
-                lastAdvancedToStage = null
-            )
-        }
-        launchDrill(current.selectedExercise, StageLadder.load(target), language, isPractice = false)
     }
 
     fun startDrill(language: AppLanguage, isPractice: Boolean) {
         val current = internalState.value
-        val load = if (isPractice) {
-            (StageLadder.load(current.activeStage) - 1).coerceIn(1, 10)
-        } else {
-            StageLadder.load(current.activeStage)
-        }
-        launchDrill(current.selectedExercise, load, language, isPractice)
+        launchDrill(current.selectedExercise, current.activeDifficulty, language, isPractice)
     }
 
     private fun launchDrill(exerciseId: ExerciseId, difficulty: Int, language: AppLanguage, isPractice: Boolean) {
         val current = uiState.value
         val domain = if (isPractice) StimulusSeedDomain.PRACTICE else StimulusSeedDomain.ADAPTIVE_TRAINING
-        val ordinal = current.totalSessionCount + 1
+        val ordinal = current.recentSessions.size + 1
         val seed = LaboratoryTrialGenerators.deriveDeterministicSeed(exerciseId, difficulty, ordinal, domain)
         val drill = LaboratoryTrialGenerators.generateTypingDrill(
             exerciseId = exerciseId,
@@ -257,8 +192,6 @@ class TypeLaboratoryViewModel @Inject constructor(
                 activeDrillSpec = drill
             )
         }
-        // The first trial of the visit is the moment home is judged on.
-        viewModelScope.launch { repository.ux().beginSession() }
     }
 
     fun finishDrill(
@@ -283,38 +216,11 @@ class TypeLaboratoryViewModel @Inject constructor(
                 keystrokes = keystrokes
             )
             val weakDg = outcome.typingSummary?.slowestDigraphs?.map { it.digraph }.orEmpty()
-            val barPct = StageLadder.passBar(current.activeStage)
-            val accuracyPct = (outcome.metric.accuracy * 100.0).roundToInt().coerceIn(0, 100)
-            // A run where most responses were premature, or where the person got faster while
-            // getting worse, is saved and shown — but it is not a measurement of ability and does
-            // not move the path.
-            // A typing drill's clock measures the drill, not a per-trial decision. The gate only
-            // judges timed trial evidence and stays neutral when there is none, so the drill is
-            // never blocked by a test it cannot produce.
-            val quality = SessionQuality.gate(emptyList())
-            val passed = !current.isPracticeMode && accuracyPct >= barPct && quality.isUsableForLadder
-            val position = if (current.isPracticeMode) {
-                null
-            } else {
-                repository.recordStageOutcome(
-                    exerciseId = current.selectedExercise,
-                    stage = current.activeStage,
-                    passed = passed,
-                    sessionId = outcome.sessionId
-                )
-            }
             internalState.update {
                 it.copy(
                     stage = TypeStageMode.POST_SESSION_TELEMETRY,
                     lastOutcome = outcome,
-                    historicalWeakDigraphs = weakDg.ifEmpty { it.historicalWeakDigraphs },
-                    lastStagePassed = if (current.isPracticeMode) null else passed,
-                    lastStageAccuracyPct = accuracyPct,
-                    lastStageBarPct = barPct,
-                    lastStagePlayed = current.activeStage,
-                    activeStage = position?.stage ?: it.activeStage,
-                    clearedStages = position?.clearedStages ?: it.clearedStages,
-                    lastAdvancedToStage = if (passed) position?.stage else null
+                    historicalWeakDigraphs = weakDg.ifEmpty { it.historicalWeakDigraphs }
                 )
             }
         }
@@ -342,8 +248,6 @@ class TypeLaboratoryViewModel @Inject constructor(
 
     fun returnToOverview() {
         internalState.update { it.copy(stage = TypeStageMode.OVERVIEW) }
-        // Leaving mid-run is a measurement too: how long a person stayed before stopping.
-        viewModelScope.launch { repository.ux().onSessionAborted() }
     }
 }
 
@@ -361,7 +265,7 @@ private fun typeQuickRule(exerciseId: ExerciseId): BilingualText = when (exercis
         "Targeted drill focusing on your slowest two-letter transitions."
     )
     ExerciseId.TYPE_METRONOMIC_RHYTHM -> BilingualText(
-        "هماهنگ با نبض روشن بالای صفحه، با ریتم یکنواخت و بدون شتاب‌زدگی تایپ کن.",
+        "هماهنگ با نبض سبز بالای صفحه، با ریتم یکنواخت و بدون شتاب‌زدگی تایپ کن.",
         "Keep a steady typing cadence aligned with the rhythmic pulse indicator."
     )
     ExerciseId.TYPE_BLIND_MASKED -> BilingualText(
@@ -373,7 +277,7 @@ private fun typeQuickRule(exerciseId: ExerciseId): BilingualText = when (exercis
         "Type high-frequency core words in smooth bursts."
     )
     ExerciseId.TYPE_SYNTACTIC_ORTHOGRAPHY -> BilingualText(
-        "تمرین تایپ استاندارد فارسی با رعایت دقیق «نیم‌فاصله» (کلید نیم‌فاصله پایین کادر قرار دارد).",
+        "تمرین تایپ استاندارد فارسی با رعایت دقیق «نیم‌فاصله» (دکمه نیم‌فاصله بالای کیبورد است).",
         "Master proper Persian half-space (ZWNJ) and punctuation placement."
     )
     ExerciseId.TYPE_ERROR_RECOVERY -> BilingualText(
@@ -389,46 +293,12 @@ private fun typeQuickRule(exerciseId: ExerciseId): BilingualText = when (exercis
 @Composable
 fun TypeLaboratoryScreen(
     onBack: () -> Unit = {},
-    /**
-     * Protocol the caller wants opened, from the navigation route.
-     *
-     * It is a string because a route argument is data from outside the type system. An unknown id is
-     * ignored rather than defaulted: opening a laboratory on a protocol that no longer exists would
-     * be a silent lie about which path is being walked.
-     */
-    protocolId: String? = null,
     viewModel: TypeLaboratoryViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-
-    androidx.compose.runtime.LaunchedEffect(protocolId) {
-        val target = protocolId
-            ?.let { id -> ExerciseId.entries.firstOrNull { it.id == id } }
-            ?: return@LaunchedEffect
-        viewModel.selectExercise(target)
-    }
     val lang = NexusTheme.language
     val context = LocalContext.current
     val feedback = remember(context) { SynestheticFeedbackController(context) }
-
-    // The path speaks when a stage is met and when it is judged; a gate is heavier than a step.
-    LaunchedEffect(state.stage, state.activeStage) {
-        if (state.stage == TypeStageMode.BRIEFING) {
-            if (StageLadder.isGate(state.activeStage)) {
-                feedback.triggerGateSealed()
-            } else {
-                feedback.triggerStageOpened()
-            }
-        }
-    }
-
-    LaunchedEffect(state.lastStagePlayed) {
-        when (state.lastStagePassed) {
-            true -> feedback.triggerStageCleared()
-            false -> feedback.triggerStageHeld()
-            null -> Unit
-        }
-    }
 
     when (state.stage) {
         TypeStageMode.OVERVIEW -> TypeOverviewContent(
@@ -449,15 +319,13 @@ fun TypeLaboratoryScreen(
             onSaveCustomCorpus = viewModel::saveCustomCorpus,
             onBack = viewModel::returnToOverview,
             onStartPractice = { viewModel.startDrill(lang, isPractice = true) },
-            onStartFull = { viewModel.startDrill(lang, isPractice = false) },
-            onSelectStage = viewModel::selectStage
+            onStartFull = { viewModel.startDrill(lang, isPractice = false) }
         )
         TypeStageMode.ACTIVE_ARENA -> {
             val drill = state.activeDrillSpec
             if (drill != null) {
                 TypeChronometricArena(
                     drill = drill,
-                    isScored = !state.isPracticeMode,
                     feedback = feedback,
                     onAbort = viewModel::returnToOverview,
                     onComplete = { startMs, durNs, typed, ks ->
@@ -470,7 +338,6 @@ fun TypeLaboratoryScreen(
         TypeStageMode.POST_SESSION_TELEMETRY -> TypeTelemetryReport(
             state = state,
             onGovern = viewModel::governAdaptation,
-            onStartStage = { stage -> viewModel.startOfferedStage(stage, lang) },
             onReplay = { viewModel.startDrill(lang, isPractice = false) },
             onDone = viewModel::returnToOverview
         )
@@ -484,33 +351,113 @@ private fun TypeOverviewContent(
     onSelect: (ExerciseId) -> Unit,
     onQuickStart: (ExerciseId) -> Unit
 ) {
+    val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val diffMap = remember(state.exercises) {
-        state.exercises.associate { it.exerciseId to it.currentDifficultyLevel }
-    }
-    val meanAcc = state.recentSessions.mapNotNull { it.metric?.accuracy }.takeIf { it.isNotEmpty() }?.average() ?: 0.0
-    val peakWpm = state.recentSessions.mapNotNull { it.metric?.netWpm }.maxOrNull() ?: 0.0
-    val recentRuns = state.recentSessions.map { rel ->
-        RecentLabRunUi(
-            sessionId = rel.session.sessionId,
-            protocolTitle = NexusFormat.exerciseTitle(rel.session.exerciseId, lang),
-            trailingMetricSummary = "${NexusFormat.wpm(rel.metric?.netWpm ?: 0.0, lang)} • ${NexusFormat.percent(rel.metric?.accuracy ?: 0.0, lang)}"
-        )
-    }
+    val accent = NexusPalette.LaserMint
 
-    LaboratoryProtocolDeck(
-        laboratoryId = LaboratoryId.TYPE,
-        difficultyByExerciseId = diffMap,
-        totalLabSessions = state.totalSessionCount,
-        meanAccuracyRatio = meanAcc,
-        primaryAggregateValue = if (peakWpm > 0.0) NexusFormat.int(peakWpm.toInt(), lang) else "—",
-        primaryAggregateLabel = BilingualText("اوج سرعت (WPM)", "Peak WPM").resolve(lang),
-        quickRuleProvider = ::typeQuickRule,
-        recentRuns = recentRuns,
-        onBack = onBack,
-        onSelectProtocol = onSelect,
-        onQuickStartProtocol = onQuickStart
-    )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        LabTopAppBar(
+            title = LaboratoryId.TYPE.title.resolve(lang),
+            subtitle = LaboratoryId.TYPE.subtitle.resolve(lang),
+            accentColor = accent,
+            onBack = onBack
+        )
+
+        ExerciseId.byLaboratory(LaboratoryId.TYPE).forEach { exId ->
+            val spec = HadafScientificCatalog.protocolFor(exId)
+            val lvl = state.exercises.firstOrNull { it.exerciseId == exId.id }?.currentDifficultyLevel ?: 2
+            NexusSpecularCard(
+                accentBorderOverride = accent,
+                onClick = { onSelect(exId) }
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = spec.name.resolve(lang),
+                            style = NexusTheme.typography.titleMedium,
+                            color = colors.inkPrimary
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = typeQuickRule(exId).resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = colors.inkSecondary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(accent)
+                            .clickable { onQuickStart(exId) }
+                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                    ) {
+                        Text(
+                            text = BilingualText("شروع ◀", "Play ▶").resolve(lang),
+                            style = NexusTheme.typography.captionLabel,
+                            color = NexusPalette.ObsidianBlack
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = NexusFormat.levelBadge(lvl, lang),
+                        style = NexusTheme.typography.metricTabularSmall,
+                        color = accent
+                    )
+                    EvidenceBadgeChip(tier = exId.defaultEvidenceTier)
+                }
+            }
+        }
+
+        if (state.recentSessions.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = BilingualText("نتایج اخیر تایپ", "Recent Typing Runs").resolve(lang),
+                style = NexusTheme.typography.titleMedium,
+                color = colors.inkPrimary
+            )
+            state.recentSessions.take(4).forEach { rel ->
+                val wpmStr = NexusFormat.wpm(rel.metric?.netWpm ?: 0.0, lang)
+                val accPct = NexusFormat.percent(rel.metric?.accuracy ?: 0.0, lang)
+                NexusSpecularCard(cornerRadius = 14.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = NexusFormat.exerciseTitle(rel.session.exerciseId, lang),
+                            style = NexusTheme.typography.bodyPrimary,
+                            color = colors.inkPrimary,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text("$wpmStr • $accPct", style = NexusTheme.typography.metricTabularSmall, color = accent)
+                    }
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(32.dp))
+    }
 }
 
 @Composable
@@ -520,54 +467,118 @@ private fun TypeBriefingContent(
     onSaveCustomCorpus: (String) -> Unit,
     onBack: () -> Unit,
     onStartPractice: () -> Unit,
-    onStartFull: () -> Unit,
-    onSelectStage: (Int) -> Unit
+    onStartFull: () -> Unit
 ) {
+    val spec = HadafScientificCatalog.protocolFor(state.selectedExercise)
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = colors.accentForLab(LaboratoryId.TYPE)
+    val accent = NexusPalette.LaserMint
     var customDraft by remember(state.customCorpusText) { mutableStateOf(state.customCorpusText) }
+    var showScience by remember { mutableStateOf(false) }
 
-    LaboratoryBriefingDeck(
-        exerciseId = state.selectedExercise,
-        difficulty = state.activeDifficulty,
-        ladderStage = state.activeStage,
-        ladderCleared = state.clearedStages,
-        onSelectStage = onSelectStage,
-        quickRule = typeQuickRule(state.selectedExercise),
-        onDifficultyChange = onDifficultyChange,
-        onBack = onBack,
-        onStartPractice = onStartPractice,
-        onStartFullSession = onStartFull,
-        extraConfigurationContent = if (state.selectedExercise == ExerciseId.TYPE_CUSTOM_CORPUS) {
-            {
-                SpatialPanel(elevated = true, accentRim = accent) {
-                    Text(
-                        text = BilingualText("متن دلخواه آفلاین خود را وارد کنید:", "Enter Custom Offline Practice Corpus:").resolve(lang),
-                        style = NexusTheme.typography.titleMedium,
-                        color = accent
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    BasicTextField(
-                        value = customDraft,
-                        onValueChange = {
-                            customDraft = it
-                            onSaveCustomCorpus(it)
-                        },
-                        textStyle = NexusTheme.typography.bodyPrimary.copy(color = colors.inkPrimary),
-                        cursorBrush = SolidColor(accent),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(104.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.surfaceRecessed)
-                            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                            .padding(12.dp)
-                    )
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        LabTopAppBar(
+            title = spec.name.resolve(lang),
+            subtitle = BilingualText("آماده‌سازی و تنظیم سطح", "Setup & Level Selection").resolve(lang),
+            accentColor = accent,
+            onBack = onBack
+        )
+
+        NexusSpecularCard(accentBorderOverride = accent) {
+            Text(
+                text = BilingualText("روش انجام تمرین", "How to Play").resolve(lang),
+                style = NexusTheme.typography.titleMedium,
+                color = accent
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = typeQuickRule(state.selectedExercise).resolve(lang),
+                style = NexusTheme.typography.bodyReading,
+                color = colors.inkPrimary
+            )
+        }
+
+        QuickDifficultySelector(
+            level = state.activeDifficulty,
+            accentColor = accent,
+            onLevelChange = onDifficultyChange
+        )
+
+        if (state.selectedExercise == ExerciseId.TYPE_CUSTOM_CORPUS) {
+            NexusSpecularCard(accentBorderOverride = accent) {
+                Text(
+                    text = BilingualText("متن دلخواه خود را وارد کنید:", "Enter Custom Practice Text:").resolve(lang),
+                    style = NexusTheme.typography.titleMedium,
+                    color = accent
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                BasicTextField(
+                    value = customDraft,
+                    onValueChange = {
+                        customDraft = it
+                        onSaveCustomCorpus(it)
+                    },
+                    textStyle = NexusTheme.typography.bodyPrimary.copy(color = colors.inkPrimary),
+                    cursorBrush = SolidColor(accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(100.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(colors.surfaceRecessed)
+                        .border(1.dp, accent.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+                        .padding(12.dp)
+                )
+            }
+        }
+
+        NexusSpecularCard(
+            cornerRadius = 16.dp,
+            onClick = { showScience = !showScience }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = BilingualText("توضیحات علمی و مبنای سنجش", "Scientific Background").resolve(lang),
+                    style = NexusTheme.typography.captionLabel,
+                    color = colors.inkSecondary
+                )
+                Text(if (showScience) "▴" else "▾", style = NexusTheme.typography.titleMedium, color = accent)
+            }
+            AnimatedVisibility(visible = showScience) {
+                Column(modifier = Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    EvidenceBadgeChip(tier = state.selectedExercise.defaultEvidenceTier)
+                    Text(spec.cognitiveMechanism.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkSecondary)
+                    Text(spec.limitationSummary.resolve(lang), style = NexusTheme.typography.captionLabel, color = colors.inkMuted)
                 }
             }
-        } else null
-    )
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NexusActionButton(
+                text = BilingualText("دست‌گرمی", "Warm-up").resolve(lang),
+                outlined = true,
+                accentColor = accent,
+                modifier = Modifier.weight(1f),
+                onClick = onStartPractice
+            )
+            NexusActionButton(
+                text = BilingualText("شروع تایپ ◀", "Start Sprint ▶").resolve(lang),
+                accentColor = accent,
+                modifier = Modifier.weight(1.3f),
+                onClick = onStartFull
+            )
+        }
+    }
 }
 
 @Composable
@@ -575,13 +586,11 @@ private fun TypeChronometricArena(
     drill: TypingDrillPromptSpec,
     feedback: SynestheticFeedbackController,
     onAbort: () -> Unit,
-    onComplete: (startedEpochMs: Long, durationNanos: Long, typedText: String, List<KeystrokeEventRecord>) -> Unit,
-    /** Whether this run will be recorded as a measurement. */
-    isScored: Boolean = true
+    onComplete: (startedEpochMs: Long, durationNanos: Long, typedText: String, List<KeystrokeEventRecord>) -> Unit
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = colors.accentForLab(LaboratoryId.TYPE)
+    val accent = NexusPalette.LaserMint
     val spec = HadafScientificCatalog.protocolFor(drill.exerciseId)
     val normTarget = remember(drill.targetText) {
         PersianOrthographyNormalizer.normalizeText(drill.targetText)
@@ -597,6 +606,7 @@ private fun TypeChronometricArena(
     val startedWallMs = remember(drill) { System.currentTimeMillis() }
     val keystrokes = remember(drill) { mutableStateListOf<KeystrokeEventRecord>() }
 
+    // Auto-open the Android keyboard immediately upon entering the arena!
     LaunchedEffect(drill) {
         delay(150L)
         runCatching {
@@ -654,6 +664,7 @@ private fun TypeChronometricArena(
             val pos = normNew.lastIndex
             val expected = normTarget.getOrNull(pos)
 
+            // Smart mobile Persian keyboard assist: when not in strict ZWNJ drill, allow regular Space to satisfy ZWNJ
             if (!drill.requiresZwnjPrecision && expected == PersianOrthographyNormalizer.ZWNJ && addedChar == ' ') {
                 addedChar = PersianOrthographyNormalizer.ZWNJ
                 normNew = normNew.dropLast(1) + PersianOrthographyNormalizer.ZWNJ
@@ -686,6 +697,7 @@ private fun TypeChronometricArena(
         }
     }
 
+    // Live WPM & Accuracy calculation
     val liveDurationMin = if (firstKeyNanos > 0L) {
         ((SystemClock.elapsedRealtimeNanos() - firstKeyNanos).coerceAtLeast(500_000_000L) / 60_000_000_000.0)
     } else {
@@ -695,16 +707,15 @@ private fun TypeChronometricArena(
     val liveWpm = if (liveDurationMin > 0.01) (correctCount / 5.0) / liveDurationMin else 0.0
     val liveAcc = if (typedValue.isEmpty()) 1.0 else correctCount.toDouble() / typedValue.length.toDouble()
     val nextExpectedIsZwnj = normTarget.getOrNull(typedValue.length) == PersianOrthographyNormalizer.ZWNJ
-    val blindMaskColor = colors.accentForLab(LaboratoryId.BRAIN)
 
-    // Single unbroken string preserves 100% of Persian cursive ligatures
+    // CRITICAL FIX: Build AnnotatedString on the SINGLE UNBROKEN normTarget string so Persian cursive letters NEVER split!
     val highlightedTarget = buildAnnotatedString {
         append(normTarget)
         for (i in normTarget.indices) {
             val charColor = when {
                 i > typedValue.length -> colors.inkSecondary
                 i == typedValue.length -> colors.prestigeGold
-                drill.maskedBlindEcho -> blindMaskColor
+                drill.maskedBlindEcho -> NexusPalette.SoftLavender
                 typedValue[i] == normTarget[i] -> accent
                 else -> colors.errorCrimson
             }
@@ -737,12 +748,12 @@ private fun TypeChronometricArena(
             progressFraction = typedValue.length.toFloat() / normTarget.length.coerceAtLeast(1).toFloat()
         )
 
+        // Compact Live Speed & Accuracy Strip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
                 .background(colors.surfaceElevated)
-                .border(1.dp, colors.metallicBorder, RoundedCornerShape(12.dp))
                 .padding(horizontal = 14.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -767,12 +778,13 @@ private fun TypeChronometricArena(
                     Text(
                         text = BilingualText("ریتم", "Beat").resolve(lang),
                         style = NexusTheme.typography.captionLabel,
-                        color = if (metronomeBeatOn) NexusColorMath.optimalOnColor(accent) else colors.inkMuted
+                        color = if (metronomeBeatOn) NexusPalette.ObsidianBlack else colors.inkMuted
                     )
                 }
             }
         }
 
+        // Reference Prompt Card with 100% Intact Persian Cursive Shaping!
         NexusSpecularCard(
             accentBorderOverride = accent,
             onClick = {
@@ -785,7 +797,7 @@ private fun TypeChronometricArena(
                     modifier = Modifier
                         .padding(bottom = 6.dp)
                         .clip(CircleShape)
-                        .background(colors.prestigeGold.copy(alpha = 0.16f))
+                        .background(colors.prestigeGold.copy(alpha = 0.18f))
                         .padding(horizontal = 10.dp, vertical = 3.dp)
                 ) {
                     Text(
@@ -801,6 +813,7 @@ private fun TypeChronometricArena(
             )
         }
 
+        // Active Input Box
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -845,6 +858,7 @@ private fun TypeChronometricArena(
             )
         }
 
+        // Thumb-Accessible Action Bar right above the soft keyboard
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -859,8 +873,7 @@ private fun TypeChronometricArena(
                 )
             }
             NexusActionButton(
-                text = BilingualText("ثبت و پایان", "Finish").resolve(lang),
-                leadingGlyph = NexusGlyph.CHECK,
+                text = BilingualText("ثبت و پایان ✓", "Finish ✓").resolve(lang),
                 accentColor = accent,
                 enabled = typedValue.isNotEmpty(),
                 modifier = Modifier.weight(1f),
@@ -878,13 +891,12 @@ private fun TypeChronometricArena(
 private fun TypeTelemetryReport(
     state: TypeLabUiState,
     onGovern: (AdaptationUserAction) -> Unit,
-    onStartStage: (Int) -> Unit,
     onReplay: () -> Unit,
     onDone: () -> Unit
 ) {
     val colors = NexusTheme.colors
     val lang = NexusTheme.language
-    val accent = colors.accentForLab(LaboratoryId.TYPE)
+    val accent = NexusPalette.LaserMint
     val summary = state.lastOutcome?.typingSummary
 
     Column(
@@ -894,18 +906,6 @@ private fun TypeTelemetryReport(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        if (state.lastStagePassed != null || state.lastStageAccuracyPct > 0) {
-            StageOutcomeCard(
-                stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
-                passed = state.lastStagePassed,
-                accuracyPct = state.lastStageAccuracyPct,
-                barPct = state.lastStageBarPct,
-                advancedToStage = state.lastAdvancedToStage,
-                clearedStages = state.clearedStages,
-                accentColor = accent
-            )
-        }
-
         NexusSpecularCard(accentBorderOverride = accent) {
             Text(
                 text = BilingualText("نتیجه تمرین تایپ", "Typing Run Complete").resolve(lang),
@@ -935,7 +935,7 @@ private fun TypeTelemetryReport(
                     TypeStatColumn(
                         label = BilingualText("فاصله کلیدها", "Mean Key Delay").resolve(lang),
                         value = NexusFormat.ms(summary.meanIkiMs, lang),
-                        tint = colors.accentForLab(LaboratoryId.VISION)
+                        tint = NexusPalette.CryoIceBlue
                     )
                 }
 
@@ -955,17 +955,21 @@ private fun TypeTelemetryReport(
             )
         }
 
-        StageAdvanceBar(
-            stage = if (state.lastStagePlayed > 0) state.lastStagePlayed else state.activeStage,
-            passed = state.lastStagePassed,
-            clearedStages = state.clearedStages,
-            accuracyPct = state.lastStageAccuracyPct,
-            barPct = state.lastStageBarPct,
-            accentColor = accent,
-            onStartStage = onStartStage,
-            onRepeat = onReplay,
-            onDone = onDone
-        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NexusActionButton(
+                text = BilingualText("تکرار تمرین", "Play Again").resolve(lang),
+                outlined = true,
+                accentColor = accent,
+                modifier = Modifier.weight(1f),
+                onClick = onReplay
+            )
+            NexusActionButton(
+                text = BilingualText("بازگشت به فهرست", "Done").resolve(lang),
+                accentColor = accent,
+                modifier = Modifier.weight(1f),
+                onClick = onDone
+            )
+        }
         Spacer(modifier = Modifier.height(32.dp))
     }
 }

@@ -9,12 +9,10 @@ import com.hadaf.domain.psychometrics.model.OutcomeEvidenceSpec
 import com.hadaf.domain.psychometrics.model.ScientificReferenceSpec
 import com.hadaf.domain.psychometrics.model.TransferScope
 
-import kotlin.random.Random
-
-enum class QuestionCognitiveType(val label: BilingualText) {
-    MAIN_IDEA(BilingualText("ایده محوری", "Main Idea")),
-    INFERENCE(BilingualText("استنباط منطقی", "Logical Inference")),
-    DETAIL_VERIFICATION(BilingualText("دقت در جزئیات", "Detail Verification"))
+enum class QuestionCognitiveType {
+    MAIN_IDEA,
+    INFERENCE,
+    DETAIL_VERIFICATION
 }
 
 data class ReadingComprehensionQuestionSpec(
@@ -25,21 +23,7 @@ data class ReadingComprehensionQuestionSpec(
     val options: List<String>,
     val correctOptionIndex: Int,
     val explanation: String
-) {
-    /**
-     * Deterministically permutes answer choices using [rng] so option position (A/B/C/D)
-     * never leaks or biases the correct answer across sessions.
-     */
-    fun shuffled(rng: Random): ReadingComprehensionQuestionSpec {
-        if (options.size <= 1) return this
-        val indexed = options.mapIndexed { idx, text -> idx to text }.shuffled(rng)
-        val newCorrectIdx = indexed.indexOfFirst { it.first == correctOptionIndex }.coerceAtLeast(0)
-        return copy(
-            options = indexed.map { it.second },
-            correctOptionIndex = newCorrectIdx
-        )
-    }
-}
+)
 
 data class ReadingCorpusPassageSpec(
     val passageId: String,
@@ -1060,419 +1044,11 @@ object HadafScientificCatalog {
             stimulusDurationMsAtLevel1 = 1800L,
             minStimulusDurationMs = 480L,
             referenceIds = listOf("REF_HAUTUS_1995", "REF_SIMONS_2016")
-        ),
-
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.MEM_FORWARD_SPAN,
-            name = BilingualText("فراخنای عددی رو به جلو", "Verbal Forward Span"),
-            tagline = BilingualText("چند آیتم را می‌توانی دست‌نخورده نگه داری؟", "How many items survive untouched?"),
-            cognitiveMechanism = BilingualText(
-                "ذخیرهٔ واجی کوتاه‌مدت: دنباله بدون بازآرایی، فقط در همان ترتیبی که آمد تکرار می‌شود.",
-                "Phonological short-term store: the sequence is reproduced in arrival order, with no manipulation."
-            ),
-            instructions = listOf(
-                    BilingualText("حروف یکی‌یکی ظاهر و ناپدید می‌شوند.", "Letters appear one at a time."),
-                    BilingualText("وقتی نشانگر سبز شد، همان ترتیب را بزن.", "When the prompt turns green, tap them in the same order."),
-                    BilingualText("خطا یعنی یک سطح فراخنا تمام شده است.", "One error ends that span level."),
-            ),
-            limitationSummary = BilingualText(
-                "فراخنا یک سطح است، نه درصد؛ تفاوت یک آیتم در محدودهٔ خطای ابزار است.",
-                "A span is an ordinal level, not a percentage; one item of difference is inside the instrument's error."
-            ),
-            targetAccuracyThreshold = 0.6,
-            defaultTrialCount = 12,
-            stimulusDurationMsAtLevel1 = 900L,
-            minStimulusDurationMs = 500L,
-            referenceIds = listOf("Miller, G. A. (1956). Psychological Review, 63(2), 81-97.", "Wechsler, D. (2008). WAIS-IV. Pearson.")
-        ),
-
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.MEM_BACKWARD_SPAN,
-            name = BilingualText("فراخنای عددی معکوس", "Verbal Backward Span"),
-            tagline = BilingualText("نگه‌داشتن کافی نیست؛ باید بچرخانی.", "Holding is not enough; it has to be turned around."),
-            cognitiveMechanism = BilingualText(
-                "حافظهٔ کاری اجرایی: همان ذخیره، اما با بازآرایی معکوس که توجه اجرایی می‌خواهد.",
-                "Executive working memory: the same store, plus a reversal that demands executive attention."
-            ),
-            instructions = listOf(
-                    BilingualText("دنباله را ببین.", "Watch the sequence."),
-                    BilingualText("از آخر به اول بزن.", "Tap it backwards."),
-                    BilingualText("تأخیر طولانی امتیاز اضافه نمی‌دهد؛ فقط ترتیب درست مهم است.", "A long pause earns nothing; only the order counts."),
-            ),
-            limitationSummary = BilingualText(
-                "فراخنای معکوس نسخهٔ سخت‌ترِ رو به جلو نیست؛ سازهٔ دیگری است و با آن جمع نمی‌شود.",
-                "Backward span is a different construct, not a harder forward span, and is never pooled with it."
-            ),
-            targetAccuracyThreshold = 0.55,
-            defaultTrialCount = 12,
-            stimulusDurationMsAtLevel1 = 900L,
-            minStimulusDurationMs = 500L,
-            referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
-        ),
-
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.MEM_PAIRED_ASSOCIATES,
-            name = BilingualText("یادگیری جفت‌های همراه", "Paired Associates"),
-            tagline = BilingualText("دو واژه که به هم بسته می‌شوند، یک واحد می‌شوند.", "Two words that get bound become one unit."),
-            cognitiveMechanism = BilingualText(
-                "پیوند تداعی‌گر: کدگذاری جفت به‌عنوان یک واحد، سپس بازیابی با نشانه‌ای که فقط نیمهٔ اول را می‌دهد.",
-                "Associative binding: encode the pair as a unit, then retrieve from a cue that supplies only the first half."
-            ),
-            instructions = listOf(
-                    BilingualText("هر جفت را با هم بخوان و یک تصویر بساز.", "Read each pair together and build one image."),
-                    BilingualText("بعد فقط واژهٔ اول می‌آید؛ جفتش را بگو.", "Later only the first word returns; produce its partner."),
-                    BilingualText("جفت‌ها بین بلوک‌ها عوض می‌شوند.", "Pairs change between blocks."),
-            ),
-            limitationSummary = BilingualText(
-                "نمرهٔ جفت‌ها نسبت است، نه جمع؛ طول فهرست در نمره ضرب نمی‌شود.",
-                "Scored as a proportion, not a sum: list length is never multiplied into the score."
-            ),
-            targetAccuracyThreshold = 0.6,
-            defaultTrialCount = 12,
-            stimulusDurationMsAtLevel1 = 2200L,
-            minStimulusDurationMs = 1200L,
-            referenceIds = listOf("Nairne, J. S. (2002). Memory, 10(5-6), 389-395.")
-        ),
-
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.MEM_DELAYED_RECALL,
-            name = BilingualText("یادآوری آزاد تأخیری", "Delayed Free Recall"),
-            tagline = BilingualText("آنچه بعد از تأخیر می‌ماند، آنچه یاد گرفته‌ای است.", "What survives the delay is what was learned."),
-            cognitiveMechanism = BilingualText(
-                "بازیابی اپیزودیک: فهرست کدگذاری می‌شود و پس از فاصله، بدون نشانه بازتولید می‌شود؛ منحنی موقعیت سریالی خوانده می‌شود.",
-                "Episodic retrieval: the list is encoded, then reproduced without cues after an interval; the serial-position curve is read."
-            ),
-            instructions = listOf(
-                    BilingualText("فهرست را بخوان.", "Read the list."),
-                    BilingualText("در طول تأخیر، کار دیگری انجام بده.", "Do the filler task during the delay."),
-                    BilingualText("بعد هر واژه‌ای که یادت هست بنویس؛ واژهٔ تازه هم اگر آمد بنویس.", "Then write every word you can still reach, intrusions included."),
-            ),
-            limitationSummary = BilingualText(
-                "تأخیر کوتاه یادآوری را بالا می‌برد؛ نمره فقط بین جلسه‌های با تأخیر یکسان مقایسه‌شدنی است.",
-                "A short delay inflates recall; the score is comparable only with sessions of the same delay."
-            ),
-            targetAccuracyThreshold = 0.35,
-            defaultTrialCount = 4,
-            stimulusDurationMsAtLevel1 = 4000L,
-            minStimulusDurationMs = 2500L,
-            referenceIds = listOf("Murdock, B. B. (1962). Journal of Experimental Psychology, 64(5), 482-488.")
-        ),
-
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.MEM_PROSPECTIVE,
-            name = BilingualText("حافظهٔ آینده‌نگر", "Prospective Memory"),
-            tagline = BilingualText("قصدی که در میان کار دیگر زنده می‌ماند.", "An intention that stays alive inside another task."),
-            cognitiveMechanism = BilingualText(
-                "حافظهٔ آینده‌نگر وابسته به رویداد: قصد در حافظهٔ کاری نگه داشته می‌شود و با نشانهٔ از پیش تعیین‌شده فعال می‌شود.",
-                "Event-based prospective memory: an intention is carried in working memory and released by a pre-specified cue."
-            ),
-            instructions = listOf(
-                    BilingualText("یک قاعدهٔ ساده را در ذهن نگه دار.", "Hold one simple rule in mind."),
-                    BilingualText("کار اصلی را انجام بده.", "Keep doing the main task."),
-                    BilingualText("هر وقت نشانه آمد، فوراً دکمهٔ نشانه را بزن — نه زودتر.", "When the cue fires, tap the marker at once — never before."),
-            ),
-            limitationSummary = BilingualText(
-                "ضربهٔ بدون هشدار کاذب ارزش دارد؛ اگر همه‌جا بزنی، نمره کالیبره نیست.",
-                "A hit counts only with few false alarms; pressing everywhere is not calibration."
-            ),
-            targetAccuracyThreshold = 0.7,
-            defaultTrialCount = 3,
-            stimulusDurationMsAtLevel1 = 1200L,
-            minStimulusDurationMs = 900L,
-            referenceIds = listOf("Einstein, G. O., & McDaniel, M. A. (1990). JEP: LMC, 16(4), 717-726.")
-        ),
-
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.MEM_SEQUENCE_LEARNING,
-            name = BilingualText("یادگیری پنهان توالی", "Implicit Sequence Learning"),
-            tagline = BilingualText("دستت چیزی را یاد می‌گیرد که نمی‌توانی بگویی.", "Your hands learn what you cannot report."),
-            cognitiveMechanism = BilingualText(
-                "یادگیری نهفتهٔ توالی (SRT): زمان واکنش در بلوک‌های ساختاریافته با بلوک‌های تصادفی مقایسه می‌شود.",
-                "Implicit sequence learning (SRT): reaction time in structured blocks is compared with random blocks."
-            ),
-            instructions = listOf(
-                    BilingualText("فقط سریع به خانهٔ روشن واکنش بده.", "Just react fast to the lit cell."),
-                    BilingualText("هیچ الگویی را حفظ نکن؛ تلاش برای کشف قاعده، یادگیری نهفته را کم می‌کند.", "Do not try to memorise a pattern; searching for the rule suppresses implicit learning."),
-                    BilingualText("بین بلوک‌ها استراحت کوتاه هست.", "Short rests separate the blocks."),
-            ),
-            limitationSummary = BilingualText(
-                "این شاخص درصد نیست: آیتمی وجود ندارد که درست یا غلط باشد، فقط اختلاف زمان واکنش است.",
-                "This index is not a percentage: there is no item to be right about, only a reaction-time difference."
-            ),
-            targetAccuracyThreshold = 0.5,
-            defaultTrialCount = 8,
-            stimulusDurationMsAtLevel1 = 1800L,
-            minStimulusDurationMs = 1200L,
-            referenceIds = listOf("Nissen, M. J., & Bullemer, P. (1987). Cognitive Psychology, 19(1), 1-32.")
-        ),
-
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.MEM_PATTERN_MEMORY,
-            name = BilingualText("حافظهٔ الگوی دیداری", "Pattern Memory"),
-            tagline = BilingualText("شکل را ببین، نه خانه‌ها را.", "See the shape, not the cells."),
-            cognitiveMechanism = BilingualText(
-                "حافظهٔ دیداری-فضایی کوتاه‌مدت: الگوی روشن کدگذاری می‌شود و روی همان شبکه بازسازی می‌شود.",
-                "Visuospatial short-term memory: the lit pattern is encoded and rebuilt on the same grid."
-            ),
-            instructions = listOf(
-                    BilingualText("خانه‌های روشن را به خاطر بسپار.", "Memorise the lit cells."),
-                    BilingualText("بعد شبکه خالی می‌شود.", "The grid empties."),
-                    BilingualText("همان خانه‌ها را بزن و تأیید کن.", "Tap the same cells and confirm."),
-            ),
-            limitationSummary = BilingualText(
-                "الگوی روی صفحهٔ کوچک با همان الگو روی تبلت یکی نیست؛ مقایسه فقط در یک اندازهٔ صفحه معتبر است.",
-                "A pattern on a phone is not the same stimulus as on a tablet; compare across one screen size only."
-            ),
-            targetAccuracyThreshold = 0.6,
-            defaultTrialCount = 8,
-            stimulusDurationMsAtLevel1 = 2100L,
-            minStimulusDurationMs = 900L,
-            referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
-        ),
-
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.MEM_RUNNING_UPDATING,
-            name = BilingualText("به‌روزرسانی پیوسته", "Running Memory Updating"),
-            tagline = BilingualText("هر آیتم تازه، قدیمی‌ترین را بیرون می‌اندازد.", "Every new item pushes the oldest one out."),
-            cognitiveMechanism = BilingualText(
-                "حافظهٔ کاری با به‌روزرسانی: پنجرهٔ محدود باید پیوسته نگه داشته و بازنویسی شود.",
-                "Working memory with updating: a fixed window is continuously maintained and rewritten."
-            ),
-            instructions = listOf(
-                    BilingualText("واژه‌ها پشت سر هم می‌آیند.", "Words arrive one after another."),
-                    BilingualText("فقط آخرین چند واژه را نگه دار.", "Keep only the last few."),
-                    BilingualText("وقتی پرسیده شد، بگو در پنجره بود یا نه.", "When asked, say whether the probe was in the window."),
-            ),
-            limitationSummary = BilingualText(
-                "این پروتکل نزدیک‌ترین نقطهٔ هم‌پوشانی با BRAIN است؛ گزارش اپ هرگز آن را با N-Back جمع نمی‌کند.",
-                "This is the closest overlap with BRAIN; the report never pools it with N-Back."
-            ),
-            targetAccuracyThreshold = 0.65,
-            defaultTrialCount = 10,
-            stimulusDurationMsAtLevel1 = 1500L,
-            minStimulusDurationMs = 1000L,
-            referenceIds = listOf("Baddeley, A. D. (2012). Annual Review of Psychology, 63, 1-29.")
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.VISION_CONJUNCTION_SEARCH,
-            name = BilingualText("جستجوی پیوندی", "Conjunction Search"),
-            tagline = BilingualText("هدف فقط با پیوند رنگ و زاویه پیدا می‌شود؛ نه با یک ویژگی", "The target exists only as a conjunction of colour and angle"),
-            cognitiveMechanism = BilingualText(
-                "نظریهٔ ادغام ویژگی: وقتی هدف هیچ ویژگی منحصربه‌فرد ندارد، جستجو ناگزیر سری می‌شود و شیب با اندازهٔ مجموعه رشد می‌کند (Treisman & Gelade, 1980).",
-                "Feature-integration theory: when the target has no unique feature, search must be serial and its slope grows with set size (Treisman & Gelade, 1980)."
-            ),
-            instructions = listOf(
-                BilingualText("هدف: شکلی با این رنگ و این زاویه، هر دو با هم.", "Target: the shape with this colour and this angle together."),
-                BilingualText("هیچ نشانه‌ای برای هدف وجود ندارد؛ باید تک‌تک را دید.", "No cue marks the target; each item must be examined."),
-                BilingualText("پاسخ سریع بدون دقت، نمره نمی‌گیرد.", "A fast response without accuracy earns nothing.")
-            ),
-            limitationSummary = BilingualText(
-                "این پروتکل تنها شکلِ جستجو را می‌سنجد؛ انتقال به جستجوی واقعی در محیط آموزش داده نشده و ادعا نمی‌شود.",
-                "This measures one form of search only; transfer to real-world visual search is not claimed."
-            ),
-            targetAccuracyThreshold = 0.78,
-            defaultTrialCount = 24,
-            stimulusDurationMsAtLevel1 = 6000L,
-            minStimulusDurationMs = 2500L,
-            referenceIds = listOf("REF_TREISMAN_1980", "REF_COWAN_2001")
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.VISION_CONTRAST_THRESHOLD,
-            name = BilingualText("آستانهٔ کنتراست", "Contrast Threshold"),
-            tagline = BilingualText("پلکانی تا کم‌ترین کنتراستی که هنوز دیده می‌شود", "A staircase down to the weakest contrast that is still seen"),
-            cognitiveMechanism = BilingualText(
-                "حساسیت زودگذر قشر بینایی اولیه به کنتراست، با روش پلکانی و آستانهٔ ۷۹٪ (Levitt, 1971).",
-                "Early visual contrast sensitivity, measured by a staircase converging on the 79% threshold (Levitt, 1971)."
-            ),
-            instructions = listOf(
-                BilingualText("الگوی محو را با مرجع مقایسه کنید.", "Compare the faint pattern with the reference."),
-                BilingualText("پاسخ «دیدم» یا «ندیدم» کافی است؛ حدس نزنید.", "Seen or not seen is enough; do not guess."),
-                BilingualText("سختی پس از هر دو پاسخ درست بالا می‌رود.", "Difficulty rises after two correct answers in a row.")
-            ),
-            limitationSummary = BilingualText(
-                "آستانهٔ کنتراست به روشنایی صفحه و فاصلهٔ چشم وابسته است؛ مقدار مطلق آن بین دستگاه‌ها مقایسه نمی‌شود، فقط روند درون‌فردی.",
-                "Contrast threshold depends on screen brightness and viewing distance: absolute values do not compare across devices, only within-person change."
-            ),
-            targetAccuracyThreshold = 0.75,
-            defaultTrialCount = 30,
-            stimulusDurationMsAtLevel1 = 900L,
-            minStimulusDurationMs = 150L,
-            referenceIds = listOf("REF_LEVITT_1971", "REF_BALL_2002")
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.VISION_EXOGENOUS_CUE,
-            name = BilingualText("نشانهٔ بیرونی", "Exogenous Cue"),
-            tagline = BilingualText("نشانهٔ گذرا و خودکار؛ سود و هزینه‌اش اندازه‌گیری می‌شود", "A brief involuntary cue: its benefit and its cost are both measured"),
-            cognitiveMechanism = BilingualText(
-                "توجه برون‌زاد: نشانهٔ حاشیه‌ای با SOA کوتاه، توجه را خودکار جابه‌جا می‌کند؛ نشانهٔ نامعتبر هزینه دارد (Posner, 1980).",
-                "Exogenous orienting: a peripheral cue at a short SOA shifts attention involuntarily, and an invalid cue carries a measurable cost (Posner, 1980)."
-            ),
-            instructions = listOf(
-                BilingualText("نشانه فقط یک لحظه ظاهر می‌شود؛ به آن اعتماد کامل نکنید.", "The cue appears only briefly; do not trust it fully."),
-                BilingualText("هدف را در هر سمتی که بود علامت بزنید.", "Mark the target wherever it actually appears."),
-                BilingualText("سود نشانه = زمان نامعتبر − زمان معتبر.", "Cue benefit = invalid-cue RT − valid-cue RT.")
-            ),
-            limitationSummary = BilingualText(
-                "سود نشانه به فاصلهٔ زمانی و مرکز نگاه وابسته است؛ یک جلسه فقط جهت اثر را نشان می‌دهد، نه اندازهٔ پایدار آن.",
-                "Cue benefit depends on SOA and fixation; one session shows the direction of the effect, not a stable magnitude."
-            ),
-            targetAccuracyThreshold = 0.80,
-            defaultTrialCount = 24,
-            stimulusDurationMsAtLevel1 = 1200L,
-            minStimulusDurationMs = 400L,
-            referenceIds = listOf("REF_POSNER_1980", "REF_MELBY_2013")
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.READ_PREDICTION_CLOZE,
-            name = BilingualText("پیش‌بینی واژه", "Prediction Cloze"),
-            tagline = BilingualText("واژهٔ حذف‌شده را از بافت حدس بزن؛ بافت، نه حافظه", "Fill the missing word from context: no recall, only prediction"),
-            cognitiveMechanism = BilingualText(
-                "بازخوانی پیش‌بینانه: مغز واژهٔ بعدی را پیش از دیدن آن فعال می‌کند؛ دقت پیش‌بینی شاخصی از خودکارشدگی خواندن است (Rayner, 2016).",
-                "Predictive reading: the next word is activated before it is seen; prediction accuracy indexes reading automaticity (Rayner, 2016)."
-            ),
-            instructions = listOf(
-                BilingualText("یک واژه در هر جمله حذف شده است.", "One word is missing from each sentence."),
-                BilingualText("گزینه‌ای را انتخاب کنید که با بافت می‌خواند.", "Choose the option that fits the context."),
-                BilingualText("سرعت خواندن سنجیده می‌شود، اما پاسخ سریع بدون دقت امتیاز ندارد.", "Reading speed is timed, but speed without accuracy earns nothing.")
-            ),
-            limitationSummary = BilingualText(
-                "دقت پیش‌بینی به دانش واژگان وابسته است؛ سنجش خودکارشدگی خواندن است نه هوش کلامی، و مرز انتقال همین است.",
-                "Prediction accuracy depends on vocabulary knowledge; it indexes reading automaticity, not verbal intelligence, and that boundary is the transfer limit."
-            ),
-            targetAccuracyThreshold = 0.75,
-            defaultTrialCount = 12,
-            stimulusDurationMsAtLevel1 = 8000L,
-            minStimulusDurationMs = 4000L,
-            referenceIds = listOf("REF_RAYNER_2016", "REF_KINTSCH_1998")
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.READ_ARGUMENT_MAPPING,
-            name = BilingualText("نقشهٔ استدلال", "Argument Mapping"),
-            tagline = BilingualText("کدام جمله ادعاست و کدام شاهد؟ رابطه را مشخص کنید", "Which sentence claims, which supports? Name the relation"),
-            cognitiveMechanism = BilingualText(
-                "ساخت مدل موقعیتی: بازنمایی رابطهٔ ادعا–شاهد، جدا از یادآوری محتوا (Kintsch, 1998).",
-                "Situation-model construction: representing claim–evidence relations separately from recalling content (Kintsch, 1998)."
-            ),
-            instructions = listOf(
-                BilingualText("متن را بخوانید و ادعا و شاهدها را جدا کنید.", "Read the passage and separate the claim from its evidence."),
-                BilingualText("برای هر جفت، رابطه را انتخاب کنید: پشتیبان، رقیب، یا بی‌ربط.", "For each pair, choose the relation: supporting, competing, or unrelated."),
-                BilingualText("اشتباه رایج، یکی گرفتن تکرار با پشتیبانی است.", "The common error is confusing restatement with support.")
-            ),
-            limitationSummary = BilingualText(
-                "این پروتکل استدلال صوری را نمی‌سنجد، فقط بازنمایی متن را؛ فردی با استدلال قوی و خواندن ضعیف پایین می‌آید.",
-                "This measures text representation, not formal reasoning: a strong reasoner with weak reading scores low here."
-            ),
-            targetAccuracyThreshold = 0.72,
-            defaultTrialCount = 10,
-            stimulusDurationMsAtLevel1 = 20000L,
-            minStimulusDurationMs = 12000L,
-            referenceIds = listOf("REF_KINTSCH_1998", "REF_RAYNER_2016")
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.READ_SPEED_COMPREHENSION,
-            name = BilingualText("سرعت زیر سقف", "Speed Under a Cap"),
-            tagline = BilingualText("سقف زمان خواندن؛ نرخ مؤثر = سرعت × درک", "A reading-time cap; effective rate = speed × comprehension"),
-            cognitiveMechanism = BilingualText(
-                "معاوضهٔ سرعت–درک با سقف زمانی: نرخ مؤثر، نه واژه بر دقیقهٔ خالی (Rayner et al., 2016).",
-                "Speed–comprehension trade-off under a time cap: effective rate, not bare words per minute (Rayner et al., 2016)."
-            ),
-            instructions = listOf(
-                BilingualText("متن با سقف زمانی نمایش داده می‌شود.", "The passage is shown with a time cap."),
-                BilingualText("پس از پایان سقف، فقط به سؤال‌ها پاسخ دهید.", "When the cap ends, only the questions remain."),
-                BilingualText("پریدن از متن برای رسیدن به سؤال، نرخ مؤثر را پایین می‌آورد.", "Skipping the text to reach the questions lowers the effective rate.")
-            ),
-            limitationSummary = BilingualText(
-                "سقف زمانی مهارت خواندن را می‌سنجد، نه علاقه یا دانش زمینه‌ای؛ و برای خوانندهٔ کند اما دقیق، تنبیه‌کننده است — گزارش همین را می‌نویسد.",
-                "The cap measures reading skill, not interest or background knowledge, and it penalises a slow but accurate reader — the report says so."
-            ),
-            targetAccuracyThreshold = 0.70,
-            defaultTrialCount = 8,
-            stimulusDurationMsAtLevel1 = 45000L,
-            minStimulusDurationMs = 20000L,
-            referenceIds = listOf("REF_RAYNER_2016", "REF_KINTSCH_1998")
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.BRAIN_NBACK_UPDATING,
-            name = BilingualText("به‌روزرسانی زیر فریب", "Updating Under Lures"),
-            tagline = BilingualText("n-back با آیتم‌های فریب که شبیه تطابق‌اند و نیستند", "An n-back whose lures look like matches and are not"),
-            cognitiveMechanism = BilingualText(
-                "به‌روزرسانی فعالِ محتوای حافظهٔ کاری، جدا از تشخیص سادهٔ تکرار: نیمی از آیتم‌های بحرانی فریب‌اند (Redick & Lindsey, 2013).",
-                "Active updating of working-memory content rather than simple repetition detection: half of the critical trials are lures (Redick & Lindsey, 2013)."
-            ),
-            instructions = listOf(
-                BilingualText("هر محرک را با n قدم قبل مقایسه کنید.", "Compare each stimulus with the one n steps back."),
-                BilingualText("شباهت ظاهری تطابق نیست؛ فقط جایگاه و نماد دقیقاً یکی باشند.", "Looking similar is not a match: position and symbol must both be identical."),
-                BilingualText("خطا در فریب‌ها جدا از خطای ساده شمرده می‌شود.", "Lure errors are counted apart from ordinary errors.")
-            ),
-            limitationSummary = BilingualText(
-                "آزمون به ظرفیت حافظهٔ کاری حساس است و به هوش سیال تعمیم داده نمی‌شود؛ انتقال آموزش d≈0.2 و ناهمگون است.",
-                "Sensitive to working-memory capacity, not transferable to fluid intelligence: training transfer averages d≈0.2 and is heterogeneous."
-            ),
-            targetAccuracyThreshold = 0.75,
-            defaultTrialCount = 24,
-            stimulusDurationMsAtLevel1 = 2600L,
-            minStimulusDurationMs = 1200L,
-            referenceIds = listOf(
-                "Redick, T. S., & Lindsey, D. R. B. (2013). Psychological Bulletin, 139(6), 1322-1334.",
-                "Roediger, H. L., & Karpicke, J. D. (2006). Psychological Science, 17(3), 249-255."
-            )
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.BRAIN_RULE_SHIFTING,
-            name = BilingualText("تغییر قاعده", "Rule Shifting"),
-            tagline = BilingualText("همان محرک، قاعدهٔ تازه: هزینهٔ تغییر اندازه‌گیری می‌شود", "Same stimulus, new rule: the shift cost is the measurement"),
-            cognitiveMechanism = BilingualText(
-                "هزینهٔ تغییر وظیفه از تفاوت زمان واکنش در شرایط تغییر و تکرار به‌دست می‌آید (Monsell, 2003).",
-                "Task-set reconfiguration cost measured as the reaction-time difference between shift and repeat trials (Monsell, 2003)."
-            ),
-            instructions = listOf(
-                BilingualText("قاعدهٔ فعال بالای صفحه نوشته می‌شود.", "The active rule is shown above the stimulus."),
-                BilingualText("اگر قاعده عوض شود، پاسخ را بر اساس قاعدهٔ تازه بدهید.", "When the rule changes, answer by the new one."),
-                BilingualText("سرعت مهم است، اما دقت اولویت دارد.", "Speed matters, but accuracy is primary.")
-            ),
-            limitationSummary = BilingualText(
-                "هزینهٔ تغییر در یک جلسه با خطای زیادی اندازه‌گیری می‌شود؛ گزارش آن را فقط وقتی می‌خواند که تعداد شرط‌های تغییر کافی باشد.",
-                "Shift cost is noisy in a single session; the report reads it only when enough shift trials exist."
-            ),
-            targetAccuracyThreshold = 0.78,
-            defaultTrialCount = 32,
-            stimulusDurationMsAtLevel1 = 2400L,
-            minStimulusDurationMs = 1100L,
-            referenceIds = listOf(
-                "Monsell, S. (2003). Task switching. Trends in Cognitive Sciences, 7(3), 134-140.",
-                "Kiesel, A., et al. (2010). Psychological Bulletin, 136(5), 849-874."
-            )
-        ),
-        ExerciseProtocolSpec(
-            exerciseId = ExerciseId.BRAIN_VIGILANCE_SUSTAINED,
-            name = BilingualText("نگهداشت توجه", "Sustained Vigilance"),
-            tagline = BilingualText("بلوک طولانی با هدف‌های نادر: افت توجه دیده می‌شود", "A long block with rare targets: the vigilance decrement is visible"),
-            cognitiveMechanism = BilingualText(
-                "توجه پایدار در تکلیف پاسخ‌نوگو با هدف‌های نادر؛ افت عملکرد در نیمهٔ دوم بلوک، شاخص اصلی است (Robertson et al., 1997).",
-                "Sustained attention in a go/no-go task with rare targets; the drop in the second half of the block is the index (Robertson et al., 1997)."
-            ),
-            instructions = listOf(
-                BilingualText("محرک‌ها پشت سر هم می‌آیند و بیشترشان پاسخ دارند.", "Stimuli arrive continuously and most require a response."),
-                BilingualText("فقط وقتی هدف نادر آمد، پاسخ را نگه دارید.", "Withhold only when the rare target appears."),
-                BilingualText("دقت نیمهٔ اول و دوم جدا گزارش می‌شود.", "First-half and second-half accuracy are reported separately.")
-            ),
-            limitationSummary = BilingualText(
-                "افت توجه می‌تواند از خستگی جسمی یا خواب ناکافی بیاید و آزمون علت آن را تعیین نمی‌کند.",
-                "A decrement can come from physical fatigue or short sleep; the test does not identify the cause."
-            ),
-            targetAccuracyThreshold = 0.80,
-            defaultTrialCount = 40,
-            stimulusDurationMsAtLevel1 = 2000L,
-            minStimulusDurationMs = 900L,
-            referenceIds = listOf(
-                "Robertson, I. H., Manly, T., Andrade, J., Baddeley, B. T., & Yiend, J. (1997). Neuropsychologia, 35(6), 747-758.",
-                "Eriksen, B. A., & Eriksen, C. W. (1974). Perception & Psychophysics, 16(1), 143-149."
-            )
         )
     )
 
     /**
-     * Outcome-specific evidence register mapping every single one of the 48 exercises to
+     * Outcome-specific evidence register mapping every single one of the 31 exercises to
      * peer-reviewed evidence tiers (E1–E4) and explicit transfer-scope boundaries.
      */
     val outcomeEvidenceRecords: List<OutcomeEvidenceSpec> = exerciseProtocols.flatMap { spec ->
@@ -1539,13 +1115,8 @@ object HadafScientificCatalog {
                     passageId = "READ_EN_01",
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "Roughly what proportion of eye movements during careful reading are backward regressions?",
-                    options = listOf(
-                        "1% to 2%",
-                        "45% to 50%",
-                        "10% to 15%",
-                        "75% to 80%"
-                    ),
-                    correctOptionIndex = 2,
+                    options = listOf("1% to 2%", "10% to 15%", "45% to 50%", "75% to 80%"),
+                    correctOptionIndex = 1,
                     explanation = "The passage explicitly states 10% to 15% of eye movements are regressions."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1554,12 +1125,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "Why do systems that completely forbid backward re-reading risk lowering comprehension on dense text?",
                     options = listOf(
-                        "Because foveal vision shuts down above two hundred words per minute",
                         "Because readers lose the mechanism to resolve syntactic ambiguity when reanalysis is needed",
+                        "Because foveal vision shuts down above two hundred words per minute",
                         "Because regressions are the only moment when letters enter the retina",
                         "Because parafoveal vision only operates backward"
                     ),
-                    correctOptionIndex = 1,
+                    correctOptionIndex = 0,
                     explanation = "Regressions serve to resolve syntactic ambiguity and integrate dense clauses."
                 )
             )
@@ -1581,12 +1152,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "Why does Signal Detection Theory outperform raw hit percentage in perceptual measurement?",
                     options = listOf(
+                        "It decouples true sensory sensitivity from an observer's strategic response bias",
                         "It eliminates the need to include noise-only trials during testing",
                         "It replaces reaction time measurement with verbal confidence ratings",
-                        "It guarantees zero false alarms across all participants",
-                        "It decouples true sensory sensitivity from an observer's strategic response bias"
+                        "It guarantees zero false alarms across all participants"
                     ),
-                    correctOptionIndex = 3,
+                    correctOptionIndex = 0,
                     explanation = "SDT separates d' (sensory discriminability) from decision criterion bias."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1595,12 +1166,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "If an observer becomes far more willing to press 'Target Present' without improving sensory acuity, what happens?",
                     options = listOf(
+                        "Both hits and false alarms rise while underlying sensitivity remains essentially unchanged",
                         "Hits increase while false alarms drop to zero",
                         "Sensitivity doubles while response criterion stays neutral",
-                        "Both hits and false alarms rise while underlying sensitivity remains essentially unchanged",
                         "Both misses and false alarms increase simultaneously"
                     ),
-                    correctOptionIndex = 2,
+                    correctOptionIndex = 0,
                     explanation = "Shifting to a liberal criterion raises both hits and false alarms without altering d'."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1609,12 +1180,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "What mathematical purpose does log-linear smoothing serve in finite sessions?",
                     options = listOf(
+                        "Preventing 0% or 100% proportions from driving normal z-scores to infinity",
                         "Converting reaction times from milliseconds into nanoseconds",
                         "Sorting trials chronologically by circadian phase",
-                        "Removing all false alarms from the raw event ledger",
-                        "Preventing 0% or 100% proportions from driving normal z-scores to infinity"
+                        "Removing all false alarms from the raw event ledger"
                     ),
-                    correctOptionIndex = 3,
+                    correctOptionIndex = 0,
                     explanation = "Hautus log-linear adjustment adds 0.5/(N+1) so extreme proportions remain finite."
                 )
             )
@@ -1650,12 +1221,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "What is 'rollover typing' as described in keystroke telemetry research?",
                     options = listOf(
-                        "Rotating wrists ninety degrees between consecutive sentences",
                         "Initiating the next key press before the previous key has been fully released",
+                        "Rotating wrists ninety degrees between consecutive sentences",
                         "Deleting an entire word whenever a single typo occurs",
                         "Repeating the same letter with alternating thumbs"
                     ),
-                    correctOptionIndex = 1,
+                    correctOptionIndex = 0,
                     explanation = "Rollover occurs when upcoming key depression overlaps with prior key release."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1664,12 +1235,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "Which character transition would typically produce the slowest inter-keystroke interval?",
                     options = listOf(
+                        "Two distinct keys struck sequentially by the exact same finger",
                         "Two keys struck in alternation by index fingers of opposite hands",
                         "A word boundary followed by an alternating-hand vowel",
-                        "Any transition involving rollover preparation",
-                        "Two distinct keys struck sequentially by the exact same finger"
+                        "Any transition involving rollover preparation"
                     ),
-                    correctOptionIndex = 3,
+                    correctOptionIndex = 0,
                     explanation = "Same-finger sequential transitions preclude parallel bimanual preparation and incur the highest latency."
                 )
             )
@@ -1691,12 +1262,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "What overarching principle governs cognitive transfer in controlled research?",
                     options = listOf(
-                        "Practicing any single puzzle automatically elevates every unrelated cognitive faculty",
                         "Transfer scales with shared computational mechanisms and vanishes for distant general intelligence claims",
+                        "Practicing any single puzzle automatically elevates every unrelated cognitive faculty",
                         "Passive no-contact control groups are superior to active control groups",
                         "Memorizing stimulus sequences proves fluid intelligence growth"
                     ),
-                    correctOptionIndex = 1,
+                    correctOptionIndex = 0,
                     explanation = "Transfer depends on overlapping cognitive mechanisms; broad far transfer shrinks to near zero under active controls."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1705,12 +1276,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "Why are active control groups essential in cognitive intervention trials?",
                     options = listOf(
+                        "They match participant engagement and expectation to rule out placebo inflation",
                         "They double the sample size without collecting baseline measurements",
                         "They ensure control participants never touch a computer screen",
-                        "They match participant engagement and expectation to rule out placebo inflation",
                         "They replace statistical meta-analysis with anecdotal self-reports"
                     ),
-                    correctOptionIndex = 2,
+                    correctOptionIndex = 0,
                     explanation = "Active placebo controls isolate genuine training effects from expectancy and engagement artifacts."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1760,12 +1331,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "When can massed passive restudying briefly appear superior to retrieval practice?",
                     options = listOf(
+                        "On an immediate test administered roughly five minutes after study",
                         "One full month after initial exposure",
                         "Whenever passages contain technical vocabulary",
-                        "On an immediate test administered roughly five minutes after study",
                         "During spaced multi-week retention checks"
                     ),
-                    correctOptionIndex = 2,
+                    correctOptionIndex = 0,
                     explanation = "Massed restudying can slightly edge recall after 5 minutes, before reversing sharply at delayed intervals."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1774,12 +1345,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "Why do learners frequently prefer rereading despite its inferior long-term durability?",
                     options = listOf(
-                        "Active recall physically prevents semantic networks from forming",
                         "Processing fluency of visible text creates a misleading subjective illusion of mastery",
+                        "Active recall physically prevents semantic networks from forming",
                         "Spaced retrieval requires zero cognitive effort",
                         "Rereading completely suppresses foveal fixation"
                     ),
-                    correctOptionIndex = 1,
+                    correctOptionIndex = 0,
                     explanation = "Perceptual familiarity while viewing open text is misattributed as durable recall strength."
                 )
             )
@@ -1803,12 +1374,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "بر اساس متن، بخش اصلی زمان مطالعه معنادار صرف چه فرآیندی می‌شود؟",
                     options = listOf(
+                        "بازیابی واژگانی، تحلیل نحوی و یکپارچه‌سازی معنایی (حدود نود درصد زمان)",
                         "انقباض عضلات بیرونی چشم در پرش‌های بلند سطر به سطر",
                         "تطبیق مردمک با نور پس‌زمینه کاغذ یا نمایشگر",
-                        "شمارش آگاهانه تک‌تک حروف بی‌صدا در هر واژه",
-                        "بازیابی واژگانی، تحلیل نحوی و یکپارچه‌سازی معنایی (حدود نود درصد زمان)"
+                        "شمارش آگاهانه تک‌تک حروف بی‌صدا در هر واژه"
                     ),
-                    correctOptionIndex = 3,
+                    correctOptionIndex = 0,
                     explanation = "متن تصریح می‌کند ۹۰ درصد زمان مطالعه صرف پردازش واژگانی و معنایی می‌شود."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1816,13 +1387,8 @@ object HadafScientificCatalog {
                     passageId = "READ_FA_01",
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "در مطالعه دقیق، چه درصدی از حرکات چشم را بازگشت‌های به عقب تشکیل می‌دهند؟",
-                    options = listOf(
-                        "۱ تا ۲ درصد",
-                        "۴۰ تا ۵۰ درصد",
-                        "۱۰ تا ۱۵ درصد",
-                        "بیش از ۷۰ درصد"
-                    ),
-                    correctOptionIndex = 2,
+                    options = listOf("۱ تا ۲ درصد", "۱۰ تا ۱۵ درصد", "۴۰ تا ۵۰ درصد", "بیش از ۷۰ درصد"),
+                    correctOptionIndex = 1,
                     explanation = "طبق متن، حدود ده تا پانزده درصد حرکات چشم بازگشت به عقب برای رفع ابهام است."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1831,12 +1397,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "چرا سرعت بسیار بالا در روش‌هایی که امکان بازگشت چشمی را کاملاً سلب می‌کنند می‌تواند آسیب‌زا باشد؟",
                     options = listOf(
+                        "زیرا در جملات پیچیده فرصت بازتحلیل نحوی از دست می‌رود و درک مطلب سقوط می‌کند",
                         "زیرا لکه زرد شبکیه در سرعت بالا دیگر نور دریافت نمی‌کند",
                         "زیرا مغز فقط در هنگام بازگشت به عقب واژه‌ها را می‌بیند",
-                        "زیرا نیم‌فاصله‌ها در سرعت بالا به فاصله کامل تبدیل می‌شوند",
-                        "زیرا در جملات پیچیده فرصت بازتحلیل نحوی از دست می‌رود و درک مطلب سقوط می‌کند"
+                        "زیرا نیم‌فاصله‌ها در سرعت بالا به فاصله کامل تبدیل می‌شوند"
                     ),
-                    correctOptionIndex = 3,
+                    correctOptionIndex = 0,
                     explanation = "حذف بازگشت‌ها مانع رفع ابهام نحوی در جملات سنگین شده و مطالعه را به مرور سطحی تقلیل می‌دهد."
                 )
             )
@@ -1872,12 +1438,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "اگر کاربری بدون تغییر توان بینایی، در اکثر مراحل دکمه «حضور هدف» را بزند چه رخ می‌دهد؟",
                     options = listOf(
-                        "هشدارهای کاذب به صفر می‌رسند و دی‌پرایم دو برابر می‌شود",
                         "هم تشخیص‌های درست و هم هشدارهای کاذب بالا می‌روند اما حساسیت پایه تغییر محسوسی نمی‌کند",
+                        "هشدارهای کاذب به صفر می‌رسند و دی‌پرایم دو برابر می‌شود",
                         "همه پاسخ‌ها به خطای حذف تبدیل می‌شوند",
                         "توزیع نویز به طور کامل ناپدید می‌گردد"
                     ),
-                    correctOptionIndex = 1,
+                    correctOptionIndex = 0,
                     explanation = "اتخاذ معیار سهل‌گیرانه هم نرخ اصابت و هم هشدار کاذب را افزایش می‌دهد بی‌آنکه حساسیت واقعی رشد کند."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1886,12 +1452,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "تصحیح لگاریتمی-خطی در محاسبه دی‌پرایم چه نقشی ایفا می‌کند؟",
                     options = listOf(
+                        "جلوگیری از میل کردن امتیاز استاندارد به بی‌نهایت در نرخ‌های صفر یا صد درصد",
                         "تبدیل میلی‌ثانیه به دقیقه در فرمول سرعت تایپ",
                         "حذف آزمایش‌های دارای زمان واکنش زیر صد میلی‌ثانیه",
-                        "افزایش مصنوعی نمره نهایی کاربر در پایان جلسه",
-                        "جلوگیری از میل کردن امتیاز استاندارد به بی‌نهایت در نرخ‌های صفر یا صد درصد"
+                        "افزایش مصنوعی نمره نهایی کاربر در پایان جلسه"
                     ),
-                    correctOptionIndex = 3,
+                    correctOptionIndex = 0,
                     explanation = "تصحیح Hautus مانع واگرایی تابع معکوس نرمال در نسبت‌های حدی ۰ و ۱ می‌شود."
                 )
             )
@@ -1913,12 +1479,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "کارکرد اصلی نویسه نیم‌فاصله در خط معیار فارسی چیست؟",
                     options = listOf(
-                        "ایجاد مکث طولانی‌تر از فاصله معمولی در پایان جملات",
                         "جلوگیری از چسبیدن ناخواسته تکواژها ضمن حفظ یکپارچگی دیداری واژه",
+                        "ایجاد مکث طولانی‌تر از فاصله معمولی در پایان جملات",
                         "تبدیل خودکار ارقام لاتین به ارقام فارسی",
                         "حذف نیاز به علائم سجاوندی مانند ویرگول و نقطه‌ویرگول"
                     ),
-                    correctOptionIndex = 1,
+                    correctOptionIndex = 0,
                     explanation = "نیم‌فاصله اتصال گرافیکی حروف را قطع می‌کند اما واژه مرکب یا وند را گسسته نمی‌سازد."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1927,12 +1493,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "چرا نرمال‌سازی نویسه‌های «ی» و «ک» در سامانه سنجش تایپ فارسی ضروری است؟",
                     options = listOf(
+                        "برای جلوگیری از ثبت خطای کاذب ناشی از تفاوت کدهای عربی و فارسی در صفحه‌کلیدهای گوناگون",
                         "برای حذف کامل حرف کاف از متون تمرینی",
                         "برای کاهش تعداد کل واژگان متن به نصف",
-                        "برای جلوگیری از ثبت خطای کاذب ناشی از تفاوت کدهای عربی و فارسی در صفحه‌کلیدهای گوناگون",
                         "برای جایگزین کردن تمام فاصله‌ها با خط تیره"
                     ),
-                    correctOptionIndex = 2,
+                    correctOptionIndex = 0,
                     explanation = "برخی صفحه‌کلیدها کد عربی تولید می‌کنند که بدون یکسان‌سازی به شکل ناعادلانه خطا شمرده می‌شود."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1982,12 +1548,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "«انتقال نزدیک» در چه شرایطی مشاهده می‌شود؟",
                     options = listOf(
+                        "زمانی که تکلیف جدید با تکلیف تمرین‌شده سازوکار شناختی مشترک و ساختار مشابه داشته باشد",
                         "زمانی که دو تکلیف هیچ شباهت حسی یا اجرایی با یکدیگر نداشته باشند",
                         "فقط زمانی که آزمون بدون زمان‌سنجی انجام شود",
-                        "زمانی که تکلیف جدید با تکلیف تمرین‌شده سازوکار شناختی مشترک و ساختار مشابه داشته باشد",
                         "هنگامی که کاربر دستورالعمل تکلیف را نخوانده باشد"
                     ),
-                    correctOptionIndex = 2,
+                    correctOptionIndex = 0,
                     explanation = "انتقال نزدیک مستلزم هم‌پوشانی سازوکارهای پردازشی میان تکلیف تمرین و آزمون است."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -1996,12 +1562,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "چرا گزارش شفاف محدودیت‌های علمی نشانه اعتبار یک ابزار سنجش شناختی است؟",
                     options = listOf(
-                        "زیرا باعث می‌شود کاربر نیازی به دقت در آزمایش‌ها نداشته باشد",
                         "زیرا کاربر را از وعده‌های شبه‌علمی دور نگه می‌دارد و بر مهارت‌های قابل اندازه‌گیری واقعی متمرکز می‌سازد",
+                        "زیرا باعث می‌شود کاربر نیازی به دقت در آزمایش‌ها نداشته باشد",
                         "زیرا محاسبه خطاهای زمان واکنش را حذف می‌کند",
                         "زیرا جایگزین ذخیره‌سازی داده‌های خام می‌شود"
                     ),
-                    correctOptionIndex = 1,
+                    correctOptionIndex = 0,
                     explanation = "صداقت علمی مرز میان یادگیری مهارتی واقعی و ادعاهای تجاری بی‌اساس را مشخص می‌کند."
                 )
             )
@@ -2023,12 +1589,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.MAIN_IDEA,
                     prompt = "پیام اصلی پژوهش‌های «اثر آزمون» در یادگیری متن چیست؟",
                     options = listOf(
+                        "تلاش برای بازیابی فعال مطالب از حافظه، ماندگاری بلندمدت را بسیار بیشتر از بازخوانی غیرفعال تقویت می‌کند",
                         "روخوانی مکرر متن بدون بستن کتاب بهترین راه جلوگیری از فراموشی یک‌ماهه است",
                         "آزمون گرفتن صرفاً ابزار نمره‌دهی است و اثری بر حافظه ندارد",
-                        "فاصله انداختن بین جلسات مطالعه باعث تخریب کامل یادگیری می‌شود",
-                        "تلاش برای بازیابی فعال مطالب از حافظه، ماندگاری بلندمدت را بسیار بیشتر از بازخوانی غیرفعال تقویت می‌کند"
+                        "فاصله انداختن بین جلسات مطالعه باعث تخریب کامل یادگیری می‌شود"
                     ),
-                    correctOptionIndex = 3,
+                    correctOptionIndex = 0,
                     explanation = "بازیابی فعال مسیرهای معنایی را بازتثبیت کرده و فراموشی بلندمدت را کاهش می‌دهد."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -2037,12 +1603,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.DETAIL_VERIFICATION,
                     prompt = "در چه فاصله زمانی کوتاهی ممکن است بازخوانی فشرده به ظاهر نتیجه بهتری از آزمون نشان دهد؟",
                     options = listOf(
+                        "حدود پنج دقیقه پس از مطالعه اولیه",
                         "یک هفته کامل پس از مطالعه",
                         "یک ماه پس از آخرین مرور",
-                        "حدود پنج دقیقه پس از مطالعه اولیه",
                         "در تمام آزمون‌های تاخیری بلندمدت"
                     ),
-                    correctOptionIndex = 2,
+                    correctOptionIndex = 0,
                     explanation = "در فاصله بسیار کوتاه پنج‌دقیقه‌ای بازخوانی فشرده گاه برتری ظاهری دارد اما در هفته بعد به شدت افت می‌کند."
                 ),
                 ReadingComprehensionQuestionSpec(
@@ -2051,12 +1617,12 @@ object HadafScientificCatalog {
                     cognitiveType = QuestionCognitiveType.INFERENCE,
                     prompt = "چرا مرور فاصله‌دار در روزهای جداگانه اثربخش‌تر از تکرار پی‌درپی در یک ساعت است؟",
                     options = listOf(
+                        "زیرا فراموشی جزئی میان جلسات، مغز را وادار به بازسازی عمیق‌تر سرنخ‌های بازیابی می‌کند",
                         "زیرا تعداد واژگان متن در روزهای بعد کمتر می‌شود",
                         "زیرا در تکرار فاصله‌دار نیازی به درک معنا نیست",
-                        "زیرا سرعت حرکت چشم در روز دوم به صفر می‌رسد",
-                        "زیرا فراموشی جزئی میان جلسات، مغز را وادار به بازسازی عمیق‌تر سرنخ‌های بازیابی می‌کند"
+                        "زیرا سرعت حرکت چشم در روز دوم به صفر می‌رسد"
                     ),
-                    correctOptionIndex = 3,
+                    correctOptionIndex = 0,
                     explanation = "تلاش بازسازنده پس از فاصله زمانی، قدرت رد حافظه و دسترسی‌پذیری آن را افزایش می‌دهد."
                 )
             )

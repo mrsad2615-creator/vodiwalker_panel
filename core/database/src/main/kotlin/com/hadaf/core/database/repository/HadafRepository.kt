@@ -34,14 +34,7 @@ import com.hadaf.domain.psychometrics.math.SignalDetectionMath
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.CircadianWindow
-import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.ExerciseId
-import com.hadaf.core.database.analytics.UxRecorder
-import com.hadaf.domain.psychometrics.goal.GoalEngine
-import com.hadaf.core.database.entity.XpAward
-import com.hadaf.domain.psychometrics.goal.Momentum
-import com.hadaf.domain.psychometrics.goal.ReminderPolicy
-import com.hadaf.domain.psychometrics.goal.UxInstrumentation
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.OutlierFlag
 import com.hadaf.domain.psychometrics.model.RawTrialObservation
@@ -75,8 +68,7 @@ data class CommittedSessionOutcome(
 @Singleton
 class HadafRepository @Inject constructor(
     private val database: HadafDatabase,
-    private val backupManager: TransactionalBackupManager,
-    private val uxRecorder: UxRecorder
+    private val backupManager: TransactionalBackupManager
 ) {
     suspend fun ensureInitialized() = withContext(Dispatchers.IO) {
         HadafDatabaseSeeder.ensureSeeded(database)
@@ -134,159 +126,6 @@ class HadafRepository @Inject constructor(
         database.catalogDao().getExerciseById(exerciseId.id)?.currentDifficultyLevel ?: 2
     }
 
-    // ── the 36-stage ladder ──────────────────────────────────────────────────────────────
-
-    /**
-     * Where one protocol stands on the ladder, collapsed into the one value the UI renders.
-     *
-     * `stage` is always the first stage that is not cleared yet, except in maintenance, where it
-     * stays on the last stage so the path map keeps a node to highlight.
-     */
-    data class LadderPosition(
-        val exerciseId: ExerciseId,
-        val clearedStages: Int,
-        val stage: Int,
-        val dials: StageLadder.Dials,
-        val isMaintenance: Boolean
-    ) {
-        /** True when the user may start [stage] right now — always, by construction. */
-        val isOpen: Boolean get() = !isMaintenance
-
-        /** True when this stage is the last of its phase and runs unaided. */
-        val isGate: Boolean get() = dials.isGate
-
-        /** The stage the user will start if they press «شروع» on this protocol. */
-        val entryStage: Int get() = if (isMaintenance) StageLadder.STAGE_COUNT else stage
-    }
-
-    suspend fun ladderPosition(exerciseId: ExerciseId): LadderPosition = withContext(Dispatchers.IO) {
-        database.catalogDao().getExerciseById(exerciseId.id)?.toLadderPosition(exerciseId)
-            ?: LadderPosition(
-                exerciseId = exerciseId,
-                clearedStages = 0,
-                stage = 1,
-                dials = StageLadder.dials(1),
-                isMaintenance = false
-            )
-    }
-
-    /**
-     * Records the outcome of one stage run and returns the position afterwards.
-     *
-     * Unlocking is strictly sequential: a clear of the open stage advances the frontier by
-     * exactly one stage; a clear of an older stage changes nothing; a miss changes nothing. The
-     * engine load written alongside is the load of the newly open stage, so the adaptive engine
-     * and the ladder can never disagree about how hard the next run is.
-     */
-    suspend fun recordStageOutcome(
-        exerciseId: ExerciseId,
-        stage: Int,
-        passed: Boolean,
-        /** The committed session, so a retried call cannot pay twice. */
-        sessionId: String? = null
-    ): LadderPosition = withContext(Dispatchers.IO) {
-        val definition = database.catalogDao().getExerciseById(exerciseId.id)
-            ?: return@withContext LadderPosition(
-                exerciseId = exerciseId,
-                clearedStages = 0,
-                stage = 1,
-                dials = StageLadder.dials(1),
-                isMaintenance = false
-            )
-        val before = definition.toLadderPosition(exerciseId)
-        val cleared = StageLadder.clearedAfterSession(before.clearedStages, stage, passed)
-        val nextStage = StageLadder.frontier(cleared)
-        database.catalogDao().updateStageProgress(
-            exerciseId = exerciseId.id,
-            clearedStages = cleared,
-            currentStage = nextStage,
-            engineLoad = StageLadder.load(nextStage)
-        )
-        // Momentum is paid here, once, from the same function that prints the receipt: the run was on
-        // the open stage (atFrontier), and a passed stage is a cleared stage. Practice never reaches
-        // this method, which is why practice cannot pay anything — a structural fact, not a check.
-        payMomentum(
-            sessionId = sessionId,
-            exerciseId = exerciseId,
-            stage = stage,
-            passed = passed,
-            atEpochMs = System.currentTimeMillis()
-        )
-
-        LadderPosition(
-            exerciseId = exerciseId,
-            clearedStages = cleared,
-            stage = nextStage,
-            dials = StageLadder.dials(nextStage),
-            isMaintenance = StageLadder.isMaintenance(cleared)
-        )
-    }
-
-    /**
-     * Write one row per event the receipt names.
-     *
-     * Rows, not a total: a total recomputed from rules rewrites the past every time a rule changes,
-     * and the league would then compare this week against a history that never happened.
-     */
-    private suspend fun payMomentum(
-        sessionId: String?,
-        exerciseId: ExerciseId,
-        stage: Int,
-        passed: Boolean,
-        atEpochMs: Long
-    ) {
-        val receipt = Momentum.receiptFor(
-            scored = true,
-            atFrontier = true,
-            clearedStage = passed,
-            clearedStageNumber = if (passed) stage else null
-        )
-        if (receipt.total <= 0) return
-        val day = atEpochMs / 86_400_000L
-        val token = sessionId ?: "np_${atEpochMs}_${exerciseId.id}_$stage"
-        val rows = receipt.lines.map { line ->
-            XpAward(
-                awardId = "xp_${token}_${line.event.name}",
-                profileId = HadafDatabase.DEFAULT_PROFILE_ID,
-                exerciseId = exerciseId.id,
-                stage = if (line.event == Momentum.Receipt.Event.SCORED_SESSION) 0 else stage,
-                kind = line.event.name,
-                xp = line.xp,
-                epochDay = day,
-                createdAtEpochMs = atEpochMs
-            )
-        }
-        database.assessmentAndPlannerDao().insertXpAwards(rows)
-    }
-
-    /** Lifetime XP, read from the ledger rather than recomputed. */
-    suspend fun totalXp(): Int = database.assessmentAndPlannerDao().totalXp(HadafDatabase.DEFAULT_PROFILE_ID)
-
-    /** The ledger since a day, newest last, for the league and the strip. */
-    suspend fun xpAwardsSince(epochDay: Long): List<XpAward> =
-        database.assessmentAndPlannerDao().xpAwardsSince(HadafDatabase.DEFAULT_PROFILE_ID, epochDay)
-
-    /**
-     * Lifts a row written before the ladder existed onto stage 1 … 36 without losing the user's
-     * place: a stored 1–10 rung keeps its relative position, and a stored 25-stage clear count is
-     * rescaled by `StageLadder.migrateFromLegacyStages`.
-     */
-    private fun ExerciseDefinition.toLadderPosition(exerciseId: ExerciseId): LadderPosition {
-        val cleared = StageLadder.clearedFromPersisted(
-            clearedStages = clearedStages,
-            currentStage = currentStage,
-            legacyDifficultyLevel = currentDifficultyLevel
-        )
-        val stage = StageLadder.frontier(cleared)
-        return LadderPosition(
-            exerciseId = exerciseId,
-            clearedStages = cleared,
-            stage = stage,
-            dials = StageLadder.dials(stage),
-            isMaintenance = StageLadder.isMaintenance(cleared)
-        )
-    }
-
     suspend fun completeOnboarding(
         displayName: String,
         language: AppLanguage,
@@ -320,20 +159,6 @@ class HadafRepository @Inject constructor(
 
     suspend fun updateLanguage(language: AppLanguage) = mutatePreference { it.copy(language = language) }
 
-    suspend fun updateProfileIdentity(displayName: String, primaryFocusLab: LaboratoryId) =
-        withContext(Dispatchers.IO) {
-            HadafDatabaseSeeder.ensureSeeded(database)
-            val current = database.profileDao().getPrimaryProfile() ?: return@withContext
-            val cleanName = displayName.trim().ifBlank { current.displayName }
-            database.profileDao().upsertProfile(
-                current.copy(
-                    displayName = cleanName,
-                    primaryFocusLab = primaryFocusLab,
-                    lastActiveEpochMs = System.currentTimeMillis()
-                )
-            )
-        }
-
     suspend fun updateDarkTheme(enabled: Boolean) = mutatePreference { it.copy(darkThemeEnabled = enabled) }
 
     suspend fun updateRenderingTier(tier: RenderingTier) = mutatePreference { it.copy(renderingTier = tier) }
@@ -357,99 +182,6 @@ class HadafRepository @Inject constructor(
     suspend fun updateCustomTypingCorpus(corpusText: String) = mutatePreference {
         it.copy(customTypingCorpus = corpusText)
     }
-
-    /**
-     * The reminder the person chose: on or off, which hours, which weekdays.
-     *
-     * The window is kept inside one day (0..23) because the notification is scheduled locally from
-     * a plain hour, and a window that wrapped midnight would need a second alarm for no benefit.
-     * Turning it on is never implied: [enabled] is only ever what the switch said.
-     */
-    suspend fun updateReminderSettings(
-        enabled: Boolean,
-        fromHour: Int,
-        toHour: Int,
-        weekdaysMask: Int
-    ) = mutatePreference {
-        it.copy(
-            reminderEnabled = enabled,
-            reminderFromHour = fromHour.coerceIn(0, 23),
-            reminderToHour = toHour.coerceIn(0, 23),
-            reminderWeekdaysMask = weekdaysMask and 0b1111111
-        )
-    }
-
-    suspend fun updateUxEventsEnabled(enabled: Boolean) = mutatePreference { it.copy(uxEventsEnabled = enabled) }
-
-    // ── the reminder, as data rather than as an alarm ─────────────────────────────────────
-
-    /**
-     * Everything [ReminderPolicy] needs, read from rows that already exist.
-     *
-     * The reminder is deliberately decided here and nowhere else: a second implementation of "should
-     * we remind?" on the scheduling side would drift from this one within a release, and the copy in
-     * the settings screen would then describe a rule the alarm does not obey.
-     */
-    suspend fun reminderContext(
-        nowEpochMs: Long,
-        window: ReminderPolicy.Window,
-        weekdaysMask: Int,
-        measurementRunning: Boolean
-    ): ReminderPolicy.Context {
-        val nowDay = nowEpochMs / 86_400_000L
-        val weekStart = GoalEngine.weekStart(nowDay)
-        val plan = database.assessmentAndPlannerDao().getActiveTrainingPlanRaw()
-        val restNames = mapOf(
-            "MONDAY" to 1, "TUESDAY" to 2, "WEDNESDAY" to 3, "THURSDAY" to 4,
-            "FRIDAY" to 5, "SATURDAY" to 6, "SUNDAY" to 7
-        )
-        val restDays = plan?.restDaysMask.orEmpty().mapNotNull { restNames[it.uppercase()] }.toSet()
-        // Practice sessions count as training here on purpose: a person who practised today does
-        // not need to be reminded to practise, whatever the ledger says about measurement.
-        val weekSessions = database.sessionDao().getAllSessionsRaw()
-            .filter { it.completedAtEpochMs / 86_400_000L >= weekStart }
-        val trainedToday = weekSessions.any { it.completedAtEpochMs / 86_400_000L == nowDay }
-        val target = plan?.targetDaysPerWeek?.coerceIn(1, GoalEngine.MAX_TARGET_SESSIONS) ?: 5
-
-        val chosenWeekdays = (1..7).filter { iso -> weekdaysMask and (1 shl (iso - 1)) != 0 }.toSet()
-        val remindersSent = database.assessmentAndPlannerDao().countUxEventsSince(
-            profileId = HadafDatabase.DEFAULT_PROFILE_ID,
-            eventName = UxInstrumentation.Event.REMINDER_FIRED.wireName,
-            fromEpochMs = weekStart * 86_400_000L
-        )
-
-        return ReminderPolicy.Context(
-            todayEpochDay = nowDay,
-            currentHour = java.time.Instant.ofEpochMilli(nowEpochMs)
-                .atZone(java.time.ZoneId.systemDefault()).hour,
-            window = window,
-            restDays = restDays,
-            reminderWeekdays = chosenWeekdays,
-            trainedToday = trainedToday,
-            sessionsThisWeek = weekSessions.size,
-            targetThisWeek = target,
-            remindersSentThisWeek = remindersSent,
-            measurementRunning = measurementRunning
-        )
-    }
-
-    /**
-     * One line of the local measurement log.
-     *
-     * Sessions are recorded here rather than in five view models: the commit path is the only place
-     * that knows a session actually reached the database, and an event written before the row exists
-     * would describe an intention rather than a fact.
-     */
-    private suspend fun recordSessionEvent(
-        event: UxInstrumentation.Event,
-        isPractice: Boolean,
-        atEpochMs: Long
-    ) {
-        uxRecorder.record(event, if (isPractice) 1.0 else 0.0, atEpochMs)
-    }
-
-    /** Exposed for the screens that own an event no repository path can see (home, settings, library). */
-    fun ux(): UxRecorder = uxRecorder
 
     private suspend fun mutatePreference(transform: (UserPreference) -> UserPreference) =
         withContext(Dispatchers.IO) {
@@ -484,9 +216,6 @@ class HadafRepository @Inject constructor(
         val primaryScore = when (exerciseId.laboratory) {
             LaboratoryId.VISION -> summary.dPrime * 25.0 + summary.accuracy * 50.0
             LaboratoryId.BRAIN -> (summary.accuracy * 70.0 + summary.cowanCapacityK * 7.5).coerceAtMost(100.0)
-            // Memory has no d-prime and no Cowan k to lean on: recall accuracy is the whole signal,
-            // so the composite is accuracy alone rather than accuracy plus a borrowed constant.
-            LaboratoryId.MEMORY -> summary.accuracy * 100.0
             else -> summary.accuracy * 100.0
         }
 
@@ -574,13 +303,6 @@ class HadafRepository @Inject constructor(
             }
             refreshEmpiricalAchievementsLocked(now)
         }
-
-        recordSessionEvent(
-            event = if (isPractice) UxInstrumentation.Event.SESSION_AS_PRACTICE
-            else UxInstrumentation.Event.SESSION_FINISHED,
-            isPractice = isPractice,
-            atEpochMs = now
-        )
 
         CommittedSessionOutcome(
             sessionId = sessionId,
@@ -707,13 +429,6 @@ class HadafRepository @Inject constructor(
             }
             refreshEmpiricalAchievementsLocked(now)
         }
-
-        recordSessionEvent(
-            event = if (isPractice) UxInstrumentation.Event.SESSION_AS_PRACTICE
-            else UxInstrumentation.Event.SESSION_FINISHED,
-            isPractice = isPractice,
-            atEpochMs = now
-        )
 
         CommittedSessionOutcome(
             sessionId = sessionId,
@@ -842,13 +557,6 @@ class HadafRepository @Inject constructor(
             }
             refreshEmpiricalAchievementsLocked(now)
         }
-
-        recordSessionEvent(
-            event = if (isPractice) UxInstrumentation.Event.SESSION_AS_PRACTICE
-            else UxInstrumentation.Event.SESSION_FINISHED,
-            isPractice = isPractice,
-            atEpochMs = now
-        )
 
         CommittedSessionOutcome(
             sessionId = sessionId,

@@ -140,19 +140,7 @@ data class ExerciseDefinition(
     @ColumnInfo(name = "target_accuracy")
     val targetAccuracy: Double,
     @ColumnInfo(name = "current_difficulty_level")
-    val currentDifficultyLevel: Int,
-    /**
-     * How many stages of this protocol's 36-stage ladder are cleared.
-     *
-     * The ladder itself lives in `StageLadder` (domain, pure); this column only records how far
-     * the user has walked it. [currentDifficultyLevel] is kept as the engine load of the stage
-     * that is open right now, so nothing downstream has to learn a new unit.
-     */
-    @ColumnInfo(name = "cleared_stages", defaultValue = "0")
-    val clearedStages: Int = 0,
-    /** The stage the user is standing on (1 … 36); always `clearedStages + 1`, capped at 36. */
-    @ColumnInfo(name = "current_stage", defaultValue = "1")
-    val currentStage: Int = 1
+    val currentDifficultyLevel: Int
 )
 
 // 3. ExerciseVersion
@@ -807,51 +795,8 @@ data class UserPreference(
     val hapticsEnabled: Boolean,
     @ColumnInfo(name = "custom_typing_corpus")
     val customTypingCorpus: String,
-    /** Local reminder, off until the person turns it on themselves. */
-    @ColumnInfo(name = "reminder_enabled")
-    val reminderEnabled: Boolean = false,
-    @ColumnInfo(name = "reminder_from_hour")
-    val reminderFromHour: Int = 19,
-    @ColumnInfo(name = "reminder_to_hour")
-    val reminderToHour: Int = 21,
-    /** Bits 0..6 = ISO weekdays 1..7; Monday–Friday by default. */
-    @ColumnInfo(name = "reminder_weekdays_mask")
-    val reminderWeekdaysMask: Int = 0b0011111,
-    /** Opt-in flag for the local instrumentation log — never uploaded, never required. */
-    @ColumnInfo(name = "ux_events_enabled")
-    val uxEventsEnabled: Boolean = true,
     @ColumnInfo(name = "updated_at_epoch_ms")
     val updatedAtEpochMs: Long
-)
-
-// 20. UxEvent — local-only measurement of each surface, so a section can be judged instead of guessed.
-@Entity(
-    tableName = "ux_events",
-    indices = [
-        Index(value = ["section", "epoch_day"]),
-        Index(value = ["event_name", "created_at_epoch_ms"]),
-        Index(value = ["created_at_epoch_ms"])
-    ]
-)
-data class UxEvent(
-    @PrimaryKey
-    @ColumnInfo(name = "event_id")
-    val eventId: String,
-    @ColumnInfo(name = "profile_id")
-    val profileId: String,
-    /** One of [com.hadaf.domain.psychometrics.goal.UxEventName]. */
-    @ColumnInfo(name = "event_name")
-    val eventName: String,
-    /** Home, Arena, Analytics, Library, Settings, Journey, Onboarding. */
-    @ColumnInfo(name = "section")
-    val section: String,
-    @ColumnInfo(name = "epoch_day")
-    val epochDay: Long,
-    /** A count, a duration or an accuracy — whatever the event measures, never a guess. */
-    @ColumnInfo(name = "numeric_value")
-    val numericValue: Double? = null,
-    @ColumnInfo(name = "created_at_epoch_ms")
-    val createdAtEpochMs: Long
 )
 
 // 19. BackupMetadata
@@ -879,41 +824,6 @@ data class BackupMetadata(
     val byteSize: Int,
     @ColumnInfo(name = "integrity_verified")
     val integrityVerified: Boolean,
-    @ColumnInfo(name = "created_at_epoch_ms")
-    val createdAtEpochMs: Long
-)
-
-// 21. XpAward — momentum as an append-only ledger, never as a recomputed total.
-//
-// A total that is recomputed from rules will change the day a rule changes, and every past week then
-// silently rewrites itself. One row per paid event keeps the history fixed: the league reads the same
-// rows it wrote, and a receipt can always be reconstructed from what was actually paid.
-@Entity(
-    tableName = "xp_awards",
-    indices = [
-        Index(value = ["profile_id", "epoch_day"]),
-        Index(value = ["kind"]),
-        Index(value = ["created_at_epoch_ms"])
-    ]
-)
-data class XpAward(
-    @PrimaryKey
-    @ColumnInfo(name = "award_id")
-    val awardId: String,
-    @ColumnInfo(name = "profile_id")
-    val profileId: String,
-    @ColumnInfo(name = "exercise_id")
-    val exerciseId: String,
-    /** The stage the run was on; 0 for the session line itself and for backfilled rows. */
-    @ColumnInfo(name = "stage")
-    val stage: Int,
-    /** One of [com.hadaf.domain.psychometrics.goal.Momentum.Receipt.Event]. */
-    @ColumnInfo(name = "kind")
-    val kind: String,
-    @ColumnInfo(name = "xp")
-    val xp: Int,
-    @ColumnInfo(name = "epoch_day")
-    val epochDay: Long,
     @ColumnInfo(name = "created_at_epoch_ms")
     val createdAtEpochMs: Long
 )

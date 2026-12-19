@@ -15,13 +15,11 @@ import com.hadaf.core.database.entity.TrainingPlan
 import com.hadaf.core.database.entity.TrainingPlanItem
 import com.hadaf.core.database.entity.TrialEvent
 import com.hadaf.core.database.entity.UserPreference
-import com.hadaf.core.database.entity.XpAward
 import com.hadaf.core.database.entity.UserProfile
 import com.hadaf.core.security.BackupDecryptionOutcome
 import com.hadaf.core.security.HadafEncryptedBackupCodec
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
-import com.hadaf.domain.psychometrics.ladder.StageLadder
 import com.hadaf.domain.psychometrics.model.LaboratoryId
 import com.hadaf.domain.psychometrics.model.OutlierFlag
 import com.hadaf.domain.psychometrics.model.RenderingTier
@@ -75,9 +73,7 @@ internal data class ParsedVaultSnapshot(
     val baselines: List<BaselineRecord>,
     val plans: List<TrainingPlan>,
     val planItems: List<TrainingPlanItem>,
-    val achievements: List<Achievement>,
-    val stageProgress: List<Triple<String, Int, Int>> = emptyList(),
-    val xpAwards: List<XpAward> = emptyList()
+    val achievements: List<Achievement>
 )
 
 /**
@@ -141,12 +137,6 @@ class TransactionalBackupManager(
                         put("ambientDroneVolume", pref.ambientDroneVolume.toDouble())
                         put("hapticsEnabled", pref.hapticsEnabled)
                         put("customTypingCorpus", pref.customTypingCorpus)
-                        // v4 settings travel with the backup; the measurement log deliberately does not.
-                        put("reminderEnabled", pref.reminderEnabled)
-                        put("reminderFromHour", pref.reminderFromHour)
-                        put("reminderToHour", pref.reminderToHour)
-                        put("reminderWeekdaysMask", pref.reminderWeekdaysMask)
-                        put("uxEventsEnabled", pref.uxEventsEnabled)
                         put("updatedAtEpochMs", pref.updatedAtEpochMs)
                     })
                 }
@@ -319,34 +309,6 @@ class TransactionalBackupManager(
                 }
             })
 
-            // The ladder position and the momentum ledger are user data, not derived state.
-            // A backup that restored sessions but reset 36 stages of progress, or reset XP to zero,
-            // would be a silent data loss dressed up as a successful restore.
-            put("stageProgress", JSONArray().apply {
-                exercises.forEach { ex ->
-                    put(JSONObject().apply {
-                        put("exerciseId", ex.exerciseId)
-                        put("clearedStages", ex.clearedStages)
-                        put("currentStage", ex.currentStage)
-                    })
-                }
-            })
-
-            put("xpAwards", JSONArray().apply {
-                database.assessmentAndPlannerDao().getAllXpAwardsRaw().forEach { award ->
-                    put(JSONObject().apply {
-                        put("awardId", award.awardId)
-                        put("profileId", award.profileId)
-                        put("exerciseId", award.exerciseId)
-                        put("stage", award.stage)
-                        put("kind", award.kind)
-                        put("xp", award.xp)
-                        put("epochDay", award.epochDay)
-                        put("createdAtEpochMs", award.createdAtEpochMs)
-                    })
-                }
-            })
-
             put("achievements", JSONArray().apply {
                 achievements.forEach { ach ->
                     put(JSONObject().apply {
@@ -474,20 +436,6 @@ class TransactionalBackupManager(
                 database.catalogDao().updateExerciseDifficulty(exId, lvl.coerceIn(1, 10))
             }
 
-            // The ladder is restored before the sessions so a later read of the ledger and the
-            // sessions sees the same cleared count the backup was taken with.
-            snap.stageProgress.forEach { (exId, cleared, open) ->
-                database.catalogDao().updateStageProgress(
-                    exerciseId = exId,
-                    clearedStages = cleared,
-                    currentStage = open,
-                    engineLoad = StageLadder.load(open)
-                )
-            }
-            if (snap.xpAwards.isNotEmpty()) {
-                database.assessmentAndPlannerDao().insertXpAwards(snap.xpAwards)
-            }
-
             snap.sessions.forEach { database.sessionDao().insertSession(it) }
             if (snap.trialEvents.isNotEmpty()) {
                 database.sessionDao().insertTrialEventsAppendOnly(snap.trialEvents)
@@ -544,11 +492,6 @@ class TransactionalBackupManager(
                 ambientDroneVolume = o.getDouble("ambientDroneVolume").toFloat(),
                 hapticsEnabled = o.getBoolean("hapticsEnabled"),
                 customTypingCorpus = o.optString("customTypingCorpus", ""),
-                reminderEnabled = o.optBoolean("reminderEnabled", false),
-                reminderFromHour = o.optInt("reminderFromHour", 19),
-                reminderToHour = o.optInt("reminderToHour", 21),
-                reminderWeekdaysMask = o.optInt("reminderWeekdaysMask", 0b0011111),
-                uxEventsEnabled = o.optBoolean("uxEventsEnabled", true),
                 updatedAtEpochMs = o.getLong("updatedAtEpochMs")
             )
         }
@@ -728,31 +671,6 @@ class TransactionalBackupManager(
             )
         }
 
-        val stageArr = root.optJSONArray("stageProgress") ?: JSONArray()
-        val stageProgress = List(stageArr.length()) { i ->
-            val o = stageArr.getJSONObject(i)
-            Triple(
-                o.getString("exerciseId"),
-                o.getInt("clearedStages").coerceIn(0, 36),
-                o.getInt("currentStage").coerceIn(1, 36)
-            )
-        }
-
-        val xpArr = root.optJSONArray("xpAwards") ?: JSONArray()
-        val xpAwards = List(xpArr.length()) { i ->
-            val o = xpArr.getJSONObject(i)
-            XpAward(
-                awardId = o.getString("awardId"),
-                profileId = o.getString("profileId"),
-                exerciseId = o.getString("exerciseId"),
-                stage = o.optInt("stage", 0),
-                kind = o.getString("kind"),
-                xp = o.getInt("xp"),
-                epochDay = o.getLong("epochDay"),
-                createdAtEpochMs = o.getLong("createdAtEpochMs")
-            )
-        }
-
         val achArr = root.optJSONArray("achievements") ?: JSONArray()
         val achievements = List(achArr.length()) { i ->
             val o = achArr.getJSONObject(i)
@@ -781,9 +699,7 @@ class TransactionalBackupManager(
             baselines = baselines,
             plans = plans,
             planItems = planItems,
-            achievements = achievements,
-            stageProgress = stageProgress,
-            xpAwards = xpAwards
+            achievements = achievements
         )
     }
 }

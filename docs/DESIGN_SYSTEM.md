@@ -1,40 +1,41 @@
-# NEXUS CORE v5.0 Design System Specification (ASD-STE100)
+# HADAF (هدف) — NEXUS CORE Design System Specification
 
-**Document Version:** 5.0.0  
-**Aesthetic Direction:** Calibrated Scientific Luxury (WCAG 2.2 AA & AAA Verified)  
-**Module:** `:core:designsystem`
+**Document Standard:** ASD-STE100 Simplified Technical English  
+**Design Paradigm:** Spatial Precision Instrument (`NEXUS CORE`)
 
----
+## 1. Dual Atmospheric Lighting Palettes
 
-## 1. Six-Layer Spatial & Optical Architecture
+HADAF implements two distinct optical lighting models rather than simple color inversion:
 
-Every non-quarantined screen in HADAF v5.0.0 composes six purposeful visual layers:
+### 1.1 Obsidian Dark Mode (`DarkObsidianColorTokens`)
+- **Primary Canvas (`ObsidianBlack`):** `#090911` (minimizes OLED pixel halation during visual psychophysics).
+- **Elevated Surface (`DeepViolet`):** `#171326` with 1dp linear-gradient specular borders (`#47B99AFF` to `#1FD8B66E`).
+- **Recessed Arena Well:** `#100E1B`.
+- **Primary Ink:** `#F7F5FF` (`18.38:1` WCAG 2.2 AAA contrast against `#090911`).
+- **Kinetic Accent (`ElectricViolet`):** `#7546F5`.
+- **Luminous Highlight (`SoftLavender`):** `#B99AFF`.
+- **Prestige Mastery (`ChampagneGold`):** `#D8B66E` (`10.23:1` AAA contrast against `#090911`).
 
-1. **Layer 01 — `EnvironmentalBackdrop`**: Renders a calibrated focal light field, coordinate hairlines, and micro-grain (automatically suspended during VSYNC chronometric trials).
-2. **Layer 02 — `SpatialPanel` & `AdaptiveGlassSurface`**: Separates matte charcoal/ivory containers from frosted-glass headers and docks with multi-plane ambient + key shadows.
-3. **Layer 03 — Editorial Content Hierarchy**: Organizes readiness telemetry, 2x2 laboratory Bento cards, and accessible charts.
-4. **Layer 04 — Precision Interactive Instruments**: Provides `PrecisionButton` (with `NexusColorMath.optimalOnColor`), RTL-aware `CustomSlider`, `PsychometricQuestionOptionCard`, and `CinematicNavigationBar` with `>= 48dp` touch targets.
-5. **Layer 05 — `NexusVectorIcon` System**: Renders 20 unified `24x24` geometric glyphs (`1.85dp` stroke, rounded joins) eliminating raster/emoji inconsistencies.
-6. **Layer 06 — Tactile & Reduced-Motion Micro-Interactions**: Pairs damped spring feedback with procedural acoustic chimes while honoring `RenderingTier.CHRONOMETRIC_PURE`.
+### 1.2 Editorial Ivory Light Mode (`LightEditorialIvoryTokens`)
+- **Primary Canvas (`WarmIvory`):** `#F1E8D6` (calibrated low-glare paper luminance for sustained reading).
+- **Elevated Surface (`WarmParchmentElevated`):** `#F9F4EA`.
+- **Primary Ink (`DeepEspressoInk`):** `#1A1412` (`14.97:1` WCAG 2.2 AAA contrast against `#F1E8D6`).
 
----
+### 1.3 Laboratory Signature Accents
+- **VISION:** Cryo Ice Blue (`#38BDF8`) + Electric Violet (`#7546F5`).
+- **TYPE:** Electric Violet (`#7546F5`) + Laser Mint (`#2DD4BF`) on Anodized Graphite (`#1E1E2A`).
+- **READ:** Champagne Gold (`#D8B66E`) + Warm Ivory (`#F1E8D6`) + Deep Espresso Ink (`#1A1412`).
+- **BRAIN:** Champagne Gold (`#D8B66E`) + Soft Lavender (`#B99AFF`) on Obsidian (`#090911`).
 
-## 2. Dual Calibrated WCAG 2.2 AA/AAA Color Systems
+## 2. Bundled Offline Typography
 
-### 2.1 OBSIDIAN (Dark Mode — `DarkObsidianColorTokens`)
-- **Primary Canvas:** `#09090B`
-- **Matte Surface:** `#121216` · **Elevated Surface:** `#1A1A20` · **Recessed Well:** `#050507`
-- **Primary Ink:** `#F6F3EC` (`17.8:1` AAA) · **Secondary Ink:** `#C4BDB2` (`10.2:1` AAA) · **Muted Ink:** `#9C9488` (`5.88:1` AA)
-- **Champagne Gold Accent:** `#D8AE5E` (paired with `#0D0C0B` button text -> `9.43:1` AAA)
+All font binaries and SIL Open Font Licenses reside locally in `core/designsystem/src/main/res/font/`:
+- **Persian Primary (`Vazirmatn`):** Variable weight (`300`–`900`), `includeFontPadding = false`, optimized for dense Persian diacritics and ZWNJ legibility.
+- **English & Tabular Telemetry (`Space Grotesk`):** Variable weight (`300`–`700`) with OpenType `fontFeatureSettings = "tnum"` preventing horizontal jitter in live timers and metrics.
+- **Editorial Headers & Prose Titles (`Fraunces`):** Optical-size variable serif providing literary authority in READ and Scientific Library headers.
 
-### 2.2 WARM EDITORIAL IVORY (Light Mode — `LightEditorialIvoryTokens`)
-- **Primary Canvas:** `#F4EFE6`
-- **Matte Surface:** `#FDFBF7` · **Elevated Surface:** `#FFFFFF` · **Recessed Well:** `#E9E1D4`
-- **Primary Ink:** `#181512` (`15.6:1` AAA) · **Secondary Ink:** `#463E37` (`8.9:1` AAA) · **Muted Ink:** `#6B6055` (`5.14:1` AA)
-- **Burnished Bronze Accent:** `#8A5A19` (paired with `#FAF7F2` button text -> `5.65:1` AA)
+## 3. Spatial 3D Viewport, AGSL Shaders, and 2D Trial Lock
 
-### 2.3 Laboratory Accent Identities (`>= 5.38:1` Button Contrast Across Both Themes)
-- **LAB 01 (`VISION`):** `#E57A5C` (Dark) / `#A83E24` (Ivory)
-- **LAB 02 (`TYPE`):** `#4AC294` (Dark) / `#1B6B4A` (Ivory)
-- **LAB 03 (`READ`):** `#E0A952` (Dark) / `#8C5812` (Ivory)
-- **LAB 04 (`BRAIN`):** `#9B7DF2` (Dark) / `#5A3D94` (Ivory)
+- **Menu & Hub State:** `NexusCore3DViewport` renders an interactive 24-vertex truncated-octahedron geodesic lattice projected via perspective 3D rotation matrices (`Rx * Ry`) over an Android 13+ (API 33) `RuntimeShader` AGSL procedural nebula field (with deterministic radial Canvas fallback on API 26–32).
+- **Active Trial Lock (`isPrecision2DLocked = true`):** The instant any timed cognitive trial begins, 3D rotation and background shaders suspend completely, locking the arena onto a flat, zero-distraction 2D orthographic plane.
+- **Critically Damped Motion:** Linear easing (`LinearEasing`) is banned across the codebase. All UI transitions use `Spring.DampingRatioNoBouncy` (`zeta = 1.0`).

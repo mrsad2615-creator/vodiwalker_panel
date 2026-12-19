@@ -48,8 +48,3 @@ __pycache__/
 *.zip
 
 .local/
-.preview/
-.kotlin-check/
-
-# Panel runtime state kept on disk (VodiWalker panel, tag panel-design-system-v2)
-data/

@@ -15,8 +15,8 @@ android {
         applicationId = "com.hadaf.app"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 50000
-        versionName = "5.0.0"
+        versionCode = 30000
+        versionName = "3.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -71,7 +71,6 @@ dependencies {
     implementation(project(":feature:type"))
     implementation(project(":feature:read"))
     implementation(project(":feature:brain"))
-    implementation(project(":feature:memory"))
     implementation(project(":feature:analytics"))
     implementation(project(":feature:assessment"))
     implementation(project(":feature:library"))

@@ -27,8 +27,6 @@ import com.hadaf.core.database.entity.TrainingPlanItem
 import com.hadaf.core.database.entity.TrialEvent
 import com.hadaf.core.database.entity.UserPreference
 import com.hadaf.core.database.entity.UserProfile
-import com.hadaf.core.database.entity.UxEvent
-import com.hadaf.core.database.entity.XpAward
 import com.hadaf.domain.psychometrics.model.AdaptationUserAction
 import com.hadaf.domain.psychometrics.model.AppLanguage
 import com.hadaf.domain.psychometrics.model.LaboratoryId
@@ -140,31 +138,8 @@ interface CatalogAndLibraryDao {
     @Query("SELECT * FROM exercise_definitions")
     suspend fun getAllExercises(): List<ExerciseDefinition>
 
-
     @Query("UPDATE exercise_definitions SET current_difficulty_level = :newLevel WHERE exercise_id = :exerciseId")
     suspend fun updateExerciseDifficulty(exerciseId: String, newLevel: Int)
-
-    /**
-     * Writes the 36-stage ladder position of one protocol.
-     *
-     * The load and the stage always move together: the stage decides the load through
-     * `StageLadder.load()`, so the two columns can never disagree.
-     */
-    @Query(
-        """
-        UPDATE exercise_definitions
-        SET current_difficulty_level = :engineLoad,
-            cleared_stages = :clearedStages,
-            current_stage = :currentStage
-        WHERE exercise_id = :exerciseId
-        """
-    )
-    suspend fun updateStageProgress(
-        exerciseId: String,
-        clearedStages: Int,
-        currentStage: Int,
-        engineLoad: Int
-    )
 
     @Upsert
     suspend fun upsertExercises(definitions: List<ExerciseDefinition>)
@@ -355,9 +330,6 @@ interface AssessmentAndPlannerDao {
     @Query("SELECT * FROM training_plans")
     suspend fun getAllPlansRaw(): List<TrainingPlan>
 
-    @Query("SELECT * FROM training_plans WHERE is_active = 1 LIMIT 1")
-    suspend fun getActiveTrainingPlanRaw(): TrainingPlan?
-
     @Query("SELECT * FROM training_plan_items")
     suspend fun getAllPlanItemsRaw(): List<TrainingPlanItem>
 
@@ -375,47 +347,4 @@ interface AssessmentAndPlannerDao {
 
     @Query("DELETE FROM user_profiles")
     suspend fun wipeAllUserProfilesCascade()
-
-    // ── local measurement log ───────────────────────────────────────────────────────────────
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertUxEvent(event: UxEvent)
-
-    @Query("SELECT COUNT(*) FROM ux_events WHERE profile_id = :profileId AND event_name = :eventName AND epoch_day = :epochDay")
-    suspend fun countUxEventsOnDay(profileId: String, eventName: String, epochDay: Long): Int
-
-    @Query(
-        "SELECT COUNT(*) FROM ux_events WHERE profile_id = :profileId AND event_name = :eventName " +
-            "AND created_at_epoch_ms >= :fromEpochMs"
-    )
-    suspend fun countUxEventsSince(profileId: String, eventName: String, fromEpochMs: Long): Int
-
-    @Query(
-        "SELECT AVG(numeric_value) FROM ux_events WHERE profile_id = :profileId AND event_name = :eventName " +
-            "AND numeric_value IS NOT NULL AND created_at_epoch_ms >= :fromEpochMs"
-    )
-    suspend fun averageUxValueSince(profileId: String, eventName: String, fromEpochMs: Long): Double?
-
-    @Query("SELECT * FROM ux_events WHERE profile_id = :profileId ORDER BY created_at_epoch_ms DESC LIMIT :limit")
-    suspend fun recentUxEvents(profileId: String, limit: Int): List<UxEvent>
-
-    @Query("SELECT * FROM ux_events")
-    suspend fun getAllUxEventsRaw(): List<UxEvent>
-
-    @Query("DELETE FROM ux_events WHERE created_at_epoch_ms < :cutoffEpochMs")
-    suspend fun pruneUxEventsBefore(cutoffEpochMs: Long): Int
-
-    // ── momentum ledger ────────────────────────────────────────────────────────────────────
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertXpAwards(awards: List<XpAward>)
-
-    @Query("SELECT COALESCE(SUM(xp), 0) FROM xp_awards WHERE profile_id = :profileId")
-    suspend fun totalXp(profileId: String): Int
-
-    @Query("SELECT * FROM xp_awards WHERE profile_id = :profileId AND epoch_day >= :fromEpochDay ORDER BY epoch_day ASC")
-    suspend fun xpAwardsSince(profileId: String, fromEpochDay: Long): List<XpAward>
-
-    @Query("SELECT * FROM xp_awards")
-    suspend fun getAllXpAwardsRaw(): List<XpAward>
 }

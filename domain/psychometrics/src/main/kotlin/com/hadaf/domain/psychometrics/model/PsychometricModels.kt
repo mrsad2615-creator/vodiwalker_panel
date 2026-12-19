@@ -22,13 +22,7 @@ data class BilingualText(
 }
 
 /**
- * The five flagship cognitive-motor laboratories of HADAF.
- *
- * MEMORY is not "more BRAIN". BRAIN measures working memory — holding and manipulating what is
- * live right now. MEMORY measures what survives: episodic recall after a delay, associative
- * binding, prospective intentions, and learning that happens without awareness. The two overlap
- * in exactly one place (running updating), and the construct list is kept disjoint so a report
- * never counts the same ability twice.
+ * The four flagship cognitive-motor laboratories of HADAF.
  */
 enum class LaboratoryId(
     val code: String,
@@ -76,16 +70,6 @@ enum class LaboratoryId(
         ),
         primaryAccentHex = 0xFF8B6A9FL,
         secondaryAccentHex = 0xFFA485B8L
-    ),
-    MEMORY(
-        code = "MEMORY",
-        title = BilingualText("حافظه و یادآوری", "MEMORY"),
-        subtitle = BilingualText(
-            "یادآوری اپیزودیک، جفت‌های همراه، قصد آینده‌نگر و یادگیری پنهان",
-            "Episodic Recall, Associative Binding, Prospective Intention & Implicit Learning"
-        ),
-        primaryAccentHex = 0xFF4FB6C4L,
-        secondaryAccentHex = 0xFF86D6E0L
     )
 }
 
@@ -237,7 +221,7 @@ enum class StimulusSeedDomain(val domainSalt: Long) {
 
 /**
  * Exhaustive enumeration of all 31 mandatory playable exercises across the 4 laboratories:
- * 10 VISION + 9 TYPE + 10 READ + 11 BRAIN + 8 MEMORY = 48 exercises.
+ * 7 VISION + 9 TYPE + 7 READ + 8 BRAIN = 31 exercises.
  */
 enum class ExerciseId(
     val id: String,
@@ -472,133 +456,6 @@ enum class ExerciseId(
         orderInLab = 8,
         defaultEvidenceTier = EvidenceTier.E2,
         primaryMetricLabel = BilingualText("پایداری گوش‌به‌زنگی دوگانه (d')", "Dual-Task Vigilance d'")
-    ),
-
-    // --- LAB 5: MEMORY (8 Exercises) ---
-    MEM_FORWARD_SPAN(
-        id = "mem_forward_span",
-        laboratory = LaboratoryId.MEMORY,
-        orderInLab = 1,
-        defaultEvidenceTier = EvidenceTier.E1,
-        primaryMetricLabel = BilingualText("محدودهٔ فراخنای حروف", "Forward Span (tokens)")
-    ),
-    MEM_BACKWARD_SPAN(
-        id = "mem_backward_span",
-        laboratory = LaboratoryId.MEMORY,
-        orderInLab = 2,
-        defaultEvidenceTier = EvidenceTier.E2,
-        primaryMetricLabel = BilingualText("فراخنای معکوس", "Backward Span (tokens)")
-    ),
-    MEM_PAIRED_ASSOCIATES(
-        id = "mem_paired_associates",
-        laboratory = LaboratoryId.MEMORY,
-        orderInLab = 3,
-        defaultEvidenceTier = EvidenceTier.E2,
-        primaryMetricLabel = BilingualText("نسبت یادآوری جفت", "Paired-Associate Recall (%)")
-    ),
-    MEM_DELAYED_RECALL(
-        id = "mem_delayed_recall",
-        laboratory = LaboratoryId.MEMORY,
-        orderInLab = 4,
-        defaultEvidenceTier = EvidenceTier.E1,
-        primaryMetricLabel = BilingualText("نسبت یادآوری آزاد", "Free-Recall Proportion")
-    ),
-    MEM_PROSPECTIVE(
-        id = "mem_prospective",
-        laboratory = LaboratoryId.MEMORY,
-        orderInLab = 5,
-        defaultEvidenceTier = EvidenceTier.E2,
-        primaryMetricLabel = BilingualText("ضربهٔ کالیبره‌شدهٔ قصد", "Calibrated Prospective Hit")
-    ),
-    MEM_SEQUENCE_LEARNING(
-        id = "mem_sequence_learning",
-        laboratory = LaboratoryId.MEMORY,
-        orderInLab = 6,
-        defaultEvidenceTier = EvidenceTier.E3,
-        primaryMetricLabel = BilingualText("شاخص یادگیری نهفته", "Implicit Learning Index")
-    ),
-    MEM_PATTERN_MEMORY(
-        id = "mem_pattern_memory",
-        laboratory = LaboratoryId.MEMORY,
-        orderInLab = 7,
-        defaultEvidenceTier = EvidenceTier.E2,
-        primaryMetricLabel = BilingualText("دقت الگوی دیداری", "Pattern Accuracy (%)")
-    ),
-    MEM_RUNNING_UPDATING(
-        id = "mem_running_updating",
-        laboratory = LaboratoryId.MEMORY,
-        orderInLab = 8,
-        defaultEvidenceTier = EvidenceTier.E2,
-        primaryMetricLabel = BilingualText("دقت به‌روزرسانی", "Updating Accuracy (%)")
-    ),
-
-    // --- LAB 1 (continued): three VISION protocols added in v5.6 ---
-    VISION_CONJUNCTION_SEARCH(
-        id = "vision_conjunction_search",
-        laboratory = LaboratoryId.VISION,
-        orderInLab = 8,
-        defaultEvidenceTier = EvidenceTier.E1,
-        primaryMetricLabel = BilingualText("شیب جستجوی پیوندی", "Conjunction Search Slope")
-    ),
-    VISION_CONTRAST_THRESHOLD(
-        id = "vision_contrast_threshold",
-        laboratory = LaboratoryId.VISION,
-        orderInLab = 9,
-        defaultEvidenceTier = EvidenceTier.E1,
-        primaryMetricLabel = BilingualText("آستانهٔ کنتراست", "Contrast Threshold")
-    ),
-    VISION_EXOGENOUS_CUE(
-        id = "vision_exogenous_cue",
-        laboratory = LaboratoryId.VISION,
-        orderInLab = 10,
-        defaultEvidenceTier = EvidenceTier.E1,
-        primaryMetricLabel = BilingualText("سود نشانهٔ بیرونی (ms)", "Exogenous Cue Benefit (ms)")
-    ),
-
-    // --- LAB 4 (continued): three BRAIN protocols added in v5.3 ---
-    BRAIN_NBACK_UPDATING(
-        id = "brain_nback_updating",
-        laboratory = LaboratoryId.BRAIN,
-        orderInLab = 9,
-        defaultEvidenceTier = EvidenceTier.E1,
-        primaryMetricLabel = BilingualText("به‌روزرسانی زیر فشار فریب", "Updating Under Lure Pressure")
-    ),
-    BRAIN_RULE_SHIFTING(
-        id = "brain_rule_shifting",
-        laboratory = LaboratoryId.BRAIN,
-        orderInLab = 10,
-        defaultEvidenceTier = EvidenceTier.E1,
-        primaryMetricLabel = BilingualText("هزینهٔ تغییر قاعده (ms)", "Rule Shift Cost (ms)")
-    ),
-    BRAIN_VIGILANCE_SUSTAINED(
-        id = "brain_vigilance_sustained",
-        laboratory = LaboratoryId.BRAIN,
-        orderInLab = 11,
-        defaultEvidenceTier = EvidenceTier.E2,
-        primaryMetricLabel = BilingualText("نگهداشت توجه در بلوک طولانی", "Sustained Vigilance")
-    ),
-
-    // --- LAB 3 (continued): three READ protocols added in v5.5 ---
-    READ_PREDICTION_CLOZE(
-        id = "read_prediction_cloze",
-        laboratory = LaboratoryId.READ,
-        orderInLab = 8,
-        defaultEvidenceTier = EvidenceTier.E2,
-        primaryMetricLabel = BilingualText("دقت پیش‌بینی واژه", "Word Prediction Accuracy")
-    ),
-    READ_ARGUMENT_MAPPING(
-        id = "read_argument_mapping",
-        laboratory = LaboratoryId.READ,
-        orderInLab = 9,
-        defaultEvidenceTier = EvidenceTier.E2,
-        primaryMetricLabel = BilingualText("دقت نقشهٔ استدلال", "Argument Map Accuracy")
-    ),
-    READ_SPEED_COMPREHENSION(
-        id = "read_speed_comprehension",
-        laboratory = LaboratoryId.READ,
-        orderInLab = 10,
-        defaultEvidenceTier = EvidenceTier.E1,
-        primaryMetricLabel = BilingualText("نرخ مؤثر با سقف سرعت", "Effective Rate Under a Speed Cap")
     );
 
     companion object {

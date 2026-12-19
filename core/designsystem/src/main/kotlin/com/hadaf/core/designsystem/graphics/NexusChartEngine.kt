@@ -120,7 +120,7 @@ object NexusGeometry {
             val exit = current + toNext * min(radius, distance(current, next) * 0.45f)
 
             if (index == 0) path.moveTo(entry.x, entry.y) else path.lineTo(entry.x, entry.y)
-            path.quadraticBezierTo(current.x, current.y, exit.x, exit.y)
+            path.quadraticTo(current.x, current.y, exit.x, exit.y)
         }
         path.close()
         return path

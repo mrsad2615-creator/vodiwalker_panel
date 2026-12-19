@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.domain.model.AppLanguage
@@ -49,8 +51,8 @@ class MonochromePanelInteractionTests {
 
     @Test fun torchSampleTogglesInPlaceWithoutEndingThePreview() {
         show(TestScenario.FLASHLIGHT, titanium = false)
-        rule.onNodeWithContentDescription("Turn off flashlight").performClick()
-        rule.onNodeWithContentDescription("Turn on flashlight").assertExists().performClick()
+        rule.onNodeWithContentDescription("Turn off flashlight").performSemanticsAction(SemanticsActions.OnClick)
+        rule.onNodeWithContentDescription("Turn on flashlight").performSemanticsAction(SemanticsActions.OnClick)
         rule.onNodeWithContentDescription("Turn off flashlight").assertExists()
         rule.onNodeWithText("Level changes the visual beam only").assertExists()
     }

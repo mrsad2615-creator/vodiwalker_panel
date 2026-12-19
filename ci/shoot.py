@@ -229,15 +229,22 @@ def main():
             go_home()
             continue
         shot(prefix + "-list")
-        scroll_to(exercise)
-        if not tap(exercise, wait=3):
+        opened = False
+        if scroll_to(exercise) and tap(exercise, wait=3):
+            opened = True
+        elif tap("شروع", wait=3):
+            # the card's own action is enough to reach the arena
+            opened = True
+        if not opened:
             go_home()
             continue
         shot(prefix + "-brief")
+        tap("شروع تمرین اصلی", wait=3)
         if tap("شروع", wait=11):
             shot(prefix + "-arena")
             # finish whatever the arena offers so the report screen is reachable
-            for label in ("پایان نوبت", "ثبت توالی", "ثبت و پایان", "بررسی پاسخ", "پایان تمرین", "ثبت"):
+            for label in ("پایان نوبت", "ثبت و پایان", "ثبت توالی", "بررسی پاسخ", "پایان تمرین",
+                          "ثبت", "پایان", "ادامه", "رد شدن", "بازگشت به فهرست"):
                 if tap(label, wait=4):
                     break
             else:
@@ -255,7 +262,7 @@ def main():
         sh("adb shell input swipe 540 1750 540 800 300")
         time.sleep(1.5)
         shot("10-analytics-lower")
-        if tap("شروع", wait=7):
+        if tap("آزمون جامع", wait=7) or tap("شروع", wait=7):
             shot("11-assessment")
         go_home()
 

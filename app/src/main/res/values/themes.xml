@@ -1,8 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The window the Compose tree is drawn on. It used to be #090911, a cold near-black
+         left over from the pre-Atelier palette, so the first frame of the app disagreed
+         with every frame after it. -->
     <style name="Theme.Hadaf.Obsidian" parent="android:Theme.Material.NoActionBar">
-        <item name="android:statusBarColor">#090911</item>
-        <item name="android:navigationBarColor">#090911</item>
-        <item name="android:windowBackground">#090911</item>
+        <item name="android:statusBarColor">@color/hadaf_obsidian</item>
+        <item name="android:navigationBarColor">@color/hadaf_obsidian</item>
+        <item name="android:windowBackground">@color/hadaf_obsidian</item>
+    </style>
+
+    <!-- Launch: the observatory mark on warm obsidian, then hand over to the app theme. -->
+    <style name="Theme.Hadaf.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/hadaf_obsidian</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_mark</item>
+        <item name="windowSplashScreenAnimationDuration">420</item>
+        <item name="postSplashScreenTheme">@style/Theme.Hadaf.Obsidian</item>
     </style>
 </resources>

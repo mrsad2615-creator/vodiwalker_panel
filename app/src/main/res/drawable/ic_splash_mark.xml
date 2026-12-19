@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  HADAF mark — the observatory, at 108dp.
+  Four studios ride one orbit (the same grammar as the home medallion and the
+  radar chart), an inner ring marks the measurement, and the core is the person.
+  Raw cashmere palette: no neon, no blue.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path
+        android:pathData="M55.52,25.04 A29.00,29.00 0 0,1 82.96,52.48"
+        android:strokeColor="#D4725C"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M82.96,55.52 A29.00,29.00 0 0,1 55.52,82.96"
+        android:strokeColor="#548C73"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M52.48,82.96 A29.00,29.00 0 0,1 25.04,55.52"
+        android:strokeColor="#C88B3E"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M25.04,52.48 A29.00,29.00 0 0,1 52.48,25.04"
+        android:strokeColor="#8B6A9F"
+        android:strokeWidth="3.4"
+        android:strokeLineCap="round" />
+
+    <path
+        android:pathData="M70.50,54.00 A16.50,16.50 0 1,1 70.50,54.00"
+        android:strokeColor="#8CF4EFE6"
+        android:strokeWidth="1.8" />
+
+    <path
+        android:pathData="M48.40,54.00 A5.6,5.6 0 1,1 59.60,54.00 A5.6,5.6 0 1,1 48.40,54.00 Z"
+        android:fillColor="#F4EFE6" />
+</vector>

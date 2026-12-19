@@ -1737,14 +1737,15 @@ private fun CompactNotificationPill(
                                 else SignalIce.copy(alpha = 0.18f)
                             )
                             .dynovaPressable(
-                                onClick = { coordinator.onCopyOtpCode(activity.notificationKey, otp) }
+                                enabled = !activity.isTestSimulation,
+                                onClick = { coordinator.onCopyOtpCode(activity.notificationKey, otp, activity.isTestSimulation) }
                             )
                             .padding(horizontal = 7.dp, vertical = 3.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
                         DynovaIcon(
-                            imageVector = if (isOtpCopied) DynovaIcons.Check else DynovaIcons.Copy,
+                            imageVector = if (activity.isTestSimulation) DynovaIcons.Lock else if (isOtpCopied) DynovaIcons.Check else DynovaIcons.Copy,
                             contentDescription = null, tint = if (isOtpCopied) SignalEmerald else SignalIce,
                             size = 11.dp
                         )
@@ -3220,7 +3221,11 @@ private fun ExpandedNotificationActions(
         }
 
         // Action Row: 1-Tap OTP Copy + Custom Keyboard Reply + Native Notification Actions + Open
-        val hasAnyAction = otp != null ||
+        if (otp != null && notif.isTestSimulation) DynovaText(
+            if (isFa) "کد نمونه است و کپی نمی‌شود" else "Sample code; not copied to the clipboard",
+            style = DynovaTheme.typography.caption, color = colors.textSecondary
+        )
+        val hasAnyAction = (otp != null && !notif.isTestSimulation) ||
             (notif.canInlineReply && settings.inlineReplyEnabled && !notif.isContentRedacted) ||
             notif.actions.isNotEmpty() ||
             notif.canOpen
@@ -3230,7 +3235,7 @@ private fun ExpandedNotificationActions(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (otp != null) {
+                if (otp != null && !notif.isTestSimulation) {
                     IslandPillButton(
                         label = if (isOtpCopied) {
                             if (isFa) "کپی شد · $otp" else "Copied · $otp"
@@ -3240,7 +3245,7 @@ private fun ExpandedNotificationActions(
                         icon = if (isOtpCopied) DynovaIcons.Check else DynovaIcons.Copy,
                         accent = if (isOtpCopied) SignalEmerald else SignalIce,
                         filled = true,
-                        onClick = { coordinator.onCopyOtpCode(notif.notificationKey, otp) }
+                        onClick = { coordinator.onCopyOtpCode(notif.notificationKey, otp, notif.isTestSimulation) }
                     )
                 }
                 if (notif.canInlineReply && settings.inlineReplyEnabled && !notif.isContentRedacted) {

@@ -1202,13 +1202,13 @@ class IslandCoordinator(
         return sent
     }
 
-    fun onCopyOtpCode(notificationKey: String, code: String) {
+    fun onCopyOtpCode(notificationKey: String, code: String, simulated: Boolean = false) {
         if (code.isBlank()) return
         hapticEngine.capsuleMorph()
         val samplePresent = testActivities.value.any { activity ->
             activity is IslandActivity.Notification && activity.notificationKey == notificationKey && activity.isTestSimulation
         }
-        if (!samplePresent) notificationEngine.copyOtpCode(notificationKey, code)
+        if (simulated || samplePresent || !notificationEngine.copyOtpCode(notificationKey, code)) return
         _lastCopiedOtp.value = code
         otpBadgeJob?.cancel()
         otpBadgeJob = scope.launch {

@@ -139,3 +139,21 @@ internal fun TorchProductScene(on: Boolean, level: Int, animate: Boolean) {
         })
     }
 }
+
+/** Cached call field follows the web's sweeping five-ridge composition. */
+internal fun Modifier.callSignalField(tint: Color, ringing: Boolean, lightEnabled: Boolean): Modifier =
+    if (!lightEnabled) this else drawWithCache {
+        val ridges = List(5) { index ->
+            val y = index * .045f
+            Path().apply {
+                moveTo(size.width * .04f, size.height * (.69f + y))
+                cubicTo(size.width * .31f, size.height * (.94f + y), size.width * .46f,
+                    size.height * (.37f + y), size.width * .61f, size.height * (.34f + y))
+                cubicTo(size.width * .73f, size.height * (.17f + y), size.width * .86f,
+                    size.height * (.12f + y), size.width * .99f, size.height * (.30f + y))
+            }
+        }
+        val ink = Brush.horizontalGradient(listOf(Color.Transparent, tint.copy(alpha = if (ringing) .40f else .19f), Color.Transparent))
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(.9.dp.toPx())
+        onDrawBehind { ridges.forEach { drawPath(it, ink, style = stroke) } }
+    }

@@ -825,6 +825,7 @@ private fun ExpandedPanelSlot(
                     concertPalette = concertPalette,
                     screenInteractive = screenInteractive,
                     sceneMotion = canAnimateAmbient && isExpanded,
+                    sceneLight = activityLightEnabled,
                     isExpanded = isExpanded,
                     isFa = isFa,
                     onOpenDynovaSettings = onOpenDynovaSettings
@@ -888,6 +889,7 @@ private fun ExpandedActivityBody(
     concertPalette: ConcertPalette,
     screenInteractive: Boolean,
     sceneMotion: Boolean,
+    sceneLight: Boolean,
     isExpanded: Boolean,
     isFa: Boolean,
     onOpenDynovaSettings: (() -> Unit)?
@@ -911,7 +913,9 @@ private fun ExpandedActivityBody(
                 coordinator = coordinator,
                 artworkCache = artworkCache,
                 artworkVersion = artworkVersion,
-                screenInteractive = screenInteractive,
+                screenInteractive = screenInteractive && isExpanded,
+                sceneMotion = sceneMotion,
+                sceneLight = sceneLight,
                 isFa = isFa
             )
         }
@@ -2763,6 +2767,8 @@ private fun ExpandedCallContent(
     artworkCache: ArtworkMemoryCache,
     artworkVersion: Long,
     screenInteractive: Boolean,
+    sceneMotion: Boolean,
+    sceneLight: Boolean,
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
@@ -2774,7 +2780,9 @@ private fun ExpandedCallContent(
         val elapsed = (now - (call.callStartElapsedMs ?: now)).coerceAtLeast(0L)
         "${call.appName} · ${TimeFormatter.formatDuration(elapsed)}"
     }
-    val avatar = remember(call.avatarCacheKey, artworkVersion) { artworkCache.getArtwork(call.avatarCacheKey) }
+    val avatar = remember(call.avatarCacheKey, call.isPrivateRedacted, artworkVersion) {
+        if (call.isPrivateRedacted) null else artworkCache.getArtwork(call.avatarCacheKey)
+    }
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Preview structure: a 58dp ringing avatar orb with the caller's initial, then the name and
@@ -2786,25 +2794,26 @@ private fun ExpandedCallContent(
             else -> call.appName
         }
         val initial = if (call.isPrivateRedacted) "?" else callerLabel.trim().take(1).ifEmpty { "?" }
-        val callAccent = if (incoming) SignalEmerald else SignalEmerald
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        val callAccent = SignalEmerald
+        val openSource = Modifier.dynovaPressable(enabled = call.canOpenCall && !call.isPrivateRedacted && !call.isTestSimulation,
+            onClick = { coordinator.openPrimarySourceApp() })
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).callSignalField(callAccent, incoming, sceneLight), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)) {
             if (avatar != null && !avatar.isRecycled) {
                 Image(bitmap = avatar.asImageBitmap(), contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.size(58.dp).clip(CircleShape)
                         .border(1.dp, callAccent.copy(alpha = .55f), CircleShape)
-                        .dynovaPressable(onClick = { coordinator.openPrimarySourceApp() }))
+                        .then(openSource))
             } else {
-                CallAvatarStage(initial = initial, accent = callAccent, ringing = incoming,
-                    modifier = Modifier.dynovaPressable(onClick = { coordinator.openPrimarySourceApp() }))
+                CallAvatarStage(initial = initial, accent = callAccent, ringing = incoming && sceneMotion, modifier = openSource)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 DynovaText(callerLabel, style = DynovaTheme.typography.title,
                     color = colors.textHeadline, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PanelPulseDot(color = callAccent, size = 5.5.dp, active = screenInteractive)
+                    PanelPulseDot(color = callAccent, size = 5.5.dp, active = sceneMotion)
                     DynovaText(
                         text = if (incoming) (if (isFa) "تماس ورودی" else "Incoming call")
                             else (if (isFa) "در تماس" else "In call"),
@@ -2841,7 +2850,7 @@ private fun ExpandedCallContent(
                 onClick = { if (!coordinator.onEndCall()) android.widget.Toast.makeText(context,
                     if (isFa) "عملیات انجام نشد؛ از برنامهٔ تماس استفاده کنید" else "Action failed; use the call app",
                     android.widget.Toast.LENGTH_SHORT).show() })
-            if (call.canOpenCall && (!incoming || !call.canAnswer || !call.canEnd)) IslandPillButton(
+            if (call.canOpenCall && !call.isTestSimulation && !call.isPrivateRedacted && (!incoming || !call.canAnswer || !call.canEnd)) IslandPillButton(
                 if (isFa) "صفحهٔ تماس" else "Open call", DynovaIcons.ExternalLink, null, false,
                 onClick = { coordinator.openPrimarySourceApp() })
         }
@@ -3645,7 +3654,7 @@ private fun ExpandedConnectivityContent(
                 VolumeDialFrame(
                     icon = if (volPct == 0) DynovaIcons.Silent else icon,
                     tint = dialTint,
-                    onClick = { coordinator.onOpenAudioOutputSwitcher() },
+                    onClick = if (conn.isTestSimulation) null else ({ coordinator.onOpenAudioOutputSwitcher() }),
                     description = if (isFa) "خروجی صدا" else "Audio output")
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically,
@@ -3665,7 +3674,7 @@ private fun ExpandedConnectivityContent(
                         style = DynovaTheme.typography.caption.copy(fontSize = 9.5.sp),
                         color = colors.textSecondary, maxLines = 1)
                 }
-                Box(
+                if (!conn.isTestSimulation) Box(
                     modifier = Modifier
                         .size(32.dp)
                         .clip(CircleShape)
@@ -4781,7 +4790,9 @@ private fun AccessoryLinkPanel(
     val connected = conn.kind == ConnectivityEventKind.HEADPHONES_CONNECTED ||
         conn.kind == ConnectivityEventKind.BLUETOOTH_CONNECTED
     val accent = if (connected) SignalEmerald else colors.textSecondary
-    val info = remember(conn.eventId) { coordinator.accessoryInfo() }
+    val info = remember(conn.eventId, conn.isTestSimulation, connected) {
+        if (connected && !conn.isTestSimulation) coordinator.accessoryInfo() else null
+    }
     val deviceLabel = conn.deviceName?.takeIf { it.isNotBlank() }
         ?: info?.deviceName
         ?: if (isFa) "هدفون" else "Headphones"
@@ -4808,7 +4819,9 @@ private fun AccessoryLinkPanel(
                     PanelPulseDot(color = accent, size = 5.dp, active = connected)
                     DynovaText(
                         text = if (connected) {
-                            if (isFa) "بلوتوث متصل شد" else "Bluetooth connected"
+                            if (conn.kind == ConnectivityEventKind.BLUETOOTH_CONNECTED) {
+                                if (isFa) "بلوتوث متصل شد" else "Bluetooth connected"
+                            } else if (isFa) "هدفون متصل شد" else "Headphones connected"
                         } else {
                             if (isFa) "قطع شد" else "Disconnected"
                         },
@@ -4861,7 +4874,7 @@ private fun AccessoryLinkPanel(
                     }
                 }
             }
-            IslandPillButton(
+            if (!conn.isTestSimulation) IslandPillButton(
                 label = if (isFa) "خروجی صدا" else "Audio output",
                 icon = DynovaIcons.SpeakerOutput,
                 accent = SignalIce, filled = false,

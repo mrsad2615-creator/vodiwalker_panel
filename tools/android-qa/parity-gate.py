@@ -8,6 +8,8 @@ ROOT = Path(__file__).resolve().parents[2]
 WEB = ROOT / 'dynova-preview-legacy.html'
 MATRIX = ROOT / 'docs/android-parity-status.json'
 REQUIRED = {'implementation', 'interaction', 'visual'}
+SCENES = set('MUSIC INCOMING_CALL NOTIFICATION TIMER CHARGING HEADPHONES VOLUME_HUD FOCUS_DND RINGER_SILENT FLASHLIGHT'.split())
+POLICIES = set('home_movie_independence titanium_movie_two_second_hold live_vs_simulated_state persistence_and_upgrade permission_denial_and_resume reduced_motion_and_battery rtl_and_accessibility physical_device_integrations startup_frame_pacing_and_background_work'.split())
 
 
 def main():
@@ -16,9 +18,15 @@ def main():
     if not match:
         raise SystemExit('Web route registry changed; reconcile the Android parity inventory.')
     routes = set(re.findall(r'\b([A-Z][A-Z_]+):', match[1]))
-    missing = routes - status['routes'].keys()
-    if missing:
-        raise SystemExit('Missing web route entries: ' + ', '.join(sorted(missing)))
+    expected = {
+        'routes': routes,
+        'panels': {f'{mode}/{scene}' for mode in ('standard', 'titanium') for scene in SCENES},
+        'cross_cutting': POLICIES,
+    }
+    for group, expected_ids in expected.items():
+        absent = expected_ids - status.get(group, {}).keys()
+        if absent:
+            raise SystemExit(f'Missing {group} entries: ' + ', '.join(sorted(absent)))
     groups = ('routes', 'panels', 'cross_cutting')
     outstanding = []
     for group in groups:

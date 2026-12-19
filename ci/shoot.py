@@ -11,20 +11,32 @@ import re
 import subprocess
 import sys
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 OUT = Path("design-previews/app/shots")
 PKG = "com.hadaf.app"
 APK = os.environ.get("APK", "app/build/outputs/apk/debug/app-debug.apk")
+MIN_SHOTS = int(os.environ.get("MIN_SHOTS", "9"))
+
+ANR_HINTS = ("isn't responding", "is not responding", "پاسخ نمی‌دهد", "باز نمی‌شود")
 
 
-def sh(cmd, timeout=120):
+def sh(cmd, timeout=150):
     return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=timeout)
 
 
 def log(msg):
     print(msg, flush=True)
+
+
+def norm(text):
+    """Persian labels differ by ZWNJ, Arabic/Persian yeh and kaf, and spacing."""
+    text = unicodedata.normalize("NFC", text or "")
+    text = text.replace("\u200c", "").replace("\u200f", "").replace("\u200e", "")
+    text = text.replace("ي", "ی").replace("ك", "ک").replace("ۀ", "ه")
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def wait_boot():
@@ -33,16 +45,19 @@ def wait_boot():
         if "1" in sh("adb shell getprop sys.boot_completed").stdout:
             break
         time.sleep(2)
-    sh("adb shell settings put global window_animation_scale 0")
-    sh("adb shell settings put global transition_animation_scale 0")
-    sh("adb shell settings put global animator_duration_scale 0")
+    for setting in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+        sh("adb shell settings put global %s 0" % setting)
+    # the launcher ANRs on swiftshader and its dialog swallows every tap
+    sh("adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher")
+    sh("adb shell am force-stop com.google.android.apps.nexuslauncher")
     sh("adb shell wm dismiss-keyguard")
+    sh("adb shell settings put secure show_ime_with_hard_keyboard 0")
     time.sleep(2)
-    log("boot ok: " + sh("adb shell getprop ro.build.version.release").stdout.strip())
+    log("boot ok: android " + sh("adb shell getprop ro.build.version.release").stdout.strip())
 
 
 def texts():
-    """Every visible label, in reading order. Doubles as the debug dump."""
+    """Every visible label with its tap point; also the debug dump."""
     sh("adb shell uiautomator dump /sdcard/ui.xml --compressed")
     raw = sh("adb shell cat /sdcard/ui.xml").stdout
     if "<hierarchy" not in raw:
@@ -65,34 +80,56 @@ def texts():
     return out
 
 
+def dismiss_dialogs(visible=None):
+    """Close any 'app isn't responding' sheet so it cannot eat the next tap."""
+    for _ in range(3):
+        visible = visible or texts()
+        hit = [v for v in visible if any(h in v[0] for h in ANR_HINTS)]
+        if not hit:
+            return visible
+        log("  ! dismissing system dialog: %r" % hit[0][0][:60])
+        sh("adb shell input keyevent 4")
+        time.sleep(1.2)
+        for label in ("Wait", "انتظار", "Close app", "بستن برنامه"):
+            point = find(label, visible)
+            if point:
+                sh("adb shell input tap %d %d" % point)
+                time.sleep(1.2)
+                break
+        visible = None
+    return texts()
+
+
 def find(label, visible):
+    target = norm(label)
     for text, x, y in visible:
-        if label == text:
+        if norm(text) == target:
             return x, y
     for text, x, y in visible:
-        if label in text:
+        if target in norm(text):
             return x, y
     return None
 
 
 def tap(label, wait=1.6, visible=None):
-    visible = visible or texts()
+    visible = dismiss_dialogs(visible)
     point = find(label, visible)
     if not point:
         log("  ! tap miss: %r" % label)
-        log("    visible: " + " | ".join(t for t, _, _ in visible)[:1200])
+        log("    visible: " + " | ".join(t for t, _, _ in visible)[:1400])
         return False
     sh("adb shell input tap %d %d" % point)
     time.sleep(wait)
     return True
 
 
-def back(wait=1.2):
+def back(wait=1.1):
     sh("adb shell input keyevent 4")
     time.sleep(wait)
 
 
 def shot(name):
+    dismiss_dialogs()
     data = subprocess.run("adb exec-out screencap -p", shell=True, capture_output=True).stdout
     if len(data) < 10000:
         log("  ! empty screencap for " + name)
@@ -103,61 +140,72 @@ def shot(name):
     return True
 
 
+def go_home():
+    """Back out until the dock is on screen (studios are immersive)."""
+    for _ in range(5):
+        visible = dismiss_dialogs()
+        if find("پیشرفت", visible) and find("خانه", visible):
+            return True
+        back(1.4)
+    return False
+
+
+def open_studio(studio, prefix, exercise):
+    if not tap(studio, wait=3):
+        go_home()
+        return
+    shot(prefix + "-lab")
+    if not tap(exercise, wait=3):
+        go_home()
+        return
+    shot(prefix + "-brief")
+    if tap("شروع", wait=9):
+        shot(prefix + "-arena")
+    go_home()
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     for old in OUT.glob("*.png"):
         old.unlink()
     wait_boot()
 
-    install = sh("adb install -r -g " + APK, timeout=300)
+    install = sh("adb install -r -g " + APK, timeout=400)
     if install.returncode != 0:
         log(install.stdout + install.stderr)
         return 1
     sh("adb shell pm clear " + PKG)
-    sh("adb shell am start -W -n %s/.MainActivity" % PKG, timeout=120)
-    time.sleep(8)
+    sh("adb shell am start -W -n %s/.MainActivity" % PKG, timeout=150)
+    time.sleep(10)
 
+    log("visible on launch: " + " | ".join(t for t, _, _ in texts())[:900])
     shot("01-welcome")
-    tap("ورود به آتلیه هدف", wait=6)
+    tap("ورود به آتلیه هدف", wait=7)
     shot("02-home")
 
-    # each studio: overview -> first exercise briefing -> arena
-    for studio, prefix in [("بینایی", "03-vision"), ("تایپ", "04-type"),
-                           ("تندخوانی", "05-read"), ("تمرکز", "06-brain")]:
-        if not tap(studio, wait=3):
-            back(2)
-            continue
-        shot(prefix + "-lab")
-        visible = texts()
-        opened = False
-        for label, _, _ in visible:
-            if len(label) > 18 and "تمرین" not in label and "آزمایشگاه" not in label:
-                if tap(label, wait=3):
-                    opened = True
-                    break
-        if opened:
-            shot(prefix + "-brief")
-            if tap("شروع", wait=8):
-                shot(prefix + "-arena")
-                back(2)
-            back(2)
-        back(2)
+    open_studio("بینایی", "03-vision", "جستجوی دیداری")
+    open_studio("تایپ", "04-type", "اسپرینت زمان‌سنجی")
+    open_studio("تندخوانی", "05-read", "ارائه سریالی")
+    open_studio("تمرکز", "06-brain", "حافظه کاری")
 
-    # dock destinations
-    for label, name in [("پیشرفت", "07-analytics"), ("برنامه", "08-library"),
-                        ("تنظیمات", "09-settings")]:
-        if tap(label, wait=3):
-            shot(name)
-    tap("خانه", wait=3)
-    shot("10-home-return")
+    if tap("پیشرفت", wait=4):
+        shot("07-analytics")
+        if tap("شروع", wait=6):
+            shot("08-assessment")
+            go_home()
+    if tap("برنامه", wait=4):
+        shot("09-library")
+    if tap("تنظیمات", wait=4):
+        shot("10-settings")
+        sh("adb shell input swipe 540 1900 540 700 300")
+        time.sleep(1.5)
+        shot("11-settings-vault")
 
-    # the offline vault view is the deepest settings state
-    tap("تنظیمات", wait=3)
-    sh("adb shell input swipe 540 1800 540 700 320")
-    time.sleep(1.5)
-    shot("11-settings-vault")
-
-    log("captured %d screenshots" % len(list(OUT.glob("*.png"))))
+    captured = sorted(p.name for p in OUT.glob("*.png"))
+    log("captured %d: %s" % (len(captured), ", ".join(captured)))
+    if len(captured) < MIN_SHOTS:
+        log("!! fewer screens than expected (%d < %d)" % (len(captured), MIN_SHOTS))
+        return 1
     return 0
 
 

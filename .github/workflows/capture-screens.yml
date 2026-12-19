@@ -54,6 +54,7 @@ jobs:
         uses: reactivecircus/android-emulator-runner@v2
         env:
           APK: app/build/outputs/apk/debug/app-debug.apk
+          MIN_SHOTS: "9"
         with:
           api-level: 34
           target: google_apis

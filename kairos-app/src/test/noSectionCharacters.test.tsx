@@ -79,15 +79,19 @@ describe('section characters are gone', () => {
     for (const room of ROOMS) {
       fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'بیشتر' }));
       fireEvent.click(await screen.findByRole('button', { name: `بخش ${room.label}` }));
+      // Routes animate with AnimatePresence mode="sync": the previous room stays
+      // mounted until its exit finishes, so count heroes only once it has left.
       await waitFor(() => {
         expect(screen.queryByRole('status', { name: 'در حال آماده‌سازی بخش' })).toBeNull();
         expect(visibleRoom().textContent?.trim().length ?? 0).toBeGreaterThan(20);
-        if (room.flagship) expect(visibleRoom().querySelector(`[data-flagship="${room.flagship}"]`)).not.toBeNull();
+        const heroes = visibleRoom().querySelectorAll('.flagship-hero');
+        expect(heroes).toHaveLength(room.flagship ? 1 : 0);
+        if (room.flagship) expect(heroes[0]).toHaveAttribute('data-flagship', room.flagship);
       }, { timeout: 15000 });
       expectNoCharacter(document);
-      const heroes = visibleRoom().querySelectorAll('.flagship-hero');
-      expect(heroes).toHaveLength(room.flagship ? 1 : 0);
-      if (room.flagship) expect(within(heroes[0] as HTMLElement).getByRole('heading', { level: 1 })).toBeInTheDocument();
+      const hero = visibleRoom().querySelector<HTMLElement>('.flagship-hero');
+      if (room.flagship) expect(within(hero as HTMLElement).getByRole('heading', { level: 1 })).toBeInTheDocument();
+      else expect(hero).toBeNull();
     }
   }, 120_000);
 });

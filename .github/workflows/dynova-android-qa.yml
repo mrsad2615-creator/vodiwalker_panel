@@ -7,6 +7,8 @@ on:
     paths:
       - 'DYNOVA/**'
       - 'dynova-preview.html'
+      - 'dynova-preview-legacy.html'
+      - 'docs/android-parity-status.json'
       - 'tools/android-qa/**'
       - '.github/workflows/dynova-android-qa.yml'
 
@@ -19,6 +21,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
+      - name: Require complete web parity before building Android
+        if: github.ref_name == 'arena/fe082a9b-vodiwalker-panel'
+        working-directory: ${{ github.workspace }}
+        run: python3 tools/android-qa/parity-gate.py
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

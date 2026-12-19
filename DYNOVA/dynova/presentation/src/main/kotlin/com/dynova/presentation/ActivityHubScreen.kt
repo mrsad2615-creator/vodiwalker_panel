@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -25,9 +25,9 @@ import com.dynova.overlay.TestScenario
 @Composable
 internal fun ActivityHubScreen(deps: DynovaAppDependencies, bottomInset: Dp, onBack: () -> Unit) {
     val coordinator = deps.coordinator
-    val settings by coordinator.settingsRepository.settings.collectAsState()
-    val active by coordinator.timerEngine.activeTimer.collectAsState()
-    val preview by coordinator.activeTestScenario.collectAsState()
+    val settings by coordinator.settingsRepository.settings.collectAsStateWithLifecycle()
+    val active by coordinator.timerEngine.activeTimer.collectAsStateWithLifecycle()
+    val preview by coordinator.activeTestScenario.collectAsStateWithLifecycle()
     val colors = DynovaTheme.colors
     val fa = DynovaTheme.isPersian
     fun text(persian: String, english: String) = if (fa) persian else english

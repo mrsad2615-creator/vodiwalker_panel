@@ -18,7 +18,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableLongStateOf
 import kotlinx.coroutines.isActive
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,18 +68,18 @@ import kotlin.math.roundToInt
 internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     onNavigate: (DynovaScreen) -> Unit, onToggleMaster: (Boolean) -> Unit) {
     val coord = deps.coordinator
-    val settings by coord.settingsRepository.settings.collectAsState()
-    val storageStatus by coord.settingsRepository.settingsStorageStatus.collectAsState()
-    val presentation by coord.presentation.collectAsState()
-    val stats by coord.settingsRepository.dailyStats.collectAsState()
-    val battery by coord.batteryMonitor.batteryState.collectAsState()
-    val health by coord.diagnostics.health.collectAsState()
-    val attachedEngine by DynovaOverlayRuntime.activeEngine.collectAsState()
-    val superFailed by DynovaOverlayRuntime.superWindowFailed.collectAsState()
-    val permission by deps.permissionRepository.permissions.collectAsState()
-    val qa by coord.quickActionState.collectAsState()
-    val screenOn by coord.batteryMonitor.isScreenInteractive.collectAsState()
-    val test by coord.activeTestScenario.collectAsState()
+    val settings by coord.settingsRepository.settings.collectAsStateWithLifecycle()
+    val storageStatus by coord.settingsRepository.settingsStorageStatus.collectAsStateWithLifecycle()
+    val presentation by coord.presentation.collectAsStateWithLifecycle()
+    val stats by coord.settingsRepository.dailyStats.collectAsStateWithLifecycle()
+    val battery by coord.batteryMonitor.batteryState.collectAsStateWithLifecycle()
+    val health by coord.diagnostics.health.collectAsStateWithLifecycle()
+    val attachedEngine by DynovaOverlayRuntime.activeEngine.collectAsStateWithLifecycle()
+    val superFailed by DynovaOverlayRuntime.superWindowFailed.collectAsStateWithLifecycle()
+    val permission by deps.permissionRepository.permissions.collectAsStateWithLifecycle()
+    val qa by coord.quickActionState.collectAsStateWithLifecycle()
+    val screenOn by coord.batteryMonitor.isScreenInteractive.collectAsStateWithLifecycle()
+    val test by coord.activeTestScenario.collectAsStateWithLifecycle()
     val colors = DynovaTheme.colors
     val fa = DynovaTheme.isPersian
     val scope = rememberCoroutineScope()
@@ -88,7 +90,10 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
         .firstOrNull()
     var homeMusicPosMs by remember { mutableLongStateOf(-1L) }
     var demoPosMs by remember { mutableLongStateOf(0L) }
-    LaunchedEffect(homeMusicActive?.trackSignature, homeMusicActive?.isPlaying, screenOn, companionDemo) {
+    val lifecycleState by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.CREATED)
+    val canTickHome = screenOn && lifecycleState.isAtLeast(Lifecycle.State.STARTED)
+    LaunchedEffect(homeMusicActive?.trackSignature, homeMusicActive?.isPlaying, canTickHome, companionDemo) {
+        if (!canTickHome) return@LaunchedEffect
         if (companionDemo) {
             val start = coord.clock.elapsedRealtime()
             while (isActive) {
@@ -98,7 +103,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
         } else {
             demoPosMs = 0L
             val m = homeMusicActive
-            if (m == null || !m.isPlaying || !screenOn) {
+            if (m == null || !m.isPlaying) {
                 homeMusicPosMs = -1L
             } else {
                 while (isActive) {
@@ -443,9 +448,9 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
 internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, onNavigate: (DynovaScreen) -> Unit) {
     val fa = DynovaTheme.isPersian
     val colors = DynovaTheme.colors
-    val settings by deps.coordinator.settingsRepository.settings.collectAsState()
-    val volume by deps.coordinator.mediaVolumePercent.collectAsState()
-    val attachedEngine by DynovaOverlayRuntime.activeEngine.collectAsState()
+    val settings by deps.coordinator.settingsRepository.settings.collectAsStateWithLifecycle()
+    val volume by deps.coordinator.mediaVolumePercent.collectAsStateWithLifecycle()
+    val attachedEngine by DynovaOverlayRuntime.activeEngine.collectAsStateWithLifecycle()
     val active = settings.islandEnabled && !settings.temporarilyHidden && !settings.movieModeActive() &&
         attachedEngine != ActiveOverlayEngine.NONE
     DynovaPageColumn(title = if (fa) "تنظیمات" else "Settings",

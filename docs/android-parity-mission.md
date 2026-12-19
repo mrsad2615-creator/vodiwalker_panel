@@ -22,3 +22,6 @@
 4. Retain a verified debug APK as CI evidence only after gates pass. No public release or permission escalation in CI.
 
 Run `50503634008`: debug build passed; regression suite returned 7 failures out of 1376 tests and prevented emulator/APK delivery. This branch moved the new overlay colors out of hardcoded hex literals; remaining failures require separate diagnosis and a fresh CI run.
+
+## No partial APKs on this branch
+The user confirmed that the earlier QA APK opens and works. It remains a historical test artifact only. Do not assemble or distribute a new Android APK from this branch until the web-to-native inventory is complete. `android-parity-status.json` tracks the 13 web routes, 10 scenarios in each mode, and cross-cutting behavior. Each entry needs independently reviewable implementation, interaction, and visual acceptance evidence before marking it complete. Keep fields blank where prior testing does not establish full web parity. The branch CI runs `tools/android-qa/parity-gate.py` before Android build; browser checks can still run independently. Record performance measurements separately; lifecycle-aware subscriptions are not proof of a measured speedup.

@@ -43,6 +43,7 @@ import { useApp } from '@/context/AppContext';
 import { useMotionLevel } from '@/lib/useAppearance';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { KairosLogoMark } from '@/components/ui/KairosMark';
@@ -388,6 +389,8 @@ export function SettingsPage() {
           ))}
         </nav>
       </FlagshipHero>
+
+      <SmartLens section="settings" />
 
       {/* PROFILE & DAILY GOALS */}
       <section id="settings-profile" tabIndex={-1} aria-labelledby="settings-profile-title" className="flagship-panel settings-group">

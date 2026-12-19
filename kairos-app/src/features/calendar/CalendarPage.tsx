@@ -42,6 +42,7 @@ import { triggerHaptic } from '@/lib/native';
 import { useApp } from '@/context/AppContext';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
@@ -415,6 +416,8 @@ export function CalendarPage() {
           </div>
         </div>
       </FlagshipHero>
+
+      <SmartLens section="calendar" />
 
       {pendingCalendar && calendarPreview && (
         <section role="region" aria-label="پیش‌نمایش ورود تقویم" className="flagship-panel flagship-panel--accent space-y-3 text-xs leading-6 text-[var(--text)]">

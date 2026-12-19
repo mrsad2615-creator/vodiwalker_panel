@@ -3,6 +3,7 @@ import { m } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BookOpen, CalendarCheck, CalendarDays, Cards, CheckCircle2, ChevronLeft, ChevronRight, Clock, GraduationCap, Plus, Target } from '@/components/ui/icons';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { SmartLens } from '@/components/intel/SmartLens';
 import { Numeric } from '@/components/ui/Numeric';
 import { sectionEyebrow } from '@/lib/sections';
 import { useApp } from '@/context/AppContext';
@@ -312,6 +313,8 @@ export function PlannerPage() {
         {upcomingExams[0] && <span className="planner-exam-pill"><GraduationCap size={14} weight="duotone" aria-hidden="true" />آزمون بعدی: {upcomingExams[0].title} · {formatJalaaliFull(upcomingExams[0].examDate!).compact}</span>}
       </div>
     </FlagshipHero>
+
+    <SmartLens section="planner" />
 
     <nav className="flagship-tabs planner-tabs" aria-label="ابزارهای برنامه‌ریزی">
       {tabs.map((item) => {

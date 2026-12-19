@@ -6,6 +6,7 @@ import { addDays, formatJalaaliShort, getTodayKey, toDateKey } from '@/lib/date'
 import { clearKnowledgeDraft, readKnowledgeDraft, writeKnowledgeDraft } from '@/lib/knowledgeDraft';
 import type { KnowledgeNote } from '@/types/domain';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { SmartLens } from '@/components/intel/SmartLens';
 import { Numeric } from '@/components/ui/Numeric';
 import { KnowledgeScene } from '@/components/scenes/KnowledgeScene';
 import { hashString } from '@/components/scenes/sceneMath';
@@ -282,6 +283,8 @@ export function KnowledgePage() {
         </div>
       )}
     </FlagshipHero>
+
+    <SmartLens section="knowledge" />
 
     <div className="grid grid-cols-1 gap-4">
       {notes.length > 0 && (

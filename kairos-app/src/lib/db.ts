@@ -34,6 +34,8 @@ export const DEFAULT_SETTINGS: UserSettings = {
   accentColor: DEFAULT_APPEARANCE.accent,
   backgroundId: DEFAULT_APPEARANCE.backgroundId,
   motionLevel: DEFAULT_APPEARANCE.motionLevel,
+  // motionAuto is deliberately absent: a row without the flag and with the
+  // default level reads as the automatic, battery-driven mode (motionGovernor).
   homeMode: 'cinematic',
   displayName: 'کاربر کایروس',
   dailyFocusGoalMinutes: 120,

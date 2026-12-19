@@ -18,6 +18,8 @@ import '@/styles/habit-day-status.css';
 import '@/styles/section-flagship.css';
 import '@/styles/room-scenes.css';
 import '@/styles/room-features.css';
+import '@/styles/signature.css';
+import '@/styles/living-shell.css';
 import { startSafeAreaSync } from '@/lib/safeArea';
 import { bootstrapAppearance } from '@/lib/theme';
 import { installAudioUnlock } from '@/lib/audioContext';

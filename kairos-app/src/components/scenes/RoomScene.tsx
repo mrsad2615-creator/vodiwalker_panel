@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react';
+import type { NavTab } from '@/types/domain';
 import { SCENE_H, SCENE_W } from './sceneMath';
 
-export type SceneRoom = 'knowledge' | 'assistant' | 'settings' | 'planner' | 'calendar';
+export type SceneRoom = NavTab;
 /** `active` = the room is doing something for the user right now (for example answering). */
 export type SceneState = 'idle' | 'active';
 
@@ -50,7 +51,8 @@ interface RoomSceneProps {
  * - no characters or figures: abstract geometry drawn from the room's own data;
  * - transform/opacity animation only, declared under prefers-reduced-motion:
  *   no-preference and the in-app motion level (STANDARD = still picture);
- * - one accent: every colour comes from the theme tokens.
+ * - theme colours only: inside a scene the accent tokens point at the room's
+ *   decorative signature hue (signature.css), so the art carries the room colour.
  */
 export function RoomScene({ room, state = 'idle', mood, children }: RoomSceneProps) {
   const ref = useRef<HTMLDivElement>(null);

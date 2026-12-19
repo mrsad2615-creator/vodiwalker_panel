@@ -1,7 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react';
 import type { PhosphorIcon } from '@/components/ui/icons';
+import type { NavTab } from '@/types/domain';
 
-export type FlagshipSection = 'knowledge' | 'assistant' | 'settings' | 'planner' | 'calendar';
+/** Every room opens with one flagship hero. */
+export type FlagshipSection = NavTab;
 
 export interface FlagshipStat {
   label: string;
@@ -40,9 +42,10 @@ interface FlagshipHeroProps {
  *
  * One rhythm for every upgraded section: emblem, eyebrow, title, one line of
  * context, an instrument stage (real numbers beside the room's living scene),
- * then the room's own command surface. Rooms are told apart by composition — the
- * scene's motif and motion — never by a second palette: everything uses the
- * single accent token, so a theme change recolours every hero at once.
+ * then the room's own command surface. Rooms are told apart by composition (the
+ * scene's motif and motion) and by their decorative signature hue: the art,
+ * glows and seams take the room's signature (signature.css), while every
+ * control inside the hero keeps the user's single accent.
  */
 export function FlagshipHero({
   section,

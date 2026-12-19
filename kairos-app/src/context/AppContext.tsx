@@ -21,6 +21,7 @@ import { db, ensureSettings, setTaskStatus, updateSettings } from '@/lib/db';
 import { useHabits, useHabitLogs, useSettings, useTasks } from '@/lib/queries';
 import { getTodayKey } from '@/lib/date';
 import { applyAppearance, cacheAppearance, normalizeAppearance } from '@/lib/theme';
+import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
 import { createId } from '@/lib/format';
 import { initNativeShell, triggerHaptic } from '@/lib/native';
 import {
@@ -224,16 +225,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // Appearance: accent, environment and motion level are tokens on :root.
   // Applying them here keeps the DB row as the single source of truth while the
-  // synchronous cache (main.tsx) guarantees a flash-free next boot.
+  // synchronous cache (main.tsx) guarantees a flash-free next boot. The motion
+  // level written is the *effective* one: an automatic preference follows the
+  // battery (see lib/motionGovernor), so the cache also boots at the last level.
+  const effectiveMotion = useEffectiveMotion(settings).level;
   useEffect(() => {
     const appearance = normalizeAppearance({
       accent: settings.accentColor,
       backgroundId: settings.backgroundId,
-      motionLevel: settings.motionLevel,
+      motionLevel: effectiveMotion,
     });
     applyAppearance(appearance);
     cacheAppearance(appearance);
-  }, [settings.accentColor, settings.backgroundId, settings.motionLevel]);
+  }, [settings.accentColor, settings.backgroundId, effectiveMotion]);
 
   // Sync Native Android LocalNotifications whenever tasks or notification toggle change
   useEffect(() => {
@@ -863,4 +867,9 @@ export function useApp() {
   const ctx = useContext(AppContext);
   if (!ctx) throw new Error('useApp must be used inside AppProvider');
   return ctx;
+}
+
+/** The app context when present (decorative widgets that also render standalone). */
+export function useOptionalApp(): AppContextValue | null {
+  return useContext(AppContext);
 }

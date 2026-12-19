@@ -19,6 +19,15 @@ import {
   readCachedAppearance,
   type MotionLevel,
 } from '@/lib/theme';
+import { BATTERY_LOW_LEVEL, describeMotion, motionPreferenceOf, resolveMotion, type MotionPreference } from '@/lib/motionGovernor';
+import { useBatteryStatus } from '@/lib/battery';
+
+const MOTION_CHOICES: { id: MotionPreference; label: string; hint: string }[] = [
+  { id: 'auto', label: 'AUTO', hint: `هوشمند با باتری — بالاترین سطح، از ${(BATTERY_LOW_LEVEL * 100).toLocaleString('fa-IR')}٪ به پایین سبک` },
+  { id: 'ultra', label: MOTION_LABELS.ultra.label, hint: MOTION_LABELS.ultra.hint },
+  { id: 'cinematic', label: MOTION_LABELS.cinematic.label, hint: 'موشن کامل و متعادل' },
+  { id: 'standard', label: MOTION_LABELS.standard.label, hint: MOTION_LABELS.standard.hint },
+];
 
 /**
  * Appearance Studio — the only place in the app that writes the accent.
@@ -43,7 +52,10 @@ export function AppearanceStudio() {
 
   const [accent, setAccent] = useState(persisted.accent);
   const [hexDraft, setHexDraft] = useState(persisted.accent);
-  const [motion, setMotion] = useState<MotionLevel>(persisted.motionLevel);
+  const persistedPreference = motionPreferenceOf({ motionLevel: settings.motionLevel, motionAuto: settings.motionAuto });
+  const [motion, setMotion] = useState<MotionPreference>(persistedPreference);
+  const battery = useBatteryStatus();
+  const effective = useMemo(() => resolveMotion(motion, battery), [motion, battery]);
   const [backgroundId, setBackgroundId] = useState(persisted.backgroundId);
   const saveTimer = useRef<number | null>(null);
 
@@ -51,9 +63,9 @@ export function AppearanceStudio() {
   useEffect(() => {
     setAccent(persisted.accent);
     setHexDraft(persisted.accent);
-    setMotion(persisted.motionLevel);
+    setMotion(persistedPreference);
     setBackgroundId(persisted.backgroundId);
-  }, [persisted.accent, persisted.motionLevel, persisted.backgroundId]);
+  }, [persisted.accent, persistedPreference, persisted.backgroundId]);
 
   const derived = useMemo(() => deriveAccent(accent), [accent]);
   const onInk = contrastRatio(derived.fg, 'var(--bg)');
@@ -61,8 +73,11 @@ export function AppearanceStudio() {
   const isBrand = accent.toUpperCase() === DEFAULT_ACCENT.toUpperCase();
 
   const persist = useCallback(
-    (next: { accent: string; backgroundId: typeof backgroundId; motionLevel: MotionLevel }) => {
-      const appearance = normalizeAppearance(next);
+    (next: { accent: string; backgroundId: typeof backgroundId; motion: MotionPreference }) => {
+      const auto = next.motion === 'auto';
+      const stored: MotionLevel = auto ? 'cinematic' : next.motion as MotionLevel;
+      // Paint with the level the governor would pick right now; store the preference.
+      const appearance = normalizeAppearance({ accent: next.accent, backgroundId: next.backgroundId, motionLevel: resolveMotion(next.motion, battery).level });
       applyAppearance(appearance);
       cacheAppearance(appearance);
       if (saveTimer.current) window.clearTimeout(saveTimer.current);
@@ -70,11 +85,12 @@ export function AppearanceStudio() {
         void updateSettings({
           accentColor: appearance.accent,
           backgroundId: appearance.backgroundId,
-          motionLevel: appearance.motionLevel,
+          motionLevel: stored,
+          motionAuto: auto,
         });
       }, 240);
     },
-    []
+    [battery]
   );
 
   useEffect(() => {
@@ -88,19 +104,19 @@ export function AppearanceStudio() {
     if (!normalized) return;
     setAccent(normalized);
     setHexDraft(normalized);
-    persist({ accent: normalized, backgroundId, motionLevel: motion });
+    persist({ accent: normalized, backgroundId, motion });
     if (!silent) void triggerHaptic('light', settings.hapticsEnabled);
   };
 
   const chooseBackground = (id: typeof backgroundId) => {
     setBackgroundId(id);
-    persist({ accent, backgroundId: id, motionLevel: motion });
+    persist({ accent, backgroundId: id, motion });
     void triggerHaptic('light', settings.hapticsEnabled);
   };
 
-  const chooseMotion = (level: MotionLevel) => {
+  const chooseMotion = (level: MotionPreference) => {
     setMotion(level);
-    persist({ accent, backgroundId, motionLevel: level });
+    persist({ accent, backgroundId, motion: level });
     void triggerHaptic('light', settings.hapticsEnabled);
   };
 
@@ -108,20 +124,22 @@ export function AppearanceStudio() {
     setAccent(DEFAULT_APPEARANCE.accent);
     setHexDraft(DEFAULT_APPEARANCE.accent);
     setBackgroundId(DEFAULT_APPEARANCE.backgroundId);
-    setMotion(DEFAULT_APPEARANCE.motionLevel);
-    persist(DEFAULT_APPEARANCE);
+    setMotion('auto');
+    persist({ accent: DEFAULT_APPEARANCE.accent, backgroundId: DEFAULT_APPEARANCE.backgroundId, motion: 'auto' });
     void triggerHaptic('success', settings.hapticsEnabled);
     pushToast({ title: 'ظاهر به برند اصلی کایروس برگشت', tone: 'default' });
   };
 
   // If the cache disagrees with the DB (fresh install), trust the DB row.
+  const persistedLevel = resolveMotion(persistedPreference, battery).level;
   useEffect(() => {
     const cached = readCachedAppearance();
     if (cached.accent !== persisted.accent || cached.backgroundId !== persisted.backgroundId) {
-      applyAppearance(persisted);
-      cacheAppearance(persisted);
+      const appearance = { ...persisted, motionLevel: persistedLevel };
+      applyAppearance(appearance);
+      cacheAppearance(appearance);
     }
-  }, [persisted]);
+  }, [persisted, persistedLevel]);
 
   const previewSurface = 'var(--surface-2)';
 
@@ -296,36 +314,41 @@ export function AppearanceStudio() {
 
       {/* ---------- Motion level ---------- */}
       <div className="space-y-1.5 pt-1">
-        <p className="text-[11px] font-semibold text-[var(--text-2)]">سطح موشن</p>
-        <div className="grid grid-cols-3 gap-1.5">
-          {(Object.keys(MOTION_LABELS) as MotionLevel[]).map((level) => {
-            const active = level === motion;
+        <p className="text-[12px] font-semibold text-[var(--text-2)]">سطح موشن</p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {MOTION_CHOICES.map((choice) => {
+            const active = choice.id === motion;
             return (
               <button
-                key={level}
+                key={choice.id}
                 type="button"
-                onClick={() => chooseMotion(level)}
+                onClick={() => chooseMotion(choice.id)}
                 aria-pressed={active}
-                className={`rounded-[12px] border px-2 py-2 text-center transition ${
+                data-motion-choice={choice.id}
+                className={`min-h-11 rounded-[12px] border px-2.5 py-2 text-start transition ${
                   active
                     ? 'border-[var(--accent)] bg-[var(--accent-soft)]'
                     : 'border-[var(--border)] bg-[var(--surface-1)]'
                 }`}
               >
                 <span
-                  className={`font-display-caps block text-[9px] font-bold ${
+                  className={`font-display-caps block text-[12px] font-bold ${
                     active ? 'text-[var(--accent-fg)]' : 'text-[var(--text-2)]'
                   }`}
                 >
-                  {MOTION_LABELS[level].label}
+                  {choice.label}
                 </span>
-                <span className="mt-0.5 block text-[8px] leading-3 text-[var(--text-3)]">
-                  {MOTION_LABELS[level].hint}
+                <span className="mt-0.5 block text-[12px] leading-5 text-[var(--text-3)]">
+                  {choice.hint}
                 </span>
               </button>
             );
           })}
         </div>
+        <p className="motion-governor-line" data-reason={effective.reason} data-level={effective.level}>
+          <span className="motion-governor-line__dot" aria-hidden="true" />
+          <span>{describeMotion(effective)}</span>
+        </p>
       </div>
     </section>
   );

@@ -40,6 +40,7 @@ import {
 } from '@/lib/notifications';
 import { isNativeAndroid, triggerHaptic } from '@/lib/native';
 import { useApp } from '@/context/AppContext';
+import { useMotionLevel } from '@/lib/useAppearance';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
@@ -84,6 +85,8 @@ function jumpToGroup(id: string, flash = false) {
 
 export function SettingsPage() {
   const { settings, pushToast, focus, setFocusLinkedTask } = useApp();
+  // The dial shows the level actually running (battery-governed in auto mode).
+  const effectiveMotion = useMotionLevel();
   // The CSV export reads the same live rows the rest of the app draws from.
   const tasks = useTasks();
   const habits = useHabits();
@@ -348,7 +351,7 @@ export function SettingsPage() {
           { label: 'هدف وظایف', value: <Numeric value={settings.dailyTaskGoal} /> },
           { label: 'نسخه', value: <Numeric value={APP_VERSION} /> },
         ]}
-        scene={<SettingsScene hue={accentHue} motion={settings.motionLevel ?? 'cinematic'} backgroundIndex={backgroundIndex} />}
+        scene={<SettingsScene hue={accentHue} motion={effectiveMotion} backgroundIndex={backgroundIndex} />}
       >
         <div className="settings-search">
           <label className="sr-only" htmlFor="settings-search-input">جست‌وجوی تنظیمات</label>

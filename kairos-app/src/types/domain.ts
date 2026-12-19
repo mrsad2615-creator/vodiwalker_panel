@@ -240,6 +240,11 @@ export interface UserSettings {
   accentColor: string;
   backgroundId: BackgroundId;
   motionLevel: MotionLevel;
+  /**
+   * Automatic motion: follow the battery (top level above 30 %, light at or
+   * below 30 % while discharging). Absent on older rows — see motionPreferenceOf.
+   */
+  motionAuto?: boolean;
   /** Home board layout: cinematic (default), compact grid, detailed. */
   homeMode: HomeMode;
   /** Each section derives its own hue + environment from the accent. */

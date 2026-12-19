@@ -1,0 +1,37 @@
+name: DYNOVA Design Audit
+on:
+  workflow_dispatch:
+  push:
+    branches: ['arena/**']
+    paths: ['dynova-preview-legacy.html', 'assets/preview/**', 'tools/serve_preview.py', 'tools/design-audit/**', '.github/workflows/dynova-design-audit.yml']
+  pull_request:
+    paths: ['dynova-preview-legacy.html', 'assets/preview/**', 'tools/serve_preview.py', 'tools/design-audit/**', '.github/workflows/dynova-design-audit.yml']
+permissions:
+  contents: read
+jobs:
+  design:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tools/design-audit/package-lock.json
+      - run: npm ci --prefix tools/design-audit
+      - run: npx --prefix tools/design-audit playwright install --with-deps chromium
+      - name: Score design and capture evidence
+        run: |
+          python3 -u tools/serve_preview.py 8000 > /tmp/dynova-design-server.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ -o /dev/null; then break; fi
+            sleep 1
+          done
+          npm run --prefix tools/design-audit audit
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: dynova-design-evidence
+          path: qa-output/design/
+          if-no-files-found: warn

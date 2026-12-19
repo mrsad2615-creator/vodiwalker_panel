@@ -2,7 +2,7 @@
 """Serve the DYNOVA internal preview so that the ROOT URL is the app itself.
 
 Using `python -m http.server` in the repo root makes "/" return a directory listing, which
-looks like a broken preview. This server maps "/" (and a few aliases) to dynova-preview.html,
+looks like a broken preview. This server maps "/" to the internal reference bundle,
 refuses to list directories, and keeps everything inside the repo root.
 
 Usage:
@@ -14,7 +14,8 @@ import socketserver
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-APP = "/dynova-preview.html"
+APP = "/dynova-preview-legacy.html"
+REDESIGN = "/dynova-preview.html"
 
 CTYPES = {
     ".html": "text/html; charset=utf-8",
@@ -40,6 +41,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         path = self.path.split("?")[0].split("#")[0]
         if path in ("/", "/index.html", "/preview", "/dynova"):
             path = APP
+        elif path == "/redesign":
+            path = REDESIGN
 
         target = os.path.abspath(os.path.join(ROOT, path.lstrip("/")))
         inside = target == ROOT or target.startswith(ROOT + os.sep)

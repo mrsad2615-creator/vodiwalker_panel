@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="168" viewBox="0 0 400 168" fill="none">
+ <defs>
+ <linearGradient id="silver" x2="1" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#fff" stop-opacity=".14"/><stop offset=".5" stop-color="#ddd" stop-opacity=".76"/><stop offset="1" stop-color="#888" stop-opacity=".14"/></linearGradient>
+ <pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><path d="M16 0H0v16" stroke="#fff" stroke-opacity=".12"/></pattern>
+ <pattern id="vent" width="8" height="8" patternUnits="userSpaceOnUse"><path d="M0 8L8 0" stroke="#ddd" stroke-opacity=".25"/></pattern>
+ <g id="dial" stroke="url(#silver)"><circle r="68"/><circle r="61" stroke-dasharray="1 4"/><circle r="52"/><path d="M0-74v12m74 62H62M0 74V62m-74-62h12"/></g>
+ </defs>
+ <g id="timer"><use href="#dial" x="200" y="84"/><path d="M0 84h110m180 0h110M18 55h76m212 0h76M28 113h76m192 0h76" stroke="url(#silver)"/><path d="M20 64h69v40H20zM311 64h69v40h-69z" fill="url(#vent)"/></g>
+ <g id="call" stroke="url(#silver)"><path d="M5 133h63l36-34h64l35-30h72l39-40h80M5 146h74l36-34h65l34-30h72l39-40h68M5 159h85l36-34h65l34-30h72l39-40h57"/><circle cx="314" cy="29" r="4"/><circle cx="203" cy="69" r="4"/></g>
+ <g id="music" stroke="url(#silver)"><path d="M0 136Q100 74 200 120T400 103M0 148Q100 85 200 132T400 116M0 160Q100 96 200 144T400 128"/><ellipse cx="323" cy="71" rx="67" ry="31" transform="rotate(-24 323 71)"/><circle cx="323" cy="71" r="43"/></g>
+ <g id="battery"><path d="M24 47h330v78H24z" fill="url(#grid)" stroke="url(#silver)"/><path d="M354 68h19v36h-19M32 135h318" stroke="url(#silver)"/></g>
+ <g id="volume"><path d="M12 25h376v118H12z" fill="url(#grid)"/><path d="M6 84h388M24 65h48l30-23 37 65 27-37 33 14 30-11 38 24 31-41 24 28h54" stroke="url(#silver)"/></g>
+ <g id="focus" stroke="url(#silver)"><circle cx="200" cy="84" r="64"/><circle cx="200" cy="84" r="74" stroke-dasharray="36 13"/><path d="M9 84h103m176 0h103"/></g>
+ <g id="ringer" stroke="url(#silver)"><path d="M65 28a56 56 0 0 1 0 112M78 13a76 76 0 0 1 0 142M106 7a96 96 0 0 1 0 154"/><path d="M175 84h207" stroke-dasharray="2 7"/></g>
+ <g id="torch" stroke="url(#silver)"><path d="M188 75L396 13M188 93l208 62M188 84h208"/><path d="M7 31h126l49 37v32l-49 37H7z" fill="url(#vent)"/></g>
+ <g id="notification" stroke="url(#silver)"><path d="M264 25h111v78H264zM247 42h111v78H247zM230 59h111v78H230z"/><path d="M244 76h81m-81 16h52m-52 16h69"/></g>
+ <g id="connectivity" stroke="url(#silver)"><circle cx="60" cy="84" r="25"/><circle cx="340" cy="84" r="25"/><path d="M85 84h230M85 71h64l22-17h58l22 17h64M85 97h64l22 17h58l22-17h64"/><circle cx="200" cy="84" r="10"/></g>
+ <style>g[id]{display:none}g:target{display:inline} #dial{display:inline}</style>
+</svg>

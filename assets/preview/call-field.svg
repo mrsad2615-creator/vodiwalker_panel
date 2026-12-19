@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 176" fill="none">
+  <defs>
+    <linearGradient id="mesh" x1="28" y1="142" x2="323" y2="42" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#53c5a5" stop-opacity="0"/>
+      <stop offset=".48" stop-color="#75e3bf" stop-opacity=".55"/>
+      <stop offset=".8" stop-color="#a7ecdc" stop-opacity=".52"/>
+      <stop offset="1" stop-color="#a7ecdc" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="light" cx="0" cy="0" r="1" gradientTransform="translate(247 72) rotate(90) scale(86 133)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#459e8b" stop-opacity=".47"/><stop offset="1" stop-color="#153d37" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <ellipse cx="247" cy="72" rx="130" ry="87" fill="url(#light)"/>
+  <g stroke="url(#mesh)" stroke-width=".8">
+    <path d="M13 133C83 161 138 119 178 81S252 18 350 48"/>
+    <path d="M11 139C83 166 141 127 183 90S253 27 350 55"/>
+    <path d="M10 145C84 170 146 136 188 99S254 36 351 62"/>
+    <path d="M9 151C85 175 151 144 194 108S256 46 352 70"/>
+    <path d="M8 157C87 177 156 151 200 116S258 53 353 78"/>
+    <path d="M101 152l-3-14m38 3-8-16m44-1-12-17m43-4-13-17m45 2-12-20m43 10-8-20m41 15-1-23" opacity=".63"/>
+  </g>
+  <g fill="#b9f8e1" opacity=".73"><circle cx="178" cy="81" r="2"/><circle cx="235" cy="69" r="2.3"/><circle cx="266" cy="78" r="1.6"/><circle cx="136" cy="141" r="1.25"/></g>
+</svg>

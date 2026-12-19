@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="128" viewBox="0 0 240 128">
+  <view id="orbit" viewBox="0 0 240 128"/>
+  <view id="wave" viewBox="0 128 240 128"/>
+  <g fill="none" stroke="white">
+    <ellipse cx="145" cy="64" rx="71" ry="26" transform="rotate(-25 145 64)" opacity=".58"/>
+    <ellipse cx="145" cy="64" rx="55" ry="43" transform="rotate(33 145 64)" opacity=".36"/>
+    <circle cx="145" cy="64" r="34" stroke-dasharray="1 5"/>
+    <circle cx="145" cy="64" r="21" opacity=".55"/>
+    <path d="M145 48v32m-16-16h32M62 64h32m104 0h32" opacity=".45"/>
+    <circle cx="145" cy="64" r="4" fill="white"/>
+    <circle cx="93" cy="89" r="5" fill="white"/>
+  </g>
+  <g transform="translate(0 128)" fill="none" stroke="white" stroke-linecap="round">
+    <path d="M35 64h190M50 42h160M50 86h160" opacity=".25"/>
+    <path d="M53 61v6m12-11v16m12-22v28m12-33v38m12-48v58m12-73v88m12-66v44m12-37v30m12-46v62m12-48v34m12-25v16m12-20v24m12-16v8" stroke-width="2"/>
+    <circle cx="113" cy="64" r="51" stroke-dasharray="1 5" opacity=".5"/>
+  </g>
+</svg>

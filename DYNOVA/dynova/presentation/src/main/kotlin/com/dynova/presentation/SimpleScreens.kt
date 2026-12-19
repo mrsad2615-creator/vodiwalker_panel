@@ -1,9 +1,16 @@
 package com.dynova.presentation
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -314,7 +321,15 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                                 onClick = { coord.previewTestScenario(scenario, IslandVisualSize.LARGE) })
                         }
                     }
-                    Box(modifier = Modifier.fillMaxWidth().padding(vertical = 20.dp), contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 140.dp).clip(RoundedCornerShape(18.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(painterResource(R.drawable.dynova_home_silver_flow), contentDescription = null,
+                            modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                        Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
+                            Color.Black.copy(alpha = .35f), Color.Black.copy(alpha = .68f), Color.Black.copy(alpha = .82f)
+                        ))))
                         val islandSettings = settings.forIslandRendering()
                         DynovaTheme(settings = islandSettings, animateThemeTransition = false) {
                             DynovaIslandCapsule(presentation = presentation, settings = islandSettings, coordinator = coord,

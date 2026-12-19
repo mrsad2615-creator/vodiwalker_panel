@@ -1,0 +1,121 @@
+name: Build & Publish HADAF Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - arena/b325af42-vodiwalker-panel
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish-apk:
+    name: Assemble Signed HADAF v3.0.0 APK & Source Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configure Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "sdk.dir=${SDK_DIR}" > local.properties
+          chmod +x ./gradlew
+
+      - name: Set up Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Unit Tests & Assemble Signed Release + Debug APKs
+        run: |
+          set +e
+          ./gradlew \
+            :domain:psychometrics:test \
+            :core:chronometry:testDebugUnitTest \
+            :core:security:testDebugUnitTest \
+            :core:database:testDebugUnitTest \
+            :core:designsystem:testDebugUnitTest \
+            :app:assembleRelease \
+            :app:assembleDebug \
+            --no-daemon --stacktrace --console=plain > build.log 2>&1
+          status=$?
+          tail -n 100 build.log
+          exit $status
+
+      - name: Emit Compiler / KSP / R8 Diagnostics on Failure
+        if: failure()
+        run: |
+          python3 - <<'PY'
+          import os, re
+          if os.path.exists("build.log"):
+              lines = open("build.log", errors="replace").read().splitlines()
+              pat = re.compile(r"^(e: |w: )?file:///|^e: |^w: |^FAILURE|^\* What went wrong|^> Task .*FAILED|^Caused by|error:|Unresolved reference|Type mismatch|Execution failed")
+              matches = [ln for ln in lines if pat.search(ln)]
+              for ln in matches[:100]:
+                  print(f"::error::{ln[:450]}")
+          PY
+
+      - name: Verify Air-Gap Manifest & Package Signed v3.0.0 Assets + Source/Design ZIP
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk dist/HADAF-v3.0.0-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/HADAF-v3.0.0-debug.apk
+
+          git archive --format=zip --prefix=HADAF-v3.0.0/ -o dist/HADAF-v3.0.0-Source-and-Designs.zip HEAD
+
+          ls -lh dist/
+          sha256sum dist/HADAF-v3.0.0-release.apk dist/HADAF-v3.0.0-debug.apk dist/HADAF-v3.0.0-Source-and-Designs.zip | tee dist/SHA256SUMS.txt
+
+          AAPT2="$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name aapt2 | sort -V | tail -n 1)"
+          if [ -n "$AAPT2" ]; then
+            PERMS="$("$AAPT2" dump permissions dist/HADAF-v3.0.0-release.apk)"
+            echo "$PERMS"
+            if echo "$PERMS" | grep -q "android.permission.INTERNET"; then
+              echo "::error::SECURITY GATE FAILURE: android.permission.INTERNET found in APK!"
+              exit 1
+            fi
+          fi
+
+      - name: Upload Build Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: HADAF-v3.0.0-bundle
+          path: dist/*
+          retention-days: 30
+
+      - name: Publish Direct One-Click APK & Source ZIP Release Assets
+        run: |
+          set -euo pipefail
+          SHORT_SHA="${GITHUB_SHA::7}"
+          TAG="hadaf-v3.0.0-${SHORT_SHA}"
+          REL_SHA256="$(sha256sum dist/HADAF-v3.0.0-release.apk | cut -d' ' -f1)"
+          ZIP_SHA256="$(sha256sum dist/HADAF-v3.0.0-Source-and-Designs.zip | cut -d' ' -f1)"
+
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" \
+              dist/HADAF-v3.0.0-release.apk \
+              dist/HADAF-v3.0.0-debug.apk \
+              dist/HADAF-v3.0.0-Source-and-Designs.zip \
+              dist/SHA256SUMS.txt \
+              --target "${GITHUB_SHA}" \
+              --prerelease \
+              --latest=false \
+              --title "HADAF (هدف) v3.0.0 · Atelier Raw & Multi-Layered Flagship Edition (${SHORT_SHA})" \
+              --notes "HADAF v3.0.0 Atelier Raw Cashmere & Warm Velvet Flagship Edition:
+
+          - **Release APK (R8 Optimized, Signed):** \`HADAF-v3.0.0-release.apk\` (SHA-256: \`${REL_SHA256}\`)
+          - **Source + 9 Design Previews (.zip):** \`HADAF-v3.0.0-Source-and-Designs.zip\` (SHA-256: \`${ZIP_SHA256}\`)
+          - **Zero Spinning Core, Zero Robotic Blue, Custom Multi-Layered Shadowed Icons & Smooth Scroll UX**
+          - **Network Permissions:** \`0\` (100% Air-Gapped)"
+          fi

@@ -3,30 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HADAF • هدف</title>
+<title>HADAF • هدف — اسکرین‌شات‌های واقعی اپ</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
-<link rel="stylesheet" href="styles.css">
+<style>
+  :root {
+    --ground: #0d0b0a;
+    --panel: #17130f;
+    --line: rgba(245, 239, 230, 0.12);
+    --ink: #f5efe6;
+    --ink2: #b7aa9a;
+    --muted: #877b6d;
+    --accent: #d4725c;
+  }
+  @font-face {
+    font-family: "Vazirmatn";
+    src: url("vazirmatn_wght.ttf") format("truetype");
+    font-weight: 100 900;
+    font-display: swap;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background:
+      radial-gradient(900px 500px at 85% -10%, rgba(212, 114, 92, 0.10), transparent 60%),
+      var(--ground);
+    color: var(--ink);
+    font: 400 14px/1.9 "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
+  }
+  .wrap { width: min(1180px, 94vw); margin: 0 auto; padding: 30px 0 60px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 20px; flex-wrap: wrap; margin-bottom: 8px; }
+  h1 { font-size: 22px; margin: 0; font-weight: 700; }
+  h1 span { color: var(--muted); font-size: 12px; font-weight: 500; display: block; direction: ltr; }
+  .facts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .fact { border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; font-size: 11.5px; color: var(--ink2); }
+  .fact b { color: var(--ink); }
+  .note {
+    border: 1px solid var(--line); border-radius: 14px; padding: 12px 16px;
+    font-size: 12.5px; color: var(--ink2); margin: 14px 0 26px; background: rgba(23, 19, 15, 0.7);
+  }
+  .note strong { color: var(--ink); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(268px, 1fr)); gap: 30px 22px; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 10px; }
+  figcaption { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; color: var(--ink2); }
+  figcaption b { color: var(--ink); font-weight: 600; }
+  figcaption code { direction: ltr; font: 10.5px ui-monospace, Consolas, monospace; color: var(--muted); margin-inline-start: auto; }
+  img.shot {
+    width: 100%; display: block; border-radius: 26px;
+    box-shadow: 0 0 0 1px var(--line), 0 26px 50px -22px rgba(0, 0, 0, 0.9);
+    background: #f4efe6;
+  }
+  footer { margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11.5px; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  a { color: var(--accent); }
+</style>
 </head>
 <body>
+<div class="wrap">
+  <header>
+    <h1>HADAF • هدف — اسکرین‌شات‌های واقعی<span>com.hadaf.app · v3.0.0 (30000)</span></h1>
+    <div class="facts">
+      <span class="fact">AVD <b>Pixel 5</b> · API 34</span>
+      <span class="fact">APK <b>debug</b> از همین کامیت</span>
+      <span class="fact"><b>adb screencap</b> — بدون بازسازی</span>
+    </div>
+  </header>
 
-<div class="device" id="device" data-theme="light" data-lab="VISION">
-  <div class="notch"></div>
-  <div class="statusbar"><span>۹:۴۱</span><span>▮▮▮ ⌁ ▰</span></div>
-  <div class="viewport">
-    <div class="scroll" id="scroll"></div>
-  </div>
-  <div id="dockSlot"></div>
+  <p class="note">
+    <strong>این‌ها اسکرین‌شات‌های خود اپ هستند، نه بازسازی.</strong>
+    کارخانه‌ی CI شبیه‌ساز را بالا می‌آورد، APK همین کامیت را نصب می‌کند، با uiautomator روی متن‌های فارسی راه می‌رود و خروجی صفحه را با <code>adb screencap</code> برمی‌دارد.
+    داده‌ها مربوط به نصب تازه‌اند (بدون سابقه‌ی تمرین)، پس هر جا صفر یا خالی می‌بینی، همان حالت واقعیِ اولین اجراست — و همین‌ها هم بخشی از چیزی است که باید درباره‌اش نظر بدهی.
+  </p>
+
+  <div class="grid" id="grid"></div>
+
+  <footer>
+    <span>گرفته‌شده در CI با اسکریپت <code>ci/shoot.py</code></span>
+    <span>تصاویر در <code>design-previews/app/shots/</code></span>
+  </footer>
 </div>
 
-<div class="tools">
-  <button id="tTheme" title="تم روشن / تاریک">◐</button>
-  <button id="tReview" title="حالت بررسی: منبع هر بخش">⌖</button>
-  <button id="tPanel" title="صفحه‌ها و یادداشت">≡</button>
-</div>
-
-<div class="panel" id="panel"></div>
-<div class="src-chip" id="srcChip"></div>
-
-<script src="app.js"></script>
+<script>
+  const SHOTS = [
+    ["01-welcome", "خوش‌آمد · انتخاب زبان، تم، اولویت", "SleekWelcomeScreen"],
+    ["02-home", "خانه · برنامه امروز، شاخص‌ها، چهار استودیو", "HomeNexusHubScreen"],
+    ["03-vision-lab", "فهرست تمرین‌های بینایی", "VisionLaboratoryScreen"],
+    ["03-vision-brief", "بریفینگ تمرین · روش انجام و سطح", "VisionBriefingContent"],
+    ["03-vision-arena", "آرنای بینایی · در حال اجرا", "VisionChronometricArena"],
+    ["04-type-lab", "فهرست تمرین‌های تایپ", "TypeLaboratoryScreen"],
+    ["05-read-lab", "فهرست تمرین‌های تندخوانی", "ReadLaboratoryScreen"],
+    ["06-brain-lab", "فهرست تمرین‌های تمرکز", "BrainLaboratoryScreen"],
+    ["06-brain-arena", "آرنای تمرکز · N-Back", "BrainExecutiveArena"],
+    ["07-analytics", "مرکز پیشرفت · رادار، پیوستگی، روند", "PerformanceCenterScreen"],
+    ["09-library", "کتابخانه علمی و برنامه‌ساز", "ScientificLibraryAndPlannerScreen"],
+    ["10-settings", "تنظیمات و حاکمیت داده", "DataSovereigntySettingsScreen"],
+    ["11-settings-vault", "گاوصندوق · پشتیبان رمزنگاری‌شده", "DataSovereigntySettingsScreen"]
+  ];
+  const grid = document.getElementById("grid");
+  grid.innerHTML = SHOTS.map(([file, title, comp]) =>
+    `<figure>
+       <img class="shot" src="shots/${file}.png" alt="${title}" loading="lazy">
+       <figcaption><b>${title}</b><code>${comp}</code></figcaption>
+     </figure>`).join("");
+</script>
 </body>
 </html>

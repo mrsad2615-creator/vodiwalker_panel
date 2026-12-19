@@ -45,6 +45,7 @@ internal fun EmbeddedIslandStage(
             .testTag("embedded_island_stage"),
         contentAlignment = Alignment.Center
     ) {
+        val capsuleWidth = maxWidth.coerceAtMost(380.dp)
         Image(painterResource(R.drawable.dynova_home_silver_flow), contentDescription = null,
             modifier = Modifier.matchParentSize(), contentScale = ContentScale.Crop)
         Box(Modifier.matchParentSize().background(backdrop))
@@ -52,7 +53,7 @@ internal fun EmbeddedIslandStage(
             DynovaTheme(settings = rendered, animateThemeTransition = false) {
                 DynovaIslandCapsule(presentation = presentation, settings = rendered, coordinator = coordinator,
                     artworkCache = coordinator.artworkCache, quickActionState = quickActions,
-                    screenInteractive = screenInteractive, maxAvailableWidth = maxWidth.coerceAtMost(380.dp),
+                    screenInteractive = screenInteractive, maxAvailableWidth = capsuleWidth,
                     isInlinePreview = true)
             }
         }

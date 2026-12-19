@@ -128,12 +128,21 @@ def back(wait=1.1):
     time.sleep(wait)
 
 
+LAST = {"hash": None, "name": None}
+
+
 def shot(name):
     dismiss_dialogs()
     data = subprocess.run("adb exec-out screencap -p", shell=True, capture_output=True).stdout
     if len(data) < 10000:
         log("  ! empty screencap for " + name)
         return False
+    import hashlib
+    digest = hashlib.sha256(data).hexdigest()
+    if digest == LAST["hash"]:
+        log("  = %s.png identical to %s — skipped" % (name, LAST["name"]))
+        return False
+    LAST["hash"], LAST["name"] = digest, name
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / (name + ".png")).write_bytes(data)
     log("  + %s.png (%d B)" % (name, len(data)))
@@ -150,11 +159,32 @@ def go_home():
     return False
 
 
+def on_screen(label, visible):
+    point = find(label, visible)
+    if not point:
+        return False
+    # a node below the fold cannot be tapped
+    return 120 < point[1] < 2150
+
+
+def scroll_to(label, tries=4):
+    """Studio cards and exercise lists start below the fold."""
+    for _ in range(tries):
+        visible = dismiss_dialogs()
+        if on_screen(label, visible):
+            return True
+        sh("adb shell input swipe 540 1650 540 950 320")
+        time.sleep(1.3)
+    return on_screen(label, dismiss_dialogs())
+
+
 def open_studio(studio, prefix, exercise):
+    scroll_to(studio)
     if not tap(studio, wait=3):
         go_home()
         return
     shot(prefix + "-lab")
+    scroll_to(exercise)
     if not tap(exercise, wait=3):
         go_home()
         return
@@ -188,13 +218,16 @@ def main():
     open_studio("تندخوانی", "05-read", "ارائه سریالی")
     open_studio("تمرکز", "06-brain", "حافظه کاری")
 
+    go_home()
     if tap("پیشرفت", wait=4):
         shot("07-analytics")
         if tap("شروع", wait=6):
             shot("08-assessment")
             go_home()
+    go_home()
     if tap("برنامه", wait=4):
         shot("09-library")
+    go_home()
     if tap("تنظیمات", wait=4):
         shot("10-settings")
         sh("adb shell input swipe 540 1900 540 700 300")

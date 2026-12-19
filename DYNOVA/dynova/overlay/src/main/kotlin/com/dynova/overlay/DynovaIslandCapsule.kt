@@ -1,4 +1,5 @@
 package com.dynova.overlay
+import androidx.compose.ui.semantics.selected
 import com.dynova.domain.model.DynovaThemeMode
 
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -823,6 +824,7 @@ private fun ExpandedPanelSlot(
                     copiedOtp = copiedOtp,
                     concertPalette = concertPalette,
                     screenInteractive = screenInteractive,
+                    sceneMotion = canAnimateAmbient && isExpanded,
                     isExpanded = isExpanded,
                     isFa = isFa,
                     onOpenDynovaSettings = onOpenDynovaSettings
@@ -885,6 +887,7 @@ private fun ExpandedActivityBody(
     copiedOtp: String?,
     concertPalette: ConcertPalette,
     screenInteractive: Boolean,
+    sceneMotion: Boolean,
     isExpanded: Boolean,
     isFa: Boolean,
     onOpenDynovaSettings: (() -> Unit)?
@@ -961,6 +964,7 @@ private fun ExpandedActivityBody(
             ExpandedConnectivityContent(
                 conn = expAct,
                 coordinator = coordinator,
+                sceneMotion = sceneMotion,
                 isFa = isFa
             )
         }
@@ -3539,6 +3543,7 @@ private fun ExpandedBatteryContent(
 private fun ExpandedConnectivityContent(
     conn: IslandActivity.Connectivity,
     coordinator: IslandCoordinator,
+    sceneMotion: Boolean,
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
@@ -3560,14 +3565,14 @@ private fun ExpandedConnectivityContent(
     }
 
     if (conn.kind == ConnectivityEventKind.DND_ON || conn.kind == ConnectivityEventKind.DND_OFF) {
-        FocusIrisPanel(conn = conn, coordinator = coordinator, isFa = isFa)
+        FocusMoonPanel(conn = conn, coordinator = coordinator, sceneMotion = sceneMotion, isFa = isFa)
         return
     }
     if (conn.kind == ConnectivityEventKind.RINGER_SILENT ||
         conn.kind == ConnectivityEventKind.RINGER_VIBRATE ||
         conn.kind == ConnectivityEventKind.RINGER_NORMAL
     ) {
-        RingerSelectorPanel(conn = conn, coordinator = coordinator, isFa = isFa)
+        RingerSelectorPanel(conn = conn, coordinator = coordinator, sceneMotion = sceneMotion, isFa = isFa)
         return
     }
 
@@ -4677,96 +4682,30 @@ fun AppPackageBadge(
  * headphone connection change.
  */
 @Composable
-private fun FocusIrisPanel(
+private fun FocusMoonPanel(
     conn: IslandActivity.Connectivity,
     coordinator: IslandCoordinator,
+    sceneMotion: Boolean,
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
-    val active = conn.kind == ConnectivityEventKind.DND_ON
-    val iris = if (active) SignalViolet else colors.textSecondary
-    val breathe by if (active) {
-        val t = rememberInfiniteTransition(label = "focusIris")
-        t.animateFloat(0.86f, 1f,
-            infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "iris")
-    } else {
-        remember { mutableFloatStateOf(1f) }
-    }
-    Column(Modifier.fillMaxWidth().padding(vertical = 2.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-                // Iris rings: three concentric strokes that contract toward the pupil when active.
-                Box(
-                    Modifier
-                        .size(64.dp * breathe)
-                        .clip(CircleShape)
-                        .border(1.dp, iris.copy(alpha = if (active) 0.55f else 0.22f), CircleShape)
-                )
-                Box(
-                    Modifier
-                        .size(46.dp * breathe)
-                        .clip(CircleShape)
-                        .border(1.dp, iris.copy(alpha = if (active) 0.40f else 0.16f), CircleShape)
-                )
-                Box(
-                    Modifier
-                        .size(30.dp * breathe)
-                        .clip(CircleShape)
-                        .background(
-                            Brush.radialGradient(
-                                listOf(
-                                    iris.copy(alpha = if (active) 0.55f else 0.20f),
-                                    iris.copy(alpha = if (active) 0.18f else 0.06f)
-                                )
-                            )
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    DynovaIcon(DynovaIcons.FocusMoon, contentDescription = null, tint = iris, size = 15.dp)
-                }
-            }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                DynovaText(
-                    text = if (active) (if (isFa) "مزاحم نشوید" else "Do Not Disturb")
-                        else (if (isFa) "مزاحمت مجاز شد" else "Disturbances allowed"),
-                    style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 1)
-                Row(verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PanelPulseDot(color = iris, size = 5.5.dp, active = active)
-                    DynovaText(
-                        text = if (active) (if (isFa) "اعلان‌ها بی‌صدا" else "Notifications silenced")
-                            else (if (isFa) "اعلان‌ها می‌رسند" else "Notifications arrive"),
-                        style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 1)
-                }
-            }
+    var sampleActive by remember(conn.eventId) { mutableStateOf(conn.kind == ConnectivityEventKind.DND_ON) }
+    val active = if (conn.isTestSimulation) sampleActive else conn.kind == ConnectivityEventKind.DND_ON
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FocusMoonScene(active = active, animate = sceneMotion)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            DynovaText(
+                text = if (active) (if (isFa) "مزاحم نشوید" else "Do Not Disturb")
+                    else (if (isFa) "تمرکز غیرفعال است" else "Focus is off"),
+                modifier = Modifier.weight(1f), style = DynovaTheme.typography.title, color = colors.textHeadline
+            )
             IslandPillButton(
                 label = if (active) (if (isFa) "پایان" else "End") else (if (isFa) "فعال" else "Enable"),
                 icon = if (active) DynovaIcons.FocusMoon else DynovaIcons.Bell,
-                accent = iris, filled = !active,
-                onClick = { coordinator.toggleDnd() }
+                accent = null, filled = !active,
+                onClick = { if (conn.isTestSimulation) sampleActive = !sampleActive else coordinator.toggleDnd() }
             )
-        }
-        // FocusChannels: what the active focus is holding back.
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            listOf(
-                if (isFa) "تماس" else "Calls",
-                if (isFa) "پیام" else "Messages",
-                if (isFa) "برنامه" else "Apps"
-            ).forEach { channel ->
-                Box(
-                    Modifier
-                        .clip(CircleShape)
-                        .background(colors.textHeadline.copy(alpha = 0.06f))
-                        .border(0.65.dp, colors.borderStrong.copy(alpha = 0.14f), CircleShape)
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    DynovaText(channel, style = DynovaTheme.typography.caption,
-                        color = colors.textSecondary, maxLines = 1)
-                }
-            }
         }
     }
 }
@@ -4780,12 +4719,20 @@ private fun FocusIrisPanel(
 private fun RingerSelectorPanel(
     conn: IslandActivity.Connectivity,
     coordinator: IslandCoordinator,
+    sceneMotion: Boolean,
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
-    val current = conn.kind
+    var sampleMode by remember(conn.eventId) { mutableStateOf(conn.kind) }
+    val current = if (conn.isTestSimulation) sampleMode else conn.kind
+    val position = when (current) {
+        ConnectivityEventKind.RINGER_SILENT -> 0
+        ConnectivityEventKind.RINGER_VIBRATE -> 1
+        else -> 2
+    }
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RingerGlassScene(position = position, animate = sceneMotion)
         DynovaText(if (isFa) "حالت صدا" else "Sound mode",
             style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 1)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -4797,11 +4744,7 @@ private fun RingerSelectorPanel(
             )
             modes.forEach { mode ->
                 val selected = mode.kind == current
-                val accent = when (mode.kind) {
-                    ConnectivityEventKind.RINGER_SILENT -> SignalCoral
-                    ConnectivityEventKind.RINGER_VIBRATE -> SignalViolet
-                    else -> SignalEmerald
-                }
+                val accent = colors.textHeadline
                 Box(
                     Modifier
                         .weight(1f)
@@ -4817,7 +4760,8 @@ private fun RingerSelectorPanel(
                             else colors.borderStrong.copy(alpha = 0.14f),
                             shape = RoundedCornerShape(14.dp)
                         )
-                        .dynovaPressable(onClick = { coordinator.setRingerMode(mode.kind) }),
+                        .semantics { this.selected = selected }
+                        .dynovaPressable(onClick = { if (conn.isTestSimulation) sampleMode = mode.kind else coordinator.setRingerMode(mode.kind) }),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally,

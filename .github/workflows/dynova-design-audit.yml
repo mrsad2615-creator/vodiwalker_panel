@@ -35,3 +35,29 @@ jobs:
           name: dynova-design-evidence
           path: qa-output/design/
           if-no-files-found: warn
+  aesthetics:
+    needs: design
+    if: ${{ always() && !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-design-evidence
+          path: qa-output/design
+      - name: Install CPU image inference tools
+        run: |
+          python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==4.53.3 Pillow==11.3.0
+      - name: Score screenshot aesthetics locally
+        run: python tools/design-audit/aesthetics.py
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: dynova-aesthetic-score
+          path: qa-output/design/aesthetic-*.*
+          if-no-files-found: warn

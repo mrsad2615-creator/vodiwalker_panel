@@ -28,6 +28,10 @@ try {
         const violations=visible?await target.evaluate(async el=>(await window.axe.run(el,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})).violations.map(v=>({id:v.id,impact:v.impact,nodes:v.nodes.length}))):[];
         const item={width,name,visible,bounds,violations,errors:errors.slice()};
         cases.push(item);
+        if(visible&&width===430){
+          await mkdir(path.join(out,'aesthetic-input'),{recursive:true});
+          await target.screenshot({path:path.join(out,'aesthetic-input',`${name}.png`),animations:'disabled',timeout:5000});
+        }
         if(visible)await page.screenshot({path:path.join(out,`${width}-${name}.png`),animations:'disabled'});
       };
       await check('home','.dynova-home');

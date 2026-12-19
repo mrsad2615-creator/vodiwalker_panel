@@ -120,10 +120,6 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
-        item(key = "activity_hub") {
-            GlassButton(text = if (fa) "مرکز فعالیت‌ها" else "Activity hub", icon = DynovaIcons.Layers,
-                modifier = Modifier.fillMaxWidth(), primary = true, onClick = { onNavigate(DynovaScreen.ACTIVITY_HUB) })
-        }
         item(key = "status") {
             GlassHeroCard {
                 val windowAttached = attachedEngine != ActiveOverlayEngine.NONE
@@ -335,6 +331,10 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
+        item(key = "activity_hub") {
+            GlassButton(text = if (fa) "مرکز فعالیت‌ها" else "Activity hub", icon = DynovaIcons.Layers,
+                modifier = Modifier.fillMaxWidth(), primary = true, onClick = { onNavigate(DynovaScreen.ACTIVITY_HUB) })
+        }
         item(key = "home_daily_stats") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 DynovaSectionHeader(title = if (fa) "فعالیت‌های امروز" else "TODAY")
@@ -406,9 +406,9 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     // Preview home stage: 214dp with the duet on, 196dp solo.
                     height = if (settings.shigureDuetEnabled) 214.dp else 196.dp,
                     stageFx = settings.companionStageFx, intensity = settings.companionIntensity,
-                    accent = homeMusic?.accentColorArgb?.let { Color(it) } ?: Color(0xFFFF729F),
-                    secondaryAccent = homeMusic?.secondaryAccentArgb?.let { Color(it) } ?: Color(0xFFA477FF),
-                    tertiaryAccent = homeMusic?.tertiaryAccentArgb?.let { Color(it) } ?: Color(0xFF20CFFF),
+                    accent = homeMusic?.accentColorArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.StudioPink,
+                    secondaryAccent = homeMusic?.secondaryAccentArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.StudioViolet,
+                    tertiaryAccent = homeMusic?.tertiaryAccentArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.ElectricCyan,
                     bpm = homeMusic?.bpm ?: 0,
                     sectionLabel = if (fa) "استراحت" else "REST",
                     phraseLabel = "AABA",

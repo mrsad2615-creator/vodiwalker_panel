@@ -865,3 +865,22 @@ object DynovaTheme {
     val isPersian: Boolean
         @Composable @ReadOnlyComposable get() = LocalDynovaIsPersian.current
 }
+
+/** Shared studio art colors; extracted without changing rendering. */
+object DynovaStudioPalette {
+    val StageBlack = Color(0xFF05060A)
+    val InstrumentBlack = Color(0xFF08090E)
+    val InstrumentMid = Color(0xFF0A0B10)
+    val InstrumentEdge = Color(0xFF15161D)
+    val ElectricCyan = Color(0xFF20CFFF)
+    val ActiveGreen = Color(0xFF3DDC97)
+    val PlaybackMint = Color(0xFF44E0A5)
+    val IceCyan = Color(0xFF9FE8FF)
+    val StudioViolet = Color(0xFFA477FF)
+    val LabelMist = Color(0xFFEBEEF7)
+    val StageWhite = Color(0xFFF4F5FA)
+    val PearlWhite = Color(0xFFF5F5F5)
+    val StudioPink = Color(0xFFFF729F)
+    val StudioCoral = Color(0xFFFF7A6E)
+    val SignalAmber = Color(0xFFFFB82E)
+}

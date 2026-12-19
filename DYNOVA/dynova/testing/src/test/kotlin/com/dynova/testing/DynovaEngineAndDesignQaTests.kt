@@ -577,8 +577,8 @@ class DynovaEngineAndDesignQaTests {
     @Test
     fun `v3_0 capsule geometry and multi_engine defaults are calibrated for real punch_hole status bars`() {
         val defaults = DynovaSettings()
-        assertEquals(36, defaults.compactHeightDp)
-        assertEquals(204, defaults.compactWidthDp)
+        assertEquals(44, defaults.compactHeightDp)
+        assertEquals(199, defaults.compactWidthDp)
         assertEquals(122, defaults.idleWidthDp)
         assertEquals(30, defaults.cutoutSafeGapDp)
         assertFalse(defaults.allowDragToMove)

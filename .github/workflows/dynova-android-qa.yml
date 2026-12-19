@@ -38,6 +38,16 @@ jobs:
           set -o pipefail
           ./gradlew --no-daemon --max-workers=2 :testing:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/native-tests.log" || {
             grep -E 'FAILED|Execution failed|^e:|tests completed|Could not' "$RUNNER_TEMP/native-tests.log" | tail -35 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+            python3 - <<'PYXML'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for result in sorted(Path('testing/build/test-results/testDebugUnitTest').glob('TEST-*.xml')):
+              for case in ET.parse(result).getroot().findall('testcase'):
+                  failure = case.find('failure')
+                  if failure is not None:
+                      message = (failure.get('message') or '').replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                      print(f"::error::{case.get('classname')}.{case.get('name')}: {message[:4500]}")
+          PYXML
             exit 1
           }
       - name: Enable emulator acceleration

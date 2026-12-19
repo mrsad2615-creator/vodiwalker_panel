@@ -105,9 +105,9 @@ internal fun PixelCompanionStage(
     height: Dp,
     stageFx: Boolean = true,
     intensity: Float = 1f,
-    accent: Color = Color(0xFFFF729F),
-    secondaryAccent: Color = Color(0xFFA477FF),
-    tertiaryAccent: Color = Color(0xFF20CFFF),
+    accent: Color = com.dynova.designsystem.DynovaStudioPalette.StudioPink,
+    secondaryAccent: Color = com.dynova.designsystem.DynovaStudioPalette.StudioViolet,
+    tertiaryAccent: Color = com.dynova.designsystem.DynovaStudioPalette.ElectricCyan,
     bpm: Int = 0,
     sectionLabel: String? = null,
     phraseLabel: String? = null,
@@ -254,7 +254,7 @@ internal fun PixelCompanionStage(
             .fillMaxWidth()
             .height(height)
             .clip(shape)
-            .background(Color(0xFF05060A))
+            .background(com.dynova.designsystem.DynovaStudioPalette.StageBlack)
             .then(
                 if (onTapStage != null) {
                     Modifier.dynovaPressable(onClick = onTapStage)
@@ -296,7 +296,7 @@ internal fun PixelCompanionStage(
 
         // ---- backdrop: the preview's four washes ----
         Canvas(Modifier.fillMaxSize()) {
-            drawRect(Color(0xFF05060A))
+            drawRect(com.dynova.designsystem.DynovaStudioPalette.StageBlack)
             // 64% x 46% ellipse centred at (50%, 90%) in the primary colour
             drawEllipseWash(
                 center = Offset(size.width * 0.50f, size.height * 0.90f),
@@ -463,7 +463,7 @@ internal fun PixelCompanionStage(
                 .fillMaxWidth()
                 .height(24.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF08090E).copy(alpha = 0.74f))
+                .background(com.dynova.designsystem.DynovaStudioPalette.InstrumentBlack.copy(alpha = 0.74f))
                 .border(0.5.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(8.dp))
                 .padding(start = 8.dp, end = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -478,7 +478,7 @@ internal fun PixelCompanionStage(
                     style = DynovaTheme.typography.captionTabular.copy(
                         fontSize = 10.sp, letterSpacing = 0.3.sp
                     ),
-                    color = Color(0xFFF4F5FA).copy(alpha = 0.90f),
+                    color = com.dynova.designsystem.DynovaStudioPalette.StageWhite.copy(alpha = 0.90f),
                     maxLines = 1,
                     modifier = Modifier.padding(end = 7.dp)
                 )
@@ -494,7 +494,7 @@ internal fun PixelCompanionStage(
                     DynovaText(
                         text = shownSection,
                         style = DynovaTheme.typography.caption.copy(fontSize = 10.sp),
-                        color = Color(0xFFF4F5FA).copy(alpha = 0.84f),
+                        color = com.dynova.designsystem.DynovaStudioPalette.StageWhite.copy(alpha = 0.84f),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(start = 5.dp, end = 7.dp)

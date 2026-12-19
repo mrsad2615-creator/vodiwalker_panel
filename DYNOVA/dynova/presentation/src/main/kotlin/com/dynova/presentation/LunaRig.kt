@@ -178,7 +178,7 @@ internal fun LunaRigCanvas(
     floorY: Float,
     scale: Float,
     modifier: Modifier = Modifier,
-    glintColor: Color = Color(0xFFA477FF)
+    glintColor: Color = com.dynova.designsystem.DynovaStudioPalette.StudioViolet
 ) {
     val context = LocalContext.current
     val layers = remember { LunaRig.load(context.applicationContext) }

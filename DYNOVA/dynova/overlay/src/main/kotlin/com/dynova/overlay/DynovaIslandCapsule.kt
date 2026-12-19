@@ -806,6 +806,7 @@ private fun ExpandedPanelSlot(
                 Spacer(Modifier.height(6.dp))
                 ExpandedPanelTopBar(
                     showMovieButton = showMovieButton,
+                    reserveMovieRow = settings.titanium.enabled && !replyOpen,
                     showSampleBadge = showSampleBadge,
                     isFa = isFa,
                     onMovieModeClick = { coordinator.notifyUserInteraction(); movieChooserOpen = true }
@@ -847,13 +848,14 @@ private fun ExpandedPanelSlot(
 @Composable
 private fun ExpandedPanelTopBar(
     showMovieButton: Boolean,
+    reserveMovieRow: Boolean,
     showSampleBadge: Boolean,
     isFa: Boolean,
     onMovieModeClick: () -> Unit
 ) {
-    if (showMovieButton || showSampleBadge) {
+    if (showMovieButton || showSampleBadge || reserveMovieRow) {
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().heightIn(min = if (reserveMovieRow) 48.dp else 0.dp).testTag("expanded_panel_top_bar"),
             horizontalArrangement = if (showMovieButton) Arrangement.SpaceBetween else Arrangement.Start,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -3582,7 +3584,7 @@ private fun ExpandedConnectivityContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(16.dp))
-                .background(Color(0xFF08090E).copy(alpha = 0.42f))
+                .background(com.dynova.designsystem.DynovaStudioPalette.InstrumentBlack.copy(alpha = 0.42f))
                 .border(0.75.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(16.dp))
                 .padding(9.dp),
             verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -3695,7 +3697,7 @@ private fun ExpandedConnectivityContent(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF08090E).copy(alpha = 0.42f))
+                    .background(com.dynova.designsystem.DynovaStudioPalette.InstrumentBlack.copy(alpha = 0.42f))
                     .border(0.75.dp, Color.White.copy(alpha = 0.09f), RoundedCornerShape(14.dp))
                     .padding(start = 11.dp, end = 11.dp, top = 9.dp, bottom = 10.dp)
             ) {
@@ -4488,15 +4490,15 @@ private fun connectivityExpandedVisuals(
  * what makes the preview's keypad readable at 86dp.
  */
 private fun quickActionAccent(qa: QuickActionType): Color = when (qa) {
-    QuickActionType.FLASHLIGHT -> Color(0xFFFFB82E)
-    QuickActionType.TIMER_5_MIN -> Color(0xFFA477FF)
-    QuickActionType.OPEN_PLAYER -> Color(0xFFA477FF)
-    QuickActionType.AUDIO_OUTPUT -> Color(0xFF20CFFF)
-    QuickActionType.RINGER_STATUS -> Color(0xFF20CFFF)
-    QuickActionType.FOCUS_MODE -> Color(0xFF3DDC97)
-    QuickActionType.LOCK_SCREEN -> Color(0xFF9FE8FF)
-    QuickActionType.SCREENSHOT -> Color(0xFF9FE8FF)
-    QuickActionType.HIDE_ISLAND -> Color(0xFFFF7A6E)
+    QuickActionType.FLASHLIGHT -> com.dynova.designsystem.DynovaStudioPalette.SignalAmber
+    QuickActionType.TIMER_5_MIN -> com.dynova.designsystem.DynovaStudioPalette.StudioViolet
+    QuickActionType.OPEN_PLAYER -> com.dynova.designsystem.DynovaStudioPalette.StudioViolet
+    QuickActionType.AUDIO_OUTPUT -> com.dynova.designsystem.DynovaStudioPalette.ElectricCyan
+    QuickActionType.RINGER_STATUS -> com.dynova.designsystem.DynovaStudioPalette.ElectricCyan
+    QuickActionType.FOCUS_MODE -> com.dynova.designsystem.DynovaStudioPalette.ActiveGreen
+    QuickActionType.LOCK_SCREEN -> com.dynova.designsystem.DynovaStudioPalette.IceCyan
+    QuickActionType.SCREENSHOT -> com.dynova.designsystem.DynovaStudioPalette.IceCyan
+    QuickActionType.HIDE_ISLAND -> com.dynova.designsystem.DynovaStudioPalette.StudioCoral
 }
 
 private fun quickActionMeta(

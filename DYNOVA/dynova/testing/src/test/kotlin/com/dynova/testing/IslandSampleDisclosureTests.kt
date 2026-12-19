@@ -150,7 +150,7 @@ class IslandSampleDisclosureTests {
         rule.mainClock.advanceTimeBy(1500)
         rule.waitForIdle()
         rule.onNodeWithText("SAMPLE", useUnmergedTree = true).assertIsDisplayed()
-        rule.onNodeWithText("Movie mode").assertIsDisplayed()
+        rule.onNodeWithText("Movie mode").assertDoesNotExist()
         sampleHeight = rule.onNodeWithTag("activity_panel_MUSIC", useUnmergedTree = true)
             .fetchSemanticsNode().boundsInRoot.height / density
         assertTrue(

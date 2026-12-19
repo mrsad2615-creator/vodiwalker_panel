@@ -9,6 +9,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
@@ -59,6 +60,13 @@ class DynovaContextPanelTests {
         rule.onNodeWithText("تلگرام · تست").assertExists()
         rule.onNodeWithText("سارا محمدی").assertExists()
         rule.onNodeWithText("ساعت ۷ کافه می‌بینمت؟ مستقیم همین‌جا جواب بده ✨").assertExists()
+        rule.onNodeWithText("حالت فیلم").assertDoesNotExist()
+        rule.onNodeWithTag("expanded_panel_top_bar", useUnmergedTree = true).performTouchInput {
+            down(center)
+            advanceEventTime(2_100L)
+            moveTo(center)
+            up()
+        }
         rule.onNodeWithText("حالت فیلم").performClick()
         rule.waitForIdle()
         assertEquals(0L, h.settingsFlow.value.titanium.movieUntilEpochMs)
@@ -132,6 +140,13 @@ class DynovaContextPanelTests {
             }
         }
         rule.waitForIdle()
+        rule.onNodeWithText("حالت فیلم").assertDoesNotExist()
+        rule.onNodeWithTag("expanded_panel_top_bar", useUnmergedTree = true).performTouchInput {
+            down(center)
+            advanceEventTime(2_100L)
+            moveTo(center)
+            up()
+        }
         rule.onNodeWithText("حالت فیلم").performClick()
         rule.onNodeWithText("60 دقیقه").performClick()
         rule.onNodeWithText("+ دقیقه").performClick()
@@ -180,6 +195,13 @@ class DynovaContextPanelTests {
         }
         rule.waitForIdle()
         rule.onNodeWithContentDescription("مکث").assertIsDisplayed()
+        rule.onNodeWithText("حالت فیلم").assertDoesNotExist()
+        rule.onNodeWithTag("expanded_panel_top_bar", useUnmergedTree = true).performTouchInput {
+            down(center)
+            advanceEventTime(2_100L)
+            moveTo(center)
+            up()
+        }
         rule.onNodeWithText("حالت فیلم").performClick()
         rule.onNodeWithText("مدت حالت فیلم").assertIsDisplayed()
         rule.onNodeWithText("شروع").performClick()

@@ -159,7 +159,7 @@ internal fun MusicSignalMonitor(
                 modifier = Modifier
                     .size(5.dp)
                     .clip(CircleShape)
-                    .background(if (music?.isPlaying == true) Color(0xFF44E0A5) else colors.textSecondary.copy(alpha = 0.5f))
+                    .background(if (music?.isPlaying == true) com.dynova.designsystem.DynovaStudioPalette.PlaybackMint else colors.textSecondary.copy(alpha = 0.5f))
             )
             DynovaText(
                 text = if (isFa) "شبکهٔ متادیتا · در انتظار PCM / سایدکار"
@@ -498,7 +498,7 @@ internal fun MusicDuetToggle(
                 DynovaText(
                     text = label,
                     style = DynovaTheme.typography.caption.copy(fontSize = 9.sp, letterSpacing = 0.2.sp),
-                    color = if (selected) colors.textHeadline else Color(0xFFEBEEF7).copy(alpha = 0.60f),
+                    color = if (selected) colors.textHeadline else com.dynova.designsystem.DynovaStudioPalette.LabelMist.copy(alpha = 0.60f),
                     maxLines = 1)
             }
         }

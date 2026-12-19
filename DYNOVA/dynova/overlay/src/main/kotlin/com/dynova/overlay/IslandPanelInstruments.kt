@@ -144,7 +144,7 @@ internal fun PanelDatumRow(
                     modifier = Modifier
                         .size(21.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFF5F5F5).copy(alpha = 0.06f))
+                        .background(com.dynova.designsystem.DynovaStudioPalette.PearlWhite.copy(alpha = 0.06f))
                         .border(0.5.dp, Color.White.copy(alpha = 0.12f), CircleShape)
                         .dynovaPressable(onClick = onCollapse),
                     contentAlignment = Alignment.Center
@@ -245,7 +245,7 @@ internal fun RowScope.QuickTimerPreset(
     onClick: () -> Unit
 ) {
     val colors = DynovaTheme.colors
-    val amber = Color(0xFFFFB82E)
+    val amber = com.dynova.designsystem.DynovaStudioPalette.SignalAmber
     Row(
         modifier = Modifier
             .weight(1f)

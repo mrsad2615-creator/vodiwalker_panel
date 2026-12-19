@@ -194,7 +194,7 @@ internal fun TimerProgressSpine(
             .fillMaxWidth()
             .height(height)
             .clip(RoundedCornerShape(9.dp))
-            .background(Color(0xFF08090E).copy(alpha = 0.74f))
+            .background(com.dynova.designsystem.DynovaStudioPalette.InstrumentBlack.copy(alpha = 0.74f))
             .border(0.5.dp, Color.White.copy(alpha = 0.11f), RoundedCornerShape(9.dp))
             .padding(horizontal = 7.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -268,7 +268,7 @@ internal fun TorchInstrument(
             .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF0A0B10).copy(alpha = 0.9f), Color(0xFF15161D).copy(alpha = 0.85f))
+                    listOf(com.dynova.designsystem.DynovaStudioPalette.InstrumentMid.copy(alpha = 0.9f), com.dynova.designsystem.DynovaStudioPalette.InstrumentEdge.copy(alpha = 0.85f))
                 )
             )
             .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))

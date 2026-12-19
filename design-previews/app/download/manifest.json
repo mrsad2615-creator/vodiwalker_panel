@@ -1,0 +1,10 @@
+{
+  "name": "HADAF-v3.0.0.apk",
+  "versionName": "3.0.0",
+  "versionCode": 30000,
+  "bytes": 1971803,
+  "sha256": "5419576e99347ed4e24d76b131f0a5a0535548eaf212a32a7cc38ffb160e718f",
+  "signing": "debug",
+  "commit": "d9dc861b0d831f862d3bd1fc3716f446a8c8bc72",
+  "run": "50541748600"
+}

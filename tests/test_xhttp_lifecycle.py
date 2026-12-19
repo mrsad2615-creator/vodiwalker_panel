@@ -19,6 +19,7 @@ def _load_xhttp_module():
     main_stub.logger = logging.getLogger("xhttp-tests")
     main_stub.is_link_allowed = lambda link: bool(link and link.get("active", True))
     main_stub.is_ip_allowed = lambda _link, _uuid, _ip: True
+    main_stub.trusted_client_ip = lambda peer_ip, _headers, unknown="unknown": peer_ip or unknown
 
     async def save_state():
         return None

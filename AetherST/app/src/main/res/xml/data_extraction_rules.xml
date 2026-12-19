@@ -4,6 +4,7 @@
         <include domain="sharedpref" path="." />
         <include domain="file" path="." />
         <exclude domain="sharedpref" path="aether_settings.xml" />
+        <exclude domain="sharedpref" path="aether_secure_credentials.xml" />
         <exclude domain="file" path="datastore/aether.preferences_pb" />
         <exclude domain="file" path="aether-masque.toml" />
         <exclude domain="file" path="aether.toml" />
@@ -16,6 +17,7 @@
         <include domain="sharedpref" path="." />
         <include domain="file" path="." />
         <exclude domain="sharedpref" path="aether_settings.xml" />
+        <exclude domain="sharedpref" path="aether_secure_credentials.xml" />
         <exclude domain="file" path="datastore/aether.preferences_pb" />
         <exclude domain="file" path="aether-masque.toml" />
         <exclude domain="file" path="aether.toml" />

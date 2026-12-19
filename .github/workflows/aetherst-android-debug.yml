@@ -80,6 +80,11 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
+      - name: Compile desktop JVM source set
+        run: |
+          chmod +x gradlew
+          ./gradlew :composeApp:compileKotlinDesktop --no-daemon --stacktrace
+
       - name: Build debug APKs
         run: |
           chmod +x gradlew

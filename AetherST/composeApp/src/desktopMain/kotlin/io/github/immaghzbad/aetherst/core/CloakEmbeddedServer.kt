@@ -92,7 +92,13 @@ object CloakEmbeddedServer {
                     if (col < 0) { host = e } else { host = e.substring(0, col); p = e.substring(col + 1).toIntOrNull() ?: 0 }
                 }
                 if (host.isEmpty()) continue
-                if (p != 0) servers.add(ServerEntry(host, p)) else for (fp in fallbacks) servers.add(ServerEntry(host, fp))
+                if (p != 0) {
+                    servers.add(ServerEntry(host, p))
+                } else {
+                    for (fp in fallbacks) {
+                        servers.add(ServerEntry(host, fp))
+                    }
+                }
             }
             if (servers.isEmpty()) servers.add(ServerEntry("162.159.198.79", 443))
             Config(servers, sni, ttl, jitterMin, jitterMax, fragment, randomize)

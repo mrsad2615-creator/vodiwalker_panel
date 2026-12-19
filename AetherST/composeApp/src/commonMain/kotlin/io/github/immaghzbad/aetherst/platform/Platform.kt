@@ -57,6 +57,13 @@ interface SystemUtils {
     fun relaunchAsAdmin()
 }
 
+sealed interface SecureStringResult {
+    data class Value(val value: String) : SecureStringResult
+    data object Missing : SecureStringResult
+    data object Unsupported : SecureStringResult
+    data object Unavailable : SecureStringResult
+}
+
 interface Settings {
     fun getString(key: String, defaultValue: String): String
     fun putString(key: String, value: String)
@@ -66,6 +73,19 @@ interface Settings {
     fun putInt(key: String, value: Int)
     fun getStringSet(key: String, defaultValue: Set<String>): Set<String>
     fun putStringSet(key: String, value: Set<String>)
+
+    /** Names currently stored in the ordinary settings backend; used only for one-time secret migration. */
+    fun getStringKeys(): Set<String> = emptySet()
+
+    /** Synchronous removal for migration: returns true only after the ordinary value is gone durably. */
+    fun remove(key: String): Boolean = false
+    fun removeAll(keys: Set<String>): Boolean = keys.all { remove(it) }
+
+    /** OS-backed/encrypted credential storage. Never fall back to ordinary settings for new writes. */
+    fun getSecureString(key: String): SecureStringResult = SecureStringResult.Unsupported
+    fun putSecureString(key: String, value: String): Boolean = false
+    fun putSecureStrings(values: Map<String, String>): Boolean = values.all { (key, value) -> putSecureString(key, value) }
+    fun removeSecureString(key: String): Boolean = false
 
     /** Waits until every pending write is on disk. Only the crash path needs it (a normal write is asynchronous). */
     fun flush() {}

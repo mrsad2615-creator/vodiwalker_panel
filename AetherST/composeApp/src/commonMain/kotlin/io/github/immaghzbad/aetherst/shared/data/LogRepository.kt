@@ -39,9 +39,9 @@ object LogRepository {
     var fileLogWriter: ((LogLevel, String, String) -> Unit)? = null
 
     private val sensitivePatterns = listOf(
-        "access_token", "cert_pem", "key_pem", "private_key",
-        "wg_private_key", "wg_peer_public_key", "client_id",
-        "Authorization", "Bearer"
+        "access_token", "access_secret", "access_id", "upstream_proxy", "AETHER_UPSTREAM",
+        "cert_pem", "key_pem", "private_key", "wg_private_key", "wg_peer_public_key",
+        "client_id", "Authorization", "Bearer",
     )
     /** One compiled pattern per secret name: the list is fixed, and a regex was built on every redaction. */
     private val sensitiveRegexes: List<Pair<String, Regex>> = sensitivePatterns.map { it to Regex("$it[:\\s=]+[^\\s,;]+", RegexOption.IGNORE_CASE) }

@@ -1156,20 +1156,19 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 level >= 2 -> LIVE_WIDTH_DEGRADED
                 else -> LIVE_WIDTH
             }
-            // A hot phone throttles the very radio the probes are measuring: one core at a time until it cools.
-            val hot = Build.VERSION.SDK_INT >= 29 && runCatching {
-                (context.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE
-            }.getOrDefault(false)
-            val parallel = when {
-                hot -> 1
+            // Preserve the existing probe priority, then apply OS resource constraints as a separate cap. Recovery
+            // still runs in power-save/thermal-limited states, but only one candidate core is raised at a time.
+            val requestedParallel = when {
                 // Recovery is time-critical: race two tiny probes even while the user or Psiphon is active.
-                // Healthy background checks remain serial so they do not compete with the live route.
                 replaceable -> LIVE_PARALLEL
+                // Healthy background checks remain serial so they do not compete with the live route.
                 busy || host.chainUp() -> LIVE_PARALLEL_BUSY
                 optimizeSearch -> LIVE_PARALLEL
                 width <= LIVE_WIDTH_LIGHT -> 1
                 else -> LIVE_PARALLEL
             }
+            val resourceConstraints = readDeviceConstraints()
+            val parallel = ScoutResourcePolicy.liveParallelism(requestedParallel, resourceConstraints)
             val curSamples = if (silent) liveSamples else max(liveSamples, now.samples)
             val liveRttStats = ConnectionQualityDiagnostics.summarizeRtts(rttHistory)
             val comparisonReason = when {
@@ -1200,7 +1199,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                 "candidate_min_throughput_samples" to LinkIntelligence.handoffMinimumThroughputSamples(singleSampleRecovery),
                 "fallback_eligible" to shouldTryPsiphonFallback,
                 "width" to width,
+                "parallel_requested" to requestedParallel,
                 "parallel" to parallel,
+                "power_save" to resourceConstraints.powerSaveMode,
+                "thermal_limited" to resourceConstraints.thermalLimited,
             )
             LogRepository.i(
                 "[Agent] check: ${activeNow.label} ${activeNow.endpoint} ${activeNow.latencyMs} ms (smoothed ${ewma.toInt()} ms, trend ${LinkIntelligence.trend(rttHistory).toInt()} ms/tick) ${activeNow.kbps} kb/s " +
@@ -1421,6 +1423,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                         "chain_up" to host.chainUp(),
                         "fallback_eligible" to shouldTryPsiphonFallback,
                         "fallback_started" to fallbackStarted,
+                        "parallel_requested" to requestedParallel,
+                        "parallel" to parallel,
+                        "power_save" to resourceConstraints.powerSaveMode,
+                        "thermal_limited" to resourceConstraints.thermalLimited,
                     ),
                 )
                 if (signal >= 0) tuning.outcome(signal, switched = false)
@@ -1458,6 +1464,10 @@ class ConnectionScout(private val context: Context, private val host: Host) {
                     "current_rtt_p50_ms" to (liveRttStats.p50Ms ?: -1),
                     "current_rtt_p90_ms" to (liveRttStats.p90Ms ?: -1),
                     "chain_up" to host.chainUp(),
+                    "parallel_requested" to requestedParallel,
+                    "parallel" to parallel,
+                    "power_save" to resourceConstraints.powerSaveMode,
+                    "thermal_limited" to resourceConstraints.thermalLimited,
                 ),
             )
             publish(state(ScoutPhase.SWITCHING, 0, switchingTo = winner))
@@ -1775,6 +1785,21 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         (context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).isActiveNetworkMetered
     } catch (_: Exception) {
         true
+    }
+
+    /** Sample OS power/thermal constraints once for each live comparison wave. */
+    private fun readDeviceConstraints(): ScoutResourcePolicy.DeviceConstraints {
+        val powerManager = runCatching {
+            context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        }.getOrNull()
+        val powerSaveMode = runCatching { powerManager?.isPowerSaveMode == true }.getOrDefault(false)
+        val thermalLimited = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && runCatching {
+            powerManager?.currentThermalStatus?.let { it >= PowerManager.THERMAL_STATUS_MODERATE } == true
+        }.getOrDefault(false)
+        return ScoutResourcePolicy.DeviceConstraints(
+            powerSaveMode = powerSaveMode,
+            thermalLimited = thermalLimited,
+        )
     }
 
     /** One pre-connect download request per candidate on metered links; unmetered links retain their confirmation pass. */

@@ -67,6 +67,10 @@ class ConnectionQualityDiagnosticsTest {
                 "budget_exhausted" to true,
                 "single_sample_recovery" to true,
                 "required_throughput_samples" to 1,
+                "parallel_requested" to 2,
+                "parallel" to 1,
+                "power_save" to true,
+                "thermal_limited" to false,
             ),
         )
 
@@ -79,6 +83,10 @@ class ConnectionQualityDiagnosticsTest {
         assertTrue(line.contains("budget_exhausted=true"))
         assertTrue(line.contains("single_sample_recovery=true"))
         assertTrue(line.contains("required_throughput_samples=1"))
+        assertTrue(line.contains("parallel_requested=2"))
+        assertTrue(line.contains("parallel=1"))
+        assertTrue(line.contains("power_save=true"))
+        assertTrue(line.contains("thermal_limited=false"))
         assertFalse(line.contains("https://"))
         assertFalse(line.contains("secret"))
         assertFalse(line.contains("162.159.192.1"))

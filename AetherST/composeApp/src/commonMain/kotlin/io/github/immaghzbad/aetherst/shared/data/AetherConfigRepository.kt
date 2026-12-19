@@ -13,7 +13,10 @@ class AetherConfigRepository private constructor(private val settings: Settings)
     // Declared before _config: loadConfig() sets it while _config is being initialised.
     private var flagshipMigrationPending = false
     private var pureLinkMigrationPending = false
+    private var secureStorageWarningShown = false
 
+    private val credentialStorage = AetherCredentialStorage(settings)
+    private val credentialMigration = credentialStorage.migrateLegacyCredentials()
     private val _config = MutableStateFlow(loadConfig())
     val config: StateFlow<AetherConfig> = _config.asStateFlow()
 
@@ -34,6 +37,13 @@ class AetherConfigRepository private constructor(private val settings: Settings)
     init {
         LogRepository.currentAppLogLevel = _config.value.appLogLevel
         LogRepository.currentCoreLogLevel = _config.value.coreLogLevel
+        if (credentialMigration.pending > 0) {
+            secureStorageWarningShown = true
+            LogRepository.w(
+                "Secure credential migration is pending; legacy values were retained where the secure write could not be verified",
+                "Security",
+            )
+        }
         PsiphonEgressRegistry.setAvailableRegions(loadCachedEgressRegions())
         if (flagshipMigrationPending) {
             flagshipMigrationPending = false
@@ -184,16 +194,16 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             },
             teamName = settings.getString("${prefix}team_name", ""),
             accessEmail = settings.getString("${prefix}access_email", ""),
-            accessId = settings.getString("${prefix}access_id", ""),
-            accessSecret = settings.getString("${prefix}access_secret", ""),
-            accessToken = settings.getString("${prefix}access_token", ""),
+            accessId = credentialStorage.read(prefix, "access_id"),
+            accessSecret = credentialStorage.read(prefix, "access_secret"),
+            accessToken = credentialStorage.read(prefix, "access_token"),
             useGateway = settings.getBoolean("${prefix}use_gateway", false),
             smartReconnect = settings.getBoolean("${prefix}smart_reconnect", true),
             reconnectRetryLimit = settings.getInt("${prefix}reconnect_retry_limit", 20),
             dnsEnabled = settings.getBoolean("${prefix}dns_enabled", false),
             dnsList = settings.getString("${prefix}dns_list", "1.1.1.1,2606:4700:4700::1111"),
             shareHotspot = settings.getBoolean("${prefix}share_hotspot", false),
-            upstreamProxy = settings.getString("${prefix}upstream_proxy", ""),
+            upstreamProxy = credentialStorage.read(prefix, "upstream_proxy"),
             upstreamProxyEnabled = settings.getBoolean("${prefix}upstream_proxy_enabled", false),
             routeSniffing = settings.getBoolean("${prefix}route_sniffing", true),
             sniffingTimeoutMs = settings.getInt("${prefix}sniffing_timeout_ms", 100),
@@ -407,6 +417,24 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putString("onboarding_step_name", step.name)
     }
 
+    private fun persistCredentials(prefix: String, cfg: AetherConfig) {
+        val saved = credentialStorage.writeAll(
+            prefix,
+            mapOf(
+                "access_id" to cfg.accessId,
+                "access_secret" to cfg.accessSecret,
+                "access_token" to cfg.accessToken,
+                "upstream_proxy" to cfg.upstreamProxy,
+            ),
+        )
+        if (saved || secureStorageWarningShown) return
+        secureStorageWarningShown = true
+        LogRepository.w(
+            "Secure credential storage is unavailable; the new value was not written to ordinary settings",
+            "Security",
+        )
+    }
+
     private fun saveToSettings(prefix: String, cfg: AetherConfig) {
         settings.putString("${prefix}preset_id", cfg.presetId)
         settings.putString("${prefix}protocol", cfg.protocol.name)
@@ -447,16 +475,13 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putString("${prefix}routing_rules", Json.encodeToString(cfg.routingRules))
         settings.putString("${prefix}team_name", cfg.teamName)
         settings.putString("${prefix}access_email", cfg.accessEmail)
-        settings.putString("${prefix}access_id", cfg.accessId)
-        settings.putString("${prefix}access_secret", cfg.accessSecret)
-        settings.putString("${prefix}access_token", cfg.accessToken)
+        persistCredentials(prefix, cfg)
         settings.putBoolean("${prefix}use_gateway", cfg.useGateway)
         settings.putBoolean("${prefix}smart_reconnect", cfg.smartReconnect)
         settings.putInt("${prefix}reconnect_retry_limit", cfg.reconnectRetryLimit)
         settings.putBoolean("${prefix}dns_enabled", cfg.dnsEnabled)
         settings.putString("${prefix}dns_list", cfg.dnsList)
         settings.putBoolean("${prefix}share_hotspot", cfg.shareHotspot)
-        settings.putString("${prefix}upstream_proxy", cfg.upstreamProxy)
         settings.putBoolean("${prefix}upstream_proxy_enabled", cfg.upstreamProxyEnabled)
         settings.putBoolean("${prefix}route_sniffing", cfg.routeSniffing)
         settings.putInt("${prefix}sniffing_timeout_ms", cfg.sniffingTimeoutMs)
@@ -536,22 +561,19 @@ class AetherConfigRepository private constructor(private val settings: Settings)
     }
 
     fun getFullConfigJson(): String {
-        val sanitized = _config.value.copy(
-            excludedPackages = emptySet(),
-            blockedPackages = emptySet(),
-            tunneledPackages = emptySet(),
-            routingRules = emptyList()
-        )
-        return Json.encodeToString(sanitized)
+        // Portable backup files are user-shareable; credentials remain in the platform vault.
+        return Json.encodeToString(_config.value.sanitizedForPortableBackup())
     }
 
     fun restoreFullConfig(json: String): Boolean {
         return try {
-            val restored = Json.decodeFromString<AetherConfig>(json).copy(
+            val imported = Json.decodeFromString<AetherConfig>(json)
+            val current = _config.value
+            val restored = imported.preserveMissingCredentialsFrom(current).copy(
                 excludedPackages = emptySet(),
                 blockedPackages = emptySet(),
                 tunneledPackages = emptySet(),
-                routingRules = emptyList()
+                routingRules = emptyList(),
             )
             updateConfig(restored)
             LogRepository.i("Full configuration restored from backup")
@@ -751,13 +773,10 @@ class AetherConfigRepository private constructor(private val settings: Settings)
         settings.putInt("${p}mtu", cfg.mtu)
         settings.putString("${p}team_name", cfg.teamName)
         settings.putString("${p}access_email", cfg.accessEmail)
-        settings.putString("${p}access_id", cfg.accessId)
-        settings.putString("${p}access_secret", cfg.accessSecret)
-        settings.putString("${p}access_token", cfg.accessToken)
+        persistCredentials(p, cfg)
         settings.putBoolean("${p}zt_stay_signed_in", cfg.ztStaySignedIn)
         settings.putString("${p}zt_token_expiry", cfg.ztTokenExpiry.toString())
         settings.putBoolean("${p}use_gateway", cfg.useGateway)
-        settings.putString("${p}upstream_proxy", cfg.upstreamProxy)
         settings.putBoolean("${p}upstream_proxy_enabled", cfg.upstreamProxyEnabled)
         settings.putBoolean("${p}route_sniffing", cfg.routeSniffing)
         settings.putInt("${p}sniffing_timeout_ms", cfg.sniffingTimeoutMs)
@@ -926,13 +945,13 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             mtu = settings.getInt("${p}mtu", 1100),
             teamName = settings.getString("${p}team_name", ""),
             accessEmail = settings.getString("${p}access_email", ""),
-            accessId = settings.getString("${p}access_id", ""),
-            accessSecret = settings.getString("${p}access_secret", ""),
-            accessToken = settings.getString("${p}access_token", ""),
+            accessId = credentialStorage.read(p, "access_id"),
+            accessSecret = credentialStorage.read(p, "access_secret"),
+            accessToken = credentialStorage.read(p, "access_token"),
             ztStaySignedIn = settings.getBoolean("${p}zt_stay_signed_in", true),
             ztTokenExpiry = settings.getString("${p}zt_token_expiry", "0").toLongOrNull() ?: 0,
             useGateway = settings.getBoolean("${p}use_gateway", false),
-            upstreamProxy = settings.getString("${p}upstream_proxy", ""),
+            upstreamProxy = credentialStorage.read(p, "upstream_proxy"),
             upstreamProxyEnabled = settings.getBoolean("${p}upstream_proxy_enabled", false),
             routeSniffing = settings.getBoolean("${p}route_sniffing", true),
             sniffingTimeoutMs = settings.getInt("${p}sniffing_timeout_ms", 100),

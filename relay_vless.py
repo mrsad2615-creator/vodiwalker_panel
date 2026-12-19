@@ -18,6 +18,7 @@ from main import (
     save_state,
     log_activity,
     now_ir,
+    trusted_client_ip,
 )
 from speed_limit import throttle
 from relay_socket import tune_stream_writer
@@ -29,13 +30,7 @@ from relay_socket import tune_stream_writer
 RELAY_BUF = 128 * 1024   # bounded 128 KiB read/write window per direction
 
 def _ws_client_ip(ws: WebSocket) -> str:
-    fwd = ws.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    real_ip = ws.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip.strip()
-    return ws.client.host if ws.client else "نامشخص"
+    return trusted_client_ip(ws.client.host if ws.client else None, ws.headers, unknown="نامشخص")
 
 async def parse_vless_header(chunk: bytes):
     if len(chunk) < 24:

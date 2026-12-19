@@ -32,7 +32,7 @@ internal object ConnectionQualityDiagnostics {
         "single_sample_recovery", "candidate_min_throughput_samples", "required_throughput_samples",
         "reliability_pct", "decision", "reason_code",
         "chain_up", "fallback_eligible", "fallback_started",
-        "signal", "width", "parallel", "handoff", "old_family", "new_family",
+        "signal", "width", "parallel_requested", "parallel", "power_save", "thermal_limited", "handoff", "old_family", "new_family",
     )
 
     data class Summary(

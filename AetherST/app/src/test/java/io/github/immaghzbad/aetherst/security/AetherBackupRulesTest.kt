@@ -21,15 +21,17 @@ class AetherBackupRulesTest {
         val legacyRules = excludedPaths(resources, R.xml.backup_rules)
         val extractionRules = excludedPaths(resources, R.xml.data_extraction_rules)
 
-        assertTrue(
-            "the full-backup rules must exclude AndroidSettings' aether_settings.xml",
-            ("sharedpref" to "aether_settings.xml") in legacyRules["full-backup-content"].orEmpty(),
-        )
-        listOf("cloud-backup", "device-transfer").forEach { mode ->
+        listOf("aether_settings.xml", "aether_secure_credentials.xml").forEach { preferenceFile ->
             assertTrue(
-                "$mode must exclude AndroidSettings' aether_settings.xml",
-                ("sharedpref" to "aether_settings.xml") in extractionRules[mode].orEmpty(),
+                "the full-backup rules must exclude AndroidSettings' $preferenceFile",
+                ("sharedpref" to preferenceFile) in legacyRules["full-backup-content"].orEmpty(),
             )
+            listOf("cloud-backup", "device-transfer").forEach { mode ->
+                assertTrue(
+                    "$mode must exclude AndroidSettings' $preferenceFile",
+                    ("sharedpref" to preferenceFile) in extractionRules[mode].orEmpty(),
+                )
+            }
         }
     }
 

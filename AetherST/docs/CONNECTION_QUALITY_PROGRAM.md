@@ -35,7 +35,7 @@ The strategy must not silently change the configured chain provider, proxy path,
 - Treat a silent path, sustained absolute slowness, sustained low real-user throughput, and a rising RTT trend as distinct signals.
 - The RTT trend requires at least five fresh, consecutive idle-path samples, a material baseline-relative increase, a positive slope, and a cooldown since the last comparison wave. Clear history across traffic gaps, failures, route changes, and completed comparisons.
 - A trend signal authorizes a light comparison only. It does not mark the tunnel down, activate Psiphon fallback, or directly switch routes.
-- Do not run a healthy-path sweep while user traffic, another measurement, or thermal pressure makes the result misleading or costly.
+- Yield healthy-path sweeps to user traffic and other measurements. When Android reports power-save mode or at least moderate thermal pressure, serialize live probes instead of running them concurrently.
 
 ### Candidate scoring and switching
 
@@ -53,7 +53,7 @@ The strategy must not silently change the configured chain provider, proxy path,
 
 ### Data, privacy, and resource budgets
 
-- Respect metered/unmetered probe budgets, user-traffic contention, battery, and thermal state.
+- Respect metered/unmetered probe budgets, user-traffic contention, battery, and thermal state. For each live comparison wave, Android power-save mode or at least moderate thermal status caps probe concurrency at one core; recovery still runs, with the candidate order, per-probe measurement size, and switch rules unchanged. Serializing can lengthen a wave, and is not evidence of lower total data use, energy, or faster recovery; validate those outcomes on devices before making such claims.
 - Never add destination probing silently. Future target-reachability checks must be opt-in, limited to user-provided domains, and report DNS/TLS/HTTP outcomes separately.
 - Keep diagnostics local and privacy-safe: no proxy credentials, tokens, request contents, or full credential-bearing URLs. Record only the minimum route identifier and aggregate measurement needed to explain a decision.
 

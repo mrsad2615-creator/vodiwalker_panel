@@ -35,8 +35,32 @@ jobs:
         env:
           ENCODED_STRING: ${{ secrets.KEYSTORE_BASE64 }}
         run: |
+          set -euo pipefail
+          if [ -z "$ENCODED_STRING" ]; then
+            echo "::error::Missing required GitHub secret KEYSTORE_BASE64."
+            exit 1
+          fi
           mkdir -p app/src/main
-          echo $ENCODED_STRING | base64 --decode > app/src/main/release.jks
+          printf '%s' "$ENCODED_STRING" | base64 --decode > app/src/main/release.jks
+          if [ ! -s app/src/main/release.jks ]; then
+            echo "::error::Decoded Android keystore is empty."
+            exit 1
+          fi
+
+      - name: Validate signing secrets
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for secret_name in KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+            if [ -z "${!secret_name}" ]; then
+              echo "::error::Missing required GitHub secret ${secret_name}."
+              exit 1
+            fi
+          done
+          test -s app/src/main/release.jks
 
       - name: Build Multi-APK with Gradle
         env:

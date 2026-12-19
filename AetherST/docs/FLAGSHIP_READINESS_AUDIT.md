@@ -26,11 +26,13 @@
 
 **Validation:** the Python XML/resource-name check passes, and `AetherBackupRulesTest` passes in Android CI run `49463552358`. Local Android tests remain unavailable because this sandbox has no Java/JDK.
 
-### P1 — Credentials are stored without application-level encryption — open
+### P1 — Plaintext credentials in settings — migration implemented; platform CI pending
 
-The Android settings adapter uses `MODE_PRIVATE` SharedPreferences and the shared repository writes service credentials and access tokens directly as strings. Desktop settings persist properties to `~/.config/AetherST-Tunnel/settings.properties` (or the Windows AppData directory) without an OS credential vault. App-private storage is a meaningful boundary, but it is not a cross-platform encrypted-secret design.
+`AetherConfigRepository` previously wrote Zero Trust service identifiers/secrets/tokens and upstream proxy URIs into ordinary settings. This worktree adds a separate secure-string API: Android stores AES-GCM ciphertext in `aether_secure_credentials` with a non-exportable Android Keystore key and key-bound AAD; Windows Desktop protects one encrypted credential payload with DPAPI CurrentUser outside `settings.properties`. Other desktop OSes report secure storage as unsupported rather than silently accepting new plaintext writes.
 
-**Next action:** introduce a narrow platform secret-store API (Android Keystore-backed storage; Windows credential protection/vault), migrate existing values safely, delete legacy plaintext only after successful migration, and test migration/restore/failure paths. Keep non-secret preferences in their existing store. This is a deliberate security change, not a quick format rewrite.
+The one-time migration discovers unprefixed, `manual_`, and all `protocol_*_` credential keys. It removes each legacy value only after secure write plus exact read-back verification; unavailable, failed, or unverifiable secure writes leave the legacy value intact for retry. Portable backups omit these credentials and retain the local credentials when a sanitized backup is restored. Both Android backup-rule files now exclude the new encrypted preferences file as well as the old settings file.
+
+**Validation added:** fake-store tests cover all key prefixes, write/read-back/removal failure and retry, secure-only new writes, backup redaction, and Android backup exclusions. The Android workflow now compiles the Desktop JVM source set, and a Windows workflow runs a DPAPI persist/reopen/read/remove round trip. Those CI gates have not run from this worktree yet; local Gradle compilation is blocked because the sandbox has no Java/JDK.
 
 ### P1 — Build/test gate for the current redesign — passed in CI
 
@@ -69,7 +71,7 @@ Persian strings are present, while the Android manifest still declares `supports
 | Phase | Objective and work | Acceptance gate |
 | --- | --- | --- |
 | 0. Stabilize current branch | Run targeted stdin/lifecycle/Settings/backup tests, full Android unit/Robolectric suite, debug build, detekt, lint, screenshots, and quality score. Keep emulator installation separate. | All CI jobs applicable to the patch pass; no unresolved test failures; working-tree change is represented in the tested commit. |
-| 1. Protect credentials | Keep the backup-rule correction; design and implement platform secret storage and safe migration; review logs and exported data paths. | Regression tests prove the actual Android preferences file is excluded in every backup mode; migration tests prove secrets survive upgrade but are removed from legacy storage; no secret appears in logs. |
+| 1. Protect credentials | **Implemented in this worktree:** platform secret-store adapters, verified migration for base/manual/protocol keys, backup redaction, and secure-preferences exclusions. | Android CI and Windows DPAPI validation pass; migration/failure tests prove legacy values are kept until secure read-back succeeds; exported backups and logs contain no credential values. |
 | 2. Unify process lifecycle | **Done:** align optional stdin behavior and empty-input backoff on Android/desktop. **Open:** validate spawn/stop/reap and port reservation against real child processes; retain structured failure reasons. | Stdin-pump coroutine tests pass; remaining lifecycle/race tests pass on both targets; no port is considered reusable while an owned process/listener remains. |
 | 3. Prove connection intelligence | Run the controlled network/device matrix; tune scan and recovery only from measured false-switch, recovery, speed, and resource data. | A documented report separates CI correctness from device outcomes and demonstrates preserved chain/egress policy. |
 | 4. Raise UX quality | Verify RTL, accessibility labels/contrast/large text, onboarding clarity, settings discoverability, and Android/desktop responsive screenshots. | Screenshot and accessibility review passes for agreed device/window profiles; all optional/conditional settings remain reachable and correctly gated. |
@@ -80,7 +82,7 @@ Persian strings are present, while the Android manifest still declares `supports
 | Risk | Impact | Mitigation / decision |
 | --- | --- | --- |
 | Secret-bearing settings were not excluded by the old filename | Credential material could be included in configured Android backup/device transfer | Corrected all three exclusion paths; `AetherBackupRulesTest` passed in CI run `49463552358`. |
-| Plaintext secret storage on Android and desktop | Greater impact if app-private files or the desktop user profile are exposed | Treat as the next security design task; do not silently change the storage format before a migration plan exists. |
+| Secure-storage migration has not yet passed this patch's platform build gates | A compiler/runtime error could block credential migration or desktop vault use | Keep legacy values until write/read-back succeeds; validate the Kotlin suite on CI and exercise DPAPI on Windows before merge. |
 | No JDK in the local sandbox | New Kotlin/resource changes cannot be compiled here | Use the repository's JDK 17 GitHub Actions gate before merge; report local verification as blocked, not passed. |
 | No device log or test matrix | Connection/runtime root cause cannot be established from code alone | Keep route-policy changes evidence-driven; request a sanitized, consented diagnostic capture when device validation begins. |
 | Stable/preview version ambiguity | Incorrect update prompts or release claims | Confirm the channel owner/source before changing release metadata. |

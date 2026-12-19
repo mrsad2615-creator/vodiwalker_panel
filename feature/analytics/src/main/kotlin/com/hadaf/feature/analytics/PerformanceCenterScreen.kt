@@ -1,6 +1,7 @@
 package com.hadaf.feature.analytics
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -35,6 +36,7 @@ import com.hadaf.core.designsystem.components.NexusRtHistogramChart
 import com.hadaf.core.designsystem.components.NexusSpecularCard
 import com.hadaf.core.designsystem.components.NexusSpeedAccuracyChart
 import com.hadaf.core.designsystem.graphics.NexusConsistencyHeatmap
+import com.hadaf.core.designsystem.graphics.NexusConstellationBackdrop
 import com.hadaf.core.designsystem.graphics.NexusGaugeRing
 import com.hadaf.core.designsystem.theme.NexusFormat
 import com.hadaf.core.designsystem.theme.NexusPalette
@@ -259,11 +261,20 @@ fun PerformanceCenterScreen(
             )
             Spacer(modifier = Modifier.height(8.dp))
             if (longitudinalSeries.isEmpty()) {
-                Text(
-                    text = BilingualText("هنوز تمرینی در این بخش ثبت نشده است.", "No sessions recorded in this studio yet.").resolve(lang),
-                    style = NexusTheme.typography.captionLabel,
-                    color = colors.inkMuted
-                )
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(120.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    NexusConstellationBackdrop(
+                        accentColor = colors.accentForLab(state.selectedFilterLab),
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Text(
+                        text = BilingualText("هنوز تمرینی در این بخش ثبت نشده است.", "No sessions recorded in this studio yet.").resolve(lang),
+                        style = NexusTheme.typography.captionLabel,
+                        color = colors.inkSecondary
+                    )
+                }
             } else {
                 NexusLongitudinalTrendChart(
                     series = longitudinalSeries,

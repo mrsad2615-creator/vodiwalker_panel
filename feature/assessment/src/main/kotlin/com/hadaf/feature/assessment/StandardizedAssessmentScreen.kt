@@ -38,6 +38,7 @@ import com.hadaf.core.database.entity.BaselineRecord
 import com.hadaf.core.database.repository.HadafRepository
 import com.hadaf.core.designsystem.components.NexusActionButton
 import com.hadaf.core.designsystem.components.NexusSpecularCard
+import com.hadaf.core.designsystem.graphics.NexusRadarChartPro
 import com.hadaf.core.designsystem.theme.NexusPalette
 import com.hadaf.core.designsystem.theme.NexusTheme
 import com.hadaf.domain.psychometrics.generators.BrainTrialSpec
@@ -201,6 +202,30 @@ fun StandardizedAssessmentScreen(
         }
 
         if (state.baselines.isNotEmpty()) {
+            // The baseline as a shape before it is a list: four accuracies on one radar
+            // say where the profile is lopsided, which no column of decimals does.
+            NexusSpecularCard(accentBorderOverride = colors.prestigeGold) {
+                Text(
+                    text = BilingualText("اثر انگشت خط پایه", "Baseline Fingerprint").resolve(lang),
+                    style = NexusTheme.typography.titleMedium,
+                    color = colors.inkPrimary
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                NexusRadarChartPro(
+                    scores = state.baselines.associate { base ->
+                        base.laboratoryId to base.baselineAccuracy.toFloat().coerceIn(0f, 1f)
+                    },
+                    modifier = Modifier.fillMaxWidth().height(220.dp)
+                )
+                Text(
+                    text = BilingualText(
+                        "شعاع هر محور دقت ثبت‌شده در آن آزمایشگاه است، نه یک نمرهٔ ساختگی.",
+                        "Each axis is the recorded accuracy in that studio, not an invented score."
+                    ).resolve(lang),
+                    style = NexusTheme.typography.captionLabel,
+                    color = colors.inkSecondary
+                )
+            }
             Text(
                 text = BilingualText("رکوردهای خط پایه ثبت‌شده", "Established Domain Baselines").resolve(lang),
                 style = NexusTheme.typography.titleLarge,

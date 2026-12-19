@@ -12,6 +12,10 @@ import { buildDayPlan, buildWeekLoad, getPlannerWeekStart, schedulePlan } from '
 import type { FocusSession, StudyCard, StudyCourse, StudyRoutine, Task } from '@/types/domain';
 import { dueStudyCards, gradeStudyCard, type ReviewRating } from '@/lib/studyReview';
 import { buildExamRevisionPlan } from '@/lib/examRevisionPlan';
+import { PlannerScene, type TrajectoryNode } from '@/components/scenes/PlannerScene';
+import { useMinuteOfDay } from '@/components/scenes/useMinuteClock';
+import { DayTimeline } from './DayTimeline';
+import { buildDayTimeline } from './dayTimeline';
 
 const EMPTY_TASKS: Task[] = [];
 const EMPTY_SESSIONS: FocusSession[] = [];
@@ -98,6 +102,27 @@ export function PlannerPage() {
   const plannedIds = new Set(plan.blocks.map((block) => block.taskId));
   const overflowIds = new Set(plan.overflow.map((block) => block.taskId));
   const totalMinutes = plan.blocks.reduce((sum, block) => sum + block.minutes, 0);
+  // Scene: the selected day's tasks along the flight path — done first (behind
+  // the comet), then the plan in its own order, then what did not fit.
+  const planOrder = new Map(plan.blocks.map((block, index) => [block.taskId, index]));
+  const nodeState = (task: Task): TrajectoryNode => task.status === 'completed' ? 'done' : overflowIds.has(task.id) ? 'overflow' : 'planned';
+  const nodeRank: Record<TrajectoryNode, number> = { done: 0, planned: 1, overflow: 2 };
+  const trajectory = [...selectedTasks]
+    .sort((a, b) => nodeRank[nodeState(a)] - nodeRank[nodeState(b)] || (planOrder.get(a.id) ?? 99) - (planOrder.get(b.id) ?? 99))
+    .map(nodeState);
+  const nowMinutes = useMinuteOfDay();
+  // Timeline: only tasks dated on the selected day, with a saved or suggested start.
+  const timeline = buildDayTimeline(openTasks.filter((task) => task.dueDate === selectedDay).map((task) => {
+    const suggested = suggestedTimeById.get(task.id);
+    return {
+      id: task.id,
+      title: task.title,
+      start: suggested ?? task.plannedStartTime ?? null,
+      minutes: plan.blocks.find((block) => block.taskId === task.id)?.minutes ?? task.estimateMin ?? 25,
+      kind: suggested ? 'suggested' as const : 'fixed' as const,
+      deadline: task.dueTime,
+    };
+  }), planningDayStart);
   const selectedDate = new Date(`${selectedDay}T12:00:00`);
   const weekday = (selectedDate.getDay() + 6) % 7;
   const studyRoutines = settings?.studyRoutines ?? [];
@@ -263,6 +288,7 @@ export function PlannerPage() {
         { label: 'پیشنهادشده', value: <><Numeric value={totalMinutes} />{unit('دقیقه')}</>, tone: 'accent' },
         { label: 'انجام‌شده', value: <Numeric value={`${doneCount}/${selectedTasks.length}`} /> },
       ]}
+      scene={<PlannerScene nodes={trajectory} progress={selectedTasks.length ? doneCount / selectedTasks.length : 0} />}
     >
       <div className="planner-mission">
         <div className="planner-mission__main">
@@ -337,6 +363,7 @@ export function PlannerPage() {
           <button type="button" onClick={() => openCreateTask({ defaultDueDate: selectedDay })} className="btn-ghost-luxury flagship-btn"><Plus size={15} aria-hidden="true" /> کار تازه</button>
         </div>
       </div>
+      {timeline && <DayTimeline model={timeline} nowMinutes={selectedDay === today ? nowMinutes : null} />}
       {openTasks.length ? <div className="planner-tasks">{openTasks.map((task, index) => {
         const inPlan = plannedIds.has(task.id);
         const over = overflowIds.has(task.id);

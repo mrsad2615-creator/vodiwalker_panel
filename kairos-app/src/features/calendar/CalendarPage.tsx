@@ -1,5 +1,5 @@
 import { focusDurationMinutes, sumFocusMinutes } from '@/lib/focusDuration';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import {
   ArrowLeftRight,
   CalendarCheck,
@@ -50,6 +50,8 @@ import { parseIcsWithDiagnostics, type IcsParseResult } from '@/lib/ics';
 import { readFileText } from '@/lib/backup';
 import { importCalendarEvents, planCalendarImport } from '@/lib/calendarImport';
 import { YearOverview } from './YearOverview';
+import { CalendarScene } from '@/components/scenes/CalendarScene';
+import { useMinuteOfDay } from '@/components/scenes/useMinuteClock';
 
 type CalendarViewMode = 'year' | 'month' | 'week' | 'day';
 
@@ -59,6 +61,8 @@ export function CalendarPage() {
   const todayJ = dateKeyToJalaali(todayKey);
 
   const [viewMode, setViewMode] = useState<CalendarViewMode>('month');
+  /** Direction of the last period change; drives the slide-in of the grid. */
+  const [slide, setSlide] = useState<'next' | 'prev' | null>(null);
   const [selectedDateKey, setSelectedDateKey] = useState(todayKey);
   const [viewYear, setViewYear] = useState(todayJ.jy);
   const [viewMonth, setViewMonth] = useState(todayJ.jm);
@@ -134,6 +138,27 @@ export function CalendarPage() {
   const leadingBlanks = getPersianWeekdayIndex(firstDayKey);
 
   const weekKeys = useMemo(() => getPersianWeekKeys(selectedDateKey), [selectedDateKey]);
+  const nowMinutes = useMinuteOfDay();
+  const monthKeys = useMemo(() => getDateKeysInJalaaliMonth(viewYear, viewMonth), [viewYear, viewMonth]);
+  // Roving tab stop: exactly one day of the visible month is tabbable.
+  const tabbableKey = monthKeys.includes(selectedDateKey) ? selectedDateKey : monthKeys.includes(todayKey) ? todayKey : monthKeys[0];
+  const skyDays = useMemo(() => monthKeys.map((key) => ({
+    key,
+    today: key === todayKey,
+    past: key < todayKey,
+    busy: (tasksByDate.get(key)?.length ?? 0) > 0,
+  })), [monthKeys, todayKey, tasksByDate]);
+  // Workload density, 0–3, relative to the busiest day on screen: tasks count
+  // fully, focus adds one point per 30 minutes.
+  const loadLevel = useMemo(() => {
+    const keys = [...new Set([...monthKeys, ...weekKeys])];
+    const raw = new Map(keys.map((key) => [key, (tasksByDate.get(key)?.length ?? 0) + (focusMinutesByDate.get(key) ?? 0) / 30]));
+    const peak = Math.max(0, ...raw.values());
+    return new Map(keys.map((key) => {
+      const value = raw.get(key) ?? 0;
+      return [key, value <= 0 || peak <= 0 ? 0 : Math.max(1, Math.ceil((value / peak) * 3))];
+    }));
+  }, [monthKeys, weekKeys, tasksByDate, focusMinutesByDate]);
   const selectedInfo = formatJalaaliFull(selectedDateKey);
   const todayInfo = formatJalaaliFull(todayKey);
   const monthStats = useMemo(() => {
@@ -150,6 +175,7 @@ export function CalendarPage() {
   const todayOpen = (tasksByDate.get(todayKey) ?? []).filter((task) => task.status !== 'completed').length;
 
   const navigatePrev = () => {
+    setSlide('prev');
     if (viewMode === 'year') {
       setViewYear((y) => y - 1);
       return;
@@ -174,6 +200,7 @@ export function CalendarPage() {
   };
 
   const navigateNext = () => {
+    setSlide('next');
     if (viewMode === 'year') {
       setViewYear((y) => y + 1);
       return;
@@ -197,7 +224,65 @@ export function CalendarPage() {
     }
   };
 
+  // Swipe between periods on touch screens. RTL: the next period lives on the
+  // left, so a finger moving right pulls it in. A swipe never also taps a day.
+  const swipeStart = useRef<{ x: number; y: number; t: number; id: number } | null>(null);
+  const swipedRef = useRef(false);
+  const onSwipeStart = (event: ReactPointerEvent<HTMLElement>) => {
+    if (event.pointerType === 'mouse') return;
+    swipeStart.current = { x: event.clientX, y: event.clientY, t: event.timeStamp, id: event.pointerId };
+  };
+  const onSwipeEnd = (event: ReactPointerEvent<HTMLElement>) => {
+    const start = swipeStart.current;
+    swipeStart.current = null;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x;
+    const dy = event.clientY - start.y;
+    if (Math.abs(dx) < 56 || Math.abs(dx) < Math.abs(dy) * 1.6 || event.timeStamp - start.t > 800) return;
+    swipedRef.current = true;
+    window.setTimeout(() => { swipedRef.current = false; }, 400);
+    if (dx > 0) navigateNext(); else navigatePrev();
+    void triggerHaptic('light', settings.hapticsEnabled);
+  };
+
+  // Keyboard: arrows move the selected day (RTL: ← is the next day), PageUp/
+  // PageDown change the month, Home returns to today. Focus follows the day.
+  const pendingFocus = useRef<string | null>(null);
+  const moveSelection = (next: string) => {
+    const j = dateKeyToJalaali(next);
+    if (j.jy !== viewYear || j.jm !== viewMonth) setSlide(j.jy * 12 + j.jm > viewYear * 12 + viewMonth ? 'next' : 'prev');
+    setSelectedDateKey(next);
+    setViewYear(j.jy);
+    setViewMonth(j.jm);
+    pendingFocus.current = next;
+  };
+  const onGridKey = (event: ReactKeyboardEvent<HTMLElement>) => {
+    // Move from the day that has focus (it may differ from the selection after paging).
+    const base = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[data-date-key]')?.dataset.dateKey : undefined;
+    if (!base) return;
+    const steps: Record<string, number> = { ArrowLeft: 1, ArrowRight: -1, ArrowDown: 7, ArrowUp: -7 };
+    if (event.key in steps) {
+      event.preventDefault();
+      moveSelection(addDays(base, steps[event.key]));
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      moveSelection(todayKey);
+    } else if (event.key === 'PageUp' || event.key === 'PageDown') {
+      event.preventDefault();
+      const j = dateKeyToJalaali(base);
+      const shifted = shiftJalaaliMonth(j.jy, j.jm, event.key === 'PageDown' ? 1 : -1);
+      moveSelection(jalaaliToDateKey(shifted.jy, shifted.jm, Math.min(j.jd, getJalaaliMonthDaysCount(shifted.jy, shifted.jm))));
+    }
+  };
+  useEffect(() => {
+    const key = pendingFocus.current;
+    if (!key) return;
+    pendingFocus.current = null;
+    document.querySelector<HTMLElement>(`[data-date-key="${key}"]`)?.focus();
+  }, [selectedDateKey, viewYear, viewMonth]);
+
   const jumpToToday = () => {
+    setSlide(selectedDateKey > todayKey ? 'prev' : 'next');
     setSelectedDateKey(todayKey);
     setViewYear(todayJ.jy);
     setViewMonth(todayJ.jm);
@@ -298,6 +383,7 @@ export function CalendarPage() {
           { label: 'عادت ماه', value: <Numeric value={monthStats.habits} /> },
           { label: 'تمرکز ماه', value: <Numeric value={formatDurationShort(monthStats.focus)} /> },
         ]}
+        scene={<CalendarScene minutes={nowMinutes} days={skyDays} />}
       >
         <div className="calendar-hero-row">
           <div className="calendar-today-tile">
@@ -397,7 +483,14 @@ export function CalendarPage() {
 
       {/* Navigator */}
       {viewMode !== 'year' && (
-      <section className="flagship-panel" aria-label="پیمایش تقویم">
+      <section
+        className="flagship-panel calendar-swipe"
+        aria-label="پیمایش تقویم"
+        onPointerDown={onSwipeStart}
+        onPointerUp={onSwipeEnd}
+        onPointerCancel={() => { swipeStart.current = null; }}
+        onClickCapture={(event) => { if (swipedRef.current) { event.preventDefault(); event.stopPropagation(); } }}
+      >
         <div className="calendar-nav">
           <button type="button" onClick={navigatePrev} aria-label="دوره قبل" className="calendar-nav__btn">
             <ChevronRight className="h-4 w-4" />
@@ -419,7 +512,7 @@ export function CalendarPage() {
                 <div key={d}>{d}</div>
               ))}
             </div>
-            <div className="calendar-grid">
+            <div className="calendar-grid" key={`${viewYear}-${viewMonth}`} data-slide={slide ?? undefined} onKeyDown={onGridKey}>
               {Array.from({ length: leadingBlanks }).map((_, i) => (
                 <div key={`b_${i}`} />
               ))}
@@ -440,6 +533,9 @@ export function CalendarPage() {
                     aria-pressed={isSelected}
                     data-today={isToday}
                     data-weekend={(leadingBlanks + i) % 7 === 6}
+                    data-date-key={dk}
+                    data-load={loadLevel.get(dk) ?? 0}
+                    tabIndex={dk === tabbableKey ? 0 : -1}
                     className="calendar-day"
                   >
                     <Numeric value={day} className="text-sm font-semibold" />
@@ -456,7 +552,7 @@ export function CalendarPage() {
 
         {/* WEEKLY VIEW */}
         {viewMode === 'week' && (
-          <div className="calendar-week">
+          <div className="calendar-week" key={weekKeys[0]} data-slide={slide ?? undefined}>
             {weekKeys.map((dk, idx) => {
               const j = dateKeyToJalaali(dk);
               const isSelected = dk === selectedDateKey;
@@ -471,6 +567,7 @@ export function CalendarPage() {
                   aria-pressed={isSelected}
                   aria-label={`${PERSIAN_WEEKDAYS_FULL[idx]} ${j.jd} ${getJalaaliMonthName(j.jm)}، ${dayTasksCount} وظیفه${isToday ? '، امروز' : ''}`}
                   data-today={isToday}
+                  data-load={loadLevel.get(dk) ?? 0}
                   className="calendar-week__day"
                 >
                   <span className="text-xs">{PERSIAN_WEEKDAYS_SHORT[idx]}</span>

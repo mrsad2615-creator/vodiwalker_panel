@@ -113,7 +113,7 @@ function KairosRouter() {
     }
     const weights: Array<Promise<unknown>> = [];
     try {
-      weights.push(fonts.load('600 16px "Vazirmatn Variable"'));
+      weights.push(fonts.load('600 16px "Estedad Variable"'));
       weights.push(fonts.load('600 16px "Space Grotesk Variable"'));
     } catch {
       // The bounded fallback below safely reveals the system-font layout.

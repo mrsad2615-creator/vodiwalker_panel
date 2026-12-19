@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Bell,
@@ -7,6 +7,7 @@ import {
   Download,
   Info,
   Palette,
+  Search,
   Settings as SettingsIcon,
   ShieldCheck,
   Smartphone,
@@ -26,6 +27,10 @@ import {
   type BackupImportResult,
 } from '@/lib/db';
 import { SampleDataControl } from '@/components/settings/SampleDataControl';
+import { StorageHealthPanel } from '@/components/settings/StorageHealthPanel';
+import { SettingsScene } from '@/components/scenes/SettingsScene';
+import { BACKGROUND_PRESETS, hexToOklch, normalizeHex } from '@/lib/theme';
+import { SETTINGS_GROUP_LABELS, searchSettings } from './settingsIndex';
 import {
   fireInstantNotification,
   getNotificationPermission,
@@ -62,12 +67,19 @@ const SETTINGS_GROUPS = [
   { id: 'settings-about', label: 'درباره', icon: Info },
 ] as const;
 
-function jumpToGroup(id: string) {
+function jumpToGroup(id: string, flash = false) {
   const target = document.getElementById(id);
   if (!target) return;
   const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   target.scrollIntoView?.({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
   target.focus({ preventScroll: true });
+  if (flash) {
+    // Re-trigger the arrival glow even when the same group is chosen twice.
+    delete target.dataset.flash;
+    void target.offsetWidth;
+    target.dataset.flash = 'true';
+    window.setTimeout(() => { delete target.dataset.flash; }, 1600);
+  }
 }
 
 export function SettingsPage() {
@@ -78,6 +90,7 @@ export function SettingsPage() {
   const habitLogs = useHabitLogs();
   const focusSessions = useFocusSessions();
   const [displayName, setDisplayName] = useState(settings.displayName);
+  const [settingsQuery, setSettingsQuery] = useState('');
   const [dailyFocusGoal, setDailyFocusGoal] = useState(settings.dailyFocusGoalMinutes);
   const [dailyTaskGoal, setDailyTaskGoal] = useState(settings.dailyTaskGoal);
   const [permState, setPermState] = useState<NotificationPermissionState>('prompt');
@@ -303,6 +316,22 @@ export function SettingsPage() {
 
   const totalRecords = dbCounts.tasks + dbCounts.habits + dbCounts.logs + dbCounts.sessions + dbCounts.goals;
   const initial = (displayName.trim() || settings.displayName || 'K').charAt(0);
+  const accentHex = normalizeHex(settings.accentColor ?? '');
+  const accentHue = accentHex ? hexToOklch(accentHex).h : 262;
+  const backgroundIndex = Math.max(0, BACKGROUND_PRESETS.findIndex((preset) => preset.id === settings.backgroundId));
+  const settingsResults = searchSettings(settingsQuery);
+  const openResult = (group: string) => {
+    setSettingsQuery('');
+    jumpToGroup(group, true);
+  };
+  const onSearchKey = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.key === 'Enter' && !event.nativeEvent.isComposing && settingsResults[0]) {
+      event.preventDefault();
+      openResult(settingsResults[0].group);
+    } else if (event.key === 'Escape') {
+      setSettingsQuery('');
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -319,7 +348,35 @@ export function SettingsPage() {
           { label: 'هدف وظایف', value: <Numeric value={settings.dailyTaskGoal} /> },
           { label: 'نسخه', value: <Numeric value={APP_VERSION} /> },
         ]}
+        scene={<SettingsScene hue={accentHue} motion={settings.motionLevel ?? 'cinematic'} backgroundIndex={backgroundIndex} />}
       >
+        <div className="settings-search">
+          <label className="sr-only" htmlFor="settings-search-input">جست‌وجوی تنظیمات</label>
+          <Search size={18} className="settings-search__icon" aria-hidden="true" />
+          <input
+            id="settings-search-input"
+            type="search"
+            className="luxury-input w-full"
+            value={settingsQuery}
+            onChange={(event) => setSettingsQuery(event.target.value)}
+            onKeyDown={onSearchKey}
+            placeholder="جست‌وجو: رنگ، پشتیبان، اعلان…"
+            autoComplete="off"
+            enterKeyHint="go"
+          />
+        </div>
+        {settingsQuery.trim() && (settingsResults.length ? (
+          <ul className="settings-search__results" aria-label="نتیجه‌های جست‌وجوی تنظیمات">
+            {settingsResults.map((entry) => (
+              <li key={entry.id}>
+                <button type="button" onClick={() => openResult(entry.group)}>
+                  <span className="settings-search__label">{entry.label}</span>
+                  <span className="settings-search__group">{SETTINGS_GROUP_LABELS[entry.group]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="settings-search__empty">تنظیمی با این نام پیدا نشد.</p>)}
         <nav className="flagship-chip-row" aria-label="بخش‌های تنظیمات">
           {SETTINGS_GROUPS.map(({ id, label, icon: Icon }) => (
             <button key={id} type="button" className="flagship-chip" onClick={() => jumpToGroup(id)}>
@@ -543,6 +600,8 @@ export function SettingsPage() {
           </div>
         </div>
 
+        <StorageHealthPanel />
+
         <details className="settings-note">
           <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-[var(--text-2)]">چه چیزهایی در پشتیبان ذخیره می‌شود؟</summary>
           <p className="text-xs leading-6 text-[var(--text-2)]">پشتیبان وظایف، عادت‌ها، تمرکز، هدف‌ها، ژورنال، پروژه‌ها، گفت‌وگوهای ذخیره‌شدهٔ دستیار و بخشی از تنظیمات را ذخیره می‌کند. عکس‌های گالری خصوصی نیز فقط در فایل رمزگذاری‌شده با گذرواژه وارد می‌شوند. بازیابی ادغامی است و ترجیحات فقط با انتخاب شما جایگزین می‌شوند؛ نشست فعال و تاریخچهٔ تغییرات در فایل نیستند. بدون انتخاب رمزگذاری، فایل شامل اطلاعات شخصی آشکار است. نسخه‌های قدیمی برنامه ممکن است این فایل را نخوانند.</p>
@@ -719,7 +778,7 @@ export function SettingsPage() {
       </section>
 
       {/* LOCAL ASSISTANT */}
-      <section aria-labelledby="settings-assistant-title" className="flagship-panel settings-group">
+      <section id="settings-assistant" tabIndex={-1} aria-labelledby="settings-assistant-title" className="flagship-panel settings-group">
         <div className="flagship-panel__head">
           <span className="flagship-panel__icon" aria-hidden="true"><Brain size={19} weight="duotone" /></span>
           <div className="flagship-panel__heading">

@@ -80,11 +80,13 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-max: max(var(--safe-top), var(--safe-bottom));
 
-  /* Type stacks — two families only */
-  --font-persian: 'Vazirmatn Variable', 'Vazirmatn', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-numeric: 'Space Grotesk Variable', 'Space Grotesk', 'Vazirmatn Variable', ui-monospace, sans-serif;
+  /* Type stacks — two families only. Estedad is a Persian-first variable face
+     (wght 100–900, native Persian digits, ~5% narrower than the previous face)
+     bundled offline through Fontsource. */
+  --font-persian: 'Estedad Variable', 'Estedad', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-numeric: 'Space Grotesk Variable', 'Space Grotesk', 'Estedad Variable', ui-monospace, sans-serif;
   /* Editorial display face — Latin only (Fraunces has no Persian glyphs, so
-     Persian headings stay on Vazirmatn and are tuned by weight/letter-spacing). */
+     Persian headings stay on Estedad and are tuned by weight). */
   --font-display: 'Fraunces Variable', 'Fraunces', 'Space Grotesk Variable', Georgia, serif;
 }
 

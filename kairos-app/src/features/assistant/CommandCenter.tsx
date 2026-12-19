@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { m } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Brain, Sparkles } from '@/components/ui/icons';
+import { ArrowUUpLeft, Brain, Sparkles } from '@/components/ui/icons';
+import { AssistantScene } from '@/components/scenes/AssistantScene';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { Numeric } from '@/components/ui/Numeric';
 import { useApp } from '@/context/AppContext';
@@ -35,6 +36,10 @@ const EMPTY_SNAPSHOT: AssistantSnapshot = { tasks: [], habits: [], habitLogs: []
 const CINEMATIC_VIEWS = ['full', 'portrait', 'face-soft', 'profile', 'back', 'details'] as const;
 const PRIVATE_GALLERY_PAGE_SIZE = 36;
 const PRIVATE_GALLERY_DECRYPT_CONCURRENCY = 6;
+/** Commands behind «فرمان‌های بیشتر»; one list feeds the buttons and SHOWN_COMMANDS. */
+const MORE_COMMANDS = ['وظیفه را تکمیل کن', 'وظیفه را به فردا منتقل کن', 'پروژه را متوقف کن', 'برو به تنظیمات', 'وظایف فردا چیست؟', 'تمرکز امروز چقدر بود؟', 'تمرکز دیروز چقدر بود؟', 'تمرکز هفته قبل چقدر بود؟', ...QUICK_COMMANDS.slice(4)];
+/** Every command that already renders as a button (quick four + more). */
+const SHOWN_COMMANDS: readonly string[] = [...QUICK_COMMANDS.slice(0, 4), ...MORE_COMMANDS];
 
 async function mapSettledInBatches<T, R>(
   items: T[],
@@ -138,6 +143,7 @@ export function CommandCenter() {
   const [preview, setPreview] = useState<{ titles: string[]; dateKey: string } | null>(null);
   const [draftError, setDraftError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [recallIndex, setRecallIndex] = useState(-1);
   const savingRef = useRef(false);
 
   const snapshot = useLiveQuery(readAssistantSnapshot);
@@ -385,6 +391,13 @@ export function CommandCenter() {
     };
   }, [tasks, habitLogs, sessions, todayKey]);
 
+  // Last seven days for the scene's arc, scaled to the busiest day of the week.
+  const weekActivity = useMemo(() => {
+    const week = buildDailySeries({ focusSessions: sessions, tasks, habitLogs }, todayKey, 7);
+    const peak = Math.max(0, ...week.map((day) => day.activity));
+    return week.map((day) => (peak > 0 ? day.activity / peak : 0));
+  }, [tasks, habitLogs, sessions, todayKey]);
+
   const ask = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || savingRef.current) return;
@@ -549,7 +562,37 @@ export function CommandCenter() {
 
   const submit = (text: string) => {
     if (!snapshot || !text.trim() || savingRef.current) return;
+    setRecallIndex(-1);
     void ask(text);
+  };
+
+  // Recent questions: distinct prompts from the visible history, newest first.
+  // Prompts that already exist as command buttons are left out (no duplicate
+  // button names), and hidden sample rows never reach this list.
+  const promptTrail: string[] = [];
+  for (const entry of history) {
+    const prompt = entry.prompt?.trim();
+    if (prompt && !promptTrail.includes(prompt)) promptTrail.push(prompt);
+    if (promptTrail.length === 30) break;
+  }
+  const recentPrompts = promptTrail.filter((prompt) => prompt.length <= 80 && !SHOWN_COMMANDS.includes(prompt)).slice(0, 4);
+  // Terminal-style recall on keyboards: ↑ older, ↓ newer, Esc clears.
+  const recallPrompt = (event: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (event.nativeEvent.isComposing || !promptTrail.length) return;
+    if (event.key === 'ArrowUp' && (!query || recallIndex >= 0)) {
+      event.preventDefault();
+      const next = Math.min(promptTrail.length - 1, recallIndex + 1);
+      setRecallIndex(next);
+      setQuery(promptTrail[next]);
+    } else if (event.key === 'ArrowDown' && recallIndex >= 0) {
+      event.preventDefault();
+      const next = recallIndex - 1;
+      setRecallIndex(next);
+      setQuery(next >= 0 ? promptTrail[next] : '');
+    } else if (event.key === 'Escape' && recallIndex >= 0) {
+      setRecallIndex(-1);
+      setQuery('');
+    }
   };
 
   if (!snapshot) return <section className="p-4"><p role="status" className="text-sm text-[var(--text-2)]">در حال خواندن داده‌های محلی دستیار…</p></section>;
@@ -569,6 +612,7 @@ export function CommandCenter() {
           { label: 'عادت انجام‌شده', value: <Numeric value={pulse.habitsDone} /> },
           { label: 'دقیقه تمرکز', value: <Numeric value={pulse.focusMinutes} /> },
         ]}
+        scene={<AssistantScene thinking={saving} activity={weekActivity} pulseKey={responseSequence} />}
       >
         <div className="assistant-safety-note">
           <span className="assistant-safety-note__dot" aria-hidden="true" />
@@ -660,11 +704,19 @@ export function CommandCenter() {
           <Brain aria-hidden="true" size={20} />
         </div>
         <form onSubmit={(event) => { event.preventDefault(); submit(query); }} className="assistant-composer__form">
-          <input ref={commandInputRef} value={query} maxLength={4000} disabled={saving} onChange={(event) => setQuery(event.target.value)}
-            placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" className="luxury-input assistant-composer__input" />
+          <input ref={commandInputRef} value={query} maxLength={4000} disabled={saving} onChange={(event) => { setQuery(event.target.value); setRecallIndex(-1); }} onKeyDown={recallPrompt}
+            placeholder="مثلاً: وظایف امروز من چیست؟" aria-label="فرمان" aria-keyshortcuts="ArrowUp ArrowDown" className="luxury-input assistant-composer__input" />
           <button type="submit" disabled={saving || !query.trim()} className="btn-royal assistant-composer__submit">بپرس</button>
         </form>
         {readError && <p role="alert" className="mt-2 text-xs leading-6 text-[var(--danger)]">{readError}</p>}
+        {recentPrompts.length > 0 && (
+          <div className="assistant-recent" role="group" aria-label="پرسش‌های اخیر">
+            <span className="assistant-recent__label" aria-hidden="true"><ArrowUUpLeft size={14} weight="bold" />پرسش‌های اخیر</span>
+            {recentPrompts.map((prompt) => (
+              <button key={prompt} type="button" disabled={saving} onClick={() => submit(prompt)} className="assistant-recent__chip">{prompt}</button>
+            ))}
+          </div>
+        )}
         <div className="assistant-examples" aria-label="فرمان‌های پیشنهادی">
           {QUICK_COMMANDS.slice(0, 4).map((command) => (
             <button key={command} type="button" disabled={saving} onClick={() => submit(command)} className="assistant-example">{command}</button>
@@ -673,7 +725,7 @@ export function CommandCenter() {
         <details className="assistant-more-commands">
           <summary>فرمان‌های بیشتر</summary>
           <div className="assistant-more-commands__list">
-            {['وظیفه را تکمیل کن', 'وظیفه را به فردا منتقل کن', 'پروژه را متوقف کن', 'برو به تنظیمات', 'وظایف فردا چیست؟', 'تمرکز امروز چقدر بود؟', 'تمرکز دیروز چقدر بود؟', 'تمرکز هفته قبل چقدر بود؟', ...QUICK_COMMANDS.slice(4)].map((command) => (
+            {MORE_COMMANDS.map((command) => (
               <button key={command} type="button" disabled={saving} onClick={() => submit(command)} className="assistant-example">{command}</button>
             ))}
           </div>

@@ -24,6 +24,12 @@ interface FlagshipHeroProps {
   action?: ReactNode;
   /** Two to four real numbers from local data. Never decorative placeholders. */
   stats?: FlagshipStat[];
+  /**
+   * The room's animated, data-driven artwork (see components/scenes). When set,
+   * the numbers and the art share one instrument stage: numbers first (read
+   * first in RTL), art beside them, so text never sits on top of graphics.
+   */
+  scene?: ReactNode;
   /** Section-specific command surface (search, mission strip, jump links…). */
   children?: ReactNode;
   className?: string;
@@ -33,10 +39,10 @@ interface FlagshipHeroProps {
  * FlagshipHero is the shared opening surface of the flagship rooms.
  *
  * One rhythm for every upgraded section: emblem, eyebrow, title, one line of
- * context, a strip of real numbers, then the room's own command surface. It
- * replaces the per-section characters, so a room is recognised by its emblem,
- * light and typography. It uses the single accent token only, so a theme change
- * recolours every hero at once.
+ * context, an instrument stage (real numbers beside the room's living scene),
+ * then the room's own command surface. Rooms are told apart by composition — the
+ * scene's motif and motion — never by a second palette: everything uses the
+ * single accent token, so a theme change recolours every hero at once.
  */
 export function FlagshipHero({
   section,
@@ -47,12 +53,23 @@ export function FlagshipHero({
   badge,
   action,
   stats,
+  scene,
   children,
   className = '',
 }: FlagshipHeroProps) {
+  const statList = stats && stats.length > 0 ? (
+    <dl className="flagship-hero__stats" data-count={stats.length} style={{ '--fh-cols': stats.length } as CSSProperties}>
+      {stats.map((stat) => (
+        <div key={stat.label} className="flagship-hero__stat" data-tone={stat.tone ?? 'default'}>
+          <dt>{stat.label}</dt>
+          <dd>{stat.value}</dd>
+        </div>
+      ))}
+    </dl>
+  ) : null;
   return (
-    <header className={`flagship-hero ${className}`} data-flagship={section}>
-      <Icon aria-hidden="true" className="flagship-hero__watermark" size={176} weight="thin" />
+    <header className={`flagship-hero ${className}`} data-flagship={section} data-has-scene={scene ? 'true' : undefined}>
+      {!scene && <Icon aria-hidden="true" className="flagship-hero__watermark" size={176} weight="thin" />}
       <div className="flagship-hero__top">
         <span className="flagship-hero__emblem" aria-hidden="true">
           <span className="flagship-hero__orbit" />
@@ -68,16 +85,12 @@ export function FlagshipHero({
         {action && <div className="flagship-hero__action">{action}</div>}
       </div>
       {meta && <p className="flagship-hero__meta">{meta}</p>}
-      {stats && stats.length > 0 && (
-        <dl className="flagship-hero__stats" data-count={stats.length} style={{ '--fh-cols': stats.length } as CSSProperties}>
-          {stats.map((stat) => (
-            <div key={stat.label} className="flagship-hero__stat" data-tone={stat.tone ?? 'default'}>
-              <dt>{stat.label}</dt>
-              <dd>{stat.value}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
+      {scene ? (
+        <div className="flagship-stage" data-has-stats={statList ? 'true' : 'false'}>
+          {statList}
+          <div className="flagship-stage__art">{scene}</div>
+        </div>
+      ) : statList}
       {children && <div className="flagship-hero__body">{children}</div>}
     </header>
   );

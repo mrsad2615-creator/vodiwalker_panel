@@ -1,13 +1,16 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { createId } from '@/lib/format';
-import { formatJalaaliShort, toDateKey } from '@/lib/date';
+import { addDays, formatJalaaliShort, getTodayKey, toDateKey } from '@/lib/date';
 import { clearKnowledgeDraft, readKnowledgeDraft, writeKnowledgeDraft } from '@/lib/knowledgeDraft';
 import type { KnowledgeNote } from '@/types/domain';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { Numeric } from '@/components/ui/Numeric';
-import { BookBookmark, Hash, Lightbulb, NotePencil, Plus, PushPin, Search, Sparkles, Trash2 } from '@/components/ui/icons';
+import { KnowledgeScene } from '@/components/scenes/KnowledgeScene';
+import { hashString } from '@/components/scenes/sceneMath';
+import { BookBookmark, Check, Clock, Copy, Graph, Hash, Lightbulb, List, NotePencil, Plus, PushPin, Search, Shuffle, SortAscending, Sparkles, Trash2 } from '@/components/ui/icons';
+import { KnowledgeMap } from './KnowledgeMap';
 
 /** Short Jalali label for a note timestamp; tolerant of malformed rows. */
 function noteDate(iso: string): string {
@@ -18,6 +21,59 @@ function noteDate(iso: string): string {
 function countWords(text: string): number {
   const trimmed = text.trim();
   return trimmed ? trimmed.split(/\s+/u).length : 0;
+}
+
+type SortMode = 'recent' | 'created' | 'alpha' | 'long';
+const SORT_OPTIONS: Array<[SortMode, string]> = [['recent', 'آخرین ویرایش'], ['created', 'تازه‌ترین ساخت'], ['alpha', 'الفبایی'], ['long', 'بلندترین']];
+const SORT_KEY = 'kairos-knowledge-sort';
+
+function readSortMode(): SortMode {
+  try {
+    const saved = window.localStorage.getItem(SORT_KEY);
+    return SORT_OPTIONS.some(([mode]) => mode === saved) ? saved as SortMode : 'recent';
+  } catch {
+    return 'recent';
+  }
+}
+
+function compareNotes(mode: SortMode) {
+  return (a: KnowledgeNote, b: KnowledgeNote) => {
+    if (mode === 'created') return b.createdAt.localeCompare(a.createdAt);
+    if (mode === 'alpha') return a.title.localeCompare(b.title, 'fa');
+    if (mode === 'long') return countWords(b.content) - countWords(a.content) || b.updatedAt.localeCompare(a.updatedAt);
+    return b.updatedAt.localeCompare(a.updatedAt);
+  };
+}
+
+/** About 180 Persian words a minute; short notes get no label. */
+function readingMinutes(words: number): number {
+  return words >= 60 ? Math.max(1, Math.round(words / 180)) : 0;
+}
+
+/** Wraps every match of `needle` (already lower-cased) in <mark>. */
+function highlight(text: string, needle: string): ReactNode {
+  if (!needle) return text;
+  const lower = text.toLocaleLowerCase();
+  if (lower.length !== text.length) return text;
+  const parts: ReactNode[] = [];
+  let from = 0;
+  let at = lower.indexOf(needle);
+  while (at !== -1 && parts.length < 60) {
+    if (at > from) parts.push(text.slice(from, at));
+    parts.push(<mark key={at} className="vault-mark">{text.slice(at, at + needle.length)}</mark>);
+    from = at + needle.length;
+    at = lower.indexOf(needle, from);
+  }
+  if (from < text.length) parts.push(text.slice(from));
+  return parts;
+}
+
+/** When the match is deep inside a long note, start the excerpt near it. */
+function excerptFor(content: string, needle: string): string {
+  if (!content) return 'یادداشت بدون متن';
+  if (!needle) return content;
+  const at = content.toLocaleLowerCase().indexOf(needle);
+  return at > 64 ? `…${content.slice(at - 36)}` : content;
 }
 
 export function KnowledgePage() {
@@ -32,7 +88,27 @@ export function KnowledgePage() {
   const [tags, setTags] = useState('');
   const [error, setError] = useState('');
   const [recoveredDraft, setRecoveredDraft] = useState(false);
+  const [view, setView] = useState<'list' | 'map'>('list');
+  const [sortMode, setSortMode] = useState<SortMode>(readSortMode);
+  const [shuffle, setShuffle] = useState(0);
+  const [copied, setCopied] = useState(false);
   const editorRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const todayKey = getTodayKey();
+  const canCopy = typeof navigator !== 'undefined' && typeof navigator.clipboard?.writeText === 'function';
+
+  // Desktop nicety: «/» jumps to search unless the user is already typing.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== '/' || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
+      event.preventDefault();
+      searchRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const selected = notes.find((note) => note.id === selectedId) ?? null;
   const editorOpen = selectedId !== null || notes.length > 0 || editorRequested;
 
@@ -44,12 +120,25 @@ export function KnowledgePage() {
   // A tag that disappeared (renamed or deleted) must not keep the list filtered.
   const tagFilter = activeTag && tagIndex.some(([tag]) => tag === activeTag) ? activeTag : null;
 
+  const needle = query.trim().toLocaleLowerCase();
   const filtered = useMemo(() => {
-    const needle = query.trim().toLocaleLowerCase();
-    return [...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt.localeCompare(a.updatedAt))
+    const order = compareNotes(sortMode);
+    return [...notes].sort((a, b) => Number(b.pinned) - Number(a.pinned) || order(a, b))
       .filter((note) => !tagFilter || note.tags.includes(tagFilter))
       .filter((note) => !needle || `${note.title}\n${note.content}\n${note.tags.join(' ')}`.toLocaleLowerCase().includes(needle));
-  }, [notes, query, tagFilter]);
+  }, [notes, needle, tagFilter, sortMode]);
+
+  // «From the vault»: one older note a day to look at again; «یکی دیگر» rotates.
+  const resurfaced = useMemo(() => {
+    if (notes.length < 3) return null;
+    const cutoff = addDays(todayKey, -3);
+    const older = notes.filter((note) => {
+      const edited = new Date(note.updatedAt);
+      return !Number.isNaN(edited.getTime()) && toDateKey(edited) < cutoff;
+    });
+    const pool = older.length ? older : notes;
+    return pool[(hashString(todayKey) + shuffle) % pool.length];
+  }, [notes, todayKey, shuffle]);
   const pinnedNotes = filtered.filter((note) => note.pinned);
   const otherNotes = filtered.filter((note) => !note.pinned);
   const stats = useMemo(() => ({
@@ -110,19 +199,38 @@ export function KnowledgePage() {
     } catch { setError('یادداشت حذف نشد.'); }
   }
 
+  function changeSort(mode: SortMode) {
+    setSortMode(mode);
+    try { window.localStorage.setItem(SORT_KEY, mode); } catch { /* private mode: keep it for this visit */ }
+  }
+
+  async function copyNote() {
+    const body = content.trim() ? `${title.trim()}\n\n${content}` : title.trim();
+    try {
+      await navigator.clipboard.writeText(body);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1600);
+    } catch {
+      setError('کپی انجام نشد؛ اجازهٔ کلیپ‌بورد را بررسی کنید.');
+    }
+  }
+
   async function togglePin(note: KnowledgeNote) {
     try { await db.knowledgeNotes.update(note.id, { pinned: !note.pinned, updatedAt: new Date().toISOString() }); }
     catch { setError('وضعیت سنجاق تغییر نکرد.'); }
   }
 
-  const renderNote = (note: KnowledgeNote) => (
+  const renderNote = (note: KnowledgeNote) => {
+    const minutes = readingMinutes(countWords(note.content));
+    return (
     <article key={note.id} className="vault-note" data-pinned={note.pinned} data-selected={note.id === selectedId}>
       <button type="button" className="vault-note__open" onClick={() => open(note)}>
-        <strong className="vault-note__title">{note.title}</strong>
-        <span className="vault-note__excerpt">{note.content || 'یادداشت بدون متن'}</span>
+        <strong className="vault-note__title">{highlight(note.title, needle)}</strong>
+        <span className="vault-note__excerpt">{highlight(excerptFor(note.content, needle), needle)}</span>
         <span className="vault-note__meta">
           {note.tags.slice(0, 3).map((tag) => <span key={tag} className="vault-tag">{tag}</span>)}
           {note.tags.length > 3 && <span>+{note.tags.length - 3}</span>}
+          {minutes > 0 && <span className="vault-note__read"><Clock size={12} weight="bold" aria-hidden="true" /><Numeric value={minutes} /> دقیقه</span>}
           <span className="vault-note__date">{noteDate(note.updatedAt)}</span>
         </span>
       </button>
@@ -136,7 +244,8 @@ export function KnowledgePage() {
         <PushPin size={19} weight={note.pinned ? 'fill' : 'regular'} aria-hidden="true" />
       </button>
     </article>
-  );
+    );
+  };
 
   const wordCount = countWords(content);
 
@@ -155,11 +264,12 @@ export function KnowledgePage() {
         { label: 'برچسب', value: <Numeric value={stats.tags} /> },
         { label: 'واژه', value: <Numeric value={stats.words} /> },
       ]}
+      scene={<KnowledgeScene notes={notes} />}
     >
       <div className="vault-search">
         <label className="sr-only" htmlFor="knowledge-search">جست‌وجوی یادداشت‌ها</label>
         <Search size={18} className="vault-search__icon" aria-hidden="true" />
-        <input id="knowledge-search" type="search" className="luxury-input w-full" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو در عنوان، متن و برچسب‌ها" />
+        <input ref={searchRef} id="knowledge-search" type="search" aria-keyshortcuts="/" className="luxury-input w-full" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="جست‌وجو در عنوان، متن و برچسب‌ها" />
       </div>
       {tagIndex.length > 0 && (
         <div className="flagship-chip-row vault-tags" role="group" aria-label="صافی برچسب‌ها">
@@ -175,6 +285,42 @@ export function KnowledgePage() {
 
     <div className="grid grid-cols-1 gap-4">
       {notes.length > 0 && (
+        <div className="vault-toolbar">
+          <div className="vault-segment" role="group" aria-label="نمای یادداشت‌ها">
+            <button type="button" aria-pressed={view === 'list'} onClick={() => setView('list')}><List size={16} weight="bold" aria-hidden="true" />فهرست</button>
+            <button type="button" aria-pressed={view === 'map'} onClick={() => setView('map')}><Graph size={16} weight="bold" aria-hidden="true" />نقشه</button>
+          </div>
+          <label className="vault-sort">
+            <SortAscending size={16} weight="bold" aria-hidden="true" />
+            <span className="sr-only">مرتب‌سازی یادداشت‌ها</span>
+            <select value={sortMode} onChange={(event) => changeSort(event.target.value as SortMode)}>
+              {SORT_OPTIONS.map(([mode, label]) => <option key={mode} value={mode}>{label}</option>)}
+            </select>
+          </label>
+        </div>
+      )}
+
+      {resurfaced && view === 'list' && !needle && !tagFilter && (
+        <section className="vault-resurface" aria-label="از خزانه">
+          <div className="vault-resurface__glow" aria-hidden="true" />
+          <p className="vault-resurface__eyebrow"><Sparkles size={13} weight="fill" aria-hidden="true" />از خزانه · مرور امروز</p>
+          <h2 className="vault-resurface__title">{resurfaced.title}</h2>
+          {resurfaced.content && <p className="vault-resurface__excerpt">{resurfaced.content}</p>}
+          <div className="vault-resurface__foot">
+            <span className="vault-resurface__date">آخرین ویرایش · {noteDate(resurfaced.updatedAt)}</span>
+            <div className="vault-resurface__actions">
+              <button type="button" className="btn-ghost-luxury flagship-btn flagship-btn--tight" aria-label="یادداشت دیگری از خزانه" onClick={() => setShuffle((value) => value + 1)}><Shuffle size={15} weight="bold" aria-hidden="true" />یکی دیگر</button>
+              <button type="button" className="btn-royal flagship-btn flagship-btn--tight" onClick={() => open(resurfaced)}>مرور یادداشت</button>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {notes.length > 0 && view === 'map' && (filtered.length
+        ? <KnowledgeMap notes={filtered} selectedId={selectedId} onOpen={open} />
+        : <p className="vault-empty-result">نتیجه‌ای پیدا نشد.</p>)}
+
+      {notes.length > 0 && view === 'list' && (
         <section className="vault-groups" aria-label="یادداشت‌های ذخیره‌شده">
           {!filtered.length && <p className="vault-empty-result">نتیجه‌ای پیدا نشد.</p>}
           {pinnedNotes.length > 0 && (
@@ -209,7 +355,12 @@ export function KnowledgePage() {
         <div className="vault-editor__foot">
           <button className="btn-royal flagship-btn" type="button" onClick={() => void save()}>ذخیرهٔ یادداشت</button>
           {selected && <button className="btn-ghost-luxury flagship-btn vault-editor__delete" type="button" onClick={() => void remove()}><Trash2 size={16} aria-hidden="true" />حذف</button>}
-          <span className="vault-editor__count"><Numeric value={wordCount} /> واژه</span>
+          {canCopy && (title.trim() || content.trim()) && (
+            <button className="btn-ghost-luxury flagship-btn" type="button" onClick={() => void copyNote()}>
+              {copied ? <Check size={16} weight="bold" aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}{copied ? 'کپی شد' : 'کپی متن'}
+            </button>
+          )}
+          <span className="vault-editor__count"><Numeric value={wordCount} /> واژه{readingMinutes(wordCount) > 0 && <> · <Numeric value={readingMinutes(wordCount)} /> دقیقه مطالعه</>}</span>
         </div>
       </section> : <section className="flagship-panel vault-empty" aria-label="شروع خزانه دانش">
         <div className="vault-empty__art" aria-hidden="true">

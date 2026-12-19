@@ -3,188 +3,277 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HADAF • هدف — نصب اپ</title>
+<title>HADAF • هدف — پیش‌نمایش کامل اپ</title>
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <style>
+  @font-face { font-family: "Vazirmatn"; src: url("vazirmatn_wght.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
   :root {
-    --ground: #0d0b0a;
-    --card: #17130f;
-    --card-2: #1e1814;
-    --line: rgba(245, 239, 230, 0.13);
-    --ink: #f5efe6;
-    --ink-2: #b7aa9a;
-    --muted: #877b6d;
-    --accent: #d4725c;
-    --mint: #6da68c;
-    --gold: #dba258;
-  }
-  @font-face {
-    font-family: "Vazirmatn";
-    src: url("vazirmatn_wght.ttf") format("truetype");
-    font-weight: 100 900;
-    font-display: swap;
+    --bg: #0c0a09; --panel: #16120f; --line: rgba(245,239,230,.13);
+    --ink: #f5efe6; --ink2: #b7aa9a; --muted: #83776a; --accent: #d4725c; --mint: #6da68c; --gold: #dba258;
   }
   * { box-sizing: border-box; }
   body {
-    margin: 0;
-    min-height: 100vh;
-    background:
-      radial-gradient(900px 520px at 82% -12%, rgba(212, 114, 92, 0.16), transparent 62%),
-      radial-gradient(700px 400px at 6% 8%, rgba(109, 166, 140, 0.10), transparent 60%),
-      var(--ground);
-    color: var(--ink);
-    font: 400 14px/1.95 "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
-    display: grid;
-    place-items: center;
-    padding: 34px 18px;
+    margin: 0; background:
+      radial-gradient(1000px 560px at 88% -14%, rgba(212,114,92,.13), transparent 62%),
+      radial-gradient(700px 420px at 4% 2%, rgba(109,166,140,.08), transparent 60%), var(--bg);
+    color: var(--ink); font: 400 14px/1.9 "Vazirmatn", "Segoe UI", Tahoma, sans-serif;
   }
-  .shell { width: min(560px, 100%); }
-  header { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
-  header img { width: 56px; height: 56px; border-radius: 18px; box-shadow: 0 12px 26px rgba(0,0,0,.55); }
-  h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: .01em; }
-  h1 small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); direction: ltr; letter-spacing: .05em; margin-top: 2px; }
+  .wrap { width: min(1280px, 95vw); margin: 0 auto; padding: 26px 0 70px; }
 
+  header { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 6px; }
+  header img.mark { width: 46px; height: 46px; border-radius: 14px; box-shadow: 0 10px 24px rgba(0,0,0,.6); }
+  h1 { margin: 0; font-size: 19px; font-weight: 700; }
+  h1 small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; direction: ltr; letter-spacing: .04em; }
+  .spacer { flex: 1; }
   .install {
-    border: 1px solid var(--line);
-    border-radius: 24px;
-    padding: 22px;
-    background: linear-gradient(180deg, var(--card-2), var(--card));
-    box-shadow: 0 26px 60px -30px rgba(0, 0, 0, .95);
+    display: inline-flex; align-items: center; gap: 8px; text-decoration: none;
+    border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent);
+    background: color-mix(in srgb, var(--accent) 16%, transparent);
+    color: var(--ink); border-radius: 999px; padding: 9px 18px; font-size: 12.5px; font-weight: 600;
   }
-  .install h2 { margin: 0 0 6px; font-size: 17px; font-weight: 700; }
-  .install p { margin: 0 0 18px; color: var(--ink-2); font-size: 13px; }
+  .install:hover { background: color-mix(in srgb, var(--accent) 26%, transparent); }
 
-  .cta {
-    display: flex; align-items: center; justify-content: center; gap: 10px;
-    height: 60px; border-radius: 18px;
-    background: var(--accent); color: #fffaf4; text-decoration: none;
-    font-size: 17px; font-weight: 700;
-    box-shadow: 0 10px 26px -8px rgba(212, 114, 92, .75), inset 0 1px 0 rgba(255,255,255,.3);
+  .lede {
+    border: 1px solid var(--line); border-radius: 16px; background: rgba(22,18,15,.72);
+    padding: 13px 16px; font-size: 12.5px; color: var(--ink2); margin: 14px 0 20px;
   }
-  .cta:active { transform: scale(.99); }
-  .cta svg { width: 22px; height: 22px; }
+  .lede b { color: var(--ink); }
+  .lede code { direction: ltr; font: 10.5px ui-monospace, Consolas, monospace; color: var(--gold); }
 
-  .meta { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
-  .pill { border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: 11.5px; color: var(--ink-2); }
-  .pill b { color: var(--ink); font-weight: 600; }
-  .pill.ok { border-color: rgba(109,166,140,.45); color: #9ecbb7; }
-
-  .qr-row { display: flex; align-items: center; gap: 18px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--line); }
-  .qr-box { background: #fff; padding: 8px; border-radius: 14px; line-height: 0; flex: none; }
-  .qr-box canvas, .qr-box img { display: block; width: 118px; height: 118px; image-rendering: pixelated; }
-  .qr-copy { font-size: 12.5px; color: var(--ink-2); }
-  .qr-copy b { color: var(--ink); display: block; margin-bottom: 4px; font-size: 13px; }
-  .qr-copy code { direction: ltr; display: inline-block; font: 10.5px/1.7 ui-monospace, Consolas, monospace; color: var(--gold); word-break: break-all; }
-
-  .steps { margin: 22px 0 0; padding: 0; list-style: none; counter-reset: s; }
-  .steps li { position: relative; padding-inline-start: 34px; margin-bottom: 10px; color: var(--ink-2); font-size: 12.5px; counter-increment: s; }
-  .steps li::before {
-    content: counter(s);
-    position: absolute; inset-inline-start: 0; top: 1px;
-    width: 22px; height: 22px; border-radius: 50%;
-    display: grid; place-items: center;
-    font-size: 11px; font-weight: 700; color: var(--ink);
-    background: rgba(245, 239, 230, .08); border: 1px solid var(--line);
+  nav.rail {
+    display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 14px; position: sticky; top: 0; z-index: 20;
+    background: linear-gradient(180deg, rgba(12,10,9,.97) 55%, rgba(12,10,9,0));
+    scrollbar-width: none;
   }
-
-  .note {
-    margin-top: 20px; border: 1px solid var(--line); border-radius: 16px;
-    padding: 13px 16px; font-size: 12px; color: var(--muted);
-    background: rgba(23, 19, 15, .6);
+  nav.rail::-webkit-scrollbar { display: none; }
+  nav.rail a {
+    flex: none; text-decoration: none; color: var(--ink2); font-size: 12px;
+    border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; white-space: nowrap;
   }
-  .note b { color: var(--ink-2); }
-  footer { margin-top: 18px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
-  footer a { color: var(--ink-2); text-decoration: none; border-bottom: 1px solid var(--line); }
+  nav.rail a:hover, nav.rail a.on { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 55%, transparent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+
+  section { margin-bottom: 34px; scroll-margin-top: 64px; }
+  .sec-head { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .sec-head h2 { font-size: 15px; margin: 0; font-weight: 700; }
+  .sec-head span { color: var(--muted); font-size: 11.5px; }
+  .sec-head .rule { flex: 1; height: 1px; background: var(--line); }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(216px, 1fr)); gap: 22px 16px; margin-top: 12px; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 7px; cursor: zoom-in; }
+  figure img {
+    width: 100%; display: block; border-radius: 18px; background: #f4efe6;
+    box-shadow: 0 0 0 1px var(--line), 0 18px 34px -18px rgba(0,0,0,.95);
+    transition: transform .16s ease, box-shadow .16s ease;
+  }
+  figure:hover img { transform: translateY(-3px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent), 0 24px 40px -18px rgba(0,0,0,.95); }
+  figcaption { font-size: 11.5px; color: var(--ink2); display: flex; gap: 6px; align-items: baseline; }
+  figcaption b { color: var(--ink); font-weight: 600; }
+  figcaption i { font-style: normal; color: var(--muted); font-size: 10px; margin-inline-start: auto; direction: ltr; font-family: ui-monospace, Consolas, monospace; }
+  .hint { font-size: 10.5px; color: var(--muted); line-height: 1.7; }
+
+  #lightbox {
+    position: fixed; inset: 0; z-index: 100; display: none; background: rgba(6,5,4,.94);
+    padding: 22px; overflow: auto;
+  }
+  #lightbox.open { display: block; }
+  #lightbox .inner { display: flex; gap: 22px; justify-content: center; align-items: flex-start; flex-wrap: wrap; }
+  #lightbox img { width: min(430px, 92vw); border-radius: 26px; background: #f4efe6; box-shadow: 0 30px 80px rgba(0,0,0,.85); }
+  #lightbox .side { width: min(320px, 92vw); color: var(--ink2); font-size: 12.5px; }
+  #lightbox .side h3 { color: var(--ink); margin: 0 0 6px; font-size: 15px; }
+  #lightbox .side code { direction: ltr; display: inline-block; font: 11px ui-monospace, Consolas, monospace; color: var(--gold); margin-bottom: 10px; }
+  #lightbox .side p { margin: 0 0 10px; }
+  #lightbox button {
+    border: 1px solid var(--line); background: rgba(22,18,15,.95); color: var(--ink);
+    border-radius: 10px; padding: 8px 14px; cursor: pointer; font: inherit; font-size: 12px;
+  }
+  #lightbox button:hover { border-color: var(--accent); }
+  footer { color: var(--muted); font-size: 11px; border-top: 1px solid var(--line); padding-top: 14px; display: flex; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
 </style>
 </head>
 <body>
-<div class="shell">
-
+<div class="wrap">
   <header>
-    <img src="mark.svg" alt="HADAF">
-    <h1>HADAF • هدف<small>com.hadaf.app · v3.0.0 (30000) · Android 8+</small></h1>
+    <img class="mark" src="mark.svg" alt="HADAF">
+    <h1>پیش‌نمایش کامل اپ هدف<small>com.hadaf.app · v3.0.0 (30000) · Pixel 5 AVD · adb screencap</small></h1>
+    <span class="spacer"></span>
+    <a class="install" href="download/HADAF-v3.0.0.apk" download>دانلود APK همین بیلد</a>
   </header>
 
-  <div class="install">
-    <h2>اپ را نصب کن</h2>
-    <p>همین فایل، خروجی بیلد همین شاخه است — همان چیزی که CI می‌سازد و شبیه‌ساز اجرا می‌کند. بدون شبکه، بدون حساب، همه‌چیز روی گوشی.</p>
+  <p class="lede">
+    <b>هر تصویر، خروجی خود اپ روی شبیه‌ساز است</b> — APK همین کامیت نصب شده، با uiautomator روی متن‌های فارسی راه رفته و با <code>adb screencap</code> عکس گرفته شده. هیچ چیز اینجا با مرورگر کشیده نشده.
+    روی هر تصویر بزن تا تمام‌صفحه شود (فلش‌های صفحه‌کلید هم کار می‌کنند). زیر هر تصویر نوشته‌ام چه چیزی را باید نگاه کنی.
+  </p>
 
-    <a class="cta" id="cta" href="download/HADAF-v3.0.0.apk" download>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 4v11m0 0 4.2-4.2M12 15l-4.2-4.2M4.5 18.5h15"/>
-      </svg>
-      دانلود APK
-    </a>
-
-    <div class="meta" id="meta">
-      <span class="pill" id="size">در حال خواندن حجم…</span>
-      <span class="pill ok">۰ مجوز شبکه</span>
-      <span class="pill">minSdk <b>26</b></span>
-      <span class="pill" id="signed">امضا: debug</span>
-    </div>
-
-    <div class="qr-row">
-      <div class="qr-box" id="qr" aria-label="کد QR دانلود"></div>
-      <div class="qr-copy">
-        <b>از گوشی اسکن کن</b>
-        کد را با دوربین گوشی بخوان تا مستقیم روی گوشی دانلود شود.
-        <div class="mt8"><code id="url"></code></div>
-      </div>
-    </div>
-
-    <ol class="steps">
-      <li>روی همین گوشی دکمه‌ی بالا را بزن (یا کد را اسکن کن).</li>
-      <li>اگر اندروید پرسید، «نصب از این منبع» را برای مرورگر روشن کن.</li>
-      <li>بعد از نصب، آیکون هدف را باز کن و «ورود به آتلیه هدف» را بزن.</li>
-    </ol>
-
-    <div class="note">
-      <b>درباره‌ی این فایل:</b> با کلید debug امضا شده (برای نصب دستی روی گوشی خودت)، مجوزهایش فقط <b>VIBRATE</b> است و هیچ درخواست شبکه‌ای ندارد؛ داده‌ها در Room روی همان دستگاه می‌مانند و پشتیبان با AES-256-GCM محلی است.
-    </div>
-  </div>
+  <nav class="rail" id="rail"></nav>
+  <div id="sections"></div>
 
   <footer>
-    <span>بیلد CI: <span id="build">—</span></span>
-    <span><a href="screens.html">اسکرین‌شات‌های همان بیلد</a></span>
+    <span>ساخته‌شده در CI با <code>ci/shoot.py</code> · تصاویر در <code>design-previews/app/shots/</code></span>
+    <span>نصب تازه است: هر صفر و خالی، همان حالت واقعی اولین اجراست</span>
   </footer>
 </div>
 
-<script src="vendor/qrcode.js"></script>
+<div id="lightbox">
+  <div class="inner">
+    <img id="lbImg" alt="">
+    <div class="side">
+      <h3 id="lbTitle"></h3>
+      <code id="lbComp"></code>
+      <p id="lbHint"></p>
+      <div style="display:flex;gap:8px;margin-top:14px">
+        <button id="lbPrev">← قبلی</button>
+        <button id="lbNext">بعدی →</button>
+        <button id="lbClose">بستن</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <script>
-  (function () {
-    var apkUrl = new URL("download/HADAF-v3.0.0.apk", window.location.href).href;
-    document.getElementById("url").textContent = apkUrl;
+  const SECTIONS = [
+    ["ورود", "onboarding", [
+      ["01-welcome-light", "خوش‌آمد · پالت روشن", "SleekWelcomeScreen",
+       "انتخاب زبان، تم و اولویت. ببین نام و چهار کارت استودیو چطور چیده شده‌اند و دکمه‌ها هم‌سنگ‌اند یا نه."],
+      ["02-welcome-dark", "خوش‌آمد · پالت شب مخملی", "SleekWelcomeScreen",
+       "همان صفحه در تم تاریک؛ کنتراست کارت‌ها و چیپ‌ها را مقایسه کن."]
+    ]],
+    ["خانه", "home", [
+      ["03-home-empty", "خانه · نصب تازه", "HomeNexusHubScreen",
+       "مدالیون چهار استودیو، کارت برنامه امروز، سه شاخص خالی، داک پایین. آمار خالی و مدالیون را نگاه کن."],
+      ["08-home-with-history", "خانه · بعد از یک جلسه", "HomeNexusHubScreen",
+       "همان صفحه بعد از ثبت نتیجه: شاخص‌ها پر شده‌اند و گام‌ها وضعیت گرفته‌اند."],
+      ["19-home-dark", "خانه · پالت تاریک", "HomeNexusHubScreen",
+       "همان چیدمان در تم تاریک؛ سایه‌ها و لایه‌ها را بسنج."]
+    ]],
+    ["استودیو بینایی", "vision", [
+      ["04-vision-list", "فهرست تمرین‌های بینایی", "VisionLaboratoryScreen",
+       "هفت کارت هم‌شکل، دکمه شروع روی هر کارت، بج سطح و چیپ شواهد. سلسله‌مراتب و تکرار را ببین."],
+      ["04-vision-brief", "بریفینگ تمرین", "VisionBriefingContent",
+       "روش انجام، سطح ۱..۱۰، مبنای علمی، دست‌گرمی و دکمه شروع."],
+      ["04-vision-arena", "آرنا · در حال اجرا", "VisionChronometricArena",
+       "خودِ آزمون: محرک‌ها، نقطه تثبیت، پاسخ‌ها و تلمتری."],
+      ["04-vision-report", "گزارش نتیجه", "VisionTelemetryReport",
+       "پس از پایان: دقت، زمان واکنش، شاخص تشخیص و توزیع."]
+    ]],
+    ["استودیو تایپ", "type", [
+      ["05-type-list", "فهرست تمرین‌های تایپ", "TypeLaboratoryScreen",
+       "نه تمرین؛ آیا از فهرست بینایی قابل تشخیص است؟"],
+      ["05-type-brief", "بریفینگ تایپ", "TypeBriefingContent",
+       "روش انجام و تنظیم سطح قبل از شروع."],
+      ["05-type-arena", "آرنا · صفحه تایپ", "TypeChronometricArena",
+       "متن مرجع، ناحیه تایپ، سرعت/دقت/زمان و کلید نیم‌فاصله."],
+      ["05-type-report", "گزارش تایپ", "TypeTelemetryReport",
+       "سرعت خالص، دقت کلیدزنی و فاصله کلیدها."]
+    ]],
+    ["استودیو تندخوانی", "read", [
+      ["06-read-list", "فهرست تمرین‌های تندخوانی", "ReadLaboratoryScreen",
+       "هفت تمرین مطالعه و درک."],
+      ["06-read-brief", "بریفینگ تندخوانی", "ReadBriefingContent",
+       "تنظیم سرعت پایه پیش از شروع."],
+      ["06-read-arena", "آرنا · RSVP", "ReadChronometricArena",
+       "واژه‌ی تک‌نمایش، نشانه ORP، کنترل سرعت و مکث."],
+      ["06-read-report", "گزارش تندخوانی", "ReadTelemetryReport",
+       "سرعت مؤثر، درک مطلب و سرعت خام."]
+    ]],
+    ["استودیو تمرکز", "brain", [
+      ["07-brain-list", "فهرست تمرین‌های تمرکز", "BrainLaboratoryScreen",
+       "هشت تمرین حافظه کاری و مهار."],
+      ["07-brain-brief", "بریفینگ تمرکز", "BrainBriefingContent",
+       "قاعده و سطح؛ آیا قاعده پیش از شروع روشن است؟"],
+      ["07-brain-arena", "آرنا · N-Back", "BrainExecutiveArena",
+       "شبکه ۳×۳، نماد، دکمه‌های تطبیق و بازداری."],
+      ["07-brain-report", "گزارش تمرکز", "BrainTelemetryReport",
+       "دقت کل، سرعت پاسخ و شاخص کارایی."]
+    ]],
+    ["پیشرفت و تعیین سطح", "progress", [
+      ["09-analytics", "مرکز پیشرفت", "PerformanceCenterScreen",
+       "رادار چهار مهارت، پیوستگی، روند و توزیع واکنش. بریدگی‌ها و فضای خالی را ببین."],
+      ["10-analytics-lower", "پیشرفت · ادامه صفحه", "PerformanceCenterScreen",
+       "نیمه دوم: روند، هیستوگرام و تاریخچه."],
+      ["11-assessment", "باتری استاندارد", "StandardizedAssessmentScreen",
+       "اثر انگشت خط پایه و رکوردهای ثبت‌شده."]
+    ]],
+    ["کتابخانه", "library", [
+      ["12-library-evidence", "کتابخانه · شواهد", "ScientificLibraryAndPlannerScreen",
+       "مراجع، سطوح شواهد و شمارش‌ها."],
+      ["13-library-planner", "کتابخانه · برنامه‌ساز", "ScientificLibraryAndPlannerScreen",
+       "چرخه استراحت و روزهای فعال."],
+      ["14-library-milestones", "کتابخانه · نقاط عطف", "ScientificLibraryAndPlannerScreen",
+       "پیشرفت بلندمدت."]
+    ]],
+    ["تنظیمات", "settings", [
+      ["15-settings-top", "تنظیمات · بالا", "DataSovereigntySettingsScreen",
+       "قرنطینه آفلاین، زبان و تم، مقیاس نوشتار."],
+      ["16-settings-vault", "تنظیمات · گاوصندوق", "DataSovereigntySettingsScreen",
+       "گذرواژه، برون‌ریزی و بازیابی."],
+      ["17-settings-danger", "تنظیمات · پاک‌سازی", "DataSovereigntySettingsScreen",
+       "کنش خطرناک؛ آیا به‌اندازه کافی خطرناک به نظر می‌رسد؟"],
+      ["18-settings-dark", "تنظیمات · پالت تاریک", "DataSovereigntySettingsScreen",
+       "همان صفحه در تم شب."]
+    ]]
+  ];
 
-    // QR: the same absolute URL the phone needs
-    try {
-      var qr = qrcode(0, "M");
-      qr.addData(apkUrl);
-      qr.make();
-      document.getElementById("qr").innerHTML = qr.createImgTag(4, 0);
-      var img = document.querySelector("#qr img");
-      if (img) { img.style.width = "118px"; img.style.height = "118px"; img.alt = "QR"; }
-    } catch (e) {
-      document.getElementById("qr").textContent = "QR";
-    }
+  const grid = document.getElementById("sections");
+  const rail = document.getElementById("rail");
+  const flat = [];
 
-    // size + sha, taken from the manifest the build writes next to the APK
-    fetch("download/manifest.json", { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (m) {
-        if (!m) { document.getElementById("size").textContent = "APK در راه است"; return; }
-        document.getElementById("size").textContent =
-          (m.bytes / 1048576).toFixed(2) + " MB · " + m.sha256.slice(0, 12) + "…";
-        document.getElementById("size").title = m.sha256;
-        document.getElementById("build").textContent = (m.commit || "").slice(0, 7);
-        document.getElementById("signed").textContent = "امضا: " + (m.signing || "debug");
-      })
-      .catch(function () { document.getElementById("size").textContent = "APK در راه است"; });
+  grid.innerHTML = SECTIONS.map(([title, id, items]) => {
+    const figs = items.map(([file, label, comp, hint]) => {
+      const idx = flat.length;
+      flat.push({ file, label, comp, hint });
+      return `<figure data-i="${idx}" id="fig-${file}">
+        <img src="shots/${file}.png" alt="${label}" loading="lazy"
+             onerror="this.closest('figure').remove()">
+        <figcaption><b>${label}</b><i>${comp}</i></figcaption>
+        <div class="hint">${hint}</div>
+      </figure>`;
+    }).join("");
+    return `<section id="${id}"><div class="sec-head"><h2>${title}</h2>
+      <span>${items.length} صفحه</span><span class="rule"></span></div>
+      <div class="grid">${figs}</div></section>`;
+  }).join("");
 
-    // on a phone, skip the extra tap
-    if (/Android/i.test(navigator.userAgent)) {
-      document.getElementById("cta").textContent = "نصب روی این گوشی";
-    }
-  })();
+  rail.innerHTML = SECTIONS.map(([title, id]) =>
+    `<a href="#${id}" data-sec="${id}">${title}</a>`).join("");
+
+  // lightbox
+  const lb = document.getElementById("lightbox");
+  const lbImg = document.getElementById("lbImg");
+  const lbTitle = document.getElementById("lbTitle");
+  const lbComp = document.getElementById("lbComp");
+  const lbHint = document.getElementById("lbHint");
+  let cursor = 0;
+
+  function visible() { return flat.filter((f) => document.getElementById("fig-" + f.file)); }
+  function show(i) {
+    const list = visible();
+    if (!list.length) return;
+    cursor = (i + list.length) % list.length;
+    const s = list[cursor];
+    lbImg.src = "shots/" + s.file + ".png";
+    lbTitle.textContent = s.label;
+    lbComp.textContent = s.comp;
+    lbHint.textContent = s.hint;
+    lb.classList.add("open");
+  }
+
+  grid.addEventListener("click", (e) => {
+    const fig = e.target.closest("figure");
+    if (!fig) return;
+    const name = fig.id.replace("fig-", "");
+    const list = visible();
+    show(list.findIndex((f) => f.file === name));
+  });
+  document.getElementById("lbClose").onclick = () => lb.classList.remove("open");
+  document.getElementById("lbPrev").onclick = () => show(cursor - 1);
+  document.getElementById("lbNext").onclick = () => show(cursor + 1);
+  lb.addEventListener("click", (e) => { if (e.target === lb) lb.classList.remove("open"); });
+  document.addEventListener("keydown", (e) => {
+    if (!lb.classList.contains("open")) return;
+    if (e.key === "Escape") lb.classList.remove("open");
+    if (e.key === "ArrowLeft") show(cursor + 1);
+    if (e.key === "ArrowRight") show(cursor - 1);
+  });
 </script>
 </body>
 </html>

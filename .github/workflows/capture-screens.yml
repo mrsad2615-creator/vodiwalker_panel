@@ -88,4 +88,20 @@ jobs:
             exit 0
           fi
           git commit -m "shots: real app screenshots from the emulator ($(date -u +%Y-%m-%dT%H:%MZ))"
-          git push origin HEAD:${GITHUB_REF_NAME}
+          # the APK staging job pushes to the same branch from the same event
+          for attempt in 1 2 3 4; do
+            git fetch -q origin "${GITHUB_REF_NAME}"
+            git rebase --autostash "origin/${GITHUB_REF_NAME}" >/dev/null 2>&1 || {
+              git rebase --abort || true
+              echo "rebase conflict on attempt ${attempt}"
+              sleep 6
+              continue
+            }
+            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
+              echo "screenshots pushed (attempt ${attempt})"
+              exit 0
+            fi
+            sleep 6
+          done
+          echo "::error::could not push screenshots after 4 attempts"
+          exit 1

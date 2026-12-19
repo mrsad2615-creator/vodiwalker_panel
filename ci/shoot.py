@@ -154,9 +154,13 @@ def go_home():
     for _ in range(5):
         visible = dismiss_dialogs()
         if find("پیشرفت", visible) and find("خانه", visible):
-            return True
+            break
         back(1.4)
-    return False
+    # a retained scroll position is why the next studio tap missed: reset it
+    for _ in range(3):
+        sh("adb shell input swipe 540 700 540 1900 260")
+        time.sleep(0.6)
+    return True
 
 
 def on_screen(label, visible):
@@ -230,9 +234,9 @@ def main():
             continue
         shot(prefix + "-list")
         opened = False
-        if scroll_to(exercise) and tap(exercise, wait=3):
+        if scroll_to(exercise) and tap(exercise, wait=3.5):
             opened = True
-        elif tap("شروع", wait=3):
+        elif tap("شروع", wait=3.5):
             # the card's own action is enough to reach the arena
             opened = True
         if not opened:

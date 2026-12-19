@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { m } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Brain, Sparkles } from '@/components/ui/icons';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
+import { Numeric } from '@/components/ui/Numeric';
 import { useApp } from '@/context/AppContext';
 import { readAssistantSnapshot, type AssistantSnapshot } from '@/lib/assistantSnapshot';
 import { needsSpecialistSupport } from '@/lib/assistantSafety';
@@ -373,6 +375,15 @@ export function CommandCenter() {
       }),
     [tasks, habits, habitLogs, sessions, goals, projects, stages, todayKey]
   );
+  // Today's pulse for the hero: the same visibility-filtered rows the commands read.
+  const pulse = useMemo(() => {
+    const today = buildDailySeries({ focusSessions: sessions, tasks, habitLogs }, todayKey, 1)[0];
+    return {
+      openToday: tasks.filter((task) => !task.archived && task.status !== 'completed' && task.dueDate === todayKey).length,
+      habitsDone: today?.habitsDone ?? 0,
+      focusMinutes: Math.round(today?.focusMinutes ?? 0),
+    };
+  }, [tasks, habitLogs, sessions, todayKey]);
 
   const ask = async (text: string) => {
     const trimmed = text.trim();
@@ -544,18 +555,32 @@ export function CommandCenter() {
   if (!snapshot) return <section className="p-4"><p role="status" className="text-sm text-[var(--text-2)]">در حال خواندن داده‌های محلی دستیار…</p></section>;
 
   return (
-    <section role="region" aria-label="مرکز فرمان" data-testid="assistant-page" className="pb-5">
-      <header className="assistant-hero">
-        <div className="assistant-hero__mark" aria-hidden="true"><Sparkles size={22} /></div>
-        <div className="min-w-0">
-          <p className="eyebrow">KAIROS ASSISTANT</p>
-          <h1 className="assistant-hero__title">دستیار کایروس</h1>
-          <p className="assistant-hero__subtitle">برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر.</p>
+    <section role="region" aria-label="مرکز فرمان" data-testid="assistant-page" className="assistant-flagship grid gap-4 pb-5">
+      <FlagshipHero
+        section="assistant"
+        icon={Sparkles}
+        eyebrow="KAIROS ASSISTANT"
+        title="دستیار کایروس"
+        meta="برنامه‌ات را مرور کن و برای قدم بعدی تصمیم بگیر."
+        badge="محلی · بدون اینترنت"
+        action={<button type="button" className="assistant-hero__secret-trigger" aria-label="نمایش خصوصی؛ دکمه را دو ثانیه نگه دارید. با صفحه‌کلید، فاصله یا ورود را نگه دارید." aria-describedby="assistant-secret-help" aria-pressed={modelRevealed} disabled={cinematicPlay} onPointerDown={(event) => { if (event.button === 0 || event.button === undefined) beginActivationHold(); }} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>}
+        stats={[
+          { label: 'کار باز امروز', value: <Numeric value={pulse.openToday} />, tone: 'accent' },
+          { label: 'عادت انجام‌شده', value: <Numeric value={pulse.habitsDone} /> },
+          { label: 'دقیقه تمرکز', value: <Numeric value={pulse.focusMinutes} /> },
+        ]}
+      >
+        <div className="assistant-safety-note">
+          <span className="assistant-safety-note__dot" aria-hidden="true" />
+          <span>فرمان‌های محلی · تغییرهای پشتیبانی‌شده با تأیید تو</span>
+          <details>
+            <summary>جزئیات</summary>
+            <p>فرمان‌ها با قواعد محلی و داده‌های برنامه پاسخ می‌دهند. پرسش و پاسخ فرمان‌ها روی دستگاه و در پشتیبان ذخیره می‌شوند؛ پاسخ‌های قدیمی وضعیت همان زمان‌اند. دستیار مدل زبانی یا سرویس بیرونی ندارد و پاسخ آزاد تولید نمی‌کند.</p>
+          </details>
         </div>
-        <button type="button" className="assistant-hero__secret-trigger" aria-label="نمایش خصوصی؛ دکمه را دو ثانیه نگه دارید. با صفحه‌کلید، فاصله یا ورود را نگه دارید." aria-describedby="assistant-secret-help" aria-pressed={modelRevealed} disabled={cinematicPlay} onPointerDown={(event) => { if (event.button === 0 || event.button === undefined) beginActivationHold(); }} onPointerUp={cancelActivationHold} onPointerLeave={cancelActivationHold} onPointerCancel={cancelActivationHold} onKeyDown={(event) => { if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) beginActivationHold(); }} onKeyUp={(event) => { if (event.key === ' ' || event.key === 'Enter') cancelActivationHold(); }} onBlur={cancelActivationHold}><span aria-hidden="true">X</span></button>
-        <span id="assistant-secret-help" className="sr-only">برای لغو، دکمه را رها کنید یا فوکوس را جابه‌جا کنید. در حالت نمایش خصوصی عکس‌ها فقط تا یک دقیقه نمایش داده می‌شوند.</span>
-        <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{activationHolding ? 'برای نمایش خصوصی نگه دارید؛ با رها کردن لغو می‌شود.' : modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
-      </header>
+      </FlagshipHero>
+      <span id="assistant-secret-help" className="sr-only">برای لغو، دکمه را رها کنید یا فوکوس را جابه‌جا کنید. در حالت نمایش خصوصی عکس‌ها فقط تا یک دقیقه نمایش داده می‌شوند.</span>
+      <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{activationHolding ? 'برای نمایش خصوصی نگه دارید؛ با رها کردن لغو می‌شود.' : modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
       {modelRevealed && <section className="companion-studio companion-studio--kai" aria-label="گالری شخصیت کای" data-expanded={companionExpanded} data-cinematic={cinematicPlay}>
         <div className="companion-studio__art companion-studio__art--kai">
           <span className="companion-studio__art-caption">{hasCustomGallery ? 'PRIVATE USER GALLERY' : 'KAI · CHARACTER STUDY'}</span>
@@ -629,22 +654,6 @@ export function CommandCenter() {
           {!hasCustomGallery && <p className="companion-studio__note">این نماها از تصویر ارسالی بریده شده‌اند؛ فعلاً تصویر ثابت است و ریگ یا انیمیشن چهره/بدن ساخته نشده.</p>}
         </div>
       </section>}
-      <div className="assistant-safety-note">
-        <span className="assistant-safety-note__dot" aria-hidden="true" />
-        <span>فرمان‌های محلی · تغییرهای پشتیبانی‌شده با تأیید تو</span>
-        <details>
-          <summary>جزئیات</summary>
-          <p>فرمان‌ها با قواعد محلی و داده‌های برنامه پاسخ می‌دهند. پرسش و پاسخ فرمان‌ها روی دستگاه و در پشتیبان ذخیره می‌شوند؛ پاسخ‌های قدیمی وضعیت همان زمان‌اند. دستیار مدل زبانی یا سرویس بیرونی ندارد و پاسخ آزاد تولید نمی‌کند.</p>
-        </details>
-      </div>
-      <section aria-label="پیشنهادهای دستیار" className="assistant-insight">
-        <div className="assistant-insight__top"><span className="assistant-insight__signal" aria-hidden="true" /><p className="assistant-insight__eyebrow">یک قدم پیشنهادی</p><span className="assistant-insight__basis">بر پایهٔ دادهٔ محلی</span></div>
-        {(() => { const suggestions = buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }); const lead = suggestions[0]; return <>
-          <h2 className="assistant-insight__title">{lead.title}</h2>
-          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action} ←</button></div>
-          <details className="assistant-insight__more"><summary>جزئیات پیشنهاد{suggestions.length > 1 ? ` · ${suggestions.length - 1} پیشنهاد دیگر` : ''}</summary><div className="assistant-insight__detail"><p className="assistant-insight__reason">{lead.reason}</p><p className="assistant-insight__next">{lead.nextStep}</p>{suggestions.length > 1 && <div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action} ←</button></article>)}</div>}</div></details>
-        </>; })()}
-      </section>
       <section className="assistant-composer" aria-label="پرسش از داده‌های کایروس">
         <div className="assistant-composer__heading">
           <div><h2>از برنامه‌ات بپرس</h2><p>گزارش بگیر یا تغییر پشتیبانی‌شده را پیش‌نمایش کن.</p></div>
@@ -670,7 +679,15 @@ export function CommandCenter() {
           </div>
         </details>
       </section>
-        <div ref={resultRef} className="assistant-results space-y-3 py-4">
+      <section aria-label="پیشنهادهای دستیار" className="assistant-insight">
+        <div className="assistant-insight__top"><span className="assistant-insight__signal" aria-hidden="true" /><p className="assistant-insight__eyebrow">یک قدم پیشنهادی</p><span className="assistant-insight__basis">بر پایهٔ دادهٔ محلی</span></div>
+        {(() => { const suggestions = buildAssistantSuggestions({ tasks, habits, habitLogs, todayKey }); const lead = suggestions[0]; return <>
+          <h2 className="assistant-insight__title">{lead.title}</h2>
+          <div className="assistant-insight__actions"><button type="button" onClick={() => setActiveTab(lead.tab)} className="assistant-insight__action">{lead.action} ←</button></div>
+          <details className="assistant-insight__more"><summary>جزئیات پیشنهاد{suggestions.length > 1 ? ` · ${suggestions.length - 1} پیشنهاد دیگر` : ''}</summary><div className="assistant-insight__detail"><p className="assistant-insight__reason">{lead.reason}</p><p className="assistant-insight__next">{lead.nextStep}</p>{suggestions.length > 1 && <div className="assistant-insight__alternatives">{suggestions.slice(1).map(item => <article key={item.id}><h3>{item.title}</h3><p>{item.reason}</p><button type="button" onClick={() => setActiveTab(item.tab)}>{item.action} ←</button></article>)}</div>}</div></details>
+        </>; })()}
+      </section>
+        <div ref={resultRef} className="assistant-results space-y-3">
           {draftOpen && (
             <section aria-label="ساخت فهرست وظایف امروز" className="space-y-3 rounded-[var(--r-rail)] border border-[var(--accent-fg)]/35 bg-[var(--surface-1)] p-4">
               <div><h3 className="text-sm font-bold text-[var(--text)]">چه کارهایی باید انجام شوند؟</h3>
@@ -745,14 +762,14 @@ export function CommandCenter() {
             </div> : <button type="button" disabled={saving || pendingHistory.length > 0} onClick={() => setClearHistorySnapshot([...savedHistory])} className="rounded-xl border border-[var(--border)] px-3 py-2 disabled:opacity-50">پاک‌کردن تاریخچهٔ گفت‌وگو</button>}
           </div>}
           {history.length === 0 ? (
-            <div className="rounded-[var(--r-rail)] border border-[var(--border)] bg-[var(--surface-1)] p-3">
-              <p className="text-sm font-semibold leading-7 text-[var(--text)]">
-                <Brain className="me-1 inline h-3.5 w-3.5 text-[var(--accent-fg)]" />
-                فقط چیزهایی را می‌گویم که در داده‌ات هست
-              </p>
-              <p className="mt-1 text-xs leading-6 text-[var(--text-2)]">
-                اگر جمله‌ای را نفهمم، صریح می‌گویم. عدد از خودم نمی‌سازم و هیچ‌چیز از گوشی بیرون نمی‌رود.
-              </p>
+            <div className="assistant-empty-history">
+              <span className="assistant-empty-history__icon" aria-hidden="true"><Brain size={18} weight="duotone" /></span>
+              <div className="min-w-0">
+                <p className="assistant-empty-history__title">فقط چیزهایی را می‌گویم که در داده‌ات هست</p>
+                <p className="assistant-empty-history__text">
+                  اگر جمله‌ای را نفهمم، صریح می‌گویم. عدد از خودم نمی‌سازم و هیچ‌چیز از گوشی بیرون نمی‌رود.
+                </p>
+              </div>
             </div>
           ) : (
             history.slice(0, showHistoryCount).map((answer) => (
@@ -790,22 +807,22 @@ export function CommandCenter() {
             ))
           )}
           {history.length > showHistoryCount && <button type="button" onClick={() => setShowHistoryCount((count) => count + 30)} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">نمایش گفت‌وگوهای قدیمی‌تر</button>}
-          <details className="rounded-2xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
-            <summary className="cursor-pointer text-xs font-semibold text-[var(--text)]">دسترسی به بخش‌های کایروس</summary>
-            <p className="mt-2 text-xs leading-6 text-[var(--text-2)]">برای کارهایی که دستیار هنوز مستقیماً انجام نمی‌دهد، بخش مربوط را باز کن.</p>
-            <div className="mt-2 flex flex-wrap gap-2">
+          <details className="assistant-shortcuts">
+            <summary>دسترسی به بخش‌های کایروس</summary>
+            <p className="assistant-shortcuts__hint">برای کارهایی که دستیار هنوز مستقیماً انجام نمی‌دهد، بخش مربوط را باز کن.</p>
+            <div className="assistant-shortcuts__grid">
               {([
                 ['خانه', 'dashboard'], ['وظایف', 'tasks'], ['عادت‌ها', 'habits'], ['پروژه‌ها', 'projects'],
                 ['تقویم', 'calendar'], ['تمرکز', 'focus'], ['تحلیل عملکرد', 'analytics'], ['انگیزه', 'motivation'], ['تنظیمات', 'settings'],
-              ] as [string, NavTab][]).map(([label, tab]) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className="min-h-11 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]">{label}</button>)}
+              ] as [string, NavTab][]).map(([label, tab]) => <button key={tab} type="button" onClick={() => setActiveTab(tab)} className="assistant-shortcut">{label}</button>)}
             </div>
           </details>
           {/* The manager gives a decision and its evidence. */}
           <div
             data-testid="manager-brief"
-            className="rounded-[var(--r-rail)] border border-[var(--accent-fg)]/25 bg-[color-mix(in_srgb,var(--accent)_10%,var(--surface-1))] p-4"
+            className="assistant-coach"
           >
-            <p className="mb-2 text-xs font-bold text-[var(--accent-fg)]">پیشنهاد مربی · بر اساس داده‌های ثبت‌شده</p>
+            <p className="assistant-coach__label"><Sparkles size={14} weight="fill" aria-hidden="true" />پیشنهاد مربی · بر اساس داده‌های ثبت‌شده</p>
             <p className="text-sm font-semibold leading-7 text-[var(--text)]">
               {brief.headline}
             </p>

@@ -2,6 +2,7 @@ import { focusDurationMinutes, sumFocusMinutes } from '@/lib/focusDuration';
 import { useMemo, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
+  CalendarCheck,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -10,18 +11,21 @@ import {
   Flame,
   Plus,
   Timer,
+  Upload,
 } from '@/components/ui/icons';
 import type { Task } from '@/types/domain';
 import {
   addDays,
   dateKeyToJalaali,
   formatJalaaliFull,
+  getDateKeysInJalaaliMonth,
   getJalaaliMonthDaysCount,
   getJalaaliMonthName,
   getPersianWeekdayIndex,
   getPersianWeekKeys,
   getTodayKey,
   jalaaliToDateKey,
+  PERSIAN_WEEKDAYS_FULL,
   PERSIAN_WEEKDAYS_SHORT,
   shiftJalaaliMonth,
 } from '@/lib/date';
@@ -36,14 +40,12 @@ import { isHabitScheduledOnDate } from '@/lib/analytics';
 import { CATEGORY_META, formatDurationShort } from '@/lib/format';
 import { triggerHaptic } from '@/lib/native';
 import { useApp } from '@/context/AppContext';
-import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
 import { EmptyState } from '@/components/ui/EmptyState';
-import { Upload } from '@/components/ui/icons';
 import { parseIcsWithDiagnostics, type IcsParseResult } from '@/lib/ics';
 import { readFileText } from '@/lib/backup';
 import { importCalendarEvents, planCalendarImport } from '@/lib/calendarImport';
@@ -133,6 +135,19 @@ export function CalendarPage() {
 
   const weekKeys = useMemo(() => getPersianWeekKeys(selectedDateKey), [selectedDateKey]);
   const selectedInfo = formatJalaaliFull(selectedDateKey);
+  const todayInfo = formatJalaaliFull(todayKey);
+  const monthStats = useMemo(() => {
+    let tasks = 0;
+    let habits = 0;
+    let focus = 0;
+    for (const key of getDateKeysInJalaaliMonth(viewYear, viewMonth)) {
+      tasks += tasksByDate.get(key)?.length ?? 0;
+      habits += completedHabitsByDate.get(key) ?? 0;
+      focus += focusMinutesByDate.get(key) ?? 0;
+    }
+    return { tasks, habits, focus: Math.round(focus) };
+  }, [viewYear, viewMonth, tasksByDate, completedHabitsByDate, focusMinutesByDate]);
+  const todayOpen = (tasksByDate.get(todayKey) ?? []).filter((task) => task.status !== 'completed').length;
 
   const navigatePrev = () => {
     if (viewMode === 'year') {
@@ -270,36 +285,53 @@ export function CalendarPage() {
           if (file) void handleIcsFile(file);
         }}
       />
-      <SectionHeader
+      <FlagshipHero
+        section="calendar"
+        icon={CalendarDays}
         eyebrow={sectionEyebrow('calendar')}
         title="تقویم و برنامه‌ریزی"
         meta={<span>تقویم شمسی دقیق · جابه‌جایی سریع برنامه‌ها</span>}
-        action={
-          <div className="flex items-center gap-1.5">
+        badge="شمسی"
+        stats={[
+          { label: 'باز امروز', value: <Numeric value={todayOpen} />, tone: 'accent' },
+          { label: `وظیفهٔ ${getJalaaliMonthName(viewMonth)}`, value: <Numeric value={monthStats.tasks} /> },
+          { label: 'عادت ماه', value: <Numeric value={monthStats.habits} /> },
+          { label: 'تمرکز ماه', value: <Numeric value={formatDurationShort(monthStats.focus)} /> },
+        ]}
+      >
+        <div className="calendar-hero-row">
+          <div className="calendar-today-tile">
+            <span className="calendar-today-tile__leaf" aria-hidden="true"><Numeric value={todayInfo.day} variant="display" /></span>
+            <span className="calendar-today-tile__copy">
+              <span className="calendar-today-tile__label">امروز · {todayInfo.weekday}</span>
+              <span className="calendar-today-tile__date">{todayInfo.month} <Numeric value={todayInfo.year} className="text-[var(--text-2)]" /></span>
+            </span>
+          </div>
+          <div className="calendar-hero-actions">
             <button
               type="button"
               onClick={() => icsInput.current?.click()}
               disabled={importing}
               aria-label="ورود ics از فایل تقویم"
-              className="flex items-center gap-1.5 rounded-[var(--r-field)] border border-[var(--border)] px-2.5 py-2 text-[11px] font-semibold text-[var(--text-2)] disabled:opacity-50"
+              className="btn-ghost-luxury flagship-btn flagship-btn--tight disabled:opacity-50"
             >
-              <Upload className="h-3.5 w-3.5" />
+              <Upload className="h-4 w-4" />
               <span>{importing ? 'در حال ورود' : 'ورود ics'}</span>
             </button>
             <button
               type="button"
               onClick={() => openCreateTask({ defaultDueDate: selectedDateKey })}
-              className="btn-royal flex items-center gap-1.5 rounded-[var(--r-field)] px-3 py-2 text-[11px] font-semibold"
+              className="btn-royal flagship-btn flagship-btn--tight"
             >
-              <Plus className="h-3.5 w-3.5" />
+              <Plus className="h-4 w-4" />
               <span>رویداد جدید</span>
             </button>
           </div>
-        }
-      />
+        </div>
+      </FlagshipHero>
 
       {pendingCalendar && calendarPreview && (
-        <section role="region" aria-label="پیش‌نمایش ورود تقویم" className="space-y-3 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-1)] p-4 text-xs leading-6 text-[var(--text)]">
+        <section role="region" aria-label="پیش‌نمایش ورود تقویم" className="flagship-panel flagship-panel--accent space-y-3 text-xs leading-6 text-[var(--text)]">
           <h2 className="text-sm font-bold">پیش‌نمایش ورود تقویم</h2>
           <p>تا تأیید شما هیچ وظیفه‌ای ساخته نمی‌شود. رویدادها به وظیفه تبدیل می‌شوند؛ یادآورها و زمان پایان منتقل نمی‌شوند.</p>
           <p>{calendarPreview.toCreate.length} آمادهٔ ورود · {calendarPreview.duplicates} تکراری · {calendarPreview.skippedPast} گذشته · {calendarPreview.truncated} بیش از سقف ۲۵۰ مورد</p>
@@ -312,54 +344,29 @@ export function CalendarPage() {
           {calendarPreview.toCreate.length > 10 && <p>و {calendarPreview.toCreate.length - 10} رویداد دیگر.</p>}
           <p className="text-[var(--text-2)]">در صورت تغییر داده‌ها، موارد تکراری هنگام تأیید دوباره بررسی می‌شوند.</p>
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={importing || !calendarPreview.toCreate.length} onClick={() => void confirmCalendarImport()} className="btn-royal min-h-11 rounded-xl px-4 disabled:opacity-50">{importing ? 'در حال ورود…' : 'تأیید و افزودن'}</button>
-            <button type="button" disabled={importing} onClick={() => setPendingCalendar(null)} className="btn-ghost-luxury min-h-11 rounded-xl px-4">انصراف</button>
+            <button type="button" disabled={importing || !calendarPreview.toCreate.length} onClick={() => void confirmCalendarImport()} className="btn-royal flagship-btn disabled:opacity-50">{importing ? 'در حال ورود…' : 'تأیید و افزودن'}</button>
+            <button type="button" disabled={importing} onClick={() => setPendingCalendar(null)} className="btn-ghost-luxury flagship-btn">انصراف</button>
           </div>
         </section>
       )}
 
-      {/* View switcher — editorial tabs on a rule (same rhythm as Tasks) */}
-      <div className="flex items-center gap-3 border-b border-[var(--border)]">
-        {(
-          [
-            { id: 'year', label: 'سالانه' },
-            { id: 'month', label: 'ماهانه' },
-            { id: 'week', label: 'هفتگی' },
-            { id: 'day', label: 'روزانه' },
-          ] as const
-        ).map((m) => {
-          const active = viewMode === m.id;
-          return (
-            <button
-              key={m.id}
-              type="button"
-              onClick={() => setViewMode(m.id)}
-              aria-pressed={active}
-              className="relative min-h-12 min-w-11 flex-1 pb-2.5 pt-1"
-            >
-              <span
-                className={`text-[11.5px] font-semibold transition-colors ${
-                  active ? 'text-[var(--text)]' : 'text-[var(--text-3)] hover:text-[var(--text-2)]'
-                }`}
-              >
-                {m.label}
-              </span>
-              {active && (
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 -bottom-px h-[2px] rounded-full"
-                  style={{ background: 'var(--accent)' }}
-                />
-              )}
+      {/* View switcher: one segmented control plus a jump back to today. */}
+      <div className="calendar-switcher">
+        <div className="flagship-tabs" role="group" aria-label="نمای تقویم">
+          {(
+            [
+              { id: 'year', label: 'سالانه' },
+              { id: 'month', label: 'ماهانه' },
+              { id: 'week', label: 'هفتگی' },
+              { id: 'day', label: 'روزانه' },
+            ] as const
+          ).map((m) => (
+            <button key={m.id} type="button" onClick={() => setViewMode(m.id)} aria-pressed={viewMode === m.id}>
+              {m.label}
             </button>
-          );
-        })}
-
-        <button
-          type="button"
-          onClick={jumpToToday}
-          className="ms-auto mb-1 min-h-11 min-w-11 px-2 text-[10.5px] font-medium text-[var(--accent-fg)]"
-        >
+          ))}
+        </div>
+        <button type="button" onClick={jumpToToday} className="calendar-today-btn">
           امروز
         </button>
       </div>
@@ -388,32 +395,18 @@ export function CalendarPage() {
         />
       )}
 
-      {/* Navigator Bar */}
+      {/* Navigator */}
       {viewMode !== 'year' && (
-      <LuxuryCard className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <button
-            type="button"
-            onClick={navigatePrev}
-            aria-label="دوره قبل"
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
-          >
+      <section className="flagship-panel" aria-label="پیمایش تقویم">
+        <div className="calendar-nav">
+          <button type="button" onClick={navigatePrev} aria-label="دوره قبل" className="calendar-nav__btn">
             <ChevronRight className="h-4 w-4" />
           </button>
-
-          <div className="text-center">
-            <h2 className="flex items-center justify-center gap-1.5 text-sm font-bold text-[var(--text)]">
-              <span>{getJalaaliMonthName(viewMonth)}</span>
-              <Numeric value={viewYear} className="text-[var(--accent-fg)]" />
-            </h2>
-          </div>
-
-          <button
-            type="button"
-            onClick={navigateNext}
-            aria-label="دوره بعد"
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-[var(--surface-input)] text-[var(--text-2)] hover:text-[var(--text)]"
-          >
+          <h2 className="calendar-nav__title">
+            <span className="calendar-nav__month">{getJalaaliMonthName(viewMonth)}</span>
+            <Numeric value={viewYear} className="calendar-nav__year" />
+          </h2>
+          <button type="button" onClick={navigateNext} aria-label="دوره بعد" className="calendar-nav__btn">
             <ChevronLeft className="h-4 w-4" />
           </button>
         </div>
@@ -421,14 +414,12 @@ export function CalendarPage() {
         {/* MONTHLY VIEW */}
         {viewMode === 'month' && (
           <>
-            <div className="mb-1.5 grid grid-cols-7 text-center text-[10.5px] font-medium text-[var(--text-3)]">
+            <div className="calendar-weekdays" aria-hidden="true">
               {PERSIAN_WEEKDAYS_SHORT.map((d) => (
-                <div key={d} className="py-1">
-                  {d}
-                </div>
+                <div key={d}>{d}</div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-0.5">
+            <div className="calendar-grid">
               {Array.from({ length: leadingBlanks }).map((_, i) => (
                 <div key={`b_${i}`} />
               ))}
@@ -447,31 +438,15 @@ export function CalendarPage() {
                     onClick={() => setSelectedDateKey(dk)}
                     aria-label={`${day} ${getJalaaliMonthName(viewMonth)} ${viewYear}${isToday ? '، امروز' : ''}`}
                     aria-pressed={isSelected}
-                    className={`flex h-12 min-w-11 flex-col items-center justify-center rounded-xl border transition ${
-                      isSelected
-                        ? 'border-[var(--accent-fg)]/60 bg-[var(--accent)] text-[var(--accent-on)] shadow-[0_0_14px_color-mix(in_srgb,var(--accent)_48%,transparent)]'
-                        : isToday
-                        ? 'border-[var(--accent)]/60 bg-[var(--surface-3)] text-[var(--text)]'
-                        : 'border-transparent bg-[var(--surface-input)]/60 text-[var(--text)]/85 hover:border-[var(--accent-fg)]/20'
-                    }`}
+                    data-today={isToday}
+                    data-weekend={(leadingBlanks + i) % 7 === 6}
+                    className="calendar-day"
                   >
-                    <Numeric value={day} className="text-xs font-semibold" />
-                    <div className="mt-1 flex items-center gap-0.5">
-                      {dayTasks.length > 0 && (
-                        <span
-                          className={`h-1 w-1 rounded-full ${
-                            isSelected ? 'bg-[var(--text)]' : 'bg-[var(--accent-fg)]'
-                          }`}
-                        />
-                      )}
-                      {habitCount > 0 && (
-                        <span
-                          className={`h-1 w-1 rounded-full ${
-                            isSelected ? 'bg-[var(--text)]/70' : 'bg-[var(--accent)]'
-                          }`}
-                        />
-                      )}
-                    </div>
+                    <Numeric value={day} className="text-sm font-semibold" />
+                    <span className="calendar-day__dots" aria-hidden="true">
+                      {dayTasks.length > 0 && <span className="calendar-day__dot" />}
+                      {habitCount > 0 && <span className="calendar-day__dot calendar-day__dot--habit" />}
+                    </span>
                   </button>
                 );
               })}
@@ -481,7 +456,7 @@ export function CalendarPage() {
 
         {/* WEEKLY VIEW */}
         {viewMode === 'week' && (
-          <div className="grid grid-cols-7 gap-1.5">
+          <div className="calendar-week">
             {weekKeys.map((dk, idx) => {
               const j = dateKeyToJalaali(dk);
               const isSelected = dk === selectedDateKey;
@@ -493,22 +468,14 @@ export function CalendarPage() {
                   key={dk}
                   type="button"
                   onClick={() => setSelectedDateKey(dk)}
-                  className={`flex flex-col items-center gap-1.5 rounded-2xl border py-3 transition ${
-                    isSelected
-                      ? 'border-[var(--accent-fg)]/60 bg-[var(--accent)] text-[var(--accent-on)] shadow-[0_0_16px_color-mix(in_srgb,var(--accent)_45%,transparent)]'
-                      : isToday
-                      ? 'border-[var(--accent)]/50 bg-[var(--surface-3)] text-[var(--text)]'
-                      : 'border-[var(--accent-fg)]/10 bg-[var(--surface-input)] text-[var(--text-2)]'
-                  }`}
+                  aria-pressed={isSelected}
+                  aria-label={`${PERSIAN_WEEKDAYS_FULL[idx]} ${j.jd} ${getJalaaliMonthName(j.jm)}، ${dayTasksCount} وظیفه${isToday ? '، امروز' : ''}`}
+                  data-today={isToday}
+                  className="calendar-week__day"
                 >
-                  <span className="text-[10px]">{PERSIAN_WEEKDAYS_SHORT[idx]}</span>
-                  <Numeric value={j.jd} variant="display" className="text-xl font-bold text-[var(--text)]" />
-                  <Numeric
-                    value={dayTasksCount}
-                    className={`rounded-md px-1.5 py-0.5 text-[9.5px] ${
-                      isSelected ? 'bg-[var(--bg)]/30 text-[var(--text)]' : 'bg-[var(--surface-2)] text-[var(--accent-fg)]'
-                    }`}
-                  />
+                  <span className="text-xs">{PERSIAN_WEEKDAYS_SHORT[idx]}</span>
+                  <Numeric value={j.jd} variant="display" className="text-xl font-bold" />
+                  <Numeric value={dayTasksCount} className="calendar-week__count" />
                 </button>
               );
             })}
@@ -517,41 +484,41 @@ export function CalendarPage() {
 
         {/* DAILY VIEW HEADER SUMMARY */}
         {viewMode === 'day' && (
-          <div className="flex items-center justify-between rounded-2xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] p-3.5">
+          <div className="calendar-dayhead">
             <div>
               <p className="text-sm font-bold text-[var(--text)]">
                 {selectedInfo.weekday}،{' '}
                 <Numeric value={selectedInfo.day} className="text-[var(--accent-fg)]" />{' '}
                 {selectedInfo.month}
               </p>
-              <p className="mt-0.5 text-[11px] text-[var(--text-2)]">
+              <p className="mt-0.5 text-xs text-[var(--text-2)]">
                 <Numeric value={selectedDateTasks.length} className="text-[var(--text)]" /> وظیفه •{' '}
                 <Numeric value={selectedDateHabits.length} className="text-[var(--text)]" /> عادت
               </p>
             </div>
-            <div className="flex items-center gap-1.5 rounded-xl bg-[var(--surface-3)] px-3 py-1.5 text-xs text-[var(--accent-fg)]">
+            <div className="calendar-focus-pill">
               <Timer className="h-3.5 w-3.5" />
               <Numeric value={formatDurationShort(selectedDateFocusMinutes)} />
             </div>
           </div>
         )}
-      </LuxuryCard>
+      </section>
       )}
 
       {/* SELECTED DAY AGENDA (Tasks + Habits + Reschedule) */}
       {viewMode !== 'year' && (
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="text-xs font-bold text-[var(--text)]">
+      <section className="space-y-3" aria-label="برنامهٔ روز انتخاب‌شده">
+        <div className="calendar-agenda__head">
+          <h2 className="calendar-agenda__title">
             برنامه {selectedInfo.weekday}،{' '}
             <Numeric value={selectedInfo.day} className="text-[var(--accent-fg)]" /> {selectedInfo.month}
           </h2>
           {selectedDateFocusMinutes > 0 && (
-            <span className="text-[11px] text-[var(--text-2)]">
+            <span className="calendar-focus-pill">
               تمرکز ثبت‌شده:{' '}
               <Numeric
                 value={formatDurationShort(selectedDateFocusMinutes)}
-                className="font-semibold text-[var(--accent-fg)]"
+                className="font-semibold"
               />
             </span>
           )}
@@ -560,26 +527,26 @@ export function CalendarPage() {
         {/* Tasks on Selected Date */}
         {selectedDateTasks.length === 0 ? (
           <EmptyState
-            icon={<CalendarDays className="h-5 w-5" />}
+            icon={<CalendarCheck className="h-5 w-5" />}
             title="برنامه‌ای در این تاریخ ثبت نشده است"
             description="برای این روز وظیفه یا رویداد جدیدی ثبت کنید."
             action={
               <button
                 type="button"
                 onClick={() => openCreateTask({ defaultDueDate: selectedDateKey })}
-                className="btn-ghost-luxury rounded-xl px-4 py-2 text-xs font-medium text-[var(--accent-fg)]"
+                className="btn-ghost-luxury flagship-btn text-[var(--accent-fg)]"
               >
                 + افزودن به این روز
               </button>
             }
           />
         ) : (
-          <div className="space-y-2">
+          <div className="calendar-agenda">
             {selectedDateTasks.map((task) => {
               const isDone = task.status === 'completed';
               const cat = CATEGORY_META[task.category];
               return (
-                <LuxuryCard key={task.id} className="flex items-center gap-2.5 px-3.5 py-3">
+                <div key={task.id} className="calendar-agenda-item" data-done={isDone}>
                   <button
                     type="button"
                     onClick={async () => {
@@ -587,13 +554,11 @@ export function CalendarPage() {
                       void triggerHaptic(isDone ? 'light' : 'success', settings.hapticsEnabled);
                     }}
                     aria-label="تغییر وضعیت وظیفه"
-                    className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border transition ${
-                      isDone
-                        ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-on)]'
-                        : 'border-[var(--accent-fg)]/28 bg-[var(--surface-input)]'
-                    }`}
+                    aria-pressed={isDone}
+                    data-done={isDone}
+                    className="calendar-check"
                   >
-                    {isDone && <Check className="h-3.5 w-3.5" />}
+                    {isDone && <Check className="h-4 w-4" weight="bold" />}
                   </button>
 
                   <button
@@ -602,23 +567,23 @@ export function CalendarPage() {
                     className="min-h-11 min-w-0 flex-1 text-right"
                   >
                     <p
-                      className={`truncate text-xs font-medium ${
+                      className={`truncate text-sm font-semibold ${
                         isDone ? 'text-[var(--text-2)] line-through' : 'text-[var(--text)]'
                       }`}
                     >
                       {task.title}
                     </p>
-                    <div className="mt-1 flex items-center gap-2 text-[10px]">
+                    <div className="mt-1 flex items-center gap-2 text-xs">
                       <span
-                        className="rounded px-1.5 py-0.5"
+                        className="rounded-md px-1.5 py-0.5"
                         style={{ backgroundColor: cat.badgeBg, color: cat.badgeText }}
                       >
                         {cat.label}
                       </span>
                       {task.dueTime && (
                         <span className="inline-flex items-center gap-1 text-[var(--text-2)]">
-                          <Clock className="h-3 w-3 text-[var(--text-3)]" />
-                          <Numeric value={task.dueTime} className="text-[10px]" />
+                          <Clock className="h-3.5 w-3.5 text-[var(--text-3)]" />
+                          <Numeric value={task.dueTime} />
                         </span>
                       )}
                     </div>
@@ -629,11 +594,11 @@ export function CalendarPage() {
                     onClick={() => { setRescheduleTask(task); setPendingRescheduleDate(task.dueDate); }}
                     title="جابه‌جایی تاریخ"
                     aria-label="جابه‌جایی تاریخ"
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--accent-fg)]/12 bg-[var(--surface-input)] text-[var(--text-2)] transition hover:border-[var(--accent-fg)]/35 hover:text-[var(--accent-fg)]"
+                    className="calendar-move"
                   >
-                    <ArrowLeftRight className="h-3.5 w-3.5" />
+                    <ArrowLeftRight className="h-4 w-4" />
                   </button>
-                </LuxuryCard>
+                </div>
               );
             })}
           </div>
@@ -641,23 +606,22 @@ export function CalendarPage() {
 
         {/* Habits on Selected Date */}
         {selectedDateHabits.length > 0 && (
-          <LuxuryCard className="space-y-2.5 p-4">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-[var(--text)]">
-              <Flame className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span>عادت‌های این روز</span>
+          <section className="flagship-panel space-y-2.5" aria-label="عادت‌های این روز">
+            <div className="flagship-panel__head">
+              <span className="flagship-panel__icon" aria-hidden="true"><Flame size={18} weight="duotone" /></span>
+              <div className="flagship-panel__heading">
+                <h3 className="flagship-panel__title">عادت‌های این روز</h3>
+              </div>
             </div>
 
             <div className="space-y-2">
               {selectedDateHabits.map(({ habit, log }) => {
                 const isDone = log?.status === 'completed';
                 return (
-                  <div
-                    key={habit.id}
-                    className="flex items-center justify-between rounded-xl border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] px-3 py-2"
-                  >
-                    <div>
-                      <p className="text-xs font-medium text-[var(--text)]">{habit.name}</p>
-                      <p className="text-[10px] text-[var(--text-3)]">
+                  <div key={habit.id} className="calendar-habit">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium text-[var(--text)]">{habit.name}</p>
+                      <p className="text-xs text-[var(--text-3)]">
                         {!log
                           ? 'ثبت‌نشده'
                           : log.status === 'completed'
@@ -683,11 +647,7 @@ export function CalendarPage() {
                           }
                           void triggerHaptic(isDone ? 'light' : 'success', settings.hapticsEnabled);
                         }}
-                        className={`min-h-11 min-w-11 rounded-lg px-3 py-2 text-[11px] font-medium transition ${
-                          isDone
-                            ? 'bg-[var(--accent)] text-[var(--accent-on)]'
-                            : 'bg-[var(--surface-2)] text-[var(--text-2)] hover:text-[var(--text)]'
-                        }`}
+                        className={`${isDone ? 'btn-royal' : 'btn-ghost-luxury'} flagship-btn flagship-btn--tight`}
                       >
                         {isDone ? 'انجام شد' : 'ثبت'}
                       </button>
@@ -696,7 +656,7 @@ export function CalendarPage() {
                 );
               })}
             </div>
-          </LuxuryCard>
+          </section>
         )}
       </section>
       )}

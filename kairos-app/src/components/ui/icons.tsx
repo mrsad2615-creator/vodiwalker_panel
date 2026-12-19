@@ -107,6 +107,18 @@ export {
   SpeakerHigh as Volume2,
   SpeakerSlash as VolumeX,
   X,
+  // flagship sections (knowledge, assistant, settings, planner, calendar)
+  PushPin,
+  Hash,
+  BookBookmark,
+  CalendarCheck,
+  Cards,
+  GraduationCap,
+  NotePencil,
+  Pulse,
+  SealCheck,
+  Lightbulb,
+  ChatCircleText,
 } from '@phosphor-icons/react';
 
 export { IconContext } from '@phosphor-icons/react';

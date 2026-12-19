@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Bell,
+  Brain,
   Database,
   Download,
+  Info,
+  Palette,
+  Settings as SettingsIcon,
   ShieldCheck,
   Smartphone,
   TableIcon,
@@ -31,9 +35,8 @@ import {
 } from '@/lib/notifications';
 import { isNativeAndroid, triggerHaptic } from '@/lib/native';
 import { useApp } from '@/context/AppContext';
-import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
-import { SectionHeader } from '@/components/ui/SectionHeader';
+import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { KairosLogoMark } from '@/components/ui/KairosMark';
@@ -48,6 +51,24 @@ import { syncWidgetSnapshot } from '@/components/settings/WidgetSync';
 import { buildWidgetSnapshot } from '@/lib/widgetSnapshot';
 import { getTodayKey } from '@/lib/date';
 import type { KairosBackupPayload } from '@/types/domain';
+
+/** The rooms of the settings studio, in reading order; the hero strip jumps between them. */
+const SETTINGS_GROUPS = [
+  { id: 'settings-profile', label: 'پروفایل', icon: User },
+  { id: 'settings-appearance', label: 'ظاهر', icon: Palette },
+  { id: 'settings-alerts', label: 'اعلان‌ها', icon: Bell },
+  { id: 'settings-data', label: 'داده و پشتیبان', icon: Database },
+  { id: 'settings-widgets', label: 'ویجت', icon: Smartphone },
+  { id: 'settings-about', label: 'درباره', icon: Info },
+] as const;
+
+function jumpToGroup(id: string) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView?.({ block: 'start', behavior: calm ? 'auto' : 'smooth' });
+  target.focus({ preventScroll: true });
+}
 
 export function SettingsPage() {
   const { settings, pushToast, focus, setFocusLinkedTask } = useApp();
@@ -280,57 +301,62 @@ export function SettingsPage() {
     }
   };
 
+  const totalRecords = dbCounts.tasks + dbCounts.habits + dbCounts.logs + dbCounts.sessions + dbCounts.goals;
+  const initial = (displayName.trim() || settings.displayName || 'K').charAt(0);
+
   return (
     <div className="space-y-4">
-      <SectionHeader
+      <FlagshipHero
+        section="settings"
+        icon={SettingsIcon}
         eyebrow={sectionEyebrow('settings')}
         title="تنظیمات"
         meta={<span>شخصی‌سازی، یادآوری‌ها و مدیریت دادهٔ آفلاین دستگاه</span>}
-      />
-
-      <LuxuryCard className="space-y-3 p-4">
-        <h2 className="text-xs font-bold text-[var(--text)]">ویجت‌های صفحهٔ اصلی</h2>
-        <p className="text-xs leading-6 text-[var(--text-2)]">در صفحهٔ اصلی گوشی، از فهرست ویجت‌های اندروید «وظایف امروز»، «نمودار سالانه» یا «تمرکز» را اضافه کن. ویجت‌ها تصویر آخرین دادهٔ همگام‌شده‌اند؛ برای تغییر وظیفه روی ویجت بزن و در برنامه تیک بزن.</p>
-        <label className="flex min-h-12 items-center gap-3 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)]">
-          <input className="h-6 w-6 shrink-0 accent-[var(--accent)]" type="checkbox" checked={settings.widgetShowTitles !== false} onChange={(event) => { void updateSettings({ widgetShowTitles: event.target.checked }).catch(() => pushToast({ title: 'ذخیرهٔ تنظیم ویجت انجام نشد', tone: 'warning' })); }} />
-          نمایش عنوان وظایف روی صفحهٔ اصلی
-        </label>
-        <label className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)]">
-          <span>فهرست ویجت وظایف</span>
-          <select aria-label="فهرست ویجت وظایف" value={settings.widgetTaskFilter === 'open' ? 'open' : 'all'}
-            onChange={(event) => { const widgetTaskFilter = event.target.value === 'open' ? 'open' : 'all'; void updateSettings({ widgetTaskFilter }).catch(() => pushToast({ title: 'ذخیرهٔ تنظیم ویجت انجام نشد', tone: 'warning' })); }}
-            className="min-h-11 max-w-full rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 text-sm text-[var(--text)]">
-            <option value="all">همهٔ کارهای امروز</option>
-            <option value="open">فقط کارهای ناتمام</option>
-          </select>
-        </label>
-        <p className="text-xs leading-5 text-[var(--text-3)]">این تنظیم برای همهٔ ویجت‌های وظایف اعمال می‌شود؛ شمارنده همچنان همهٔ کارهای امروز را حساب می‌کند.</p>
-        <p className="text-xs leading-5 text-[var(--text-3)]">عنوان‌ها به‌طور پیش‌فرض نمایش داده می‌شوند و ممکن است دیگران آن‌ها را ببینند؛ با خاموش‌کردن، برنامه تلاش می‌کند تصویر ویجت را بدون عنوان تازه کند.</p>
-        {widgetSyncError && <p role="alert" className="text-xs leading-6 text-[var(--danger)]">همگام‌سازی ویجت ناموفق بود. ممکن است تصویر قدیمی هنوز عنوان‌ها را نشان دهد؛ تا رفع مشکل، ویجت را از صفحهٔ اصلی بردار.</p>}
-      </LuxuryCard>
+        badge="آفلاین و خصوصی"
+        stats={[
+          { label: 'رکورد محلی', value: <Numeric value={totalRecords} />, tone: 'accent' },
+          { label: 'هدف تمرکز', value: <><Numeric value={settings.dailyFocusGoalMinutes} /><span className="flagship-unit">دقیقه</span></> },
+          { label: 'هدف وظایف', value: <Numeric value={settings.dailyTaskGoal} /> },
+          { label: 'نسخه', value: <Numeric value={APP_VERSION} /> },
+        ]}
+      >
+        <nav className="flagship-chip-row" aria-label="بخش‌های تنظیمات">
+          {SETTINGS_GROUPS.map(({ id, label, icon: Icon }) => (
+            <button key={id} type="button" className="flagship-chip" onClick={() => jumpToGroup(id)}>
+              <Icon size={15} weight="duotone" aria-hidden="true" />{label}
+            </button>
+          ))}
+        </nav>
+      </FlagshipHero>
 
       {/* PROFILE & DAILY GOALS */}
-      <LuxuryCard className="space-y-3.5 p-4">
-        <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
-          <User className="h-4 w-4 text-[var(--accent-fg)]" />
-          <span>پروفایل و اهداف روزانه</span>
+      <section id="settings-profile" tabIndex={-1} aria-labelledby="settings-profile-title" className="flagship-panel settings-group">
+        <div className="flagship-panel__head">
+          <span className="flagship-panel__icon" aria-hidden="true"><User size={19} weight="duotone" /></span>
+          <div className="flagship-panel__heading">
+            <h2 id="settings-profile-title" className="flagship-panel__title">پروفایل و اهداف روزانه</h2>
+            <p className="flagship-panel__meta">نامی که در خانه می‌بینی و معیار یک روز خوب</p>
+          </div>
         </div>
 
-        <div>
-          <label htmlFor="settings-display-name" className="mb-1.5 block text-xs text-[var(--text-2)]">نام نمایشی در داشبورد</label>
-          <input
-            id="settings-display-name"
-            type="text"
-            dir="auto"
-            value={displayName}
-            onChange={(e) => setDisplayName(e.target.value)}
-            className="luxury-input text-xs"
-          />
+        <div className="settings-profile">
+          <span className="settings-avatar" aria-hidden="true">{initial}</span>
+          <div className="settings-profile__field">
+            <label htmlFor="settings-display-name" className="flagship-label mb-1.5 block">نام نمایشی در داشبورد</label>
+            <input
+              id="settings-display-name"
+              type="text"
+              dir="auto"
+              value={displayName}
+              onChange={(e) => setDisplayName(e.target.value)}
+              className="luxury-input text-sm"
+            />
+          </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <p className="mb-1.5 block text-xs text-[var(--text-2)]">هدف تمرکز روزانه (دقیقه)</p>
+            <p className="flagship-label mb-1.5 block">هدف تمرکز روزانه (دقیقه)</p>
             <NumericInput
               ariaLabel="هدف تمرکز روزانه (دقیقه)"
               min={15}
@@ -338,11 +364,11 @@ export function SettingsPage() {
               fallback={120}
               value={dailyFocusGoal}
               onChange={setDailyFocusGoal}
-              className="luxury-input num-geo text-center text-xs"
+              className="luxury-input num-geo text-center text-sm"
             />
           </div>
           <div>
-            <p className="mb-1.5 block text-xs text-[var(--text-2)]">هدف وظایف روزانه</p>
+            <p className="flagship-label mb-1.5 block">هدف وظایف روزانه</p>
             <NumericInput
               ariaLabel="هدف وظایف روزانه"
               min={1}
@@ -350,7 +376,7 @@ export function SettingsPage() {
               fallback={6}
               value={dailyTaskGoal}
               onChange={setDailyTaskGoal}
-              className="luxury-input num-geo text-center text-xs"
+              className="luxury-input num-geo text-center text-sm"
             />
           </div>
         </div>
@@ -358,110 +384,116 @@ export function SettingsPage() {
         <button
           type="button"
           onClick={handleSaveProfile}
-          className="btn-royal min-h-11 w-full rounded-xl py-2.5 text-xs font-semibold"
+          className="btn-royal flagship-btn flagship-btn--block"
         >
           ذخیره تنظیمات پروفایل
         </button>
-      </LuxuryCard>
+      </section>
 
       {/* APPEARANCE — accent, environment, motion */}
-      <LuxuryCard className="p-4">
+      <section id="settings-appearance" tabIndex={-1} aria-label="ظاهر" className="flagship-panel settings-group">
         <AppearanceStudio />
-      </LuxuryCard>
+      </section>
 
       {/* NOTIFICATIONS & HAPTICS */}
-      <LuxuryCard className="space-y-3.5 p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
-            <Bell className="h-4 w-4 text-[var(--accent-fg)]" />
-            <span>اعلان‌ها و یادآوری‌ها</span>
+      <section id="settings-alerts" tabIndex={-1} aria-labelledby="settings-alerts-title" className="flagship-panel settings-group">
+        <div className="flagship-panel__head">
+          <span className="flagship-panel__icon" aria-hidden="true"><Bell size={19} weight="duotone" /></span>
+          <div className="flagship-panel__heading">
+            <h2 id="settings-alerts-title" className="flagship-panel__title">اعلان‌ها و یادآوری‌ها</h2>
+            <p className="flagship-panel__meta">یادآوری، صدا و لرزش؛ همه روی همین دستگاه</p>
           </div>
-          <span className="rounded-lg bg-[var(--surface-3)] px-2 py-0.5 text-[10px] font-medium text-[var(--accent-fg)]">
-            {permState === 'granted'
-              ? 'مجوز فعال'
-              : permState === 'denied'
-              ? 'مسدود در سیستم'
-              : 'نیاز به تایید'}
-          </span>
-        </div>
-
-        {/* Toggle rows */}
-        <div className="space-y-3 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[var(--text)]">یادآوری وظایف و پایان تمرکز</span>
-            <button
-              type="button"
-              role="switch"
-              aria-label="یادآوری وظایف و پایان تمرکز"
-              aria-checked={settings.notificationsEnabled}
-              onClick={() =>
-                updateSettings({ notificationsEnabled: !settings.notificationsEnabled })
-              }
-              className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
-                settings.notificationsEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all ${
-                  settings.notificationsEnabled ? 'left-0.5' : 'left-[22px]'
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[var(--text)]">
-              <Volume2 className="h-3.5 w-3.5 text-[var(--text-2)]" />
-              صدای زنگ آرام تمرکز
+          <div className="flagship-panel__action">
+            <span className="settings-perm" data-state={permState}>
+              {permState === 'granted'
+                ? 'مجوز فعال'
+                : permState === 'denied'
+                ? 'مسدود در سیستم'
+                : 'نیاز به تایید'}
             </span>
-            <button
-              type="button"
-              role="switch"
-              aria-label="صدای زنگ آرام تمرکز"
-              aria-checked={settings.soundEnabled}
-              onClick={() => updateSettings({ soundEnabled: !settings.soundEnabled })}
-              className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
-                settings.soundEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all ${
-                  settings.soundEnabled ? 'left-0.5' : 'left-[22px]'
-                }`}
-              />
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 text-[var(--text)]">
-              <Smartphone className="h-3.5 w-3.5 text-[var(--text-2)]" />
-              بازخورد لمسی (Haptics)
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-label="بازخورد لمسی"
-              aria-checked={settings.hapticsEnabled}
-              onClick={() => updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
-              className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
-                settings.hapticsEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all ${
-                  settings.hapticsEnabled ? 'left-0.5' : 'left-[22px]'
-                }`}
-              />
-            </button>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        <div className="settings-rows">
+          <div className="settings-row">
+            <span className="settings-row__icon" aria-hidden="true"><Bell size={17} weight="duotone" /></span>
+            <span className="settings-row__copy">
+              <span className="settings-row__title">یادآوری وظایف و پایان تمرکز</span>
+              <span className="settings-row__hint">اعلان برای یادآوری کارها و پایان جلسهٔ تمرکز</span>
+            </span>
+            <button
+                type="button"
+                role="switch"
+                aria-label="یادآوری وظایف و پایان تمرکز"
+                aria-checked={settings.notificationsEnabled}
+                onClick={() => updateSettings({ notificationsEnabled: !settings.notificationsEnabled })}
+                className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
+                  settings.notificationsEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all ${
+                    settings.notificationsEnabled ? 'left-0.5' : 'left-[22px]'
+                  }`}
+                />
+              </button>
+          </div>
+
+          <div className="settings-row">
+            <span className="settings-row__icon" aria-hidden="true"><Volume2 size={17} weight="duotone" /></span>
+            <span className="settings-row__copy">
+              <span className="settings-row__title">صدای زنگ آرام تمرکز</span>
+              <span className="settings-row__hint">زنگ ملایم هنگام پایان تمرکز و اعلان‌ها</span>
+            </span>
+            <button
+                type="button"
+                role="switch"
+                aria-label="صدای زنگ آرام تمرکز"
+                aria-checked={settings.soundEnabled}
+                onClick={() => updateSettings({ soundEnabled: !settings.soundEnabled })}
+                className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
+                  settings.soundEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all ${
+                    settings.soundEnabled ? 'left-0.5' : 'left-[22px]'
+                  }`}
+                />
+              </button>
+          </div>
+
+          <div className="settings-row">
+            <span className="settings-row__icon" aria-hidden="true"><Smartphone size={17} weight="duotone" /></span>
+            <span className="settings-row__copy">
+              <span className="settings-row__title">بازخورد لمسی (Haptics)</span>
+              <span className="settings-row__hint">لرزش کوتاه برای تأیید کارها، در گوشی‌هایی که پشتیبانی می‌کنند</span>
+            </span>
+            <button
+                type="button"
+                role="switch"
+                aria-label="بازخورد لمسی"
+                aria-checked={settings.hapticsEnabled}
+                onClick={() => updateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
+                className={`touch-switch settings-switch relative h-11 w-11 shrink-0 rounded-full transition-colors ${
+                  settings.hapticsEnabled ? 'bg-[var(--accent)]' : 'bg-[var(--surface-3)]'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-[var(--text)] transition-all ${
+                    settings.hapticsEnabled ? 'left-0.5' : 'left-[22px]'
+                  }`}
+                />
+              </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
           {permState !== 'granted' && (
             <button
               type="button"
               onClick={handleRequestNotifications}
-              className="btn-ghost-luxury min-h-11 rounded-xl py-2 text-[11px] font-medium text-[var(--accent-fg)]"
+              className="btn-ghost-luxury flagship-btn text-[var(--accent-fg)]"
             >
               درخواست مجوز سیستم
             </button>
@@ -469,91 +501,89 @@ export function SettingsPage() {
           <button
             type="button"
             onClick={handleTestNotification}
-            className={`btn-ghost-luxury min-h-11 rounded-xl py-2 text-[11px] font-medium text-[var(--text)] ${
+            className={`btn-ghost-luxury flagship-btn text-[var(--text)] ${
               permState === 'granted' ? 'col-span-2' : ''
             }`}
           >
             ارسال اعلان آزمایشی
           </button>
         </div>
-      </LuxuryCard>
-
-      <LuxuryCard className="space-y-2 p-4">
-        <p className="text-xs font-bold text-[var(--text)]">دستیار محلی</p>
-        <p className="text-[11px] leading-6 text-[var(--text-2)]">
-          دستیار از فرمان‌های مشخص و داده‌های روی دستگاه استفاده می‌کند؛ مدل زبانی و سرویس بیرونی ندارد.
-          گفت‌وگوی آزاد و پاسخ به هر پرسش پشتیبانی نمی‌شود. تنظیمات اتصال قدیمی بدون تغییر در دستگاه باقی می‌مانند، اما دیگر استفاده نمی‌شوند.
-        </p>
-      </LuxuryCard>
+      </section>
 
       {/* LOCAL DATA & PRIVACY */}
-      <LuxuryCard className="space-y-3.5 p-4">
-        <div className="flex items-center gap-2 text-xs font-bold text-[var(--text)]">
-          <Database className="h-4 w-4 text-[var(--accent-fg)]" />
-          <span>ذخیره‌سازی آفلاین و پشتیبان‌گیری</span>
-        </div>
-
-        <div className="grid grid-cols-5 gap-1.5 rounded-2xl border border-[var(--accent-fg)]/10 bg-[var(--surface-input)] p-2.5 text-center">
-          <div>
-            <Numeric value={dbCounts.tasks} variant="display" className="text-xl font-bold text-[var(--text)]" />
-            <span className="mt-0.5 block text-[9px] text-[var(--text-2)]">وظیفه</span>
-          </div>
-          <div>
-            <Numeric value={dbCounts.habits} variant="display" className="text-xl font-bold text-[var(--accent-fg)]" />
-            <span className="mt-0.5 block text-[9px] text-[var(--text-2)]">عادت</span>
-          </div>
-          <div>
-            <Numeric value={dbCounts.logs} variant="display" className="text-xl font-bold text-[var(--text)]" />
-            <span className="mt-0.5 block text-[9px] text-[var(--text-2)]">ثبت عادت</span>
-          </div>
-          <div>
-            <Numeric value={dbCounts.sessions} variant="display" className="text-xl font-bold text-[var(--accent-fg)]" />
-            <span className="mt-0.5 block text-[9px] text-[var(--text-2)]">تمرکز</span>
-          </div>
-          <div>
-            <Numeric value={dbCounts.goals} variant="display" className="text-xl font-bold text-[var(--text)]" />
-            <span className="mt-0.5 block text-[9px] text-[var(--text-2)]">هدف</span>
+      <section id="settings-data" tabIndex={-1} aria-labelledby="settings-data-title" className="flagship-panel flagship-panel--accent settings-group">
+        <div className="flagship-panel__head">
+          <span className="flagship-panel__icon" aria-hidden="true"><Database size={19} weight="duotone" /></span>
+          <div className="flagship-panel__heading">
+            <h2 id="settings-data-title" className="flagship-panel__title">ذخیره‌سازی آفلاین و پشتیبان‌گیری</h2>
+            <p className="flagship-panel__meta">همه‌چیز روی دستگاه است؛ نسخهٔ امن را خودت نگه دار</p>
           </div>
         </div>
 
-        <p className="text-xs leading-6 text-[var(--text-2)]">پشتیبان وظایف، عادت‌ها، تمرکز، هدف‌ها، ژورنال، پروژه‌ها، گفت‌وگوهای ذخیره‌شدهٔ دستیار و بخشی از تنظیمات را ذخیره می‌کند. عکس‌های گالری خصوصی نیز فقط در فایل رمزگذاری‌شده با گذرواژه وارد می‌شوند. بازیابی ادغامی است و ترجیحات فقط با انتخاب شما جایگزین می‌شوند؛ نشست فعال و تاریخچهٔ تغییرات در فایل نیستند. بدون انتخاب رمزگذاری، فایل شامل اطلاعات شخصی آشکار است. نسخه‌های قدیمی برنامه ممکن است این فایل را نخوانند.</p>
-        <label className="flex min-h-11 items-center gap-2 text-xs text-[var(--text)]">
-          <input className="h-6 w-6" type="checkbox" checked={encryptExport || privateImageCount > 0} disabled={privateImageCount > 0} onChange={(event) => { setEncryptExport(event.target.checked); setExportPassword(''); setExportConfirmation(''); }} />
-          رمزگذاری فایل پشتیبان با گذرواژه{privateImageCount > 0 ? ` · اجباری برای ${privateImageCount} عکس خصوصی` : ''}
+        <div className="settings-ledger">
+          <div>
+            <Numeric value={dbCounts.tasks} variant="display" className="justify-center text-lg font-bold text-[var(--text)]" />
+            <span>وظیفه</span>
+          </div>
+          <div>
+            <Numeric value={dbCounts.habits} variant="display" className="justify-center text-lg font-bold" />
+            <span>عادت</span>
+          </div>
+          <div>
+            <Numeric value={dbCounts.logs} variant="display" className="justify-center text-lg font-bold text-[var(--text)]" />
+            <span>ثبت عادت</span>
+          </div>
+          <div>
+            <Numeric value={dbCounts.sessions} variant="display" className="justify-center text-lg font-bold" />
+            <span>تمرکز</span>
+          </div>
+          <div>
+            <Numeric value={dbCounts.goals} variant="display" className="justify-center text-lg font-bold text-[var(--text)]" />
+            <span>هدف</span>
+          </div>
+        </div>
+
+        <details className="settings-note">
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-[var(--text-2)]">چه چیزهایی در پشتیبان ذخیره می‌شود؟</summary>
+          <p className="text-xs leading-6 text-[var(--text-2)]">پشتیبان وظایف، عادت‌ها، تمرکز، هدف‌ها، ژورنال، پروژه‌ها، گفت‌وگوهای ذخیره‌شدهٔ دستیار و بخشی از تنظیمات را ذخیره می‌کند. عکس‌های گالری خصوصی نیز فقط در فایل رمزگذاری‌شده با گذرواژه وارد می‌شوند. بازیابی ادغامی است و ترجیحات فقط با انتخاب شما جایگزین می‌شوند؛ نشست فعال و تاریخچهٔ تغییرات در فایل نیستند. بدون انتخاب رمزگذاری، فایل شامل اطلاعات شخصی آشکار است. نسخه‌های قدیمی برنامه ممکن است این فایل را نخوانند.</p>
+        </details>
+        <label className="settings-option">
+          <input className="h-6 w-6 shrink-0 accent-[var(--accent)]" type="checkbox" checked={encryptExport || privateImageCount > 0} disabled={privateImageCount > 0} onChange={(event) => { setEncryptExport(event.target.checked); setExportPassword(''); setExportConfirmation(''); }} />
+          <span>رمزگذاری فایل پشتیبان با گذرواژه{privateImageCount > 0 ? ` · اجباری برای ${privateImageCount} عکس خصوصی` : ''}</span>
         </label>
         {encryptExport && <div className="space-y-2 text-xs">
           <p className="leading-6 text-[var(--text-2)]">گذرواژه را در جای امن نگه دارید؛ در صورت فراموشی هیچ راه بازیابی فایل وجود ندارد. رمزگذاری شامل فایل‌های CSV نیست.</p>
-          <label className="block">گذرواژهٔ پشتیبان (حداقل ۱۲ نویسه)<input type="password" autoComplete="new-password" maxLength={1024} value={exportPassword} onChange={(event) => setExportPassword(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--accent-fg)]/30 bg-[var(--surface-input)] p-2" /></label>
-          <label className="block">تکرار گذرواژه<input type="password" autoComplete="new-password" maxLength={1024} value={exportConfirmation} onChange={(event) => setExportConfirmation(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--accent-fg)]/30 bg-[var(--surface-input)] p-2" /></label>
+          <label className="block">گذرواژهٔ پشتیبان (حداقل ۱۲ نویسه)<input type="password" autoComplete="new-password" maxLength={1024} value={exportPassword} onChange={(event) => setExportPassword(event.target.value)} className="luxury-input mt-1 w-full" /></label>
+          <label className="block">تکرار گذرواژه<input type="password" autoComplete="new-password" maxLength={1024} value={exportConfirmation} onChange={(event) => setExportConfirmation(event.target.value)} className="luxury-input mt-1 w-full" /></label>
         </div>}
         <div className="grid grid-cols-2 gap-2">
           <button
             type="button"
             onClick={() => void handleExport()}
             disabled={exporting}
-            className="btn-ghost-luxury flex min-h-11 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)] disabled:opacity-50"
+            className="btn-ghost-luxury flagship-btn text-[var(--text)] disabled:opacity-50"
           >
-            <Download className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
+            <Download className="h-4 w-4 text-[var(--accent-fg)]" />
             <span>خروجی پشتیبان</span>
           </button>
           <button
             type="button"
             disabled={importing}
             onClick={() => fileInputRef.current?.click()}
-            className="btn-ghost-luxury flex min-h-11 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)] disabled:opacity-50"
+            className="btn-ghost-luxury flagship-btn text-[var(--text)] disabled:opacity-50"
           >
-            <Upload className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
+            <Upload className="h-4 w-4 text-[var(--accent-fg)]" />
             <span>بازیابی پشتیبان</span>
           </button>
           <button
             type="button"
             onClick={() => void handleCsvExport()}
-            className="btn-ghost-luxury col-span-2 flex min-h-11 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-medium text-[var(--text)]"
+            className="btn-ghost-luxury flagship-btn col-span-2 text-[var(--text)]"
           >
-            <TableIcon className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
+            <TableIcon className="h-4 w-4 text-[var(--accent-fg)]" />
             <span>خروجی جدول (CSV) برای اکسل</span>
           </button>
-          <p className="col-span-2 text-xs leading-6 text-[var(--text-2)]">در CSV برای کاهش خطر فرمول، ابتدای بعضی متن‌ها علامت افزوده می‌شود. این روش در همهٔ برنامه‌های صفحه‌گسترده تضمین‌شده نیست؛ برای بازیابی داده از پشتیبان JSON استفاده کنید.</p>
+          <p className="settings-note col-span-2">در CSV برای کاهش خطر فرمول، ابتدای بعضی متن‌ها علامت افزوده می‌شود. این روش در همهٔ برنامه‌های صفحه‌گسترده تضمین‌شده نیست؛ برای بازیابی داده از پشتیبان JSON استفاده کنید.</p>
           <input
             ref={fileInputRef}
             type="file"
@@ -567,15 +597,15 @@ export function SettingsPage() {
           />
         </div>
 
-        {encryptedFile && <div role="region" aria-label="گذرواژهٔ پشتیبان" className="space-y-2 rounded-xl border border-[var(--accent-fg)]/30 p-3 text-xs">
-          <label className="block">گذرواژهٔ فایل<input type="password" autoComplete="current-password" maxLength={1024} value={importPassword} onChange={(event) => setImportPassword(event.target.value)} className="mt-1 w-full rounded-xl border border-[var(--accent-fg)]/30 bg-[var(--surface-input)] p-2" /></label>
+        {encryptedFile && <div role="region" aria-label="گذرواژهٔ پشتیبان" className="space-y-2 rounded-xl border border-[var(--accent-fg)]/30 bg-[var(--surface-input)] p-3 text-xs">
+          <label className="block">گذرواژهٔ فایل<input type="password" autoComplete="current-password" maxLength={1024} value={importPassword} onChange={(event) => setImportPassword(event.target.value)} className="luxury-input mt-1 w-full" /></label>
           <div className="flex gap-2">
-            <button type="button" onClick={() => void handleImportFile(encryptedFile, importPassword)} className="btn-royal rounded-xl px-3 py-2">بررسی فایل</button>
-            <button type="button" onClick={() => { backupReadVersion.current++; setEncryptedFile(null); setImportPassword(''); }} className="btn-ghost-luxury rounded-xl px-3 py-2">انصراف</button>
+            <button type="button" onClick={() => void handleImportFile(encryptedFile, importPassword)} className="btn-royal flagship-btn">بررسی فایل</button>
+            <button type="button" onClick={() => { backupReadVersion.current++; setEncryptedFile(null); setImportPassword(''); }} className="btn-ghost-luxury flagship-btn">انصراف</button>
           </div>
         </div>}
         {pendingBackup && (
-          <div role="region" aria-label="پیش‌نمایش بازیابی" className="space-y-2 rounded-xl border border-[var(--accent-fg)]/30 bg-[var(--surface-1)] p-3 text-[11px] leading-6 text-[var(--text)]">
+          <div role="region" aria-label="پیش‌نمایش بازیابی" className="space-y-2 rounded-xl border border-[var(--accent-fg)]/30 bg-[var(--surface-input)] p-3 text-xs leading-6 text-[var(--text)]">
             <p className="font-bold">پیش‌نمایش بازیابی ادغامی</p>
             <p>وظیفه: {pendingBackup.tasks.length} · عادت: {pendingBackup.habits.length} · ثبت عادت: {pendingBackup.habitLogs.length} · تمرکز: {pendingBackup.focusSessions.length} · هدف: {pendingBackup.goals.length}</p>
             <p>پروژه: {pendingBackup.projects?.length ?? 0} · مرحله: {pendingBackup.projectStages?.length ?? 0} · ژورنال: {pendingBackup.journal?.length ?? 0} · گفت‌وگو: {pendingBackup.assistantHistory?.length ?? 0}</p>
@@ -587,13 +617,13 @@ export function SettingsPage() {
             </label>
             <p className="text-[var(--text-2)]">در صورت انتخاب، ظاهر، هدف‌های روزانه، میان‌برها و تنظیمات معمول تمرکز جایگزین می‌شوند؛ کلید و مجوزها و تنظیمات حساس دستگاه منتقل نمی‌شوند. ابتدا جلسهٔ تمرکز را پایان دهید.</p>
             <div className="flex gap-2">
-              <button type="button" disabled={importing} onClick={() => void confirmImport()} className="btn-royal rounded-xl px-3 py-2 disabled:opacity-50">{importing ? 'در حال بازیابی…' : 'تأیید و افزودن'}</button>
-              <button type="button" disabled={importing} onClick={() => setPendingBackup(null)} className="btn-ghost-luxury rounded-xl px-3 py-2">انصراف</button>
+              <button type="button" disabled={importing} onClick={() => void confirmImport()} className="btn-royal flagship-btn disabled:opacity-50">{importing ? 'در حال بازیابی…' : 'تأیید و افزودن'}</button>
+              <button type="button" disabled={importing} onClick={() => setPendingBackup(null)} className="btn-ghost-luxury flagship-btn">انصراف</button>
             </div>
           </div>
         )}
 
-        <div className="space-y-2 border-t border-[var(--accent-fg)]/10 pt-3">
+        <div className="space-y-2 border-t border-[var(--border)] pt-3">
           {nativeCleanupError && <p role="alert" className="text-xs leading-6 text-[var(--danger-fg)]">پاک‌سازی ویجت یا یادآوری سیستم تأیید نشد. ویجت‌ها و اعلان‌ها را دستی بررسی و در صورت نیاز حذف کنید.</p>}
           <SampleDataControl />
 
@@ -601,7 +631,7 @@ export function SettingsPage() {
             <button
               type="button"
               onClick={() => setConfirmWipe(true)}
-              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/25 bg-[var(--danger)]/10 py-2 text-[11px] font-medium text-[var(--danger-fg)] transition hover:bg-[var(--danger)]/20"
+              className="flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--danger)]/25 bg-[var(--danger)]/10 py-2 text-xs font-medium text-[var(--danger-fg)] transition hover:bg-[var(--danger)]/20"
             >
               <Trash2 className="h-3.5 w-3.5" />
               <span>پاک‌سازی داده‌های ثبت‌شده</span>
@@ -659,27 +689,67 @@ export function SettingsPage() {
             </div>
           )}
         </div>
-      </LuxuryCard>
+      </section>
 
-      {/* PRIVACY & PLATFORM BADGE */}
-      <LuxuryCard variant="subtle" className="flex items-center justify-between gap-3 p-4">
-        <div className="flex items-center gap-3">
-          <KairosLogoMark size={34} />
-          <div>
-            <p className="font-brand text-xs font-bold text-[var(--text)]">KAIROS {APP_VERSION} • MRSAD</p>
-            <p className="num-geo mt-0.5 text-[10px] text-[var(--text-3)]">
-              build {BUILD_NUMBER} · {BUILD_SHA}
-            </p>
-            <p className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[var(--text-2)]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent)]" />
-              <span>
-                100% آفلاین •{' '}
-                {isNativeAndroid() ? 'اجرای بومی اندروید' : 'آماده نصب PWA و اندروید'}
-              </span>
-            </p>
+      {/* HOME-SCREEN WIDGETS */}
+      <section id="settings-widgets" tabIndex={-1} aria-labelledby="settings-widgets-title" className="flagship-panel settings-group">
+        <div className="flagship-panel__head">
+          <span className="flagship-panel__icon" aria-hidden="true"><Smartphone size={19} weight="duotone" /></span>
+          <div className="flagship-panel__heading">
+            <h2 id="settings-widgets-title" className="flagship-panel__title">ویجت‌های صفحهٔ اصلی</h2>
+            <p className="flagship-panel__meta">«وظایف امروز»، «نمودار سالانه» یا «تمرکز» را از فهرست ویجت‌های اندروید اضافه کن</p>
           </div>
         </div>
-      </LuxuryCard>
+        <p className="settings-note">ویجت‌ها تصویر آخرین دادهٔ همگام‌شده‌اند؛ برای تغییر وظیفه روی ویجت بزن و در برنامه تیک بزن.</p>
+        <label className="settings-option">
+          <input className="h-6 w-6 shrink-0 accent-[var(--accent)]" type="checkbox" checked={settings.widgetShowTitles !== false} onChange={(event) => { void updateSettings({ widgetShowTitles: event.target.checked }).catch(() => pushToast({ title: 'ذخیرهٔ تنظیم ویجت انجام نشد', tone: 'warning' })); }} />
+          نمایش عنوان وظایف روی صفحهٔ اصلی
+        </label>
+        <label className="settings-option flex-wrap justify-between">
+          <span>فهرست ویجت وظایف</span>
+          <select aria-label="فهرست ویجت وظایف" value={settings.widgetTaskFilter === 'open' ? 'open' : 'all'}
+            onChange={(event) => { const widgetTaskFilter = event.target.value === 'open' ? 'open' : 'all'; void updateSettings({ widgetTaskFilter }).catch(() => pushToast({ title: 'ذخیرهٔ تنظیم ویجت انجام نشد', tone: 'warning' })); }}
+            className="min-h-11 max-w-full rounded-lg border border-[var(--border)] bg-[var(--surface-1)] px-3 text-sm text-[var(--text)]">
+            <option value="all">همهٔ کارهای امروز</option>
+            <option value="open">فقط کارهای ناتمام</option>
+          </select>
+        </label>
+        <p className="settings-note">این تنظیم برای همهٔ ویجت‌های وظایف اعمال می‌شود؛ شمارنده همچنان همهٔ کارهای امروز را حساب می‌کند. عنوان‌ها به‌طور پیش‌فرض نمایش داده می‌شوند و ممکن است دیگران آن‌ها را ببینند؛ با خاموش‌کردن، برنامه تلاش می‌کند تصویر ویجت را بدون عنوان تازه کند.</p>
+        {widgetSyncError && <p role="alert" className="text-xs leading-6 text-[var(--danger)]">همگام‌سازی ویجت ناموفق بود. ممکن است تصویر قدیمی هنوز عنوان‌ها را نشان دهد؛ تا رفع مشکل، ویجت را از صفحهٔ اصلی بردار.</p>}
+      </section>
+
+      {/* LOCAL ASSISTANT */}
+      <section aria-labelledby="settings-assistant-title" className="flagship-panel settings-group">
+        <div className="flagship-panel__head">
+          <span className="flagship-panel__icon" aria-hidden="true"><Brain size={19} weight="duotone" /></span>
+          <div className="flagship-panel__heading">
+            <h2 id="settings-assistant-title" className="flagship-panel__title">دستیار محلی</h2>
+            <p className="flagship-panel__meta">بدون مدل زبانی و بدون سرویس بیرونی</p>
+          </div>
+        </div>
+        <p className="settings-note">
+          دستیار از فرمان‌های مشخص و داده‌های روی دستگاه استفاده می‌کند؛ مدل زبانی و سرویس بیرونی ندارد.
+          گفت‌وگوی آزاد و پاسخ به هر پرسش پشتیبانی نمی‌شود. تنظیمات اتصال قدیمی بدون تغییر در دستگاه باقی می‌مانند، اما دیگر استفاده نمی‌شوند.
+        </p>
+      </section>
+
+      {/* PRIVACY & PLATFORM BADGE */}
+      <section id="settings-about" tabIndex={-1} aria-label="درباره" className="flagship-panel settings-signature">
+        <span className="settings-signature__mark"><KairosLogoMark size={34} /></span>
+        <div className="min-w-0">
+          <p className="font-brand text-xs font-bold text-[var(--text)]">KAIROS {APP_VERSION} • MRSAD</p>
+          <p className="num-geo mt-0.5 text-xs text-[var(--text-3)]">
+            build {BUILD_NUMBER} · {BUILD_SHA}
+          </p>
+          <p className="mt-0.5 flex items-center gap-1 text-xs text-[var(--text-2)]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--accent-fg)]" />
+            <span>
+              100% آفلاین •{' '}
+              {isNativeAndroid() ? 'اجرای بومی اندروید' : 'آماده نصب PWA و اندروید'}
+            </span>
+          </p>
+        </div>
+      </section>
 
       <SafeAreaDiagnostics />
     </div>

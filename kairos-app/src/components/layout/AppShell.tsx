@@ -32,7 +32,6 @@ import { WidgetSync } from '@/components/settings/WidgetSync';
 import { Folder as FolderOpen } from '@/components/ui/icons';
 import { changeShortcut, normalizeShortcuts, SHORTCUTS, type ShortcutTab } from '@/lib/navigation';
 import { updateSettings } from '@/lib/db';
-import { SectionCharacter } from '@/components/ui/SectionCharacter';
 
 const DESTINATIONS: { id: NavTab; label: string; hint: string; icon: typeof Home }[] = [
   { id: 'dashboard', label: 'خانه', hint: 'نمای کلی روز', icon: Home },
@@ -307,7 +306,6 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         )}
         <div className="app-safe-content px-4 pt-4">
-          <SectionCharacter key={activeTab} section={activeTab} />
           <div hidden={activeTab === 'assistant'}>{children}</div>
           <div hidden={activeTab !== 'assistant'}><CommandCenter /></div>
         </div>

@@ -1942,7 +1942,7 @@ private fun TitaniumMusicContent(
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
-    val volume by coordinator.mediaVolumePercent.collectAsState()
+    val volume by (if (music.isTestSimulation) coordinator.sampleMusicVolumePercent else coordinator.mediaVolumePercent).collectAsState()
     Column(Modifier.fillMaxWidth().testTag("titanium_music_panel"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
             .background(Brush.linearGradient(listOf(palette.primary.copy(alpha = .15f), colors.textHeadline.copy(alpha = .035f))))
@@ -1996,12 +1996,12 @@ private fun TitaniumMusicContent(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DynovaIcon(DynovaIcons.VolumeUp, contentDescription = null, tint = colors.textSecondary, size = 16.dp)
                 DynovaInlineVolumeBar(volumePercent = volume, accentColor = palette.primary,
-                    onVolumeChange = coordinator::onSetMusicVolume,
+                    onVolumeChange = { coordinator.onSetIslandMusicVolume(it, music.isTestSimulation) },
                     onDragStateChanged = coordinator::onUserControlDragChanged,
                     modifier = Modifier.weight(1f).semantics {
                         contentDescription = if (isFa) "صدای رسانه" else "Media volume"
                         progressBarRangeInfo = ProgressBarRangeInfo(volume.toFloat(), 0f..100f)
-                        setProgress { v -> coordinator.onSetMusicVolume(v.toInt()); true }
+                        setProgress { v -> coordinator.onSetIslandMusicVolume(v.toInt(), music.isTestSimulation); true }
                     })
                 DynovaText("$volume%", style = DynovaTheme.typography.captionTabular, color = colors.textSecondary)
             }
@@ -2045,7 +2045,7 @@ private fun ExpandedMusicContent(
         label = "musicCoverBreath"
     )
 
-    val liveVolumePercent by coordinator.mediaVolumePercent.collectAsState()
+    val liveVolumePercent by (if (music.isTestSimulation) coordinator.sampleMusicVolumePercent else coordinator.mediaVolumePercent).collectAsState()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -2577,7 +2577,7 @@ private fun ExpandedMusicVolumeDrawer(
                     DynovaInlineVolumeBar(
                         volumePercent = liveVolumePercent,
                         accentColor = palette.secondary,
-                        onVolumeChange = { pct -> coordinator.onSetMusicVolume(pct) },
+                        onVolumeChange = { pct -> coordinator.onSetIslandMusicVolume(pct, music.isTestSimulation) },
                         onDragStateChanged = { dragging -> coordinator.onUserControlDragChanged(dragging) },
                         modifier = Modifier.weight(1f)
                     )
@@ -2588,7 +2588,7 @@ private fun ExpandedMusicVolumeDrawer(
                         maxLines = 1,
                         modifier = Modifier.widthIn(min = 30.dp)
                     )
-                    Box(
+                    if (!music.isTestSimulation) Box(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(palette.secondary.copy(alpha = 0.16f))

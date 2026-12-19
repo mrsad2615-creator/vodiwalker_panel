@@ -171,6 +171,8 @@ class IslandCoordinator(
 
     private val _mediaVolumePercent = MutableStateFlow(mediaEngine.getMediaVolumePercent())
     val mediaVolumePercent: StateFlow<Int> = _mediaVolumePercent.asStateFlow()
+    private val _sampleMusicVolumePercent = MutableStateFlow(65)
+    val sampleMusicVolumePercent: StateFlow<Int> = _sampleMusicVolumePercent.asStateFlow()
 
     private val _isUserInteractingControl = MutableStateFlow(false)
     private val dismissedPausedMusicSig = MutableStateFlow<String?>(null)
@@ -551,10 +553,15 @@ class IslandCoordinator(
         val clamped = percent.coerceIn(0, 100)
         _mediaVolumePercent.value = clamped
         notifyUserInteraction()
-        val primary = _presentation.value.primaryActivity as? IslandActivity.Music
-        if (primary?.isTestSimulation != true) {
-            mediaEngine.setMediaVolumePercent(clamped)
-        }
+        mediaEngine.setMediaVolumePercent(clamped)
+    }
+
+    /** Panel actions carry their own simulation flag: a cached preview cannot write device volume. */
+    fun onSetIslandMusicVolume(percent: Int, simulated: Boolean) {
+        if (simulated) {
+            _sampleMusicVolumePercent.value = percent.coerceIn(0, 100)
+            notifyUserInteraction()
+        } else onSetMusicVolume(percent)
     }
 
     fun collapseToCompact(withHaptic: Boolean = true) {
@@ -1198,7 +1205,10 @@ class IslandCoordinator(
     fun onCopyOtpCode(notificationKey: String, code: String) {
         if (code.isBlank()) return
         hapticEngine.capsuleMorph()
-        notificationEngine.copyOtpCode(notificationKey, code)
+        val samplePresent = testActivities.value.any { activity ->
+            activity is IslandActivity.Notification && activity.notificationKey == notificationKey && activity.isTestSimulation
+        }
+        if (!samplePresent) notificationEngine.copyOtpCode(notificationKey, code)
         _lastCopiedOtp.value = code
         otpBadgeJob?.cancel()
         otpBadgeJob = scope.launch {
@@ -1321,6 +1331,7 @@ class IslandCoordinator(
         notificationPageIndex.value = 0
         _activeTestScenario.value = scenario
         _replyComposerOpen.value = false
+        if (scenario == TestScenario.MUSIC) _sampleMusicVolumePercent.value = 65
         showQuickActions.value = false
         val isFa = settingsRepository.settings.value.language == com.dynova.domain.model.AppLanguage.PERSIAN
 

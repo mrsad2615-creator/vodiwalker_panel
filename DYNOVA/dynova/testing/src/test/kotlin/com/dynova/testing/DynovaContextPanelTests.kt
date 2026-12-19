@@ -114,9 +114,12 @@ class DynovaContextPanelTests {
         rule.onNodeWithText("PlayerTre").assertDoesNotExist()
         rule.onNodeWithText("باز کردن").assertDoesNotExist()
         rule.onNodeWithText("−10s").assertDoesNotExist()
+        val deviceVolume = c.mediaVolumePercent.value
         rule.onNodeWithContentDescription("صدای رسانه").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
         rule.waitForIdle()
-        assertEquals(30, c.mediaVolumePercent.value)
+        assertEquals(30, c.sampleMusicVolumePercent.value)
+        assertEquals(deviceVolume, c.mediaVolumePercent.value)
+        rule.onNodeWithText("30%").assertExists()
         rule.onNodeWithContentDescription("مکث").performClick()
         rule.waitForIdle()
         rule.onNodeWithContentDescription("پخش").assertIsDisplayed()

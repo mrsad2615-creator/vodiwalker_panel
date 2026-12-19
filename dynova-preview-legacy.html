@@ -615,8 +615,8 @@ void main() {
   const stop=jt("Close",{size:44,iconSize:16,ctx,label:fa?"پایان تایمر":"Stop timer",onClick:()=>store.dispatch(timer.isTestSimulation?{type:"STOP_SCENARIO"}:{type:"TIMER_STOP"})});
   return m("div",{class:"chrono-console","data-chrono-state":state,"data-chrono-motion":String(!store.settings.batterySaverMode),style:`--chrono-reserve:${rail};--chrono-spent:${1-rail}`},
     m("div",{class:"chrono-header"},title,badge),
-    m("div",{class:"chrono-hero chrono-hourglass"},
-      m("div",{class:"chrono-sand-scene","aria-hidden":"true"},m("div",{class:"chrono-sand-top"}),m("div",{class:"chrono-sand-stream"}),m("div",{class:"chrono-sand-bottom"})),reading),
+    m("div",{class:"chrono-hero chrono-fold-stage"},
+      m("div",{class:"chrono-folds","aria-hidden":"true"},...Array.from({length:5},(_,index)=>m("i",{class:"chrono-fold",style:`--fold:${index};--phase:${index/5}`}))),reading),
     m("div",{class:"chrono-telemetry"},
       m("div",{class:"chrono-stat"},m("span",{},fa?"سپری‌شده":"ELAPSED"),m("strong",{dir:"ltr","data-chrono-elapsed":"1"},Me(stopwatch?remaining:Math.max(0,total-remaining)))),
       m("div",{class:"chrono-stat"},m("span",{},stopwatch?(fa?"دور یک‌دقیقه‌ای":"MINUTE LAP"):(fa?"مدت تنظیم‌شده":"SET DURATION")),m("strong",{dir:"ltr"},stopwatch?"01:00":Me(total))),

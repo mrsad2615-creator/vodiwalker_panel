@@ -40,7 +40,13 @@ jobs:
           python -m pip install transformers==4.53.3 Pillow==11.3.0
       - name: Score screenshot aesthetics locally
         if: ${{ !cancelled() }}
-        run: python tools/design-audit/aesthetics.py
+        run: |
+          mkdir -p qa-output/design
+          set -o pipefail
+          python tools/design-audit/aesthetics.py 2>&1 | tee qa-output/design/aesthetic-run.log || {
+            tail -12 qa-output/design/aesthetic-run.log | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+            exit 1
+          }
       - uses: actions/upload-artifact@v5
         if: always()
         with:

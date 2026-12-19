@@ -1073,3 +1073,11 @@
 #app [data-chrono-state=running] .chrono-sand-stream{opacity:.85;}
 @keyframes chrono-grain-flow{to{background-position-y:14px;}}
 @media(prefers-reduced-motion:no-preference){#app [data-studio-motion=true] [data-chrono-state=running] .chrono-sand-stream{animation:chrono-grain-flow .42s linear infinite;}}
+
+/* Timer: layered time planes collapse from right to left around an unobstructed reading. */
+#app .chrono-console .chrono-fold-stage {isolation:isolate;min-height:158px;border-radius:14px;background:radial-gradient(ellipse at 64% 25%,#292929,#090909 72%);}
+#app .chrono-folds {position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+#app .chrono-fold {position:absolute;inset:12px -16px 13px 10%;clip-path:polygon(0 76%,47% 9%,100% 9%,61% 76%,100% 88%,49% 96%);transform-origin:right center;transform:translateY(calc(var(--fold) * 9px)) scaleX(clamp(.06,calc((var(--chrono-reserve) - var(--phase)) * 5),1));background:linear-gradient(141deg,#171717 6%,#333 43%,#959595 49%,#3d3d3d 50%,#101010 71%);opacity:calc(.69 - var(--fold) * .07);}
+#app .chrono-fold-stage .chrono-reading {padding:6px 14px;background:#0a0a0aeb;box-shadow:0 0 0 1px #ffffff30,0 6px 18px #0008;}
+#app .chrono-fold-stage .chrono-digits {font-size:clamp(26px,7vw,38px);}
+#app [data-chrono-state=finished] .chrono-fold {opacity:.17;}

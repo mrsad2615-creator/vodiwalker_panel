@@ -21,23 +21,11 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
-      - name: Require complete web parity before building Android
-        if: github.ref_name == 'arena/fe082a9b-vodiwalker-panel'
-        working-directory: ${{ github.workspace }}
-        run: python3 tools/android-qa/parity-gate.py
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
-      - name: Build Android debug APK
-        working-directory: DYNOVA/dynova
-        run: |
-          set -o pipefail
-          ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' --max-workers=2 :app:assembleDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/qa-build.log" || {
-            python3 -c 'import os; lines=open(os.environ["RUNNER_TEMP"]+"/qa-build.log",errors="replace").readlines(); selected=[x.strip() for x in lines if x.startswith("e: ") or "Could not resolve" in x or "Could not GET" in x or "Execution failed for task" in x]; print("::error::"+"%0A".join(selected[:60]).replace("%", "%25").replace("%250A", "%0A"))'
-            exit 1
-          }
       - name: Run native regression suite
         working-directory: DYNOVA/dynova
         run: |
@@ -54,6 +42,18 @@ jobs:
                       message = (failure.get('message') or '').replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
                       print(f"::error::{case.get('classname')}.{case.get('name')}: {message[:4500]}")
           PYXML
+            exit 1
+          }
+      - name: Require complete web parity before building Android
+        if: github.ref_name == 'arena/fe082a9b-vodiwalker-panel'
+        working-directory: ${{ github.workspace }}
+        run: python3 tools/android-qa/parity-gate.py
+      - name: Build Android debug APK
+        working-directory: DYNOVA/dynova
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' --max-workers=2 :app:assembleDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/qa-build.log" || {
+            python3 -c 'import os; lines=open(os.environ["RUNNER_TEMP"]+"/qa-build.log",errors="replace").readlines(); selected=[x.strip() for x in lines if x.startswith("e: ") or "Could not resolve" in x or "Could not GET" in x or "Execution failed for task" in x]; print("::error::"+"%0A".join(selected[:60]).replace("%", "%25").replace("%250A", "%0A"))'
             exit 1
           }
       - name: Enable emulator acceleration

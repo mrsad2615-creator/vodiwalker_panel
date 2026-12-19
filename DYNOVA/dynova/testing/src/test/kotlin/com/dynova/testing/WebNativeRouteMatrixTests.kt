@@ -33,6 +33,7 @@ class WebNativeRouteMatrixTests {
         rule.setContent { DynovaAppRoot(harness.deps) }
         assertScreen("DASHBOARD")
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("activity_hub")
+        rule.onNode(hasText(if (fa) "جزیرهٔ زنده" else "Live island") and hasAnyAncestor(hasTestTag("screen_DASHBOARD"))).assertExists()
         clickInScreen("DASHBOARD", if (fa) "مرکز فعالیت‌ها" else "Activity hub")
         assertScreen("ACTIVITY_HUB")
         rule.onNodeWithTag("navigation_ACTIVITIES").performClick()

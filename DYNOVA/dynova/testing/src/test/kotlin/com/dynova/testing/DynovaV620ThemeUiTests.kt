@@ -10,7 +10,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.dynova.domain.model.ActivityAccent
@@ -52,7 +51,7 @@ class DynovaV620ThemeUiTests {
         assertEquals(DynovaThemeMode.NOIR_GLASS, h.settingsFlow.value.themeMode)
         assertEquals(-7, h.settingsFlow.value.offsetYDp)
         assertEquals(profiles, h.settingsFlow.value.sizedActivityVisualProfiles)
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(0)
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("status")
         rule.onAllNodesWithText("جزیرهٔ پویا")[0].assertIsDisplayed()
         val v = requireNotNull(host).rootView
         val bmp = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)

@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
@@ -503,8 +504,9 @@ class DynovaV3MultiEngineAndPixelTests {
         composeRule.waitForIdle()
 
         // 1. Dashboard Persian RTL — verify Multi-Engine banner & save PNG
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToKey("status")
         composeRule.onAllNodesWithText("جزیرهٔ پویا")[0].assertIsDisplayed()
-        composeRule.onNodeWithText("بررسی جایگاه و اتصال").assertIsDisplayed()
+        composeRule.onNodeWithText("بررسی جایگاه و اتصال").performScrollTo().assertIsDisplayed()
         saveViewPng(requireNotNull(rootView).rootView, File(outDir, "02_dashboard_fa_rtl.png"))
 
         // 2. Navigate via the simplified Settings hub

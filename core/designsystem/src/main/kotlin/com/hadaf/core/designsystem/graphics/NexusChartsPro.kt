@@ -327,26 +327,45 @@ fun NexusRadarChartPro(
             path = shape,
             brush = Brush.radialGradient(
                 colors = listOf(
-                    colors.luminousHighlight.copy(alpha = 0.30f),
-                    colors.kineticAccent.copy(alpha = 0.12f),
+                    colors.kineticAccent.copy(alpha = 0.42f),
+                    colors.luminousHighlight.copy(alpha = 0.22f),
+                    colors.luminousHighlight.copy(alpha = 0.06f),
                     Color.Transparent
                 ),
                 center = center,
-                radius = radius
+                radius = radius * 1.05f
             )
         )
         drawPath(
             path = shape,
-            color = colors.luminousHighlight.copy(alpha = 0.75f),
-            style = Stroke(width = 1.6.dp.toPx(), join = StrokeJoin.Round)
+            color = colors.luminousHighlight.copy(alpha = 0.30f),
+            style = Stroke(width = 4.dp.toPx(), join = StrokeJoin.Round)
+        )
+        drawPath(
+            path = shape,
+            color = colors.luminousHighlight.copy(alpha = 0.85f),
+            style = Stroke(width = 1.5.dp.toPx(), join = StrokeJoin.Round)
         )
 
         shaped.forEachIndexed { index, point ->
             val lab = labs[index]
-            drawLuminousDot(
-                center = point,
-                radius = 3.4.dp.toPx(),
-                color = colors.accentForLab(lab)
+            val accent = colors.accentForLab(lab)
+            drawLuminousDot(center = point, radius = 3.4.dp.toPx(), color = accent)
+            // The number at the vertex: a radar without values is a shape, not a measurement.
+            val percent = NexusFormat.percentInt(
+                ((scores[lab] ?: 0f) * 100f).roundToInt().coerceIn(0, 100),
+                language
+            )
+            drawCenteredLabel(
+                measurer = measurer,
+                text = percent,
+                anchor = NexusGeometry.polar(
+                    center,
+                    (radius * NexusGeometry.clamp01(scores[lab] ?: 0.08f) - 13.dp.toPx())
+                        .coerceAtLeast(8.dp.toPx()),
+                    NexusGeometry.axisAngle(index, labs.size)
+                ),
+                style = axisTextStyle(captionStyle, accent)
             )
         }
 
@@ -475,16 +494,21 @@ fun NexusHistogramPro(
         val mean = sorted.sum() / sorted.size
         val variance = sorted.sumOf { value -> (value - mean).pow(2) } / sorted.size
         val sigma = sqrt(max(variance, 1.0))
-        val kdePoints = (0..72).map { step ->
+        // The curve is scaled to its own peak. Dividing by sigma or by a constant made the
+        // density look like a decoration under the bars; a density curve is only readable
+        // when its height is comparable to the histogram it sits on.
+        val densities = (0..72).map { step ->
             val x = low + (high - low) * step / 72.0
-            val density = values.sumOf { value ->
+            values.sumOf { value ->
                 NexusGeometry.gaussian(x.toFloat(), mean.toFloat(), sigma.toFloat() * 1.6f).toDouble()
             }
-            val normalised = (density / max(1e-6, values.size.toDouble())).toFloat()
-            val heightFraction = (normalised.toDouble() * sigma / 60.0).toFloat().coerceIn(0f, 1f)
+        }
+        val peakDensity = (densities.maxOrNull() ?: 0.0).coerceAtLeast(1e-9)
+        val kdePoints = densities.mapIndexed { step, density ->
+            val heightFraction = (density / peakDensity).toFloat().coerceIn(0f, 1f)
             Offset(
                 leftGutter + plotWidth * step / 72f,
-                baseline - plotHeight * 0.92f * heightFraction
+                baseline - plotHeight * 0.86f * heightFraction
             )
         }
         drawGlowStroke(

@@ -116,12 +116,28 @@ private fun DrawScope.drawOrbSphere(
     drawCircle(
         brush = Brush.radialGradient(
             colors = listOf(
-                accent.copy(alpha = 0.42f),
-                accent.copy(alpha = 0.20f),
-                backdrop.copy(alpha = 0.92f)
+                accent.copy(alpha = 0.62f),
+                accent.copy(alpha = 0.34f),
+                accent.copy(alpha = 0.12f),
+                backdrop.copy(alpha = 0.88f)
             ),
-            center = Offset(center.x - radius * 0.28f, center.y - radius * 0.32f),
-            radius = radius * 1.35f
+            center = Offset(center.x - radius * 0.30f, center.y - radius * 0.34f),
+            radius = radius * 1.28f
+        ),
+        radius = radius,
+        center = center
+    )
+    // A terminator: the far side of the ball is not the near side, and the eye needs
+    // the falloff to believe the depth the wireframe is drawing.
+    drawCircle(
+        brush = Brush.radialGradient(
+            colors = listOf(
+                Color.Transparent,
+                Color.Transparent,
+                Color.Black.copy(alpha = 0.34f)
+            ),
+            center = Offset(center.x + radius * 0.30f, center.y + radius * 0.34f),
+            radius = radius * 1.12f
         ),
         radius = radius,
         center = center
@@ -159,14 +175,12 @@ private fun DrawScope.drawOrbWireframe(
     yaw: Float,
     pitch: Float
 ) {
-    fun strokeRing(latitudeRad: Float, longitudeSteps: Int) {
-        val front = Path()
-        val back = Path()
-        var hasFront = false
-        var hasBack = false
-        for (step in 0..longitudeSteps) {
-            val longitude = (step.toFloat() / longitudeSteps) * 2f * PI.toFloat()
-            val projected = NexusGeometry.projectSphere(
+    fun sampleRing(latitudeRad: Float, steps: Int): List<ProjectedSpherePoint> {
+        // steps + 1 closes the loop: the last sample is the first longitude again, so the
+        // ring joins without a gap where it passes its own start.
+        return (0..steps).map { step ->
+            val longitude = (step.toFloat() / steps) * 2f * PI.toFloat()
+            NexusGeometry.projectSphere(
                 latitudeRad = latitudeRad,
                 longitudeRad = longitude,
                 radius = radius,
@@ -174,93 +188,105 @@ private fun DrawScope.drawOrbWireframe(
                 yaw = yaw,
                 pitch = pitch
             )
-            if (projected.depth >= 0f) {
-                if (!hasFront) {
-                    front.moveTo(projected.position.x, projected.position.y)
-                    hasFront = true
-                } else {
-                    front.lineTo(projected.position.x, projected.position.y)
-                }
-            } else {
-                if (!hasBack) {
-                    back.moveTo(projected.position.x, projected.position.y)
-                    hasBack = true
-                } else {
-                    back.lineTo(projected.position.x, projected.position.y)
-                }
-            }
-        }
-        if (hasBack) {
-            drawPath(
-                path = back,
-                color = accent.copy(alpha = 0.16f),
-                style = Stroke(width = radius * 0.012f, cap = StrokeCap.Round)
-            )
-        }
-        if (hasFront) {
-            drawPath(
-                path = front,
-                color = accent.copy(alpha = 0.46f),
-                style = Stroke(width = radius * 0.016f, cap = StrokeCap.Round)
-            )
         }
     }
 
-    val parallels = listOf(-60f, -40f, -20f, 0f, 20f, 40f, 60f)
-    parallels.forEach { degrees ->
-        val latitude = Math.toRadians(degrees.toDouble()).toFloat()
-        strokeRing(latitude, longitudeSteps = 64)
-    }
-
-    val meridianCount = 10
-    for (meridian in 0 until meridianCount) {
-        val longitudeOffset = meridian.toFloat() / meridianCount.toFloat() * 2f * PI.toFloat()
-        val front = Path()
-        val back = Path()
-        var hasFront = false
-        var hasBack = false
-        val latitudeSteps = 40
-        for (step in 0..latitudeSteps) {
-            val latitude = -PI.toFloat() / 2f + (step.toFloat() / latitudeSteps) * PI.toFloat()
-            val projected = NexusGeometry.projectSphere(
+    fun sampleMeridian(longitudeRad: Float, steps: Int): List<ProjectedSpherePoint> =
+        (0..steps).map { step ->
+            val latitude = -PI.toFloat() / 2f + (step.toFloat() / steps) * PI.toFloat()
+            NexusGeometry.projectSphere(
                 latitudeRad = latitude,
-                longitudeRad = longitudeOffset,
+                longitudeRad = longitudeRad,
                 radius = radius,
                 center = center,
                 yaw = yaw,
                 pitch = pitch
             )
-            if (projected.depth >= 0f) {
-                if (!hasFront) {
-                    front.moveTo(projected.position.x, projected.position.y)
-                    hasFront = true
-                } else {
-                    front.lineTo(projected.position.x, projected.position.y)
-                }
+        }
+
+    val parallels = listOf(-60f, -40f, -20f, 0f, 20f, 40f, 60f)
+    parallels.forEach { degrees ->
+        val latitude = Math.toRadians(degrees.toDouble()).toFloat()
+        drawDepthSplitPolyline(
+            samples = sampleRing(latitude, steps = 72),
+            accent = accent,
+            frontAlpha = if (degrees == 0f) 0.62f else 0.44f,
+            backAlpha = if (degrees == 0f) 0.24f else 0.13f,
+            frontWidth = radius * 0.016f,
+            backWidth = radius * 0.011f
+        )
+    }
+
+    val meridianCount = 10
+    for (meridian in 0 until meridianCount) {
+        val longitude = meridian.toFloat() / meridianCount.toFloat() * 2f * PI.toFloat()
+        drawDepthSplitPolyline(
+            samples = sampleMeridian(longitude, steps = 48),
+            accent = accent,
+            frontAlpha = 0.34f,
+            backAlpha = 0.11f,
+            frontWidth = radius * 0.014f,
+            backWidth = radius * 0.010f
+        )
+    }
+}
+
+/**
+ * One ring of the wireframe, drawn as several polylines instead of one.
+ *
+ * The first version collected the front-facing samples into a single path, which
+ * connected the two ends of the visible half with a straight chord across the face of
+ * the sphere — the mesh looked scratched rather than spherical. The run is now broken
+ * wherever the surface passes behind the silhouette, so every stroke is a real arc.
+ */
+private fun DrawScope.drawDepthSplitPolyline(
+    samples: List<ProjectedSpherePoint>,
+    accent: Color,
+    frontAlpha: Float,
+    backAlpha: Float,
+    frontWidth: Float,
+    backWidth: Float
+) {
+    if (samples.size < 2) return
+    var isFront = samples.first().depth >= 0f
+    var path = Path()
+    var started = false
+
+    fun flush() {
+        if (started) {
+            drawPath(
+                path = path,
+                color = accent.copy(alpha = if (isFront) frontAlpha else backAlpha),
+                style = Stroke(
+                    width = if (isFront) frontWidth else backWidth,
+                    cap = StrokeCap.Round
+                )
+            )
+        }
+        path = Path()
+        started = false
+    }
+
+    samples.forEach { sample ->
+        val sampleFront = sample.depth >= 0f
+        if (sampleFront != isFront) {
+            if (started) {
+                path.lineTo(sample.position.x, sample.position.y)
+                flush()
+            }
+            isFront = sampleFront
+            path.moveTo(sample.position.x, sample.position.y)
+            started = true
+        } else {
+            if (!started) {
+                path.moveTo(sample.position.x, sample.position.y)
+                started = true
             } else {
-                if (!hasBack) {
-                    back.moveTo(projected.position.x, projected.position.y)
-                    hasBack = true
-                } else {
-                    back.lineTo(projected.position.x, projected.position.y)
-                }
+                path.lineTo(sample.position.x, sample.position.y)
             }
         }
-        if (hasBack) {
-            drawPath(
-                path = back,
-                color = accent.copy(alpha = 0.13f),
-                style = Stroke(width = radius * 0.011f, cap = StrokeCap.Round)
-            )
-        }
-        if (hasFront) {
-            drawPath(
-                path = front,
-                color = accent.copy(alpha = 0.34f),
-                style = Stroke(width = radius * 0.014f, cap = StrokeCap.Round)
-            )
-        }
     }
+    flush()
 }
 
 /** Satellites on their own orbits, sorted far to near so occlusion is honest. */

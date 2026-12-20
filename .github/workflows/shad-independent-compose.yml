@@ -90,16 +90,9 @@ jobs:
             status=$?
             cat "$log"
             if [ "$status" -ne 0 ]; then
-              python3 - <<'PY'
-            import os
-            from pathlib import Path
-            log = Path(os.environ["RUNNER_TEMP"]) / "shad-compose-connected-tests.log"
-            tail = "\n".join(log.read_text(errors="replace").splitlines()[-90:])
-            with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
-                summary.write("### Android emulator test failure\n```text\n" + tail + "\n```\n")
-            message = tail[-4500:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-            print("::error::Connected Android UI tests failed: " + message)
-            PY
+              tail -n 90 "$log" >> "$GITHUB_STEP_SUMMARY"
+              message=$(python3 -c 'import pathlib,sys; s=" ".join(pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-30:]); print(s[-3500:].replace("%","%25"))' "$log")
+              echo "::error::Connected Android UI tests failed (exit $status): $message"
               exit "$status"
             fi
 

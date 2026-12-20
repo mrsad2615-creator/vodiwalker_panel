@@ -1365,7 +1365,7 @@ private fun CompactMusicPill(
                     trackSignature = "${activity.trackSignature}_wing_$artworkVersion", artworkCache = artworkCache,
                     size = badgeSize, cornerRadius = (badgeSize / 3).coerceAtLeast(6.dp),
                     rotate = false, showSoftHalo = false)
-            } else if (settings.waveformEnabled) {
+            } else if (settings.waveformEnabled && activity.isTestSimulation) {
                 DynovaMusicVisualizer(
                     isPlaying = activity.isPlaying && screenInteractive,
                     style = settings.musicVisualizerStyle,
@@ -1429,7 +1429,7 @@ private fun CompactCallPill(
             }
         },
         trailing = {
-            if (centerCameraGap > 0.dp && activity.callStatus == CallStatus.ACTIVE) {
+            if (centerCameraGap > 0.dp && activity.callStatus == CallStatus.ACTIVE && activity.isTestSimulation) {
                 DynovaWaveform(
                     isPlaying = screenInteractive,
                     barCount = 5,
@@ -1905,7 +1905,7 @@ private fun SecondaryDropletGlyph(
                         .size((dropletSize - 8.dp).coerceAtLeast(18.dp))
                         .clip(CircleShape)
                 )
-            } else {
+            } else if (activity.isTestSimulation) {
                 DynovaWaveform(
                     isPlaying = activity.isPlaying && screenInteractive,
                     barCount = 5,
@@ -1913,6 +1913,9 @@ private fun SecondaryDropletGlyph(
                     height = 12.dp,
                     color = activity.accentColorArgb?.let { Color(it) } ?: DynovaTheme.colors.iconActive
                 )
+            } else {
+                DynovaIcon(DynovaIcons.MusicNote, contentDescription = null,
+                    tint = DynovaTheme.colors.iconActive, size = 16.dp)
             }
         }
         is IslandActivity.Timer -> DynovaIcon(imageVector = DynovaIcons.Timer, contentDescription = null, tint = SignalAmber, size = 16.dp)
@@ -1961,10 +1964,11 @@ private fun TitaniumMusicContent(
                     style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 2)
                 DynovaText(usableMediaArtist(music.artist) ?: music.appName, style = DynovaTheme.typography.label,
                     color = colors.textSecondary, maxLines = 1)
-                DynovaText(if (music.isPlaying) { if (isFa) "در حال پخش" else "PLAYING" } else { if (isFa) "مکث" else "PAUSED" },
+                val playback = if (music.isPlaying) (if (isFa) "در حال پخش" else "Playing") else (if (isFa) "مکث" else "Paused")
+                DynovaText(playback,
                     style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
             }
-            if (settings.waveformEnabled && music.isPlaying) {
+            if (settings.waveformEnabled && music.isPlaying && music.isTestSimulation) {
                 DynovaMusicVisualizer(isPlaying = screenInteractive,
                     style = if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO)
                         MusicVisualizerStyle.HARMONIC_BARS else settings.musicVisualizerStyle,
@@ -2022,7 +2026,7 @@ private fun ExpandedMusicContent(
     screenInteractive: Boolean,
     isFa: Boolean
 ) {
-    val isReducedMotion = DynovaTheme.motion.batterySaverActive || settings.batterySaverMode
+    val isReducedMotion = DynovaTheme.motion.batterySaverActive || DynovaTheme.motion.animationsSuppressed || settings.batterySaverMode || !screenInteractive
     val artBitmap = remember(music.artworkCacheKey, music.trackSignature, artworkVersion) {
         artworkCache.getArtwork(music.artworkCacheKey)
     }
@@ -2039,7 +2043,7 @@ private fun ExpandedMusicContent(
     val artScaleState = animateFloatAsState(
         targetValue = if (music.isPlaying) 1f else 0.90f,
         animationSpec = if (isReducedMotion) {
-            tween(150)
+            androidx.compose.animation.core.snap()
         } else {
             spring(dampingRatio = 0.74f, stiffness = Spring.StiffnessMediumLow)
         },
@@ -2248,7 +2252,7 @@ private fun ExpandedMusicHeaderRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            if (settings.waveformEnabled && music.isPlaying) {
+            if (settings.waveformEnabled && music.isPlaying && music.isTestSimulation) {
                 DynovaMusicVisualizer(
                     isPlaying = screenInteractive,
                     style = if (settings.musicVisualizerStyle == MusicVisualizerStyle.VINYL_STUDIO) {

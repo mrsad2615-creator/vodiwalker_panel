@@ -1268,7 +1268,7 @@ internal fun MusicSettingsScreen(
                                             )
                                         }
                                         DynovaText(
-                                            text = music?.title ?: (if (isFa) "رقص نور زنده" else "Aurora Live"),
+                                            text = if (isFa) "نمونهٔ جلوهٔ نور" else "Lighting preview",
                                             style = DynovaTheme.typography.caption,
                                             color = Color.White,
                                             maxLines = 1,

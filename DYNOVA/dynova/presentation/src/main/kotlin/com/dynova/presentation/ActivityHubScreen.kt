@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
@@ -139,8 +141,10 @@ internal fun ActivityHubScreen(
                 DynovaText(text("تایمر سفارشی", "Custom timer"), style = DynovaTheme.typography.title, color = colors.textHeadline)
                 DynovaTextField(label, { label = it.take(40) }, text("نام (اختیاری)", "Name (optional)"))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    DynovaTextField(minutesText, { minutesText = it.filter(Char::isDigit).take(2) }, text("دقیقه", "Minutes"), Modifier.weight(1f))
-                    DynovaTextField(secondsText, { secondsText = it.filter(Char::isDigit).take(2) }, text("ثانیه", "Seconds"), Modifier.weight(1f))
+                    val minuteLabel = text("دقیقه", "Minutes")
+                    val secondLabel = text("ثانیه", "Seconds")
+                    HubTimeField(minutesText, minuteLabel, Modifier.weight(1f)) { minutesText = it }
+                    HubTimeField(secondsText, secondLabel, Modifier.weight(1f)) { secondsText = it }
                 }
                 val help = when {
                     !countdown -> text("تایمر در تنظیمات جزیره غیرفعال است", "Countdown is disabled in island settings")
@@ -154,6 +158,15 @@ internal fun ActivityHubScreen(
                 })
             }
         }
+    }
+}
+
+@Composable
+private fun HubTimeField(value: String, label: String, modifier: Modifier, onValueChange: (String) -> Unit) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        DynovaText(label, style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
+        DynovaTextField(value, { onValueChange(it.filter(Char::isDigit).take(2)) }, "00",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), inputLabel = label)
     }
 }
 

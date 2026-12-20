@@ -584,7 +584,8 @@ class DynovaV3MultiEngineAndPixelTests {
 
         internal fun createFakeAppHarness(
             language: AppLanguage,
-            superEngineActive: Boolean
+            superEngineActive: Boolean,
+            useRealTimer: Boolean = false
         ): AppHarness {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -665,7 +666,9 @@ class DynovaV3MultiEngineAndPixelTests {
             override suspend fun clearHistory() {}
             override fun requestListenerRebind() {}
         }
-        val timerEngine = object : TimerEngineContract {
+        val timerEngine: TimerEngineContract = if (useRealTimer) {
+            com.dynova.data.TimerEngineImpl(scope, clock, settingsRepo, null, diag)
+        } else object : TimerEngineContract {
             override var repeatMode = com.dynova.domain.engine.TimerRepeat.NONE
             override val activeTimer = MutableStateFlow<IslandActivity.Timer?>(null)
             override val timerCompletedToken = MutableStateFlow(0L)

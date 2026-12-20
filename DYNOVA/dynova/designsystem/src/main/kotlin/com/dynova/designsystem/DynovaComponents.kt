@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1088,7 +1089,9 @@ fun DynovaTextField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-    leadingIcon: ImageVector? = null
+    leadingIcon: ImageVector? = null,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    inputLabel: String? = null
 ) {
     val colors = DynovaTheme.colors
     val shape = RoundedCornerShape(DynovaRadius.Button)
@@ -1129,9 +1132,12 @@ fun DynovaTextField(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
+                keyboardOptions = keyboardOptions,
                 textStyle = DynovaTheme.typography.body.copy(color = colors.textHeadline),
                 cursorBrush = SolidColor(colors.textHighlight),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().then(
+                    if (inputLabel != null) Modifier.semantics { contentDescription = inputLabel } else Modifier
+                )
             )
         }
         if (value.isNotEmpty()) {

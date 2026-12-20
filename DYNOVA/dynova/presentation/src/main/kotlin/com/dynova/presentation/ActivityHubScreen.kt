@@ -20,6 +20,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaText
@@ -123,7 +125,9 @@ internal fun ActivityHubScreen(
                                     else coordinator.onStartInstantStopwatch(null)
                                 }
                             }) else null
-                            GlassCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(12.dp), onClick = start) {
+                            val card = Modifier.weight(1f).testTag("hub_timer_${preset.durationMs}")
+                            GlassCard(modifier = if (start == null) card.semantics { disabled() } else card,
+                                contentPadding = PaddingValues(12.dp), onClick = start) {
                                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                     DynovaText(preset.face, style = DynovaTheme.typography.title, color = colors.textHeadline)
                                     DynovaText(preset.label, style = DynovaTheme.typography.label, color = colors.textHeadline)

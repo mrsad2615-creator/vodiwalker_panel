@@ -78,7 +78,7 @@ internal fun HomeLaunchStage(titanium: Boolean, status: String, isFa: Boolean, o
                 style = DynovaTheme.typography.caption, color = Color.LightGray)
             com.dynova.designsystem.DynovaText(if (isFa) "جزیرهٔ زنده" else "Live island",
                 style = DynovaTheme.typography.titleLarge, color = Color.White)
-            com.dynova.designsystem.DynovaText(status, style = DynovaTheme.typography.label, color = Color.White)
+            com.dynova.designsystem.DynovaText(status, modifier = Modifier.testTag("home_island_status"), style = DynovaTheme.typography.label, color = Color.White)
             com.dynova.designsystem.GlassButton(text = if (isFa) "مرکز فعالیت‌ها" else "Activity hub",
                 modifier = Modifier.fillMaxWidth(), primary = true, onClick = onLaunch)
         }

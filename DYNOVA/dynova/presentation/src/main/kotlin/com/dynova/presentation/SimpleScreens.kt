@@ -58,7 +58,6 @@ import com.dynova.overlay.DynovaOverlayRuntime
 import com.dynova.overlay.ActiveOverlayEngine
 import com.dynova.overlay.TestScenario
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 /** A short, task-oriented home; specialised controls live one level deeper. */
 @Composable
@@ -111,6 +110,22 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
             }
         }
     }
+    val movieActive = settings.movieModeActive()
+    val windowAttached = attachedEngine != ActiveOverlayEngine.NONE
+    val islandHidden = settings.temporarilyHidden || movieActive ||
+        presentation.displayState == com.dynova.domain.model.IslandDisplayState.HIDDEN
+    val windowVisible = settings.islandEnabled && permission.anyOverlayReady && windowAttached && screenOn && !islandHidden
+    val sceneStatus = when {
+        movieActive -> if (fa) "حالت فیلم فعال است" else "Movie mode active"
+        !settings.islandEnabled -> if (fa) "جزیره خاموش است" else "Island is off"
+        settings.temporarilyHidden -> if (fa) "جزیره موقتاً پنهان است" else "Island temporarily hidden"
+        !permission.anyOverlayReady -> if (fa) "دسترسی نمایش لازم است" else "Display access needed"
+        !windowAttached && superFailed -> if (fa) "اتصال پنجره ناموفق بود" else "Island window could not attach"
+        !windowAttached -> if (fa) "در انتظار اتصال پنجره" else "Waiting for the island window"
+        !screenOn -> if (fa) "صفحه خاموش است" else "Screen is not interactive"
+        islandHidden -> if (fa) "پنجره متصل است؛ جزیره نمایش داده نمی‌شود" else "Window attached; island not visible"
+        else -> if (fa) "جزیره آماده است" else "Island ready"
+    }
     DynovaPageColumn(title = "DYNOVA", subtitle = if (fa) "جزیرهٔ شما، به سبک خودتان" else "Your island, your style", bottomInset = bottomInset) {
         if (storageStatus == SettingsStorageStatus.ERROR) {
             item(key = "settings_storage_error") {
@@ -122,30 +137,15 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
             }
         }
         item(key = "activity_hub") {
-            val sceneStatus = when {
-                settings.movieModeActive() -> if (fa) "حالت فیلم فعال است" else "Movie mode active"
-                !settings.islandEnabled -> if (fa) "جزیره خاموش است" else "Island is off"
-                settings.temporarilyHidden -> if (fa) "جزیره موقتاً پنهان است" else "Island temporarily hidden"
-                !permission.anyOverlayReady -> if (fa) "دسترسی نمایش لازم است" else "Display access needed"
-                attachedEngine == ActiveOverlayEngine.NONE -> if (fa) "در انتظار اتصال پنجره" else "Waiting for the island window"
-                else -> if (fa) "جزیره آماده است" else "Island ready"
-            }
             HomeLaunchStage(settings.titanium.enabled, sceneStatus, fa) { onNavigate(DynovaScreen.ACTIVITY_HUB) }
         }
         item(key = "status") {
             GlassHeroCard {
-                val windowAttached = attachedEngine != ActiveOverlayEngine.NONE
-                val windowVisible = settings.islandEnabled && windowAttached &&
-                    !settings.temporarilyHidden && !settings.movieModeActive()
                 val accent = if (windowVisible) DynovaIslandSignals.Emerald else colors.textSecondary
-                // This is a configuration indicator, not a health or performance score.
-                val setupFraction = (if (permission.anyOverlayReady) .45f else 0f) +
-                    (if (settings.islandEnabled) .30f else 0f) +
-                    (if (permission.accessibilityOverlayConnected) .15f else 0f) +
-                    (if (permission.notificationListenerConnected) .10f else 0f)
-                // Reference (dynova-preview.html, PrimaryScreens::DashboardScreen / SimpleScreens::SimpleHomeScreen)
-                // leads with a live dot + "island is live/off", then the hero title, then the concrete
-                // window state. The previous order buried the headline under the technical status line.
+                val setupChecks = listOf(permission.anyOverlayReady, settings.islandEnabled,
+                    permission.accessibilityOverlayConnected, permission.notificationListenerConnected)
+                val completedChecks = setupChecks.count { it }
+                val setupFraction = completedChecks.toFloat() / setupChecks.size
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -159,19 +159,13 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                                         shape = CircleShape
                                     )
                             )
-                            DynovaText(if (windowVisible) {
-                                if (fa) "جزیره زنده است" else "Island is live"
-                            } else {
-                                if (fa) "جزیره خاموش است" else "Island is off"
-                            }, style = DynovaTheme.typography.caption,
-                                color = if (windowVisible) DynovaIslandSignals.Emerald else DynovaIslandSignals.Coral,
-                                maxLines = 1)
+                            DynovaText(sceneStatus, style = DynovaTheme.typography.caption, color = accent, maxLines = 2)
                         }
-                        DynovaText(if (windowVisible) {
+                        DynovaText(if (windowAttached) {
                             if (fa) "پنجرهٔ جزیره متصل است" else "Island window attached"
                         } else {
                             if (fa) "پنجرهٔ جزیره متصل نیست" else "Island window not attached"
-                        }, style = DynovaTheme.typography.caption, color = accent)
+                        }, style = DynovaTheme.typography.caption, color = colors.textSecondary)
                         DynovaText(if (fa) "جزیرهٔ پویا" else "Dynamic island",
                             style = DynovaTheme.typography.titleLarge, color = colors.textHeadline)
                         DynovaText(if (presentation.isTestModeActive) {
@@ -190,7 +184,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     }
                     DynovaRadialProgressRing(progress = setupFraction, color = accent, size = 62.dp, strokeWidth = 4.dp) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            DynovaText("${(setupFraction * 100).roundToInt()}%", style = DynovaTheme.typography.labelTabular,
+                            DynovaText("$completedChecks/${setupChecks.size}", style = DynovaTheme.typography.labelTabular,
                                 color = colors.textHeadline, maxLines = 1)
                             DynovaText(if (fa) "تنظیم" else "setup", style = DynovaTheme.typography.caption,
                                 color = colors.textSecondary, maxLines = 1)

@@ -3,6 +3,7 @@ package com.dynova.testing
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -61,5 +62,16 @@ class LiveHomePreviewTests {
         rule.onNodeWithTag("screen_TITANIUM", useUnmergedTree = true).assertExists()
         rule.onNodeWithContentDescription("Back").performClick()
         rule.onNodeWithTag("screen_ACTIVITY_HUB", useUnmergedTree = true).assertExists()
+    }
+    @Test fun homeShowsActualOffStateAndMovieOverridesIt() {
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, false)
+        rule.setContent { DynovaAppRoot(harness.deps) }
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("activity_hub")
+        rule.onNodeWithTag("home_island_status").assertTextEquals("Island is off")
+        rule.runOnIdle {
+            val settings = harness.settingsFlow.value
+            harness.settingsFlow.value = settings.copy(legacyAdditions = settings.legacyAdditions.copy(movieUntilEpochMs = -1L))
+        }
+        rule.onNodeWithTag("home_island_status").assertTextEquals("Movie mode active")
     }
 }

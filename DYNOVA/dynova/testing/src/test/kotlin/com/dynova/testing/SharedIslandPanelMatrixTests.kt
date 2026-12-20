@@ -1,5 +1,7 @@
 package com.dynova.testing
 
+import android.view.View
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.collectAsState
@@ -37,7 +39,9 @@ class SharedIslandPanelMatrixTests {
         val coordinator = harness.deps.coordinator
         val initial = harness.settingsFlow.value
         harness.settingsFlow.value = initial.copy(titanium = initial.titanium.copy(enabled = titanium, reducedMotion = true))
+        lateinit var host: View
         rule.setContent {
+            host = LocalView.current
             val settings by harness.settingsFlow.collectAsState()
             val presentation by coordinator.presentation.collectAsState()
             val actions by coordinator.quickActionState.collectAsState()
@@ -55,6 +59,7 @@ class SharedIslandPanelMatrixTests {
             rule.mainClock.advanceTimeBy(800L)
             rule.onNodeWithTag("activity_panel_${category.name}", useUnmergedTree = true).assertExists()
             assertEquals("Active scenario for $category", scenario, coordinator.activeTestScenario.value)
+            rule.runOnIdle { saveNativeParityCapture(host, if (titanium) "panels-titanium" else "panels-standard", scenario.name) }
         }
     }
 

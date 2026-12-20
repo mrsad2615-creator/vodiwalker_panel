@@ -44,6 +44,14 @@ jobs:
           PYXML
             exit 1
           }
+      - name: Check native reference captures
+        run: python3 tools/android-qa/native-capture-inventory.py
+      - name: Retain native renders for review without building an APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-native-parity-captures
+          path: DYNOVA/dynova/testing/build/reports/native-parity/
+          if-no-files-found: error
       - name: Require complete web parity before building Android
         if: github.ref_name == 'arena/fe082a9b-vodiwalker-panel'
         working-directory: ${{ github.workspace }}

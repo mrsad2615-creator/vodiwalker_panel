@@ -1,5 +1,7 @@
 package com.dynova.testing
 
+import android.view.View
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
@@ -30,20 +32,26 @@ class WebNativeRouteMatrixTests {
     private fun verify(language: AppLanguage) {
         val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true)
         val fa = language == AppLanguage.PERSIAN
-        rule.setContent { DynovaAppRoot(harness.deps) }
-        assertScreen("DASHBOARD")
+        lateinit var host: View
+        rule.setContent { host = LocalView.current; DynovaAppRoot(harness.deps) }
+        val captured = mutableSetOf<String>()
+        fun verifyAndCapture(name: String) {
+            assertScreen(name)
+            if (captured.add(name)) rule.runOnIdle { saveNativeParityCapture(host, if (fa) "routes-fa" else "routes-en", name) }
+        }
+        verifyAndCapture("DASHBOARD")
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("activity_hub")
         rule.onNode(hasText(if (fa) "جزیرهٔ زنده" else "Live island") and hasAnyAncestor(hasTestTag("screen_DASHBOARD"))).assertExists()
         clickInScreen("DASHBOARD", if (fa) "مرکز فعالیت‌ها" else "Activity hub")
-        assertScreen("ACTIVITY_HUB")
+        verifyAndCapture("ACTIVITY_HUB")
         rule.onNodeWithTag("navigation_ACTIVITIES").performClick()
-        assertScreen("ACTIVITIES")
+        verifyAndCapture("ACTIVITIES")
         for (route in settingsRoutes) {
             rule.onNodeWithTag("navigation_SETTINGS").performClick()
-            assertScreen("SETTINGS")
+            verifyAndCapture("SETTINGS")
             rule.onNode(hasScrollToIndexAction()).performScrollToKey(route.section)
             clickInScreen("SETTINGS", if (fa) route.fa else route.en)
-            assertScreen(route.target)
+            verifyAndCapture(route.target)
         }
     }
 

@@ -82,20 +82,48 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -accel ${{ steps.kvm.outputs.accel }}
-          script: cd shad-project/android && ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest
+          script: |
+            set +e
+            cd shad-project/android
+            log="$RUNNER_TEMP/shad-compose-connected-tests.log"
+            ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest > "$log" 2>&1
+            status=$?
+            cat "$log"
+            if [ "$status" -ne 0 ]; then
+              python3 - <<'PY'
+            import os
+            from pathlib import Path
+            log = Path(os.environ["RUNNER_TEMP"]) / "shad-compose-connected-tests.log"
+            tail = "\n".join(log.read_text(errors="replace").splitlines()[-90:])
+            with Path(os.environ["GITHUB_STEP_SUMMARY"]).open("a") as summary:
+                summary.write("### Android emulator test failure\n```text\n" + tail + "\n```\n")
+            message = tail[-4500:].replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+            print("::error::Connected Android UI tests failed: " + message)
+            PY
+              exit "$status"
+            fi
 
       - name: Assemble distributable debug APK after tests pass
         working-directory: shad-project/android
         run: ./gradlew --no-daemon --console=plain :app:assembleDebug
 
-      - name: Upload APK and test reports
-        if: success()
+      - name: Upload test diagnostics
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: shad-independent-debug-apk-and-test-reports
+          name: shad-compose-test-diagnostics
           path: |
-            shad-project/android/app/build/outputs/apk/debug/*.apk
+            ${{ runner.temp }}/shad-compose-connected-tests.log
             shad-project/android/app/build/reports/tests/**
             shad-project/android/app/build/outputs/androidTest-results/**
           if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload installable APK after all tests pass
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shad-independent-debug-apk
+          path: shad-project/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
           retention-days: 14

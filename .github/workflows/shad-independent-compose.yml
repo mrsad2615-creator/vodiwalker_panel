@@ -87,7 +87,7 @@ jobs:
           script: |
             set +e
             cd shad-project/android
-            log="$RUNNER_TEMP/shad-compose-connected-tests.log"
+            log="ci-connected-tests.log"
             ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest > "$log" 2>&1
             status=$?
             cat "$log"
@@ -108,7 +108,7 @@ jobs:
         with:
           name: shad-compose-test-diagnostics
           path: |
-            ${{ runner.temp }}/shad-compose-connected-tests.log
+            shad-project/android/ci-connected-tests.log
             shad-project/android/app/build/reports/tests/**
             shad-project/android/app/build/outputs/androidTest-results/**
           if-no-files-found: warn

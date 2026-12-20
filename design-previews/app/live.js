@@ -1150,6 +1150,13 @@
     };
     wipe.appendChild(wb);
     root.appendChild(wipe);
+
+    var about = el("div", "card mt12");
+    about.innerHTML =
+      '<div class="t-caption dim">پیش‌نمایش زندهٔ هدف — ساخت <b>live-3</b></div>' +
+      '<div class="t-caption mute mt4">همان کاتالوگ و همان امتیازدهی اپ اندروید، اجرا در مرورگر.</div>' +
+      '<a class="btn outlined mt8" style="text-decoration:none" href="download/HADAF-v3.0.0.apk" download>دریافت اپلیکیشن اندروید (APK)</a>';
+    root.appendChild(about);
   }
 
   function computeStreak() {

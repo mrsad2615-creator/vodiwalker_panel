@@ -84,19 +84,8 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -accel auto
-          script: |
-            set +e
-            cd shad-project/android
-            log="ci-connected-tests.log"
-            ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest > "$log" 2>&1
-            status=$?
-            cat "$log"
-            if [ "$status" -ne 0 ]; then
-              tail -n 90 "$log" >> "$GITHUB_STEP_SUMMARY"
-              message=$(python3 -c 'import pathlib,sys; s=" ".join(pathlib.Path(sys.argv[1]).read_text(errors="replace").splitlines()[-25:]); print(s[-3000:].replace("%","%25"))' "$log")
-              echo "::error::Connected Android UI tests failed (exit $status): $message"
-            fi
-            exit "$status"
+          working-directory: shad-project/android
+          script: bash run_emulator_tests.sh
 
       - name: Assemble distributable debug APK after tests pass
         working-directory: shad-project/android

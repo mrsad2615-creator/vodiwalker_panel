@@ -30,7 +30,7 @@ local.properties
 misc.xml
 deploymentTargetDropDown.xml
 render.experimental.xml
-captures/
+/captures/
 .externalNativeBuild/
 .cxx/
 

@@ -79,26 +79,33 @@ jobs:
       - name: Commit the captures back to the branch
         if: success()
         run: |
-          set -e
-          ls -la design-previews/app/captures | head -30
+          set -euo pipefail
+          trap 'code=$?; echo "::error::capture commit failed at line $LINENO with exit ${code}"' ERR
+          ls design-previews/app/captures || true
           if [ -z "$(ls -A design-previews/app/captures 2>/dev/null)" ]; then
             echo "nothing captured"
             exit 0
           fi
           # a huge recording helps nobody; the tour is sized to stay small
-          find design-previews/app/captures -name '*.mp4' -size +14M -print -delete
+          find design-previews/app/captures -name '*.mp4' -size +14M -print -delete || true
           git config user.name "HADAF capture bot"
           git config user.email "capture@hadaf.local"
           BR="${GITHUB_REF_NAME}"
           for attempt in 1 2 3 4 5 6; do
             echo "--- attempt ${attempt}"
-            git fetch origin "$BR"
+            if ! git fetch origin "$BR"; then
+              echo "::warning::fetch failed on attempt ${attempt}"
+              sleep 6
+              continue
+            fi
             BASE="$(git rev-parse FETCH_HEAD)"
             echo "base=${BASE} local=$(git rev-parse HEAD)"
             # no rebase: the artifacts are binary. Move HEAD onto the fetched tip
             # and rebuild one commit from the working tree instead.
             git reset --mixed "$BASE"
-            git add -A design-previews/app/captures
+            # -f: captures/ is ignored for Android Studio dumps, the recordings here
+            # are deliverables and must be committed over that rule
+            git add -f -A design-previews/app/captures
             if git diff --cached --quiet; then
               echo "captures unchanged"
               exit 0
@@ -108,6 +115,7 @@ jobs:
               echo "captures pushed (attempt ${attempt})"
               exit 0
             fi
+            echo "::warning::push rejected on attempt ${attempt}"
             sleep 6
           done
           echo "::error::could not push the captures after 6 attempts"

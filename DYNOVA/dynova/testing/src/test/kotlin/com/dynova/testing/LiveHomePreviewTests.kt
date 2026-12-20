@@ -65,6 +65,7 @@ class LiveHomePreviewTests {
     }
     @Test fun homeShowsActualOffStateAndMovieOverridesIt() {
         val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, false)
+        harness.settingsFlow.value = harness.settingsFlow.value.copy(islandEnabled = false)
         rule.setContent { DynovaAppRoot(harness.deps) }
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("activity_hub")
         rule.onNodeWithTag("home_island_status").assertTextEquals("Island is off")

@@ -97,9 +97,6 @@ internal fun ActivityHubScreen(
                 )
             }
         }
-        item(key = "island_stage") {
-            ActivityHubIslandStage(deps, scenes)
-        }
         item(key = "live_tools") {
             GlassHeroCard {
                 DynovaText(text("ابزارهای زنده", "Live tools"), style = DynovaTheme.typography.title, color = colors.textHeadline)
@@ -161,6 +158,9 @@ internal fun ActivityHubScreen(
                     if (duration > 0L && coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(TimerMode.COUNTDOWN)) coordinator.onStartInstantTimer(duration, label.trim().ifBlank { text("تایمر سفارشی", "Custom timer") })
                 })
             }
+        }
+        item(key = "island_stage") {
+            ActivityHubIslandStage(deps, scenes)
         }
     }
 }

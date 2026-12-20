@@ -3,8 +3,8 @@
   "versionName": "3.0.0",
   "versionCode": 30000,
   "bytes": 1971803,
-  "sha256": "2483e1b8cd848a929ff334876598f56be2f0425982e640b39b458483a2470bd9",
+  "sha256": "3a1888d8edcb008e33bbb8f07328c561671fe1f79f9e7d008eb43cb65b755184",
   "signing": "debug",
-  "commit": "45e6077b00111ac32e293c287260bfb0499b89e3",
-  "run": "50682001714"
+  "commit": "9dc8b0428f54df6187a6e1ec7348824acc81058d",
+  "run": "50683537632"
 }

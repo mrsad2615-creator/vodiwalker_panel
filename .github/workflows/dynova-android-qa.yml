@@ -119,6 +119,13 @@ jobs:
         run: |
           python3 tools/serve_preview.py 8000 > /tmp/dynova-preview-qa.log 2>&1 &
           node tools/android-qa/preview-smoke.cjs
+          node tools/android-qa/web-parity-captures.cjs
+      - name: Retain matching web references for native visual review
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-web-parity-captures
+          path: qa-output/web-parity/
+          if-no-files-found: error
       - name: Upload preview evidence
         if: always()
         uses: actions/upload-artifact@v5

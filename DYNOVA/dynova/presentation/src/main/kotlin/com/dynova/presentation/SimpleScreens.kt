@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -58,6 +59,13 @@ import com.dynova.overlay.DynovaOverlayRuntime
 import com.dynova.overlay.ActiveOverlayEngine
 import com.dynova.overlay.TestScenario
 import kotlinx.coroutines.launch
+
+private data class HomeShortcut(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val label: String,
+    val detail: String,
+    val screen: DynovaScreen
+)
 
 /** A short, task-oriented home; specialised controls live one level deeper. */
 @Composable
@@ -194,24 +202,29 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 Spacer(Modifier.height(DynovaSpacing.Space12))
                 DynovaSectionHeader(title = if (fa) "دسترسی سریع" else "QUICK ACCESS")
                 Spacer(Modifier.height(DynovaSpacing.Space8))
-                // Reference parity (dynova-preview.html DashboardScreen): the hero carries exactly four
-                // premium quick actions — Activities, Settings, Permissions, Diagnostics — in one row, and
-                // they are single-select targets rather than a scrolling grid of six.
                 val shortcuts = listOf(
-                    Triple(DynovaIcons.Layers, if (fa) "فعالیت‌ها" else "Activities", DynovaScreen.ACTIVITIES),
-                    Triple(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings", DynovaScreen.SETTINGS),
-                    Triple(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Permissions", DynovaScreen.PERMISSIONS),
-                    Triple(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics", DynovaScreen.DIAGNOSTICS)
+                    HomeShortcut(DynovaIcons.Layers, if (fa) "فعالیت‌ها" else "Activities",
+                        if (fa) "پنل‌ها و رفتار فعالیت‌ها" else "Panels and behavior", DynovaScreen.ACTIVITIES),
+                    HomeShortcut(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings",
+                        if (fa) "کنترل تجربهٔ جزیره" else "Island controls", DynovaScreen.SETTINGS),
+                    HomeShortcut(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Permissions",
+                        if (fa) "وضعیت مجوزها" else "Permission status", DynovaScreen.PERMISSIONS),
+                    HomeShortcut(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics",
+                        if (fa) "بررسی عملکرد سرویس‌ها" else "Check service health", DynovaScreen.DIAGNOSTICS)
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    shortcuts.chunked(4).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                            row.forEach { (icon, label, screen) ->
-                                Column(horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                    modifier = Modifier.weight(1f).dynovaPressable { onNavigate(screen) }) {
-                                    GlassIconBubble(icon = icon, contentDescription = label)
-                                    DynovaText(label, style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    shortcuts.chunked(2).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            row.forEach { shortcut ->
+                                GlassCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp),
+                                    onClick = { onNavigate(shortcut.screen) }) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        GlassIconBubble(icon = shortcut.icon, size = 32.dp)
+                                        DynovaText(shortcut.label, style = DynovaTheme.typography.label,
+                                            color = colors.textHeadline, maxLines = 2)
+                                        DynovaText(shortcut.detail, style = DynovaTheme.typography.caption,
+                                            color = colors.textSecondary, maxLines = 2)
+                                    }
                                 }
                             }
                         }

@@ -108,7 +108,6 @@ class ConnectionScout(private val context: Context, private val host: Host) {
 
         /** A route the host set aside after a failure: never handed a probe core while it sits out. */
         fun edgeQuarantined(candidate: ScoutCandidate): Boolean = false
-
     }
 
     /** Outcome of the pre-connect search: the strongest measured route plus every measurement. */
@@ -1657,6 +1656,7 @@ class ConnectionScout(private val context: Context, private val host: Host) {
         const val HISTORY_MAX = 90
 
         // ---- self-tuning (LinkIntelligence.Tuning): retained for persisted pre-connect history
+
         /** Live waves: normally two cores; one while a Psiphon chain is carrying traffic. */
         const val LIVE_PARALLEL = 2
         const val LIVE_PARALLEL_BUSY = 1

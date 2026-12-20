@@ -521,7 +521,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     appOpenRetryScheduledAtNanos = 0L
                 }
                 val intervalMinutes = repo.config.value.bestConnectionIntervalMin.coerceIn(30, 60)
-                LogRepository.i("[Scout] no route was verified on app-open scan -> retrying disconnected discovery after the selected ${intervalMinutes}-minute interval")
+                LogRepository.i("[Scout] no route was verified on app-open scan -> retrying disconnected discovery after the selected $intervalMinutes-minute interval")
                 scanOnAppOpen()
             }
         }
@@ -2202,27 +2202,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         LogRepository.i("[Controller] Core is active and validated on port $proxyPort (connect took $took ms${if (connectAdopted) ", pre-warmed core adopted" else ""})")
     }
 
-    /** The route a user flow can currently take; heartbeat health below measures only the direct core route. */
-    private fun effectivePathDescription(config: AetherConfig): String = when {
-        config.chainProvider == ChainProvider.TOR && config.torEnabled -> if (TorController.isConnected()) {
-            "configured Tor egress is connected"
-        } else {
-            "configured Tor egress is unavailable; the direct core is only its underlay"
-        }
-        Bridge.lastResortActive.value -> if (PsiphonController.isConnected()) {
-            "Psiphon-only last-resort egress is connected"
-        } else {
-            "Psiphon-only last-resort is reconnecting; the direct core is stopped"
-        }
-        selectedPsiphonChain(config) -> when {
-            !Bridge.dualLayerActive.value -> "selected Psiphon chain is not confirmed; the direct core remains its configured underlay"
-            !PsiphonController.isConnected() -> "selected Psiphon chain is reconnecting over the direct core route"
-            chainViaMux() -> "selected Psiphon chain is connected; the mux routes each destination by policy"
-            else -> "selected Psiphon chain is connected; the engine routes through Psiphon"
-        }
-        else -> "direct core egress only; no selected Psiphon path is confirmed"
-    }
-
     /**
      * WireGuard/GOOL: one tiny HTTPS keepalive through the direct core every [HEARTBEAT_MS] while the session runs.
      * The core can mistake radio silence for a dead tunnel; this keeps an idle but working underlay alive. These
@@ -2737,7 +2716,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
     /** Quality, heartbeat, and traffic observations are diagnostic only; route checks wait for the selected schedule. */
     private fun declareLinkFaded(reason: String, silent: Boolean = false) {
         val interval = (scoutSessionConfig ?: liveConfig()).bestConnectionIntervalMin.coerceIn(30, 60)
-        LogRepository.i("[Controller] diagnostic link-health event (silent=$silent): $reason -> no reactive search or route change; the selected ${interval}-minute check remains authoritative")
+        LogRepository.i("[Controller] diagnostic link-health event (silent=$silent): $reason -> no reactive search or route change; the selected $interval-minute check remains authoritative")
     }
 
     /** A slow reply is not recovery: require two healthy answers before ending a faded-link notice. */
@@ -2782,7 +2761,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             }
         }
     }
-
 
     /** Records repeated first-road refusals for diagnostics; they do not initiate a route search or switch. */
     private fun onMuxFirstRoadRefused(dest: String) {
@@ -3012,7 +2990,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             val interval = newCfg.bestConnectionIntervalMin.coerceIn(30, 60)
             if (session.bestConnectionIntervalMin != interval) {
                 scoutSessionConfig = session.copy(bestConnectionIntervalMin = interval)
-                LogRepository.i("[Scout] selected comparison interval updated to ${interval} min; remaining time is recalculated from the last scheduled comparison")
+                LogRepository.i("[Scout] selected comparison interval updated to $interval min; remaining time is recalculated from the last scheduled comparison")
             }
         } else if (!newCfg.strongConnection && live != null) {
             LogRepository.i("[Scout] best-connection mode turned off -> stopping the scout")
@@ -3115,13 +3093,6 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         if (!available) LogRepository.w("[Controller] port $port on $host is still not bindable after ${maxMs}ms")
         return available
     }
-
-    /** Waits until every captured listener is bindable again; hosts can differ after a config change. */
-    private suspend fun waitForListenerBindingsFree(
-        bindings: Collection<LocalListenerBinding>,
-        maxMs: Long,
-        description: String,
-    ): Boolean = waitForRunnerAndListenerBindingsFree(emptyList(), bindings, maxMs, description)
 
     /** A port probe alone is not enough: runner.stop() can still be reaping a live child after its status changed. */
     private suspend fun waitForRunnerAndListenerBindingsFree(
@@ -3969,41 +3940,41 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             var lastRestartAt = 0L
             while (isActive) {
                 delay(CHAIN_WATCH_TICK_MS)
-                if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) break
+                if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) return@launch
+
                 if (PsiphonController.isConnected()) {
                     if (downSince != 0L) LogRepository.i("[Controller] Psiphon chain: Psiphon is back")
                     downSince = 0L
-                    continue
+                } else {
+                    val now = System.currentTimeMillis()
+                    if (downSince == 0L) {
+                        downSince = now
+                        LogRepository.w("[Controller] Psiphon chain: Psiphon dropped, waiting ${CHAIN_WATCH_GRACE_MS / 1000}s for it to recover")
+                    } else if (now - downSince >= CHAIN_WATCH_GRACE_MS) {
+                        if (now - lastRestartAt > 10 * 60_000L) restarted = 0
+                        if (restarted >= CHAIN_WATCH_MAX_RESTARTS) {
+                            val cfg = scoutSessionConfig ?: liveConfig()
+                            LogRepository.e("[Controller] Psiphon chain: Psiphon dropped ${restarted + 1} times -> preserving the selected chain, holding traffic without core policy fail-closed, and scheduling another retry")
+                            chainNotReady(cfg, attemptId, "Psiphon dropped ${restarted + 1} times in this recovery window")
+                            return@launch
+                        }
+                        restarted++
+                        lastRestartAt = now
+                        LogRepository.w("[Controller] Psiphon chain: restarting Psiphon over the core (attempt $restarted)")
+                        runCatching { PsiphonController.stop() }
+                        delay(600.milliseconds)
+                        if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) return@launch
+                        val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
+                        if (!selectedPsiphonChain(cfg)) {
+                            LogRepository.w("[Controller] Psiphon chain restart suppressed: the chain is no longer explicitly selected")
+                            return@launch
+                        }
+                        runNativeBounded<Unit>(30_000L, "Psiphon.chain.restart") {
+                            PsiphonController.start(appContext, cfg, upstream = upstream)
+                        }
+                        downSince = 0L
+                    }
                 }
-                val now = System.currentTimeMillis()
-                if (downSince == 0L) {
-                    downSince = now
-                    LogRepository.w("[Controller] Psiphon chain: Psiphon dropped, waiting ${CHAIN_WATCH_GRACE_MS / 1000}s for it to recover")
-                    continue
-                }
-                if (now - downSince < CHAIN_WATCH_GRACE_MS) continue
-                if (now - lastRestartAt > 10 * 60_000L) restarted = 0
-                if (restarted >= CHAIN_WATCH_MAX_RESTARTS) {
-                    val cfg = scoutSessionConfig ?: liveConfig()
-                    LogRepository.e("[Controller] Psiphon chain: Psiphon dropped ${restarted + 1} times -> preserving the selected chain, holding traffic without core policy fail-closed, and scheduling another retry")
-                    chainNotReady(cfg, attemptId, "Psiphon dropped ${restarted + 1} times in this recovery window")
-                    break
-                }
-                restarted++
-                lastRestartAt = now
-                LogRepository.w("[Controller] Psiphon chain: restarting Psiphon over the core (attempt $restarted)")
-                runCatching { PsiphonController.stop() }
-                delay(600.milliseconds)
-                if (activeAttemptId.get() != attemptId || !Bridge.dualLayerActive.value) break
-                val cfg = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
-                if (!selectedPsiphonChain(cfg)) {
-                    LogRepository.w("[Controller] Psiphon chain restart suppressed: the chain is no longer explicitly selected")
-                    break
-                }
-                runNativeBounded<Unit>(30_000L, "Psiphon.chain.restart") {
-                    PsiphonController.start(appContext, cfg, upstream = upstream)
-                }
-                downSince = 0L
             }
         }
     }

@@ -1,15 +1,16 @@
 """Expose small synthetic QA contact sheets through GitHub check annotations."""
 import base64
 import io
+import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
 root = Path('qa-output/parity-review')
-for group in ('routes-fa', 'routes-en', 'panels-standard', 'panels-titanium'):
+for group in (sys.argv[1],):
     names = sorted(p.name for p in (root / 'native' / group).glob('*.png'))
     if not names:
         raise SystemExit(f'Missing review group: {group}')
-    for offset in range(0, len(names), 5):
+    for offset in (int(sys.argv[2]),):
         selected = names[offset:offset + 5]
         sheet = Image.new('RGB', (260 * len(selected), 260), '#161616')
         draw = ImageDraw.Draw(sheet)
@@ -25,6 +26,8 @@ for group in ('routes-fa', 'routes-en', 'panels-standard', 'panels-titanium'):
         data = io.BytesIO()
         sheet.save(data, format='JPEG', quality=45, optimize=True)
         encoded = base64.b64encode(data.getvalue()).decode('ascii')
-        chunks = [encoded[i:i + 16000] for i in range(0, len(encoded), 16000)]
+        chunks = [encoded[i:i + 3000] for i in range(0, len(encoded), 3000)]
+        if len(chunks) > 10:
+            raise SystemExit(f"Too many annotation chunks: {len(chunks)}")
         for index, chunk in enumerate(chunks):
             print(f'::notice::REVIEW_{group}_{offset:02d}_{index:02d}={chunk}')

@@ -890,6 +890,16 @@
       '<span class="chip soft" data-build-badge>نسخهٔ زندهٔ live-3</span>');
     root.appendChild(greet);
 
+    // the real APK, moving: a still cannot show that a card opens or a trial runs
+    var film = el("div", "card mb12");
+    film.innerHTML =
+      '<div class="row between"><span class="t-title-m">اپ واقعی، در حرکت</span>' +
+      '<span class="chip soft">۷۵ ثانیه</span></div>' +
+      '<div class="t-caption dim mt4">ضبط بدون تدوین از خود اپ اندروید روی شبیه‌ساز.</div>' +
+      '<video class="tour mt8" controls preload="none" playsinline src="captures/hadaf-tour.mp4" ' +
+      'onerror="this.closest(\'.card\').remove()"></video>';
+    root.appendChild(film);
+
     var card = el("div", "card mb12");
     card.appendChild(el("div", "t-title-m", "برنامه آرام و هدفمند امروز"));
     card.appendChild(el("p", "t-body dim mt4",

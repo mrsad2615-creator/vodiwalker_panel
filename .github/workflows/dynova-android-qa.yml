@@ -44,6 +44,8 @@ jobs:
           PYXML
             exit 1
           }
+      - name: Verify all required native test groups ran
+        run: python3 tools/android-qa/native-regression-summary.py
       - name: Check native reference captures
         run: python3 tools/android-qa/native-capture-inventory.py
       - name: Retain native renders for review without building an APK

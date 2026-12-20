@@ -661,6 +661,43 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         }
     }
 
+    private suspend fun prepareWarmCoreForStart(sessionCoreCfg: AetherConfig, corePort: Int, turboMode: Boolean) {
+        val warmSnapshot = invalidatePreWarm()
+        val warm = warmSnapshot.config
+        val warmRunnerAlive = warmSnapshot.runnerAlive
+        if (warm != null) {
+            if (warm.coreSignature() == sessionCoreCfg.coreSignature() && warmSnapshot.bindPort == corePort && warmRunnerAlive) {
+                LogRepository.i("[Controller] Adopting pre-warmed core -> instant connect${if (turboMode) " (turbo)" else ""}")
+                connectAdopted = true
+            } else {
+                val staleReason = when {
+                    !warmRunnerAlive -> "start was not alive"
+                    warm.coreSignature() != sessionCoreCfg.coreSignature() -> "config changed"
+                    else -> "port changed"
+                }
+                LogRepository.i("[Controller] Pre-warmed core is stale ($staleReason) -> restarting")
+                runCatching { runner.stop() }
+                // Never start the replacement until both old listeners are actually bindable. Include the runner's
+                // owned ports as well as the warm config: a stale process can outlive its status/config metadata.
+                val staleListeners = warmSnapshot.listenerBindings()
+                if (staleListeners.isNotEmpty() &&
+                    !stopAndAwaitRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "stale warm-core listener(s)")) {
+                    throw IllegalStateException("Previous warm-core listener(s) are still owned; refusing overlapping core startup")
+                }
+            }
+        } else if (warmSnapshot.runnerPort > 0 || warmSnapshot.runnerHttpPort > 0) {
+            // A cleared warm-config marker is not proof that its process has exited. Reap any runner-owned pair
+            // before launching the session core on a potentially reused port.
+            LogRepository.w("[Controller] runner still owns listener port(s) without warm metadata -> stopping before connect")
+            runCatching { runner.stop() }
+            val staleListeners = warmSnapshot.listenerBindings()
+            if (staleListeners.isNotEmpty() &&
+                !stopAndAwaitRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "orphaned core listener(s)")) {
+                throw IllegalStateException("Runner-owned core listener(s) remain unavailable; refusing overlapping startup")
+            }
+        }
+    }
+
     private suspend fun runStartAttempt(attemptId: Long) {
         try {
             val config = AetherConfigRepository.getInstance(getSettings(PlatformContext(appContext))).config.value.effectiveZeroTrustConfig()
@@ -694,42 +731,8 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
             // In the mux layout the session core's HTTP proxy follows the core (+100 above its SOCKS port; the HTTP mux
             // owns the configured port) — the configuration a pre-warmed core must match to be adopted.
             val sessionCoreCfg = if (useMux) sessionBase.copy(httpPort = (corePort + ConnectionScout.PROBE_HTTP_PORT_OFFSET).toString()) else sessionBase
-            // Instant connect: a core pre-warmed with exactly this configuration is adopted as-is
-            // (its MASQUE session is already up); one warmed for another configuration is torn down.
-            val warmSnapshot = invalidatePreWarm()
-            val warm = warmSnapshot.config
-            val warmRunnerAlive = warmSnapshot.runnerAlive
-            if (warm != null) {
-                if (warm.coreSignature() == sessionCoreCfg.coreSignature() && warmSnapshot.bindPort == corePort && warmRunnerAlive) {
-                    LogRepository.i("[Controller] Adopting pre-warmed core -> instant connect${if (turboMode) " (turbo)" else ""}")
-                    connectAdopted = true
-                } else {
-                    val staleReason = when {
-                        !warmRunnerAlive -> "start was not alive"
-                        warm.coreSignature() != sessionCoreCfg.coreSignature() -> "config changed"
-                        else -> "port changed"
-                    }
-                    LogRepository.i("[Controller] Pre-warmed core is stale ($staleReason) -> restarting")
-                    runCatching { runner.stop() }
-                    // Never start the replacement until both old listeners are actually bindable. Include the runner's
-                    // owned ports as well as the warm config: a stale process can outlive its status/config metadata.
-                    val staleListeners = warmSnapshot.listenerBindings()
-                    if (staleListeners.isNotEmpty() &&
-                        !stopAndAwaitRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "stale warm-core listener(s)")) {
-                        throw IllegalStateException("Previous warm-core listener(s) are still owned; refusing overlapping core startup")
-                    }
-                }
-            } else if (warmSnapshot.runnerPort > 0 || warmSnapshot.runnerHttpPort > 0) {
-                // A cleared warm-config marker is not proof that its process has exited. Reap any runner-owned pair
-                // before launching the session core on a potentially reused port.
-                LogRepository.w("[Controller] runner still owns listener port(s) without warm metadata -> stopping before connect")
-                runCatching { runner.stop() }
-                val staleListeners = warmSnapshot.listenerBindings()
-                if (staleListeners.isNotEmpty() &&
-                    !stopAndAwaitRunnerAndListenerBindingsFree(listOf(runner), staleListeners, 8_000L, "orphaned core listener(s)")) {
-                    throw IllegalStateException("Runner-owned core listener(s) remain unavailable; refusing overlapping startup")
-                }
-            }
+            // Instant connect: a matching pre-warmed core is adopted; stale listeners are drained before startup.
+            prepareWarmCoreForStart(sessionCoreCfg, corePort, turboMode)
             var effectiveConfig = sessionBase
             // In link-switching mode the cores live on +1/+2 and their HTTP proxies follow them (+100 above their
             // SOCKS port). The configured HTTP port is served by an HTTP mux that forwards to whichever core is the

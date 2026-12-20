@@ -80,31 +80,35 @@ jobs:
         if: success()
         run: |
           set -e
+          ls -la design-previews/app/captures | head -30
           if [ -z "$(ls -A design-previews/app/captures 2>/dev/null)" ]; then
             echo "nothing captured"
             exit 0
           fi
-          # a 40 MB recording helps nobody; the tour is sized to stay small
-          find design-previews/app/captures -name '*.mp4' -size +14M -delete
+          # a huge recording helps nobody; the tour is sized to stay small
+          find design-previews/app/captures -name '*.mp4' -size +14M -print -delete
           git config user.name "HADAF capture bot"
           git config user.email "capture@hadaf.local"
           BR="${GITHUB_REF_NAME}"
-          # never rebase: the artifacts are binary, so move HEAD onto the fetched
-          # tip and rebuild the commit from the working tree instead
           for attempt in 1 2 3 4 5 6; do
-            git fetch -q origin "$BR"
-            git reset -q --mixed "origin/$BR"
+            echo "--- attempt ${attempt}"
+            git fetch origin "$BR"
+            BASE="$(git rev-parse FETCH_HEAD)"
+            echo "base=${BASE} local=$(git rev-parse HEAD)"
+            # no rebase: the artifacts are binary. Move HEAD onto the fetched tip
+            # and rebuild one commit from the working tree instead.
+            git reset --mixed "$BASE"
             git add -A design-previews/app/captures
             if git diff --cached --quiet; then
               echo "captures unchanged"
               exit 0
             fi
-            git commit -q -m "captures: real app stills and screen recording ($(date -u +%Y-%m-%dT%H:%MZ))"
-            if git push -q origin "HEAD:$BR"; then
+            git commit -m "captures: real app stills and screen recording ($(date -u +%Y-%m-%dT%H:%MZ))"
+            if git push origin "HEAD:$BR"; then
               echo "captures pushed (attempt ${attempt})"
               exit 0
             fi
-            sleep 5
+            sleep 6
           done
           echo "::error::could not push the captures after 6 attempts"
           exit 1

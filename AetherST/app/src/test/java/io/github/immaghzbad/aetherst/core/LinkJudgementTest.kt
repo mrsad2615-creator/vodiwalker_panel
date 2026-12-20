@@ -17,153 +17,67 @@ class LinkJudgementTest {
     }
 
     @Test
-    fun oneSlowReplyIsNotEnoughToStartAnotherSearch() {
-        assertFalse(LinkJudgement.slowRttRequiresSearch(0))
-        assertFalse(LinkJudgement.slowRttRequiresSearch(1))
-        assertTrue(LinkJudgement.slowRttRequiresSearch(LinkJudgement.SLOW_RTT_STREAK_REQUIRED))
-        assertTrue(LinkJudgement.slowRttRequiresSearch(3))
-    }
-
-    @Test
-    fun weakMeansTheMeasuredPathIsTooSlowNotMerelyUnmeasured() {
+    fun weakQualityIsDescriptiveAndDoesNotAuthorizeAComparison() {
         assertTrue(LinkJudgement.weak(-1, -1))
-        assertTrue(LinkJudgement.weak(966, 358)) // measured chain sample in the 1.18.10 device log
+        assertTrue(LinkJudgement.weak(966, 358))
         assertTrue(LinkJudgement.weak(1_500, 8_000))
         assertTrue(LinkJudgement.weak(900, 499))
         assertFalse(LinkJudgement.weak(1_499, 500))
         assertFalse(LinkJudgement.weak(800, -1))
+
+        // Search and handoff authorization depend only on the selected schedule, not on a weak sample.
+        assertFalse(LinkJudgement.mayRunSearch(scheduledSearch = false))
+        assertFalse(LinkJudgement.replaceable(scheduledSearch = false))
     }
 
     @Test
-    fun sustainedRttRiseTriggersALightSearchBeforeTheAbsoluteSlowThreshold() {
-        assertFalse(LinkJudgement.weak(500, -1)) // trend can prompt a comparison before the absolute slow-link floor
-        assertTrue(LinkJudgement.risingRttRequiresSearch(
-            baselineRttMs = 200,
-            currentRttMs = 500,
-            slopeMsPerTick = 60f,
-            samples = LinkJudgement.RTT_TREND_MIN_SAMPLES,
-        ))
-        assertFalse(LinkJudgement.risingRttRequiresSearch(200, 500, 60f, samples = 4))
-        assertFalse(LinkJudgement.risingRttRequiresSearch(200, 449, 60f, samples = 6))
-        assertFalse(LinkJudgement.risingRttRequiresSearch(1_000, 1_250, 60f, samples = 6))
-        assertFalse(LinkJudgement.risingRttRequiresSearch(200, 500, 49.9f, samples = 6))
-        assertFalse(LinkJudgement.risingRttRequiresSearch(
-            200,
-            500,
-            60f,
-            samples = 6,
-            elapsedSinceLastSearchMs = LinkJudgement.RTT_TREND_RECHECK_COOLDOWN_MS - 1,
-        ))
-        assertTrue(LinkJudgement.risingRttRequiresSearch(
-            200,
-            500,
-            60f,
-            samples = 6,
-            elapsedSinceLastSearchMs = LinkJudgement.RTT_TREND_RECHECK_COOLDOWN_MS,
-        ))
-        assertFalse(LinkJudgement.risingRttRequiresSearch(0, 500, 60f, samples = 6))
+    fun onlyTheSelectedThirtyOrSixtyMinuteScheduleMakesAComparisonDue() {
+        assertFalse(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 1_799, intervalMinutes = 30))
+        assertTrue(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 1_800, intervalMinutes = 30))
+        assertTrue(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 3_600, intervalMinutes = 60))
+        assertFalse(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 3_599, intervalMinutes = 60))
+        assertFalse(LinkJudgement.scheduledSearchDue(false, elapsedSeconds = 9_999, intervalMinutes = 30))
+        assertFalse(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 1_799, intervalMinutes = 1))
+        assertTrue(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 1_800, intervalMinutes = 90))
+        assertTrue(LinkJudgement.mayRunSearch(scheduledSearch = true))
+        assertTrue(LinkJudgement.replaceable(scheduledSearch = true))
     }
 
     @Test
-    fun lowUserThroughputOnlyTriggersDuringSustainedRealTraffic() {
-        assertFalse(LinkJudgement.userDownloadIsSlow(0))
-        assertFalse(LinkJudgement.userDownloadIsSlow(19_999))
-        assertTrue(LinkJudgement.userDownloadIsSlow(20_000))
-        assertTrue(LinkJudgement.userDownloadIsSlow(45_000)) // 360 kbit/s from the live app flow
-        assertFalse(LinkJudgement.userDownloadIsSlow(62_500))
-        assertFalse(LinkJudgement.userDownloadIsSlow(100_000))
-        assertFalse(LinkJudgement.slowUserDownloadRequiresSearch(1))
-        assertTrue(LinkJudgement.slowUserDownloadRequiresSearch(2))
-    }
-
-    @Test
-    fun failedRecoverySearchesRetrySoonThenBackOffToAtMostOneMinute() {
-        assertEquals(20, LinkJudgement.fadedRetrySeconds(0))
-        assertEquals(20, LinkJudgement.fadedRetrySeconds(1))
-        assertEquals(40, LinkJudgement.fadedRetrySeconds(2))
-        assertEquals(60, LinkJudgement.fadedRetrySeconds(3))
-        assertEquals(60, LinkJudgement.fadedRetrySeconds(4))
-        assertEquals(60, LinkJudgement.fadedRetrySeconds(8))
-    }
-
-    @Test
-    fun onlySilentOrConfirmedWeakPathsAreReplaceable() {
-        assertTrue(LinkJudgement.replaceable(silent = true, searchAuthorized = false, linkMeasuredWeak = false))
-        assertTrue(LinkJudgement.replaceable(silent = false, searchAuthorized = true, linkMeasuredWeak = true))
-        assertFalse(LinkJudgement.replaceable(silent = false, searchAuthorized = false, linkMeasuredWeak = true))
-        assertFalse(LinkJudgement.replaceable(silent = false, searchAuthorized = true, linkMeasuredWeak = false))
-    }
-
-    @Test
-    fun selectedPsiphonFallbackHonorsLayerRecoverySettingsAndTheConfiguredProvider() {
+    fun oneMeasurementCanLowerTheCandidateSampleBarOnlyWhenItConfirmsWeakness() {
         assertTrue(
-            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
-                silent = true,
-                replaceable = true,
-                selectedPsiphonChain = true,
-                dualLayerEnabled = true,
-                smartChainEgress = false,
-                lastResortFallback = true,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
+                currentMeasurementAnswered = true,
+                latencyMs = LinkJudgement.WEAK_RTT_MS,
+                kbps = 4_000,
             ),
         )
         assertTrue(
-            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
-                silent = false,
-                replaceable = true,
-                selectedPsiphonChain = true,
-                dualLayerEnabled = true,
-                smartChainEgress = true,
-                lastResortFallback = true,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
+                currentMeasurementAnswered = true,
+                latencyMs = 500,
+                kbps = LinkJudgement.WEAK_KBPS - 1,
             ),
         )
         assertFalse(
-            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
-                silent = true,
-                replaceable = true,
-                selectedPsiphonChain = true,
-                dualLayerEnabled = false,
-                smartChainEgress = true,
-                lastResortFallback = true,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
+                currentMeasurementAnswered = true,
+                latencyMs = 500,
+                kbps = LinkJudgement.WEAK_KBPS,
             ),
         )
         assertFalse(
-            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
-                silent = false,
-                replaceable = true,
-                selectedPsiphonChain = true,
-                dualLayerEnabled = true,
-                smartChainEgress = false,
-                lastResortFallback = true,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
+                currentMeasurementAnswered = false,
+                latencyMs = -1,
+                kbps = -1,
             ),
         )
         assertFalse(
-            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
-                silent = true,
-                replaceable = true,
-                selectedPsiphonChain = true,
-                dualLayerEnabled = true,
-                smartChainEgress = true,
-                lastResortFallback = false,
-            ),
-        )
-        assertFalse(
-            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
-                silent = true,
-                replaceable = true,
-                selectedPsiphonChain = false,
-                dualLayerEnabled = true,
-                smartChainEgress = true,
-                lastResortFallback = true,
-            ),
-        )
-        assertFalse(
-            LinkJudgement.shouldAttemptConfiguredPsiphonFallback(
-                silent = false,
-                replaceable = false,
-                selectedPsiphonChain = true,
-                dualLayerEnabled = true,
-                smartChainEgress = true,
-                lastResortFallback = true,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
+                currentMeasurementAnswered = true,
+                latencyMs = 500,
+                kbps = -1,
             ),
         )
     }
@@ -175,6 +89,9 @@ class LinkJudgementTest {
         assertFalse(LinkJudgement.hasUsableDataPlane(500, LinkJudgement.USABLE_KBPS - 1))
         assertFalse(LinkJudgement.hasUsableDataPlane(LinkJudgement.WEAK_RTT_MS, 2_000))
         assertFalse(LinkJudgement.hasUsableDataPlane(-1, 2_000))
+        assertTrue(LinkJudgement.hasUsableLatency(LinkJudgement.WEAK_RTT_MS - 1))
+        assertFalse(LinkJudgement.hasUsableLatency(LinkJudgement.WEAK_RTT_MS))
+        assertFalse(LinkJudgement.hasUsableLatency(-1))
     }
 
     @Test
@@ -188,10 +105,10 @@ class LinkJudgementTest {
     }
 
     @Test
-    fun onlyAnAlreadyStrongRouteMayEndTheRecoveryWaveEarly() {
-        assertTrue(LinkJudgement.decisiveRecoveryCandidate(500, 6_000, 0.70f))
-        assertFalse(LinkJudgement.decisiveRecoveryCandidate(1_000, 6_000, 0.70f))
-        assertFalse(LinkJudgement.decisiveRecoveryCandidate(500, 1_999, 0.70f))
-        assertFalse(LinkJudgement.decisiveRecoveryCandidate(500, 6_000, 0.619f))
+    fun onlyAnAlreadyDecisiveCandidateMayEndAScheduledComparisonEarly() {
+        assertTrue(LinkJudgement.decisiveBetterCandidate(500, 6_000, 0.70f))
+        assertFalse(LinkJudgement.decisiveBetterCandidate(1_000, 6_000, 0.70f))
+        assertFalse(LinkJudgement.decisiveBetterCandidate(500, 1_999, 0.70f))
+        assertFalse(LinkJudgement.decisiveBetterCandidate(500, 6_000, 0.619f))
     }
 }

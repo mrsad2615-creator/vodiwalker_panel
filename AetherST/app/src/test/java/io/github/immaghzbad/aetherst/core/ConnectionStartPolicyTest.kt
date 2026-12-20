@@ -11,6 +11,21 @@ import org.junit.Test
 
 class ConnectionStartPolicyTest {
     @Test
+    fun appOpenDiscoveryIsEligibleOnlyForDisconnectedStatuses() {
+        assertTrue(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.STOPPED))
+        assertTrue(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.ERROR))
+        assertTrue(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.FAILED))
+        assertFalse(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.STARTING))
+        assertFalse(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.VALIDATING))
+        assertFalse(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.DATAPLANE_VALIDATED))
+        assertFalse(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.SOCKS_READY))
+        assertFalse(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.TUN_ACTIVE))
+        assertFalse(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.RECONNECTING))
+        assertFalse(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.STOPPING))
+        assertFalse(ConnectionStartPolicy.isDisconnectedForAppOpenScan(ConnectionStatus.RUNNING))
+    }
+
+    @Test
     fun stoppedStatusSkipsTeardownOnlyWhenNoControllerAttemptOwnsResources() {
         assertTrue(ConnectionStartPolicy.maySkipStopTeardown(ConnectionStatus.STOPPED, hasOwnedAttempt = false))
         assertFalse(ConnectionStartPolicy.maySkipStopTeardown(ConnectionStatus.STOPPED, hasOwnedAttempt = true))
@@ -63,6 +78,46 @@ class ConnectionStartPolicyTest {
         assertFalse(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = true, stableHttpMux = false))
         assertTrue(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.TUNNEL, chainActive = true, stableHttpMux = true))
         assertFalse(ConnectionStartPolicy.canSwitchWithoutSocksMux(ConnectionMode.PROXY_ONLY, chainActive = false, stableHttpMux = true))
+    }
+
+    @Test
+    fun scheduledRouteHandoffRequiresAnEstablishedLiveSession() {
+        assertTrue(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.RUNNING))
+        assertTrue(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.TUN_ACTIVE))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.STOPPED))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.STARTING))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.VALIDATING))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.DATAPLANE_VALIDATED))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.SOCKS_READY))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.RECONNECTING))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.ERROR))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.FAILED))
+        assertFalse(ConnectionStartPolicy.maySwitchScheduledRoute(ConnectionStatus.STOPPING))
+    }
+
+    @Test
+    fun disconnectedAppOpenRetryTracksTheSelectedIntervalFromTheOriginalFailureTime() {
+        val failedAtNanos = 10_000_000_000L
+        val oneMinuteLater = failedAtNanos + 60_000_000_000L
+
+        assertEquals(30 * 60_000L, ConnectionStartPolicy.appOpenScanRetryDelayMs(30))
+        assertEquals(60 * 60_000L, ConnectionStartPolicy.appOpenScanRetryDelayMs(60))
+        assertEquals(
+            29 * 60_000L,
+            ConnectionStartPolicy.appOpenScanRetryRemainingMs(30, failedAtNanos, oneMinuteLater),
+        )
+        assertEquals(
+            59 * 60_000L,
+            ConnectionStartPolicy.appOpenScanRetryRemainingMs(60, failedAtNanos, oneMinuteLater),
+        )
+        assertEquals(
+            60 * 60_000L,
+            ConnectionStartPolicy.appOpenScanRetryRemainingMs(90, failedAtNanos, failedAtNanos),
+        )
+        assertEquals(
+            0L,
+            ConnectionStartPolicy.appOpenScanRetryRemainingMs(30, failedAtNanos, failedAtNanos + 60 * 60_000_000_000L),
+        )
     }
 
     @Test
@@ -169,17 +224,18 @@ class ConnectionStartPolicyTest {
     }
 
     @Test
+    fun disconnectedAppOpenRetryUsesOnlyTheOfferedThirtyOrSixtyMinuteCadence() {
+        assertEquals(30 * 60_000L, ConnectionStartPolicy.appOpenScanRetryDelayMs(3))
+        assertEquals(30 * 60_000L, ConnectionStartPolicy.appOpenScanRetryDelayMs(30))
+        assertEquals(60 * 60_000L, ConnectionStartPolicy.appOpenScanRetryDelayMs(60))
+        assertEquals(60 * 60_000L, ConnectionStartPolicy.appOpenScanRetryDelayMs(120))
+    }
+
+    @Test
     fun startupLastResortCannotStartUnselectedPsiphon() {
         assertTrue(ConnectionStartPolicy.mayStartPsiphonLastResort(selectedPsiphonChain = true, lastResortFallbackEnabled = true))
         assertFalse(ConnectionStartPolicy.mayStartPsiphonLastResort(selectedPsiphonChain = false, lastResortFallbackEnabled = true))
         assertFalse(ConnectionStartPolicy.mayStartPsiphonLastResort(selectedPsiphonChain = true, lastResortFallbackEnabled = false))
     }
 
-    @Test
-    fun psiphonBridgeRequiresAnExplicitChainDualLayerAndEnabledLastResortFallback() {
-        assertTrue(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(true, true, true))
-        assertFalse(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(false, true, true))
-        assertFalse(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(true, false, true))
-        assertFalse(ConnectionStartPolicy.mayStartSelectedPsiphonBridge(true, true, false))
-    }
 }

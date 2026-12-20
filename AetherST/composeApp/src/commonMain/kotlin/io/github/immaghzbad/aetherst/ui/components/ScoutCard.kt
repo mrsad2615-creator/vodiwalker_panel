@@ -55,7 +55,7 @@ private val ScoutSecondary = Color(0xFF9A9CA6)
 private val ScoutGreen = Color(0xFF3CCF7A)
 private val ScoutAmber = Color(0xFFF2B544)
 
-/** Scheduled re-search intervals offered for the best-connection mode, in minutes (the agent itself reacts at once). */
+/** Scheduled route-comparison intervals offered for Strong mode, in minutes. */
 val ScoutIntervalOptions: List<Int> = listOf(30, 60)
 
 /** "30 min" / "1 h" for an interval option. */
@@ -74,7 +74,6 @@ fun BestConnectionCard(
     onIntervalChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
     scaleFactor: Float = 1f,
-    strategyEnabled: Boolean = true,
 ) {
     val strings = LocalAppStrings.current
     val s = scaleFactor
@@ -82,7 +81,7 @@ fun BestConnectionCard(
     val phase = state?.phase ?: ScoutPhase.IDLE
     val searching = phase == ScoutPhase.SEARCHING
     val switching = phase == ScoutPhase.SWITCHING
-    // The live link faded at the last check: the card says so (amber) and the countdown ring turns amber with it.
+    // The last scheduled measurement found weak quality: show amber without accelerating the next check.
     val weak = state?.linkWeak == true && (phase == ScoutPhase.KEEPING || phase == ScoutPhase.LOCKED)
 
     GlassCard(
@@ -123,9 +122,10 @@ fun BestConnectionCard(
                             ScoutPhase.LOCKED -> strings.BEST_CONN_LOCKED
                             ScoutPhase.KEEPING -> if (weak) strings.BEST_CONN_WEAK else strings.BEST_CONN_KEEPING
                             ScoutPhase.IDLE -> strings.BEST_CONN_IDLE
+                            ScoutPhase.SCANNED -> if (state?.best != null) strings.BEST_CONN_SCANNED else strings.BEST_CONN_NO_ROUTE
                         },
                         color = when (phase) {
-                            ScoutPhase.SEARCHING, ScoutPhase.SWITCHING -> Design.accent
+                            ScoutPhase.SEARCHING, ScoutPhase.SWITCHING, ScoutPhase.SCANNED -> Design.accent
                             ScoutPhase.LOCKED -> ScoutGreen
                             ScoutPhase.KEEPING -> if (weak) ScoutAmber else ScoutGreen
                             ScoutPhase.IDLE -> ScoutSecondary
@@ -135,6 +135,16 @@ fun BestConnectionCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+
+            if (phase != ScoutPhase.SEARCHING && phase != ScoutPhase.SWITCHING) {
+                Spacer(modifier = Modifier.height((10 * s).dp))
+                ScoutScheduleControl(
+                    config = config,
+                    onIntervalChange = onIntervalChange,
+                    strings = strings,
+                    scaleFactor = s,
+                )
             }
 
             AnimatedContent(
@@ -147,26 +157,6 @@ fun BestConnectionCard(
                 Column(modifier = Modifier.fillMaxWidth().padding(top = (12 * s).dp)) {
                     when (p) {
                         ScoutPhase.IDLE -> {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Text(
-                                    text = strings.BEST_CONNECTION_INTERVAL,
-                                    color = ScoutSecondary,
-                                    fontSize = (11 * s).sp,
-                                    maxLines = 1,
-                                )
-                                val idx = ScoutIntervalOptions.indexOf(config.bestConnectionIntervalMin).let { if (it < 0) 0 else it }
-                                CompactSegmented(
-                                    options = ScoutIntervalOptions.map { scoutIntervalLabel(it, strings) },
-                                    selectedIndex = idx,
-                                    onSelect = { i -> onIntervalChange(ScoutIntervalOptions[i]) },
-                                    enabled = strategyEnabled,
-                                )
-                            }
-                            Spacer(modifier = Modifier.height((8 * s).dp))
                             Text(
                                 text = strings.BEST_CONN_DATA_NOTE,
                                 color = ScoutSecondary.copy(alpha = 0.85f),
@@ -175,9 +165,37 @@ fun BestConnectionCard(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
+                        ScoutPhase.SCANNED -> {
+                            val best = state?.best
+                            if (best != null) {
+                                CandidateRow(candidate = best, s = s, highlight = true, strings = strings)
+                                Spacer(modifier = Modifier.height((8 * s).dp))
+                                Text(
+                                    text = strings.BEST_CONN_DATA_NOTE,
+                                    color = ScoutSecondary.copy(alpha = 0.85f),
+                                    fontSize = (10 * s).sp,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            } else {
+                                val noRouteDetails = if (state?.appOpenRetryScheduled == true) {
+                                    val remainingMinutes = ((state.nextCheckInSeconds.coerceAtLeast(0) + 59) / 60).coerceAtLeast(1)
+                                    strings.BEST_CONN_AUTO_RETRY.replace("{minutes}", remainingMinutes.toString())
+                                } else {
+                                    strings.BEST_CONN_NO_ROUTE
+                                }
+                                Text(
+                                    text = noRouteDetails,
+                                    color = ScoutSecondary,
+                                    fontSize = (10.5 * s).sp,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                         ScoutPhase.SEARCHING -> {
                             val st = state
-                            if (st == null) {
+                            if (st == null || st.total <= 0) {
                                 Text(text = strings.BEST_CONN_SEARCHING, color = Design.accent, fontSize = (12 * s).sp)
                             } else {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -270,8 +288,7 @@ fun BestConnectionCard(
                                         MiniTag(icon = Icons.Default.SwapHoriz, text = strings.BEST_CONN_SWITCHED, color = ScoutAmber, s = s, popKey = st?.switches ?: 0)
                                     }
                                 }
-                                // The agent's own line: its live round trip (green dot) and, in words, why it last
-                                // searched — the card says what happened, not only that something did.
+                                // The live round trip is informational; the selected schedule controls route comparisons.
                                 val liveRtt = st?.liveRttMs ?: -1
                                 Spacer(modifier = Modifier.height((5 * s).dp))
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -296,13 +313,12 @@ fun BestConnectionCard(
                                         }
                                     }
                                 }
-                                // What the agent remembers (across sessions) and how hard it is looking now.
+                                // How many routes are remembered across sessions, and how many were proven.
                                 val memEdges = st?.memoryEdges ?: 0
                                 if (memEdges > 0) {
                                     Spacer(modifier = Modifier.height((5 * s).dp))
                                     Text(
-                                        text = strings.AGENT_MEMORY.replace("%1\$d", memEdges.toString()).replace("%2\$d", (st?.memoryProven ?: 0).toString()) +
-                                            if ((st?.agentLevel ?: 0) >= 2) " \u00b7 ${strings.AGENT_LEVEL_WIDE}" else "",
+                                        text = strings.AGENT_MEMORY.replace("%1\$d", memEdges.toString()).replace("%2\$d", (st?.memoryProven ?: 0).toString()),
                                         color = ScoutSecondary.copy(alpha = 0.85f),
                                         fontSize = (10 * s).sp,
                                         maxLines = 1,
@@ -396,6 +412,33 @@ fun BestConnectionCard(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ScoutScheduleControl(
+    config: AetherConfig,
+    onIntervalChange: (Int) -> Unit,
+    strings: AppStrings,
+    scaleFactor: Float,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Text(
+            text = strings.BEST_CONNECTION_INTERVAL,
+            color = ScoutSecondary,
+            fontSize = (11 * scaleFactor).sp,
+            maxLines = 1,
+        )
+        val selectedIndex = ScoutIntervalOptions.indexOf(config.bestConnectionIntervalMin).let { if (it < 0) 0 else it }
+        CompactSegmented(
+            options = ScoutIntervalOptions.map { scoutIntervalLabel(it, strings) },
+            selectedIndex = selectedIndex,
+            onSelect = { index -> onIntervalChange(ScoutIntervalOptions[index]) },
+        )
     }
 }
 
@@ -546,8 +589,8 @@ private fun MiniTag(icon: ImageVector?, text: String, color: Color, s: Float, po
 }
 
 /**
- * The radar badge with the re-check countdown drawn as a ring around it: the ring fills as the interval
- * elapses (green while the link is healthy, amber while it has faded) and starts over at each check.
+ * The radar badge with the scheduled-check countdown drawn as a ring: the ring fills as the interval
+ * elapses (green for measured usable quality, amber for a weak scheduled measurement) and resets at each check.
  * Reads the per-second countdown flow itself — the tick re-composes this badge only.
  */
 @Composable
@@ -625,15 +668,9 @@ fun linkNoticeText(
     psiphonLayerActive: Boolean = false,
 ): String? = formatLinkNotice(n, strings, psiphonLayerActive)
 
-/** The agent's reason code (ScoutState.agentReason) in words; null when there is nothing to say. */
+/** The last route-comparison result, shown as a detail on the home card. */
 fun agentReasonText(code: String, strings: AppStrings): String? = when (code) {
-    "silent" -> strings.AGENT_WHY_SILENT
-    "slow" -> strings.AGENT_WHY_SLOW
-    "throughput" -> strings.AGENT_WHY_THROUGHPUT
-    "heartbeat" -> strings.AGENT_WHY_HEARTBEAT
     "scheduled" -> strings.AGENT_WHY_SCHEDULED
-    "chain" -> strings.AGENT_WHY_CHAIN
-    "trend" -> strings.AGENT_WHY_TREND
     "switch_failed" -> strings.AGENT_WHY_SWITCH_FAILED
     else -> null
 }

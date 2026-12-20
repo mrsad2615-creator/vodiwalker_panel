@@ -261,8 +261,7 @@ class AetherConfigRepository private constructor(private val settings: Settings)
             instantConnect = settings.getBoolean("${prefix}instant_connect", true),
             turboConnect = settings.getBoolean("${prefix}turbo_connect", false),
             bestConnectionEnabled = settings.getBoolean("${prefix}best_connection_enabled", false),
-            // 30 min / 1 h are the offered intervals; an older 3/5/10 min setting moves up to 30 min (the agent now
-            // covers the fast reaction, the interval is only the calm scheduled look).
+            // 30 min / 1 h are the only route-comparison intervals; older 3/5/10 min values move up to 30 min.
             bestConnectionIntervalMin = (settings.getString("${prefix}best_connection_interval_min", "30").toIntOrNull() ?: 30).coerceIn(30, 60),
             lastResortFallback = settings.getBoolean("${prefix}last_resort_fallback", true),
             dualLayer = settings.getBoolean("${prefix}dual_layer", true),

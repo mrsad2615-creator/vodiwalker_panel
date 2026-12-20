@@ -61,14 +61,6 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
     private val chainPrimary = AtomicBoolean(true)
     /** What each destination got on each road (see [RoadMemory]); the second road is tried first where it worked. */
     private val roadMemory = RoadMemory()
-    /** Called when a destination has been refused [RESCUE_AFTER_FAILS] times in a row by the only road there is
-     *  (rate-limited to once per [RESCUE_MIN_GAP_MS]): the host may raise a side road for it. */
-    @Volatile
-    var onDestinationStuck: ((String) -> Unit)? = null
-    @Volatile
-    private var lastRescueAskAt = 0L
-    /** Destinations carried by the side road right now (the rescue watchdog's business). */
-    private val sideRoadDestinations = ConcurrentHashMap<String, Long>()
     /** Flows and bytes per road since the mux came up, for the log: what actually went where. */
     private val directFlows = AtomicLong(0)
     private val chainFlows = AtomicLong(0)
@@ -204,15 +196,6 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
     /** Whether new flows go to the chain (true) or only the destinations the core refuses (false: the side road). */
     fun isChainPrimary(): Boolean = chainPrimary.get()
 
-    /**
-     * Destinations the side road has carried in the last [windowMs]; empty when the side road is idle. The host
-     * stops a side road nobody needs any more.
-     */
-    fun sideRoadDestinations(windowMs: Long): List<String> {
-        val now = System.currentTimeMillis()
-        return sideRoadDestinations.filterValues { now - it < windowMs }.keys.toList()
-    }
-
     private fun roadsNow(): List<Int> = listOfNotNull(upstreamPort.get().takeIf { it > 0 }, chainPort.get().takeIf { it > 0 })
 
     /** Aggregate route counters for logs; UDP counts successful SOCKS associations, not their bypassing datagrams. */
@@ -239,8 +222,7 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
     fun setChainUpstream(port: Int) {
         val before = chainPort.getAndSet(port)
         if (before == port) return
-        // A chain that goes takes its mode with it: the next one starts as the primary road (the rule), not as a
-        // side road left over from a rescue.
+        // A newly connected chain starts as the primary road; no prior route mode carries over.
         if (port == 0) chainPrimary.set(true)
         if (port > 0) {
             LogRepository.i("[Mux] chain up: new flows split by destination -> 127.0.0.1:$port; Iran-bypass and explicit core-policy destinations go to 127.0.0.1:${upstreamPort.get()} first (open flows untouched)" + if (chainPrimary.get()) "" else " — side road: only destinations the core refuses")
@@ -277,14 +259,9 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
         runCatching { client.close() }
     }
 
-    /** Set by the host when a side road could be raised (Psiphon available): then every flow is routed by
-     *  destination even with no chain up, so a destination the core keeps refusing is noticed (see askForRescue). */
-    @Volatile
-    var rescueCapable: Boolean = false
-
     private fun handle(client: Socket) {
         val chain = chainPort.get()
-        if (chain == 0 && !rescueCapable && !chainRequired.get()) pipe(client, upstreamPort.get()) else route(client, chain)
+        if (chain == 0 && !chainRequired.get()) pipe(client, upstreamPort.get()) else route(client, chain)
     }
 
     /** No chain: every byte is copied to the current core untouched. */
@@ -390,18 +367,11 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
                 replyFailure(clientOut, REP_UNREACHABLE)
                 return
             }
-            // Only a road's explicit "no" can ask for a side road (askForRescue): a road that did not answer at all
-            // is a dead core — the heartbeat's and the agent's business, not a destination the core cannot reach.
-            if (!chainRequired.get() && !verdict.ok && command == CMD_CONNECT && dest != null) {
-                askForRescue(dest, roadMemory.consecutiveFails(dest, lastRoad))
-            }
             if (verdict.ok && command == CMD_CONNECT && dest != null) {
                 roadMemory.record(dest, lastRoad, ok = true)
                 if (triedOther && lastRoad == chain) {
-                    // The core refused this destination (1.18.6 device log: the first sign of the link dying at
-                    // 00:28:52, 73 s before anything searched for a replacement): the controller is told at once.
+                    // Record repeated core refusals for diagnostics only; they never trigger route checks or switches.
                     dest.takeIf { it.isNotBlank() }?.let { d -> onFirstRoadRefused?.invoke(d) }
-                    sideRoadDestinations[dest] = System.currentTimeMillis()
                     val streak = roadMemory.consecutiveFails(dest, target)
                     if (streak >= RoadMemory.FAIL_STREAK_FOR_MEMORY) {
                         LogRepository.i("[Mux] $dest refused on the first road $streak times in a row -> opened over the side road (remembered for ${RoadMemory.FAIL_MEMORY_MS / 60_000} min)")
@@ -439,7 +409,6 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
                 road == corePort -> directFlows.incrementAndGet()
                 else -> {
                     chainFlows.incrementAndGet()
-                    if (dest != null) sideRoadDestinations[dest] = System.currentTimeMillis()
                 }
             }
             // Time to first byte on this road for this destination, measured on the user's own flow: the memory
@@ -463,25 +432,6 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
         } finally {
             if (!handedOver) forget(client, upstream)
         }
-    }
-
-    /**
-     * A destination refused [fails] times in a row with no other road alive: the host is told (at most once per
-     * [RESCUE_MIN_GAP_MS]), so it can raise a side road for the destinations the core cannot reach.
-     */
-    private fun askForRescue(dest: String, fails: Int) {
-        if (fails < RESCUE_AFTER_FAILS || chainPort.get() > 0) return
-        val now = System.currentTimeMillis()
-        if (now - lastRescueAskAt < RESCUE_MIN_GAP_MS) return
-        // Refused by every road that tried it lately: the destination is down, not one road's reach.
-        if (roadMemory.refusedEverywhere(dest, now, RESCUE_REFUSED_MEMORY_MS)) {
-            LogRepository.d("[Mux] $dest refused on every road that tried it -> not asking for a side road")
-            return
-        }
-        val cb = onDestinationStuck ?: return
-        lastRescueAskAt = now
-        LogRepository.w("[Mux] $dest refused $fails times in a row on the only road -> asking for a side road")
-        runCatching { cb(dest) }.onFailure { LogRepository.d("[Mux] the side-road request failed: ${it.localizedMessage}") }
     }
 
     /** An upstream's answer to the engine's request: the socket to pump, the verdict and the relay address. */
@@ -672,12 +622,6 @@ class SocksMux(private val listenHost: String, private val requestedListenPort: 
         const val ATYP_IPV4 = 1
         const val ATYP_DOMAIN = 3
         const val ATYP_IPV6 = 4
-        /** Refusals in a row on the only road before the host is asked for a side road. */
-        const val RESCUE_AFTER_FAILS = 2
-        /** At least this long between two side-road requests. */
-        const val RESCUE_MIN_GAP_MS: Long = 5 * 60_000L
-        /** How long a destination's refusals on every road keep it from asking for a side road again. */
-        const val RESCUE_REFUSED_MEMORY_MS: Long = 30 * 60_000L
         const val REPLY_SUCCEEDED = 0x00
         const val REP_FAILURE = 0x01
         const val REP_UNREACHABLE = 0x03

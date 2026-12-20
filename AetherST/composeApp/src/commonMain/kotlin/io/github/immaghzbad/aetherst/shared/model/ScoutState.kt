@@ -3,12 +3,12 @@ package io.github.immaghzbad.aetherst.shared.model
 /**
  * Phase of the "best & strongest connection" scout.
  *
- * The scout runs on Android only. BEFORE each strong-mode connect it compares a bounded set of compatible
- * protocols, transports, edges and configured upstream paths ([ScoutPhase.SEARCHING]) and the tunnel is raised
- * on the winner ([ScoutPhase.LOCKED]); afterwards it re-checks the link and can switch to a clearly stronger route
- * without dropping the tunnel ([ScoutPhase.KEEPING]/[ScoutPhase.SWITCHING]).
+ * The scout runs on Android only. While disconnected it may scan routes on app open; Strong also compares a bounded
+ * set of compatible routes before connecting ([ScoutPhase.SEARCHING]/[ScoutPhase.LOCKED]). Once connected, route
+ * comparisons happen only on the selected schedule ([ScoutPhase.KEEPING]/[ScoutPhase.SWITCHING]); ping/quality changes
+ * are descriptive and never trigger a search or handoff.
  */
-enum class ScoutPhase { IDLE, SEARCHING, SWITCHING, LOCKED, KEEPING }
+enum class ScoutPhase { IDLE, SEARCHING, SWITCHING, LOCKED, KEEPING, SCANNED }
 
 /** One measured route: a protocol/transport on a specific edge and direct or configured-upstream path. */
 data class ScoutCandidate(
@@ -78,23 +78,22 @@ data class ScoutState(
     val best: ScoutCandidate? = null,
     /** Link the tunnel is running on right now (after a switch). */
     val activeLink: ScoutCandidate? = null,
-    /** Seconds until the next background check, 0 while searching or idle. */
+    /** Seconds until the next background check or disconnected app-open retry, 0 while searching or idle. */
     val nextCheckInSeconds: Int = 0,
+    /** True when an unsuccessful disconnected app-open scan has an automatic retry scheduled. */
+    val appOpenRetryScheduled: Boolean = false,
     /** Number of seamless switches made this session. */
     val switches: Int = 0,
     /** Wall-clock length of the last deep search. */
     val lastDurationMs: Long = 0L,
-    /** The last background check found the live link faded (not answering, weak, or well below what it delivered when it was
-     *  locked on): the scout searches wider and with a lower bar until a stronger link takes over. */
+    /** The last scheduled measurement found weak quality; this is informational and never accelerates or widens checks. */
     val linkWeak: Boolean = false,
     /** The agent's last round trip through the user's own port, -1 before the first tick. */
     val liveRttMs: Int = -1,
-    /** Why the agent last searched — a code the card translates: silent, slow, throughput, heartbeat, scheduled, chain, switch_failed. */
+    /** Why the agent last compared routes — currently "scheduled" or "switch_failed". */
     val agentReason: String? = null,
     /** Searches the agent ran this session. */
     val agentChecks: Int = 0,
-    /** The agent's escalation level for the next search: 0 light, 1 normal, 2 wide (a faded link nothing replaced). */
-    val agentLevel: Int = 0,
     /** The agent's live history of the link (newest last), for the layered chart. */
     val history: List<ScoutSample> = emptyList(),
     /** Edges the agent remembers from earlier sessions, and how many of them proved themselves (≥ 2 hits, no streak). */

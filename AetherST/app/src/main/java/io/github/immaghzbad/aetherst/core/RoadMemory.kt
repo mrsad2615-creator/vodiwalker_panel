@@ -124,7 +124,7 @@ class RoadMemory(private val maxDestinations: Int = MAX_DESTINATIONS) {
 
     /**
      * Destinations whose last outcome on [road] was a failure within [failMemoryMs] and that no other live road
-     * has answered since — the ones a missing road would rescue (see the mux's rescue callback).
+     * has answered since; used only in the aggregate mux diagnostic summary.
      */
     fun failingOn(road: Int, roads: Collection<Int>, now: Long, failMemoryMs: Long = FAIL_MEMORY_MS): List<String> {
         val out = ArrayList<String>()
@@ -135,16 +135,6 @@ class RoadMemory(private val maxDestinations: Int = MAX_DESTINATIONS) {
             if (!saved) out += dest
         }
         return out.sortedByDescending { destinations[it]?.lastAt ?: 0L }
-    }
-
-    /**
-     * True when every road that tried [dest] within [windowMs] ended on a refusal: the destination itself is
-     * down (or blocked everywhere), not one road's problem — no side road is raised for it again.
-     */
-    fun refusedEverywhere(dest: String, now: Long, windowMs: Long): Boolean {
-        val d = destinations[dest] ?: return false
-        val recent = d.roads.values.filter { now - maxOf(it.lastOkAt, it.lastFailAt) < windowMs }
-        return recent.isNotEmpty() && recent.all { it.lastFailAt > it.lastOkAt }
     }
 
     /** The number of failures in a row on [road] for [dest] since its last success there; 0 when it last worked. */

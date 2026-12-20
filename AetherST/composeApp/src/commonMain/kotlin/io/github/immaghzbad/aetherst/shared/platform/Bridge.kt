@@ -40,8 +40,6 @@ object Bridge : BridgeContract {
     val lastResortActive = MutableStateFlow(false)
     /** True while the session runs as the two-layer link: Cloudflare tunnel riding inside Psiphon. */
     val dualLayerActive = MutableStateFlow(false)
-    /** True while the Psiphon chain is up but stepped back to the side road (it was clearly slower than the direct link); the direct link carries the session meanwhile. */
-    val chainStandby = MutableStateFlow(false)
     /** True while Psiphon itself reports a tunnel up and its SDK-reported SOCKS listener is usable. */
     val psiphonConnected = MutableStateFlow(false)
     /** Actual loopback SOCKS port selected by Psiphon; null until its listener callback confirms a port. */
@@ -49,8 +47,6 @@ object Bridge : BridgeContract {
     /** Local SOCKS endpoint for the active core (or its mux), not merely the user's configured port. */
     val sessionSocksHost = MutableStateFlow<String?>(null)
     val sessionSocksPort = MutableStateFlow<Int?>(null)
-    /** True while Psiphon runs as a side road: only the destinations the core keeps refusing go over it. */
-    val rescueChainActive = MutableStateFlow(false)
     /** Progress of a two-layer connect, shown while connecting: 0 none, 1 Psiphon road, 2 Cloudflare tunnel through it. */
     val dualLayerPhase = MutableStateFlow(0)
     /** Flagship/strong mode measurement of the live link (exit country, ping, speed); null until measured. */
@@ -64,10 +60,8 @@ object Bridge : BridgeContract {
      * and sets it again once the interface is up.
      */
     val tunActive = MutableStateFlow(true)
-    /** True for a session that was connected in turbo mode (connect first, optimise later). */
+    /** True for a session connected in Turbo mode (no pre-connect search; no post-connect route comparison). */
     val turboSession = MutableStateFlow(false)
-    /** Smart chain egress released the Psiphon chain for this session; the value is how many times slower it was (0 = not released). */
-    val chainAutoReleasedRatio = MutableStateFlow(0f)
 
     var pickFile: ((onResult: (String?) -> Unit) -> Unit)? = null
     var saveFile: ((fileName: String, content: String, onResult: (Boolean) -> Unit) -> Unit)? = null

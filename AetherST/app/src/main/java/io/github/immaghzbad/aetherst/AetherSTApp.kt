@@ -31,15 +31,6 @@ class AetherSTApp : Application() {
         }
         observeStatusForWidgets()
         logLastExitReason()
-        // Instant connect: have the tunnel core (and its MASQUE session) ready before the user swipes.
-        // The first attempt goes out at once; the network is not always up this early after a boot,
-        // so a second one follows shortly (the controller also re-arms on every network callback).
-        applicationScope.launch {
-            runCatching { ConnectionController.getInstance(this@AetherSTApp).preWarm() }
-            kotlinx.coroutines.delay(4_000L)
-            runCatching { ConnectionController.getInstance(this@AetherSTApp).preWarm() }
-        }
-
         io.github.immaghzbad.aetherst.shared.platform.Bridge.submitLoginCode = { code ->
             ConnectionController.getInstance(this).submitLoginCode(code)
         }

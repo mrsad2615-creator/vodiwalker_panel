@@ -87,8 +87,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // The user is looking at the app: make sure a warm core is waiting behind the connect switch.
-        runCatching { ConnectionController.getInstance(applicationContext).preWarm() }
+        val controller = ConnectionController.getInstance(applicationContext)
+        // Scout may measure compatible routes in the background, but never starts the VPN/TUN; that remains a user action.
+        runCatching { controller.scanOnAppOpen() }
+        // Keep the existing instant-connect warm core, deferred until the informational scan releases its probes.
+        runCatching { controller.preWarm() }
     }
 
     override fun onDestroy() {

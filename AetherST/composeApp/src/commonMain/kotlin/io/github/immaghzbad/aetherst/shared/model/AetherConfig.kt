@@ -267,33 +267,29 @@ data class AetherConfig(
     /** Keep the tunnel core warm while disconnected so connecting is instant. */
     val instantConnect: Boolean = true,
     /**
-     * Turbo connect ("ultra-fast"): connect first, optimise later. The core is raised at once on the last proven
-     * compatible route (remembered by the scout for 24 h), else on the default route — no search before the connect.
-     * Once usable, one light background pass compares compatible routes, yields while the user is downloading, and
-     * adopts a clearly stronger route through the make-before-break mux when available. Cross-protocol live switches
-     * are declined if that mux is unavailable.
+     * Turbo connect ("ultra-fast"): connect immediately on the last proven compatible route, else the configured
+     * route; this strategy does not wait for a pre-connect search and does not compare routes after connecting.
+     * A disconnected app-open scan may refresh remembered routes; scheduled live comparisons belong to Strong mode.
      */
     val turboConnect: Boolean = false,
-    /** "Best & strongest connection" (Android): a bounded, balanced search across compatible protocols/transports before each connect, then recovery and optional scheduled re-searches. */
+    /** "Best & strongest connection" (Android): app-open and pre-connect scans, then route comparisons only on the selected schedule. */
     val bestConnectionEnabled: Boolean = false,
-    /** Minutes between optional scheduled background re-searches while best-connection mode is on (30 or 60). */
+    /** Minutes between scheduled route comparisons while Strong mode is on (30 or 60). */
     val bestConnectionIntervalMin: Int = 30,
     /**
-     * Last-resort fallback: Psiphon may establish a tunnel only when the user explicitly selected the Psiphon chain
-     * and enabled this option. During live recovery, a direct bridge also requires dual-layer recovery; a
-     * weak-but-answering underlay additionally requires smart-chain egress.
+     * Startup last-resort fallback: Psiphon may establish a tunnel only when the user explicitly selected the Psiphon
+     * chain and enabled this option. It does not create a direct Psiphon bridge in response to live link events.
      */
     val lastResortFallback: Boolean = true,
     /**
-     * Enables two-layer/strong recovery behavior for a Psiphon chain the user explicitly selected and enabled.
-     * This flag never selects Psiphon on its own. A failed selected chain remains fail-closed unless the separately
-     * enabled [lastResortFallback] policy permits a last-resort route change.
+     * Enables keep-alive/retry behavior for a Psiphon chain the user explicitly selected and enabled. This flag never
+     * selects Psiphon on its own. Initial direct-route failure remains fail-closed unless [lastResortFallback] permits
+     * the explicitly selected chain as a startup fallback.
      */
     val dualLayer: Boolean = true,
     /**
      * Smart chain egress for an explicitly selected Psiphon chain: enables chain-specific exit-geography routing and
-     * egress diagnostics. It does not demote the selected chain on speed alone; weak-underlay recovery may use a
-     * direct Psiphon bridge only when this policy and [lastResortFallback] allow it.
+     * egress diagnostics. It does not demote the selected chain on speed alone or create a live direct-route bridge.
      */
     val smartChainEgress: Boolean = true,
 ) {
@@ -414,6 +410,6 @@ data class AetherConfig(
     fun isTorActive(): Boolean = chainProvider == ChainProvider.TOR && torEnabled
 }
 
-/** How the next connect picks its route. NORMAL: the core's own fast scan. TURBO: connect first on the last proven
- * compatible route, then optimise in the background. STRONG: measure compatible routes first, connect on a winner, keep watching. */
+/** How the next connect picks its route. NORMAL: configured route. TURBO: connect immediately on remembered/configured route.
+ * STRONG: measure compatible routes before connecting, then compare only on the selected live schedule. */
 enum class ConnectStrategy { NORMAL, TURBO, STRONG }

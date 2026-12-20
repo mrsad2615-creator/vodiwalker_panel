@@ -6,6 +6,10 @@ import io.github.immaghzbad.aetherst.shared.model.ConnectionStatus
 
 /** Small, pure decisions shared by the connection lifecycle and its regression tests. */
 internal object ConnectionStartPolicy {
+    /** App-open discovery is disconnected-only; transient startup/reconnect states are never eligible. */
+    fun isDisconnectedForAppOpenScan(status: ConnectionStatus): Boolean =
+        status == ConnectionStatus.STOPPED || status == ConnectionStatus.ERROR || status == ConnectionStatus.FAILED
+
     /** A STOPPED status can still conceal a cancelled, partially-started attempt whose resources need teardown. */
     fun maySkipStopTeardown(status: ConnectionStatus, hasOwnedAttempt: Boolean): Boolean =
         status == ConnectionStatus.STOPPED && !hasOwnedAttempt
@@ -69,6 +73,10 @@ internal object ConnectionStartPolicy {
     fun isSelectedChainUnderlayReady(status: ConnectionStatus): Boolean =
         isDataPlaneValidated(status) || status == ConnectionStatus.RUNNING
 
+    /** A scheduled route handoff may commit only while the existing session is live, not failed/reconnecting. */
+    fun maySwitchScheduledRoute(status: ConnectionStatus): Boolean =
+        status == ConnectionStatus.RUNNING || status == ConnectionStatus.TUN_ACTIVE
+
     /** A Psiphon toggle alone is not a selection when another provider owns the configured chain. */
     fun isPsiphonExplicitlySelected(psiphonEnabled: Boolean, chainProvider: ChainProvider): Boolean =
         psiphonEnabled && chainProvider == ChainProvider.PSIPHON
@@ -79,13 +87,16 @@ internal object ConnectionStartPolicy {
         lastResortFallbackEnabled: Boolean,
     ): Boolean = selectedPsiphonChain && lastResortFallbackEnabled
 
-    /** A live recovery bridge requires the selected provider, enabled dual-layer recovery, and last-resort permission. */
-    fun mayStartSelectedPsiphonBridge(
-        selectedPsiphonChain: Boolean,
-        dualLayerEnabled: Boolean,
-        lastResortFallbackEnabled: Boolean,
-    ): Boolean = selectedPsiphonChain && dualLayerEnabled &&
-        mayStartPsiphonLastResort(selectedPsiphonChain, lastResortFallbackEnabled)
+    /** Disconnected app-open discovery retries on the same user-selected 30/60-minute cadence. */
+    fun appOpenScanRetryDelayMs(intervalMinutes: Int): Long = intervalMinutes.coerceIn(30, 60) * 60_000L
+
+    /** Remaining delay is always measured from the original failed scan, so a selection change updates its deadline. */
+    fun appOpenScanRetryRemainingMs(intervalMinutes: Int, scheduledAtNanos: Long, nowNanos: Long): Long {
+        val intervalNanos = appOpenScanRetryDelayMs(intervalMinutes) * 1_000_000L
+        val elapsedNanos = (nowNanos - scheduledAtNanos).coerceAtLeast(0L)
+        val remainingNanos = (intervalNanos - elapsedNanos).coerceAtLeast(0L)
+        return (remainingNanos + 999_999L) / 1_000_000L
+    }
 
     /** A network loss matters to the session only while reconnect is enabled and a live TUN session owns it. */
     fun shouldMarkReconnectingOnNetworkLoss(

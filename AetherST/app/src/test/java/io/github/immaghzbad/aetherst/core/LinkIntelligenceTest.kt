@@ -127,7 +127,7 @@ class LinkIntelligenceTest {
         assertFalse(rejected.switch)
         assertEquals("candidate throughput lacks independent confirmation", rejected.reason)
 
-        val silentRecovery = LinkIntelligence.decide(
+        val unansweredCurrent = LinkIntelligence.decide(
             current = current.copy(ok = false),
             currentSamples = 0,
             best = oneDownload,
@@ -135,10 +135,10 @@ class LinkIntelligenceTest {
             bestReliability = 1f,
             faded = true,
             busy = false,
-            allowSingleSampleRecovery = true,
+            allowSingleSampleRecovery = false,
         )
-        assertTrue("one usable metered sample must be able to restore a silent session", silentRecovery.switch)
-        assertEquals("no live link to keep; one usable recovery sample", silentRecovery.reason)
+        assertFalse("a missing reply is not positive proof that permits a one-download handoff", unansweredCurrent.switch)
+        assertEquals("candidate throughput lacks independent confirmation", unansweredCurrent.reason)
 
         val weakButResponsive = current.copy(latencyMs = LinkJudgement.WEAK_RTT_MS)
         val oneSampleRecovery = LinkIntelligence.decide(

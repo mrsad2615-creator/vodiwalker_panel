@@ -27,69 +27,56 @@ class ConnectionScoutQualityPolicyTest {
     }
 
     @Test
-    fun singleSampleRecoveryRequiresSilenceOrAConfirmedWeakLiveMeasurement() {
-        assertTrue(
-            LinkJudgement.singleSampleRecoveryAllowed(
-                silent = true,
+    fun oneSampleHandoffRequiresAnAnsweredMeasurementThatConfirmsWeakness() {
+        assertFalse(
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
                 currentMeasurementAnswered = false,
                 latencyMs = -1,
                 kbps = -1,
             ),
         )
         assertTrue(
-            LinkJudgement.singleSampleRecoveryAllowed(
-                silent = false,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
                 currentMeasurementAnswered = true,
                 latencyMs = LinkJudgement.WEAK_RTT_MS,
                 kbps = 4_000,
             ),
         )
         assertTrue(
-            LinkJudgement.singleSampleRecoveryAllowed(
-                silent = false,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
                 currentMeasurementAnswered = true,
                 latencyMs = 500,
                 kbps = LinkJudgement.WEAK_KBPS - 1,
             ),
         )
         assertFalse(
-            LinkJudgement.singleSampleRecoveryAllowed(
-                silent = false,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
                 currentMeasurementAnswered = true,
                 latencyMs = 500,
                 kbps = LinkJudgement.WEAK_KBPS,
             ),
         )
         assertFalse(
-            LinkJudgement.singleSampleRecoveryAllowed(
-                silent = false,
-                currentMeasurementAnswered = false,
-                latencyMs = -1,
-                kbps = -1,
-            ),
-        )
-        assertFalse(
-            LinkJudgement.singleSampleRecoveryAllowed(
-                silent = false,
+            LinkJudgement.singleSampleScheduledHandoffAllowed(
                 currentMeasurementAnswered = true,
                 latencyMs = 500,
                 kbps = -1,
             ),
         )
-        assertFalse(
-            LinkJudgement.singleSampleRecoveryAllowed(
-                silent = false,
-                currentMeasurementAnswered = true,
-                latencyMs = 500,
-                kbps = 2_000,
+        assertEquals(
+            2,
+            LinkIntelligence.handoffMinimumThroughputSamples(
+                currentPathUnsuitable = LinkJudgement.singleSampleScheduledHandoffAllowed(
+                    currentMeasurementAnswered = false,
+                    latencyMs = -1,
+                    kbps = -1,
+                ),
             ),
         )
         val recoveryMinimum = LinkIntelligence.handoffMinimumThroughputSamples(currentPathUnsuitable = true)
-        val ordinaryMinimum = LinkIntelligence.handoffMinimumThroughputSamples(currentPathUnsuitable = false)
         assertEquals(1, recoveryMinimum)
-        assertEquals(2, ordinaryMinimum)
         assertFalse(LinkProbe.needsMoreThroughputSamples(samplesTaken = 1, minimumSamples = recoveryMinimum))
-        assertTrue(LinkProbe.needsMoreThroughputSamples(samplesTaken = 1, minimumSamples = ordinaryMinimum))
+        assertTrue(LinkProbe.needsMoreThroughputSamples(samplesTaken = 1, minimumSamples = 2))
     }
 
     @Test

@@ -121,7 +121,7 @@ interface AppStrings {
     val PRESET_CHIP_FLAGSHIP: String
     val INSTANT_CONNECT: String
     val INSTANT_CONNECT_SUB: String
-    /** Turbo connect ("ultra-fast"): connect on the last proven compatible route, then optimize in the background. */
+    /** Turbo connects immediately on the remembered/configured route and skips post-connect route comparisons. */
     val TURBO_CONNECT: String
     val TURBO_CONNECT_SUB: String
     val CONNECT_STRATEGY_TITLE: String
@@ -137,10 +137,6 @@ interface AppStrings {
     val STATUS_TURBO_CONNECTING: String
     /** A tap on a control locked while the tunnel is live. */
     val LOCKED_WHILE_CONNECTED: String
-    /** The chain was released for this session because it was several times slower than the direct link. */
-    val CHAIN_RELEASED_FOR_SPEED: String
-    /** Chip form: "CHAIN OFF · 3.4× slower" ({x} = the factor). */
-    val CHAIN_RELEASED_SHORT: String
     val LAYERS_ACTIVE: String
     val BEST_CONNECTION: String
     val BEST_CONNECTION_SUB: String
@@ -148,6 +144,9 @@ interface AppStrings {
     val BEST_CONN_SEARCHING: String
     val BEST_CONN_TESTING: String
     val BEST_CONN_LOCKED: String
+    val BEST_CONN_SCANNED: String
+    val BEST_CONN_NO_ROUTE: String
+    val BEST_CONN_AUTO_RETRY: String
     val BEST_CONN_SWITCHING: String
     val BEST_CONN_NEXT_CHECK: String
     /** Title of the active link's quality gauge (0–100). */
@@ -158,20 +157,13 @@ interface AppStrings {
     val BEST_CONN_KEEPING: String
     val BEST_CONN_NONE: String
     val BEST_CONN_SWITCHED: String
-    /** Amber tag while the live link has faded and the scout is looking for a stronger one. */
+    /** Amber tag when the last scheduled measurement found weak quality. */
     val BEST_CONN_WEAK: String
     /** The agent's live round trip through the user's own port (label). */
     val AGENT_LIVE_RTT: String
     /** What the agent does while the link is healthy. */
     val AGENT_WATCHING: String
-    val AGENT_WHY_SILENT: String
-    val AGENT_WHY_SLOW: String
-    val AGENT_WHY_THROUGHPUT: String
-    val AGENT_WHY_HEARTBEAT: String
     val AGENT_WHY_SCHEDULED: String
-    val AGENT_WHY_CHAIN: String
-    val AGENT_WHY_TREND: String
-    val AGENT_LEVEL_WIDE: String
     val AGENT_MEMORY: String
     val AGENT_WHY_SWITCH_FAILED: String
     val BEST_CONN_LATENCY: String
@@ -179,14 +171,11 @@ interface AppStrings {
     val BEST_CONN_DATA_NOTE: String
     val LAST_RESORT_FALLBACK: String
     val LAST_RESORT_FALLBACK_SUB: String
-    /** v7 two-layer link switch. */
     val DUAL_LAYER: String
     val DUAL_LAYER_SUB: String
     /** Dashboard badge while the session rides the two-layer link. */
     val DUAL_LAYER_ACTIVE: String
-    val DUAL_LAYER_STANDBY: String
     /** Status suffix while Psiphon runs as a side road for the destinations the core keeps refusing. */
-    val RESCUE_ACTIVE: String
     /** Dashboard status while the two-layer connect is in progress (layer 1: Psiphon road, layer 2: Cloudflare tunnel). */
     val DUAL_LAYER_PHASE_ROAD: String
     val DUAL_LAYER_PHASE_CORE: String

@@ -4,13 +4,13 @@ package io.github.immaghzbad.aetherst.shared.model
 enum class LinkNoticeKind {
     /** Nothing to say: the link is as it was. */
     NONE,
-    /** The direct core route went silent or stayed slow: a measured compatible replacement is being searched. */
+    /** A scheduled Strong comparison is running after its current-link measurement reported weak quality. */
     SEARCHING,
     /** The search ended on a new link that carries traffic. */
     REPLACED,
     /** No usable direct route is available: the configured Psiphon chain runs without that underlay meanwhile. */
     BRIDGED,
-    /** The search found no link that carries traffic; the next one follows. */
+    /** The scheduled comparison found no verified better route; another check follows at the selected interval. */
     NONE_FOUND,
     /** Psiphon was explicitly selected but is not ready yet; the tunnel stays up and Psiphon is retried. */
     PSIPHON_RETRYING,
@@ -24,7 +24,7 @@ enum class LinkNoticeKind {
 
 /**
  * The link event the user is told about: the VPN notification and the dashboard's status line show it while it is
- * current — a searching or bridged notice until the link is confirmed healthy again, the others for two minutes.
+ * current — a scheduled-search or bridged notice until the link is confirmed healthy again, the others for two minutes.
  */
 data class LinkNotice(
     val kind: LinkNoticeKind,

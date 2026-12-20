@@ -72,7 +72,6 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.LinkOff
 import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
@@ -229,11 +228,6 @@ fun DashboardScreen(
     val lockedTap: () -> Unit = {
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
         onShowToast(strings.LOCKED_WHILE_CONNECTED)
-    }
-    // Smart chain egress: say it once when the controller releases the Psiphon chain for this session.
-    val chainReleasedAtTop = Bridge.chainAutoReleasedRatio.collectAsState().value
-    LaunchedEffect(chainReleasedAtTop > 0f) {
-        if (chainReleasedAtTop > 0f) onShowToast(strings.CHAIN_RELEASED_FOR_SPEED)
     }
     CompositionLocalProvider(LocalLockedFeedback provides lockedTap) {
     // The ambient background (gradient + aurora) is painted once by MainScreen behind the pager.
@@ -689,9 +683,6 @@ fun DashboardScreen(
                                 config = config,
                                 onIntervalChange = { minutes -> onUpdateConfig(config.copy(bestConnectionIntervalMin = minutes)) },
                                 scaleFactor = scaleFactor,
-                                strategyEnabled = connectionStatus == ConnectionStatus.STOPPED ||
-                                    connectionStatus == ConnectionStatus.ERROR ||
-                                    connectionStatus == ConnectionStatus.FAILED,
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
@@ -1246,17 +1237,10 @@ fun IosStatusHeroCard(
     // Direct-underlay notices must not hide a separately confirmed, explicitly selected Psiphon egress path.
     val psiphonLayerActive = dualLayer && config.isPsiphonChainSelected() &&
         Bridge.psiphonConnected.collectAsState().value
-    // The chain is up but the direct link carries the session (the chain was clearly slower): said as it is.
-    val chainStandby = Bridge.chainStandby.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
-    // Per-destination side road: Psiphon carries only the sites the core keeps refusing (everything else stays direct).
-    val rescueRoad = Bridge.rescueChainActive.collectAsState().value && connectionStatus == ConnectionStatus.RUNNING
     // Turbo applies to every protocol (the chain too); only Tor and Zero Trust keep the plain path.
     val turboActive = config.turboConnect && !config.torEnabled && config.protocol != AetherProtocol.ZERO_TRUST
-    // Smart chain egress: the controller set this when it released the Psiphon chain for the session.
-    val chainReleasedRatio = Bridge.chainAutoReleasedRatio.collectAsState().value
     // The VPN service's word on the TUN: in TUNNEL mode this is what "connected" is conditioned on.
     val tunActive = Bridge.tunActive.collectAsState().value
-    val chainReleased = chainReleasedRatio > 0f && connectionStatus == ConnectionStatus.RUNNING
     // Route events get their own full-width notice so a long explanation never squeezes the protocol badge.
     val linkNoticeState = Bridge.linkNotice.collectAsState().value
     val linkNotice = linkNoticeText(linkNoticeState, strings, psiphonLayerActive = psiphonLayerActive)
@@ -1269,8 +1253,6 @@ fun IosStatusHeroCard(
             config.connectionMode == ConnectionMode.TUNNEL && !tunActive -> strings.STATUS_RECONNECTING
             else -> (if (config.connectionMode == ConnectionMode.TUNNEL) strings.STATUS_PROTECTED_CONNECTED else strings.STATUS_PROXY_ACTIVE) + when { lastResort -> " · ${strings.FALLBACK_ACTIVE}"
                  dualLayer -> " · ${strings.DUAL_LAYER_ACTIVE}"
-                 chainStandby -> " · ${strings.DUAL_LAYER_STANDBY}"
-                 rescueRoad -> " · ${strings.RESCUE_ACTIVE}"
                 else -> "" }
         }
         ConnectionStatus.STARTING -> when {
@@ -1415,7 +1397,7 @@ fun IosStatusHeroCard(
                     }
                 }
 
-                if ((connectionStatus == ConnectionStatus.RUNNING && connectMs != null) || chainReleased) {
+                if (connectionStatus == ConnectionStatus.RUNNING && connectMs != null) {
                     Spacer(modifier = Modifier.height((6 * scaleFactor).dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -1440,30 +1422,6 @@ fun IosStatusHeroCard(
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
                                         color = IosActiveBlue,
-                                        fontSize = (8.5 * scaleFactor).sp,
-                                        maxLines = 1,
-                                    )
-                                }
-                            }
-                        }
-                        if (chainReleased) {
-                            Surface(shape = RoundedCornerShape(Design.radiusSm), color = IosScanningAmber.copy(alpha = 0.14f)) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.LinkOff,
-                                        contentDescription = null,
-                                        tint = IosScanningAmber,
-                                        modifier = Modifier.size((10 * scaleFactor).dp),
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = strings.CHAIN_RELEASED_SHORT.replace("{x}", formatTenths(chainReleasedRatio)),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = IosScanningAmber,
                                         fontSize = (8.5 * scaleFactor).sp,
                                         maxLines = 1,
                                     )
@@ -2531,10 +2489,6 @@ fun IosProtocolSegmentedControl(
 }
 
 /** "3.4" for 3.42 and "0.8" for 820 ms - pure Kotlin (commonMain has no String.format). */
-private fun formatTenths(value: Float): String {
-    val tenths = (value * 10f).toInt().coerceAtLeast(1)
-    return "${tenths / 10}.${tenths % 10}"
-}
 
 private fun formatConnectSeconds(ms: Long): String {
     val tenths = (ms / 100L).toInt()

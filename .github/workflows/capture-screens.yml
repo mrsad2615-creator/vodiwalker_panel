@@ -76,36 +76,35 @@ jobs:
             design-previews/app/captures/hadaf-tour.mp4
           if-no-files-found: warn
 
-      - name: Commit screenshots back to the branch
+      - name: Commit the captures back to the branch
         if: success()
         run: |
           set -e
           if [ -z "$(ls -A design-previews/app/captures 2>/dev/null)" ]; then
-            echo "no screenshots captured; nothing to commit"
+            echo "nothing captured"
             exit 0
           fi
+          # a 40 MB recording helps nobody; the tour is sized to stay small
+          find design-previews/app/captures -name '*.mp4' -size +14M -delete
           git config user.name "HADAF capture bot"
           git config user.email "capture@hadaf.local"
-          git add design-previews/app/captures
-          if git diff --cached --quiet; then
-            echo "screenshots unchanged"
-            exit 0
-          fi
-          git commit -m "shots: real app screenshots from the emulator ($(date -u +%Y-%m-%dT%H:%MZ))"
-          # the APK staging job pushes to the same branch from the same event
-          for attempt in 1 2 3 4; do
-            git fetch -q origin "${GITHUB_REF_NAME}"
-            git rebase --autostash "origin/${GITHUB_REF_NAME}" >/dev/null 2>&1 || {
-              git rebase --abort || true
-              echo "rebase conflict on attempt ${attempt}"
-              sleep 6
-              continue
-            }
-            if git push origin "HEAD:${GITHUB_REF_NAME}"; then
-              echo "screenshots pushed (attempt ${attempt})"
+          BR="${GITHUB_REF_NAME}"
+          # never rebase: the artifacts are binary, so move HEAD onto the fetched
+          # tip and rebuild the commit from the working tree instead
+          for attempt in 1 2 3 4 5 6; do
+            git fetch -q origin "$BR"
+            git reset -q --mixed "origin/$BR"
+            git add -A design-previews/app/captures
+            if git diff --cached --quiet; then
+              echo "captures unchanged"
               exit 0
             fi
-            sleep 6
+            git commit -q -m "captures: real app stills and screen recording ($(date -u +%Y-%m-%dT%H:%MZ))"
+            if git push -q origin "HEAD:$BR"; then
+              echo "captures pushed (attempt ${attempt})"
+              exit 0
+            fi
+            sleep 5
           done
-          echo "::error::could not push screenshots after 4 attempts"
+          echo "::error::could not push the captures after 6 attempts"
           exit 1

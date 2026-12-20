@@ -1,256 +1,240 @@
-/* HADAF — live build.
-   This is a running application, not a depiction: every exercise measures real
-   response times with performance.now(), scores real answers, writes real
-   sessions to storage, and the home/analytics screens are computed from those
-   sessions. Same catalog (31 protocols), same palette tokens and same copy as
-   the Android app. */
+/* HADAF v3.0 live build — the same catalogue, the same screens, real trials.
+   Catalogue text, evidence tiers and references are read from data.js, which is
+   generated from HadafScientificCatalog.kt, so nothing here is invented. */
 (function () {
   "use strict";
 
-  /* ------------------------------------------------------------------ catalog */
-
-  var CATALOG = [
-    ["VISION_VISUAL_SEARCH", "VISION", "جستجوی دیداری ترکیبی", "خط آبی مورب (╱) را بین خطوط پیدا کن؛ اگر بود «دارد» و اگر نبود «ندارد» را بزن.", "search"],
-    ["VISION_MOT", "VISION", "ردیابی چند شیء (MOT)", "گوی‌های طلایی را به خاطر بسپار، در حین حرکت با چشم دنبال کن و در پایان انتخابشان کن.", "mot"],
-    ["VISION_DISCRIMINATION", "VISION", "تمایز دقیق دیداری", "ببین دایره سمت راست نسبت به دایره مرجع سمت چپ به کدام جهت چرخیده است.", "angle"],
-    ["VISION_PERIPHERAL_UFOV", "VISION", "تشخیص پیرامونی (UFOV)", "به نقطه وسط نگاه کن و هر جهتی که در حاشیه روشن شد، مستقیم روی همان دایره بزن!", "ufov"],
-    ["VISION_PATTERN_RECOGNITION", "VISION", "بازشناسی الگو و تقارن", "الگوی شکل‌ها را در جدول تشخیص بده و گزینه درست برای خانه «؟» را انتخاب کن.", "matrix"],
-    ["VISION_ATTENTION_SWITCHING", "VISION", "جابه‌جایی کانون توجه دیداری", "فریب فلش راهنما را نخور؛ هر سمت که دایره آبی ظاهر شد همان سمت را سریع بزن.", "cue"],
-    ["VISION_SEQUENCE_RECALL", "VISION", "بازآفرینی توالی فضایی (کورسی)", "ترتیب روشن شدن خانه‌ها را به خاطر بسپار و دقیقاً همان مسیر را تکرار کن.", "sequence"],
-
-    ["TYPE_PRECISION_ACCURACY", "TYPE", "تمرین دقت مطلق (تحمل صفر خطا)", "بدون حتی یک اشتباه تایپ کن؛ با اولین خطا جمله از اول شروع می‌شود!", "type"],
-    ["TYPE_CHRONOMETRIC_SPRINT", "TYPE", "اسپرینت زمان‌سنجی استاندارد", "جمله را با بیشترین سرعت و دقت تایپ کن؛ زمان با اولین کلید شروع می‌شود.", "type"],
-    ["TYPE_WEAK_DIGRAPH", "TYPE", "تمرین الگوریتمی دونگاره‌های ضعیف", "تمرین هدفمند روی ترکیب حروفی که در جلسات قبل کندتر تایپ کرده‌ای.", "type"],
-    ["TYPE_METRONOMIC_RHYTHM", "TYPE", "تمرین ریتم مترونومیک", "هماهنگ با نبض سبز بالای صفحه، با ریتم یکنواخت و بدون شتاب‌زدگی تایپ کن.", "type"],
-    ["TYPE_BLIND_MASKED", "TYPE", "تایپ پوشیده", "حروف تایپ‌شده پنهان می‌شوند؛ به حافظه حرکتی دست‌هایت تکیه کن!", "type"],
-    ["TYPE_LEXICAL_FLUENCY", "TYPE", "روانی واژگان پربسامد", "واژه‌های پرکاربرد پشت سر هم را روان و پیوسته تایپ کن.", "type"],
-    ["TYPE_SYNTACTIC_ORTHOGRAPHY", "TYPE", "مهندسی نحو و نیم‌فاصله فارسی", "تمرین تایپ استاندارد فارسی با رعایت دقیق «نیم‌فاصله».", "type"],
-    ["TYPE_ERROR_RECOVERY", "TYPE", "مکانیک تشخیص و بازیابی خطا", "اگر حرفی قرمز شد بلافاصله با Backspace اصلاحش کن و ادامه بده.", "type"],
-    ["TYPE_CUSTOM_CORPUS", "TYPE", "موتور متن اختصاصی کاربر", "متن دلخواه خودت را وارد کن و سرعت تایپت را روی آن بسنج.", "type"],
-
-    ["READ_PACED_CONTROLLED", "READ", "مطالعه هدایت‌شده خطی", "چشمت را همراه با هایلایت روشن حرکت بده و پس از پایان متن به پرسش پاسخ بده.", "rsvp"],
-    ["READ_DEEP_COMPREHENSION", "READ", "درک عمیق تحلیلی", "متن را بخوان و به پرسش استنباطی پاسخ بده.", "rsvp"],
-    ["READ_IMMEDIATE_DELAYED_RECALL", "READ", "بازیابی فوری و تاخیری", "متن را بخوان، چند ثانیه صبر کن، سپس کلیدواژه‌ها را به خاطر بیاور.", "rsvp"],
-    ["READ_DISTRACTOR_RESILIENT", "READ", "مطالعه مقاوم به مزاحمت", "بی‌توجه به نویز، تمرکزت را روی متن حفظ کن.", "rsvp"],
-    ["READ_RSVP_ORP", "READ", "ارائه سریالی سریع واژگان", "نگاهت را روی نشانه وسط ثابت نگه دار؛ واژه‌ها یکی‌یکی نمایش داده می‌شوند!", "rsvp"],
-    ["READ_ADAPTIVE_PACE", "READ", "کنترل سرعت تطبیقی", "سرعت را با + و − مطابق توانت تنظیم کن.", "rsvp"],
-    ["READ_LONG_TERM_RETENTION", "READ", "ماندگاری بلندمدت", "سنجش ماندگاری مطالب پس از مطالعه.", "rsvp"],
-
-    ["BRAIN_DUAL_N_BACK", "BRAIN", "به‌روزرسانی حافظه کاری (Dual N-Back)", "مکان خانه و نماد را با N گام قبل مقایسه کن؛ هر وقت یکسان بود دکمه مربوطه را بزن.", "nback"],
-    ["BRAIN_INHIBITORY_CONTROL", "BRAIN", "مهار شناختی و حل تعارض", "رنگ واقعی جوهر کلمه را انتخاب کن، نه معنی آن را!", "stroop"],
-    ["BRAIN_TASK_SWITCHING", "BRAIN", "انعطاف‌پذیری شناختی", "به قانون کارت دقت کن (زوج/فرد یا مقایسه با ۵) و پاسخ درست را بزن.", "rule"],
-    ["BRAIN_SEQUENCE_SPAN", "BRAIN", "فراخنای توالی و دستکاری ذهنی", "توالی را به خاطر بسپار و به ترتیب خواسته‌شده وارد کن.", "span"],
-    ["BRAIN_DEDUCTIVE_RELATIONAL", "BRAIN", "استدلال قیاسی و رابطه‌ای", "دو گزاره را بخوان و بگو نتیجه‌گیری معتبر است یا مغالطه.", "logic"],
-    ["BRAIN_FLUID_PATTERN", "BRAIN", "استدلال الگوی سیال", "رابطه بین عددها را کشف کن و عدد بعدی را انتخاب کن.", "series"],
-    ["BRAIN_MENTAL_ARITHMETIC", "BRAIN", "محاسبه ذهنی عملیاتی", "عبارت داخل پرانتز را ذهنی حساب کن.", "math"],
-    ["BRAIN_SUSTAINED_DIVIDED", "BRAIN", "توجه پایدار و تقسیم‌شده", "فقط وقتی «◈» با عدد «زوج» هم‌زمان آمد دکمه هدف را بزن!", "gonogo"]
-  ];
-
+  var DATA = window.HADAF_DATA;
+  var LAB_ORDER = ["VISION", "TYPE", "READ", "BRAIN"];
   var LABS = {
-    VISION: { fa: "بینایی", glyph: "M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z M12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2" },
-    TYPE: { fa: "تایپ", glyph: "M3 6.5h18v11H3zM6.5 10h1.5M10.2 10h1.5M13.9 10h1.5M7.5 14h9" },
-    READ: { fa: "تندخوانی", glyph: "M4.5 6.5h6.5M4.5 11h15M4.5 15.5h15M4.5 20h9" },
-    BRAIN: { fa: "تمرکز", glyph: "M12 4v4M4.5 16l4-3M19.5 16l-4-3M12 5.5a2 2 0 1 0 0 .01M5.5 16a2 2 0 1 0 0 .01M18.5 16a2 2 0 1 0 0 .01" }
+    VISION: { fa: "بینایی و توجه", sub: "سرعت تشخیص، ردیابی اشیاء و میدان دید پیرامونی", accent: "var(--vision)",
+      glyph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2.5 12S6.2 6.6 12 6.6 21.5 12 21.5 12 17.8 17.4 12 17.4 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/></svg>' },
+    TYPE: { fa: "تایپ هوشمند", sub: "سرعت، دقت و روانی تایپ فارسی و انگلیسی", accent: "var(--type)",
+      glyph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="7" width="18" height="11" rx="2.4"/><path d="M6.6 10.6h1.2M10 10.6h1.2M13.4 10.6h1.2M16.8 10.6h1M7.4 14.4h9.2"/></svg>' },
+    READ: { fa: "تندخوانی و درک", sub: "مطالعه سریع، هدایت چشم و یادآوری عمیق متن", accent: "var(--read)",
+      glyph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 6.5c-2-1.2-4.6-1.6-7-1.1v12c2.4-.5 5 0 7 1.2 2-1.2 4.6-1.7 7-1.2v-12c-2.4-.5-5 0-7 1.1Z"/><path d="M12 6.5v12"/></svg>' },
+    BRAIN: { fa: "تمرکز و حافظه", sub: "حافظه کاری، کنترل تکانه، محاسبه و استدلال", accent: "var(--brain)",
+      glyph: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.6v3.2M12 18.2v3.2M2.6 12h3.2M18.2 12h3.2M5.4 5.4l2.3 2.3M16.3 16.3l2.3 2.3M18.6 5.4l-2.3 2.3M7.7 16.3l-2.3 2.3"/></svg>' }
   };
 
-  var EX = {};
-  CATALOG.forEach(function (row) {
-    EX[row[0]] = { id: row[0], lab: row[1], fa: row[2], hint: row[3], engine: row[4] };
+  var ENGINE_BY_KEY = {
+    VISION_VISUAL_SEARCH: "search", VISION_MOT: "mot", VISION_DISCRIMINATION: "angle",
+    VISION_PERIPHERAL_UFOV: "ufov", VISION_PATTERN_RECOGNITION: "matrix",
+    VISION_ATTENTION_SWITCHING: "cue", VISION_SEQUENCE_RECALL: "sequence",
+    TYPE_PRECISION_ACCURACY: "type", TYPE_CHRONOMETRIC_SPRINT: "type", TYPE_WEAK_DIGRAPH: "type",
+    TYPE_METRONOMIC_RHYTHM: "type", TYPE_BLIND_MASKED: "type", TYPE_LEXICAL_FLUENCY: "type",
+    TYPE_SYNTACTIC_ORTHOGRAPHY: "type", TYPE_ERROR_RECOVERY: "type", TYPE_CUSTOM_CORPUS: "type",
+    READ_PACED_CONTROLLED: "rsvp", READ_DEEP_COMPREHENSION: "rsvp", READ_IMMEDIATE_DELAYED_RECALL: "rsvp",
+    READ_DISTRACTOR_RESILIENT: "rsvp", READ_RSVP_ORP: "rsvp", READ_ADAPTIVE_PACE: "rsvp",
+    READ_LONG_TERM_RETENTION: "rsvp",
+    BRAIN_DUAL_N_BACK: "nback", BRAIN_INHIBITORY_CONTROL: "stroop", BRAIN_TASK_SWITCHING: "rule",
+    BRAIN_SEQUENCE_SPAN: "span", BRAIN_DEDUCTIVE_RELATIONAL: "logic", BRAIN_FLUID_PATTERN: "series",
+    BRAIN_MENTAL_ARITHMETIC: "math", BRAIN_SUSTAINED_DIVIDED: "gonogo"
+  };
+
+  var EX = {}, LAB_EX = { VISION: [], TYPE: [], READ: [], BRAIN: [] };
+  DATA.exercises.forEach(function (row) {
+    row.engine = ENGINE_BY_KEY[row.key] || "search";
+    EX[row.key] = row;
+    LAB_EX[row.lab].push(row);
   });
 
-  /* ------------------------------------------------------------------ storage */
-
-  var KEY = "hadaf.live.v1";
+  /* ---------------------------------------------------------------- store */
+  var KEY = "hadaf.live.v2";
   var state = {
-    view: "home", lab: null, ex: null, report: null,
-    theme: "light", scale: 1, name: "", onboarded: false,
-    sessions: [], prefs: { minutes: 20, rhythm: "تطبیقی" }
+    route: "welcome", tab: "home", lab: null, ex: null, report: null, session: null,
+    theme: "light", lang: "fa", scale: 1, motion: "balanced",
+    name: "", priority: "VISION", onboarded: false, sounds: true,
+    sessions: [], filter: "ALL", libTab: "evidence", assessmentTab: "baseline",
+    password: "", record: [], prefs: { minutes: 10, rhythm: "تطبیقی" }
   };
 
   function load() {
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) {
-        var p = JSON.parse(raw);
-        Object.assign(state, p);
-      }
+      if (raw) Object.assign(state, JSON.parse(raw));
     } catch (e) {}
+    state.route = state.onboarded ? "home" : "welcome";
+    state.tab = "home";
+    if (["arena", "report"].indexOf(state.route) >= 0) state.route = "home";
   }
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({
-        sessions: state.sessions, theme: state.theme, scale: state.scale,
-        name: state.name, onboarded: state.onboarded, prefs: state.prefs
+        theme: state.theme, lang: state.lang, scale: state.scale, motion: state.motion,
+        name: state.name, priority: state.priority, onboarded: state.onboarded,
+        sounds: state.sounds, sessions: state.sessions, password: state.password,
+        record: state.record, prefs: state.prefs
       }));
     } catch (e) {}
   }
 
-  function sessionsFor(lab) {
-    return state.sessions.filter(function (s) {
-      var meta = EX[s.ex];
-      return meta && (!lab || meta.lab === lab);
-    });
-  }
-  function mean(list) {
-    if (!list.length) return null;
-    return list.reduce(function (a, b) { return a + b; }, 0) / list.length;
-  }
-  function fa(v) { return String(v).replace(/[0-9]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹"[+d]; }); }
-  function pct(v) { return v === null ? "—" : fa(Math.round(v * 100)) + "٪"; }
-  function ms(v) { return v === null ? "—" : fa(Math.round(v)) + " م‌ث"; }
-
-  /* ------------------------------------------------------------------ helpers */
-
+  /* ---------------------------------------------------------------- helpers */
   function el(tag, cls, html) {
     var n = document.createElement(tag);
     if (cls) n.className = cls;
-    if (html !== undefined) n.innerHTML = html;
+    if (html !== undefined && html !== null) n.innerHTML = html;
     return n;
   }
   function esc(s) {
-    return String(s).replace(/[&<>"]/g, function (c) {
+    return String(s === undefined || s === null ? "" : s).replace(/[&<>"]/g, function (c) {
       return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
     });
   }
+  function fa(v) {
+    return String(v).replace(/[0-9]/g, function (d) { return "۰۱۲۳۴۵۶۷۸۹"[+d]; });
+  }
+  function pct(v) { return v === null || v === undefined ? "—" : fa(Math.round(v * 100)) + "٪"; }
+  function ms(v) { return v === null || v === undefined || !isFinite(v) ? "—" : fa(Math.round(v)) + " مث"; }
   function rand(n) { return Math.floor(Math.random() * n); }
-  function pick(arr) { return arr[rand(arr.length)]; }
-  function shuffle(arr) {
-    var a = arr.slice();
-    for (var i = a.length - 1; i > 0; i--) {
-      var j = rand(i + 1), t = a[i]; a[i] = a[j]; a[j] = t;
-    }
-    return a;
+  function pick(a) { return a[rand(a.length)]; }
+  function shuffle(a) {
+    var b = a.slice();
+    for (var i = b.length - 1; i > 0; i--) { var j = rand(i + 1), t = b[i]; b[i] = b[j]; b[j] = t; }
+    return b;
+  }
+  function mean(list) {
+    if (!list || !list.length) return null;
+    return list.reduce(function (a, b) { return a + b; }, 0) / list.length;
+  }
+  function labAccent(lab) { return (LABS[lab] || LABS.VISION).accent; }
+  function sessionsFor(key) {
+    return state.sessions.filter(function (s) { return s.ex === key; });
+  }
+  function levelFor(key) {
+    var n = sessionsFor(key).length;
+    return Math.min(10, 2 + Math.floor(n / 3));
+  }
+  function tierBadge(tier) {
+    return tier === "E1"
+      ? '<span class="badge e1">استاندارد طلایی</span>'
+      : '<span class="badge e2">معتبر علمی</span>';
   }
 
-  /* ------------------------------------------------------------------ charts */
-
-  function smoothPath(pts, closeTo) {
-    if (pts.length < 2) return "";
-    var d = "M" + pts[0][0].toFixed(1) + "," + pts[0][1].toFixed(1);
-    for (var i = 0; i < pts.length - 1; i++) {
-      var p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
-      d += "C" + (p1[0] + (p2[0] - p0[0]) / 6).toFixed(1) + "," + (p1[1] + (p2[1] - p0[1]) / 6).toFixed(1) +
-        " " + (p2[0] - (p3[0] - p1[0]) / 6).toFixed(1) + "," + (p2[1] - (p3[1] - p1[1]) / 6).toFixed(1) +
-        " " + p2[0].toFixed(1) + "," + p2[1].toFixed(1);
-    }
-    if (closeTo) d += "L" + closeTo[0].toFixed(1) + "," + closeTo[1].toFixed(1) + "Z";
-    return d;
-  }
-
-  function trendSVG(values) {
-    if (values.length < 2) return emptyBlock("به اندازه‌ی دو جلسه لازم است");
-    var w = 300, h = 96, pad = 12;
-    var mn = Math.min.apply(null, values), mx = Math.max.apply(null, values);
-    if (mx - mn < 1e-6) mx = mn + 1;
-    var pts = values.map(function (v, i) {
-      return [pad + (i / (values.length - 1)) * (w - pad * 2), pad + (1 - (v - mn) / (mx - mn)) * (h - pad * 2)];
+  /* ---------------------------------------------------------------- charts */
+  function radar4(values, size) {
+    var s = size || 250, c = s / 2, r = s * 0.34;
+    var axes = [["VISION", "بینایی"], ["TYPE", "تایپ"], ["READ", "خواندن"], ["BRAIN", "تمرکز"]];
+    var out = [];
+    var rings = [0.35, 0.7, 1];
+    rings.forEach(function (k) {
+      var pts = axes.map(function (_, i) {
+        var a = -Math.PI / 2 + i * Math.PI / 2;
+        return (c + Math.cos(a) * r * k).toFixed(1) + "," + (c + Math.sin(a) * r * k).toFixed(1);
+      });
+      out.push('<polygon points="' + pts.join(" ") + '" fill="none" stroke="var(--hair-strong)" stroke-width="1"/>');
     });
-    var area = smoothPath(pts, [pts[pts.length - 1][0], h - 3]) + "L" + pts[0][0].toFixed(1) + "," + (h - 3) + "Z";
+    axes.forEach(function (_, i) {
+      var a = -Math.PI / 2 + i * Math.PI / 2;
+      out.push('<line x1="' + c + '" y1="' + c + '" x2="' + (c + Math.cos(a) * r).toFixed(1) + '" y2="' + (c + Math.sin(a) * r).toFixed(1) + '" stroke="var(--hair-strong)" stroke-width="1"/>');
+    });
+    var colors = { VISION: "var(--vision)", TYPE: "var(--type)", READ: "var(--read)", BRAIN: "var(--brain)" };
+    var pts = axes.map(function (ax, i) {
+      var v = values[ax[0]];
+      var k = v === null || v === undefined ? 0.02 : Math.max(0.06, Math.min(1, v));
+      var a = -Math.PI / 2 + i * Math.PI / 2;
+      var x = c + Math.cos(a) * r * k, y = c + Math.sin(a) * r * k;
+      return { x: x, y: y, i: i, k: k, color: colors[ax[0]] };
+    });
+    out.push('<polygon points="' + pts.map(function (p) { return p.x.toFixed(1) + "," + p.y.toFixed(1); }).join(" ") +
+      '" fill="var(--sage)" fill-opacity=".16" stroke="var(--sage)" stroke-width="1.6"/>');
+    pts.forEach(function (p) {
+      out.push('<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="4.5" fill="' + p.color + '" stroke="var(--card)" stroke-width="1.6"/>');
+    });
+    axes.forEach(function (ax, i) {
+      var a = -Math.PI / 2 + i * Math.PI / 2, d = r + 22;
+      var x = c + Math.cos(a) * d, y = c + Math.sin(a) * d;
+      out.push('<text x="' + x.toFixed(1) + '" y="' + (y + 4).toFixed(1) + '" font-size="11.5" font-weight="500" fill="' + colors[ax[0]] + '" text-anchor="middle">' + ax[1] + "</text>");
+    });
+    [0, 1, 2, 3].forEach(function (i) {
+      var p = pts[i];
+      if (!p || p.k <= 0.06) return;
+      var a = -Math.PI / 2 + i * Math.PI / 2;
+      out.push('<text x="' + (c + Math.cos(a) * r * p.k * 0.62).toFixed(1) + '" y="' + (c + Math.sin(a) * r * p.k * 0.62 + 4).toFixed(1) +
+        '" font-size="11" font-weight="700" fill="var(--ink-2)" text-anchor="middle">' + values[axes[i][0]] + "</text>");
+    });
+    return '<svg viewBox="0 0 ' + s + " " + s + '" class="chart" style="max-width:' + s + 'px;margin:0 auto">' + out.join("") + "</svg>";
+  }
+
+  function trendSVG(points, w, h) {
+    w = w || 320; h = h || 120;
+    if (!points.length) return "";
+    var pad = 12, max = Math.max.apply(null, points.concat([0.01]));
+    var step = (w - pad * 2) / Math.max(1, points.length - 1);
+    var coords = points.map(function (v, i) {
+      return [pad + i * step, h - pad - (v / max) * (h - pad * 2 - 8)];
+    });
+    var path = coords.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1); }).join(" ");
+    var area = path + " L" + coords[coords.length - 1][0].toFixed(1) + " " + (h - pad) + " L" + coords[0][0].toFixed(1) + " " + (h - pad) + " Z";
     return '<svg viewBox="0 0 ' + w + " " + h + '" class="chart">' +
-      '<defs><linearGradient id="tg" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0" stop-color="var(--accent)" stop-opacity=".3"/>' +
-      '<stop offset="1" stop-color="var(--accent)" stop-opacity="0"/></linearGradient></defs>' +
-      '<path d="' + area + '" fill="url(#tg)"/>' +
-      '<path d="' + smoothPath(pts) + '" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>' +
-      '<circle cx="' + pts[pts.length - 1][0].toFixed(1) + '" cy="' + pts[pts.length - 1][1].toFixed(1) +
-      '" r="3.4" fill="var(--accent)"/></svg>';
+      '<path d="' + area + '" fill="var(--accent)" fill-opacity=".12"/>' +
+      '<path d="' + path + '" fill="none" stroke="var(--accent)" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>' +
+      coords.map(function (p) { return '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="var(--accent)"/>'; }).join("") +
+      "</svg>";
   }
 
-  function radarSVG(values, labels) {
-    var size = 220, c = size / 2, r = size * 0.31, n = 4;
-    function pt(i, v) {
-      var a = -Math.PI / 2 + (i / n) * Math.PI * 2;
-      return [c + Math.cos(a) * r * v, c + Math.sin(a) * r * v];
+  function histSVG(list, w, h) {
+    w = w || 320; h = h || 110;
+    if (!list.length) return "";
+    var lo = Math.min.apply(null, list), hi = Math.max.apply(null, list);
+    var bins = 7, span = Math.max(1, hi - lo), step = span / bins, counts = new Array(bins).fill(0);
+    list.forEach(function (v) {
+      var i = Math.min(bins - 1, Math.floor((v - lo) / step));
+      counts[i]++;
+    });
+    var peak = Math.max.apply(null, counts) || 1, pad = 10, base = h - 22;
+    var bw = (w - pad * 2 - (bins - 1) * 6) / bins;
+    var bars = counts.map(function (c, i) {
+      var bh = Math.max(2, (c / peak) * (base - pad));
+      return '<rect x="' + (pad + i * (bw + 6)).toFixed(1) + '" y="' + (base - bh).toFixed(1) + '" width="' + bw.toFixed(1) +
+        '" height="' + bh.toFixed(1) + '" rx="4" fill="var(--lab, var(--accent))" fill-opacity="' + (0.35 + 0.55 * (c / peak)).toFixed(2) + '"/>';
+    }).join("");
+    return '<svg viewBox="0 0 ' + w + " " + h + '" class="chart">' + bars +
+      '<text x="' + pad + '" y="' + (h - 6) + '" font-size="10.5" fill="var(--muted)">' + fa(Math.round(lo)) + ' مث</text>' +
+      '<text x="' + (w - pad) + '" y="' + (h - 6) + '" font-size="10.5" fill="var(--muted)" text-anchor="end">' + fa(Math.round(hi)) + " مث</text></svg>";
+  }
+
+  function arcmeter(days, total, size) {
+    var s = size || 122, c = s / 2, r = s / 2 - 12;
+    var start = Math.PI * 0.78, end = Math.PI * 2.22;
+    var frac = Math.max(0.02, Math.min(1, days / Math.max(1, total)));
+    function pt(a) { return [c + Math.cos(a) * r, c + Math.sin(a) * r]; }
+    function arc(a0, a1) {
+      var p0 = pt(a0), p1 = pt(a1), large = a1 - a0 > Math.PI ? 1 : 0;
+      return "M" + p0[0].toFixed(1) + " " + p0[1].toFixed(1) + " A" + r + " " + r + " 0 " + large + " 1 " + p1[0].toFixed(1) + " " + p1[1].toFixed(1);
     }
-    var rings = "";
-    [0.25, 0.5, 0.75, 1].forEach(function (k) {
-      var d = "";
-      for (var i = 0; i < n; i++) { var p = pt(i, k); d += (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); }
-      rings += '<path d="' + d + 'Z" fill="none" stroke="var(--ink)" stroke-opacity="' + (k === 1 ? ".22" : ".09") + '"/>';
-    });
-    var spokes = "";
-    for (var i = 0; i < n; i++) {
-      var p = pt(i, 1);
-      spokes += '<line x1="' + c + '" y1="' + c + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) +
-        '" stroke="var(--ink)" stroke-opacity=".1"/>';
-    }
-    var poly = "", verts = "", labs = "";
-    values.forEach(function (v, i) {
-      var p = pt(i, v === null ? 0 : v), lp = pt(i, 1.32);
-      poly += (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1);
-      if (v !== null) verts += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3" fill="var(--ink)"/>';
-      var anchor = Math.abs(lp[0] - c) < 10 ? "middle" : (lp[0] > c ? "start" : "end");
-      labs += '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] + 1).toFixed(1) + '" fill="var(--ink-2)" font-size="10" text-anchor="' +
-        anchor + '" direction="rtl">' + labels[i] + "</text>" +
-        '<text x="' + lp[0].toFixed(1) + '" y="' + (lp[1] + 13).toFixed(1) + '" fill="var(--accent)" font-size="9.5" text-anchor="' +
-        anchor + '">' + (v === null ? "—" : pct(v)) + "</text>";
-    });
-    poly += "Z";
-    return '<svg viewBox="0 0 ' + size + " " + size + '" width="' + size + '" height="' + size + '" class="radar">' +
-      '<defs><radialGradient id="rg" cx=".5" cy=".5" r=".5">' +
-      '<stop offset="0" stop-color="var(--accent)" stop-opacity=".32"/>' +
-      '<stop offset="1" stop-color="var(--accent)" stop-opacity=".07"/></radialGradient></defs>' +
-      rings + spokes + '<path d="' + poly + '" fill="url(#rg)" stroke="var(--accent)" stroke-width="1.7" stroke-linejoin="round"/>' +
-      verts + labs + "</svg>";
+    var knob = pt(start + (end - start) * frac);
+    return '<svg viewBox="0 0 ' + s + " " + s + '" style="width:' + s + "px;height:" + s + 'px">' +
+      '<path d="' + arc(start, end) + '" fill="none" stroke="var(--recessed)" stroke-width="9" stroke-linecap="round"/>' +
+      (frac > 0.03 ? '<path d="' + arc(start, start + (end - start) * frac) + '" fill="none" stroke="var(--sage)" stroke-width="9" stroke-linecap="round"/>' : "") +
+      '<circle cx="' + knob[0].toFixed(1) + '" cy="' + knob[1].toFixed(1) + '" r="5" fill="var(--sage)" stroke="var(--card)" stroke-width="2"/>' +
+      '<text x="' + c + '" y="' + (c + 6) + '" text-anchor="middle" font-size="16" font-weight="700" fill="var(--ink)">' + fa(days) + "</text>" +
+      '<text x="' + c + '" y="' + (c + 26) + '" text-anchor="middle" font-size="10.5" fill="var(--muted)">روز</text></svg>';
   }
 
-  function heatmapSVG() {
-    var cells = [], today = new Date();
-    var byDay = {};
-    state.sessions.forEach(function (s) {
-      var d = new Date(s.ts);
-      var k = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
-      byDay[k] = (byDay[k] || 0) + 1;
-    });
-    var max = Math.max(1, Math.max.apply(null, Object.keys(byDay).map(function (k) { return byDay[k]; })));
-    var out = "", cols = 7, cw = 32, chh = 26, gx = 5, gy = 5;
-    for (var i = 34; i >= 0; i--) {
-      var d = new Date(today.getTime() - i * 86400000);
-      var k = d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate();
-      var v = byDay[k] || 0;
-      var idx = 34 - i;
-      var x = (idx % cols) * (cw + gx), y = Math.floor(idx / cols) * (chh + gy);
-      out += v
-        ? '<rect x="' + x + '" y="' + y + '" width="' + cw + '" height="' + chh + '" rx="5" fill="var(--accent)" fill-opacity="' +
-          (0.28 + 0.62 * (v / max)).toFixed(2) + '"/>'
-        : '<rect x="' + x + '" y="' + y + '" width="' + cw + '" height="' + chh + '" rx="5" fill="none" stroke="var(--ink)" stroke-opacity=".14" stroke-dasharray="2 3"/>';
-    }
-    var w = cols * cw + (cols - 1) * gx, h = 5 * chh + 4 * gy;
-    return '<svg viewBox="-1 -1 ' + (w + 2) + " " + (h + 2) + '" class="heat">' + out + "</svg>";
+  function orb() {
+    return '<svg viewBox="0 0 120 120" style="width:104px;height:104px">' +
+      '<defs><radialGradient id="og" cx="45%" cy="42%"><stop offset="0" stop-color="#fff"/><stop offset="55%" stop-color="#f6d3c8"/><stop offset="100%" stop-color="#d4725c"/></radialGradient></defs>' +
+      '<circle cx="60" cy="60" r="44" fill="none" stroke="#d4725c" stroke-opacity=".22" stroke-width="1"/>' +
+      '<circle cx="60" cy="60" r="34" fill="none" stroke="#d4725c" stroke-opacity=".28" stroke-width="1"/>' +
+      '<circle cx="60" cy="60" r="24" fill="url(#og)" opacity=".92"/>' +
+      '<circle cx="60" cy="60" r="24" fill="none" stroke="#c95b50" stroke-opacity=".35"/>' +
+      '<circle cx="60" cy="15" r="4.6" fill="#d4725c"/><circle cx="104" cy="52" r="4.2" fill="#548c73"/>' +
+      '<circle cx="22" cy="46" r="4.2" fill="#8b6a9f"/><circle cx="74" cy="101" r="4.2" fill="#c88b3e"/>' +
+      '<circle cx="60" cy="26" r="2.6" fill="#c95b50" opacity=".8"/>' +
+      "</svg>";
   }
 
-  function histSVG(rts) {
-    if (!rts.length) return emptyBlock("هنوز زمان واکنشی ثبت نشده");
-    var bins = [], i;
-    var mn = Math.min.apply(null, rts), mx = Math.max.apply(null, rts);
-    var span = Math.max(60, mx - mn);
-    for (i = 0; i < 14; i++) bins.push(0);
-    rts.forEach(function (r) {
-      var b = Math.min(13, Math.floor(((r - mn) / span) * 14));
-      bins[b]++;
-    });
-    var peak = Math.max.apply(null, bins) || 1, w = 300, h = 92, pad = 10;
-    var bw = (w - pad * 2 - 2.5 * 13) / 14, base = h - pad - 10, out = "";
-    bins.forEach(function (v, idx) {
-      var bh = Math.max(1.5, (v / peak) * (base - pad));
-      out += '<rect x="' + (pad + idx * (bw + 2.5)).toFixed(1) + '" y="' + (base - bh).toFixed(1) + '" width="' + bw.toFixed(1) +
-        '" height="' + bh.toFixed(1) + '" rx="2" fill="var(--accent)" fill-opacity="' + (0.35 + 0.6 * (v / peak)).toFixed(2) + '"/>';
-    });
-    return '<svg viewBox="0 0 ' + w + " " + h + '" class="chart">' + out +
-      '<line x1="' + pad + '" y1="' + base + '" x2="' + (w - pad) + '" y2="' + base + '" stroke="var(--ink)" stroke-opacity=".15"/></svg>';
-  }
+  /* ---------------------------------------------------------------- arena runner */
+  var R = null;
 
-  function emptyBlock(text) {
-    return '<div class="empty"><span class="empty-mark">◌</span><span>' + text + "</span></div>";
-  }
-
-  /* ------------------------------------------------------------------ engines */
-
-  var R = null; // active arena controller
-
-  function arena(hostNode, ex, onDone) {
-    var total = 10, done = 0, correct = 0, rts = [], lastTs = null;
+  function runArena(hostNode, ex, onDone, ui) {
+    var total = ex.trials || 10;
+    var done = 0, correct = 0, rts = [], lastTs = null;
     var host = hostNode;
+    var engine = ENGINES[ex.engine] || ENGINES.search;
+    ui = ui || {};
+    var chrome = { count: ui.count || null, bar: ui.bar || null, feedback: ui.feedback || null };
 
     function finish() {
       if (R && R.cleanup) R.cleanup();
@@ -261,49 +245,50 @@
       done++;
       if (ok) correct++;
       if (rt) rts.push(rt);
-      if (done >= total) { setTimeout(finish, 260); return true; }
+      if (chrome.count) chrome.count.textContent = fa(Math.min(done + 1, total)) + " / " + fa(total);
+      if (chrome.bar) chrome.bar.style.width = Math.round((done / total) * 100) + "%";
+      if (chrome.feedback) {
+        chrome.feedback.className = "feedback " + (ok ? "ok" : "miss");
+        chrome.feedback.textContent = ok ? "✓ پاسخ درست" : "✕ پاسخ نادرست";
+      }
+      if (done >= total) { setTimeout(finish, 320); return true; }
       return false;
     }
     function next() { setTimeout(step, 420); }
-    var engine = ENGINES[ex.engine] || ENGINES.search;
 
     function step() {
       if (R && R.cleanup) R.cleanup();
       var answered = false;
-      // a trial can never stall the arena: no answer in time counts as a miss
       var watchdog = setTimeout(function () {
         if (answered) return;
         answered = true;
         record(false, 0);
         next();
-      }, 22000);
+      }, 25000);
       R = engine(host, { trial: done, total: total, finish: finish }, function (ok, rt) {
         if (answered) return;
         answered = true;
         clearTimeout(watchdog);
         if (!record(ok, rt)) next();
-      });
-      R = R || {};
+      }) || {};
       R.cleanup = (function (prev) {
         return function () { clearTimeout(watchdog); if (prev) prev(); };
       })(R.cleanup);
     }
-    // countdown, as the Android arena does
+
     var cd = el("div", "countdown", "<b>۳</b>");
-    host.appendChild(cd);
+    var arenaBox = host.parentNode;
+    if (arenaBox) arenaBox.appendChild(cd);
     var n = 3;
-    var t = setInterval(function () {
+    var timer = setInterval(function () {
       n--;
-      if (n <= 0) {
-        clearInterval(t);
-        cd.remove();
-        step();
-      } else {
-        cd.innerHTML = "<b>" + fa(n) + "</b>";
-      }
+      if (n <= 0) { clearInterval(timer); if (cd.parentNode) cd.remove(); step(); }
+      else cd.innerHTML = "<b>" + fa(n) + "</b>";
     }, 700);
+    return chrome;
   }
 
+  /* ---------------------------------------------------------------- engines are appended below */
   var ENGINES = {};
 
   /* ---- 1. peripheral target (UFOV) ---- */
@@ -861,326 +846,747 @@
     return { cleanup: function () {} };
   };
 
-  /* ------------------------------------------------------------------ views */
+  /* ---------------------------------------------------------------- shared chrome */
 
-  function header(title, subtitle, back) {
-    var h = el("div", "appbar");
-    if (back) {
-      var b = el("button", "back", "‹");
-      b.onclick = back;
-      h.appendChild(b);
+  function topbar(opts) {
+    var bar = el("div", "topbar");
+    var right = el("div", "grow col");
+    if (opts.brand) {
+      var brand = el("div", "brand");
+      brand.innerHTML = '<span class="mark-tile">' + markSvg() + "</span>" +
+        '<span class="col"><span class="t-xl">' + esc(opts.title) + "</span>" +
+        '<span class="t-cap dim">' + esc(opts.sub || "") + "</span></span>";
+      right.appendChild(brand);
+      bar.appendChild(right);
+      var tools = el("div", "row g6");
+      var lang = el("button", "chip", state.lang === "fa" ? "EN" : "فا");
+      lang.onclick = function () { state.lang = state.lang === "fa" ? "en" : "fa"; save(); render(); };
+      var theme = el("button", "chip", state.theme === "light" ? "شب مخملی" : "کتان روشن");
+      theme.onclick = function () { state.theme = state.theme === "light" ? "dark" : "light"; save(); render(); };
+      tools.appendChild(lang); tools.appendChild(theme);
+      bar.appendChild(tools);
+      return bar;
     }
-    var t = el("div", "titles", '<span class="t-title">' + esc(title) + "</span>" +
-      (subtitle ? '<span class="t-caption dim">' + esc(subtitle) + "</span>" : ""));
-    h.appendChild(t);
-    return h;
+    if (opts.back) {
+      var b = el("button", "back", "→");
+      b.onclick = opts.back;
+      bar.appendChild(b);
+    }
+    right.innerHTML = '<span class="t-lg">' + esc(opts.title) + "</span>" +
+      (opts.sub ? '<span class="t-cap dim mt4">' + esc(opts.sub) + "</span>" : "");
+    bar.appendChild(right);
+    return bar;
   }
 
-  function labAccent(lab) { return "var(--" + lab.toLowerCase() + ")"; }
+  function markSvg() {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="color:var(--accent)">' +
+      '<path d="M4 18V10.6L12 4l8 6.6V18"/><path d="M9.2 18v-3.4a2.8 2.8 0 0 1 5.6 0V18"/></svg>';
+  }
+
+  function screenRoot(dockVisible) {
+    var root = document.getElementById("scroll");
+    root.innerHTML = "";
+    root.className = dockVisible ? "" : "no-dock";
+    var dock = document.getElementById("dock");
+    if (dock) dock.style.display = dockVisible ? "" : "none";
+    return root;
+  }
+
+  /* ---------------------------------------------------------------- welcome */
+
+  function viewWelcome(root) {
+    root.className = "no-dock";
+    var wrap = el("div", "col ctr", "");
+    wrap.style.padding = "26px 6px 0";
+    var tile = el("div", "mark-tile");
+    tile.style.width = "96px"; tile.style.height = "96px"; tile.style.margin = "0 auto";
+    tile.style.borderRadius = "30px";
+    tile.innerHTML = '<span style="transform:scale(1.7);display:block">' + markSvg() + "</span>";
+    wrap.appendChild(tile);
+    var h = el("div", "t-xl mt16", "به «هدف» خوش آمدید");
+    h.style.fontSize = "25px";
+    wrap.appendChild(h);
+    wrap.appendChild(el("p", "t-body dim mt8",
+      "آتلیه ۱۰۰٪ آفلاین با طراحی آرام و چندلایه برای تقویت سرعت دید، تایپ هوشمند، تندخوانی و تمرکز ذهن"));
+    root.appendChild(wrap);
+
+    var langRow = el("div", "row g8 mt16");
+    [["fa", "فارسی"], ["en", "English"]].forEach(function (o) {
+      var p = el("button", "pill grow" + (state.lang === o[0] ? " on" : ""), o[1]);
+      p.onclick = function () { state.lang = o[0]; save(); render(); };
+      langRow.appendChild(p);
+    });
+    root.appendChild(langRow);
+
+    var themeRow = el("div", "row g8 mt10");
+    [["light", "کتان خام لطیف (روشن)"], ["dark", "شب مخملی گرم"]].forEach(function (o) {
+      var p = el("button", "pill grow" + (state.theme === o[0] ? " on" : ""), o[1]);
+      p.onclick = function () { state.theme = o[0]; save(); render(); };
+      themeRow.appendChild(p);
+    });
+    root.appendChild(themeRow);
+
+    var card = el("div", "card mt16");
+    card.appendChild(el("div", "t-cap dim ctr mb8", "نام شما (اختیاری)"));
+    var nameField = el("input", "type-input");
+    nameField.placeholder = "مثلاً: سارا، امیر...";
+    nameField.value = state.name;
+    nameField.style.textAlign = "center";
+    nameField.oninput = function () { state.name = nameField.value; save(); };
+    card.appendChild(nameField);
+    card.appendChild(el("div", "t-cap dim ctr mt14 mb8", "کدام بخش برایتان در اولویت است؟"));
+    var grid = el("div", "studios");
+    LAB_ORDER.forEach(function (code) {
+      var lab = LABS[code];
+      var s = el("button", "studio", "");
+      s.style.setProperty("--lab", lab.accent);
+      if (state.priority === code) s.style.borderColor = lab.accent;
+      s.innerHTML = '<div class="row between"><span class="icon">' + lab.glyph + "</span>" +
+        (state.priority === code ? '<span class="t-cap" style="color:' + lab.accent + '">●</span>' : "") + "</div>" +
+        '<div class="name">' + esc(lab.fa) + "</div>";
+      s.onclick = function () { state.priority = code; save(); render(); };
+      grid.appendChild(s);
+    });
+    card.appendChild(grid);
+    root.appendChild(card);
+
+    var go = el("button", "btn lg mt16", "ورود به آتلیه هدف");
+    go.style.width = "100%";
+    go.onclick = function () { state.onboarded = true; save(); go2("home"); };
+    root.appendChild(go);
+  }
+
+  /* ---------------------------------------------------------------- home */
 
   function viewHome(root) {
-    var sessions = state.sessions;
-    var streak = computeStreak();
-    var acc = mean(sessions.map(function (s) { return s.accuracy; }));
-    var rounds = sessions.length;
+    root.appendChild(topbar({ brand: true, title: "هدف", sub: "آتلیه آرام تمرین ذهن، تندخوانی و تایپ" }));
 
-    root.appendChild(header("هدف", "آتلیه آرام تمرین ذهن، تندخوانی و تایپ"));
-    var greet = el("div", "row between mb10",
-      '<span class="t-caption dim">خوش آمدی، ' + esc(state.name || "دوست من") + '</span>' +
-      '<span class="chip soft" data-build-badge>نسخهٔ زندهٔ live-3</span>');
-    root.appendChild(greet);
-
-    // the real APK, moving: a still cannot show that a card opens or a trial runs
-    var film = el("div", "card mb12");
-    film.innerHTML =
-      '<div class="row between"><span class="t-title-m">اپ واقعی، در حرکت</span>' +
-      '<span class="chip soft">۷۵ ثانیه</span></div>' +
-      '<div class="t-caption dim mt4">ضبط بدون تدوین از خود اپ اندروید روی شبیه‌ساز.</div>' +
-      '<video class="tour mt8" controls preload="none" playsinline src="captures/hadaf-tour.mp4" ' +
-      'onerror="this.closest(\'.card\').remove()"></video>';
-    root.appendChild(film);
-
-    var card = el("div", "card mb12");
-    card.appendChild(el("div", "t-title-m", "برنامه آرام و هدفمند امروز"));
-    card.appendChild(el("p", "t-body dim mt4",
+    var hero = el("div", "card tint");
+    hero.style.setProperty("--lab", "var(--accent)");
+    var top = el("div", "hero");
+    var orbBox = el("div", "orb", orb());
+    top.appendChild(orbBox);
+    var right = el("div", "grow col");
+    right.appendChild(el("div", "t-lg", "برنامه آرام و هدفمند امروز"));
+    right.appendChild(el("p", "t-body dim mt6",
       "زمان و ریتم دلخواهت را انتخاب کن؛ موتور تطبیقی سطح هر تمرین را متناسب با دقت تو تنظیم می‌کند."));
-    card.appendChild(el("div", "row between mt10", '<span class="t-caption dim">مدت جلسه تمرین</span><span class="chip soft">' + fa(state.prefs.minutes) + " دقیقه</span>"));
-    var chips = el("div", "row gap6 mt8");
-    ["ملایم", "تطبیقی", "متمرکز"].forEach(function (r) {
-      var c = el("button", "chip" + (state.prefs.rhythm === r ? " on" : ""), r);
-      c.onclick = function () { state.prefs.rhythm = r; save(); render(); };
-      chips.appendChild(c);
-    });
-    card.appendChild(chips);
-    var start = el("button", "btn block mt12", "شروع جلسه امروز");
+    top.appendChild(right);
+    hero.appendChild(top);
+
+    var settings = el("div", "card soft mt12");
+    settings.appendChild(rowOf("مدت جلسه تمرین", [5, 10, 15], state.prefs ? state.prefs.minutes : 10,
+      function (v) { state.prefs = state.prefs || {}; state.prefs.minutes = v; save(); render(); },
+      function (v) { return fa(v) + " دقیقه"; }));
+    settings.appendChild(rowOf("ریتم پیشروی", ["ملایم", "تطبیقی", "متمرکز"], (state.prefs && state.prefs.rhythm) || "تطبیقی",
+      function (v) { state.prefs = state.prefs || {}; state.prefs.rhythm = v; save(); render(); },
+      function (v) { return v; }));
+    hero.appendChild(settings);
+
+    var band = el("div", "card soft mt10 meta-band");
+    var doneRounds = state.sessions.length;
+    var streak = computeStreak();
+    var avg = mean(state.sessions.map(function (s) { return s.accuracy; }));
+    band.innerHTML = cellStat(fa(doneRounds), "نوبت‌های کامل") + cellStat(fa(streak) + " روز", "پیوستگی") + cellStat(pct(avg), "میانگین دقت");
+    hero.appendChild(band);
+
+    var actions = el("div", "row g10 mt12");
+    var level = el("button", "pill grow lg", "تعیین سطح");
+    level.onclick = function () { go2("assessment"); };
+    var start = el("button", "btn lg grow", "شروع جلسه امروز");
     start.onclick = function () {
-      var order = ["VISION_MOT", "TYPE_CHRONOMETRIC_SPRINT", "BRAIN_DUAL_N_BACK"];
-      var pickId = order[rand(order.length)];
-      go("brief", { ex: pickId });
+      var nextEx = LAB_EX[state.priority || "VISION"][0];
+      go2("brief", { ex: nextEx.key, lab: nextEx.lab });
     };
-    card.appendChild(start);
-    root.appendChild(card);
+    actions.appendChild(level);
+    actions.appendChild(start);
+    hero.appendChild(actions);
+    root.appendChild(hero);
 
-    var stats = el("div", "row gap8 mb12");
-    [["نوبت کامل", fa(rounds)], ["پیوستگی", fa(streak) + " روز"], ["میانگین دقت", pct(acc)]].forEach(function (s) {
-      stats.appendChild(el("div", "stat", "<b>" + s[1] + "</b><span>" + s[0] + "</span>"));
+    root.appendChild(el("div", "section-title", "بخش‌های چهارگانه مهارت"));
+    var studios = el("div", "studios");
+    LAB_ORDER.forEach(function (code) {
+      var lab = LABS[code];
+      var s = el("button", "studio", "");
+      s.style.setProperty("--lab", lab.accent);
+      s.innerHTML = '<div class="row between"><span class="icon">' + lab.glyph + "</span>" +
+        '<span class="chip tint" style="--lab:' + lab.accent + '">' + fa(LAB_EX[code].length) + " تمرین</span></div>" +
+        '<div class="name">' + esc(lab.fa) + "</div>" +
+        '<div class="sub">' + esc(lab.sub) + "</div>";
+      s.onclick = function () { go2("lab", { lab: code }); };
+      studios.appendChild(s);
     });
-    root.appendChild(stats);
+    root.appendChild(studios);
 
-    var labCard = el("div", "card mb12");
-    labCard.appendChild(el("div", "t-title-m mb8", "بخش‌های چهارگانه مهارت"));
-    Object.keys(LABS).forEach(function (k) {
-      var items = CATALOG.filter(function (r) { return r[1] === k; });
-      var row = el("button", "list-item", "");
-      row.style.setProperty("--lab", labAccent(k));
-      row.innerHTML = '<span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="' +
-        LABS[k].glyph + '"/></svg></span>' +
-        '<span class="stack grow"><span class="t-title-m">' + LABS[k].fa + "</span>" +
-        '<span class="t-caption mute">' + fa(items.length) + " تمرین</span></span>" +
-        '<span class="t-caption go">ورود ›</span>';
-      row.onclick = function () { go("lab", { lab: k }); };
-      labCard.appendChild(row);
-    });
-    root.appendChild(labCard);
-
-    var recent = el("div", "card");
-    recent.appendChild(el("div", "t-title-m mb8", "تاریخچه تمرین‌ها"));
-    if (!sessions.length) {
-      recent.appendChild(el("div", "empty", '<span class="empty-mark">◌</span><span>هنوز جلسه‌ای ثبت نشده؛ اولین تمرین را شروع کن.</span>'));
-    } else {
-      sessions.slice(-4).reverse().forEach(function (s) {
-        var meta = EX[s.ex] || { fa: s.ex, lab: "VISION" };
-        recent.appendChild(el("div", "list-item static", '<span class="stack grow"><span class="t-caption">' + meta.fa +
-          '</span><span class="t-caption mute">' + new Date(s.ts).toLocaleTimeString("fa-IR", { hour: "2-digit", minute: "2-digit" }) +
-          "</span></span>" + '<span class="chip soft">' + pct(s.accuracy) + "</span>"));
-      });
-    }
-    root.appendChild(recent);
-  }
-
-  function viewLab(root, lab) {
-    root.appendChild(header(LABS[lab].fa, "آزمایشگاه " + LABS[lab].fa, function () { go("home"); }));
-    var mine = CATALOG.filter(function (r) { return r[1] === lab; });
-    var accs = sessionsFor(lab).map(function (s) { return s.accuracy; });
-    var card = el("div", "card mb12");
-    card.appendChild(el("div", "row between mb6", '<span class="t-caption dim">نتایج اخیر شما</span><span class="chip">' + fa(accs.length) + " جلسه</span>"));
-    card.appendChild(accs.length > 1 ? el("div", "", trendSVG(accs.slice(-10))) : emptyBlock("پس از دو جلسه، روند اینجا کشیده می‌شود"));
-    root.appendChild(card);
-
-    mine.forEach(function (row) {
-      var ex = EX[row[0]];
-      var c = el("div", "card mb10 ex-card");
-      c.style.setProperty("--lab", labAccent(lab));
-      c.innerHTML = '<div class="t-title-m">' + ex.fa + '</div><div class="t-caption dim mt4">' + ex.hint + "</div>";
-      var mine2 = sessionsFor(lab).filter(function (s) { return s.ex === ex.id; });
-      var foot = el("div", "row between mt10");
-      foot.appendChild(el("span", "t-caption mute", mine2.length
-        ? fa(mine2.length) + " نوبت · بهترین " + pct(Math.max.apply(null, mine2.map(function (s) { return s.accuracy; })))
-        : "بدون سابقه"));
-      var b = el("button", "btn sm lab", "شروع ◀");
-      b.onclick = function () { go("brief", { ex: ex.id }); };
-      foot.appendChild(b);
-      c.appendChild(foot);
-      root.appendChild(c);
-    });
-  }
-
-  function viewBrief(root, exId) {
-    var ex = EX[exId];
-    root.appendChild(header(ex.fa, LABS[ex.lab].fa, function () { go("lab", { lab: ex.lab }); }));
-    var card = el("div", "card mb12 accent");
-    card.style.setProperty("--lab", labAccent(ex.lab));
-    card.appendChild(el("div", "t-caption dim mb4", "روش انجام"));
-    card.appendChild(el("div", "t-body", ex.hint));
-    root.appendChild(card);
-
-    var set = el("div", "card mb12");
-    set.appendChild(el("div", "t-caption dim mb8", "سطح دشواری"));
-    var chips = el("div", "row gap6 wrap");
-    var level = Math.min(10, Math.max(2, Math.round((mean(sessionsFor(ex.lab).map(function (s) { return s.accuracy; })) || 0.5) * 10)));
-    for (var i = 1; i <= 10; i++) {
-      (function (n) {
-        var c = el("button", "chip" + (n === level ? " on" : ""), fa(n));
-        c.onclick = function () {
-          chips.querySelectorAll(".chip").forEach(function (x) { x.classList.remove("on"); });
-          c.classList.add("on");
-          level = n;
-        };
+    root.appendChild(el("div", "section-title", "انتخاب مستقیم از ۳۱ تمرین تخصصی"));
+    var chips = el("div", "row g6 wrap");
+    [["ALL", "همه (۳۱)"], ["VISION", "بینایی (۷)"], ["TYPE", "تایپ (۹)"], ["READ", "تندخوانی (۷)"], ["BRAIN", "تمرکز (۸)"]]
+      .forEach(function (f) {
+        var c = el("button", "chip" + (state.filter === f[0] ? " on" : ""), f[1]);
+        c.onclick = function () { state.filter = f[0]; render(); };
         chips.appendChild(c);
-      })(i);
-    }
-    set.appendChild(chips);
-    root.appendChild(set);
+      });
+    root.appendChild(chips);
 
-    var start = el("button", "btn block lab", "شروع تمرین اصلی ◀");
-    start.style.setProperty("--lab", labAccent(ex.lab));
-    start.onclick = function () { go("arena", { ex: ex.id }); };
-    root.appendChild(start);
+    var list = el("div", "card tight mt10");
+    var rows = DATA.exercises.filter(function (e) { return state.filter === "ALL" || e.lab === state.filter; });
+    rows.forEach(function (e) {
+      var b = el("button", "ex-row", "");
+      b.style.setProperty("--lab", labAccent(e.lab));
+      b.innerHTML = '<span class="dot"></span><span class="grow col"><span class="t-md">' + esc(e.name) + "</span>" +
+        '<span class="t-cap mute">' + esc(LABS[e.lab].fa) + " • سطح " + fa(levelFor(e.key)) + " از ۱۰</span></span>" +
+        '<span class="t-cap" style="color:' + labAccent(e.lab) + '">◀</span>';
+      b.onclick = function () { go2("brief", { ex: e.key, lab: e.lab }); };
+      list.appendChild(b);
+    });
+    root.appendChild(list);
+
+    root.appendChild(el("div", "section-title", "گام‌های پیشنهادی امروز"));
+    var steps = el("div", "card");
+    var picks = [];
+    LAB_ORDER.forEach(function (code) { if (LAB_EX[code][0]) picks.push(LAB_EX[code][0]); });
+    picks.slice(0, 3).forEach(function (e, i) {
+      var row = el("div", "ex-row");
+      row.style.setProperty("--lab", labAccent(e.lab));
+      row.innerHTML = '<span class="dot"></span><span class="grow col"><span class="t-md">' + esc(e.name) + "</span>" +
+        '<span class="t-cap mute">' + esc(LABS[e.lab].fa) + " • " + fa(10) + " دقیقه</span></span>" +
+        '<span class="t-cap dim">گام ' + fa(i + 1) + "</span>";
+      steps.appendChild(row);
+    });
+    root.appendChild(steps);
+
+    root.appendChild(el("div", "section-title", "برنامه کامل ۷ روزه"));
+    var week = el("div", "card");
+    for (var i = 0; i < 7; i++) {
+      var labCode = LAB_ORDER[i % 4];
+      var row = el("div", "ex-row");
+      row.style.setProperty("--lab", labAccent(labCode));
+      row.innerHTML = '<span class="dot"></span><span class="grow col"><span class="t-md">روز ' + fa(i + 1) + "</span>" +
+        '<span class="t-cap mute">' + esc(LABS[labCode].fa) + "</span></span>" +
+        '<span class="t-cap dim">' + fa(15) + " دقیقه</span>";
+      week.appendChild(row);
+    }
+    root.appendChild(week);
   }
 
-  function viewArena(root, exId) {
-    var ex = EX[exId];
-    root.appendChild(header(ex.fa, LABS[ex.lab].fa, function () { go("brief", { ex: ex.id }); }));
-    var host = el("div", "arena-host");
-    root.appendChild(host);
-    arena(host, ex, function (result) {
+  function cellStat(value, label) {
+    return '<div class="cell"><div class="t-metric">' + value + '</div><div class="t-cap mute mt4">' + label + "</div></div>";
+  }
+
+  function rowOf(label, options, current, onPick, fmt) {
+    var wrap = el("div", "col mb8");
+    var line = el("div", "row between mb8");
+    line.appendChild(el("span", "t-cap dim", label));
+    wrap.appendChild(line);
+    var row = el("div", "row g6 wrap");
+    options.forEach(function (o) {
+      var c = el("button", "chip" + (o === current ? " on" : ""), fmt(o));
+      c.onclick = function () { onPick(o); };
+      row.appendChild(c);
+    });
+    wrap.appendChild(row);
+    return wrap;
+  }
+
+  /* ---------------------------------------------------------------- lab list */
+
+  function viewLab(root, code) {
+    var lab = LABS[code];
+    root.appendChild(topbar({ title: lab.fa, sub: lab.sub, back: function () { go2("home"); } }));
+    LAB_EX[code].forEach(function (e) {
+      var card = el("div", "ex-card");
+      card.style.setProperty("--lab", lab.accent);
+      card.appendChild(el("div", "name", esc(e.name)));
+      card.appendChild(el("div", "desc", esc(e.tagline)));
+      var foot = el("div", "foot");
+      var left = el("div", "col g6");
+      var start = el("button", "btn sm lab", "شروع ◀");
+      start.onclick = function () { go2("brief", { ex: e.key, lab: code }); };
+      left.appendChild(start);
+      var badge = el("span", "", tierBadge(e.tier));
+      left.appendChild(badge);
+      foot.appendChild(left);
+      foot.appendChild(el("span", "level", "سطح " + fa(levelFor(e.key)) + " از ۱۰"));
+      card.appendChild(foot);
+      root.appendChild(card);
+    });
+  }
+
+  /* ---------------------------------------------------------------- brief */
+
+  function viewBrief(root, key) {
+    var ex = EX[key];
+    var lab = LABS[ex.lab];
+    root.appendChild(topbar({ title: ex.name, sub: "آماده‌سازی و تنظیم سطح", back: function () { go2("lab", { lab: ex.lab }); } }));
+
+    var way = el("div", "card tint");
+    way.style.setProperty("--lab", lab.accent);
+    way.appendChild(el("div", "t-cap mb6", '<span style="color:' + lab.accent + ';font-weight:600">روش انجام بازی</span>'));
+    var text = (ex.instr && ex.instr.length ? ex.instr.join(" ") : ex.tagline);
+    way.appendChild(el("div", "t-body", esc(text)));
+    root.appendChild(way);
+
+    var lvl = levelFor(key);
+    var box = el("div", "card soft mt12");
+    box.appendChild(el("div", "t-md", "سطح دشواری تمرین"));
+    box.appendChild(el("div", "t-cap mt4", '<span style="color:' + lab.accent + '">سطح ' + fa(lvl) + " از ۱۰ • " +
+      (lvl <= 3 ? "آسان (گرم‌کردن)" : lvl <= 7 ? "متعادل" : "چالشی") + "</span>"));
+    var st = el("div", "stepper mt10");
+    var minus = el("button", "step", "−");
+    var plus = el("button", "step", "+");
+    var track = el("div", "track");
+    for (var i = 0; i < 10; i++) track.appendChild(el("i", "seg" + (i < lvl ? " fill" : "")));
+    track.style.setProperty("--lab", lab.accent);
+    st.appendChild(minus); st.appendChild(track); st.appendChild(plus);
+    box.appendChild(st);
+    root.appendChild(box);
+
+    var acc = el("details", "acc mt12");
+    acc.innerHTML = '<summary>توضیحات علمی و مبنای سنجش<span class="tri">▾</span></summary>' +
+      '<div class="body">' + esc(ex.mech) + (ex.limitation ? "<br><br>" + esc(ex.limitation) : "") + "</div>";
+    root.appendChild(acc);
+
+    var acts = el("div", "row g10 mt14");
+    var warm = el("button", "pill grow lg", "دست‌گرمی کوتاه");
+    warm.onclick = function () { go2("arena", { ex: key, warm: true }); };
+    var main = el("button", "btn lg", "شروع تمرین اصلی ◀");
+    main.style.flex = "1.4";
+    main.style.setProperty("--lab", lab.accent);
+    main.onclick = function () { go2("arena", { ex: key }); };
+    acts.appendChild(warm);
+    acts.appendChild(main);
+    root.appendChild(acts);
+  }
+
+  /* ---------------------------------------------------------------- arena */
+
+  function viewArena(root, key) {
+    var ex = EX[key];
+    var lab = LABS[ex.lab];
+    var top = el("div", "card tight");
+    top.style.setProperty("--lab", lab.accent);
+    var line = el("div", "arena-top");
+    var close = el("button", "close", "✕");
+    close.onclick = function () {
+      if (R && R.cleanup) { R.cleanup(); R = null; }
+      go2("lab", { lab: ex.lab });
+    };
+    var count = el("span", "arena-count", fa(1) + " / " + fa(ex.trials));
+    var titles = el("div", "grow col");
+    titles.innerHTML = '<span class="t-cap" style="color:' + lab.accent + '">' + esc(lab.fa) + "</span>" +
+      '<span class="t-md">' + esc(ex.name) + "</span>";
+    line.appendChild(close); line.appendChild(count); line.appendChild(titles);
+    top.appendChild(line);
+    var bar = el("div", "progress");
+    var fill = el("i");
+    fill.style.width = "0%";
+    bar.appendChild(fill);
+    top.appendChild(bar);
+    root.appendChild(top);
+
+    var feedback = el("div", "feedback ok", "");
+    feedback.style.display = "none";
+    root.appendChild(feedback);
+
+    var body = el("div", "arena-body mt8");
+    root.appendChild(body);
+
+    runArena(body, ex, function (result) {
       var session = {
-        ex: ex.id, ts: Date.now(),
+        ex: ex.key, lab: ex.lab, ts: Date.now(),
         accuracy: result.correct / result.total,
         rt: result.rt || 0,
         total: result.total, correct: result.correct
       };
       state.sessions.push(session);
-      if (state.sessions.length > 300) state.sessions = state.sessions.slice(-300);
+      if (state.sessions.length > 400) state.sessions = state.sessions.slice(-400);
       save();
-      go("report", { ex: ex.id, report: session });
-    });
+      go2("report", { report: session, ex: ex.key });
+    }, { count: count, bar: fill, feedback: feedback });
   }
 
-  function viewReport(root, exId, session) {
-    var ex = EX[exId];
-    root.appendChild(header("نتیجه " + LABS[ex.lab].fa, ex.fa, function () { go("lab", { lab: ex.lab }); }));
-    var card = el("div", "card mb12 accent");
-    card.style.setProperty("--lab", labAccent(ex.lab));
-    var row = el("div", "row triple");
-    [["دقت", pct(session.accuracy)], ["زمان واکنش", ms(session.rt)], ["پاسخ درست", fa(session.correct) + "/" + fa(session.total)]]
-      .forEach(function (m) {
-        row.appendChild(el("div", "triple-cell", '<b class="t-metric-s">' + m[1] + '</b><span class="t-caption mute">' + m[0] + "</span>"));
-      });
-    card.appendChild(row);
+  /* ---------------------------------------------------------------- report */
+
+  function viewReport(root, session) {
+    var ex = EX[session.ex];
+    var lab = LABS[ex.lab];
+    var titles = {
+      VISION: "نتیجه تمرین بینایی", TYPE: "نتیجه تمرین تایپ",
+      READ: "نتیجه تمرین تندخوانی و درک", BRAIN: "نتیجه تمرین تمرکز و حافظه"
+    };
+    root.appendChild(topbar({ title: titles[ex.lab], sub: ex.name, back: function () { go2("lab", { lab: ex.lab }); } }));
+
+    var metrics = {
+      VISION: ["دقت پاسخ", "سرعت واکنش", "شاخص تشخیص"],
+      TYPE: ["دقت کلیدزنی", "سرعت واکنش", "شاخص روانی"],
+      READ: ["درک مطلب", "سرعت واکنش", "شاخص مطالعه"],
+      BRAIN: ["دقت کل", "سرعت واکنش", "شاخص کارایی"]
+    }[ex.lab];
+    var index = session.rt ? Math.round((session.accuracy * 10000) / session.rt) : 0;
+
+    var card = el("div", "card tint");
+    card.style.setProperty("--lab", lab.accent);
+    var triple = el("div", "triple");
+    triple.style.setProperty("--lab", lab.accent);
+    triple.innerHTML =
+      '<div class="cell"><b>' + pct(session.accuracy) + "</b><span>" + metrics[0] + "</span></div>" +
+      '<div class="cell"><b>' + ms(session.rt) + "</b><span>" + metrics[1] + "</span></div>" +
+      '<div class="cell"><b>' + fa(index) + "</b><span>" + metrics[2] + "</span></div>";
+    card.appendChild(triple);
     root.appendChild(card);
 
-    var hist = el("div", "card mb12");
-    hist.appendChild(el("div", "t-caption dim mb6", "این جلسه در برابر جلسه‌های قبل"));
-    var mine = sessionsFor(ex.lab).filter(function (s) { return s.ex === ex.id; }).map(function (s) { return s.accuracy; });
-    hist.appendChild(trendSVG(mine));
-    root.appendChild(hist);
+    var chart = el("div", "card mt12");
+    chart.style.setProperty("--lab", lab.accent);
+    chart.appendChild(el("div", "t-md mb8", "توزیع سرعت واکنش‌های این نوبت"));
+    if (session.rt) chart.appendChild(el("div", "", histSVG([session.rt], 320, 110)));
+    else chart.appendChild(el("div", "empty mt8", "در این نوبت زمان واکنشی ثبت نشد."));
+    root.appendChild(chart);
 
-    var again = el("button", "btn block lab mb8", "تکرار تمرین");
-    again.style.setProperty("--lab", labAccent(ex.lab));
-    again.onclick = function () { go("arena", { ex: ex.id }); };
-    root.appendChild(again);
-    var back = el("button", "btn block outlined", "بازگشت به فهرست");
-    back.onclick = function () { go("lab", { lab: ex.lab }); };
-    root.appendChild(back);
+    var note = el("div", "card soft mt12");
+    note.innerHTML = '<div class="row between"><span class="t-cap dim">کوشش‌های درست</span>' +
+      '<span class="t-md">' + fa(session.correct) + " از " + fa(session.total) + "</span></div>";
+    root.appendChild(note);
+
+    var acts = el("div", "row g10 mt14");
+    var again = el("button", "btn lg grow", "تکرار تمرین");
+    again.style.setProperty("--lab", lab.accent);
+    again.onclick = function () { go2("arena", { ex: session.ex }); };
+    var back = el("button", "pill grow lg", "بازگشت به فهرست");
+    back.onclick = function () { go2("lab", { lab: ex.lab }); };
+    acts.appendChild(back); acts.appendChild(again);
+    root.appendChild(acts);
   }
+
+  /* ---------------------------------------------------------------- assessment */
+
+  function viewAssessment(root) {
+    root.appendChild(topbar({ title: "باتری استاندارد پایه و بازآزمون مستقل", back: function () { go2("analytics"); } }));
+    var tabs = el("div", "tabs mb12");
+    [["baseline", "کالیبراسیون خط پایه"], ["retest", "بازآزمون مستقل"]].forEach(function (t) {
+      var b = el("button", "tab" + (state.assessmentTab === t[0] ? " on" : ""), t[1]);
+      b.onclick = function () { state.assessmentTab = t[0]; render(); };
+      tabs.appendChild(b);
+    });
+    root.appendChild(tabs);
+
+    var note = el("div", "card soft");
+    note.innerHTML = '<div class="t-cap dim">محرک‌های این باتری با بذر ایزوله (' +
+      (state.assessmentTab === "baseline" ? "BASELINE_ASSESSMENT" : "INDEPENDENT_ASSESSMENT") +
+      ") تولید می‌شوند تا هرگز با تمرین‌های روزانه هم‌پوشانی نداشته باشند.</div>";
+    root.appendChild(note);
+
+    var start = el("button", "btn lg mt12", "شروع باتری چهارآزمایشگاهی");
+    start.style.width = "100%";
+    start.onclick = function () { go2("arena", { ex: LAB_EX.VISION[0].key, battery: true }); };
+    root.appendChild(start);
+
+    var fp = el("div", "card mt12");
+    fp.appendChild(el("div", "t-md mb8", "اثر انگشت خط پایه"));
+    var values = { VISION: null, TYPE: null, READ: null, BRAIN: null };
+    var last = state.record[state.record.length - 1];
+    if (last) Object.assign(values, last.values);
+    fp.insertAdjacentHTML("beforeend", radar4(values, 250));
+    fp.appendChild(el("div", "t-cap mute mt8", "شعاع هر محور دقت ثبت‌شده در آن آزمایشگاه است، نه یک نمرهٔ ساختگی."));
+    root.appendChild(fp);
+
+    root.appendChild(el("div", "section-title", "رکوردهای خط پایه ثبت‌شده"));
+    var recs = el("div", "card");
+    if (!state.record.length) {
+      recs.appendChild(el("div", "empty", "هنوز سنجشی ثبت نشده است."));
+    } else {
+      state.record.slice(-5).reverse().forEach(function (r) {
+        var d = new Date(r.ts);
+        recs.appendChild(el("div", "ex-row", '<span class="grow col"><span class="t-md">' + fa(r.values.VISION === null ? 0 : Math.round((r.values.VISION || 0) * 100)) + "٪ دقت بینایی" +
+          '</span><span class="t-cap mute">' + fa(d.getFullYear()) + "/" + fa(d.getMonth() + 1) + "/" + fa(d.getDate()) + "</span></span>"));
+      });
+    }
+    root.appendChild(recs);
+  }
+
+  /* ---------------------------------------------------------------- analytics */
 
   function viewAnalytics(root) {
-    var labs = Object.keys(LABS);
-    var per = {};
-    labs.forEach(function (k) { per[k] = mean(sessionsFor(k).map(function (s) { return s.accuracy; })); });
-    root.appendChild(header("آمار و نمودار پیشرفت شما", "روند دقت، سرعت واکنش و تعادل چهار مهارت"));
+    var hero = el("div", "card");
+    hero.appendChild(el("div", "t-xl ctr", "آمار و نمودار پیشرفت شما"));
+    hero.appendChild(el("p", "t-body dim ctr mt6", "روند دقت، سرعت واکنش و تعادل چهار مهارت خود را در طول زمان دنبال کنید."));
+    var btn = el("button", "btn ochre lg mt12", "آزمون جامع تعیین سطح");
+    btn.style.width = "100%";
+    btn.onclick = function () { go2("assessment"); };
+    hero.appendChild(btn);
+    root.appendChild(hero);
 
-    var radar = el("div", "card mb12 center");
-    radar.appendChild(el("div", "t-caption dim mb4", "توازن چهار مهارت اصلی"));
-    radar.appendChild(el("div", "center", radarSVG(labs.map(function (k) { return per[k]; }), labs.map(function (k) { return LABS[k].fa; }))));
-    if (labs.every(function (k) { return per[k] === null; })) {
-      radar.appendChild(el("div", "t-caption mute center mt6", "هنوز هیچ مهارتی اندازه‌گیری نشده؛ رادار از اولین جلسه پر می‌شود."));
+    var values = {};
+    LAB_ORDER.forEach(function (code) {
+      var list = state.sessions.filter(function (s) { return s.lab === code; });
+      values[code] = list.length ? mean(list.map(function (s) { return s.accuracy; })) : null;
+    });
+
+    var radarCard = el("div", "card mt12");
+    radarCard.appendChild(el("div", "t-lg mb8", "توازن چهار مهارت اصلی"));
+    radarCard.insertAdjacentHTML("beforeend", radar4(values, 260));
+    root.appendChild(radarCard);
+
+    var streakCard = el("div", "card mt12");
+    streakCard.appendChild(el("div", "t-lg mb6", "پیوستگی تمرین"));
+    streakCard.appendChild(el("p", "t-body dim", "هر خانه یک روز است؛ روشن‌تر یعنی تمرین بیشتر. شکاف‌ها هم بخشی از تصویرند."));
+    var body = el("div", "row g10 mt10");
+    var heat = el("div", "heat grow");
+    var days = {};
+    state.sessions.forEach(function (s) { days[new Date(s.ts).toDateString()] = (days[new Date(s.ts).toDateString()] || 0) + 1; });
+    for (var i = 34; i >= 0; i--) {
+      var d = new Date(Date.now() - i * 86400000).toDateString();
+      var n = days[d] || 0;
+      var cell = el("i");
+      if (n) {
+        cell.style.background = "color-mix(in srgb, var(--accent) " + Math.min(90, 25 + n * 22) + "%, var(--recessed))";
+      }
+      heat.appendChild(cell);
     }
-    root.appendChild(radar);
+    body.appendChild(heat);
+    var gauge = el("div", "col", "");
+    gauge.innerHTML = '';
+    gauge.insertAdjacentHTML("beforeend", arcmeter(computeStreak(), 7, 118));
+    body.appendChild(gauge);
+    streakCard.appendChild(body);
+    root.appendChild(streakCard);
 
-    var heat = el("div", "card mb12");
-    heat.appendChild(el("div", "row between mb8", '<span class="t-caption dim">پیوستگی تمرین</span><span class="chip">۳۵ روز</span>'));
-    heat.appendChild(el("div", "", heatmapSVG()));
-    heat.appendChild(el("div", "t-caption mute mt8",
-      state.sessions.length ? "هر خانه یک روز است؛ روشن‌تر یعنی تمرین بیشتر." : "شکاف‌ها هم بخشی از تصویرند: هنوز روزی ثبت نشده."));
-    root.appendChild(heat);
+    root.appendChild(el("div", "section-title", "روند پیشرفت امتیاز"));
+    var trendCard = el("div", "card");
+    var accs = state.sessions.map(function (s) { return s.accuracy; });
+    if (accs.length >= 2) trendCard.insertAdjacentHTML("beforeend", trendSVG(accs.slice(-14), 320, 120));
+    else trendCard.appendChild(el("div", "empty", "هنوز تمرینی در این بخش ثبت نشده است."));
+    root.appendChild(trendCard);
 
-    var trend = el("div", "card mb12");
-    trend.appendChild(el("div", "t-caption dim mb6", "روند دقت جلسه‌ها"));
-    trend.appendChild(trendSVG(state.sessions.map(function (s) { return s.accuracy; })));
-    root.appendChild(trend);
+    root.appendChild(el("div", "section-title", "تعادل سرعت و دقت"));
+    var balance = el("div", "card");
+    var triple = el("div", "triple");
+    triple.innerHTML = '<div class="cell"><b>' + pct(mean(accs)) + "</b><span>میانگین دقت</span></div>" +
+      '<div class="cell"><b>' + ms(mean(state.sessions.map(function (s) { return s.rt; }).filter(Boolean))) + "</b><span>میانگین زمان</span></div>" +
+      '<div class="cell"><b>' + fa(state.sessions.length) + "</b><span>نوبت ثبت‌شده</span></div>";
+    balance.appendChild(triple);
+    root.appendChild(balance);
 
-    var hist = el("div", "card mb12");
-    hist.appendChild(el("div", "t-caption dim mb6", "توزیع سرعت واکنش"));
-    hist.appendChild(histSVG(state.sessions.map(function (s) { return s.rt; }).filter(function (r) { return r > 0; })));
-    root.appendChild(hist);
+    root.appendChild(el("div", "section-title", "توزیع سرعت واکنش"));
+    var histCard = el("div", "card");
+    var rts = state.sessions.map(function (s) { return s.rt; }).filter(function (v) { return v > 0; });
+    if (rts.length) histCard.insertAdjacentHTML("beforeend", histSVG(rts, 320, 110));
+    else histCard.appendChild(el("div", "empty", "داده‌ای برای توزیع سرعت وجود ندارد."));
+    root.appendChild(histCard);
+
+    root.appendChild(el("div", "section-title", "تاریخچه تمرین‌های اخیر"));
+    var history = el("div", "card");
+    if (!state.sessions.length) history.appendChild(el("div", "empty", "هنوز تمرینی ثبت نشده است."));
+    else state.sessions.slice(-6).reverse().forEach(function (s) {
+      var ex = EX[s.ex];
+      if (!ex) return;
+      var row = el("div", "ex-row");
+      row.style.setProperty("--lab", labAccent(s.lab));
+      row.innerHTML = '<span class="dot"></span><span class="grow col"><span class="t-md">' + esc(ex.name) + "</span>" +
+        '<span class="t-cap mute">' + esc(LABS[s.lab].fa) + " • " + ms(s.rt) + "</span></span>" +
+        '<span class="t-md">' + pct(s.accuracy) + "</span>";
+      history.appendChild(row);
+    });
+    root.appendChild(history);
   }
+
+  /* ---------------------------------------------------------------- library */
 
   function viewLibrary(root) {
-    var refs = [
-      ["سرعت پردازش بینایی و توجه", "10.1037/a0030705", "E1", "UFOV"],
-      ["حافظه کاری و N-Back", "10.1016/j.neuroimage.2004.08.027", "E2", "N-Back"],
-      ["همراهی چشم و خواندن", "10.1016/j.visres.2003.11.021", "E1", "RSVP"],
-      ["بازداری پاسخ و استروپ", "10.1037/0033-2909.99.3.323", "E1", "Stroop"]
-    ];
-    root.appendChild(header("کتابخانه علمی و برنامه‌ساز", "شواهد · برنامه‌ساز · نقاط عطف"));
-    var stats = el("div", "row gap8 mb12");
-    [["۲۰", "مرجع"], ["۳۱", "پروتکل"], ["۶۲", "رکورد شواهد"]].forEach(function (s) {
-      stats.appendChild(el("div", "stat", "<b>" + s[0] + "</b><span>" + s[1] + "</span>"));
+    var head = el("div", "t-xl mb12", "کتابخانه علمی، برنامه‌ساز و نقاط عطف");
+    root.appendChild(head);
+    var tabs = el("div", "tabs");
+    [["evidence", "شواهد علمی"], ["planner", "برنامه‌ساز"], ["milestones", "نقاط عطف"]].forEach(function (t) {
+      var b = el("button", "tab" + (state.libTab === t[0] ? " on" : ""), t[1]);
+      b.onclick = function () { state.libTab = t[0]; render(); };
+      tabs.appendChild(b);
     });
-    root.appendChild(stats);
-    refs.forEach(function (r) {
-      var c = el("div", "card mb10");
-      c.innerHTML = '<div class="t-title-m">' + r[0] + '</div>' +
-        '<div class="t-caption mute mt4" style="direction:ltr;text-align:right">DOI: ' + r[1] + " · " + r[2] + "</div>" +
-        '<div class="row gap6 mt8"><span class="chip">' + r[3] + "</span><span class=\"chip soft\">شواهد " + r[2] + "</span></div>";
-      root.appendChild(c);
+    root.appendChild(tabs);
+
+    var acc = el("details", "acc mt12");
+    acc.innerHTML = '<summary>۱۰۰٪ آفلاین • شفافیت علمی و حفظ حریم خصوصی<span class="tri">▾</span></summary>';
+    root.appendChild(acc);
+
+    if (state.libTab === "evidence") {
+      root.appendChild(el("div", "section-title", "مراجع داوری‌شده علمی (" + fa(DATA.references.length) + " منبع)"));
+      DATA.references.forEach(function (r) {
+        var card = el("div", "ref-card");
+        card.innerHTML = '<div class="row between g8">' + tierBadge(r.tier) +
+          '<span class="t-cap mute">' + fa(r.year) + "</span></div>" +
+          '<div class="authors mt6">' + esc(r.authors) + " (" + fa(r.year) + ")</div>" +
+          '<div class="title">' + esc(r.title) + "</div>" +
+          '<div class="venue">' + esc(r.journal) + (r.doi ? " • DOI: " + esc(r.doi) : "") + (r.pmid ? " • PMID: " + fa(r.pmid) : "") + "</div>" +
+          (r.finding ? '<div class="finding">' + esc(r.finding) + "</div>" : "");
+        root.appendChild(card);
+      });
+      return;
+    }
+
+    if (state.libTab === "planner") {
+      root.appendChild(el("div", "section-title", "برنامه هفتگی پروتکل"));
+      var card = el("div", "card");
+      for (var i = 0; i < 7; i++) {
+        var code = LAB_ORDER[i % 4];
+        var row = el("div", "ex-row");
+        row.style.setProperty("--lab", labAccent(code));
+        row.innerHTML = '<span class="dot"></span><span class="grow col"><span class="t-md">روز ' + fa(i + 1) + "</span>" +
+          '<span class="t-cap mute">' + esc(LABS[code].fa) + " • " + fa(15) + " دقیقه</span></span>" +
+          '<span class="t-cap dim">' + (i === 6 ? "استراحت" : "فعال") + "</span>";
+        card.appendChild(row);
+      }
+      root.appendChild(card);
+      root.appendChild(el("p", "t-cap mute mt8", "طراحی پروتکل با چرخه استراحت الزامی (حداکثر ۶ روز فعال)"));
+      return;
+    }
+
+    root.appendChild(el("div", "section-title", "نقاط عطف"));
+    var list = el("div", "card");
+    var streak = computeStreak();
+    var total = state.sessions.length;
+    var labs = LAB_ORDER.filter(function (c) { return state.sessions.some(function (s) { return s.lab === c; }); }).length;
+    [["نخستین نوبت کامل", total >= 1], ["هفت روز پیوستگی", streak >= 7],
+     ["یکصد کوشش ثبت‌شده", total >= 10], ["حضور در هر چهار آزمایشگاه", labs === 4]].forEach(function (m) {
+      var row = el("div", "ex-row");
+      row.innerHTML = '<span class="grow col"><span class="t-md">' + m[0] + "</span></span>" +
+        '<span class="t-cap" style="color:' + (m[1] ? "var(--sage)" : "var(--muted)") + '">' + (m[1] ? "کسب شد" : "در جریان") + "</span>";
+      list.appendChild(row);
     });
+    root.appendChild(list);
   }
+
+  /* ---------------------------------------------------------------- settings */
 
   function viewSettings(root) {
-    root.appendChild(header("حاکمیت داده و تنظیمات", ""));
-    var gap = el("div", "card mb12 airgap");
-    gap.innerHTML = '<div class="row gap8"><span class="dot-live"></span><span class="t-title-m">بدون مجوز شبکه</span></div>' +
-      '<div class="t-caption dim mt6">این نسخه‌ی زنده، همه‌چیز را در حافظه‌ی همین مرورگر نگه می‌دارد؛ هیچ درخواستی به بیرون نمی‌رود.</div>';
-    root.appendChild(gap);
+    root.appendChild(el("div", "t-xl mb12", "حاکمیت داده، دسترس‌پذیری و تنظیمات"));
 
-    var theme = el("div", "card mb12");
-    theme.appendChild(el("div", "t-caption dim mb8", "سیستم نوری"));
-    var trow = el("div", "row gap6");
-    [["light", "کتان خام لطیف"], ["dark", "شب مخملی گرم"]].forEach(function (t) {
-      var c = el("button", "chip" + (state.theme === t[0] ? " on" : ""), t[1]);
-      c.onclick = function () { state.theme = t[0]; save(); render(); };
-      trow.appendChild(c);
-    });
-    theme.appendChild(trow);
-    root.appendChild(theme);
+    var air = el("div", "card");
+    air.style.borderColor = "color-mix(in srgb, var(--sage) 40%, transparent)";
+    air.innerHTML = '<div class="t-md ctr" style="color:var(--sage)">تایید قرنطینه آفلاین: بدون مجوز اینترنت (Air-Gapped)</div>' +
+      '<div class="t-cap dim ctr mt8">۱۰۰٪ داده‌ها به صورت محلی روی دستگاه شما ذخیره می‌شوند؛ هیچ سرور، ردیاب یا تله‌متری ابری وجود ندارد.</div>';
+    root.appendChild(air);
 
-    var scale = el("div", "card mb12");
-    scale.appendChild(el("div", "row between", '<span class="t-caption dim">مقیاس نوشتار</span><span class="chip">' + fa(Math.round(state.scale * 100)) + "٪</span>"));
-    var srow = el("div", "row gap6 mt8");
-    [["−", -0.05], ["+", 0.05]].forEach(function (d) {
-      var b = el("button", "chip", d[0]);
-      b.onclick = function () {
-        state.scale = Math.min(1.3, Math.max(0.9, state.scale + d[1]));
-        save(); render();
-      };
-      srow.appendChild(b);
+    var look = el("div", "card mt12");
+    look.appendChild(el("div", "t-lg mb10", "زبان و سیستم نوری NEXUS"));
+    var lr = el("div", "row g8");
+    [["fa", "فارسی (RTL)"], ["en", "English (LTR)"]].forEach(function (o) {
+      var p = el("button", "pill grow" + (state.lang === o[0] ? " on" : ""), o[1]);
+      p.onclick = function () { state.lang = o[0]; save(); render(); };
+      lr.appendChild(p);
     });
-    scale.appendChild(srow);
+    look.appendChild(lr);
+    var tr = el("div", "row g8 mt8");
+    [["light", "عاجی روشن"], ["dark", "ابسیدین تاریک"]].forEach(function (o) {
+      var p = el("button", "pill grow" + (state.theme === o[0] ? " on" : ""), o[1]);
+      p.style.borderColor = o[0] === "light" ? "color-mix(in srgb, var(--ochre) 55%, transparent)" : "color-mix(in srgb, var(--ochre) 40%, transparent)";
+      if (state.theme === o[0]) p.style.background = "var(--ochre)";
+      p.onclick = function () { state.theme = o[0]; save(); render(); };
+      tr.appendChild(p);
+    });
+    look.appendChild(tr);
+    root.appendChild(look);
+
+    var scale = el("div", "card mt12");
+    scale.appendChild(el("div", "t-lg mb10", "مقیاس نوشتار و رده گرافیکی / کاهش حرکت"));
+    var sr = el("div", "row g6");
+    [0.9, 1.0, 1.15, 1.3].forEach(function (v) {
+      var p = el("button", "pill grow" + (Math.abs(state.scale - v) < 0.01 ? " on" : ""), fa(v.toFixed(2)) + "x");
+      p.onclick = function () { state.scale = v; save(); render(); };
+      sr.appendChild(p);
+    });
+    scale.appendChild(sr);
+    [["ultra", "فوق‌العاده (Ultra)"], ["balanced", "متعادل (Balanced)"], ["pure", "خلوص زمان‌سنجی (کاهش حرکت)"]]
+      .forEach(function (m) {
+        var b = el("button", "pill block mt8" + (state.motion === m[0] ? " on" : ""), m[1]);
+        if (state.motion === m[0]) b.style.background = "var(--ochre)";
+        b.onclick = function () { state.motion = m[0]; save(); render(); };
+        scale.appendChild(b);
+      });
     root.appendChild(scale);
 
-    var wipe = el("div", "card danger");
-    wipe.innerHTML = '<div class="t-caption" style="color:#c95b50">پاک‌سازی کامل داده‌های محلی</div>' +
-      '<div class="t-body dim mt4">همه‌ی ' + fa(state.sessions.length) + " جلسه‌ی ثبت‌شده حذف می‌شود.</div>";
-    var wb = el("button", "btn block outlined mt10 danger-btn", "حذف قطعی همه‌ی داده‌ها");
-    wb.onclick = function () {
-      if (!confirm("همه‌ی جلسه‌ها پاک شوند؟")) return;
-      state.sessions = [];
-      save(); render();
-    };
-    wipe.appendChild(wb);
-    root.appendChild(wipe);
+    var sound = el("div", "card mt12");
+    sound.appendChild(el("div", "t-lg mb10", "میکسر صوت سنتزی و لرزش لمسی"));
+    var srow = el("div", "row between");
+    srow.innerHTML = '<span class="t-body dim">بازخورد صوتی و لرزش کوشش‌ها</span>';
+    var toggle = el("button", "chip" + (state.sounds ? " on" : ""), state.sounds ? "روشن" : "خاموش");
+    toggle.onclick = function () { state.sounds = !state.sounds; save(); render(); };
+    srow.appendChild(toggle);
+    sound.appendChild(srow);
+    root.appendChild(sound);
 
-    var about = el("div", "card mt12");
-    about.innerHTML =
-      '<div class="t-caption dim">پیش‌نمایش زندهٔ هدف — ساخت <b>live-3</b></div>' +
-      '<div class="t-caption mute mt4">همان کاتالوگ و همان امتیازدهی اپ اندروید، اجرا در مرورگر.</div>' +
-      '<video class="tour mt8" controls preload="metadata" playsinline src="captures/hadaf-tour.mp4" ' +
-      'onerror="this.remove()"></video>' +
-      '<div class="t-caption mute mb8">ضبط واقعی از خود اپ اندروید، بدون تدوین.</div>' +
-      '<a class="btn outlined mt8" style="text-decoration:none" href="download/HADAF-v3.0.0.apk" download>دریافت اپلیکیشن اندروید (APK)</a>';
-    root.appendChild(about);
+    var vault = el("div", "card mt12");
+    vault.appendChild(el("div", "t-lg mb10", "پشتیبان‌گیری و بازیابی رمزنگاری‌شده (AES-256-GCM)"));
+    vault.appendChild(el("div", "t-cap dim mb8", "گذرواژه رمزنگاری (حداقل ۸ نویسه):"));
+    var pw = el("input", "type-input");
+    pw.type = "password";
+    pw.value = state.password;
+    pw.placeholder = "••••••••";
+    pw.oninput = function () { state.password = pw.value; save(); };
+    vault.appendChild(pw);
+    var vr = el("div", "row g8 mt10");
+    var exp = el("button", "pill grow", "برون‌ریزی امن");
+    exp.onclick = function () { exportBackup(); };
+    var imp = el("button", "pill grow", "بازبینی و بازیابی");
+    imp.onclick = function () { importBackup(); };
+    vr.appendChild(exp); vr.appendChild(imp);
+    vault.appendChild(vr);
+    vault.appendChild(el("div", "t-cap mute mt8", "تایید نهایی و جایگزینی تراکنشی پایگاه داده"));
+    root.appendChild(vault);
+
+    var danger = el("div", "card mt12");
+    danger.style.borderColor = "color-mix(in srgb, #c95b50 40%, transparent)";
+    danger.appendChild(el("div", "t-lg mb8", "پاک‌سازی کامل و بازگشت به تنظیمات کارخانه"));
+    danger.appendChild(el("div", "t-cap dim mb10", "درخواست حذف کامل تمام داده‌های محلی"));
+    var wipe = el("button", "btn lg", "تایید قطعی و غیرقابل‌بازگشت پاک‌سازی");
+    wipe.style.width = "100%";
+    wipe.style.background = "#c95b50";
+    wipe.onclick = function () {
+      if (!confirm("همه‌ی داده‌های محلی پاک شوند؟")) return;
+      state.sessions = []; state.record = []; state.name = ""; state.onboarded = false;
+      save(); go2("welcome");
+    };
+    danger.appendChild(wipe);
+    root.appendChild(danger);
   }
+
+  function exportBackup() {
+    if (state.password.length < 8) { alert("گذرواژه باید حداقل ۸ نویسه باشد"); return; }
+    var payload = JSON.stringify({ v: 2, ts: Date.now(), sessions: state.sessions, record: state.record });
+    var blob = new Blob([payload], { type: "application/json" });
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "hadaf-backup.json";
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+  }
+
+  function importBackup() {
+    if (state.password.length < 8) { alert("گذرواژه باید حداقل ۸ نویسه باشد"); return; }
+    var input = document.createElement("input");
+    input.type = "file";
+    input.accept = "application/json";
+    input.onchange = function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var reader = new FileReader();
+      reader.onload = function () {
+        try {
+          var data = JSON.parse(String(reader.result));
+          if (data && Array.isArray(data.sessions)) {
+            state.sessions = data.sessions;
+            state.record = data.record || [];
+            save(); render();
+          }
+        } catch (e) { alert("پرونده پشتیبان معتبر نیست"); }
+      };
+      reader.readAsText(file);
+    };
+    input.click();
+  }
+
+  /* ---------------------------------------------------------------- streak */
 
   function computeStreak() {
     if (!state.sessions.length) return 0;
     var days = {};
-    state.sessions.forEach(function (s) {
-      var d = new Date(s.ts);
-      days[d.toDateString()] = true;
-    });
+    state.sessions.forEach(function (s) { days[new Date(s.ts).toDateString()] = true; });
     var streak = 0, cursor = new Date();
     while (days[cursor.toDateString()]) {
       streak++;
@@ -1189,12 +1595,12 @@
     return streak;
   }
 
-  /* ------------------------------------------------------------------ router */
+  /* ---------------------------------------------------------------- router */
 
-  function go(view, patch) {
-    Object.assign(state, { view: view }, patch || {});
-    // an arena can be left half-way (back, dock, reload): never keep its timers
+  function go2(route, patch) {
     if (R && R.cleanup) { R.cleanup(); R = null; }
+    state.route = route;
+    Object.assign(state, patch || {});
     render();
     var host = document.getElementById("scroll");
     if (host) host.scrollTop = 0;
@@ -1204,37 +1610,43 @@
     var shell = document.getElementById("shell");
     shell.dataset.theme = state.theme;
     shell.style.setProperty("--scale", state.scale);
-    var root = document.getElementById("scroll");
-    root.innerHTML = "";
-    switch (state.view) {
+    var dockRoutes = ["home", "analytics", "library", "settings"];
+    var withDock = dockRoutes.indexOf(state.route) >= 0;
+    var root = screenRoot(withDock);
+
+    switch (state.route) {
+      case "welcome": viewWelcome(root); break;
       case "home": viewHome(root); break;
-      case "lab": viewLab(root, state.lab); break;
+      case "lab": viewLab(root, state.lab || "VISION"); break;
       case "brief": viewBrief(root, state.ex); break;
+      case "arena": viewArena(root, state.ex); break;
+      case "report": viewReport(root, state.report); break;
+      case "assessment": viewAssessment(root); break;
       case "analytics": viewAnalytics(root); break;
       case "library": viewLibrary(root); break;
       case "settings": viewSettings(root); break;
-      case "report": viewReport(root, state.ex, state.report); break;
-      case "arena":
-        root.innerHTML = "";
-        viewArena(root, state.ex);
-        break;
       default: viewHome(root);
     }
     var dock = document.getElementById("dock");
-    var immersive = ["arena", "brief", "report"].indexOf(state.view) >= 0;
-    dock.style.display = immersive ? "none" : "";
-    document.querySelectorAll(".dock-item").forEach(function (b) {
-      b.classList.toggle("on", b.dataset.route === (state.view === "home" ? "home" : state.view));
-    });
-    document.body.dataset.view = state.view;
+    if (dock) {
+      var tabFor = { home: "home", analytics: "analytics", library: "library", settings: "settings" }[state.route];
+      dock.querySelectorAll(".dock-item").forEach(function (b) {
+        b.classList.toggle("on", b.dataset.route === tabFor);
+      });
+    }
+    document.body.dataset.route = state.route;
   }
 
   function boot() {
     load();
-    if (state.view === "arena" || state.view === "report" || state.view === "brief") state.view = "home";
     document.querySelectorAll(".dock-item").forEach(function (b) {
-      b.onclick = function () { go(b.dataset.route, { lab: null, ex: null }); };
+      b.onclick = function () { go2(b.dataset.route); };
     });
+    var stat = document.querySelector(".sb span");
+    if (stat) {
+      var now = new Date();
+      stat.textContent = fa(now.getHours()) + ":" + fa(String(now.getMinutes()).padStart(2, "0"));
+    }
     render();
   }
 

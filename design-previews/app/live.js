@@ -885,7 +885,9 @@
     var rounds = sessions.length;
 
     root.appendChild(header("هدف", "آتلیه آرام تمرین ذهن، تندخوانی و تایپ"));
-    var greet = el("div", "t-caption dim mb10", "خوش آمدی، " + esc(state.name || "دوست من"));
+    var greet = el("div", "row between mb10",
+      '<span class="t-caption dim">خوش آمدی، ' + esc(state.name || "دوست من") + '</span>' +
+      '<span class="chip soft" data-build-badge>نسخهٔ زندهٔ live-3</span>');
     root.appendChild(greet);
 
     var card = el("div", "card mb12");

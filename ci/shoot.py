@@ -15,7 +15,7 @@ import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-OUT = Path("design-previews/app/shots")
+OUT = Path("design-previews/app/captures")
 PKG = "com.hadaf.app"
 APK = os.environ.get("APK", "app/build/outputs/apk/debug/app-debug.apk")
 MIN_SHOTS = int(os.environ.get("MIN_SHOTS", "16"))

@@ -13,7 +13,19 @@ BUILD = "live-3"
 CONDITIONAL = ("If-None-Match", "If-Modified-Since", "If-Match", "If-Unmodified-Since")
 
 
+# every old route of the picture gallery belongs to the app now
+GONE = ("/shots/", "/screens.html", "/screens")
+
+
 class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if any(self.path.startswith(g) for g in GONE):
+            self.send_response(302)
+            self.send_header("Location", "/")
+            self.end_headers()
+            return
+        super().do_GET()
+
     def send_head(self):
         for header in CONDITIONAL:
             if header in self.headers:

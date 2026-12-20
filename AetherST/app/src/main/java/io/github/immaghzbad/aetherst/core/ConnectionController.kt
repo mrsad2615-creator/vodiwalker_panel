@@ -378,7 +378,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
      */
     fun scanOnAppOpen() {
         synchronized(startupScanLock) {
-            if (startupScanSuppressed || startupScanJob?.isActive == true || !isDisconnectedForAppOpenScan(_status.value) || startGate.isOwned || _isConnecting.value) return
+            if (startupScanSuppressed || startupScanJob?.isActive == true || !isDisconnectedForAppOpenScan(_status.value) || startGate.isOwned) return
             val nowNanos = System.nanoTime()
             val cooldownNanos = APP_OPEN_SCAN_COOLDOWN_MS * 1_000_000L
             if (lastAppOpenScanAtNanos != 0L && nowNanos - lastAppOpenScanAtNanos < cooldownNanos) return
@@ -404,7 +404,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                     while (isDisconnectedForAppOpenScan(_status.value) && !startGate.isOwned && !startupScanSuppressed && !isPhysicalNetworkAvailable()) {
                         delay(1_000L)
                     }
-                    if (startupScanSuppressed || !isDisconnectedForAppOpenScan(_status.value) || startGate.isOwned || _isConnecting.value) return@launch
+                    if (startupScanSuppressed || !isDisconnectedForAppOpenScan(_status.value) || startGate.isOwned) return@launch
                     config = repo.config.value.effectiveZeroTrustConfig()
                     if (!scoutSearchAllowed(config)) {
                         LogRepository.i("[Scout] app-open scan stopped: the configured route is no longer eligible")
@@ -482,7 +482,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     private fun scheduleAppOpenScanRetry() {
         synchronized(startupScanLock) {
-            if (startupScanSuppressed || !isDisconnectedForAppOpenScan(_status.value) || startGate.isOwned || _isConnecting.value) return
+            if (startupScanSuppressed || !isDisconnectedForAppOpenScan(_status.value) || startGate.isOwned) return
             startupScanRetryJob?.cancel()
             startupScanRetryJob = scope.launch {
                 val retryJob = currentCoroutineContext()[Job]
@@ -513,7 +513,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
                 }
                 val shouldRetry = synchronized(startupScanLock) {
                     if (startupScanRetryJob === retryJob) startupScanRetryJob = null
-                    !startupScanSuppressed && isDisconnectedForAppOpenScan(_status.value) && !startGate.isOwned && !_isConnecting.value
+                    !startupScanSuppressed && isDisconnectedForAppOpenScan(_status.value) && !startGate.isOwned
                 }
                 if (!shouldRetry) return@launch
                 synchronized(startupScanLock) {
@@ -3626,6 +3626,9 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
 
     // ---- Psiphon chain over the active core route (flagship/strong mode) -----------------------------
 
+    /** True only while the explicitly selected Psiphon chain is confirmed active for this session. */
+    private fun chainTunnelsUp(): Boolean = Bridge.dualLayerActive.value
+
     /**
      * The chain is up: the engine now dials Psiphon (exit through Psiphon), which dials the core's HTTP proxy, so
      * the selected compatible underlay still carries the tunnel. In flagship/strong mode a watch keeps the chain alive.
@@ -3640,7 +3643,7 @@ class ConnectionController private constructor(context: Context) : ConnectionCon
         val url = PsiphonController.getUpstreamProxy()
         ActiveProxyProvider.psiphonProxyUrl = url
         Bridge.dualLayerActive.value = true
-        // The chain takes over from a side road that was up: Psiphon is already running, its watch is the chain's now.
+        // Psiphon is already running when the selected chain is confirmed; its existing tunnel becomes the primary path.
         mux?.setChainRequired(selectedPsiphonChain(cfg))
         mux?.setChainDirectAlive(directAlive)
         // The chain carries the session from the moment it is up: Psiphon is the user's selected primary route.

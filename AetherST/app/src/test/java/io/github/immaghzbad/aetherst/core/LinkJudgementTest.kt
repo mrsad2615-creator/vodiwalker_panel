@@ -38,7 +38,9 @@ class LinkJudgementTest {
         assertFalse(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 3_599, intervalMinutes = 60))
         assertFalse(LinkJudgement.scheduledSearchDue(false, elapsedSeconds = 9_999, intervalMinutes = 30))
         assertFalse(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 1_799, intervalMinutes = 1))
-        assertTrue(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 1_800, intervalMinutes = 90))
+        assertFalse(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 1_800, intervalMinutes = 90))
+        assertFalse(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 3_599, intervalMinutes = 90))
+        assertTrue(LinkJudgement.scheduledSearchDue(true, elapsedSeconds = 3_600, intervalMinutes = 90))
         assertTrue(LinkJudgement.mayRunSearch(scheduledSearch = true))
         assertTrue(LinkJudgement.replaceable(scheduledSearch = true))
     }

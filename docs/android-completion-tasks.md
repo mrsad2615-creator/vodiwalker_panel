@@ -8,4 +8,4 @@ One deliverable: the complete native app. Small commits are for verification, no
 4. **Device and performance acceptance — open.** Verify real permission denial/return, hardware integrations, startup and frame pacing, background work and saver/reduced-motion behavior. Separate user-independent CI evidence from checks that need physical devices.
 5. **Build and deliver — intentionally blocked.** Complete the [acceptance inventory](android-parity-status.json); do not substitute links to old builds or mark a row accepted solely from navigation. Compile, test, install, verify signature and produce the new APK on this branch. No public release.
 
-Latest completed baseline: run `50670107319` produced 46 pre-APK native renders after the regression suite passed. First paired browser run must produce the same 46 names; review still required.
+Latest evidence: run `50672169079` passed native regression and browser checks and generated both sets of 46 named captures. Next checkpoint: compare Home and Activity Hub actionable states, file concrete differences, implement and verify before visual acceptance. Both sets are snapshots, not a verdict; package gate remained closed.

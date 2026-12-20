@@ -23,8 +23,16 @@ for group in (sys.argv[1],):
                     thumb = source.convert('RGB')
                     thumb.thumbnail((126, 220), Image.Resampling.LANCZOS)
                     sheet.paste(thumb, (x + 2 + 130 * side, 36))
-        data = io.BytesIO()
-        sheet.save(data, format='JPEG', quality=45, optimize=True)
+        quality = 44
+        while True:
+            data = io.BytesIO()
+            sheet.save(data, format='JPEG', quality=quality, optimize=True)
+            if data.tell() <= 22_500:
+                break
+            if quality > 24:
+                quality -= 5
+            else:
+                sheet.thumbnail((int(sheet.width * .85), int(sheet.height * .85)), Image.Resampling.LANCZOS)
         encoded = base64.b64encode(data.getvalue()).decode('ascii')
         chunks = [encoded[i:i + 3000] for i in range(0, len(encoded), 3000)]
         if len(chunks) > 10:

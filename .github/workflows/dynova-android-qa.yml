@@ -154,6 +154,11 @@ jobs:
           path: qa-output/web-parity
       - name: Pair web and native evidence
         run: python3 tools/android-qa/pair-parity-review.py qa-output/web-parity qa-output/native-parity qa-output/parity-review
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dynova-paired-parity-review
+          path: qa-output/parity-review/
+          if-no-files-found: error
       - name: Install image tools for review sheets
         run: python3 -m pip install pillow
       - name: Review routes-fa batch 1
@@ -176,11 +181,7 @@ jobs:
         run: python3 tools/android-qa/review-thumbnails.py panels-titanium 0
       - name: Review panels-titanium batch 2
         run: python3 tools/android-qa/review-thumbnails.py panels-titanium 5
-      - uses: actions/upload-artifact@v5
-        with:
-          name: dynova-paired-parity-review
-          path: qa-output/parity-review/
-          if-no-files-found: error
+
 
   reference-captures:
     needs: [emulator-smoke, preview-smoke]

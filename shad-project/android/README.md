@@ -19,7 +19,7 @@
 4. آزمون Compose روی امولاتور: `./gradlew :app:connectedDebugAndroidTest`.
 5. خروجی نصب‌پذیر: `app/build/outputs/apk/debug/app-debug.apk`؛ نصب دستی فقط روی امولاتور/دستگاه مجاز.
 
-Workflow گیت‌هاب در `.github/workflows/shad-independent-compose.yml` به‌ترتیب آزمون ایستا، آزمون JVM، ساخت APK، آزمون تعاملی Compose روی امولاتور و ذخیرهٔ APK/گزارش‌ها به‌عنوان Artifact را اجرا می‌کند. این workflow ابزارهای JDK/SDK موردنیاز را روی runner گیت‌هاب فراهم می‌کند.
+Workflow گیت‌هاب در `.github/workflows/shad-independent-compose.yml` به‌ترتیب آزمون ایستا، آزمون JVM، آزمون تعاملی Compose روی امولاتور Android 11 (API 30)، ساخت نهایی APK پس از موفقیت آزمون‌ها و ذخیرهٔ APK/گزارش‌ها به‌عنوان Artifact را اجرا می‌کند. کد با SDK 35 ساخته می‌شود؛ workflow ابزارهای JDK/SDK موردنیاز را روی runner گیت‌هاب فراهم می‌کند.
 
 ## پیش‌نیاز و وضعیت اجرای این محیط
 

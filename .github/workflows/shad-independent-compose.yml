@@ -26,10 +26,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Check out current branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -46,7 +46,7 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "emulator" \
-            "system-images;android-35;google_apis;x86_64"
+            "system-images;android-30;google_apis;x86_64"
           test -d "$ANDROID_HOME/platforms/android-35"
           test -x "$ANDROID_HOME/build-tools/35.0.0/aapt2"
 
@@ -58,10 +58,20 @@ jobs:
         working-directory: shad-project/android
         run: ./gradlew --no-daemon --console=plain test
 
+      - name: Enable KVM when available
+        id: kvm
+        run: |
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm
+            echo "accel=on" >> "$GITHUB_OUTPUT"
+          else
+            echo "accel=off" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Run Compose navigation and interaction tests on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 35
+          api-level: 30
           target: google_apis
           arch: x86_64
           profile: pixel_2
@@ -70,7 +80,8 @@ jobs:
           heap-size: 512M
           disk-size: 4096M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -camera-front none -accel ${{ steps.kvm.outputs.accel }}
           script: cd shad-project/android && ./gradlew --no-daemon --console=plain :app:connectedDebugAndroidTest
 
       - name: Assemble distributable debug APK after tests pass

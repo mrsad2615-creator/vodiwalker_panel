@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   shoot:
-    name: Emulator · install · navigate · screencap
+    name: Emulator · install · navigate · capture · record
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
@@ -62,27 +62,31 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: python3 ci/shoot.py
+          script: |
+            python3 ci/shoot.py || true
+            python3 ci/tour.py || true
 
       - name: Publish screenshots as artifacts
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: hadaf-screenshots
-          path: design-previews/app/shots/*.png
+          name: hadaf-captures
+          path: |
+            design-previews/app/captures/*.png
+            design-previews/app/captures/hadaf-tour.mp4
           if-no-files-found: warn
 
       - name: Commit screenshots back to the branch
         if: success()
         run: |
           set -e
-          if [ -z "$(ls -A design-previews/app/shots 2>/dev/null)" ]; then
+          if [ -z "$(ls -A design-previews/app/captures 2>/dev/null)" ]; then
             echo "no screenshots captured; nothing to commit"
             exit 0
           fi
           git config user.name "HADAF capture bot"
           git config user.email "capture@hadaf.local"
-          git add design-previews/app/shots
+          git add design-previews/app/captures
           if git diff --cached --quiet; then
             echo "screenshots unchanged"
             exit 0

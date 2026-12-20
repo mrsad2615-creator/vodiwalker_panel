@@ -293,37 +293,23 @@ internal fun PanelPulseDot(
     label: String? = null,
     labelColor: Color = DynovaTheme.colors.textSecondary
 ) {
-    val haloAlpha by if (active) {
-        val t = rememberInfiniteTransition(label = "pulseDotHalo")
-        t.animateFloat(
-            initialValue = 0.55f, targetValue = 0f,
+    val pulse = if (active) {
+        rememberInfiniteTransition(label = "panel status pulse").animateFloat(
+            initialValue = 0f, targetValue = 1f,
             animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Restart),
-            label = "halo"
+            label = "phase"
         )
-    } else {
-        remember { mutableFloatStateOf(0f) }
-    }
-    val haloScale by if (active) {
-        val t = rememberInfiniteTransition(label = "pulseDotScale")
-        t.animateFloat(
-            initialValue = 0.72f, targetValue = 2.15f,
-            animationSpec = infiniteRepeatable(tween(2400, easing = FastOutSlowInEasing), RepeatMode.Restart),
-            label = "scale"
-        )
-    } else {
-        remember { mutableFloatStateOf(1f) }
-    }
+    } else null
     Row(verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Box(contentAlignment = Alignment.Center, modifier = Modifier.size(size)) {
-            if (active) {
-                Box(
-                    Modifier
-                        .size(size)
-                        .graphicsLayer { scaleX = haloScale; scaleY = haloScale }
-                        .clip(CircleShape)
-                        .background(color.copy(alpha = color.alpha * 0.42f * haloAlpha * 2f))
-                )
+            if (pulse != null) {
+                Box(Modifier.size(size).graphicsLayer {
+                    val phase = pulse.value
+                    scaleX = .72f + 1.43f * phase
+                    scaleY = scaleX
+                    alpha = .46f * (1f - phase)
+                }.clip(CircleShape).background(color))
             }
             Box(
                 Modifier

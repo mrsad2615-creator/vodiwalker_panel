@@ -3576,7 +3576,7 @@ private fun ExpandedConnectivityContent(
         conn.kind == ConnectivityEventKind.HEADPHONES_DISCONNECTED ||
         conn.kind == ConnectivityEventKind.BLUETOOTH_DISCONNECTED
     ) {
-        AccessoryLinkPanel(conn = conn, coordinator = coordinator, isFa = isFa)
+        AccessoryLinkPanel(conn = conn, coordinator = coordinator, sceneMotion = sceneMotion, isFa = isFa)
         return
     }
 
@@ -4793,6 +4793,7 @@ private fun RingerSelectorPanel(
 private fun AccessoryLinkPanel(
     conn: IslandActivity.Connectivity,
     coordinator: IslandCoordinator,
+    sceneMotion: Boolean,
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
@@ -4825,7 +4826,7 @@ private fun AccessoryLinkPanel(
                     color = colors.textHeadline, maxLines = 1)
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PanelPulseDot(color = accent, size = 5.dp, active = connected)
+                    PanelPulseDot(color = accent, size = 5.dp, active = connected && sceneMotion)
                     DynovaText(
                         text = if (connected) {
                             if (conn.kind == ConnectivityEventKind.BLUETOOTH_CONNECTED) {

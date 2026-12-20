@@ -154,6 +154,10 @@ jobs:
           path: qa-output/web-parity
       - name: Pair web and native evidence
         run: python3 tools/android-qa/pair-parity-review.py qa-output/web-parity qa-output/native-parity qa-output/parity-review
+      - name: Create compact review sheets
+        run: |
+          python3 -m pip install pillow
+          python3 tools/android-qa/review-thumbnails.py
       - uses: actions/upload-artifact@v5
         with:
           name: dynova-paired-parity-review

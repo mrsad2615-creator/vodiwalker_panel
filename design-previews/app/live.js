@@ -1157,6 +1157,9 @@
     about.innerHTML =
       '<div class="t-caption dim">پیش‌نمایش زندهٔ هدف — ساخت <b>live-3</b></div>' +
       '<div class="t-caption mute mt4">همان کاتالوگ و همان امتیازدهی اپ اندروید، اجرا در مرورگر.</div>' +
+      '<video class="tour mt8" controls preload="metadata" playsinline src="captures/hadaf-tour.mp4" ' +
+      'onerror="this.remove()"></video>' +
+      '<div class="t-caption mute mb8">ضبط واقعی از خود اپ اندروید، بدون تدوین.</div>' +
       '<a class="btn outlined mt8" style="text-decoration:none" href="download/HADAF-v3.0.0.apk" download>دریافت اپلیکیشن اندروید (APK)</a>';
     root.appendChild(about);
   }

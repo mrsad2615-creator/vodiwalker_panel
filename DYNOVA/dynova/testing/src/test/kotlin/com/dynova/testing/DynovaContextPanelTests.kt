@@ -61,7 +61,35 @@ class DynovaContextPanelTests {
         rule.onNodeWithText("سارا محمدی").assertExists()
         rule.onNodeWithText("ساعت ۷ کافه می‌بینمت؟ مستقیم همین‌جا جواب بده ✨").assertExists()
         rule.onNodeWithText("حالت فیلم").assertDoesNotExist()
-        rule.onNodeWithTag("expanded_panel_top_bar", useUnmergedTree = true).performTouchInput {
+        val topBar = rule.onNodeWithTag("expanded_panel_top_bar", useUnmergedTree = true)
+        topBar.performTouchInput {
+            down(center)
+            advanceEventTime(600L)
+            up()
+        }
+        rule.onNodeWithText("حالت فیلم").assertDoesNotExist()
+        rule.runOnIdle { c.setDisplayState(com.dynova.domain.model.IslandDisplayState.EXPANDED) }
+        topBar.performTouchInput {
+            down(center)
+            advanceEventTime(120L)
+            moveTo(center + androidx.compose.ui.geometry.Offset(width * .3f, 0f))
+            advanceEventTime(2_100L)
+            up()
+        }
+        rule.onNodeWithText("حالت فیلم").assertDoesNotExist()
+        rule.runOnIdle { c.setDisplayState(com.dynova.domain.model.IslandDisplayState.EXPANDED) }
+        topBar.performTouchInput {
+            down(center)
+            advanceEventTime(2_100L)
+            moveTo(center)
+            up()
+        }
+        rule.onNodeWithText("حالت فیلم").assertExists()
+        rule.runOnIdle { c.collapseToCompact() }
+        rule.waitForIdle()
+        rule.runOnIdle { c.setDisplayState(com.dynova.domain.model.IslandDisplayState.EXPANDED) }
+        rule.onNodeWithText("حالت فیلم").assertDoesNotExist()
+        topBar.performTouchInput {
             down(center)
             advanceEventTime(2_100L)
             moveTo(center)

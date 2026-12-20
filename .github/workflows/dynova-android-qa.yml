@@ -137,6 +137,29 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  pre-apk-visual-review:
+    needs: [emulator-smoke, preview-smoke]
+    if: always() && !cancelled() && needs.preview-smoke.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-native-parity-captures
+          path: qa-output/native-parity
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-web-parity-captures
+          path: qa-output/web-parity
+      - name: Pair web and native evidence
+        run: python3 tools/android-qa/pair-parity-review.py qa-output/web-parity qa-output/native-parity qa-output/parity-review
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dynova-paired-parity-review
+          path: qa-output/parity-review/
+          if-no-files-found: error
+
   reference-captures:
     needs: [emulator-smoke, preview-smoke]
     runs-on: ubuntu-latest

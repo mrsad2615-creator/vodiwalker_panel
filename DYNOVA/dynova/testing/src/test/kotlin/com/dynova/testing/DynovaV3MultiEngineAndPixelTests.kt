@@ -549,9 +549,10 @@ class DynovaV3MultiEngineAndPixelTests {
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Home").performClick()
         composeRule.waitForIdle()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToKey("status")
         composeRule.onAllNodesWithText("Dynamic island")[0].assertIsDisplayed()
         // A fake health record is not proof that an actual WindowManager view attached.
-        composeRule.onNodeWithText("Enabled; window not attached yet").assertIsDisplayed()
+        composeRule.onNodeWithText("Enabled; window not attached yet").performScrollTo().assertIsDisplayed()
         saveViewPng(requireNotNull(rootView).rootView, File(outDir, "05_dashboard_en_ltr_w1_active.png"))
 
         // 5. Switch to Crystal White light theme to verify crisp monochrome contrast in light mode too

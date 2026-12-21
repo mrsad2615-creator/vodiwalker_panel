@@ -145,142 +145,37 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
             }
         }
         item(key = "activity_hub") {
-            HomeLaunchStage(settings.titanium.enabled, sceneStatus, fa) { onNavigate(DynovaScreen.ACTIVITY_HUB) }
+            HomeLaunchStage(settings.titanium.enabled, sceneStatus, fa,
+                visibilityEnabled = settings.islandEnabled && permission.anyOverlayReady,
+                onToggleVisibility = onToggleMaster, onLaunch = { onNavigate(DynovaScreen.ACTIVITY_HUB) })
         }
-        item(key = "status") {
-            GlassHeroCard {
-                val accent = if (windowVisible) DynovaIslandSignals.Emerald else colors.textSecondary
-                val setupChecks = listOf(permission.anyOverlayReady, settings.islandEnabled,
-                    permission.accessibilityOverlayConnected, permission.notificationListenerConnected)
-                val completedChecks = setupChecks.count { it }
-                val setupFraction = completedChecks.toFloat() / setupChecks.size
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(
-                                Modifier
-                                    .size(7.dp)
-                                    .background(
-                                        color = if (windowVisible) DynovaIslandSignals.Emerald else DynovaIslandSignals.Coral,
-                                        shape = CircleShape
-                                    )
-                            )
-                            DynovaText(sceneStatus, style = DynovaTheme.typography.caption, color = accent, maxLines = 2)
-                        }
-                        DynovaText(if (windowAttached) {
-                            if (fa) "پنجرهٔ جزیره متصل است" else "Island window attached"
-                        } else {
-                            if (fa) "پنجرهٔ جزیره متصل نیست" else "Island window not attached"
-                        }, style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                        DynovaText(if (fa) "جزیرهٔ پویا" else "Dynamic island",
-                            style = DynovaTheme.typography.titleLarge, color = colors.textHeadline)
-                        DynovaText(if (presentation.isTestModeActive) {
-                            if (fa) "فعالیت نمونه" else "Sample activity"
-                        } else if (!permission.anyOverlayReady) {
-                            if (fa) "برای شروع، دسترسی نمایش را فعال کنید" else "Enable display access to get started"
-                        } else if (!settings.islandEnabled) {
-                            if (fa) "جزیره خاموش است" else "Island is off"
-                        } else if (settings.temporarilyHidden || settings.movieModeActive()) {
-                            if (fa) "جزیره پنهان است" else "Island is hidden"
-                        } else if (!windowAttached) {
-                            if (fa) "در انتظار اتصال پنجره" else "Waiting for window"
-                        } else {
-                            if (fa) "آماده برای فعالیت" else "Ready for activity"
-                        }, style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 2)
-                    }
-                    DynovaRadialProgressRing(progress = setupFraction, color = accent, size = 62.dp, strokeWidth = 4.dp) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            DynovaText("$completedChecks/${setupChecks.size}", style = DynovaTheme.typography.labelTabular,
-                                color = colors.textHeadline, maxLines = 1)
-                            DynovaText(if (fa) "تنظیم" else "setup", style = DynovaTheme.typography.caption,
-                                color = colors.textSecondary, maxLines = 1)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(DynovaSpacing.Space12))
-                DynovaSectionHeader(title = if (fa) "دسترسی سریع" else "QUICK ACCESS")
-                Spacer(Modifier.height(DynovaSpacing.Space8))
-                val shortcuts = listOf(
-                    HomeShortcut(DynovaIcons.Layers, if (fa) "فعالیت‌ها" else "Activities",
-                        if (fa) "پنل‌ها و رفتار فعالیت‌ها" else "Panels and behavior", DynovaScreen.ACTIVITIES),
-                    HomeShortcut(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings",
-                        if (fa) "کنترل تجربهٔ جزیره" else "Island controls", DynovaScreen.SETTINGS),
-                    HomeShortcut(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Permissions",
-                        if (fa) "وضعیت مجوزها" else "Permission status", DynovaScreen.PERMISSIONS),
-                    HomeShortcut(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics",
-                        if (fa) "بررسی عملکرد سرویس‌ها" else "Check service health", DynovaScreen.DIAGNOSTICS)
-                )
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    shortcuts.chunked(2).forEach { row ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { shortcut ->
-                                GlassCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp),
-                                    onClick = { onNavigate(shortcut.screen) }) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        GlassIconBubble(icon = shortcut.icon, size = 32.dp)
-                                        DynovaText(shortcut.label, style = DynovaTheme.typography.label,
-                                            color = colors.textHeadline, maxLines = 2)
-                                        DynovaText(shortcut.detail, style = DynovaTheme.typography.caption,
-                                            color = colors.textSecondary, maxLines = 2)
-                                    }
+        item(key = "home_shortcuts") {
+            val shortcuts = listOf(
+                HomeShortcut(DynovaIcons.Layers, if (fa) "فعالیت‌ها" else "Activities",
+                    if (fa) "پنل‌ها و رفتار فعالیت‌ها" else "Panels and behavior", DynovaScreen.ACTIVITIES),
+                HomeShortcut(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings",
+                    if (fa) "کنترل تجربهٔ جزیره" else "Island controls", DynovaScreen.SETTINGS),
+                HomeShortcut(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Permissions",
+                    if (fa) "وضعیت مجوزها" else "Permission status", DynovaScreen.PERMISSIONS),
+                HomeShortcut(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics",
+                    if (fa) "بررسی عملکرد سرویس‌ها" else "Check service health", DynovaScreen.DIAGNOSTICS)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                shortcuts.chunked(2).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { shortcut ->
+                            GlassCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp),
+                                onClick = { onNavigate(shortcut.screen) }) {
+                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    GlassIconBubble(icon = shortcut.icon, size = 32.dp)
+                                    DynovaText(shortcut.label, style = DynovaTheme.typography.label,
+                                        color = colors.textHeadline, maxLines = 2)
+                                    DynovaText(shortcut.detail, style = DynovaTheme.typography.caption,
+                                        color = colors.textSecondary, maxLines = 2)
                                 }
                             }
                         }
                     }
-                }
-                Spacer(Modifier.height(DynovaSpacing.Space12))
-                DynovaSettingRow(icon = DynovaIcons.Island, title = if (fa) "جزیرهٔ پویا" else "Dynamic island",
-                    subtitle = when {
-                        !permission.anyOverlayReady -> if (fa) "برای شروع، دسترسی نمایش را فعال کنید" else "Enable display access to get started"
-                        permission.accessibilityOverlayEnabled && !permission.accessibilityOverlayConnected ->
-                            if (fa) "دسترسی روشن است اما سرویس متصل نیست" else "Accessibility enabled, but the service is disconnected"
-                        !settings.islandEnabled -> if (fa) "خاموش" else "Off"
-                        settings.temporarilyHidden -> if (fa) "موقتاً پنهان است" else "Temporarily hidden"
-                        settings.movieModeActive() -> if (fa) "حالت فیلم روشن است؛ جزیره پنهان است" else "Movie mode is on; island hidden"
-                        attachedEngine == ActiveOverlayEngine.NONE && superFailed -> if (fa) "اتصال پنجره ناموفق؛ دسترسی نمایش شناور را بررسی کنید" else "Window attach failed; check display-over-apps access"
-                        attachedEngine == ActiveOverlayEngine.NONE -> if (fa) "روشن؛ اتصال پنجره هنوز برقرار نیست" else "Enabled; window not attached yet"
-                        superFailed -> if (fa) "موتور پشتیبان فعال است؛ پنجرهٔ دسترس‌پذیری متصل نشد" else "Fallback active; accessibility window failed"
-                        settings.titanium.enabled && settings.titanium.hideInLandscape &&
-                            androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ->
-                            if (fa) "تیتانیوم در حالت افقی پنهان است" else "Titanium is hidden in landscape"
-                        presentation.displayState == com.dynova.domain.model.IslandDisplayState.HIDDEN ->
-                            if (fa) "سرویس متصل است؛ جزیره در انتظار فعالیت است" else "Window attached; waiting for an activity"
-                        else -> if (fa) "پنجرهٔ جزیره متصل است" else "Island window attached"
-                    }, active = settings.islandEnabled && permission.anyOverlayReady,
-                    trailing = { DynovaToggle(settings.islandEnabled && permission.anyOverlayReady, onToggleMaster) })
-                Spacer(Modifier.height(DynovaSpacing.Space8))
-                GlassButton(text = if (fa) "بررسی جایگاه و اتصال" else "Check placement and connection", icon = DynovaIcons.Shield,
-                    modifier = Modifier.fillMaxWidth(), primary = !permission.anyOverlayReady, onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
-            }
-        }
-        item(key = "movie_mode") {
-            GlassCard {
-                DynovaSectionHeader(title = if (fa) "حالت فیلم" else "MOVIE MODE")
-                Spacer(Modifier.height(8.dp))
-                DynovaText(if (fa) "جزیره، از جمله نمایش تماس و اعلان در آن، پنهان می‌شود؛ اعلان‌ها و تماس‌های خود گوشی ادامه دارند."
-                    else "The island, including its call and notification display, is hidden; system calls and notifications continue.",
-                    style = DynovaTheme.typography.label, color = colors.textSecondary)
-                Spacer(Modifier.height(8.dp))
-                val durations = listOf(0, 30, 60, 120)
-                DynovaSegmentedControl(options = if (fa) listOf("دستی", "۳۰د", "۶۰د", "۱۲۰د") else listOf("Manual", "30m", "60m", "120m"),
-                    selectedIndex = durations.indexOf(settings.activeMovieDurationMinutes()),
-                    onSelect = { i -> scope.launch { coord.settingsRepository.update {
-                        if (it.titanium.enabled) it.copy(titanium = it.titanium.copy(movieDurationMinutes = durations[i]))
-                        else it.copy(legacyAdditions = it.legacyAdditions.copy(movieDurationMinutes = durations[i]))
-                    } } })
-                Spacer(Modifier.height(8.dp))
-                if (settings.activeMovieDurationMinutes() !in durations) {
-                    DynovaText(if (fa) "آخرین مدت انتخاب‌شده: ${settings.activeMovieDurationMinutes()} دقیقه" else "Last duration: ${settings.activeMovieDurationMinutes()} min",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                }
-                if (settings.movieModeActive()) {
-                    GlassButton(text = if (fa) "پایان حالت فیلم" else "End movie mode", icon = DynovaIcons.Eye,
-                        modifier = Modifier.fillMaxWidth(), onClick = coord::stopMovieMode)
-                } else {
-                    GlassButton(text = if (fa) "شروع حالت فیلم" else "Start movie mode", icon = DynovaIcons.EyeOff,
-                        modifier = Modifier.fillMaxWidth(), onClick = coord::startMovieMode)
                 }
             }
         }
@@ -341,6 +236,111 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                             onClick = coord::stopTestMode, modifier = Modifier.weight(1f))
                     }
                 }
+            }
+        }
+        item(key = "movie_mode") {
+            GlassCard {
+                DynovaSectionHeader(title = if (fa) "حالت فیلم" else "MOVIE MODE")
+                Spacer(Modifier.height(8.dp))
+                DynovaText(if (fa) "جزیره، از جمله نمایش تماس و اعلان در آن، پنهان می‌شود؛ اعلان‌ها و تماس‌های خود گوشی ادامه دارند."
+                    else "The island, including its call and notification display, is hidden; system calls and notifications continue.",
+                    style = DynovaTheme.typography.label, color = colors.textSecondary)
+                Spacer(Modifier.height(8.dp))
+                val durations = listOf(0, 30, 60, 120)
+                DynovaSegmentedControl(options = if (fa) listOf("دستی", "۳۰د", "۶۰د", "۱۲۰د") else listOf("Manual", "30m", "60m", "120m"),
+                    selectedIndex = durations.indexOf(settings.activeMovieDurationMinutes()),
+                    onSelect = { i -> scope.launch { coord.settingsRepository.update {
+                        if (it.titanium.enabled) it.copy(titanium = it.titanium.copy(movieDurationMinutes = durations[i]))
+                        else it.copy(legacyAdditions = it.legacyAdditions.copy(movieDurationMinutes = durations[i]))
+                    } } })
+                Spacer(Modifier.height(8.dp))
+                if (settings.activeMovieDurationMinutes() !in durations) {
+                    DynovaText(if (fa) "آخرین مدت انتخاب‌شده: ${settings.activeMovieDurationMinutes()} دقیقه" else "Last duration: ${settings.activeMovieDurationMinutes()} min",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                }
+                if (settings.movieModeActive()) {
+                    GlassButton(text = if (fa) "پایان حالت فیلم" else "End movie mode", icon = DynovaIcons.Eye,
+                        modifier = Modifier.fillMaxWidth(), onClick = coord::stopMovieMode)
+                } else {
+                    GlassButton(text = if (fa) "شروع حالت فیلم" else "Start movie mode", icon = DynovaIcons.EyeOff,
+                        modifier = Modifier.fillMaxWidth(), onClick = coord::startMovieMode)
+                }
+            }
+        }
+        item(key = "status") {
+            GlassHeroCard {
+                val accent = if (windowVisible) DynovaIslandSignals.Emerald else colors.textSecondary
+                val setupChecks = listOf(permission.anyOverlayReady, settings.islandEnabled,
+                    permission.accessibilityOverlayConnected, permission.notificationListenerConnected)
+                val completedChecks = setupChecks.count { it }
+                val setupFraction = completedChecks.toFloat() / setupChecks.size
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box(
+                                Modifier
+                                    .size(7.dp)
+                                    .background(
+                                        color = if (windowVisible) DynovaIslandSignals.Emerald else DynovaIslandSignals.Coral,
+                                        shape = CircleShape
+                                    )
+                            )
+                            DynovaText(sceneStatus, style = DynovaTheme.typography.caption, color = accent, maxLines = 2)
+                        }
+                        DynovaText(if (windowAttached) {
+                            if (fa) "پنجرهٔ جزیره متصل است" else "Island window attached"
+                        } else {
+                            if (fa) "پنجرهٔ جزیره متصل نیست" else "Island window not attached"
+                        }, style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                        DynovaText(if (fa) "جزیرهٔ پویا" else "Dynamic island",
+                            style = DynovaTheme.typography.titleLarge, color = colors.textHeadline)
+                        DynovaText(if (presentation.isTestModeActive) {
+                            if (fa) "فعالیت نمونه" else "Sample activity"
+                        } else if (!permission.anyOverlayReady) {
+                            if (fa) "برای شروع، دسترسی نمایش را فعال کنید" else "Enable display access to get started"
+                        } else if (!settings.islandEnabled) {
+                            if (fa) "جزیره خاموش است" else "Island is off"
+                        } else if (settings.temporarilyHidden || settings.movieModeActive()) {
+                            if (fa) "جزیره پنهان است" else "Island is hidden"
+                        } else if (!windowAttached) {
+                            if (fa) "در انتظار اتصال پنجره" else "Waiting for window"
+                        } else {
+                            if (fa) "آماده برای فعالیت" else "Ready for activity"
+                        }, style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 2)
+                    }
+                    DynovaRadialProgressRing(progress = setupFraction, color = accent, size = 62.dp, strokeWidth = 4.dp) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            DynovaText("$completedChecks/${setupChecks.size}", style = DynovaTheme.typography.labelTabular,
+                                color = colors.textHeadline, maxLines = 1)
+                            DynovaText(if (fa) "تنظیم" else "setup", style = DynovaTheme.typography.caption,
+                                color = colors.textSecondary, maxLines = 1)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(DynovaSpacing.Space12))
+                DynovaSettingRow(icon = DynovaIcons.Island, title = if (fa) "جزیرهٔ پویا" else "Dynamic island",
+                    subtitle = when {
+                        !permission.anyOverlayReady -> if (fa) "برای شروع، دسترسی نمایش را فعال کنید" else "Enable display access to get started"
+                        permission.accessibilityOverlayEnabled && !permission.accessibilityOverlayConnected ->
+                            if (fa) "دسترسی روشن است اما سرویس متصل نیست" else "Accessibility enabled, but the service is disconnected"
+                        !settings.islandEnabled -> if (fa) "خاموش" else "Off"
+                        settings.temporarilyHidden -> if (fa) "موقتاً پنهان است" else "Temporarily hidden"
+                        settings.movieModeActive() -> if (fa) "حالت فیلم روشن است؛ جزیره پنهان است" else "Movie mode is on; island hidden"
+                        attachedEngine == ActiveOverlayEngine.NONE && superFailed -> if (fa) "اتصال پنجره ناموفق؛ دسترسی نمایش شناور را بررسی کنید" else "Window attach failed; check display-over-apps access"
+                        attachedEngine == ActiveOverlayEngine.NONE -> if (fa) "روشن؛ اتصال پنجره هنوز برقرار نیست" else "Enabled; window not attached yet"
+                        superFailed -> if (fa) "موتور پشتیبان فعال است؛ پنجرهٔ دسترس‌پذیری متصل نشد" else "Fallback active; accessibility window failed"
+                        settings.titanium.enabled && settings.titanium.hideInLandscape &&
+                            androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE ->
+                            if (fa) "تیتانیوم در حالت افقی پنهان است" else "Titanium is hidden in landscape"
+                        presentation.displayState == com.dynova.domain.model.IslandDisplayState.HIDDEN ->
+                            if (fa) "سرویس متصل است؛ جزیره در انتظار فعالیت است" else "Window attached; waiting for an activity"
+                        else -> if (fa) "پنجرهٔ جزیره متصل است" else "Island window attached"
+                    }, active = settings.islandEnabled && permission.anyOverlayReady)
+                Spacer(Modifier.height(DynovaSpacing.Space8))
+                GlassButton(text = if (fa) "بررسی جایگاه و اتصال" else "Check placement and connection", icon = DynovaIcons.Shield,
+                    modifier = Modifier.fillMaxWidth(), primary = !permission.anyOverlayReady, onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
             }
         }
         item(key = "home_daily_stats") {

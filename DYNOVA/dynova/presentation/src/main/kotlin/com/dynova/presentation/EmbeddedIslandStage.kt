@@ -18,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.domain.model.DynovaSettings
@@ -62,7 +64,10 @@ internal fun EmbeddedIslandStage(
 
 /** Web Home's cinematic entry, separate from the embedded live controls below it. */
 @Composable
-internal fun HomeLaunchStage(titanium: Boolean, status: String, isFa: Boolean, onLaunch: () -> Unit) {
+internal fun HomeLaunchStage(
+    titanium: Boolean, status: String, isFa: Boolean, visibilityEnabled: Boolean,
+    onToggleVisibility: (Boolean) -> Unit, onLaunch: () -> Unit
+) {
     val shade = remember {
         Brush.verticalGradient(listOf(Color.Black.copy(alpha = .68f), Color.Black.copy(alpha = .37f), Color.Black.copy(alpha = .87f)))
     }
@@ -81,6 +86,13 @@ internal fun HomeLaunchStage(titanium: Boolean, status: String, isFa: Boolean, o
             com.dynova.designsystem.DynovaText(status, modifier = Modifier.testTag("home_island_status"), style = DynovaTheme.typography.label, color = Color.White)
             com.dynova.designsystem.GlassButton(text = if (isFa) "مرکز فعالیت‌ها" else "Activity hub",
                 modifier = Modifier.fillMaxWidth(), primary = true, onClick = onLaunch)
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                val visibilityLabel = if (isFa) "نمایش جزیره" else "Island visibility"
+                com.dynova.designsystem.DynovaText(visibilityLabel, modifier = Modifier.weight(1f),
+                    style = DynovaTheme.typography.label, color = Color.White)
+                com.dynova.designsystem.DynovaToggle(visibilityEnabled, onToggleVisibility,
+                    modifier = Modifier.semantics { contentDescription = visibilityLabel })
+            }
         }
     }
 }

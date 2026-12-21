@@ -33,12 +33,12 @@ export function SafeAreaDiagnostics() {
   const { applied, env, capacitor, platform, webViewMajor } = report;
 
   return (
-    <details className="rounded-[var(--r-card)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-3">
-      <summary className="cursor-pointer text-[11.5px] font-medium text-[var(--text-2)]">
+    <details className="kz-diagnostics rounded-[var(--r-card)] border border-[var(--border)] bg-[var(--surface-1)] px-4 py-1">
+      <summary className="flex min-h-11 cursor-pointer items-center text-[13px] font-semibold text-[var(--text-2)]">
         نوار سیستم و ناچ
       </summary>
 
-      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[10.5px] text-[var(--text-3)]">
+      <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[12px] text-[var(--text-3)]">
         <dt>فاصلهٔ بالا</dt>
         <dd className="num-geo text-end text-[var(--text-2)]">{applied.top}px</dd>
         <dt>فاصلهٔ پایین</dt>
@@ -54,14 +54,14 @@ export function SafeAreaDiagnostics() {
         </dd>
       </dl>
 
-      <div className="mt-4 space-y-3">
-        <p className="text-[10.5px] leading-5 text-[var(--text-3)]">
+      <div className="mt-4 space-y-3 pb-3">
+        <p className="text-[12px] leading-6 text-[var(--text-3)]">
           اگر محتوا هنوز زیر نوار وضعیت یا نوار ژست می‌رود، این دو مقدار را زیاد کنید تا
           فاصله دقیقاً درست شود.
         </p>
 
         <label className="block">
-          <span className="flex items-center justify-between text-[10.5px] text-[var(--text-2)]">
+          <span className="flex items-center justify-between text-[12px] text-[var(--text-2)]">
             حاشیهٔ بالا
             <span className="num-geo text-[var(--text-3)]">{manual.top}px</span>
           </span>
@@ -78,7 +78,7 @@ export function SafeAreaDiagnostics() {
         </label>
 
         <label className="block">
-          <span className="flex items-center justify-between text-[10.5px] text-[var(--text-2)]">
+          <span className="flex items-center justify-between text-[12px] text-[var(--text-2)]">
             حاشیهٔ پایین
             <span className="num-geo text-[var(--text-3)]">{manual.bottom}px</span>
           </span>
@@ -97,7 +97,7 @@ export function SafeAreaDiagnostics() {
         <button
           type="button"
           onClick={() => apply({ top: 0, bottom: 0 })}
-          className="min-h-11 w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-[11px] text-[var(--text-2)]"
+          className="min-h-11 w-full rounded-[10px] border border-[var(--border)] bg-[var(--surface-2)] px-3 py-2 text-[13px] text-[var(--text-2)]"
         >
           بازگشت به حالت خودکار
         </button>

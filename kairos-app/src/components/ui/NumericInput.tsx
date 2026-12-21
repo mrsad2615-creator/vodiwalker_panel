@@ -9,6 +9,11 @@ interface NumericInputProps {
   fallback?: number;
   className?: string;
   ariaLabel?: string;
+  /** Read-only while a dependent process runs (for example a live focus session). */
+  disabled?: boolean;
+  id?: string;
+  /** Extra description (for example the allowed range). */
+  describedBy?: string;
 }
 
 /**
@@ -25,6 +30,9 @@ export function NumericInput({
   fallback,
   className = '',
   ariaLabel,
+  disabled = false,
+  id,
+  describedBy,
 }: NumericInputProps) {
   const [draft, setDraft] = useState(String(value));
   const [focused, setFocused] = useState(false);
@@ -60,7 +68,10 @@ export function NumericInput({
       inputMode="numeric"
       pattern="[0-9]*"
       dir="ltr"
+      id={id}
       aria-label={ariaLabel}
+      aria-describedby={describedBy}
+      disabled={disabled}
       value={draft}
       onFocus={() => setFocused(true)}
       onBlur={handleBlur}

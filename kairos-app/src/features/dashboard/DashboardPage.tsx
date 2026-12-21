@@ -69,6 +69,7 @@ import { nextDataStep, pickInsights } from '@/lib/insights';
 import { buildDayPlan } from '@/lib/planner';
 import { DayPlanSheet } from './DayPlanSheet';
 import { RecentTimeChanges } from './RecentTimeChanges';
+import { readStoredMode, storeMode } from '@/lib/homeMode';
 
 export function DashboardPage() {
   const { setActiveTab, openCreateTask, openEditTask, settings, pushToast } = useApp();
@@ -875,22 +876,4 @@ export function DashboardPage() {
    reload even before Dexie opens), while the settings row is what backup, restore
    and cross-device import carry. localStorage wins only when Dexie has no opinion. */
 
-const HOME_MODE_KEY = 'kairos:home-mode';
-
-function readStoredMode(fromSettings: HomeMode | undefined): HomeMode {
-  try {
-    const raw = window.localStorage.getItem(HOME_MODE_KEY);
-    if (raw === 'cinematic' || raw === 'compact' || raw === 'detailed') return raw;
-  } catch {
-    // storage blocked: fall through to the settings row
-  }
-  return fromSettings ?? 'cinematic';
-}
-
-function storeMode(mode: HomeMode): void {
-  try {
-    window.localStorage.setItem(HOME_MODE_KEY, mode);
-  } catch {
-    // the DB write still carries it
-  }
-}
+// The helpers live in lib/homeMode.ts so Settings writes the same two places.

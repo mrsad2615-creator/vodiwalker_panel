@@ -1084,11 +1084,6 @@ button.rail-row:active {
 .assistant-insight__detail { padding:.15rem 0 .2rem; }
 .assistant-insight__detail .assistant-insight__reason,.assistant-insight__detail .assistant-insight__next { margin-top:.35rem; }
 .sound-range { display:block; min-height:44px; touch-action:pan-x; cursor:pointer; }
-button.settings-switch { background:transparent !important; outline-offset:2px; }
-button.settings-switch::before { content:'';position:absolute;inset-inline:0;top:50%;height:24px;border-radius:999px;transform:translateY(-50%);background:var(--surface-3); }
-button.settings-switch[aria-checked='true']::before { background:var(--accent); }
-button.settings-switch > span { top:50%;transform:translateY(-50%); }
-button.settings-switch:focus-visible { outline:2px solid var(--accent-fg); }
 button.touch-switch { background:transparent !important; outline-offset:2px; }
 button.touch-switch::before { content:'';position:absolute;inset-inline:0;top:50%;height:24px;border-radius:999px;transform:translateY(-50%);background:var(--surface-3); }
 button.touch-switch[aria-checked='true']::before { background:var(--accent); }

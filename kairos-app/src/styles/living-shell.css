@@ -379,7 +379,8 @@
 .motion-governor-line[data-reason='manual'] .motion-governor-line__dot,
 .motion-governor-line[data-reason='unknown'] .motion-governor-line__dot { background: var(--text-3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-3) 18%, transparent); }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='standard']) .motion-governor-line[data-reason='charging'] .motion-governor-line__dot { animation: governor-charge 1.8s ease-in-out infinite; }
+  /* Three pulses, then a steady dot: the line sits far below the fold, and an endless loop there is wasted work (C-V6). */
+  :root:not([data-motion='standard']) .motion-governor-line[data-reason='charging'] .motion-governor-line__dot { animation: governor-charge 1.8s ease-in-out 3; }
 }
 @keyframes governor-charge { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 

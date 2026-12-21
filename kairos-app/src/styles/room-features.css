@@ -264,10 +264,8 @@
   font-weight: 700;
 }
 .settings-search__empty { margin: -.2rem 0 .7rem; color: var(--text-3); font-size: .8rem; }
-.settings-group,
-.settings-signature { position: relative; }
-.settings-group::after,
-.settings-signature::after {
+.settings-group { position: relative; }
+.settings-group::after {
   /* Drawn inside the panel: .flagship-panel clips overflow, so an outer ring would be cut. */
   content: "";
   position: absolute;
@@ -278,8 +276,7 @@
   opacity: 0;
   pointer-events: none;
 }
-.settings-group[data-flash='true']::after,
-.settings-signature[data-flash='true']::after { opacity: .9; }
+.settings-group[data-flash='true']::after { opacity: .9; }
 
 /* ---------------------------------------------------------------------------
    Settings · storage health
@@ -464,8 +461,7 @@
   :root:not([data-motion='standard']) .calendar-week[data-slide='next'] { animation: calendar-slide-next var(--dur-slow) var(--ease-out); }
   :root:not([data-motion='standard']) .calendar-grid[data-slide='prev'],
   :root:not([data-motion='standard']) .calendar-week[data-slide='prev'] { animation: calendar-slide-prev var(--dur-slow) var(--ease-out); }
-  :root:not([data-motion='standard']) .settings-group[data-flash='true']::after,
-  :root:not([data-motion='standard']) .settings-signature[data-flash='true']::after { animation: feature-flash 1.5s var(--ease-out) both; }
+  :root:not([data-motion='standard']) .settings-group[data-flash='true']::after { animation: feature-flash 1.5s var(--ease-out) both; }
   :root:not([data-motion='standard']) .day-timeline__block { transform-origin: right center; animation: timeline-grow .5s var(--ease-out) both; }
   :root:not([data-motion='standard']) .day-timeline__now { animation: timeline-now 2.4s ease-in-out infinite; }
 }

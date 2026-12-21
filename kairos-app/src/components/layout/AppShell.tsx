@@ -1,19 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import {
-  BarChart3,
-  CalendarDays,
-  CheckSquare,
-  Home,
-  Flame,
-  MoreHorizontal,
-  Settings,
-  Timer,
-  Lightning,
-  Sliders,
-  Sparkles,
-  BookOpen,
-  Target,
-} from '@/components/ui/icons';
+import { MoreHorizontal, Sliders } from '@/components/ui/icons';
 import type { NavTab } from '@/types/domain';
 import { applySectionAppearance } from '@/lib/sections';
 import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
@@ -29,26 +15,12 @@ import { setupAndroidBackButton, triggerHaptic } from '@/lib/native';
 import { SearchSheet } from '@/components/search/SearchSheet';
 import { CommandCenter } from '@/features/assistant/CommandCenter';
 import { WidgetSync } from '@/components/settings/WidgetSync';
-import { Folder as FolderOpen } from '@/components/ui/icons';
 import { changeShortcut, normalizeShortcuts, SHORTCUTS, type ShortcutTab } from '@/lib/navigation';
 import { updateSettings } from '@/lib/db';
 import { SIGNATURE_HUES } from '@/lib/sectionSignature';
 import { LivingBackdrop } from './LivingBackdrop';
+import { DESTINATIONS } from './destinations';
 
-const DESTINATIONS: { id: NavTab; label: string; hint: string; icon: typeof Home }[] = [
-  { id: 'dashboard', label: 'خانه', hint: 'نمای کلی روز', icon: Home },
-  { id: 'planner', label: 'برنامه‌ریز', hint: 'نقشهٔ هفتگی و ظرفیت واقعی روز', icon: Target },
-  { id: 'assistant', label: 'دستیار', hint: 'پرسش و فرمان‌های کایروس', icon: Sparkles },
-  { id: 'tasks', label: 'وظایف', hint: 'کارها و اولویت‌ها', icon: CheckSquare },
-  { id: 'habits', label: 'عادت‌ها', hint: 'عادت‌ها و پیگیری', icon: Flame },
-  { id: 'focus', label: 'تمرکز', hint: 'زمان‌سنج و فضای صوتی', icon: Timer },
-  { id: 'motivation', label: 'بینش سیاسی', hint: 'قدرت، ذهن و کنش جمعی', icon: Lightning },
-  { id: 'projects', label: 'پروژه‌ها', hint: 'هدف ← پروژه ← مرحله ← کار', icon: FolderOpen },
-  { id: 'calendar', label: 'تقویم', hint: 'نمای ماهانه شمسی و برنامه‌ی روز', icon: CalendarDays },
-  { id: 'analytics', label: 'تحلیل عملکرد', hint: 'روند، گزارش ماهانه و سالانه', icon: BarChart3 },
-  { id: 'settings', label: 'تنظیمات', hint: 'پروفایل، یادآوری و پشتیبان‌گیری', icon: Settings },
-  { id: 'knowledge', label: 'خزانه دانش', hint: 'یادداشت‌های محلی و برچسب‌ها', icon: BookOpen },
-];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const {

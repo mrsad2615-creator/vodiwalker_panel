@@ -279,6 +279,12 @@ export interface UserSettings {
   widgetShowTitles?: boolean;
   /** Filter the daily widget list; aggregate progress still includes all today’s tasks. */
   widgetTaskFilter?: 'all' | 'open';
+  /**
+   * When this device last produced a backup file (ISO time). Device-local: it is
+   * deliberately absent from `restorableSettings`, so a restored file can never
+   * claim this device is backed up.
+   */
+  lastBackupAt?: string;
   /** Four retained shortcut preferences; the first two are shown in the five-button dock. */
   navShortcuts?: NavTab[];
   motivationFavorites?: string[];

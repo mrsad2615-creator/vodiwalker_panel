@@ -157,7 +157,9 @@ describe('Chrono Core — the focus screen', () => {
   it('requires confirmation to delete a focus session', async () => {
     await db.focusSessions.put({ id: 'session-1', mode: 'free', durationMinutes: 10, durationSeconds: 600, dateKey: '2026-01-01', taskId: null, taskTitleSnapshot: null, completedNaturally: false, startedAt: '2026-01-01T00:00:00Z', endedAt: '2026-01-01T00:10:00Z' });
     await openFocus();
-    fireEvent.click(await screen.findByRole('button', { name: 'حذف جلسه' }));
+    // The ledger arrives through a live query, and role queries over the whole app are slower in jsdom 27;
+    // the default 1 s wait can run out on a loaded runner.
+    fireEvent.click(await screen.findByRole('button', { name: 'حذف جلسه' }, { timeout: 5000 }));
     expect(await db.focusSessions.get('session-1')).toBeDefined();
     fireEvent.click(within(screen.getByRole('dialog', { name: 'تأیید تغییر جلسه' })).getByRole('button', { name: 'انصراف' }));
     expect(await db.focusSessions.get('session-1')).toBeDefined();

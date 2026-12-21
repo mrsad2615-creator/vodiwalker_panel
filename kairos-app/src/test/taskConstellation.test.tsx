@@ -14,7 +14,9 @@ describe('TaskConstellation', () => {
     const onOpenTask = vi.fn();
     render(<MotionProvider><TaskConstellation tasks={tasks} onOpenTask={onOpenTask} /></MotionProvider>);
     expect(screen.getByText('2', { selector: '.task-constellation__core b' })).toBeInTheDocument();
-    const planning = screen.getByRole('button', { name: /برنامه‌ریزی مهم و غیرفوری 1 ناحیهٔ 2 از ۴/ });
+    // jsdom 27 gives unstyled spans their default `display: inline`, so the computed name joins the parts without
+    // spaces. Chromium, with the real grid CSS, names it «برنامه‌ریزی مهم و غیرفوری 1 ناحیهٔ 2 از ۴».
+    const planning = screen.getByRole('button', { name: /برنامه‌ریزی\s*مهم و غیرفوری\s*1\s*ناحیهٔ 2 از ۴/ });
     fireEvent.click(planning);
     expect(planning).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: /طراحی فصل بعد/ }));

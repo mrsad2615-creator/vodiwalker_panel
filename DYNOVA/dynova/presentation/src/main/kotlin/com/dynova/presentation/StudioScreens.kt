@@ -153,6 +153,18 @@ internal fun ActivitiesScreen(
                 ActivityVisualCategory.CONNECTIVITY, ActivityVisualCategory.VOLUME -> DynovaPreviewAccents.Privacy
                 ActivityVisualCategory.RINGER -> DynovaPreviewAccents.Rose
             }
+            fun activityIcon(category: ActivityVisualCategory) = when (category) {
+                ActivityVisualCategory.MUSIC -> DynovaIcons.MusicNote
+                ActivityVisualCategory.CALL -> DynovaIcons.Phone
+                ActivityVisualCategory.NOTIFICATION -> DynovaIcons.Bell
+                ActivityVisualCategory.BATTERY -> DynovaIcons.Battery
+                ActivityVisualCategory.TIMER -> DynovaIcons.Timer
+                ActivityVisualCategory.CONNECTIVITY -> DynovaIcons.Headphones
+                ActivityVisualCategory.VOLUME -> DynovaIcons.Volume
+                ActivityVisualCategory.DND -> DynovaIcons.FocusMoon
+                ActivityVisualCategory.RINGER -> DynovaIcons.Silent
+                ActivityVisualCategory.FLASHLIGHT -> DynovaIcons.Flashlight
+            }
             val preview = when(selectedVisual) {
                 ActivityVisualCategory.MUSIC -> TestScenario.MUSIC
                 ActivityVisualCategory.CALL -> TestScenario.INCOMING_CALL
@@ -170,12 +182,9 @@ internal fun ActivitiesScreen(
                 GlassCard {
                     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
                         categories.forEach { cat -> GlassChip(label = label(cat), selected = selectedVisual == cat,
-                            accent = accent(cat), onClick = { selectedVisual = cat }) }
+                            icon = activityIcon(cat), accent = accent(cat), onClick = { selectedVisual = cat }) }
                     }
                     Spacer(Modifier.height(DynovaSpacing.Space12))
-                    DynovaText(if (isFa) "ظاهر و حرکت ${label(selectedVisual)} برای خود فعالیت ذخیره می‌شود؛ پنل هر فعالیت محتوای مخصوص خود را دارد. برای نور، کلید اصلی نور را روشن کنید."
-                        else "Appearance and motion are saved for ${label(selectedVisual)}. Each activity has its own panel. Enable master lighting to see light effects.",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
                     if (settings.titanium.enabled && !settings.titanium.useActivityMotion) {
                         DynovaText(if (isFa) "حرکت اختصاصی در تنظیمات تیتانیوم خاموش است؛ برای دیدن تفاوت هر فعالیت آن را روشن کنید."
                             else "Activity motion is off in Titanium settings; enable it to see each activity's motion.",
@@ -185,19 +194,7 @@ internal fun ActivitiesScreen(
                     GlassCard {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            val activityIcon = when (selectedVisual) {
-                                ActivityVisualCategory.MUSIC -> DynovaIcons.MusicNote
-                                ActivityVisualCategory.CALL -> DynovaIcons.Phone
-                                ActivityVisualCategory.NOTIFICATION -> DynovaIcons.Bell
-                                ActivityVisualCategory.BATTERY -> DynovaIcons.Battery
-                                ActivityVisualCategory.TIMER -> DynovaIcons.Timer
-                                ActivityVisualCategory.CONNECTIVITY -> DynovaIcons.Headphones
-                                ActivityVisualCategory.VOLUME -> DynovaIcons.Volume
-                                ActivityVisualCategory.DND -> DynovaIcons.FocusMoon
-                                ActivityVisualCategory.RINGER -> DynovaIcons.Silent
-                                ActivityVisualCategory.FLASHLIGHT -> DynovaIcons.Flashlight
-                            }
-                            GlassIconBubble(icon = activityIcon, active = profile.lightEnabled, size = 38.dp, accent = accent(selectedVisual))
+                            GlassIconBubble(icon = activityIcon(selectedVisual), active = profile.lightEnabled, size = 38.dp, accent = accent(selectedVisual))
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 DynovaText(label(selectedVisual), style = DynovaTheme.typography.title,
                                     color = colors.textHeadline, maxLines = 1)
@@ -214,6 +211,9 @@ internal fun ActivitiesScreen(
                                     style = DynovaTheme.typography.labelTabular, color = colors.textHeadline, maxLines = 1)
                             }
                         }
+                        DynovaText(if (isFa) "ظاهر و حرکت ${label(selectedVisual)} برای خود فعالیت ذخیره می‌شود؛ پنل هر فعالیت محتوای مخصوص خود را دارد. برای نور، کلید اصلی نور را روشن کنید."
+                            else "Appearance and motion are saved for ${label(selectedVisual)}. Each activity has its own panel. Enable master lighting to see light effects.",
+                            style = DynovaTheme.typography.caption, color = colors.textSecondary)
                     }
                     if (preview != null) {
                         Spacer(Modifier.height(DynovaSpacing.Space8))

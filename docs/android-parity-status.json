@@ -1,0 +1,50 @@
+{
+  "routes": {
+    "ACTIVITY_LIBRARY": {},
+    "DASHBOARD": {},
+    "SETTINGS": {},
+    "APPEARANCE": {},
+    "MUSIC": {},
+    "NOTIFICATIONS": {},
+    "ACTIVITIES": {},
+    "CUSTOMIZATION": {},
+    "TITANIUM": {},
+    "LEGACY_ADDITIONS": {},
+    "PROFILES": {},
+    "PERMISSIONS": {},
+    "DIAGNOSTICS": {}
+  },
+  "panels": {
+    "standard/MUSIC": {},
+    "standard/INCOMING_CALL": {},
+    "standard/NOTIFICATION": {},
+    "standard/TIMER": {},
+    "standard/CHARGING": {},
+    "standard/HEADPHONES": {},
+    "standard/VOLUME_HUD": {},
+    "standard/FOCUS_DND": {},
+    "standard/RINGER_SILENT": {},
+    "standard/FLASHLIGHT": {},
+    "titanium/MUSIC": {},
+    "titanium/INCOMING_CALL": {},
+    "titanium/NOTIFICATION": {},
+    "titanium/TIMER": {},
+    "titanium/CHARGING": {},
+    "titanium/HEADPHONES": {},
+    "titanium/VOLUME_HUD": {},
+    "titanium/FOCUS_DND": {},
+    "titanium/RINGER_SILENT": {},
+    "titanium/FLASHLIGHT": {}
+  },
+  "cross_cutting": {
+    "home_movie_independence": {},
+    "titanium_movie_two_second_hold": {},
+    "live_vs_simulated_state": {},
+    "persistence_and_upgrade": {},
+    "permission_denial_and_resume": {},
+    "reduced_motion_and_battery": {},
+    "rtl_and_accessibility": {},
+    "physical_device_integrations": {},
+    "startup_frame_pacing_and_background_work": {}
+  }
+}

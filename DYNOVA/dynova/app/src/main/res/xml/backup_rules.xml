@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Legacy Auto Backup rules (API 29-30; API 31+ uses data_extraction_rules.xml).
+  keep allowBackup="true" so user settings (files/datastore/*.preferences_pb) still back up,
+  but never upload or transfer real notification history (message bodies / OTP codes).
+-->
+<full-backup-content>
+    <exclude domain="file" path="notification_history_v2.json" />
+    <exclude domain="file" path="notification_history_v2.json.new" />
+    <exclude domain="file" path="notification_history_v2.json.bak" />
+</full-backup-content>

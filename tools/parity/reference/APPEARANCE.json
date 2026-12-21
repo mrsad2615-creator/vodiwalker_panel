@@ -1,0 +1,695 @@
+[
+ {
+  "depth": 0,
+  "component": "PageHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "BackButton",
+  "text": "",
+  "aria": "بازگشت",
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "ظاهر و شیشه مایع",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "تم‌های هماهنگ و تنظیم نور شیشه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "تم‌های اختصاصی DYNOVA",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "NOIR GLASS",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "مشکی لطیف، شیشهٔ ظریف و پس‌زمینهٔ محافظ برای جزیره",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "OBSIDIAN CHROME",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "مشکی ابسیدین، شیشه دودی، لبه کرومی و درخشش نقره‌ای",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "CRYSTAL WHITE",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "شیشه کریستالی روشن، سفید صدفی، انعکاس نقره‌ای و تایپوگرافی مشکی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "PRISMATIC MONO",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "شکست نور منشوری سفید و نقره‌ای چندتوقف بدون هیچ رنگ اشباع",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "زبان و تایپوگرافی (Estedad / Sora)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "فارسی (RTL)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "English",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "سیستم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "متریال شیشه تطبیقی (Adaptive Glass)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "تراکم لایه پایه (Opacity)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "برای پنل‌های برنامه؛ بدنهٔ جزیره برای خوانایی پایهٔ مات دارد",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "97%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "بلور پس‌زمینه پنل‌های درون‌برنامه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "فقط برای پنل‌های داخلی در Android ⁦12⁩+ (صفحه گوشی هرگز تار نمی‌شود)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "32 dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "درخشش لبه بالایی (Specular)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "75%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "بافت دانه شیشه (Monochrome Grain)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "1.2%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "بهینه‌سازی خودکار شیشه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تنظیم ملایم شدت بلور روی دستگاه‌های کم‌مصرف",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "مشکی مطلق AMOLED (#⁦000000⁩)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "محو شدن ۱۰۰٪ حفره دوربین سلفی درون کپسول فشرده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "شیدر اپتیکال AGSL و قطره مایع",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "انکسار لبه Fresnel و پیوند مایع کپسول دوقلو (اندروید ۱۳+)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "فیزیک حرکت و نورپردازی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "سرعت انیمیشن‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "سریع",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "متعادل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "سینمایی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "انعکاس نور محیطی (Light Sweep)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "حرکت بسیار ظریف نور روی سطوح شیشه‌ای",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "درخشش لبه (Edge Glow)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هاله نوری مونوکروم هنگام رویدادهای مهم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "حالت ذخیره باتری (Battery Saver)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "توقف انیمیشن‌های محیطی با حفظ نرمی تعاملات",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پشتیبان‌گیری آفلاین پروفایل (JSON)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "بخشی از تنظیمات ظاهر و جزیره از طریق کلیپ‌بورد صادر می‌شود؛ این فایل پشتیبان کامل تنظیمات یا تاریخچه نیست.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کپی پروفایل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "بازیابی",
+  "aria": null,
+  "role": null
+ }
+]

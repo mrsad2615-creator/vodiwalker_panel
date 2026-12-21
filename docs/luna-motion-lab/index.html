@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LUNA · Motion Lab</title>
+<style>
+  :root{--bg:#07070d;--panel:#0f0f1a;--rim:rgba(255,255,255,.09);--pink:#ff2f7d;--violet:#8b5cf6;--txt:#eef0f7;--dim:#9aa0b4}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1b0f2a 0%,var(--bg) 60%);color:var(--txt);font-family:Tahoma,Vazirmatn,system-ui,sans-serif;padding-bottom:40px}
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid var(--rim);position:sticky;top:0;background:rgba(7,7,13,.86);backdrop-filter:blur(10px);z-index:5}
+  h1{font-size:16px;margin:0;font-weight:700}
+  h1 small{color:var(--dim);font-weight:400;font-size:11px;display:block;margin-top:2px}
+  .gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;padding:14px;max-width:1500px;margin:0 auto}
+  .lab{background:linear-gradient(180deg,#12121f,#0b0b14);border:1px solid var(--rim);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .stage{position:relative;height:250px;overflow:hidden;background:
+      radial-gradient(180px 60px at 50% 100%,rgba(255,47,125,.22),transparent 70%),
+      radial-gradient(220px 160px at 50% 40%,rgba(139,92,246,.16),transparent 70%),
+      linear-gradient(180deg,#0a0a13,#05050a)}
+  .floor{position:absolute;left:8%;right:8%;bottom:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent)}
+  .sizeBadge{position:absolute;top:6px;left:6px;font-size:9px;color:var(--dim);background:rgba(0,0,0,.4);padding:2px 6px;border-radius:6px}
+  .meta{padding:8px 10px 4px;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  .meta b{font-size:12px}
+  .meta span{font-size:10px;color:var(--dim)}
+  .ctl{padding:0 10px 10px;display:flex;gap:6px;align-items:center}
+  input[type=range]{flex:1;accent-color:var(--pink);height:3px}
+  .seg{display:flex;background:rgba(255,255,255,.05);border:1px solid var(--rim);border-radius:6px;padding:2px;gap:2px}
+  .seg button{border:0;background:transparent;color:var(--dim);font:inherit;font-size:10px;padding:2px 8px;border-radius:4px;cursor:pointer}
+  .seg button.on{background:rgba(255,47,125,.28);color:#fff}
+  /* shared character sizing: bottom-anchored on the floor line */
+  .fig{position:absolute;bottom:0;left:50%;transform-origin:50% 100%;will-change:transform,filter;user-select:none;pointer-events:none}
+  .fig img{width:100%;height:100%;object-fit:contain;object-position:50% 100%;display:block;filter:drop-shadow(0 6px 14px rgba(0,0,0,.55))}
+  .fig.pixel img{image-rendering:pixelated}
+  /* 1 sway (slow, 2.6s) */
+  @keyframes k1{0%,100%{transform:translateX(-50%) translateY(0) rotate(-1.6deg)}50%{transform:translateX(-50%) translateY(-2px) rotate(1.6deg)}}
+  /* 2 bounce (beat-locked, 0.52s, squash/stretch) */
+  @keyframes k2{0%,100%{transform:translateX(-50%) translateY(0) scaleY(1) scaleX(1)}45%{transform:translateX(-50%) translateY(-10px) scaleY(1.045) scaleX(.97)}}
+  /* 3 glow breathe */
+  @keyframes k3{0%,100%{transform:translateX(-50%);filter:brightness(1) saturate(1) drop-shadow(0 0 0 rgba(255,47,125,0))}
+    50%{transform:translateX(-50%);filter:brightness(1.09) saturate(1.12) drop-shadow(0 0 22px rgba(255,47,125,.55))}}
+  /* 4 floating levitation */
+  @keyframes k4{0%,100%{transform:translateX(-50%) translateY(0)}33%{transform:translateX(-50%) translateY(-8px) rotate(.8deg)}66%{transform:translateX(-50%) translateY(-4px) rotate(-.8deg)}}
+  /* 5 perspective tilt swing */
+  @keyframes k5{0%,100%{transform:translateX(-50%) perspective(600px) rotateY(-9deg) rotateZ(-1deg) translateY(0)}
+    50%{transform:translateX(-50%) perspective(600px) rotateY(9deg) rotateZ(1.2deg) translateY(-4px)}}
+  /* 6 breathing (slow scale) */
+  @keyframes k6{0%,100%{transform:translateX(-50%) scale(1,1)}50%{transform:translateX(-50%) scale(1.022,.975)}}
+  /* 7 head-nod sim: clipped top portion bobbing on its own while body stays */
+  @keyframes k7a{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(-2.5px) rotate(-.5deg)}}
+  @keyframes k7b{0%,100%{transform:translateY(0) rotate(0deg)}50%{transform:translateY(3px) rotate(.7deg)}}
+  /* 8 happy hop + sparkle burst */
+  @keyframes k8{0%,100%{transform:translateX(-50%) translateY(0) rotate(0)}20%{transform:translateX(-50%) translateY(-16px) rotate(-3deg)}40%{transform:translateX(-50%) translateY(0) rotate(0)}60%{transform:translateX(-50%) translateY(-9px) rotate(3deg)}}
+  @keyframes k8s{0%{opacity:0;transform:translate(-50%,0) scale(.6)}25%{opacity:1}50%{transform:translate(-50%,-26px) scale(1.15);opacity:.95}100%{opacity:0;transform:translate(-50%,-42px) scale(.7)}}
+  #s8 .halo{position:absolute;left:50%;top:46%;width:26px;height:26px;margin-left:-13px;border-radius:50%;
+    background:radial-gradient(circle,#fff 0%,#ffd0e4 30%,rgba(255,47,125,.55) 60%,transparent 72%);
+    filter:blur(1px);opacity:0;animation:k8s var(--d,1.04s) ease-out infinite}
+  #s8 .halo.h2{animation-delay:calc(var(--d,1.04s)/2);top:40%}
+  #s8 .halo.h3{animation-delay:calc(var(--d,1.04s)/4);top:52%}
+  /* 7 two-layer: head layer clipped */
+  .split{position:absolute;inset:0;pointer-events:none}
+  .split .headClip{position:absolute;inset:0;overflow:hidden;height:42%;top:0}
+  .split .headClip .fig{height:250px!important;bottom:auto;top:0}
+  /* motion speed multiplier driven by CSS var --d */
+  .fig{animation-duration:var(--d,2.6s);animation-timing-function:ease-in-out;animation-iteration-count:infinite}
+  #s1 .fig{animation-name:k1}
+  #s2 .fig{animation-name:k2}
+  #s3 .fig{animation-name:k3}
+  #s4 .fig{animation-name:k4}
+  #s5 .fig{animation-name:k5}
+  #s6 .fig{animation-name:k6}
+  #s7 .fig{animation-name:k7a}
+  #s7 .split .fig{animation-name:k7b}
+  #s8 .fig{animation-name:k8}
+  .paused *{animation-play-state:paused!important}
+  .hint{font-size:11px;color:var(--dim);padding:0 18px 4px;max-width:1500px;margin:0 auto;line-height:1.7}
+</style>
+</head>
+<body>
+<header>
+  <h1>LUNA · آزمایشگاه حرکت<small>۸ روش تحرک‌سازی — هر کارت مستقل، سرعت را با اسلایدر عوض کن</small></h1>
+  <div class="seg" id="artsel">
+    <button data-art="luna.png" class="on">آرت درون‌اپ</button>
+    <button data-art="luna_pixel.png">پیکسلی</button>
+  </div>
+</header>
+<div class="hint">تصویرها همان فایل‌های واقعی اپ‌اند: <code>luna_selected.png</code> (۵۱۲×۷۸۴) و <code>pixel_companion.png</code> (۳۶۴×۱۲۰۰). «توقف همه» را بزن تا هر ژست را ساکن ببینی.</div>
+<main class="gallery" id="gallery"></main>
+<script>
+const ART = {
+  luna:  {src: 'luna.png',       h: 206, name: 'آرت اصلی (درون‌اپ)'},
+  pixel: {src: 'luna_pixel.png', h: 218, name: 'پیکسلی (صحنه)'}
+};
+let art = 'luna';
+const labs = [
+  {id:1, name:'۱. چرخش نرم (Sway)', sub:'چرخش ۱.۶° + بالا-پایین، ۲.۶ ثانیه', dur:2.6,  px:false},
+  {id:2, name:'۲. بانوس روی ضرب (Beat Bounce)', sub:'پرش ۱۰px با اسکواش/استرچ، ۰.۵۲ ثانیه', dur:0.52, px:false},
+  {id:3, name:'۳. نفسِ نور (Glow Breathe)', sub:'روشنایی + هالهٔ صورتی، ۲.۲ ثانیه', dur:2.2, px:false},
+  {id:4, name:'۴. شناوری (Levitate)', sub:'بالا-پایین با تیلت خفیف، ۳.۴ ثانیه', dur:3.4, px:false},
+  {id:5, name:'۵. تاب پرسپکتیو (Tilt)', sub:'چرخش ۳بعدی rotateY ±۹°', dur:2.8, px:false},
+  {id:6, name:'۶. تنفس (Breath)', sub:'بزرگ‌نمایی آرام ۲.۲٪', dur:3.8, px:false},
+  {id:7, name:'۷. لایهٔ سر جدا (Head Nod)', sub:'سر با برش مستقل تکان می‌خورد، بدن ثابت', dur:1.9, px:false},
+  {id:8, name:'۸. پرش شاد + جرقه (Hop + Sparkle)', sub:'پرش ۱۶px و ۳ جرقهٔ متوالی، ۱.۰۴ ثانیه', dur:1.04, px:false},
+  {id:9, name:'۹. پیکسلی: قدم‌زدن (Pixel Step)', sub:'نسخهٔ پیکسلی با ضربان نرم', dur:1.2, px:true},
+];
+const gallery = document.getElementById('gallery');
+labs.forEach(l => {
+  const card = document.createElement('section');
+  card.className = 'lab'; card.id = 's' + l.id;
+  card.innerHTML = `
+    <div class="stage">
+      <div class="floor"></div>
+      <div class="sizeBadge"></div>
+      ${l.id === 7 ? `<div class="split"><div class="headClip"><div class="fig"><img alt=""></div></div></div>` : ''}
+      ${l.id === 8 ? `<span class="halo h1"></span><span class="halo h2"></span><span class="halo h3"></span>` : ''}
+      <div class="fig ${l.px ? 'pixel' : ''}"><img alt="LUNA"></div>
+    </div>
+    <div class="meta"><b>${l.name}</b><span>${l.sub}</span></div>
+    <div class="ctl">
+      <div class="seg"><button data-pause>توقف</button><button data-reset>ریست</button></div>
+      <input type="range" min="0.25" max="2.2" step="0.05" value="1" title="سرعت">
+    </div>`;
+  gallery.appendChild(card);
+  card.style.setProperty('--d', l.dur + 's');
+  const range = card.querySelector('input');
+  range.addEventListener('input', () => {
+    card.querySelector('.fig').style.animationDuration = (l.dur / range.value) + 's';
+    card.querySelectorAll('.halo').forEach(h => h.style.animationDuration = (1.04 / range.value) + 's');
+  });
+  const pbtn = card.querySelector('[data-pause]');
+  pbtn.addEventListener('click', () => {
+    card.classList.toggle('paused');
+    pbtn.textContent = card.classList.contains('paused') ? 'ادامه' : 'توقف';
+  });
+  card.querySelector('[data-reset]').addEventListener('click', () => {
+    card.querySelector('.fig').style.animation = 'none'; void card.querySelector('.fig').offsetWidth;
+    card.querySelector('.fig').style.animation = '';
+  });
+});
+function applyArt(){
+  const a = ART[art];
+  document.querySelectorAll('.lab').forEach(card => {
+    const fig = card.querySelector('.fig');
+    fig.querySelector('img').src = a.src;
+    fig.style.height = a.h + 'px';
+    fig.style.width  = (a.h * (a.src === 'luna.png' ? 512/784 : 364/1200)) + 'px';
+    card.querySelector('.sizeBadge').textContent = a.name;
+    const hc = card.querySelector('.split .headClip .fig');
+    if (hc) { hc.querySelector('img').src = a.src; hc.style.width = fig.style.width; hc.style.height = a.h + 'px'; }
+  });
+}
+applyArt();
+document.getElementById('artsel').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#artsel button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  art = b.dataset.art === 'luna_pixel.png' ? 'pixel' : 'luna';
+  applyArt();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === ' ') { e.preventDefault(); document.querySelectorAll('.lab').forEach(c => c.classList.toggle('paused')); }
+});
+</script>
+</body>
+</html>

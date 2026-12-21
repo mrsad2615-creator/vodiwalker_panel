@@ -1,0 +1,242 @@
+name: DYNOVA Android and Preview QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      device_test_candidate:
+        description: Build a debug APK for device testing, not parity acceptance or release
+        type: boolean
+        default: false
+  push:
+    branches: [arena/ad705d32-vodiwalker-panel, arena/fe082a9b-vodiwalker-panel]
+    paths:
+      - 'DYNOVA/**'
+      - 'dynova-preview.html'
+      - 'dynova-preview-legacy.html'
+      - 'docs/android-parity-status.json'
+      - 'tools/android-qa/**'
+      - '.github/workflows/dynova-android-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  emulator-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Run native regression suite
+        working-directory: DYNOVA/dynova
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --max-workers=2 :testing:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/native-tests.log" || {
+            grep -E 'FAILED|Execution failed|^e:|tests completed|Could not|AssertionError|IllegalStateException|at com.dynova.testing'  "$RUNNER_TEMP/native-tests.log" | tail -35 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
+            python3 - <<'PYXML'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          for result in sorted(Path('testing/build').rglob('TEST-*.xml')):
+              for case in ET.parse(result).getroot().findall('testcase'):
+                  failure = case.find('failure')
+                  if failure is not None:
+                      message = (failure.get('message') or '').replace('%', '%25').replace('\r', '%0D').replace('\n', '%0A')
+                      print(f"::error::{case.get('classname')}.{case.get('name')}: {message[:4500]}")
+          PYXML
+            exit 1
+          }
+      - name: Verify all required native test groups ran
+        run: python3 tools/android-qa/native-regression-summary.py
+      - name: Check native reference captures
+        run: python3 tools/android-qa/native-capture-inventory.py
+      - name: Retain native renders for review without building an APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-native-parity-captures
+          path: DYNOVA/dynova/testing/build/reports/native-parity/
+          if-no-files-found: error
+      - name: Require complete web parity before building Android
+        if: github.ref_name == 'arena/fe082a9b-vodiwalker-panel' && !(github.event_name == 'workflow_dispatch' && inputs.device_test_candidate)
+        working-directory: ${{ github.workspace }}
+        run: python3 tools/android-qa/parity-gate.py
+      - name: Build Android debug APK
+        working-directory: DYNOVA/dynova
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8' --max-workers=2 :app:assembleDebug --stacktrace 2>&1 | tee "$RUNNER_TEMP/qa-build.log" || {
+            python3 -c 'import os; lines=open(os.environ["RUNNER_TEMP"]+"/qa-build.log",errors="replace").readlines(); selected=[x.strip() for x in lines if x.startswith("e: ") or "Could not resolve" in x or "Could not GET" in x or "Execution failed for task" in x]; print("::error::"+"%0A".join(selected[:60]).replace("%", "%25").replace("%250A", "%0A"))'
+            exit 1
+          }
+      - name: Verify debug APK signature and checksum
+        run: |
+          set -euo pipefail
+          APK=DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          "$tools/apksigner" verify --verbose "$APK"
+          "$tools/aapt" dump badging "$APK"
+          sha256sum "$APK" > "$APK.sha256"
+      - name: Retain signed candidate for device testing
+        if: github.event_name == 'workflow_dispatch' && inputs.device_test_candidate
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-device-test-candidate
+          path: DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Enable emulator acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Install and exercise app on API 31
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 31
+          arch: x86_64
+          target: google_apis
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: |
+            bash -o pipefail -c '(tools/android-qa/smoke.sh && python3 tools/android-qa/native-routes.py) 2>&1 | tee "$RUNNER_TEMP/dynova-smoke.log"' || { echo "::error::$(tail -n 8 "$RUNNER_TEMP/dynova-smoke.log" | tr '\n' ' ' | cut -c1-1800)"; exit 1; }
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dynova-qa-debug-apk
+          path: |
+            DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk
+            DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk.sha256
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-android-emulator-evidence
+          path: qa-output/android/
+          if-no-files-found: warn
+          retention-days: 14
+
+  preview-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test tools
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Boot preview and exercise browser
+        run: |
+          python3 tools/serve_preview.py 8000 > /tmp/dynova-preview-qa.log 2>&1 &
+          node tools/android-qa/preview-smoke.cjs
+          node tools/android-qa/web-parity-captures.cjs
+      - name: Retain matching web references for native visual review
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-web-parity-captures
+          path: qa-output/web-parity/
+          if-no-files-found: error
+      - name: Upload preview evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: dynova-browser-preview-evidence
+          path: qa-output/preview/
+          if-no-files-found: warn
+          retention-days: 14
+
+  pre-apk-visual-review:
+    needs: [emulator-smoke, preview-smoke]
+    if: always() && !cancelled() && needs.preview-smoke.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-native-parity-captures
+          path: qa-output/native-parity
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-web-parity-captures
+          path: qa-output/web-parity
+      - name: Pair web and native evidence
+        run: python3 tools/android-qa/pair-parity-review.py qa-output/web-parity qa-output/native-parity qa-output/parity-review
+      - uses: actions/upload-artifact@v5
+        with:
+          name: dynova-paired-parity-review
+          path: qa-output/parity-review/
+          if-no-files-found: error
+      - name: Install image tools for review sheets
+        run: python3 -m pip install pillow
+      - name: Review routes-fa batch 1
+        run: python3 tools/android-qa/review-thumbnails.py routes-fa 0
+      - name: Review routes-fa batch 2
+        run: python3 tools/android-qa/review-thumbnails.py routes-fa 5
+      - name: Review routes-fa batch 3
+        run: python3 tools/android-qa/review-thumbnails.py routes-fa 10
+      - name: Review routes-en batch 1
+        run: python3 tools/android-qa/review-thumbnails.py routes-en 0
+      - name: Review routes-en batch 2
+        run: python3 tools/android-qa/review-thumbnails.py routes-en 5
+      - name: Review routes-en batch 3
+        run: python3 tools/android-qa/review-thumbnails.py routes-en 10
+      - name: Review panels-standard batch 1
+        run: python3 tools/android-qa/review-thumbnails.py panels-standard 0
+      - name: Review panels-standard batch 2
+        run: python3 tools/android-qa/review-thumbnails.py panels-standard 5
+      - name: Review panels-titanium batch 1
+        run: python3 tools/android-qa/review-thumbnails.py panels-titanium 0
+      - name: Review panels-titanium batch 2
+        run: python3 tools/android-qa/review-thumbnails.py panels-titanium 5
+
+
+  reference-captures:
+    needs: [emulator-smoke, preview-smoke]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-android-emulator-evidence
+          path: qa-output/android
+      - uses: actions/download-artifact@v5
+        with:
+          name: dynova-browser-preview-evidence
+          path: qa-output/preview
+      - name: Generate small inspection images
+        run: |
+          python -m pip install pillow
+          python tools/android-qa/inspection-images.py NATIVE PREVIEW
+      - name: Inspect settings captures
+        run: python tools/android-qa/inspection-images.py NATIVE_SETTINGS PREVIEW_SETTINGS
+      - name: Inspect activity captures
+        run: python tools/android-qa/inspection-images.py NATIVE_ACTIVITIES PREVIEW_ACTIVITIES
+      - name: Inspect titanium captures
+        run: python tools/android-qa/inspection-images.py NATIVE_TITANIUM PREVIEW_TITANIUM
+      - name: Inspect legacy captures
+        run: python tools/android-qa/inspection-images.py NATIVE_LEGACY PREVIEW_LEGACY
+      - name: Inspect profiles captures
+        run: python tools/android-qa/inspection-images.py NATIVE_PROFILES PREVIEW_PROFILES
+      - name: Inspect appearance captures
+        run: python tools/android-qa/inspection-images.py NATIVE_APPEARANCE PREVIEW_APPEARANCE
+      - name: Inspect music captures
+        run: python tools/android-qa/inspection-images.py NATIVE_MUSIC PREVIEW_MUSIC
+      - name: Inspect notifications captures
+        run: python tools/android-qa/inspection-images.py NATIVE_NOTIFICATIONS PREVIEW_NOTIFICATIONS
+      - name: Inspect customization captures
+        run: python tools/android-qa/inspection-images.py NATIVE_CUSTOMIZATION PREVIEW_CUSTOMIZATION
+      - name: Inspect permissions captures
+        run: python tools/android-qa/inspection-images.py NATIVE_PERMISSIONS PREVIEW_PERMISSIONS
+      - name: Inspect diagnostics captures
+        run: python tools/android-qa/inspection-images.py NATIVE_DIAGNOSTICS PREVIEW_DIAGNOSTICS

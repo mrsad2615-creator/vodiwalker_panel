@@ -1,0 +1,2487 @@
+[
+ {
+  "depth": 0,
+  "component": "PageHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "BackButton",
+  "text": "",
+  "aria": "بازگشت",
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "موتور موسیقی DYNOVA",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "کنترل دقیق MediaSession، مدیریت چند پلیر و زمان‌سنجی همگام",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "استودیو رقص نور و اکولایزر موزیک",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "MusicSignalMonitor",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "MusicArtworkView",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "DYNOVA · 01",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "112 BPM",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "SYNTHWAVE",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "A A B A",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "Midnight Horizon",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "DYNOVA Acoustic Lab",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "112 BPM",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "MusicSignalScoreLine",
+  "text": "شبکهٔ متادیتا · در انتظار PCM / سایدکار",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "DynovaMusicVisualizer",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "رقص نور زنده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "سبک نور دور کپسول",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "شفق",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تپش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "منشور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "مخملی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "دنباله‌دار",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "خاموش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "حرکت نور شبیه‌سازی‌شده است و به ضرب واقعی موسیقی متصل نیست.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "شدت درخشش رقص نور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "100%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "جلوهٔ متحرک موسیقی (۵ مدل)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "این حرکت تزئینی است و فرکانس واقعی صدا را تحلیل نمی‌کند.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "میله‌ای نوری",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موج ابریشمی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "حلقه کنسرت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "ماتریس LED",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "گرامافون وینیل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پس‌زمینه شفق زنده پلیر بازشده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "امواج نوری سه‌رنگ هماهنگ با کاور آلبوم به سبک Apple Music در حالت بازشده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تست زنده روی جزیره",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "خروجی صدا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "CompanionSettingsSection",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "همراه صحنه و دی‌جی پیکسلی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "متخصص موسیقی: فقط در بال کپسول موسیقی و صحنهٔ پنل موزیک حضور دارد؛ هیچ دخالتی در تماس، اعلان، تایمر یا شارژ ندارد.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "CompanionSettingsStage",
+  "text": "",
+  "aria": "همراه دی‌جی — لمس برای واکنش",
+  "role": "button"
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "— BPM",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "REST",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "AABA",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": "MusicDuetToggle",
+  "text": "",
+  "aria": "حالت صحنه: تکی یا دوئت با Shigure Ui",
+  "role": "group"
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "تکی",
+  "aria": "حالت تک‌نفرهٔ لونا",
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "دوئت",
+  "aria": "دوئت: Shigure Ui کوچک‌تر در سمت چپِ لونا؛ سمت راست صحنه رزرو است",
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمونهٔ رقص",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "SettingsSynthToggle",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پخش صدای محلی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "هم‌گام با موقعیت پخش + BPM حتی در حالت بی‌صدا و بدون هیچ دسترسی میکروفون. دکمهٔ صدا فقط یک لوپ سنتزشدهٔ محلی در مرورگر پخش می‌کند.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش همراه در جزیرهٔ موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "صحنهٔ تمام‌قد در پنل + سر و گوش‌های متحرک در کپسول",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "بال سمت چپِ کپسول موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "همراه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اکولایزر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کاور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هم‌رقصی Shigure Ui کنار لونا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هم‌تیمیِ کوچک‌تر در چپِ لونا با رنگ‌های لطیف و لبه‌های تیز · نور و سایهٔ مشترک در وسط · اورجینال ۱×",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "انیمیشن و طراحی اورجینال از Gagame (@utsugame) — شناخته‌شده با رقص Shigure Ui · بدون هیچ تغییر در حرکات، لباس یا رفتار",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هدست میکروفنِ صحنه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هم‌رنگ با پالت آلبوم جاری",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "درخشش ضربان‌دار (گیره‌سر و گوشواره)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نور صحنه و ذرات باس",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "شدت رقص",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "100%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "TrackScoreSettingsSection",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "امتیاز تراک، کیو و جبران تأخیر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "تحلیل کورِ BPM، فاز ضرب، میزان‌آغازین، گام و ساختار فقط روی PCM محلی و در Worker انجام می‌شود؛ بدون شبکه و بدون هاردکد متادیتا.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "TrackScoreStatusCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "METADATA · Midnight Horizon",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "IDLE",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "بدون شبکه: متادیتا/PCM محلی/سایدکار؛ تحلیل سنگین فقط در Worker",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "فعال‌سازی TrackScore",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "وقتی خاموش است، آرایش و BPM متادیتا بدون تغییر استفاده می‌شود",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تحلیل خودکار تراک‌های محلی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "رندر بی‌صدا با همان گراف زندهٔ synth در OfflineAudioContext ← Worker",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پرش خودکار به کیو (Drop / Build)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "در حالت LOCKED روی میزان و در GUIDED طبق کوانتیز انتخابی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "کوانتیز اسکراب و نقاط A–B",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "خاموش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "ضرب",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "میزان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "SettingsLatencyTrimSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جبران تأخیر خروجی (±۱۵۰ms)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "علامت مثبت = صدا دیرتر می‌رسد؛ فقط شبکهٔ تصویر/هپتیک جابه‌جا می‌شود",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "0 ms",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "SettingsLatencyTap",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تپ روی ضرب",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "SettingsLatencyHint",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تأخیر مسیر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "SettingsLatencyReset",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "صفر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اعمال خودکار تپ پایدار (R ≥ ۰٫۷۲)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "TrackScoreRescan",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تحلیل دوباره",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "TrackScoreExport",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "خروجی JSON",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "TrackScoreImport",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "ورود سایدکار",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "TrackScoreClearCache",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پاک‌سازی کش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "LRU 0/6 · worker idle · offlineAudio no · coalesced 0 · render 0ms · DSP 0ms · network 0",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "میان‌برهای پنل باز موسیقی: D دراپ (Shift قبلی) · A/B نقاط لوپ · L فعال/موقتی (Shift حذف) · Q کوانتیز · T تپ تأخیر · [ ] گام ۲ms",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "AudioMasterSettingsSection",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "مستر صدا: EQ، بلندی، هپتیک و میدان فضایی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "همهٔ این بخش روی گراف واقعی Web Audio اثر می‌گذارد (نه فقط نمایش): شش بی‌کواد پیکینگ، گین خودکار با سقف پیک، پن equal-power و ویبراسیون واقعی اندروید.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "SettingsEqPreview",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "MusicEqCurveWrap",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "MusicEqCurve",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "فعال‌سازی EQ",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "بای‌پس واقعی بی‌کوادها؛ باندهای ۰dB هیچ نودی نمی‌سازند",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پریست صدا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "مسطح",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "باس",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "وکال",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کلاب",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "لوفای",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "شب",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 7,
+  "component": null,
+  "text": "۶۰HzHz",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "0 dB",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 7,
+  "component": null,
+  "text": "۱۷۰Hz",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "0 dB",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 7,
+  "component": null,
+  "text": "۴۸۰Hz",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "0 dB",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 7,
+  "component": null,
+  "text": "۱٫۴kHz",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "0 dB",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 7,
+  "component": null,
+  "text": "۴٫۲kHz",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "0 dB",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 7,
+  "component": null,
+  "text": "۱۱kHz",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 6,
+  "component": null,
+  "text": "0 dB",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نرمال‌سازی بلندی (LUFS-like)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "گین خودکار تا هدف؛ هرگز بالای −۱dBFS پیک نمی‌رود (لیمیتر true-peak نیست)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هپتیک موسیقی (نوع Music Haptics)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پالس واقعی از باس/ترنزینت اندازه‌گیری‌شده روی شبکهٔ TrackScore؛ در سکوت خاموش است",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "شدت لمس (۰٫۲ تا ۲ برابر)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "آرام",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "متعادل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "قوی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "میدان فضایی equal-power",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پن و عمق روی پنر استریو؛ عرض ۰٪ مونو، ۱۰۰٪ کامل",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جایگاه استریو (چپ ↔ راست)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "equal-power: ۰dB افت در مرکز، بدون تغییر مجموع توان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "CENTER",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "عمق میدان (نزدیک ↔ دور)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "افت گین ۱/(۱+۱٫۳۵d) + برچسب عمق؛ رِوِرب مصنوعی اضافه نمی‌شود",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "0",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "میان‌برهای پنل باز: E دکِ مستر · X بازگشت به مرکز · H ریست شمارندهٔ هپتیک",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "DistillSettingsSection",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "تقطیر آفلاین و خط سیر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "رندر بی‌صدا با همان گراف synth و سپس اعمالِ واقعی EQ/پن/بلندی مستر روی PCM؛ خروجی یک فایل WAV ۱۶بیتی با دیتر TPDF است — بدون شبکه، بدون آپلود.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "مسیر بخش‌های تراک",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "SettingsJourneyLabel",
+  "text": "بدون آرایش بخش",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "کتابخانه‌ای برای مسیر پیدا نشد",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "SettingsDistilButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "تقطیر WAV همین تراک",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "SettingsDistilMeta",
+  "text": "هنوز چیزی تقطیر نشده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پنل باز موسیقی: دکمهٔ WAV یا کلید W برای بازکردن دکِ تقطیر/سفر • مسیر فقط نمایشی است و پخش را قطع نمی‌کند",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "خواب خودکار موسیقی متوقف‌شده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پس از این مدت، موسیقی متوقف‌شده از جزیره پنهان می‌شود.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSegmentedControl",
+  "text": "",
+  "aria": null,
+  "role": "tablist"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "۱۵ ثانیه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "۴۵ ثانیه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "۲ دقیقه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هرگز",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پخش زنده فعلی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "پخش فعالی شناسایی نشد",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "موسیقی را در Spotify، YouTube Music یا پلیر دلخواه خود پخش کنید تا بلافاصله با اطلاعات واقعی ظاهر شود.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اجرای پلیر ترجیحی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "معماری سه‌موتوره تشخیص موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور اول (M1): نشست زنده MediaSession",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اتصال مستقیم به Spotify، YouTube Music، Apple Music و پلیرهای استاندارد با تطبیق دقیق توکن",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور دوم (M2): توکن و کاور اعلان",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پشتیبانی از تلگرام، مرورگرها، SoundCloud و پلیرهای خاص + کاور پشتیبان واقعی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موتور سوم (M3): پایش سخت‌افزار صدا",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "همگام‌سازی خودکار با خروجی صدای اندروید و پاک‌سازی فوری پلیرهای بسته‌شده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "تنظیمات موتور موسیقی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش موسیقی در کپسول",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اولویت ویژه موسیقی (Music Priority)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "حفظ اولویت پخش فعال بالاتر از رویدادهای عادی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "رنگ تطبیقی کاور آلبوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "هماهنگی زنده اکولایزر و هاله نوری با رنگ کاور آهنگ",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پلیر ترجیحی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "خودکار (پلیر فعال)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش کاور آلبوم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "کاور واقعی با هاله سفید ظریف بدون رنگ‌آمیزی رابط",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایش نام آلبوم و پلیر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "موج ریتمیک مونوکروم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "انیمیشن سبک همگام با وضعیت پخش (توقف کامل در مکث)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "چرخش بسیار ظریف کاور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "چرخش آرام فقط هنگام پخش فعال",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaSettingRow",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نشان اتصال هدفون",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaToggle",
+  "text": "",
+  "aria": "",
+  "role": "switch"
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "پایداری تعویض پلیر (Hysteresis)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 5,
+  "component": null,
+  "text": "جلوگیری از پرش ناگهانی بین چند پلیر",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "2.5 s",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "DynovaSlider",
+  "text": "",
+  "aria": null,
+  "role": null
+ }
+]

@@ -1,0 +1,1128 @@
+/* Web review skin. The reference bundle still owns layout, themes and behavior. */
+.topbar {
+  background: #111115;
+  border-bottom-color: #ffffff16;
+}
+.brand-pill {
+  letter-spacing: .12em;
+  color: #ead6ac;
+}
+.stage-viewport { background: #09090c; }
+.phone-frame {
+  background: linear-gradient(145deg, #36363c, #17171b 36%, #242428);
+  box-shadow: 0 0 0 1px #ffffff19, 0 16px 32px #0006;
+}
+.dyn-card { background-clip: padding-box; }
+.wb-tabs { gap: 4px; }
+.wb-tab { min-width: 0; }
+#app :is(button, [role="button"], input, select, a):focus-visible {
+  outline: 2px solid #bd9862;
+  outline-offset: -2px;
+}
+@media (max-width: 480px) {
+  .topbar { gap: 4px; }
+  .topbar-actions { gap: 4px; }
+  .brand-pill { letter-spacing: .035em; }
+}
+
+/* Detail is local to interactive surfaces; never tint the whole phone viewport. */
+#app {
+  --studio-gold: #bd9862;
+  --studio-ease: cubic-bezier(.2,.7,.25,1);
+}
+#app :is([data-comp="PageHeader"], [data-comp="DynovaSectionHeader"]) {
+  position: relative;
+}
+#app [data-comp="DynovaSectionHeader"]::before {
+  content: "";
+  display: inline-block;
+  inline-size: 4px;
+  block-size: .85em;
+  margin-inline-end: 8px;
+  border-radius: 4px;
+  background: var(--studio-gold);
+  opacity: .7;
+}
+#app :is([data-comp="GlassCard"], [data-comp="PremiumHeroPanel"]) {
+  outline: 1px solid color-mix(in srgb, currentColor 9%, transparent);
+  outline-offset: -1px;
+}
+#app [data-comp="PremiumHeroPanel"] {
+  background-image: linear-gradient(150deg, #bda07419, transparent 58%) !important;
+}
+#app :is([data-comp="GlassIconBubble"], [data-comp="PanelOrbIcon"]) {
+  box-shadow: inset 0 1px #ffffff24, inset 0 -1px #0002;
+}
+#app :is([data-comp="ActivityCatPill"][aria-selected="true"], [data-comp="GlassChip"][aria-pressed="true"]) {
+  box-shadow: inset 0 0 0 1px var(--studio-gold), inset 0 2px #ffffff14;
+}
+#app :is([data-comp="GlassButton"], [data-comp="GlassChip"], [data-comp="ActivityCatPill"]) {
+  transition: scale 150ms var(--studio-ease), box-shadow 180ms var(--studio-ease);
+}
+#app :is([data-comp="GlassButton"], [data-comp="GlassChip"], [data-comp="ActivityCatPill"]):not(:disabled):active {
+  scale: .97;
+}
+
+#app [data-activity-type] { --activity-metal: #bca178; }
+#app [data-activity-type="Music"] { --activity-metal: #b49cf0; }
+#app [data-activity-type*="Call" i] { --activity-metal: #73cfa7; }
+#app [data-activity-type*="Notif" i] { --activity-metal: #8ab5ec; }
+#app :is([data-activity-type*="Timer" i], [data-activity-type*="Stopwatch" i]) { --activity-metal: #f1bd74; }
+#app :is([data-activity-type*="Battery" i], [data-activity-type*="Charg" i]) { --activity-metal: #9fcb81; }
+#app [data-activity-type] [data-comp="PanelOrbIcon"] {
+  outline: 1px solid var(--activity-metal);
+  outline-offset: -1px;
+}
+#app :is([data-comp="MusicSignalMonitor"], [data-comp="CompanionSettingsStage"]) {
+  outline: 1px solid #b49cf055;
+  outline-offset: -1px;
+  box-shadow: inset 0 1px #fff2, 0 5px 14px #0003;
+}
+
+@keyframes studio-page-arrival {
+  from { opacity: .7; translate: 0 7px; }
+  to { opacity: 1; translate: 0 0; }
+}
+#app .dyn-page-enter { animation: studio-page-arrival 230ms var(--studio-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  #app .dyn-page-enter { animation: none; }
+  #app :is([data-comp="GlassButton"], [data-comp="GlassChip"], [data-comp="ActivityCatPill"]) {
+    transition: none;
+    scale: none !important;
+  }
+}
+
+/* Art direction: instrument panels, with separate visual families per screen. */
+#app [data-studio-screen] { --ink: 199 162 106; --drawing: url('./instrument.svg#orbit'); }
+#app [data-studio-screen="MUSIC"] { --ink: 178 143 242; --drawing: url('./instrument.svg#wave'); }
+#app [data-studio-screen="NOTIFICATIONS"] { --ink: 125 177 230; --drawing: url('./instrument.svg#wave'); }
+#app [data-studio-screen="ACTIVITIES"] { --ink: 103 197 162; --drawing: url('./instrument.svg#orbit'); }
+#app :is([data-studio-screen="TITANIUM"], [data-studio-screen="DIAGNOSTICS"]) { --ink: 160 184 210; }
+#app :is([data-studio-screen="CUSTOMIZATION"], [data-studio-screen="PERMISSIONS"]) { --ink: 146 174 237; }
+#app [data-studio-screen] [data-comp="PageHeader"] {
+  box-sizing: border-box;
+  min-block-size: 112px;
+  padding: 14px !important;
+  border: 1px solid rgb(var(--ink) / .46);
+  border-radius: 18px;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(116deg, rgb(var(--ink) / .18), rgb(var(--ink) / .025) 76%);
+}
+#app [data-studio-screen] [data-comp="PageHeader"]::after {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: 57%;
+  pointer-events: none;
+  z-index: -1;
+  background: rgb(var(--ink) / .68);
+  mask: var(--drawing) center / contain no-repeat;
+}
+#app [data-studio-screen] [data-comp="DynovaSectionHeader"]::before { background: rgb(var(--ink)); }
+#app [data-studio-screen] [data-comp="PremiumHeroPanel"] {
+  background-image: linear-gradient(150deg, rgb(var(--ink) / .15), transparent 64%) !important;
+}
+#app [data-studio-screen="ACTIVITIES"] [data-comp="ActivityCatPill"] {
+  min-block-size: 40px;
+  min-inline-size: 62px;
+  justify-content: center;
+}
+#app [data-studio-screen="MUSIC"] [data-comp="MusicSignalMonitor"] {
+  min-block-size: 80px;
+  border-inline-start: 3px solid rgb(var(--ink) / .75);
+}
+@keyframes studio-instrument-reveal {
+  from { opacity: 0; translate: 18px 0; }
+  to { opacity: 1; translate: 0 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app .dyn-page-enter [data-comp="PageHeader"]::after {
+    animation: studio-instrument-reveal 500ms var(--studio-ease) both;
+  }
+}
+
+/* Activity motion is armed by the same live state that drives its controls. */
+#app [data-comp="ExpandedPanelSlot"]::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 0;
+  inset-inline-start: 20%;
+  inline-size: 60%;
+  block-size: 2px;
+  border-radius: 50%;
+  background: linear-gradient(90deg, transparent, var(--activity-metal), transparent);
+  opacity: .25;
+}
+#app [data-comp="ExpandedPanelSlot"]:is([data-studio-state="playing"], [data-studio-state="incoming"], [data-studio-state="charging"])::before {
+  opacity: .9;
+}
+#app [data-activity-type="Timer"] [data-comp="TimerProgressSpine"] {
+  outline: 1px solid color-mix(in srgb, var(--activity-metal) 50%, transparent);
+  outline-offset: -1px;
+}
+#app [data-studio-timer="running"] > :first-child {
+  transition: width 160ms linear;
+}
+#app [data-studio-timer="finished"] {
+  outline-color: #73cfa7;
+}
+@keyframes studio-live-signal {
+  from, to { opacity: .55; scale: .82 1; }
+  50% { opacity: 1; scale: 1 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app [data-comp="ExpandedPanelSlot"]:is([data-studio-state="incoming"], [data-studio-state="charging"])::before {
+    animation: studio-live-signal 1.9s ease-in-out infinite;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app [data-studio-timer="running"] > :first-child { transition: none; }
+}
+
+/* Activities are a studio board, not a hidden horizontal strip of chips. */
+#app [data-studio-activity-board] {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 90px), 1fr));
+  gap: 8px !important;
+  overflow: visible !important;
+  padding-block: 4px 8px !important;
+}
+#app [data-studio-activity-board] [data-comp="ActivityCatPill"] {
+  --tile-ink: currentColor;
+  position: relative;
+  display: flex !important;
+  flex-direction: column;
+  min-inline-size: 0;
+  min-block-size: 74px;
+  gap: 6px !important;
+  padding: 10px 4px !important;
+  border-radius: 14px !important;
+  background-image: linear-gradient(155deg, color-mix(in srgb, var(--tile-ink) 13%, transparent), transparent 73%) !important;
+}
+#app [data-studio-activity-board] [data-cat="MUSIC"] { --tile-ink: #b49cf0; }
+#app [data-studio-activity-board] [data-cat="CALL"] { --tile-ink: #73cfa7; }
+#app [data-studio-activity-board] [data-cat="TIMER"] { --tile-ink: #f1bd74; }
+#app [data-studio-activity-board] [data-cat="NOTIFICATION"] { --tile-ink: #8ab5ec; }
+#app [data-studio-activity-board] [data-comp="ActivityCatPill"] svg {
+  inline-size: 23px;
+  block-size: 23px;
+  flex-shrink: 0;
+}
+#app [data-studio-activity-board] [data-comp="ActivityCatPill"][aria-selected="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--tile-ink) !important;
+  border-color: transparent !important;
+}
+#app [data-studio-activity-board] [aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  inline-size: 6px;
+  block-size: 6px;
+  background: var(--tile-ink);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+/* Music: local instrument lighting from measured Web Audio bands, no fake beat. */
+#app [data-activity-type="Music"][data-studio-state="playing"]::before {
+  opacity: calc(.28 + .72 * var(--studio-audio-bass, 0));
+  scale: calc(.74 + .26 * var(--studio-audio-mid, 0)) 1;
+}
+#app [data-activity-type="Music"] [data-comp="MusicArtworkView"] {
+  border-radius: 16% !important;
+  outline: 1px solid rgb(189 162 246 / .4);
+  outline-offset: -1px;
+}
+#app [data-activity-type="Music"][data-studio-state="playing"] [data-comp="MusicArtworkView"] {
+  box-shadow: 0 0 18px rgb(176 137 244 / calc(.10 + .31 * var(--studio-audio-rms, 0)));
+}
+#app [data-studio-screen="MUSIC"] [data-comp="MusicSignalMonitor"] {
+  padding: 14px !important;
+  gap: 12px !important;
+  background-image: linear-gradient(120deg, #a78bfa20, transparent 75%) !important;
+}
+#app [data-studio-screen="MUSIC"] [data-comp="CompanionSettingsStage"] {
+  outline-color: #b49cf088;
+  background-color: #14121c;
+}
+#app [data-activity-type="Music"] [data-comp="MusicLabPanel"] {
+  border-inline-start: 2px solid #b49cf087;
+  padding-inline-start: 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #app [data-activity-type="Music"][data-studio-state="playing"]::before { scale: none; opacity: .75; }
+  #app [data-activity-type="Music"][data-studio-state="playing"] [data-comp="MusicArtworkView"] { box-shadow: none; }
+}
+
+/* Call instrument: incoming rings resolve into a quiet, stable connected state. */
+#app [data-activity-type="Call"] {
+  --call-mint: #8be6bd;
+  --call-red: #f2a39e;
+}
+#app [data-activity-type="Call"] [data-comp="CallAvatar"] {
+  isolation: isolate;
+  box-shadow: inset 0 1px #ffffff45, 0 0 0 3px #8be6bd22, 0 8px 20px #0005 !important;
+}
+#app [data-activity-type="Call"] [data-comp="CallAvatar"]::after {
+  content: ""; position: absolute; inset: -4px; border-radius: inherit;
+  border: 1px solid var(--call-mint); opacity: .28; pointer-events: none;
+}
+@keyframes studio-call-ring {
+  0% { transform: scale(.96); opacity: .62; }
+  72%, 100% { transform: scale(1.24); opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app [data-activity-type="Call"][data-studio-state="incoming"] [data-comp="CallAvatar"].dyn-call-ring::after {
+    animation: studio-call-ring 1.85s cubic-bezier(.25,.6,.32,1) infinite;
+  }
+}
+#app [data-activity-type="Call"] [data-comp="CallRingTrace"] {
+  opacity: .83;
+  filter: drop-shadow(0 1px 3px #4ab58a36);
+}
+#app [data-activity-type="Call"] [data-comp="CallActiveAvatar"] {
+  outline: 1px solid #8be6bd77; outline-offset: -1px;
+  box-shadow: inset 0 1px #ffffff28, 0 0 0 3px #8be6bd16;
+}
+#app [data-activity-type="Call"] [data-live="callDuration"] { font-variant-numeric: tabular-nums; }
+#app [data-activity-type="Call"] :is([data-comp="CallAnswerButton"],[data-comp="CallDeclineButton"],[data-comp="CallDialKey"]) {
+  min-block-size: 44px; outline: 1px solid #ffffff2a; outline-offset: -1px;
+}
+#app [data-activity-type="Call"] [data-comp="CallAnswerButton"] { background-image: linear-gradient(#ffffff48, transparent 55%) !important; }
+#app [data-activity-type="Call"] [data-comp="CallDeclineButton"] { color: var(--call-red); }
+#app [data-activity-type="Call"] [data-comp="CallDialKey"] { box-shadow: inset 0 1px #ffffff26, 0 2px 5px #0003; }
+#app [data-activity-type="Call"] :is([role="button"],button):focus-visible { outline: 2px solid #d6f9e7; outline-offset: -2px; }
+
+/* Call choreography: a broad signal field at arrival, a calm link once answered. */
+#app [data-activity-type="Call"] {
+  isolation: isolate;
+  background: linear-gradient(148deg,#101a1d,#0d1418 69%,#141918);
+  border-radius: inherit;
+}
+#app [data-activity-type="Call"] [data-comp="PanelAuroraVeil"] { opacity: .2; animation: none; }
+#app [data-activity-type="Call"]::after {
+  content: ""; position: absolute; inset: 0; z-index: 0; pointer-events: none;
+  border-radius: inherit; background: url('./call-field.svg') center top / 100% auto no-repeat;
+  opacity: .28;
+}
+#app [data-activity-type="Call"][data-studio-state="active"]::before { opacity: .36; }
+#app [data-activity-type="Call"][data-studio-state="active"]::after { opacity: .40; }
+@keyframes studio-call-field {
+  0%,100% { opacity: .32; transform: translateY(2px); }
+  48% { opacity: .83; transform: translateY(-3px); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #app [data-activity-type="Call"][data-studio-state="incoming"]:has(.dyn-call-ring)::after {
+    animation: studio-call-field 2.6s cubic-bezier(.42,0,.30,1) infinite;
+  }
+}
+#app [data-activity-type="Call"] [data-comp="CallAvatar"] { background-image: radial-gradient(circle at 30% 24%,#e4fff035,transparent 50%) !important; }
+#app [data-activity-type="Call"] :is([data-comp="CallAnswerButton"],[data-comp="CallDeclineButton"]) {
+  text-shadow: 0 1px 2px #0002;
+  transition: scale 160ms var(--studio-ease);
+}
+#app [data-activity-type="Call"] :is([data-comp="CallAnswerButton"],[data-comp="CallDeclineButton"]):active { scale: .968; }
+@media (prefers-reduced-motion: reduce) {
+  #app [data-activity-type="Call"] :is([data-comp="CallAnswerButton"],[data-comp="CallDeclineButton"]) { transition: none; scale: none; }
+}
+
+/* Chronograph: a metal timepiece, not a floating decorative glow. */
+#app [data-activity-type="Timer"] {
+  isolation:isolate;
+  background:linear-gradient(142deg,#1e1e1e,#151515 55%,#181818);
+  border-radius:inherit;
+}
+#app [data-activity-type="Timer"] [data-comp="PanelAuroraVeil"] { opacity:.22; animation:none; }
+#app [data-activity-type="Timer"] [data-timer-face] {
+  filter:drop-shadow(0 5px 5px #00000088);
+  border-radius:50%;
+  outline:1px solid #c3c3c357;
+  outline-offset:-3px;
+}
+#app [data-activity-type="Timer"] [data-timer-face="paused"] { outline-color:#a3a3a368; }
+#app [data-activity-type="Timer"] [data-timer-face="done"] { outline-color:#cccccca8; }
+#app [data-activity-type="Timer"] [data-live="timerExpanded"] {
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 2px 10px #c1c1c140;
+}
+#app [data-activity-type="Timer"] [data-comp="TimerProgressSpine"] {
+  background:repeating-linear-gradient(90deg,#ffffff08 0 1px,transparent 1px 9px),linear-gradient(#242424,#141414) !important;
+  outline:1px solid #b0b0b052;outline-offset:-1px;
+}
+#app [data-activity-type="Timer"] [data-comp="TimerProgressSpine"] > :first-child {
+  background-image:linear-gradient(90deg,#00000033,transparent 72%),linear-gradient(180deg,#ffffff55,transparent 55%,#00000066) !important;
+}
+#app [data-activity-type="Timer"] [data-studio-urgent="true"] { outline-color:#d7d7d7; }
+#app [data-activity-type="Timer"] [data-studio-timer="finished"] { outline-color:#cccccc; }
+#app [data-activity-type="Timer"]:not([data-studio-state="running"]) [data-comp="TimerSegments"] > * { animation:none; }
+
+/* Engraved radial guides and a brushed-metal rail are unique to the chronograph. */
+#app [data-activity-type="Timer"]::after {
+  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;border-radius:inherit;
+  background:repeating-radial-gradient(circle at 27% 36%,transparent 0 13px,#afafaf19 14px,transparent 15px 22px),radial-gradient(ellipse at 27% 36%,#95959530,transparent 65%);
+}
+#app [data-activity-type="Timer"] [data-timer-face] {
+  background:radial-gradient(circle at 31% 27%,#a9a9a961,#282828 56%,#101010 71%);
+  box-shadow:0 0 0 2px #3f3f3f, inset 0 0 0 2px #d0d0d052;
+}
+#app [data-activity-type="Timer"] [data-timer-face] svg { display:block; width:100%; height:100%; }
+#app [data-activity-type="Timer"] [data-comp="TimerSegments"] { gap:3px !important; height:26px !important; }
+#app [data-activity-type="Timer"] [data-comp="TimerSegments"] > * { border-radius:3px !important; }
+#app [data-activity-type="Timer"] :is([data-comp="TimerToggleButton"],[data-comp="TimerAddMinute"]) {
+  min-height:44px; border:1px solid #e0e0e055; border-radius:9px;
+  box-shadow:inset 0 1px #ffffff44,0 3px 5px #00000044;
+}
+#app [data-activity-type="Timer"] [data-comp="TimerToggleButton"] { background-image:linear-gradient(#ffffff55,transparent 58%) !important; }
+#app [data-activity-type="Timer"] [data-timer-needle] { filter:drop-shadow(0 0 2px #dbdbdb80); }
+
+/* Aperture chronograph: the dial and reading share one spatial focal point. */
+#app .chrono-console{--chrono:#cbcbcb;display:grid;gap:9px;width:100%;min-width:0;color:#eeeeee}
+#app .chrono-console[data-chrono-state="finished"]{--chrono:#d3d3d3}
+#app .chrono-header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 2px}
+#app .chrono-title{font-weight:700;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#app .chrono-badge{font-size:9px;font-weight:650;color:var(--chrono);padding:4px 8px;border:1px solid color-mix(in srgb,var(--chrono) 38%,transparent);background:#171717;border-radius:20px;white-space:nowrap}
+#app .chrono-hero{isolation:isolate;position:relative;min-height:148px;display:grid;place-items:center;border-radius:16px;overflow:hidden;border:1px solid #ffffff18;background:radial-gradient(ellipse at center,#48484888,#171717 68%)}
+#app .chrono-orbit{position:absolute;inset:0;z-index:-1;background:repeating-radial-gradient(ellipse at center,transparent 0 13px,#d2d2d221 14px,transparent 15px 23px),linear-gradient(125deg,#52525265,transparent 40%,#73737335);mask-image:linear-gradient(90deg,transparent,#000000 19%,#000000 81%,transparent);pointer-events:none}
+#app .chrono-hero [data-timer-face]{grid-area:1/1;opacity:.84;outline-offset:0;border:1px solid #e0e0e04c;box-shadow:0 0 0 6px #15151599,0 0 0 7px #a7a7a743,0 7px 26px #00000099}
+#app .chrono-hero [data-timer-needle]{opacity:.39}
+#app .chrono-reading{grid-area:1/1;z-index:1;display:grid;justify-items:center;gap:2px;pointer-events:none;padding:4px 9px;border-radius:8px;background:#111111e8;box-shadow:0 0 0 1px #8d8d8d40,0 4px 12px #00000077}
+#app .chrono-digits{font-size:30px;line-height:1.15;letter-spacing:.015em;color:#f4f4f4;font-variant-numeric:tabular-nums;font-weight:750}
+#app .chrono-caption{font-size:8px;font-weight:650;letter-spacing:.07em;color:var(--chrono)}
+#app .chrono-timeline{padding:5px 6px;border:1px solid #ffffff18;border-radius:8px;background:#121212}
+#app .chrono-track{position:relative;height:15px;border-radius:4px;overflow:hidden;isolation:isolate}
+#app .chrono-track-fill,#app .chrono-scale,#app .chrono-needle{position:absolute;inset-block:0;left:0}
+#app .chrono-track-fill{background-color:color-mix(in srgb,var(--chrono) 57%,#222222)}
+#app .chrono-scale{right:0;background:repeating-linear-gradient(90deg,transparent 0 calc(10% - 1px),#ffffff55 calc(10% - 1px) 10%);pointer-events:none}
+#app .chrono-needle{width:2px;background:var(--chrono);box-shadow:0 0 7px var(--chrono)}
+#app .chrono-actions{display:flex;align-items:center;gap:7px;min-width:0}
+#app .chrono-actions > :last-child{margin-inline-start:auto}
+
+/* One quiet background plane; only the remaining-time instrument carries color. */
+#app [data-activity-type="Timer"] { background:#121212; }
+#app [data-activity-type="Timer"]::after { content:none; }
+#app [data-activity-type="Timer"] [data-comp="PanelAuroraVeil"] { opacity:0; }
+#app .chrono-hero {
+  background:linear-gradient(155deg,#232323,#131313 68%);
+  border-color:#85858538;
+}
+#app .chrono-orbit {
+  background:linear-gradient(90deg,transparent 49.7%,#c1c1c120 50%,transparent 50.3%),linear-gradient(transparent 49.7%,#c1c1c120 50%,transparent 50.3%),radial-gradient(ellipse at center,#7e7e7e3b,transparent 65%);
+  mask-image:radial-gradient(ellipse at center,#000000,transparent 76%);
+}
+#app .chrono-timeline { padding:3px 4px;border-color:#ffffff12; }
+#app .chrono-track { height:9px; }
+#app [data-activity-type="Timer"] .chrono-track-fill { transition:none; }
+#app [data-activity-type="Timer"] .chrono-needle { box-shadow:none; }
+#app [data-activity-type="Timer"] [data-studio-timer="finished"] .chrono-needle { opacity:0; }
+
+/* Instrument readouts occupy the supporting rail; the center still reads at a glance. */
+#app .chrono-telemetry{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:9px;background:linear-gradient(#282828,#181818);border:1px solid #8c8c8c35}
+#app .chrono-stat{position:relative;display:grid;align-content:center;gap:3px;padding:5px 4px 5px 6px;min-width:0;background:linear-gradient(145deg,#2e2e2e,#1b1b1b);border:1px solid #ffffff13;border-radius:5px;box-shadow:inset 0 1px #ffffff13}
+#app .chrono-stat span{color:#cbcbcb;font-size:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#app .chrono-stat strong{font-variant-numeric:tabular-nums;font-size:13px;color:#f3f3f3;line-height:1.05}
+#app .chrono-stat:last-child strong{color:var(--chrono)}
+#app .chrono-ruler{display:flex;justify-content:space-between;padding:3px 1px 0;color:#c3c3c3;font:600 7px system-ui;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+
+/* Monochrome anamorphic ribbons behind the clock, never over the reading. */
+#app .chrono-console .chrono-hero {
+  min-height:172px;
+  background:radial-gradient(ellipse at 23% 83%,#303030 0,transparent 52%),radial-gradient(ellipse at 84% 8%,#262626 0,transparent 54%),linear-gradient(140deg,#161616,#0f0f0f 65%);
+  border-color:#8888884d;
+}
+#app .chrono-console .chrono-orbit {
+  background:repeating-linear-gradient(115deg,transparent 0 14px,#b0b0b010 15px,transparent 16px 29px);
+  mask-image:radial-gradient(ellipse,#000000 32%,#000000bb 63%,transparent 94%);
+}
+#app .chrono-ribbon {
+  position:absolute;inset:17% -11%;border-radius:50%;transform:rotate(var(--angle));
+  border:1px solid #adadad78;
+  box-shadow:0 0 0 7px #5454541f,0 0 22px #77777753,inset 0 0 15px #53535355;
+}
+#app .chrono-ribbon-near {--angle:-19deg; border-top-color:#d1d1d1c9;}
+#app .chrono-ribbon-far {--angle:18deg;inset:22% -4%;border-bottom-color:#bbbbbbc9;opacity:.59;}
+/* Blackened steel chassis, with silver lighting confined to machined channels. */
+#app .chrono-console .chrono-hero {
+  min-height:174px;border-color:#7f7f7f50;
+  background:repeating-linear-gradient(0deg,#ffffff05 0 1px,transparent 1px 4px),linear-gradient(150deg,#383838,#1a1a1a 40%,#0e0e0e 74%,#2a2a2a);
+  box-shadow:inset 0 1px #d1d1d140,inset 0 -8px 18px #00000088;
+}
+#app .chrono-console .chrono-orbit {mask-image:none;background:none;}
+#app .chrono-machined-plate {
+  position:absolute;inset:9px auto 9px 9px;width:40%;
+  clip-path:polygon(0 14%,16% 0,79% 0,100% 26%,100% 74%,79% 100%,16% 100%,0 86%);
+  background:repeating-linear-gradient(132deg,#ffffff13 0 1px,transparent 1px 6px),linear-gradient(120deg,#3d3d3d,#1a1a1a 47%,#2d2d2d);
+  box-shadow:inset 0 0 0 1px #c8c8c84d,inset 0 -12px 17px #000000aa;
+}
+#app .chrono-plate-right {left:auto;right:9px;transform:scaleX(-1);}
+#app .chrono-console .chrono-ribbon {
+  inset:19% 1%;border-radius:23%;border-color:#424242;
+  box-shadow:0 0 0 5px #0d0d0d6d,0 0 12px #5b5b5b4d,inset 0 0 8px #5b5b5b3d;
+}
+#app .chrono-console .chrono-ribbon-near {--angle:-14deg;border-top-color:#8c8c8c;}
+#app .chrono-console .chrono-ribbon-far {--angle:14deg;inset:25% 4%;border-bottom-color:#7c7c7c;opacity:.76;}
+#app .chrono-hero [data-timer-face] {box-shadow:0 0 0 5px #0d0d0d,0 0 0 6px #89898980,0 8px 24px #000000cc;}
+
+/* The chassis stays still; only a clock-driven light travels around it. */
+#app .chrono-orbit::after {
+  content:"";position:absolute;inset:5px;border-radius:12px;padding:2px;
+  background:conic-gradient(from var(--chrono-angle,0deg),transparent 0deg 301deg,#494949 329deg,#bdbdbd 358deg,transparent 360deg);
+  mask:linear-gradient(#000000 0 0) content-box,linear-gradient(#000000 0 0);
+  mask-composite:exclude;
+}
+#app .chrono-console[data-chrono-state="finished"] .chrono-orbit::after {opacity:0;}
+@media (prefers-reduced-motion:reduce) {
+  #app .chrono-orbit::after {background:#4a4a4a;}
+}
+#app .chrono-console[data-chrono-motion="false"] .chrono-orbit::after {background:#4a4a4a;}
+
+/* Twin reserve gauges: illuminated steel slats empty in step with the timer. */
+#app .chrono-vanes {position:absolute;inset-block:17% 17%;width:clamp(14px,15%,64px);display:flex;flex-direction:column-reverse;align-items:end;justify-content:space-between;}
+#app .chrono-vanes-left {left:6%;}
+#app .chrono-vanes-right {right:6%;transform:scaleX(-1);}
+#app .chrono-vanes i {display:block;height:clamp(2px,3%,4px);width:var(--reach);transform:skewX(-23deg);background:linear-gradient(90deg,#262626,#515151);box-shadow:0 1px 1px #080808;}
+#app .chrono-vanes i.is-lit {background:linear-gradient(90deg,#393939,#737373 76%,#c0c0c0);box-shadow:0 1px 1px #080808,0 0 6px #67676770;}
+@media (prefers-reduced-motion:no-preference) {
+  #app .chrono-console[data-chrono-motion="true"] .chrono-vanes i {transition:opacity 240ms ease,scale 240ms ease;transform-origin:right;opacity:.59;scale:.94 1;}
+  #app .chrono-console[data-chrono-motion="true"] .chrono-vanes i.is-lit {opacity:1;scale:1;}
+}
+
+#app .chrono-console { filter: grayscale(1); }
+
+/* Four instruments share the steel chassis, not the same graphic or motion. */
+#app .studio-instrument {display:grid;gap:7px;min-width:0;color:#f5f5f5;filter:grayscale(1);}
+#app .studio-instrument-hero {position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.45fr);align-items:center;gap:8px;min-height:94px;padding:8px 12px;overflow:hidden;border:1px solid #7778;border-radius:13px;background:repeating-linear-gradient(115deg,#fff0 0 9px,#fff0 10px,#fff1 11px,#fff0 12px),linear-gradient(145deg,#383838,#151515 58%,#242424);box-shadow:inset 0 1px #fff4,inset 0 -10px 22px #0009;}
+#app .studio-instrument-art {grid-column:2;grid-row:1;position:relative;height:70px;display:flex;align-items:center;justify-content:center;gap:3px;direction:ltr;}
+#app .studio-instrument-readout {grid-column:1;grid-row:1;display:grid;gap:4px;min-width:0;z-index:1;}
+#app .studio-instrument-readout span {font-size:9px;font-weight:700;letter-spacing:.06em;color:#ddd;}
+#app .studio-instrument-readout strong {font:750 clamp(16px,5vw,28px)/1 system-ui;white-space:nowrap;color:#fff;}
+#app .studio-instrument-controls {padding:6px;border:1px solid #fff2;border-radius:11px;background:linear-gradient(#232323,#131313);}
+#app .studio-instrument-energy i {flex:1;height:40%;background:#373737;transform:skewX(-13deg);border:1px solid #fff2;}
+#app .studio-instrument-energy i.lit {background:linear-gradient(#ececec,#737373);}
+#app .studio-instrument-volume i {flex:1;height:var(--shape);background:#3b3b3b;border-radius:2px;}
+#app .studio-instrument-volume i.lit {background:linear-gradient(#fafafa,#a3a3a3 50%,#5a5a5a);}
+#app .studio-instrument-torch i {position:absolute;inset:12px 0;border:1px solid #a9a9a9;border-radius:50%;transform:rotateY(40deg) scale(calc(.55 + .13 * var(--i)));opacity:.18;}
+#app .studio-instrument-torch i.lit {opacity:.85;box-shadow:inset 0 0 11px #fff7,0 0 7px #fff5;}
+#app .studio-instrument-focus i {position:absolute;left:calc(50% - 29px);top:calc(50% - 29px);width:58px;height:58px;border:1px solid #b8b8b8;border-radius:75% 24% 75% 24%;transform:rotate(var(--rotation)) scale(1.08);opacity:.25;}
+#app .studio-instrument-focus i.lit {transform:rotate(var(--rotation)) scale(.76);opacity:.7;background:linear-gradient(115deg,#eee4,#1116);}
+@keyframes studio-energy-flow {from {filter:brightness(1)} to {filter:brightness(1.65)}}
+@keyframes studio-optic-lock {from {opacity:0;scale:.85} to {scale:1}}
+@media (prefers-reduced-motion:no-preference) {
+  #app .studio-instrument-energy[data-instrument-active="true"][data-instrument-motion="true"] i.lit {animation:studio-energy-flow .8s ease-in-out infinite alternate;animation-delay:calc(var(--i) * -105ms);}
+  #app :is(.studio-instrument-torch,.studio-instrument-focus,.studio-instrument-volume)[data-instrument-active="true"][data-instrument-motion="true"] i.lit {animation:studio-optic-lock .34s cubic-bezier(.18,.7,.25,1) both;animation-delay:calc(var(--i) * 12ms);}
+}
+
+/* Dimensional instrument stage: cutaway plates, optical faces and independent light paths. */
+#app .studio-instrument-hero{min-height:145px;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);background:linear-gradient(108deg,#101010 0 26%,transparent 55%),repeating-linear-gradient(0deg,#fff0 0 3px,#fff1 4px,#fff0 5px),linear-gradient(155deg,#4b4b4b,#0c0c0c 70%);}
+#app .studio-instrument-art{height:116px;isolation:isolate;}
+#app .instrument-housing,#app .instrument-core,#app .instrument-trace{position:absolute;pointer-events:none;}
+#app .instrument-housing{inset:10px -4px;z-index:-2;clip-path:polygon(0 20%,14% 0,92% 0,100% 18%,100% 81%,86% 100%,8% 100%,0 80%);background:linear-gradient(155deg,#777,#383838 18%,#131313 19% 82%,#4a4a4a 83%,#212121);box-shadow:inset 0 0 0 1px #fff4;}
+#app .instrument-core{inset:24px 5px;z-index:-1;background:radial-gradient(ellipse,#90909055,#080808 74%);border-block:1px solid #fff3;}
+#app .studio-instrument-energy i{height:48%;background:linear-gradient(105deg,#676767,#242424 32%,#0d0d0d 82%,#414141);box-shadow:2px 4px 3px #000b;}
+#app .studio-instrument-energy i.lit{background:linear-gradient(105deg,#777,#f0f0f0 20%,#979797 28%,#303030 82%,#acacac);}
+#app .studio-instrument-energy .instrument-trace{inset:auto 0 17px;height:2px;background:linear-gradient(90deg,#fafafa,#888 var(--instrument-level),transparent var(--instrument-level));}
+#app .studio-instrument-torch .instrument-core{inset:8px 8% 8px 17%;border-radius:50%;border:1px solid #989898;background:radial-gradient(ellipse,#0b0b0b 18%,#2a2a2a 20%,#aaa 22%,#373737 28%,#101010 43%,#7a7a7a 46%,#222 58%,#080808 63%,#8c8c8c 68%,#090909 72%);}
+#app .studio-instrument-torch .instrument-trace{inset:10% -8% 10% 39%;clip-path:polygon(0 43%,100% 0,100% 100%,0 57%);background:linear-gradient(90deg,#fff9,transparent);opacity:0;}
+#app .studio-instrument-torch[data-instrument-active=true] .instrument-trace{opacity:var(--instrument-level);}
+#app .studio-instrument-volume .instrument-core{background:repeating-linear-gradient(0deg,transparent 0 10px,#fff2 11px,transparent 12px);inset:12px 0;}
+#app .studio-instrument-volume i{z-index:0;box-shadow:2px 2px 4px #0009;}
+#app .studio-instrument-focus .instrument-core{inset:6px auto;width:102px;border-radius:50%;border:1px solid #aaa;background:radial-gradient(circle,#0a0a0a 41%,#666 42%,#222 45% 56%,#969696 57%,#333 59%);}
+#app .studio-instrument-focus i{width:71px;height:71px;left:calc(50% - 35.5px);top:calc(50% - 35.5px);background:linear-gradient(130deg,#fff4,#080808aa);}
+#app .studio-instrument-focus .instrument-trace{width:94px;height:94px;border-radius:50%;border:1px solid transparent;border-top-color:#fff;border-right-color:#888;opacity:0;}
+#app .studio-instrument-focus[data-instrument-active=true] .instrument-trace{opacity:.8;}
+@keyframes instrument-iris-seat{from{transform:rotate(-100deg);opacity:0}to{transform:rotate(35deg);opacity:.8}}
+@keyframes instrument-beam-rise{from{transform:scaleX(.12);opacity:0}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:no-preference){
+#app .studio-instrument-focus[data-instrument-active=true][data-instrument-motion=true] .instrument-trace{animation:instrument-iris-seat .65s cubic-bezier(.16,.8,.25,1) both;}
+#app .studio-instrument-torch[data-instrument-active=true][data-instrument-motion=true] .instrument-trace{transform-origin:left;animation:instrument-beam-rise .52s cubic-bezier(.16,.8,.25,1) both;}
+}
+
+/* Torch: product silhouette, not the previous stack of CSS lens rings. */
+#app .studio-instrument-torch .studio-instrument-hero {
+  grid-template-columns:minmax(0,1fr) minmax(0,2.5fr);
+  background:linear-gradient(135deg,#292929,#0a0a0a 70%);
+}
+#app .studio-instrument-torch .studio-instrument-art {height:132px;}
+#app .studio-instrument-torch .instrument-housing {
+  inset:-8px -12px;clip-path:none;box-shadow:none;
+  background:url('./torch-industrial.jpg') center / contain no-repeat;
+  mask-image:radial-gradient(ellipse,#000 51%,transparent 82%);
+}
+#app .studio-instrument-torch .instrument-core,
+#app .studio-instrument-torch .studio-instrument-art > i {display:none;}
+#app .studio-instrument-torch .instrument-trace {
+  inset:7% -10% 31% 73%;clip-path:polygon(0 48%,100% 0,100% 91%,0 60%);
+  background:linear-gradient(90deg,#fff,transparent);
+}
+
+/* Rendered objects are the artwork; the live marks sit on a separate rail. */
+#app .studio-instrument-art {width:100%;max-width:205px;height:auto;aspect-ratio:1264 / 848;justify-self:center;}
+#app .studio-instrument .instrument-housing {inset:0;clip-path:none;box-shadow:none;background:var(--studio-product) center / 100% 100% no-repeat;mask-image:radial-gradient(ellipse at center,#000 59%,transparent 95%);}
+#app .studio-instrument-torch {--studio-product:url('./torch-industrial.jpg');}
+#app .studio-instrument .instrument-core {display:none;}
+#app :is(.studio-instrument-energy,.studio-instrument-volume) .studio-instrument-art {align-items:end;padding-inline:10%;box-sizing:border-box;}
+#app :is(.studio-instrument-energy,.studio-instrument-volume) .studio-instrument-art i {height:5px;margin-bottom:2px;transform:none;}
+#app .studio-instrument-energy .instrument-trace {display:none;}
+#app .studio-instrument-focus .studio-instrument-art i {display:none;}
+#app .studio-instrument-focus .instrument-trace {width:81%;height:auto;aspect-ratio:1;max-width:110px;}
+/* The emitter is at 85% x / 50% y in the actual photograph coordinate space. */
+#app .studio-instrument-torch .instrument-trace {
+  inset:10% -12% 10% 84%;transform-origin:0 50%;
+  clip-path:polygon(0 32%,100% 0,100% 100%,0 69%);
+  background:linear-gradient(90deg,#fff,#d8d8d880 21%,transparent 98%);
+}
+
+/* Only the torch is a physical object; other instruments use live abstractions. */
+#app :is(.studio-instrument-energy,.studio-instrument-volume,.studio-instrument-focus) .studio-instrument-hero {
+  min-height:104px;background:#111;border-color:#fff2;box-shadow:none;
+}
+#app :is(.studio-instrument-energy,.studio-instrument-volume,.studio-instrument-focus) .instrument-housing {display:none;}
+#app :is(.studio-instrument-energy,.studio-instrument-volume,.studio-instrument-focus) .studio-instrument-controls {background:#161616;}
+#app :is(.studio-instrument-energy,.studio-instrument-volume,.studio-instrument-focus) .studio-instrument-art {height:76px;aspect-ratio:auto;padding:0;}
+#app .studio-instrument-energy .studio-instrument-art {align-items:center;}
+#app .studio-instrument-energy .studio-instrument-art i {height:28px;margin:0;border:0;border-radius:3px;box-shadow:none;background:#343434;}
+#app .studio-instrument-energy .studio-instrument-art i.lit {background:#d5d5d5;}
+#app .studio-instrument-volume .studio-instrument-art {align-items:center;}
+#app .studio-instrument-volume .studio-instrument-art i {height:4px;margin:0;background:#3c3c3c;box-shadow:none;}
+#app .studio-instrument-volume .studio-instrument-art i.lit {height:var(--shape);background:#e2e2e2;}
+#app .studio-instrument-focus .instrument-trace {width:57px;height:57px;border:1px solid #8a8a8a;opacity:1;}
+#app .studio-instrument-focus .instrument-core {display:block;inset:auto;width:30px;height:30px;border:0;border-radius:50%;background:#272727;}
+#app .studio-instrument-focus[data-instrument-active=true] .instrument-core {background:#eee;}
+@keyframes studio-focus-settle {from{scale:1.42;opacity:.25}to{scale:1;opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+  #app .studio-instrument-focus[data-instrument-active=true][data-instrument-motion=true] .instrument-trace {animation:studio-focus-settle .55s cubic-bezier(.16,.8,.25,1) both;}
+}
+
+/* Minimal instrument readouts: hierarchy, precision and restrained contrast. */
+#app :is(.studio-instrument-energy,.studio-instrument-volume,.studio-instrument-focus) .studio-instrument-hero {
+  min-height:112px;padding:10px 15px;gap:13px;border-radius:15px;
+  background:radial-gradient(ellipse at 78% 0%,#242424,transparent 66%),#111;
+  box-shadow:inset 0 1px #ffffff10;
+}
+#app :is(.studio-instrument-energy,.studio-instrument-volume,.studio-instrument-focus) .studio-instrument-readout {
+  padding-inline-end:9px;border-inline-end:1px solid #fff2;gap:7px;
+}
+#app .studio-instrument-readout strong {font-variant-numeric:tabular-nums;letter-spacing:-.035em;}
+#app .studio-instrument-energy .studio-instrument-art {gap:3px;align-items:center;}
+#app .studio-instrument-energy .studio-instrument-art i {height:29px;border-radius:2px;background:#262626;box-shadow:inset 0 0 0 1px #ffffff12;}
+#app .studio-instrument-energy .studio-instrument-art i.lit {background:linear-gradient(#eee,#aaa);}
+#app .studio-instrument-energy .instrument-trace {display:block;inset:auto 0 12px;background:linear-gradient(90deg,#c8c8c8 var(--instrument-level),#444 var(--instrument-level));height:1px;}
+#app .studio-instrument-volume .studio-instrument-art {background:linear-gradient(transparent calc(50% - .5px),#aaa4 50%,transparent calc(50% + .5px));}
+#app .studio-instrument-volume .studio-instrument-art i.lit {height:calc(var(--shape) * .72);background:linear-gradient(#ddd,#fff 50%,#a0a0a0);}
+#app .studio-instrument-focus .instrument-core {width:21px;height:21px;box-shadow:0 0 0 8px #fff1;}
+#app .studio-instrument-focus .instrument-trace {width:62px;height:62px;border:1px solid #777;box-shadow:0 0 0 5px #fff1;}
+#app .studio-instrument-focus[data-instrument-active=true] .instrument-trace {border-color:#eee;}
+
+#app .studio-ringer .studio-instrument-hero {min-height:112px;background:radial-gradient(ellipse at 78% 0%,#242424,transparent 66%),#111;}
+#app .studio-ringer .ringer-art {height:76px;display:grid;place-items:center;}
+#app .ringer-art > * {grid-area:1/1;}
+#app .ringer-art b {display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#282828;border:1px solid #777;z-index:1;}
+#app .ringer-art i {width:56px;height:56px;border:1px solid #aaa;border-radius:50%;opacity:.55;}
+#app .ringer-art i:nth-child(2) {width:71px;height:71px;opacity:.24;}
+#app [data-ringer-mode="vibrate"] .ringer-art i {border-radius:24%;transform:scaleX(.78);border-style:dashed;}
+#app [data-ringer-mode="silent"] .ringer-art i {display:none;}
+#app [data-ringer-mode="silent"] .ringer-art b::after {content:"";position:absolute;width:28px;height:1px;background:#eee;transform:rotate(-45deg);box-shadow:0 1px #222;}
+@keyframes studio-ringer-wave {from{scale:.72;opacity:.8}to{scale:1}}
+@keyframes studio-ringer-vibrate {0%,100%{translate:0}25%{translate:-3px}75%{translate:3px}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-ringer-mode="normal"][data-instrument-motion="true"] .ringer-art i {animation:studio-ringer-wave .55s ease-out both;}
+ #app [data-ringer-mode="normal"][data-instrument-motion="true"] .ringer-art i:nth-child(2){animation-delay:.1s;}
+ #app [data-ringer-mode="vibrate"][data-instrument-motion="true"] .ringer-art b {animation:studio-ringer-vibrate .22s ease-in-out 2;}
+}
+
+/* Activity-specific silhouettes: reservoir, beam, signal, sanctuary and broadcast. */
+#app .studio-instrument-energy .studio-instrument-hero {
+  grid-template-columns:1fr;gap:7px;min-height:0;padding:13px 15px;
+  background:#151515;border-radius:13px;box-shadow:inset 0 -2px #ffffff10;
+}
+#app .studio-instrument-energy .studio-instrument-readout {
+  grid-column:1;grid-row:1;display:flex;align-items:baseline;justify-content:space-between;border:0;padding:0;
+}
+#app .studio-instrument-energy .studio-instrument-art {
+  grid-column:1;grid-row:2;max-width:none;height:34px;padding:4px 6px;gap:4px;
+  border:1px solid #ffffff25;border-radius:6px;background:#0d0d0d;align-items:center;
+}
+#app .studio-instrument-energy .studio-instrument-art i {height:100%;max-height:22px;}
+#app .studio-instrument-energy .instrument-trace {display:none;}
+#app .studio-instrument-volume .studio-instrument-hero {
+  grid-template-columns:1.55fr 1fr;min-height:101px;border-radius:9px;
+  background:linear-gradient(0deg,#1e1e1e 0 2px,transparent 2px),#111;
+}
+#app .studio-instrument-volume .studio-instrument-art {grid-column:1;height:61px;gap:3px;}
+#app .studio-instrument-volume .studio-instrument-readout {
+  grid-column:2;border-inline-end:0;border-inline-start:1px solid #fff2;padding:0;padding-inline-start:11px;
+}
+#app .studio-instrument-volume .studio-instrument-readout strong {font-size:25px;}
+#app .studio-instrument-focus .studio-instrument-hero {
+  grid-template-columns:1fr;justify-items:center;min-height:0;gap:5px;padding:10px 12px 12px;
+  border-radius:21px;background:radial-gradient(ellipse at 50% 30%,#2c2c2c,#101010 66%);
+}
+#app .studio-instrument-focus .studio-instrument-art {grid-column:1;grid-row:1;height:74px;}
+#app .studio-instrument-focus .studio-instrument-readout {
+  grid-column:1;grid-row:2;text-align:center;justify-items:center;border:0;padding:0;gap:4px;
+}
+#app .studio-instrument-focus .studio-instrument-readout strong {font-size:17px;}
+#app .studio-ringer .studio-instrument-hero {
+  grid-template-columns:68px minmax(0,1fr);gap:14px;min-height:90px;
+  border-radius:42px 13px 13px 42px;background:linear-gradient(95deg,#292929,#121212 64%);
+}
+#app .studio-ringer .ringer-art {grid-column:1;height:70px;}
+#app .studio-ringer .studio-instrument-readout {grid-column:2;}
+#app .studio-ringer .studio-instrument-readout strong {font-size:20px;}
+#app .studio-instrument-torch .studio-instrument-hero {
+  grid-template-columns:1fr;align-items:end;min-height:129px;gap:0;
+  border-radius:7px 21px 7px 7px;background:linear-gradient(165deg,#333 0%,#141414 36%,#080808 77%);
+}
+#app .studio-instrument-torch .studio-instrument-art {grid-column:1;justify-self:end;width:72%;}
+#app .studio-instrument-torch .studio-instrument-readout {align-self:end;padding-block:4px;pointer-events:none;max-width:42%;}
+#app .studio-instrument-torch .studio-instrument-readout strong {font-size:18px;}
+
+#app .activity-library{display:grid;gap:12px;padding:16px;color:#f1f1f1;background:#151515;border-radius:16px;}
+#app .activity-library :is(h2,h3,p){margin:0;}
+#app .activity-library header{display:grid;gap:8px;}
+#app .activity-library p,#app .activity-library small{color:#c4c4c4;}
+#app .activity-library button,#app .library-entry{color:#fafafa;border:1px solid #777;background:#282828;border-radius:9px;padding:9px 12px;min-height:44px;cursor:pointer;text-align:start;}
+#app .activity-library button:focus-visible,#app .library-entry:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+#app .library-back{justify-self:start;}
+#app .library-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));}
+#app .library-card{display:grid;gap:5px;justify-items:start;}
+#app .library-time{font:650 24px/1.2 system-ui;font-variant-numeric:tabular-nums;}
+#app .library-demos{display:flex;flex-wrap:wrap;gap:6px;}
+
+/* Expanded custom artwork honors the same activity policies as the island shell. */
+#app [data-studio-motion="false"] :is(.studio-instrument-art *, .chrono-vanes i, .dyn-call-ring),
+#app [data-studio-motion="false"][data-activity-type="Call"]::after {
+  animation:none !important;transition:none !important;
+}
+#app [data-studio-motion="false"] .chrono-orbit::after {background:#777;}
+#app [data-studio-engine="titanium"][data-studio-light="false"] :is(.chrono-orbit::after,.instrument-trace) {box-shadow:none;filter:none;}
+#app [data-studio-engine="titanium"][data-studio-light="false"] .chrono-orbit::after {opacity:0;}
+#app [data-studio-engine="titanium"][data-studio-light="false"] .chrono-vanes i.is-lit {box-shadow:none;}
+
+#app .activity-library{gap:16px;background:linear-gradient(155deg,#222,#111 65%);}
+#app .library-policy,#app .library-custom{display:grid;gap:9px;padding:12px;border:1px solid #ffffff2b;border-radius:11px;background:#161616;}
+#app .library-policy span{font-size:.82rem;color:#ccc;}
+#app .library-custom label{display:grid;gap:5px;font-size:.8rem;color:#ddd;min-width:0;}
+#app .library-custom input{width:100%;box-sizing:border-box;min-height:42px;padding:8px;border:1px solid #777;border-radius:7px;background:#101010;color:#fff;font:inherit;}
+#app .library-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+#app .library-validation:empty{display:none;}
+#app .library-card:is(:hover,:focus-visible){background:#383838;}
+#app .library-card{border-color:#ffffff33;background:linear-gradient(145deg,#303030,#1b1b1b);}
+
+#app .library-active {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px;border:1px solid #aaa;border-radius:10px;background:#202020;}
+#app .library-active > div:first-child {display:grid;gap:4px;overflow-wrap:anywhere;}
+#app .library-active-actions {display:flex;gap:6px;flex-wrap:wrap;}
+#app .activity-library button:disabled {opacity:.55;cursor:not-allowed;}
+
+/* Expanded Titanium shell: satin graphite in dark finishes, not in Noir Glass. */
+#app [data-comp="ExpandedPanelSlot"][data-studio-finish="graphite"] {
+  background:linear-gradient(180deg,#26292d 0%,#17191c 16%,#0b0c0e 54%,#17191c 100%);
+  box-shadow:inset 0 1px #ffffff22,inset 0 -1px #ffffff12;
+  border-radius:inherit;
+}
+#app .library-titanium-toggle[aria-pressed="true"] {background:#e3e3e3;color:#111;border-color:#eee;}
+
+/* Titanium web: black chassis, restrained graphite edges, no decorative tint. */
+#app [data-comp="ExpandedPanelSlot"][data-studio-finish="graphite"] {
+  background:linear-gradient(155deg,#151515 0%,#080808 30%,#030303 75%,#101010 100%);
+  box-shadow:inset 0 0 0 1px #ffffff19,inset 0 1px #ffffff24,inset 0 -7px 16px #0009;
+}
+#app [data-studio-finish="graphite"] > div:last-child {
+  background-image:none !important;
+}
+#app [data-studio-finish="graphite"] [data-comp="PanelAuroraVeil"] {opacity:0;}
+
+/* Titanium Dispatch and Link have distinct information geometry on the black shell. */
+#app .ti-dispatch,#app .ti-link{display:grid;gap:8px;min-width:0;filter:grayscale(1);color:#f1f1f1;}
+#app .ti-dispatch-strip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:9px;padding:9px 10px;border:1px solid #8886;border-inline-start:2px solid #c9c9c9;background:linear-gradient(150deg,#262626,#111 70%);border-radius:6px;font-size:10px;}
+#app .ti-dispatch-strip strong{font-variant-numeric:tabular-nums;white-space:nowrap;}
+#app .ti-dispatch-stack{display:flex;justify-content:center;gap:3px;}
+#app .ti-dispatch-stack i{width:8px;height:12px;border:1px solid #777;transform:skewX(-13deg);}
+#app .ti-dispatch-stack .current{background:#dedede;border-color:#dedede;}
+#app .ti-dispatch[data-ti-private=true] .ti-dispatch-strip{border-inline-start-style:dashed;}
+#app .ti-link-stage{display:grid;justify-items:center;gap:6px;padding:10px;border:1px solid #8886;border-radius:16px;background:radial-gradient(ellipse at 50% 35%,#282828,#0e0e0e 68%);font-size:9px;letter-spacing:.05em;}
+#app .ti-link-diagram{display:grid;grid-template-columns:22px minmax(20px,88px) 22px;align-items:center;width:min(100%,132px);direction:ltr;}
+#app .ti-link-diagram i{height:22px;border-radius:50%;border:1px solid #999;background:#161616;box-shadow:inset 0 0 0 5px #272727;}
+#app .ti-link-diagram b{height:1px;background:repeating-linear-gradient(90deg,#686868 0 4px,transparent 4px 8px);}
+#app .ti-link[data-ti-linked=true] b{background:linear-gradient(90deg,#777,#fff,#777);transform-origin:left;}
+@keyframes ti-link-connect{from{transform:scaleX(.1);opacity:.3}to{transform:scaleX(1);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true][data-studio-light=true] .ti-link[data-ti-linked=true] b{animation:ti-link-connect .48s ease-out both;}
+}
+
+/* Titanium graphic system: independent construction plates behind live controls. */
+#app [data-ti-scene]:not([data-ti-scene="idle"]) {isolation:isolate;}
+#app [data-ti-scene]:not([data-ti-scene="idle"])::before {
+ content:"";position:absolute;inset:0;pointer-events:none;z-index:0;border-radius:inherit;
+ background:var(--ti-scene) center top / min(100%,440px) auto no-repeat;
+ opacity:.44;mask-image:linear-gradient(#000 64%,transparent 97%);
+}
+#app [data-ti-scene="timer"]{--ti-scene:url('./titanium-scenes.svg#timer');}
+#app [data-ti-scene="call"]{--ti-scene:url('./titanium-scenes.svg#call');}
+#app [data-ti-scene="music"]{--ti-scene:url('./titanium-scenes.svg#music');}
+#app [data-ti-scene="battery"]{--ti-scene:url('./titanium-scenes.svg#battery');}
+#app [data-ti-scene="volume"]{--ti-scene:url('./titanium-scenes.svg#volume');}
+#app [data-ti-scene="focus"]{--ti-scene:url('./titanium-scenes.svg#focus');}
+#app [data-ti-scene="ringer"]{--ti-scene:url('./titanium-scenes.svg#ringer');}
+#app [data-ti-scene="torch"]{--ti-scene:url('./titanium-scenes.svg#torch');}
+#app [data-ti-scene="notification"]{--ti-scene:url('./titanium-scenes.svg#notification');}
+#app [data-ti-scene="connectivity"]{--ti-scene:url('./titanium-scenes.svg#connectivity');}
+#app [data-ti-scene] :is(.studio-instrument-hero,.chrono-hero,.ti-link-stage){background-color:#090909eb;}
+#app [data-ti-scene][data-studio-light=false]::before{opacity:.18;}
+
+/* Functional Titanium drawings replace the previous cards instead of stacking behind them. */
+#app [data-ti-scene]:is([data-ti-scene=battery],[data-ti-scene=volume],[data-ti-scene=focus])::before{content:none;}
+#app .ti-utility-stage{display:grid;gap:3px;min-width:0;padding:10px 12px 4px;border:1px solid #ffffff29;border-radius:12px;background:radial-gradient(ellipse at 50% 25%,#272727,#080808 72%);}
+#app .ti-utility-stage header{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:11px;}
+#app .ti-utility-stage strong{font-size:20px;font-variant-numeric:tabular-nums;}
+#app .ti-utility-art{display:block;width:100%;height:auto;max-height:112px;}
+#app .ti-utility-outline{fill:none;stroke:#777;stroke-width:1;}
+#app .ti-cell{fill:#262626;stroke:#555;stroke-width:.4;}
+#app .ti-cell.lit{fill:#ccc;}
+#app .ti-measure{stroke:#cecece;stroke-width:1;}
+#app .ti-signal{stroke:#515151;stroke-width:2;stroke-linecap:round;}
+#app .ti-signal.lit{stroke:#ddd;}
+#app .ti-pointer{fill:#eee;}
+#app .ti-focus-ring{fill:none;stroke:#999;stroke-dasharray:2 4;transform-origin:140px 56px;}
+#app .ti-focus-center{fill:#777;}
+#app [data-instrument-active=true] .ti-focus-center{fill:#eee;}
+@keyframes ti-focus-close{from{transform:scale(1.38);opacity:.2}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true][data-studio-light=true] .ti-utility[data-instrument-active=true] .ti-cell.lit{animation:studio-energy-flow 1s ease-in-out infinite alternate;animation-delay:calc(var(--cell) * -85ms);}
+ #app [data-studio-motion=true] .ti-utility[data-instrument-active=true] .ti-focus-ring{animation:ti-focus-close .5s ease-out both;}
+}
+
+/* Torch optical geometry: image and emission mask share the exact same reference rectangle. */
+#app [data-ti-scene=torch]::before{content:none;}
+#app .ti-torch{display:grid;gap:7px;min-width:0;color:#eee;background:#090909;border:1px solid #ffffff29;border-radius:12px;padding:9px;}
+#app .ti-torch header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:11px;}
+#app .ti-torch header strong{font-size:16px;font-variant-numeric:tabular-nums;}
+#app .ti-torch-stage{direction:ltr;position:relative;isolation:isolate;width:78%;justify-self:start;}
+#app .ti-torch-stage img{display:block;width:100%;height:auto;mask-image:radial-gradient(ellipse,#000 54%,transparent 98%);}
+#app .ti-torch-beam{display:none;position:absolute;left:85%;top:20%;width:42%;height:60%;opacity:var(--torch-intensity);background:linear-gradient(90deg,#fafafa,#ccc7 24%,transparent);clip-path:polygon(0 30%,100% 0,100% 100%,0 70%);transform-origin:left center;}
+#app .ti-torch[data-torch-lit=true] .ti-torch-beam{display:block;}
+#app .ti-torch-controls [data-comp=TorchLamp]{display:none;}
+@media(prefers-reduced-motion:no-preference){#app [data-studio-motion=true] .ti-torch[data-torch-lit=true] .ti-torch-beam{animation:instrument-beam-rise .36s ease-out both;}}
+
+/* Titanium compositions: one visual grammar per activity, never one repeated card. */
+#app [data-ti-scene="timer"] .chrono-hero {min-height:180px;background:radial-gradient(circle at center,#292929,#070707 72%);border-radius:50% / 14%;}
+#app [data-ti-scene="timer"] .chrono-hero [data-timer-face] {outline:2px dashed #777;outline-offset:5px;}
+#app [data-ti-scene="timer"] .chrono-telemetry {background:#131313;border-radius:0;border-inline:0;}
+#app [data-ti-scene="call"] {border-inline-start:2px solid #b9b9b9;background:linear-gradient(118deg,#242424,#080808 61%);}
+#app [data-ti-scene="call"] :is([data-comp="CallAvatar"],[data-comp="CallActiveAvatar"]) {outline:1px solid #ddd;outline-offset:4px;}
+#app [data-ti-scene="music"] {background:linear-gradient(165deg,#202020,#020202 60%);border-block-end:2px solid #616161;}
+#app [data-ti-scene="battery"] .ti-utility-stage {border-radius:5px;background:linear-gradient(#1c1c1c,#0a0a0a);border-block:2px solid #727272;}
+#app [data-ti-scene="volume"] .ti-utility-stage {border-radius:4px 14px 4px 14px;background:repeating-linear-gradient(0deg,#111 0 15px,#1f1f1f 16px);}
+#app [data-ti-scene="volume"] .ti-utility-stage header {flex-direction:row-reverse;}
+#app [data-ti-scene="focus"] .ti-utility-stage {border-radius:30px;background:radial-gradient(ellipse,#303030,#080808 72%);}
+#app [data-ti-scene="focus"] .ti-utility-stage header {justify-content:center;}
+#app [data-ti-scene="ringer"] .studio-ringer .studio-instrument-hero {background:linear-gradient(105deg,#303030,#0b0b0b 70%);border-inline-start:2px solid #aaa;}
+#app [data-ti-scene="torch"] .ti-torch {border-radius:4px 22px 4px 4px;box-shadow:inset 0 1px #ffffff25;}
+#app [data-ti-scene="notification"] .ti-dispatch-strip {border-radius:2px;box-shadow:3px 3px 0 #333,6px 6px 0 #1d1d1d;margin-inline-end:6px;margin-bottom:6px;}
+#app [data-ti-scene="connectivity"] .ti-link-stage {border-radius:24px 7px;}
+
+/* Call routing diagram: waiting signal versus a settled connection, not signal strength. */
+#app [data-ti-scene=call]::before,#app [data-ti-scene=call]::after{content:none;}
+#app .ti-call-console{display:grid;gap:8px;min-width:0;filter:grayscale(1);}
+#app .ti-call-graphic{background:radial-gradient(ellipse at center,#252525,#090909 75%);border-block:1px solid #ffffff28;overflow:hidden;}
+#app .ti-call-graphic svg{display:block;width:100%;height:auto;max-height:86px;}
+#app .ti-call-channel,#app .ti-call-orbit{stroke:#717171;stroke-width:1;}
+#app .ti-call-terminal{fill:#d5d5d5;}
+#app .ti-call-bridge{stroke:#eee;stroke-dasharray:4 7;opacity:.7;}
+#app [data-call-phase=connected] .ti-call-bridge{stroke-dasharray:none;}
+@keyframes ti-call-route{to{stroke-dashoffset:-22}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true][data-studio-light=true] [data-call-phase=incoming] .ti-call-bridge{animation:ti-call-route 1s linear infinite;}
+}
+
+/* Shared instrument finish. Engine choice affects shell palette, not artwork. */
+#app [data-comp="ExpandedPanelSlot"] :is(.studio-instrument-hero,.chrono-hero,.studio-instrument-controls) {
+  background-clip:padding-box;
+}
+#app [data-comp="ExpandedPanelSlot"] :is(.studio-instrument-readout,.chrono-reading) strong,
+#app [data-comp="ExpandedPanelSlot"] .chrono-digits {font-variant-numeric:tabular-nums lining-nums;}
+#app [data-comp="ExpandedPanelSlot"] :is(.studio-instrument,.chrono-console) :is(button,[role="button"]):focus-visible {
+  outline:2px solid #eee;outline-offset:2px;
+}
+#app [data-comp="ExpandedPanelSlot"] .studio-instrument-energy .studio-instrument-art i.lit {
+  background:linear-gradient(180deg,#f0f0f0 0 2px,#c2c2c2 3px,#989898 100%);
+}
+#app [data-comp="ExpandedPanelSlot"] .studio-instrument-volume .studio-instrument-art i.lit {
+  background:linear-gradient(180deg,#a8a8a8,#f5f5f5 48%,#a8a8a8);
+  border-radius:1px;
+}
+#app [data-comp="ExpandedPanelSlot"] .studio-instrument-focus .instrument-trace {
+  border-color:#888;box-shadow:inset 0 0 0 3px #111,0 0 0 1px #ffffff24;
+}
+#app [data-comp="ExpandedPanelSlot"] .studio-instrument-focus[data-instrument-active=true] .instrument-trace {border-color:#eee;}
+#app [data-comp="ExpandedPanelSlot"] .chrono-ruler {font-size:9px;line-height:1.3;}
+
+/* A common scene index makes both island modes reviewable from one place. */
+#app .library-demos {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,116px),1fr));gap:7px;}
+#app .activity-library .library-scene {display:flex;align-items:center;gap:8px;min-height:52px;background:#171717;border-color:#ffffff30;}
+#app .library-scene svg {flex:none;}
+#app .library-scene span {overflow-wrap:anywhere;}
+#app .activity-library .library-scene[aria-pressed=true] {border-color:#eaeaea;background:#323232;box-shadow:inset 0 -2px #eaeaea;}
+
+/* Shared live drawings; each activity has its own geometry and hierarchy. */
+#app .shared-instrument-stage {display:grid;min-width:0;gap:4px;padding:10px 12px 5px;border:1px solid #ffffff30;background:#101010;}
+#app .shared-stage-energy {border-radius:7px;border-block:2px solid #6e6e6e;}
+#app .shared-stage-volume {border-radius:4px 16px;background:linear-gradient(145deg,#1e1e1e,#0c0c0c 75%);}
+#app .shared-stage-focus {border-radius:23px;background:radial-gradient(ellipse at 50% 60%,#2b2b2b,#101010 72%);}
+#app .shared-instrument-stage header {display:flex;align-items:baseline;justify-content:space-between;gap:9px;color:#d8d8d8;font-size:11px;}
+#app .shared-stage-volume header {flex-direction:row-reverse;}
+#app .shared-stage-focus header {justify-content:center;}
+#app .shared-instrument-stage strong {color:#fff;font-size:19px;font-variant-numeric:tabular-nums;}
+#app .shared-instrument-svg {display:block;width:100%;height:auto;max-height:94px;}
+#app .instrument-line,#app .instrument-focus-ring {stroke:#8a8a8a;stroke-width:1;}
+#app .instrument-grid {stroke:#555;stroke-width:.5;}
+#app .instrument-cell {fill:#343434;}
+#app .instrument-cell.lit {fill:#d8d8d8;}
+#app .instrument-level-line {stroke:#f3f3f3;}
+#app .instrument-signal {stroke:#717171;stroke-width:2;stroke-linecap:round;}
+#app .instrument-signal.lit {stroke:#eee;}
+#app .instrument-pointer {fill:#ddd;}
+#app .instrument-focus-center {fill:#888;}
+#app [data-instrument-active=true] .instrument-focus-center {fill:#eee;}
+#app .instrument-focus-ring {stroke-dasharray:1 3;transform-origin:120px 42px;}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true][data-studio-light=true] .shared-instrument[data-instrument-active=true] .instrument-cell.lit{animation:studio-energy-flow 1s ease-in-out infinite alternate;animation-delay:calc(var(--segment) * -80ms);}
+ #app [data-studio-motion=true] .shared-instrument[data-instrument-active=true] .instrument-focus-ring{animation:ti-focus-close .5s ease-out both;}
+}
+
+/* Solid-form graphics: depth is part of the geometry, not a halo overlay. */
+#app .shared-instrument-stage {padding:12px 12px 6px;}
+#app .shared-instrument-svg {max-height:119px;overflow:visible;}
+#app .instrument-floor {fill:#1c1c1c;stroke:#303030;stroke-width:.5;}
+#app .prism-top {fill:#545454;}
+#app .prism-side {fill:#202020;}
+#app .prism-front {fill:#353535;}
+#app .instrument-prism.lit .prism-top {fill:#f1f1f1;}
+#app .instrument-prism.lit .prism-side {fill:#737373;}
+#app .instrument-prism.lit .prism-front {fill:#bcbcbc;}
+#app .instrument-blade {fill:#474747;stroke:#858585;stroke-width:.75;transform:translateX(7px) rotate(-8deg);}
+#app .instrument-blade.is-closed {fill:#c6c6c6;stroke:#ececec;transform:translateX(-2px) rotate(11deg);}
+@keyframes instrument-blade-close {from {transform:translateX(7px) rotate(-8deg)}to{transform:translateX(-2px) rotate(11deg)}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true][data-studio-light=true] .shared-svg-energy .instrument-prism.lit {animation:studio-energy-flow 1.25s ease-in-out infinite alternate;animation-delay:calc(var(--segment) * -130ms);}
+ #app [data-studio-motion=true] .instrument-blade.is-closed {animation:instrument-blade-close .48s cubic-bezier(.4,.14,.3,1) both;animation-delay:calc(var(--segment) * 22ms);}
+}
+/* Filled battery cells remain lit while unplugged, but energy motion stops. */
+#app .shared-instrument[data-instrument-active=false] .shared-svg-energy .instrument-prism {animation:none !important;}
+
+/* Home command deck, scoped away from the island artwork and all other pages. */
+#app .dynova-home{display:grid;gap:12px;min-width:0;color:#f2f2f2;}
+#app .dynova-home :is(h2,h3,p){margin:0;}
+#app .dynova-home p,#app .home-route small{color:#c4c4c4;font-size:12px;line-height:1.5;}
+#app .home-card{display:grid;gap:10px;padding:13px;border:1px solid #ffffff29;border-radius:13px;background:#151515;min-width:0;}
+#app .home-hero{position:relative;overflow:hidden;isolation:isolate;min-height:168px;background:linear-gradient(140deg,#282828,#0d0d0d 68%);}
+#app .home-hero-art{position:absolute;inset:0;display:grid;align-items:center;justify-items:end;z-index:-1;pointer-events:none;opacity:.82;mask-image:linear-gradient(90deg,transparent,#000 40%);}
+#app [dir=rtl] .home-hero-art{transform:scaleX(-1);}
+#app .home-hero-art svg{width:min(100%,480px);height:auto;}
+#app .home-plate{fill:#252525;stroke:#707070;stroke-width:.55;transform:translateY(calc(var(--plane) * -2px));}
+#app .home-core{fill:#767676;}
+#app .home-sweep{fill:none;stroke:#ddd;stroke-width:1;opacity:.25;}
+#app [data-home-ready=true] .home-core{fill:#ddd;}
+#app .home-hero-copy{display:grid;gap:6px;justify-items:start;text-shadow:0 1px 5px #000;}
+#app .home-kicker{font-size:10px;letter-spacing:.13em;color:#ddd;}
+#app .home-hero h2{font-size:clamp(22px,5vw,34px);line-height:1.16;}
+#app .home-hero-footer{display:flex;justify-content:space-between;align-items:center;gap:10px;border-block-start:1px solid #fff3;padding-block-start:8px;font-size:12px;}
+#app .home-route-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;}
+#app .dynova-home button:not([role=switch]){min-height:44px;border:1px solid #ffffff38;border-radius:8px;color:#eee;background:#242424;padding:7px 9px;text-align:start;cursor:pointer;}
+#app .dynova-home button:focus-visible{outline:2px solid white;outline-offset:2px;}
+#app .dynova-home .home-primary{background:#ededed;color:#0c0c0c;text-shadow:none;font-weight:750;}
+#app .dynova-home .home-route{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 8px;align-items:center;min-height:64px;}
+#app .home-route small{grid-column:2;}
+#app .home-scenes,#app .home-actions{display:flex;flex-wrap:wrap;gap:5px;}
+#app .dynova-home button[aria-pressed=true]{background:#444;border-color:#eee;}
+#app .home-preview-slot{display:flex;justify-content:center;align-items:flex-start;position:relative;width:100%;min-height:80px;padding:12px 0;}
+#app .home-cinema{border-inline-start:2px solid #999;}
+@keyframes home-sweep-in{from{transform:translateX(24px);opacity:0}to{transform:translateX(0);opacity:.65}}
+@media(prefers-reduced-motion:no-preference){#app [data-home-ready=true][data-home-motion=true] .home-sweep{animation:home-sweep-in .65s cubic-bezier(.2,.7,.2,1) both;}}
+
+/* A cinematic home set replaces the diagram; light and camera are independent layers. */
+#app .dynova-home .home-hero{min-height:254px;grid-template-rows:1fr auto;gap:14px;padding:16px;background:#080808;border-radius:17px;}
+#app .dynova-home .home-cinema-art,#app [dir=rtl] .dynova-home .home-cinema-art{display:block;transform:none;mask-image:none;opacity:1;}
+#app .home-cinema-art > div{position:absolute;inset:0;}
+#app .home-cinema-set{background:#080808 url('./home-silver-flow.jpg') center 52% / cover no-repeat;transform:scale(1.025);filter:brightness(.72);}
+#app .home-cinema-light{background:radial-gradient(ellipse at 70% 44%,#fff2,transparent 62%);mix-blend-mode:screen;opacity:.15;}
+#app .home-cinema-matte{background:linear-gradient(0deg,#080808 2%,#08080827 63%),linear-gradient(90deg,#080808ed,#08080810 74%);}
+#app .dynova-home:dir(rtl) .home-cinema-matte{background:linear-gradient(0deg,#080808 2%,#08080827 63%),linear-gradient(270deg,#080808ed,#08080810 74%);}
+#app .dynova-home .home-hero-copy{align-content:end;gap:7px;}
+#app .dynova-home .home-hero h2{font-size:clamp(29px,7vw,48px);}
+#app [data-home-phase=scene] .home-cinema-set{filter:brightness(1);transform:scale(1.09);}
+#app [data-home-phase=scene] .home-cinema-light{opacity:.82;}
+#app [data-home-phase=movie] .home-cinema-set{filter:brightness(.35);}
+#app .home-stage{border-radius:16px;background:linear-gradient(155deg,#1d1d1d,#0c0c0c 75%);}
+@keyframes home-camera-settle{from{transform:scale(1.02);filter:brightness(.72)}to{transform:scale(1.09);filter:brightness(1)}}
+@keyframes home-light-reveal{from{opacity:.12}to{opacity:.82}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-home-phase=scene][data-home-motion=true] .home-cinema-set{animation:home-camera-settle .85s cubic-bezier(.2,.7,.2,1) both;}
+ #app [data-home-phase=scene][data-home-motion=true] .home-cinema-light{animation:home-light-reveal .65s ease-out both;}
+}
+
+/* Softer editorial direction: one fluid image, lighter dividers, fewer hard boxes. */
+#app .dynova-home {gap:17px;}
+#app .dynova-home .home-hero {min-height:268px;border:0;border-radius:24px;}
+#app .home-cinema-set {background-position:center 48%;filter:brightness(.94);}
+#app .home-cinema-matte {background:linear-gradient(0deg,#080808 1%,transparent 70%),linear-gradient(90deg,#080808dd,transparent 78%);}
+#app .dynova-home:dir(rtl) .home-cinema-matte {background:linear-gradient(0deg,#080808 1%,transparent 70%),linear-gradient(270deg,#080808dd,transparent 78%);}
+#app .dynova-home .home-route-grid {gap:1px;border-radius:18px;overflow:hidden;background:#ffffff21;}
+#app .dynova-home .home-route {border:0;border-radius:0;background:#191919;padding:11px;}
+#app .dynova-home .home-route:focus-visible {outline-offset:-2px;}
+#app .dynova-home :is(.home-stage,.home-cinema,.home-finish) {border:0;border-radius:18px;background:#171717;}
+#app .dynova-home .home-scenes button {border-radius:20px;background:#252525;border-color:transparent;}
+#app .dynova-home .home-scenes button[aria-pressed=true]{border-color:#ddd;background:#363636;}
+@keyframes home-camera-settle{from{transform:scale(1.025);filter:brightness(.94)}to{transform:scale(1.065);filter:brightness(1)}}
+#app [data-home-phase=scene] .home-cinema-set{transform:scale(1.065);}
+
+/* Mobile home: the illustration, activity selector and movie curtain have distinct depth. */
+#app .dynova-home .home-hero {min-height:244px;}
+#app .home-cinema-art .home-cinema-set {background-position:center;}
+#app .dynova-home .home-stage {background:radial-gradient(ellipse at 80% 0%,#343434,transparent 57%),linear-gradient(145deg,#1b1b1b,#0b0b0b);}
+#app .home-scenes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,81px),1fr));gap:6px;}
+#app .dynova-home .home-scenes button {display:grid;justify-items:start;align-content:space-between;gap:6px;padding:7px;min-height:60px;border-radius:10px;background:linear-gradient(145deg,#333,#1b1b1b);box-shadow:inset 0 1px #ffffff1c;font-size:11px;}
+#app .home-scene-icon {display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:linear-gradient(145deg,#535353,#292929);box-shadow:0 2px 5px #0007;}
+#app .dynova-home .home-scenes button[aria-pressed=true] {background:linear-gradient(145deg,#626262,#272727);}
+#app .home-preview-slot {border-radius:12px;background:radial-gradient(ellipse at center,#34343475,#0d0d0d 72%);border:1px solid #ffffff18;box-sizing:border-box;overflow:hidden;}
+#app .dynova-home .home-cinema {position:relative;isolation:isolate;overflow:hidden;background:linear-gradient(145deg,#282828,#111 70%);}
+#app .home-cinema-shutter {position:absolute;pointer-events:none;z-index:-1;inset:0;display:grid;place-items:center;overflow:hidden;}
+#app .home-cinema-shutter i {grid-area:1/1;width:125%;height:22%;background:linear-gradient(90deg,transparent,#8884,transparent);transform:rotate(-18deg) translateY(var(--curtain,0px));}
+#app .home-cinema-shutter i:first-child {--curtain:-36px;}
+#app .home-cinema-shutter i:last-child {--curtain:36px;}
+#app [data-home-phase=movie] .home-cinema-shutter {opacity:.32;}
+@keyframes home-scene-select {from{transform:translateY(3px);opacity:.55}to{transform:translateY(0);opacity:1}}
+@keyframes home-curtain-seat {from{transform:translateX(12%);opacity:1}to{transform:translateX(0);opacity:.32}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-home-motion=true] .home-scenes button[aria-pressed=true] .home-scene-icon {animation:home-scene-select .36s ease-out both;}
+ #app [data-home-motion=true][data-home-phase=movie] .home-cinema-shutter {animation:home-curtain-seat .5s ease-out both;}
+}
+
+/* The island remains visible; only Titanium's in-panel Movie action is gated. */
+#app [data-comp="IslandMorphSurface"]:not([data-movie-revealed="true"]) [data-studio-engine="titanium"] [data-comp="IslandMovieButton"] {visibility:hidden;pointer-events:none;}
+
+/* Focus: a live lunar phase built from light and shadow, not a photograph. */
+#app .focus-sanctuary {display:grid;gap:8px;min-width:0;}
+#app .focus-sanctuary-stage {position:relative;isolation:isolate;overflow:hidden;min-height:145px;border-radius:17px;background:radial-gradient(ellipse at 66% 36%,#232528,#08090b 67%);border:1px solid #fff2;display:grid;align-items:end;}
+#app .focus-moon-scene,#app .focus-sanctuary-light {position:absolute;inset:0;pointer-events:none;}
+#app .focus-moon-scene {z-index:-2;}
+#app .focus-sanctuary-light {z-index:-1;background:linear-gradient(0deg,#08090b 1%,transparent 59%);}
+#app .focus-sanctuary-label {display:grid;gap:3px;padding:11px 13px;color:#fafafa;text-shadow:0 2px 6px #000;}
+#app .focus-sanctuary-label span {font-size:9px;letter-spacing:.08em;}
+#app .focus-sanctuary-label strong {font-size:17px;}
+#app .focus-sanctuary [data-comp="FocusIris"] {display:none !important;}
+#app .focus-moon-body {position:absolute;inset-inline-start:51%;top:15px;width:79px;aspect-ratio:1;border-radius:50%;overflow:hidden;isolation:isolate;transform:rotate(-24deg);background:radial-gradient(ellipse at 75% 32%,#fff 2%,#dadada 52%,#898989 100%);}
+#app .focus-moon-shadow {position:absolute;width:100%;height:100%;top:-9%;left:-9%;border-radius:50%;background:#101114;transform:translate(-4%,0);}
+#app .focus-sanctuary[data-focus-active=true] .focus-moon-shadow {transform:translate(-23%,-7%);}
+#app .focus-moon-star {position:absolute;left:calc(25% + var(--star) * 11%);top:var(--star-y,20%);width:2px;height:2px;background:#eee;border-radius:50%;opacity:.34;}
+@keyframes focus-moon-reveal {from{transform:translate(-4%,0)}to{transform:translate(-23%,-7%)}}
+@keyframes focus-moon-twinkle {from{opacity:.19}to{opacity:.65}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true] .focus-sanctuary[data-focus-active=true] .focus-moon-shadow {animation:focus-moon-reveal .8s cubic-bezier(.2,.7,.2,1) both;}
+ #app [data-studio-motion=true][data-studio-light=true] .focus-sanctuary[data-focus-active=true] .focus-moon-star {animation:focus-moon-twinkle 2.6s ease-in-out infinite alternate;animation-delay:calc(var(--star) * -390ms);}
+}
+
+/* Lunar depth: terrain and haze move independently from the animated terminator. */
+#app .focus-moon-body{width:92px;top:12px;box-shadow:0 0 11px #fff2;}
+#app .focus-moon-terrain{position:absolute;inset:0;background:radial-gradient(ellipse at 75% 36%,#3335 0 10%,transparent 24%),radial-gradient(ellipse at 69% 70%,#5555 0 7%,transparent 20%),radial-gradient(ellipse at 91% 53%,#2224 0 9%,transparent 24%);}
+#app .focus-lunar-haze{position:absolute;inset-inline-start:calc(51% - 37px);top:-19px;width:165px;height:147px;border-radius:50%;background:radial-gradient(ellipse,#e6e6e625,transparent 69%);opacity:.25;}
+#app .focus-sanctuary[data-focus-active=true] .focus-lunar-haze{opacity:.66;}
+@keyframes focus-moon-drift{from{transform:translateY(0) rotate(-24deg)}to{transform:translateY(-4px) rotate(-21deg)}}
+@keyframes focus-lunar-breathe{from{opacity:.45;transform:scale(.93)}to{opacity:.76;transform:scale(1.08)}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true] .focus-sanctuary[data-focus-active=true] .focus-moon-body{animation:focus-moon-drift 5.4s ease-in-out infinite alternate;}
+ #app [data-studio-motion=true][data-studio-light=true] .focus-sanctuary[data-focus-active=true] .focus-lunar-haze{animation:focus-lunar-breathe 4.2s ease-in-out infinite alternate;}
+}
+#app [data-studio-light=false] .focus-lunar-haze{opacity:0!important;}
+
+/* Storybook starfield: pinlights, sculpted four-point stars and a distant passing trail. */
+#app .focus-moon-star{left:var(--star-x);top:var(--star-y);width:var(--star-size);height:var(--star-size);border-radius:0;background:none;opacity:.56;}
+#app .focus-moon-star::before{content:"";position:absolute;inset:0;background:linear-gradient(145deg,#fff 24%,#aaa 75%);clip-path:polygon(50% 0,60% 38%,100% 50%,60% 62%,50% 100%,40% 62%,0 50%,40% 38%);}
+#app .focus-star-far{opacity:.38;}
+#app .focus-star-near{filter:drop-shadow(0 0 4px #fff8);}
+#app .focus-star-comet{position:absolute;top:31px;left:19%;width:37px;height:1px;background:linear-gradient(90deg,transparent,#fff);transform:rotate(-24deg);opacity:0;}
+@keyframes focus-star-bloom{from{transform:translateY(2px) scale(.55) rotate(-12deg);opacity:.26}to{transform:translateY(-2px) scale(1.13) rotate(8deg);opacity:.94}}
+@keyframes focus-star-pass{0%,75%{transform:translate(-8px,5px) rotate(-24deg);opacity:0}81%{opacity:.65}92%,100%{transform:translate(72px,-34px) rotate(-24deg);opacity:0}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true][data-studio-light=true] .focus-sanctuary[data-focus-active=true] .focus-star-near{animation:focus-star-bloom 3.2s ease-in-out infinite alternate;animation-delay:calc(var(--star) * -510ms);}
+ #app [data-studio-motion=true][data-studio-light=true] .focus-sanctuary[data-focus-active=true] .focus-star-comet{animation:focus-star-pass 10s linear infinite;}
+}
+
+/* One scene, one status, one action: keep explanatory text out of the moonlight. */
+#app .focus-sanctuary-actions {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:7px 11px;padding:4px 2px;}
+#app .focus-sanctuary-note {flex:1 1 112px;margin:0;color:#c6c6c6;font-size:11px;line-height:1.5;}
+#app .focus-sanctuary-done {min-height:44px;padding:7px 12px;border:1px solid #ffffff4a;border-radius:12px;background:#232323;color:#f5f5f5;font:inherit;font-size:12px;font-weight:650;cursor:pointer;}
+#app .focus-sanctuary-done:focus-visible {outline:2px solid #fff;outline-offset:2px;}
+
+/* The live reserve is material: two opposing sand volumes, with timing kept in the store. */
+#app .chrono-console .chrono-hourglass{min-height:176px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:10px 12px;box-sizing:border-box;border-radius:16px;background:radial-gradient(ellipse at 70% 52%,#2d2d2d,#0d0d0d 70%);}
+#app .chrono-hourglass .chrono-reading{grid-area:1/1;max-width:100%;box-sizing:border-box;background:none;box-shadow:none;padding:0;}
+#app .chrono-hourglass .chrono-digits{font-size:clamp(22px,6vw,34px);}
+#app .chrono-sand-scene{grid-area:1/2;position:relative;width:min(85%,91px);height:134px;border-block:2px solid #bdbdbd;isolation:isolate;}
+#app :is(.chrono-sand-top,.chrono-sand-bottom){position:absolute;inset-inline:0;height:50%;background:linear-gradient(115deg,#7774,#222 56%,#c8c8c851);overflow:hidden;}
+#app .chrono-sand-top{top:0;clip-path:polygon(0 0,100% 0,83% 44%,54% 100%,46% 100%,17% 44%);}
+#app .chrono-sand-bottom{bottom:0;clip-path:polygon(46% 0,54% 0,83% 56%,100% 100%,0 100%,17% 56%);}
+#app :is(.chrono-sand-top,.chrono-sand-bottom)::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(168deg,#eee 0 1px,#bebebe 2px,#aaa 3px);transform-origin:bottom;}
+#app .chrono-sand-top::after{transform:scaleY(var(--chrono-reserve));}
+#app .chrono-sand-bottom::after{transform:scaleY(var(--chrono-spent));}
+#app .chrono-sand-stream{position:absolute;top:50%;left:calc(50% - 1px);height:50%;width:2px;z-index:1;opacity:0;background:repeating-linear-gradient(0deg,#ddd 0 2px,transparent 3px 7px);}
+#app [data-chrono-state=running] .chrono-sand-stream{opacity:.85;}
+@keyframes chrono-grain-flow{to{background-position-y:14px;}}
+@media(prefers-reduced-motion:no-preference){#app [data-studio-motion=true] [data-chrono-state=running] .chrono-sand-stream{animation:chrono-grain-flow .42s linear infinite;}}
+
+/* Timer: layered time planes collapse from right to left around an unobstructed reading. */
+#app .chrono-console .chrono-fold-stage {isolation:isolate;min-height:158px;border-radius:14px;background:radial-gradient(ellipse at 64% 25%,#292929,#090909 72%);}
+#app .chrono-folds {position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;}
+#app .chrono-fold {position:absolute;inset:12px -16px 13px 10%;clip-path:polygon(0 76%,47% 9%,100% 9%,61% 76%,100% 88%,49% 96%);transform-origin:right center;transform:translateY(calc(var(--fold) * 9px)) scaleX(clamp(.06,calc((var(--chrono-reserve) - var(--phase)) * 5),1));background:linear-gradient(141deg,#171717 6%,#333 43%,#959595 49%,#3d3d3d 50%,#101010 71%);opacity:calc(.69 - var(--fold) * .07);}
+#app .chrono-fold-stage .chrono-reading {padding:6px 14px;background:#0a0a0aeb;box-shadow:0 0 0 1px #ffffff30,0 6px 18px #0008;}
+#app .chrono-fold-stage .chrono-digits {font-size:clamp(26px,7vw,38px);}
+#app [data-chrono-state=finished] .chrono-fold {opacity:.17;}
+
+/* Glass UI: translucent layers behind a legible, deliberately denser readout. */
+#app .chrono-console .chrono-fold-stage {
+  border:1px solid #ffffff42;
+  background:radial-gradient(ellipse at 72% 15%,#4b4b4b,#171717 48%,#090909 80%);
+  box-shadow:inset 0 1px #ffffff45,inset 0 -1px #ffffff1a,0 8px 18px #0005;
+}
+#app .chrono-fold-stage .chrono-fold {
+  background:linear-gradient(141deg,#08080818 16%,#ffffff1e 43%,#f5f5f5a6 48%,#ffffff25 50%,#10101028 68%);
+}
+#app .chrono-fold-stage .chrono-reading {
+  background:linear-gradient(145deg,#333333ed,#101010ed 75%);
+  border:1px solid #ffffff38;border-radius:10px;
+  box-shadow:inset 0 1px #ffffff32,0 5px 16px #0008;
+}
+@supports(backdrop-filter:blur(5px)){
+  #app .chrono-fold-stage .chrono-reading {background:linear-gradient(145deg,#333333d9,#101010dd 75%);backdrop-filter:blur(5px);}
+}
+#app .chrono-console .chrono-telemetry {
+  background:linear-gradient(160deg,#333333b8,#151515e6 66%);
+  box-shadow:inset 0 1px #ffffff18;
+}
+#app .chrono-console .chrono-actions :is(button,[role="button"]):focus-visible {outline:2px solid #fff;outline-offset:2px;}
+
+/* Ringer: a smoked-glass emblem with three distinct poses, not a level meter. */
+#app .ringer-studio {display:grid;gap:8px;min-width:0;color:#f2f2f2;}
+#app .ringer-studio-stage {min-height:112px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:center;gap:5px;padding:9px 12px;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 68% 44%,#393939,#101010 72%);border:1px solid #fff3;}
+#app .ringer-studio-reading {grid-column:1;grid-row:1;display:grid;gap:4px;}
+#app .ringer-studio-reading span {font-size:10px;color:#ccc;}
+#app .ringer-studio-reading strong {font-size:19px;}
+#app .ringer-studio-art {grid-column:2;grid-row:1;display:grid;place-items:center;min-width:0;height:90px;isolation:isolate;}
+#app .ringer-studio-art>* {grid-area:1/1;}
+#app .ringer-membrane {width:min(93%,calc(42px + var(--layer)*10px));height:calc(36px + var(--layer)*8px);border-radius:42%;border:1px solid #fff5;background:linear-gradient(155deg,#fff1,transparent 75%);transform:rotate(calc((var(--layer) - 2)*11deg));}
+#app .ringer-emblem {position:relative;display:grid;place-items:center;width:45px;height:45px;border-radius:14px;background:linear-gradient(145deg,#676767,#202020);border:1px solid #fff6;box-shadow:0 5px 12px #0008;}
+#app [data-ringer-state="0"] .ringer-membrane {opacity:.28;transform:scale(.86);}
+#app [data-ringer-state="1"] .ringer-membrane {border-radius:26%;transform:skewX(-12deg) translateX(calc((var(--layer) - 2)*3px));}
+#app .ringer-studio-selector {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;}
+#app .ringer-studio-selector button {min-height:44px;padding:4px;border-radius:8px;border:1px solid #fff3;background:#161616;color:#ddd;cursor:pointer;}
+#app .ringer-studio-selector button[aria-pressed=true] {background:#dedede;border-color:#fff;color:#151515;}
+#app .ringer-studio-selector button:focus-visible {outline:2px solid #fff;outline-offset:2px;}
+@keyframes ringer-glass-open {from{scale:.65;opacity:.22}to{scale:1;opacity:1}}
+@media(prefers-reduced-motion:no-preference){
+ #app [data-studio-motion=true] [data-ringer-state="2"] .ringer-membrane {animation:ringer-glass-open .48s ease-out both;animation-delay:calc(var(--layer)*42ms);}
+ #app [data-studio-motion=true] [data-ringer-state="1"] .ringer-emblem {animation:studio-ringer-vibrate .22s ease-in-out 2;}
+}

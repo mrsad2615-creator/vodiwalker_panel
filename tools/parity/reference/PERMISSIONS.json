@@ -1,0 +1,345 @@
+[
+ {
+  "depth": 0,
+  "component": "PageHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "BackButton",
+  "text": "",
+  "aria": "بازگشت",
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "دسترسی‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "فقط دسترسی‌های موردنیاز را فعال کنید",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "PremiumHeroPanel",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "آمادگی جزیره",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "پنجره دسترسی‌پذیری متصل است",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "PremiumRingGauge",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "100",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "%",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "⁦6 / 6⁩ مرحله",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "آماده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "پنجره دسترسی‌پذیری متصل است",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "۱. جایگاه جزیره",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "برای قرارگیری روی نوار وضعیت، سرویس دسترس‌پذیری باید واقعاً متصل باشد. نمایش دقیق به سازنده و تنظیمات گوشی بستگی دارد.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "تنظیم جایگاه روی نوار وضعیت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "تنظیم دقیق دوربین: اگر جزیره پایین است، بالا را بزنید؛ دوربین در مرکز بخش مشکی قرار بگیرد. مقدار: ⁦0⁩ dp",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "بالا −۱",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "بازنشانی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "پایین +۱",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "بازکردن دسترس‌پذیری سیستم",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "فعال‌سازی مجوز نمایش شناور",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "تلاش دوباره برای پنجرهٔ نوار وضعیت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "در تنظیمات سیستم، DYNOVA را یک‌بار خاموش و دوباره روشن کنید؛ سپس به برنامه برگردید. اگر دوباره قطع شد، تنظیمات باتری را بررسی کنید.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "۲. موسیقی و اعلان‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "دسترسی به اعلان‌ها",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "برای نمایش اعلان‌ها و کنترل موسیقی لازم است.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "DynovaSectionHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "۳. تماس سیم‌کارت",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": "GlassIconBubble",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "تشخیص و پاسخ تماس",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "اختیاری؛ بدون تغییر تلفن پیش‌فرض. وضعیت تماس خوانده می‌شود، نه شماره یا تاریخچه. رد تماس بدون اقدام امن از برنامهٔ تلفن انجام می‌شود.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 1,
+  "component": null,
+  "text": "دسترسی‌های اختیاری و راهنما",
+  "aria": null,
+  "role": null
+ }
+]

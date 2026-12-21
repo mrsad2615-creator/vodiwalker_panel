@@ -1,0 +1,77 @@
+name: Preview Parity
+
+# Guards the one thing that can be checked without a device: whether the screens in the
+# Android app still carry the sections, rows, labels and controls the preview defines.
+#
+# It is a structural gate, not a visual one. It cannot see colour, spacing, typography or
+# motion, and it cannot prove a control is wired to real behaviour. Read the header of
+# tools/parity/check-parity.mjs before trusting a green run.
+
+on:
+  push:
+    branches: [arena/a5806381-vodiwalker-panel, main]
+    paths:
+      - 'DYNOVA/dynova/presentation/**'
+      - 'DYNOVA/dynova/overlay/**'
+      - 'dynova-preview.html'
+      - 'tools/parity/**'
+      - '.github/workflows/preview-parity.yml'
+  pull_request:
+    paths:
+      - 'DYNOVA/dynova/presentation/**'
+      - 'DYNOVA/dynova/overlay/**'
+      - 'dynova-preview.html'
+      - 'tools/parity/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  parity:
+    name: Screen parity against the preview reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+
+      # jsdom is only needed to re-extract the reference from the preview. The committed
+      # reference files are used when the preview has not changed, so this is a no-op then.
+      - name: Install reference extractor dependency
+        run: npm install --no-audit --no-fund --prefix tools/parity jsdom@27
+
+      - name: Re-extract the reference from dynova-preview.html
+        run: node tools/parity/extract-preview.mjs
+
+      - name: Fail if the committed reference no longer matches the preview
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet -- tools/parity/reference; then
+            echo "::error::tools/parity/reference is stale — the preview changed. Commit the regenerated reference."
+            git diff --stat -- tools/parity/reference
+            exit 1
+          fi
+
+      - name: Every declared screen must have a body
+        run: node tools/parity/check-navigation.mjs
+
+      - name: Check screens against the reference
+        run: node tools/parity/check-parity.mjs | tee parity-report.txt
+
+      - name: Publish the report
+        if: always()
+        run: |
+          {
+            echo '### Preview parity'
+            echo ''
+            echo '`labels` = reference labels present in the Kotlin presentation sources.'
+            echo '`controls` = rendered count on Android / count in the preview.'
+            echo ''
+            echo '```'
+            cat parity-report.txt || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,114 @@
+[
+ {
+  "depth": 0,
+  "component": "PageHeader",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "BackButton",
+  "text": "",
+  "aria": "بازگشت",
+  "role": "button"
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "نمایه‌های جزیره",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "سبک‌های شخصی، آماده برای استفاده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": "DynovaDivider",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 0,
+  "component": "PremiumHeroPanel",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "نمایه‌های ذخیره‌شده",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "0",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 4,
+  "component": null,
+  "text": "نمایه",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "NOIR",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": null,
+  "text": "از تنظیمات فعلی ظاهر، موقعیت، جلوه‌ها، ژست‌ها و حالت جزیره یک نمایه بسازید. این نمایه بکاپ کامل نیست؛ تاریخچه، مجوزها و فیلتر برنامه‌ها را شامل نمی‌شود. زمان فعال حالت فیلم تغییر نمی‌کند.",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassButton",
+  "text": "",
+  "aria": null,
+  "role": "button"
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "ذخیرهٔ تنظیمات فعلی",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 2,
+  "component": null,
+  "text": "نمایه‌ها (⁦0⁩/۱۲)",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 1,
+  "component": "GlassCard",
+  "text": "",
+  "aria": null,
+  "role": null
+ },
+ {
+  "depth": 3,
+  "component": null,
+  "text": "هنوز نمایه‌ای ذخیره نشده است.",
+  "aria": null,
+  "role": null
+ }
+]

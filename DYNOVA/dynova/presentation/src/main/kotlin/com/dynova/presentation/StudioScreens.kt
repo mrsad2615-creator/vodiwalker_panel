@@ -1,5 +1,8 @@
 package com.dynova.presentation
 
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
@@ -115,17 +118,6 @@ internal fun ActivitiesScreen(
     var repeatMode by remember { mutableStateOf(TimerRepeat.NONE) }
     var selectedVisual by remember { mutableStateOf(ActivityVisualCategory.MUSIC) }
     var showActivityTools by remember { mutableStateOf(false) }
-
-    var nowElapsed by remember { mutableLongStateOf(coord.clock.elapsedRealtime()) }
-    LaunchedEffect(timer?.isRunning, timer?.timerId, screenOn) {
-        nowElapsed = coord.clock.elapsedRealtime()
-        if (timer?.isRunning == true && screenOn) {
-            while (isActive) {
-                delay(100L)
-                nowElapsed = coord.clock.elapsedRealtime()
-            }
-        }
-    }
 
     DynovaPageColumn(
         title = if (isFa) "فعالیت‌های زنده و اولویت" else "Live Activities & Priority",
@@ -313,6 +305,18 @@ internal fun ActivitiesScreen(
                     )
                     Spacer(Modifier.height(DynovaSpacing.Space20))
 
+                    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.CREATED)
+                    val canTick = screenOn && lifecycle.isAtLeast(Lifecycle.State.STARTED)
+                    var nowElapsed by remember { mutableLongStateOf(coord.clock.elapsedRealtime()) }
+                    LaunchedEffect(timer?.isRunning, timer?.timerId, canTick) {
+                        nowElapsed = coord.clock.elapsedRealtime()
+                        if (timer?.isRunning == true && canTick) {
+                            while (isActive) {
+                                delay(100L)
+                                nowElapsed = coord.clock.elapsedRealtime()
+                            }
+                        }
+                    }
                     val currentTimer = timer
                     val displayText = if (currentTimer != null) {
                         when (currentTimer.mode) {

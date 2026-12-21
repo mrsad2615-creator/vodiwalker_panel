@@ -2,6 +2,11 @@ name: DYNOVA Android and Preview QA
 
 on:
   workflow_dispatch:
+    inputs:
+      device_test_candidate:
+        description: Build a debug APK for device testing, not parity acceptance or release
+        type: boolean
+        default: false
   push:
     branches: [arena/ad705d32-vodiwalker-panel, arena/fe082a9b-vodiwalker-panel]
     paths:
@@ -55,7 +60,7 @@ jobs:
           path: DYNOVA/dynova/testing/build/reports/native-parity/
           if-no-files-found: error
       - name: Require complete web parity before building Android
-        if: github.ref_name == 'arena/fe082a9b-vodiwalker-panel'
+        if: github.ref_name == 'arena/fe082a9b-vodiwalker-panel' && !(github.event_name == 'workflow_dispatch' && inputs.device_test_candidate)
         working-directory: ${{ github.workspace }}
         run: python3 tools/android-qa/parity-gate.py
       - name: Build Android debug APK
@@ -90,7 +95,7 @@ jobs:
           sha256sum "$APK" > "$APK.sha256"
       - uses: actions/upload-artifact@v5
         with:
-          name: dynova-qa-debug-apk
+          name: ${{ inputs.device_test_candidate && 'dynova-device-test-candidate' || 'dynova-qa-debug-apk' }}
           path: |
             DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk
             DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk.sha256

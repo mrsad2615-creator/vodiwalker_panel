@@ -20,16 +20,28 @@ if [[ -z "$pid" ]]; then
 fi
 adb shell uiautomator dump /sdcard/window.xml >/dev/null
 adb pull /sdcard/window.xml qa-output/android/home.xml >/dev/null
+# The two shortcut rows can straddle the fold on a short emulator viewport.
+# Keep the original XML for shortcut taps and inspect the scrolled viewport as well.
+adb exec-out screencap -p > qa-output/android/home.png
+read -r width height < <(adb shell wm size | tr -d '\r' | tail -1 | sed -E 's/.* ([0-9]+)x([0-9]+)/\1 \2/')
+adb shell input swipe "$((width / 2))" "$((height * 73 / 100))" "$((width / 2))" "$((height * 45 / 100))" 350
+sleep 1
+adb shell uiautomator dump /sdcard/home-scrolled.xml >/dev/null
+adb pull /sdcard/home-scrolled.xml qa-output/android/home-scrolled.xml >/dev/null
 python3 - <<'PYTEST'
 import xml.etree.ElementTree as ET
-root = ET.parse('qa-output/android/home.xml').getroot()
-labels = ' '.join((n.get('text', '') + ' ' + n.get('content-desc', '')) for n in root.iter())
+labels = ' '.join(n.get('text', '') + ' ' + n.get('content-desc', '')
+                  for view in ('home', 'home-scrolled')
+                  for n in ET.parse(f'qa-output/android/{view}.xml').iter())
 for fa, en in [('فعالیت', 'Activities'), ('تنظیمات', 'Settings'), ('دسترسی', 'Access'), ('عیب', 'Diagnostics')]:
     if fa not in labels and en not in labels:
-        raise SystemExit(f'Missing accessible home shortcut: {en}')
+        raise SystemExit(f'Missing accessible home shortcut after scrolling: {en}')
 print('Home shortcuts are present in the accessibility tree')
 PYTEST
-adb exec-out screencap -p > qa-output/android/home.png
+adb shell input swipe "$((width / 2))" "$((height * 40 / 100))" "$((width / 2))" "$((height * 80 / 100))" 350
+sleep 1
+adb shell uiautomator dump /sdcard/window.xml >/dev/null
+adb pull /sdcard/window.xml qa-output/android/home.xml >/dev/null
 # Open the actual settings screen through its accessible Home shortcut.
 coords=$(python3 - <<'PYTEST'
 import re, xml.etree.ElementTree as ET

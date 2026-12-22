@@ -35,9 +35,9 @@ class MonochromePanelInteractionTests {
     @Test fun standardFocusSampleCanEndAndRestartWithoutLeavingSample() {
         show(TestScenario.FOCUS_DND, titanium = false)
         rule.onNodeWithText("Do Not Disturb").assertExists()
-        rule.onNodeWithText("End").performClick()
+        rule.onNodeWithText("End focus").performClick()
         rule.onNodeWithText("Focus is off").assertExists()
-        rule.onNodeWithText("Enable").performClick()
+        rule.onNodeWithText("Start focus").performClick()
         rule.onNodeWithText("Do Not Disturb").assertExists()
     }
 
@@ -45,7 +45,7 @@ class MonochromePanelInteractionTests {
         show(TestScenario.RINGER_SILENT, titanium = true)
         rule.onNodeWithText("Silent").assertIsSelected()
         rule.onNodeWithText("Vibrate").performClick().assertIsSelected()
-        rule.onNodeWithText("Sound").performClick().assertIsSelected()
+        rule.onNodeWithText("Ring").performClick().assertIsSelected()
         rule.onNodeWithText("Silent").performClick().assertIsSelected()
     }
 

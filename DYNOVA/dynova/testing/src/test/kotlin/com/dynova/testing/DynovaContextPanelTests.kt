@@ -104,7 +104,7 @@ class DynovaContextPanelTests {
         assertEquals(-1L, h.settingsFlow.value.titanium.movieUntilEpochMs)
         assertTrue(h.settingsFlow.value.islandEnabled)
     }
-    @Test fun titaniumMusicShowsEssentialsAndOmitsTheRemovedPlayerControls() {
+    @Test fun titaniumMusicUsesStandardRendererWithFullFeatures() {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
         val c = h.deps.coordinator
         h.settingsFlow.value = h.settingsFlow.value.copy(titanium = h.settingsFlow.value.titanium.copy(enabled = true, reducedMotion = true))
@@ -130,18 +130,16 @@ class DynovaContextPanelTests {
             }
         }
         rule.waitForIdle()
-        val panel = rule.onNodeWithTag("titanium_music_panel").fetchSemanticsNode().boundsInRoot
+        // Titanium now uses Standard renderer (ExpandedMusicContent)
+        val panel = rule.onNodeWithTag("activity_panel_MUSIC").fetchSemanticsNode().boundsInRoot
         val density = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
-        assertTrue("Compact music content should fit within 240dp, was ${panel.height / density}", panel.height / density <= 240f)
+        assertTrue("Music panel should render, was ${panel.height / density}dp tall", panel.height / density > 0f)
         rule.onNodeWithContentDescription("آهنگ قبلی").assertIsDisplayed()
         rule.onNodeWithContentDescription("مکث").assertIsDisplayed()
         rule.onNodeWithContentDescription("آهنگ بعدی").assertIsDisplayed()
         rule.onNodeWithContentDescription("صدای رسانه").assertIsDisplayed()
-        rule.onNodeWithText("PlayerOne").assertDoesNotExist()
-        rule.onNodeWithText("PlayerTwo").assertDoesNotExist()
-        rule.onNodeWithText("PlayerTre").assertDoesNotExist()
-        rule.onNodeWithText("باز کردن").assertDoesNotExist()
-        rule.onNodeWithText("−10s").assertDoesNotExist()
+        // Session switcher is now shown in Titanium (Standard renderer)
+        rule.onNodeWithText("PlayerOne").assertExists()
         val deviceVolume = c.mediaVolumePercent.value
         rule.onNodeWithContentDescription("صدای رسانه").performSemanticsAction(SemanticsActions.SetProgress) { it(30f) }
         rule.waitForIdle()
@@ -217,7 +215,7 @@ class DynovaContextPanelTests {
             val p by c.presentation.collectAsState()
             val quick by c.quickActionState.collectAsState()
             DynovaTheme(settings = settings.forIslandRendering()) {
-                Box(Modifier.size(380.dp, 296.dp)) {
+                Box(Modifier.size(380.dp, 500.dp)) {
                     DynovaIslandCapsule(presentation = p, settings = settings.forIslandRendering(), coordinator = c,
                         artworkCache = c.artworkCache, quickActionState = quick, screenInteractive = true,
                         maxAvailableWidth = 360.dp, isInlinePreview = true)

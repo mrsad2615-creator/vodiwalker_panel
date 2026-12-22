@@ -1,6 +1,7 @@
 package com.dynova.presentation
 
 import com.dynova.overlay.PixelCompanionStage
+import com.dynova.overlay.MusicDuetToggle
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll

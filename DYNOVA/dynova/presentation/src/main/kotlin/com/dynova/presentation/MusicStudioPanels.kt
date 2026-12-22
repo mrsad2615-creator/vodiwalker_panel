@@ -458,54 +458,6 @@ internal fun DistillSettingsSection(
 }
 
 /**
- * `MusicDuetToggle` — the preview's solo/duet switch (`data-comp="MusicDuetToggle"`).
- *
- * Preview geometry: 18dp tall pill, 5dp radius, 1dp inner pad, 1dp gap, white .05 fill over a
- * .5dp white .08 rim, each segment 14dp tall with 3.5dp radius and 6dp side padding. Both
- * segments are live: the duet stage now renders a teammate beside LUNA, so solo/duet both work.
- */
-@Composable
-internal fun MusicDuetToggle(
-    enabled: Boolean,
-    onToggle: (Boolean) -> Unit,
-    isFa: Boolean
-) {
-    val colors = DynovaTheme.colors
-    Row(
-        modifier = Modifier
-            .height(18.dp)
-            .clip(RoundedCornerShape(5.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(0.5.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(5.dp))
-            .padding(1.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(1.dp)
-    ) {
-        listOf(if (isFa) "تکی" else "Solo", if (isFa) "دوئت" else "Duet").forEachIndexed { i, label ->
-            val selected = (i == 1) == enabled
-            Box(
-                modifier = Modifier
-                    .height(14.dp)
-                    .clip(RoundedCornerShape(3.5.dp))
-                    .background(
-                        if (selected) colors.textHeadline.copy(alpha = 0.14f)
-                        else Color.Transparent
-                    )
-                    .dynovaPressable { onToggle(i == 1) }
-                    .padding(horizontal = 6.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                DynovaText(
-                    text = label,
-                    style = DynovaTheme.typography.caption.copy(fontSize = 9.sp, letterSpacing = 0.2.sp),
-                    color = if (selected) colors.textHeadline else com.dynova.designsystem.DynovaStudioPalette.LabelMist.copy(alpha = 0.60f),
-                    maxLines = 1)
-            }
-        }
-    }
-}
-
-/**
  * `SettingsSynthToggle` — the preview's local preview-audio toggle on the companion stage.
  * Android cannot synthesise audio without an AudioTrack engine; it is kept as a visible switch
  * with an explanatory subtitle so the stage header matches the preview's control set.

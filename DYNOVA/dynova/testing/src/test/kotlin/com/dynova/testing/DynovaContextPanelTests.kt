@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.assertIsDisplayed
@@ -145,7 +146,8 @@ class DynovaContextPanelTests {
         rule.onNodeWithTag("timer_gauge", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithText("+1 min").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("05:00").assertExists()
+        // The same value is intentionally exposed in the gauge and quick-preset controls.
+        rule.onAllNodesWithText("05:00").assertCountEquals(3)
         rule.onNodeWithText("Pause").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Paused").assertExists()
@@ -325,6 +327,8 @@ class DynovaContextPanelTests {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
         val c = h.deps.coordinator
         c.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.LARGE)
+        // Open the on-demand volume/seek drawer by default for this constrained inline test.
+        h.settingsFlow.value = h.settingsFlow.value.copy(titanium = h.settingsFlow.value.titanium.copy(enabled = true))
         rule.setContent {
             val settings by h.settingsFlow.collectAsState()
             val p by c.presentation.collectAsState()

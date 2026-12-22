@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Check, Palette, RotateCcw, Sparkles, Waves, Lightning } from '@/components/ui/icons';
+import { Check, Palette, RotateCcw, Waves, Lightning } from '@/components/ui/icons';
 import { useApp } from '@/context/AppContext';
 import { updateSettings } from '@/lib/db';
 import { triggerHaptic } from '@/lib/native';
 import {
   ACCENT_PRESETS,
   BACKGROUND_PRESETS,
-  DEFAULT_ACCENT,
   DEFAULT_APPEARANCE,
   MOTION_LABELS,
   applyAppearance,
@@ -22,7 +21,7 @@ import {
 } from '@/lib/theme';
 import { BATTERY_LOW_LEVEL, describeMotion, motionPreferenceOf, resolveMotion, type MotionPreference } from '@/lib/motionGovernor';
 import { useBatteryStatus } from '@/lib/battery';
-import { Segmented, SettingList, SettingRow, StatusPill, type SegmentOption } from './kit';
+import { Segmented, SettingList, SettingRow, type SegmentOption } from './kit';
 
 const MOTION_CHOICES: SegmentOption<MotionPreference>[] = [
   { id: 'auto', label: 'خودکار' },
@@ -51,11 +50,11 @@ interface AppearanceStudioProps {
  * Appearance Studio — the only place in the app that writes the accent.
  *
  * Everything here is real: a swatch recolours the whole product instantly (CSS
- * custom properties on :root); the preview is painted with the same derived
- * tokens as the live UI; both contrast figures are computed with the WCAG
- * formula against real colours (text on the accent fill, and accent text on
- * the lightest surface it can appear on); and the choice is persisted to
- * Dexie plus a synchronous cache, so the next cold start paints with it.
+ * custom properties on :root), so the room itself is the preview; both contrast
+ * figures are computed with the WCAG formula against real colours (text on the
+ * accent fill, and accent text on the lightest surface it can appear on) and
+ * shown on the accent row only when one fails AA; and the choice is persisted
+ * to Dexie plus a synchronous cache, so the next cold start paints with it.
  */
 export function AppearanceStudio({ onSaved }: AppearanceStudioProps) {
   const { settings, pushToast } = useApp();
@@ -94,7 +93,7 @@ export function AppearanceStudio({ onSaved }: AppearanceStudioProps) {
   const onFill = contrastRatio(derived.on, derived.accent);
   const onSurfaces = worstSurfaceContrast(derived.fg);
   const preset = ACCENT_PRESETS.find((item) => item.hex.toUpperCase() === accent.toUpperCase());
-  const isBrand = accent.toUpperCase() === DEFAULT_ACCENT.toUpperCase();
+  const lowContrast = onFill < AA || onSurfaces < AA;
 
   const persist = useCallback(
     (next: { accent: string; backgroundId: typeof backgroundId; motion: MotionPreference }) => {
@@ -172,40 +171,6 @@ export function AppearanceStudio({ onSaved }: AppearanceStudioProps) {
 
   return (
     <div className="kz-studio">
-      {/* ---------- Live preview: the same derived tokens as the product ---------- */}
-      <div className="kz-preview" data-bg={backgroundId} aria-label="پیش‌نمایش ظاهر" role="group">
-        <span className="kz-preview__atmo" aria-hidden="true" />
-        <div className="kz-preview__top">
-          <div className="min-w-0">
-            <p className="kz-preview__eyebrow">پیش‌نمایش زنده · {activeBackground.label}</p>
-            <p className="kz-preview__name" dir="ltr">{isBrand ? 'KAIROS' : derived.accent}</p>
-          </div>
-          <span className="kz-preview__orb" style={{ background: derived.accent, color: derived.on }} aria-hidden="true">
-            <Sparkles size={18} weight="fill" />
-          </span>
-        </div>
-        <div className="kz-preview__foot">
-          <span className="kz-preview__cta" style={{ background: derived.accent, color: derived.on }} aria-hidden="true">شروع تمرکز</span>
-          <span className="kz-preview__accent-text" style={{ color: derived.fg }} aria-hidden="true">متن رنگی</span>
-        </div>
-        <div className="kz-preview__checks">
-          <StatusPill tone={onFill >= AA ? 'ok' : 'danger'}>
-            {onFill >= AA ? <Check size={12} weight="bold" aria-hidden="true" /> : null}
-            متن روی دکمه <span className="num-geo" dir="ltr">{onFill.toFixed(1)}:1</span>
-          </StatusPill>
-          <StatusPill tone={onSurfaces >= AA ? 'ok' : 'danger'}>
-            {onSurfaces >= AA ? <Check size={12} weight="bold" aria-hidden="true" /> : null}
-            متن رنگی روی زمینه <span className="num-geo" dir="ltr">{onSurfaces.toFixed(1)}:1</span>
-          </StatusPill>
-        </div>
-        {/* The ticks already say "passes"; the sentence is only shown when it asks for action. */}
-        <p className={onFill >= AA && onSurfaces >= AA ? 'sr-only' : 'kz-preview__note'}>
-          {onFill >= AA && onSurfaces >= AA
-            ? <>هر دو بالاتر از حد <span className="num-geo" dir="ltr">4.5:1</span> استاندارد WCAG برای متن معمولی‌اند.</>
-            : <>یکی از ترکیب‌ها زیر حد <span className="num-geo" dir="ltr">4.5:1</span> است؛ رنگ روشن‌تر یا تیره‌تری امتحان کن.</>}
-        </p>
-      </div>
-
       <SettingList>
         {/* ---------- Accent ---------- */}
         <SettingRow
@@ -213,6 +178,13 @@ export function AppearanceStudio({ onSaved }: AppearanceStudioProps) {
           icon={Palette}
           title="رنگ اصلی"
           hint={preset ? preset.label : 'رنگ سفارشی'}
+          note={lowContrast ? (
+            <>
+              کنتراست کم: متن روی دکمه <span className="num-geo" dir="ltr">{onFill.toFixed(1)}:1</span> · متن رنگی روی زمینه{' '}
+              <span className="num-geo" dir="ltr">{onSurfaces.toFixed(1)}:1</span> (حداقل <span className="num-geo" dir="ltr">4.5:1</span>)؛ رنگ روشن‌تر یا تیره‌تری امتحان کن.
+            </>
+          ) : undefined}
+          noteTone="danger"
           layout="stack"
           control={
             <div className="kz-accent">

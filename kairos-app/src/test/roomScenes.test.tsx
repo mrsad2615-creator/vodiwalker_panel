@@ -1,56 +1,29 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ReactElement } from 'react';
 import { act, render } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AssistantScene } from '@/components/scenes/AssistantScene';
-import { CalendarScene, type SkyDay } from '@/components/scenes/CalendarScene';
-import { KnowledgeScene, buildConstellation } from '@/components/scenes/KnowledgeScene';
-import { PlannerScene } from '@/components/scenes/PlannerScene';
-import { SettingsScene } from '@/components/scenes/SettingsScene';
 import { DashboardScene } from '@/components/scenes/DashboardScene';
-import { TasksScene } from '@/components/scenes/TasksScene';
-import { HabitsScene } from '@/components/scenes/HabitsScene';
-import { ProjectsScene } from '@/components/scenes/ProjectsScene';
-import { FocusScene } from '@/components/scenes/FocusScene';
-import { AnalyticsScene } from '@/components/scenes/AnalyticsScene';
-import { MotivationScene } from '@/components/scenes/MotivationScene';
-import { SCENE_H, SCENE_W, hashString } from '@/components/scenes/sceneMath';
+import { hashString } from '@/components/scenes/sceneMath';
 
 /**
- * Room scenes are decoration. They may never add a name, role, text or focus
- * stop to a room, never show a character, and only animate where motion is
- * welcome. These tests pin that contract for all twelve rooms.
+ * Since R19 only the home board opens with a living scene; the other eleven
+ * rooms open with their real numbers and no artwork. The home scene is still
+ * decoration: it may never add a name, role, text or focus stop to the room,
+ * never shows a character, and only animates where motion is welcome.
  */
 
-const notes = Array.from({ length: 9 }, (_, index) => ({
-  id: `seed-n${index + 1}`,
-  title: `یادداشت ${index + 1}`,
-  tags: index % 3 === 0 ? ['ایده'] : ['مطالعه', 'روش'],
-  pinned: index < 2,
-  content: 'واژه '.repeat(index * 12),
-}));
-
-const days: SkyDay[] = Array.from({ length: 30 }, (_, index) => ({
-  key: `2026-12-${String(index + 1).padStart(2, '0')}`,
-  today: index === 17,
-  past: index < 17,
-  busy: index % 4 === 0,
-}));
-
-const scenes: Array<[string, ReactElement]> = [
-  ['knowledge', <KnowledgeScene notes={notes} />],
-  ['assistant', <AssistantScene thinking={false} activity={[0, 0.2, 0.45, 1, 0.3, 0, 0.6]} pulseKey={2} />],
-  ['settings', <SettingsScene hue={262} motion="cinematic" backgroundIndex={2} />],
-  ['planner', <PlannerScene nodes={['done', 'done', 'planned', 'overflow']} progress={0.5} />],
-  ['calendar', <CalendarScene minutes={13 * 60 + 5} days={days} />],
-  ['dashboard', <DashboardScene tasks={{ value: 0.5 }} habits={{ value: 1 }} focus={{ value: 0.25 }} />],
-  ['tasks', <TasksScene high={2} medium={5} low={0} rate={0.4} />],
-  ['habits', <HabitsScene days={[0, 0.5, 1, 1, 0.25, 1, 0, 1, 1, 1, 0.5, 1, 1, 0.75]} />],
-  ['projects', <ProjectsScene towers={[{ progress: 0.8 }, { progress: 0.2, late: true }, { progress: 0 }]} />],
-  ['focus', <FocusScene running session={0.4} today={0.6} />],
-  ['analytics', <AnalyticsScene series={[0, 25, 50, 0, 90, 40, 30, 0, 60, 45, 10, 0, 75, 20]} />],
-  ['motivation', <MotivationScene weights={[3, 1, 0, 2]} active={1} />],
+const ROOM_PAGES = [
+  'features/analytics/AnalyticsPage.tsx',
+  'features/assistant/CommandCenter.tsx',
+  'features/calendar/CalendarPage.tsx',
+  'features/focus/FocusPage.tsx',
+  'features/habits/HabitsPage.tsx',
+  'features/knowledge/KnowledgePage.tsx',
+  'features/motivation/MotivationPage.tsx',
+  'features/planner/PlannerPage.tsx',
+  'features/projects/ProjectsPage.tsx',
+  'features/settings/SettingsPage.tsx',
+  'features/tasks/TasksPage.tsx',
 ];
 
 afterEach(() => {
@@ -59,68 +32,32 @@ afterEach(() => {
 });
 
 describe('room scenes', () => {
-  it.each(scenes)('%s scene is decorative: hidden from assistive tech, text-free and unfocusable', (room, element) => {
-    const { container } = render(element);
+  it('keeps the scene on the home board only', () => {
+    const src = join(process.cwd(), 'src');
+    for (const page of ROOM_PAGES) {
+      const text = readFileSync(join(src, page), 'utf8');
+      expect(text, page).not.toMatch(/\bscene=\{/);
+      expect(text, page).not.toMatch(/from '@\/components\/scenes\/[A-Za-z]+Scene'/);
+    }
+    expect(readFileSync(join(src, 'features/dashboard/DashboardPage.tsx'), 'utf8')).toMatch(/scene=\{\s*<DashboardScene/);
+    expect(readdirSync(join(src, 'components/scenes')).sort()).toEqual(['DashboardScene.tsx', 'RoomScene.tsx', 'sceneMath.ts', 'useMinuteClock.ts']);
+  });
+
+  it('the home scene is decorative: hidden from assistive tech, text-free and unfocusable', () => {
+    const { container } = render(<DashboardScene tasks={{ value: 0.5 }} habits={{ value: 1 }} focus={{ value: 0.25 }} />);
     const scene = container.querySelector<HTMLElement>('.room-scene');
     expect(scene).not.toBeNull();
     expect(scene).toHaveAttribute('aria-hidden', 'true');
-    expect(scene).toHaveAttribute('data-scene', room);
+    expect(scene).toHaveAttribute('data-scene', 'dashboard');
     expect(scene?.textContent?.trim()).toBe('');
     expect(scene?.querySelector('text, title, desc, foreignObject, img, image, a, button, [role], [tabindex], [aria-label]')).toBeNull();
     expect(scene?.querySelector('svg')).toHaveAttribute('focusable', 'false');
   });
 
-  it('the thinking assistant and quiet rooms report their state for CSS', () => {
-    const { container, rerender } = render(<AssistantScene thinking={false} activity={[]} pulseKey={0} />);
-    expect(container.querySelector('.room-scene')).toHaveAttribute('data-state', 'idle');
-    rerender(<AssistantScene thinking activity={[]} pulseKey={1} />);
-    expect(container.querySelector('.room-scene')).toHaveAttribute('data-state', 'active');
-  });
-
-  it('the focus nebula reports a running session and draws its arc only while one exists', () => {
-    const { container, rerender } = render(<FocusScene running={false} session={0} today={0.3} />);
-    expect(container.querySelector('.room-scene')).toHaveAttribute('data-state', 'idle');
-    expect(container.querySelector('.sf-session')).toBeNull();
-    rerender(<FocusScene running session={0.5} today={0.3} />);
-    expect(container.querySelector('.room-scene')).toHaveAttribute('data-state', 'active');
-    expect(container.querySelector('.sf-session')).toHaveAttribute('stroke-dasharray', '0.5 1');
-    expect(container.querySelector('.sf-today')).toHaveAttribute('stroke-dasharray', '0.3 1');
-  });
-
-  it('draws the new rooms from their real numbers', () => {
-    const home = render(<DashboardScene tasks={{ value: 0.5 }} habits={{ value: 2 }} focus={{ value: -1 }} />);
-    const arcs = Array.from(home.container.querySelectorAll('.sd-arc')).map((arc) => arc.getAttribute('stroke-dasharray'));
-    expect(arcs).toEqual(['0.5 1', '1 1', '0 1']); // clamped to 0–1
-    home.unmount();
-
-    const helix = render(<HabitsScene days={Array.from({ length: 20 }, (_, index) => (index % 2 ? 1 : 0))} />);
-    expect(helix.container.querySelectorAll('.sh-rung')).toHaveLength(14); // the last fourteen days
-    expect(helix.container.querySelectorAll('.sh-rung[data-today="true"]')).toHaveLength(1);
-    expect(helix.container.querySelectorAll('.sh-rung[data-full="true"]')).toHaveLength(7);
-    helix.unmount();
-
-    const skyline = render(<ProjectsScene towers={[{ progress: 1 }, { progress: 0.5, late: true }]} />);
-    expect(skyline.container.querySelectorAll('.sp-tower')).toHaveLength(2);
-    expect(skyline.container.querySelectorAll('.sp-tower[data-late="true"] .sp-warning')).toHaveLength(1);
-    expect(skyline.container.querySelector('.sp-beacon')).not.toBeNull();
-    skyline.unmount();
-
-    const spectrum = render(<AnalyticsScene series={[10, 20, 30]} />);
-    expect(spectrum.container.querySelectorAll('.sa-bar')).toHaveLength(3);
-    expect(spectrum.container.querySelectorAll('.sa-bar[data-today="true"]')).toHaveLength(1);
-    spectrum.unmount();
-
-    const prism = render(<TasksScene high={0} medium={3} low={1} rate={0} />);
-    expect(prism.container.querySelector('.st-lane[data-lane="high"]')).toHaveAttribute('data-empty', 'true');
-    expect(prism.container.querySelector('.st-lane[data-lane="medium"]')).toHaveAttribute('data-empty', 'false');
-    expect(prism.container.querySelectorAll('.st-out-pulse')).toHaveLength(0);
-    prism.unmount();
-
-    const agora = render(<MotivationScene weights={[0, 0, 4, 0]} active={2} />);
-    const clusters = Array.from(agora.container.querySelectorAll('.sm-cluster'));
-    expect(clusters).toHaveLength(4);
-    expect(clusters[2]).toHaveAttribute('data-active', 'true');
-    expect(clusters[2].querySelectorAll('.sm-voice').length).toBeGreaterThan(clusters[0].querySelectorAll('.sm-voice').length);
+  it('draws the home orbits from the real numbers, clamped to 0–1', () => {
+    const { container } = render(<DashboardScene tasks={{ value: 0.5 }} habits={{ value: 2 }} focus={{ value: -1 }} />);
+    const arcs = Array.from(container.querySelectorAll('.sd-arc')).map((arc) => arc.getAttribute('stroke-dasharray'));
+    expect(arcs).toEqual(['0.5 1', '1 1', '0 1']);
   });
 
   it('pauses when the scene leaves the screen or the app goes to the background', () => {
@@ -133,7 +70,7 @@ describe('room scenes', () => {
       takeRecords() { return []; }
     }
     vi.stubGlobal('IntersectionObserver', FakeObserver);
-    const { container } = render(<PlannerScene nodes={['planned']} progress={0} />);
+    const { container } = render(<DashboardScene tasks={{ value: 0 }} habits={{ value: 0 }} focus={{ value: 0 }} />);
     const scene = container.querySelector('.room-scene');
     const report = (isIntersecting: boolean) => act(() => {
       callbacks.forEach((callback) => callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver));
@@ -153,18 +90,11 @@ describe('room scenes', () => {
     expect(scene).toHaveAttribute('data-live', 'true');
   });
 
-  it('places knowledge stars by id: deterministic, on the board, and spread around the sky', () => {
-    const first = buildConstellation(notes);
-    expect(buildConstellation(notes)).toEqual(first);
-    for (const star of first.stars) {
-      expect(star.x).toBeGreaterThanOrEqual(0);
-      expect(star.x).toBeLessThanOrEqual(SCENE_W);
-      expect(star.y).toBeGreaterThanOrEqual(0);
-      expect(star.y).toBeLessThanOrEqual(SCENE_H);
-    }
-    // Regression: plain FNV-1a put ids that differ only in the last character
-    // ~179° apart, collapsing the sky onto one line.
-    const octants = new Set(notes.map((note) => Math.floor((hashString(note.id) % 360) / 45)));
+  // hashString still places the knowledge map's notes (features/knowledge/knowledgeMap.ts).
+  it('spreads ids that differ only in the last character around the circle', () => {
+    // Regression: plain FNV-1a put such ids ~179° apart, collapsing the map onto one line.
+    const ids = Array.from({ length: 9 }, (_, index) => `seed-n${index + 1}`);
+    const octants = new Set(ids.map((id) => Math.floor((hashString(id) % 360) / 45)));
     expect(octants.size).toBeGreaterThanOrEqual(6);
   });
 

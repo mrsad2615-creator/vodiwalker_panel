@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { completeFirstRun } from '@/test/helpers/firstRun';
+import { openSettingsCategory } from '@/test/helpers/settings';
 import App from '@/App';
 import { AppProvider } from '@/context/AppContext';
 import { SettingsPage } from '@/features/settings/SettingsPage';
@@ -11,7 +12,7 @@ import { SETTINGS_INDEX, SETTINGS_SECTIONS, settingRowId } from '@/features/sett
 import { NumberTile, Segmented, Stepper, type SegmentOption } from '@/components/settings/kit';
 import { BACKUP_FRESH_DAYS, BACKUP_STALE_DAYS, describeBackupAge } from '@/lib/backupHealth';
 import { restorableSettings } from '@/lib/backupSettings';
-import { clearAllUserData, db, ensureSettings } from '@/lib/db';
+import { clearAllUserData, createTask, db, ensureSettings, updateSettings } from '@/lib/db';
 import { HOME_MODE_KEY, isHomeMode, readStoredMode, storeMode } from '@/lib/homeMode';
 import { ACCENT_PRESETS, MOTION_LABELS, SURFACE_TOKENS, contrastRatio, deriveAccent, normalizeHex, worstSurfaceContrast } from '@/lib/theme';
 
@@ -225,47 +226,183 @@ describe('stepper', () => {
 });
 
 /* ---------------------------------------------------------------------------
-   The room
+   The room (R19): four purpose categories, a troubleshooting fold, one about line
    --------------------------------------------------------------------------- */
+const CATEGORY_TITLES = ['روز من', 'روی گوشی', 'ظاهر', 'داده‌های من', 'عیب‌یابی'];
+
+async function makeTask(title: string) {
+  return createTask({
+    title, description: '', dueDate: null, dueTime: null, priority: 'medium', quadrant: 'q2',
+    category: 'work', tags: [], status: 'todo', subtasks: [], recurrence: 'none',
+    reminderEnabled: false, reminderOffsetMin: 0,
+  });
+}
+
 describe('settings room', () => {
   beforeEach(async () => {
     window.localStorage.clear();
     await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((table) => table.clear())));
     await ensureSettings();
   });
+  afterEach(() => vi.unstubAllGlobals());
 
-  it('lands every search entry on a real row inside its own section', async () => {
+  it('opens as one short page: every category closed, in reading order, each saying what it holds', async () => {
     render(<AppProvider><SettingsPage /></AppProvider>);
     await screen.findByRole('searchbox', { name: 'جست‌وجوی تنظیمات' });
-    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری');
+    const toggles = CATEGORY_TITLES.map((title) => screen.getByRole('button', { name: new RegExp(`^${title}(\\s|$)`) }));
+    expect(toggles.map((toggle) => toggle.closest('section')?.id)).toEqual(SETTINGS_SECTIONS.filter((section) => section.id !== 'settings-about').map((section) => section.id));
+    for (const toggle of toggles) {
+      expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toHaveAttribute('hidden');
+    }
+    // Closed means closed: no control is mounted, only the about line.
+    expect([...document.querySelectorAll('[data-setting-row]')].map((row) => row.getAttribute('data-setting-row'))).toEqual(['about']);
+    // The button's name is its visible text: the title first, then the summary (WCAG 2.5.3).
+    await waitFor(() => expect(toggles[0]).toHaveAccessibleName('روز من کاربر کایروس، ۱۲۰ دقیقه تمرکز، ۶ کار'));
+    expect(toggles[1]).toHaveAccessibleName('روی گوشی یادآوری روشن، صدا روشن، لرزش روشن');
+    expect(toggles[2]).toHaveAccessibleName(/^ظاهر بنفش کایروس، .+، موشن .+$/);
+    await waitFor(() => expect(toggles[3]).toHaveAccessibleName('داده‌های من ۰ رکورد، آخرین پشتیبان: هنوز گرفته نشده'));
+    // A «·» beside a Persian digit reads as one more ۰ in Estedad («۱۲۰ ·» looks like ۱۲۰۰), so summaries use «،».
+    for (const toggle of toggles) expect(toggle.textContent ?? '').not.toMatch(/[۰-۹]\s*·|·\s*[۰-۹]/);
+    expect(screen.getByRole('region', { name: 'روز من' })).toBe(document.getElementById('settings-day'));
+    // The removed decoration stays removed.
+    expect(document.querySelector('.room-scene, .smart-lens, .kz-index, .kz-preview, .flagship-hero__stats')).toBeNull();
+  });
+
+  it('lands every row entry on a real row inside its own category once it is open', async () => {
+    render(<AppProvider><SettingsPage /></AppProvider>);
+    await screen.findByRole('searchbox', { name: 'جست‌وجوی تنظیمات' });
+    for (const title of CATEGORY_TITLES) fireEvent.click(screen.getByRole('button', { name: new RegExp(`^${title}(\\s|$)`) }));
+    await screen.findByRole('button', { name: 'پاک‌سازی داده‌های ثبت‌شده' });
     for (const entry of SETTINGS_INDEX) {
+      if (entry.route || entry.nativeOnly) continue; // routed: settingsSearch + settingsRoutes; Android-only: settingsNative
       const row = document.getElementById(settingRowId(entry.id));
       expect(row, entry.id).not.toBeNull();
-      expect(row!.closest('section')?.id, entry.id).toBe(entry.group);
+      expect(row!.closest(`#${entry.group}`), entry.id).not.toBeNull();
     }
   });
 
-  it('offers one index chip per section, in page order, with the section it reads marked', async () => {
+  it('closes again and keeps the summary current after an edit', async () => {
     render(<AppProvider><SettingsPage /></AppProvider>);
-    const index = await screen.findByRole('navigation', { name: 'بخش‌های تنظیمات' });
-    const chips = within(index).getAllByRole('button');
-    expect(chips).toHaveLength(SETTINGS_SECTIONS.length);
-    expect(chips.map((chip) => chip.dataset.section)).toEqual(SETTINGS_SECTIONS.map((section) => section.id));
-    expect(chips.map((chip) => chip.textContent)).toEqual(SETTINGS_SECTIONS.map((section) => section.label));
-    const sections = [...document.querySelectorAll('section.kz-section')].map((section) => section.id);
-    expect(sections).toEqual(SETTINGS_SECTIONS.map((section) => section.id));
-    expect(chips.filter((chip) => chip.getAttribute('aria-current') === 'true')).toHaveLength(1);
+    const day = await openSettingsCategory('روز من');
+    const toggle = screen.getByRole('button', { name: /^روز من/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(within(day).getByRole('button', { name: 'افزایش هدف وظایف روزانه' }));
+    await waitFor(async () => expect((await db.settings.get('default'))?.dailyTaskGoal).toBe(7), { timeout: 3000 });
+    await waitFor(() => expect(toggle).toHaveAccessibleName(/، ۷ کار$/));
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(within(screen.getByRole('region', { name: 'روز من' })).queryByRole('textbox')).toBeNull();
+  });
+
+  it('raises a category only when something needs the user', async () => {
+    vi.stubGlobal('Notification', { permission: 'granted', requestPermission: vi.fn() });
+    const { unmount } = render(<AppProvider><SettingsPage /></AppProvider>);
+    await screen.findByRole('searchbox', { name: 'جست‌وجوی تنظیمات' });
+    // Nothing to lose yet and reminders allowed: no pill anywhere.
+    await waitFor(() => expect(screen.getByRole('button', { name: /^داده‌های من/ })).toHaveAccessibleName(/^داده‌های من ۰ رکورد/));
+    expect(screen.getByRole('button', { name: /^روی گوشی/ })).toHaveAccessibleName(/^روی گوشی یادآوری روشن/);
+    expect(document.querySelector('.kz-cat__attention')).toBeNull();
+
+    // Data that was never backed up, and reminders the system blocks.
+    await makeTask('کار بدون پشتیبان');
+    await waitFor(() => expect(screen.getByRole('button', { name: /^داده‌های من/ })).toHaveAccessibleName(/^داده‌های من بدون پشتیبان ۱ رکورد/), { timeout: 5000 });
+    unmount();
+    vi.stubGlobal('Notification', { permission: 'denied', requestPermission: vi.fn() });
+    render(<AppProvider><SettingsPage /></AppProvider>);
+    await waitFor(() => expect(screen.getByRole('button', { name: /^روی گوشی/ })).toHaveAccessibleName(/^روی گوشی اعلان مسدود است یادآوری روشن/));
+
+    // A fresh backup clears the data pill.
+    await updateSettings({ lastBackupAt: new Date().toISOString() });
+    await waitFor(() => expect(screen.getByRole('button', { name: /^داده‌های من/ })).toHaveAccessibleName(/^داده‌های من ۱ رکورد، آخرین پشتیبان: امروز$/));
+    // …while the blocked reminders keep theirs.
+    expect(document.querySelector('#settings-data .kz-cat__attention')).toBeNull();
+    expect(document.querySelector('#settings-device .kz-cat__attention')).toHaveTextContent('اعلان مسدود است');
+  });
+
+  it('keeps the troubleshooting tools together in their own fold', async () => {
+    render(<AppProvider><SettingsPage /></AppProvider>);
+    const fold = await openSettingsCategory('عیب‌یابی');
+    expect(within(fold).getByRole('button', { name: 'ارسال اعلان آزمایشی' })).toBeInTheDocument();
+    expect(within(fold).getByRole('button', { name: 'افزودن داده‌های نمونه' })).toBeInTheDocument();
+    for (const id of ['test-notification', 'storage', 'sample', 'diagnostics']) {
+      expect(fold.querySelector(`#${settingRowId(id)}`), id).not.toBeNull();
+    }
+    // Moved out of «داده‌های من»: the backup card no longer carries them.
+    const data = await openSettingsCategory('داده‌های من');
+    expect(data.querySelector('#setting-storage, #setting-sample')).toBeNull();
   });
 });
 
-describe('focus defaults while a session runs', () => {
+/* ---------------------------------------------------------------------------
+   Controls that live in their own room (R19)
+   --------------------------------------------------------------------------- */
+describe('controls that moved to their room', () => {
   beforeEach(async () => {
     window.localStorage.clear();
     await db.activeRun.clear();
     await clearAllUserData();
   });
 
-  it('locks the timer lengths instead of resetting the running session', async () => {
+  it('has a landing point for every routed search entry', () => {
+    const read = (path: string) => readFileSync(join(process.cwd(), 'src', path), 'utf8');
+    const focus = read('features/focus/FocusPage.tsx');
+    const home = read('features/dashboard/DashboardPage.tsx');
+    const shell = read('components/layout/AppShell.tsx');
+    const landings: Record<string, () => void> = {
+      'focus-timers': () => { expect(focus).toContain('id="focus-config"'); expect(focus).toContain('id="focus-config-toggle"'); },
+      'focus-auto-advance': () => expect(focus).toContain('id="focus-auto-advance"'),
+      'focus-dnd': () => expect(focus).toContain('id="focus-dnd"'),
+      'home-layout': () => expect(home).toContain('id="home-layout-switch"'),
+      dock: () => expect(shell).toContain('id="shell-shortcut-editor"'),
+    };
+    for (const entry of SETTINGS_INDEX) {
+      if (!entry.route) continue;
+      expect(landings[entry.route], entry.id).toBeDefined();
+      landings[entry.route]();
+      expect(focus.includes(`'${entry.route}'`) || home.includes(`'${entry.route}'`) || shell.includes(`'${entry.route}'`), entry.route).toBe(true);
+    }
+  });
+
+  it('routes «پومودورو», «نوار پایین» and «چیدمان خانه» to the control itself', async () => {
+    render(<App />);
+    fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
+    await completeFirstRun();
+    await screen.findByTestId('home-ready', {}, { timeout: 20000 });
+    const search = async (query: string) => {
+      fireEvent.click(within(screen.getByRole('navigation', { name: 'ناوبری اصلی' })).getByRole('button', { name: 'بیشتر' }));
+      fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
+      const box = await screen.findByRole('searchbox', { name: 'جست‌وجوی تنظیمات' }, { timeout: 20000 });
+      fireEvent.change(box, { target: { value: query } });
+      fireEvent.keyDown(box, { key: 'Enter' });
+    };
+
+    // The focus room opens with the timer lengths showing, including the cycles that were Settings-only before.
+    await search('پومودورو');
+    const cycles = await screen.findByRole('textbox', { name: 'دور تا استراحت بلند' }, { timeout: 20000 });
+    expect(screen.getByRole('button', { name: 'تنظیم زمان‌های تمرکز' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(document.getElementById('focus-config')).toHaveAttribute('data-link-hit', 'true'));
+    fireEvent.focus(cycles);
+    fireEvent.change(cycles, { target: { value: '6' } });
+    fireEvent.blur(cycles);
+    await waitFor(async () => expect((await db.settings.get('default'))?.pomodoroCyclesBeforeLong).toBe(6));
+
+    // The dock: the «همهٔ بخش‌ها» sheet opens straight into the shortcut editor.
+    await search('نوار پایین');
+    const dialog = await screen.findByRole('dialog', {}, { timeout: 20000 });
+    expect(within(dialog).getByLabelText('میان‌بر 1')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'شخصی‌سازی' })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'انصراف' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    // The home layout: home opens with its layout switch marked.
+    await search('چیدمان خانه');
+    await waitFor(() => expect(document.getElementById('home-layout-switch')).toHaveAttribute('data-link-hit', 'true'), { timeout: 20000 });
+    expect(screen.getByRole('group', { name: 'چیدمان خانه' })).toBeInTheDocument();
+  }, 90000);
+
+  it('never offers to change the timer lengths of a session in progress', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
@@ -276,68 +413,11 @@ describe('focus defaults while a session runs', () => {
     fireEvent.click(within(stage).getByRole('button', { name: 'شروع تمرکز' }));
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
-    const section = await screen.findByRole('region', { name: 'پیش‌فرض‌های تمرکز' }, { timeout: 20000 });
-    expect(within(section).getByText(/یک جلسهٔ تمرکز در جریان است/)).toBeInTheDocument();
-    expect(within(section).getByRole('textbox', { name: 'مدت تمرکز پومودورو' })).toBeDisabled();
-    expect(within(section).getByRole('button', { name: 'افزایش مدت تمرکز پومودورو' })).toBeDisabled();
-    expect(within(section).getByRole('button', { name: 'باز کردن صفحهٔ تمرکز' })).toBeEnabled();
+    const box = await screen.findByRole('searchbox', { name: 'جست‌وجوی تنظیمات' }, { timeout: 20000 });
+    fireEvent.change(box, { target: { value: 'پومودورو' } });
+    fireEvent.keyDown(box, { key: 'Enter' });
+    await screen.findByText(/برای تغییر زمان‌ها ابتدا جلسه را ثبت/, {}, { timeout: 20000 });
+    expect(document.getElementById('focus-config')).toBeNull();
+    await waitFor(() => expect(document.getElementById('focus-config-toggle')).toHaveAttribute('data-link-hit', 'true'));
   }, 60000);
-});
-
-/* ---------------------------------------------------------------------------
-   Compact layout (R17 revision «denser»): folds and the on-demand dock picker
-   --------------------------------------------------------------------------- */
-
-describe('compact layout', () => {
-  beforeEach(async () => {
-    window.localStorage.clear();
-    await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((table) => table.clear())));
-    await ensureSettings();
-  });
-
-  it('folds the block and countdown lengths with their values in the summary, and a search hit opens the fold', async () => {
-    render(<AppProvider><SettingsPage /></AppProvider>);
-    const box = await screen.findByRole('searchbox', { name: 'جست‌وجوی تنظیمات' });
-    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری');
-    const fold = document.getElementById(settingRowId('focus-modes')) as HTMLDetailsElement;
-    expect(fold.tagName).toBe('DETAILS');
-    expect(fold.open).toBe(false);
-    expect(fold.querySelector('summary')).toHaveTextContent('بلوک: ۴ × ۴۵ دقیقه · شمارش معکوس: ۳۰ دقیقه');
-
-    fireEvent.change(box, { target: { value: 'شمارش معکوس' } });
-    const results = screen.getByRole('list', { name: 'نتیجه‌های جست‌وجوی تنظیمات' });
-    fireEvent.click(within(results).getByRole('button', { name: /زمان حالت بلوکی و شمارش معکوس/ }));
-    expect(fold.open).toBe(true);
-    expect(within(fold).getByRole('textbox', { name: 'مدت شمارش معکوس' })).toBeInTheDocument();
-  });
-
-  it('opens the room picker only while a dock slot is edited, and hands focus back when done', async () => {
-    render(<AppProvider><SettingsPage /></AppProvider>);
-    const section = await screen.findByRole('region', { name: 'ناوبری و صفحهٔ خانه' });
-    const slot = within(section).getByRole('button', { name: /^جای ۱ نوار پایین/ });
-    expect(slot).toHaveAttribute('aria-expanded', 'false');
-    expect(within(section).queryByRole('radiogroup', { name: 'بخش جای ۱ نوار پایین' })).toBeNull();
-
-    fireEvent.click(slot);
-    expect(slot).toHaveAttribute('aria-expanded', 'true');
-    const picker = within(section).getByRole('radiogroup', { name: 'بخش جای ۱ نوار پایین' });
-    expect(slot.getAttribute('aria-controls')).toBe(picker.parentElement?.id);
-    const current = within(picker).getByRole('radio', { checked: true });
-    const other = within(picker).getAllByRole('radio').find((radio) => radio !== current)!;
-    fireEvent.click(other);
-    await waitFor(() => expect(other).toHaveAttribute('aria-checked', 'true'));
-    expect(slot).toHaveAccessibleName(`جای ۱ نوار پایین: ${other.textContent}`);
-
-    fireEvent.click(within(section).getByRole('button', { name: 'تمام' }));
-    expect(within(section).queryByRole('radiogroup', { name: 'بخش جای ۱ نوار پایین' })).toBeNull();
-    expect(slot).toHaveAttribute('aria-expanded', 'false');
-    expect(slot).toHaveFocus();
-
-    const second = within(section).getByRole('button', { name: /^جای ۲ نوار پایین/ });
-    fireEvent.click(second);
-    const secondPicker = within(section).getByRole('radiogroup', { name: 'بخش جای ۲ نوار پایین' });
-    fireEvent.keyDown(within(secondPicker).getByRole('radio', { checked: true }), { key: 'Escape' });
-    expect(within(section).queryByRole('radiogroup', { name: 'بخش جای ۲ نوار پایین' })).toBeNull();
-    expect(second).toHaveFocus();
-  });
 });

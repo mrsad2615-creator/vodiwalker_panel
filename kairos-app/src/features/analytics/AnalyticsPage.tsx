@@ -37,7 +37,6 @@ import { useApp } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { AnalyticsScene } from '@/components/scenes/AnalyticsScene';
 import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { ActivityHeatmap } from '@/components/charts/ActivityHeatmap';
@@ -212,7 +211,6 @@ export function AnalyticsPage() {
           { label: 'کار انجام‌شده', value: <Numeric value={spectrum.tasksDone} /> },
           { label: 'روز پرکار', value: <><Numeric value={spectrum.activeDays} /><span className="flagship-unit">از ۱۴</span></> },
         ]}
-        scene={<AnalyticsScene series={spectrum.focus} />}
       />
 
       <SmartLens section="analytics" />

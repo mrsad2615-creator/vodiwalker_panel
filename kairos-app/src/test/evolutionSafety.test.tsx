@@ -1,4 +1,5 @@
 import { completeFirstRun } from '@/test/helpers/firstRun';
+import { openSettingsCategory } from '@/test/helpers/settings';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 vi.mock('@capacitor/filesystem', () => ({ Filesystem: { writeFile: vi.fn() }, Directory: { Cache: 'CACHE' } }));
@@ -127,7 +128,7 @@ describe('clear data confirmation', () => {
     await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
-    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری', {}, { timeout: 20000 });
+    await openSettingsCategory('داده‌های من');
     fireEvent.click(await screen.findByRole('button', { name: 'پاک‌سازی داده‌های ثبت‌شده' }));
     expect(screen.getByText(/فایل‌های پشتیبان صادرشده/)).toBeInTheDocument();
     expect(await db.tasks.get(task.id)).toBeDefined();
@@ -146,7 +147,7 @@ describe('clear data confirmation', () => {
     await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
-    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری', {}, { timeout: 20000 });
+    await openSettingsCategory('داده‌های من');
     fireEvent.click(await screen.findByRole('button', { name: 'پاک‌سازی داده‌های ثبت‌شده' }));
     await db.activeRun.put({ id: 'active', linkedTaskId: task.id } as never);
     fireEvent.click(screen.getByRole('button', { name: 'بله، پاک کن' }));
@@ -168,7 +169,7 @@ describe('clear data confirmation', () => {
     fireEvent.click(within(stage).getByRole('button', { name: 'شروع تمرکز' }));
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
-    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری', {}, { timeout: 20000 });
+    await openSettingsCategory('داده‌های من');
     fireEvent.click(await screen.findByRole('button', { name: 'پاک‌سازی داده‌های ثبت‌شده' }));
     expect(screen.getByRole('button', { name: 'بله، پاک کن' })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('جلسهٔ تمرکز');
@@ -187,8 +188,7 @@ describe('restore confirmation', () => {
     await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
-    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری', {}, { timeout: 20000 });
-    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری');
+    await openSettingsCategory('داده‌های من');
     const input = document.querySelector('input[type="file"][accept="application/json"]') as HTMLInputElement;
     const file = new File([JSON.stringify(backup)], 'backup.json', { type: 'application/json' });
     fireEvent.change(input, { target: { files: [file] } });

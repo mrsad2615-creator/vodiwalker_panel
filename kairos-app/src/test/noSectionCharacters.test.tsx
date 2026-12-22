@@ -11,7 +11,8 @@ import { completeFirstRun } from '@/test/helpers/firstRun';
  * figure in the planner hero) were removed on request. These checks keep them
  * from returning through the shell, a page or a stray asset reference, and
  * check that every room opens with exactly one flagship hero (an abstract
- * emblem and a living scene, never a figure) and exactly one h1.
+ * emblem, never a figure) and exactly one h1. Since R19 only the home board
+ * keeps a living scene; the other eleven rooms open without scene artwork.
  */
 
 const ROOMS: { label: string; flagship: string }[] = [
@@ -93,9 +94,11 @@ describe('section characters are gone', () => {
       expectNoCharacter(document);
       const hero = visibleRoom().querySelector<HTMLElement>('.flagship-hero') as HTMLElement;
       expect(within(hero).getByRole('heading', { level: 1 })).toBeInTheDocument();
-      // The emblem is an abstract icon and the scene is text-free decoration.
+      // The emblem is an abstract icon; only the home board keeps its (text-free) scene.
       expect(hero.querySelector('.flagship-hero__emblem')).toHaveAttribute('aria-hidden', 'true');
-      hero.querySelectorAll('.room-scene').forEach((scene) => expect(scene).toHaveAttribute('aria-hidden', 'true'));
+      const scenes = hero.querySelectorAll('.room-scene');
+      expect(scenes, room.flagship).toHaveLength(room.flagship === 'dashboard' ? 1 : 0);
+      scenes.forEach((scene) => expect(scene).toHaveAttribute('aria-hidden', 'true'));
     }
   }, 120_000);
 });

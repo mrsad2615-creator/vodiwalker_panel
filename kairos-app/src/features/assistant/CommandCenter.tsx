@@ -2,7 +2,6 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEven
 import { m } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowUUpLeft, Brain, Sparkles } from '@/components/ui/icons';
-import { AssistantScene } from '@/components/scenes/AssistantScene';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { Numeric } from '@/components/ui/Numeric';
 import { useApp } from '@/context/AppContext';
@@ -396,13 +395,6 @@ export function CommandCenter() {
     };
   }, [tasks, habitLogs, sessions, todayKey]);
 
-  // Last seven days for the scene's arc, scaled to the busiest day of the week.
-  const weekActivity = useMemo(() => {
-    const week = buildDailySeries({ focusSessions: sessions, tasks, habitLogs }, todayKey, 7);
-    const peak = Math.max(0, ...week.map((day) => day.activity));
-    return week.map((day) => (peak > 0 ? day.activity / peak : 0));
-  }, [tasks, habitLogs, sessions, todayKey]);
-
   const ask = async (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || savingRef.current) return;
@@ -617,7 +609,6 @@ export function CommandCenter() {
           { label: 'عادت انجام‌شده', value: <Numeric value={pulse.habitsDone} /> },
           { label: 'دقیقه تمرکز', value: <Numeric value={pulse.focusMinutes} /> },
         ]}
-        scene={<AssistantScene thinking={saving} activity={weekActivity} pulseKey={responseSequence} />}
       >
         <div className="assistant-safety-note">
           <span className="assistant-safety-note__dot" aria-hidden="true" />

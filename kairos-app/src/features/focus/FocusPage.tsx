@@ -1,5 +1,6 @@
 import { focusDurationMinutes, sumFocusMinutes } from '@/lib/focusDuration';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { revealLinkedControl, useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import {
   Check,
   CheckCircle2,
@@ -25,7 +26,6 @@ import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { CinematicFocusTimer } from '@/components/focus/CinematicFocusTimer';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { FocusScene } from '@/components/scenes/FocusScene';
 import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { DepthStage } from '@/components/motion/DepthStage';
@@ -40,6 +40,8 @@ import { phaseDurationSeconds, segmentProgress, totalFocusSeconds } from '@/lib/
 import { hasProgress } from '@/lib/chrono/persistence';
 
 const PRESET_DURATIONS = [15, 25, 45, 60, 90] as const;
+
+const FOCUS_LINKS: readonly RoomLink[] = ['focus-timers', 'focus-auto-advance', 'focus-dnd'];
 
 export function FocusPage() {
   const {
@@ -60,6 +62,20 @@ export function FocusPage() {
   } = useApp();
 
   const [showCustomConfig, setShowCustomConfig] = useState(false);
+
+  // Settings search hands over here for the timer lengths, auto-advance and DND
+  // (R19: those controls live only in this room).
+  useRoomLink(FOCUS_LINKS, (link) => {
+    if (link === 'focus-timers') {
+      setShowCustomConfig(true);
+      // A session in progress keeps its lengths (its note shows instead) and free
+      // mode has none: then the toggle is the control to point at.
+      if (hasProgress(focus) || focus.mode === 'free') revealLinkedControl('focus-config-toggle');
+      else revealLinkedControl('focus-config', 'focus-config-toggle');
+    } else {
+      revealLinkedControl(link);
+    }
+  });
   const [clockNow, setClockNow] = useState(() => Date.now());
   useEffect(() => {
     if (!focus.isRunning) return;
@@ -335,6 +351,7 @@ export function FocusPage() {
               <Maximize2 className="h-4 w-4" />
             </button>
             <button
+              id="focus-config-toggle"
               type="button"
               onClick={() => setShowCustomConfig((v) => !v)}
               aria-label="تنظیم زمان‌های تمرکز"
@@ -350,13 +367,6 @@ export function FocusPage() {
           { label: 'جلسهٔ ثبت‌شده', value: <Numeric value={recordedTodayCount} /> },
           { label: 'چرخهٔ کامل', value: <Numeric value={focus.completedCycles} /> },
         ]}
-        scene={
-          <FocusScene
-            running={focus.isRunning && focus.phase === 'focus'}
-            session={sessionHasProgress ? progressPercent / 100 : 0}
-            today={dailyGoalPercent / 100}
-          />
-        }
       />
 
       <SmartLens section="focus" />
@@ -404,12 +414,13 @@ export function FocusPage() {
           a config panel becomes a form. */}
       {showCustomConfig && hasProgress(focus) && <p role="status" className="text-xs text-[var(--text-2)]">برای تغییر زمان‌ها ابتدا جلسه را ثبت یا با تأیید بازنشانی کنید.</p>}
       {showCustomConfig && !hasProgress(focus) && focus.mode !== 'free' && (
-        <div className="grid grid-cols-3 gap-2 border-b border-[var(--border)] pb-3">
+        <div id="focus-config" className={`grid ${focus.mode === 'pomodoro' ? 'grid-cols-2' : 'grid-cols-3'} gap-2 border-b border-[var(--border)] pb-3`}>
           {(focus.mode === 'pomodoro'
             ? [
                 { label: 'تمرکز', value: focus.focusMinutes, min: 1, max: 180, fallback: 25, patch: (v: number) => ({ focusMinutes: v }) },
                 { label: 'استراحت کوتاه', value: focus.shortBreakMinutes, min: 1, max: 45, fallback: 5, patch: (v: number) => ({ shortBreakMinutes: v }) },
                 { label: 'استراحت بلند', value: focus.longBreakMinutes, min: 5, max: 60, fallback: 15, patch: (v: number) => ({ longBreakMinutes: v }) },
+                { label: 'دور تا استراحت بلند', value: settings.pomodoroCyclesBeforeLong, min: 1, max: 12, fallback: 4, patch: (v: number) => ({ cyclesBeforeLong: v }) },
               ]
             : focus.mode === 'interval'
             ? [
@@ -701,7 +712,7 @@ export function FocusPage() {
       {/* ── CONTINUITY ──────────────────────────────────────────────────────
           One switch, one meaning: does the clock walk into the next segment on its
           own, or wait for a tap? Stored with the rest of the settings. */}
-      <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+      <div id="focus-auto-advance" className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
         <div className="min-w-0 pr-3">
           <p className="text-xs font-medium text-[var(--text-2)]">ادامهٔ خودکار</p>
           <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-3)]">
@@ -734,7 +745,7 @@ export function FocusPage() {
           Off by default: silencing a phone is the reader's call, and the system
           grant is theirs to give. */}
       {isNativeAndroid() && (
-        <div className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
+        <div id="focus-dnd" className="flex items-center justify-between border-b border-[var(--border)] pb-2.5">
           <div className="min-w-0 pr-3">
             <p className="text-xs font-medium text-[var(--text-2)]">بدون مزاحمت در جلسه</p>
             <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-3)]">

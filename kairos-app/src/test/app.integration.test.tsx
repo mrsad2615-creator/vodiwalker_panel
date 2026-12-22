@@ -1,4 +1,5 @@
 import { completeFirstRun } from '@/test/helpers/firstRun';
+import { openSettingsCategory } from '@/test/helpers/settings';
 import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -148,13 +149,12 @@ describe('KAIROS Full Application End-to-End Flow', () => {
 
     // Navigate to Settings
     await openSecondary(/^بخش تنظیمات$/);
-    await waitFor(() => {
-      expect(screen.getByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری')).toBeInTheDocument();
-    });
+    await openSettingsCategory('داده‌های من');
 
     // Appearance Studio is wired into the real settings page and recolours the
     // product through tokens (no layout change, no second palette).
-    expect(screen.getByRole('heading', { name: /استودیوی ظاهر/ })).toBeInTheDocument();
+    await openSettingsCategory('ظاهر');
+    expect(screen.getByRole('heading', { name: /^ظاهر/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'فیروزه‌ای' }));
     await waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#0FB5A6');

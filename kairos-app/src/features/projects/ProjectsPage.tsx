@@ -6,7 +6,6 @@ import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { Rail, RailRow } from '@/components/ui/Rail';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { ProjectsScene } from '@/components/scenes/ProjectsScene';
 import { SmartLens } from '@/components/intel/SmartLens';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { ConfirmDeleteButton } from '@/components/ui/ConfirmDeleteButton';
@@ -111,7 +110,6 @@ export function ProjectsPage() {
           { label: 'مرحلهٔ تمام‌شده', value: <Numeric value={stagesDone} /> },
           { label: 'پروژهٔ فعال', value: <Numeric value={active.length} /> },
         ]}
-        scene={<ProjectsScene towers={skyline} />}
       />
 
       <SmartLens section="projects" />

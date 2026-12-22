@@ -3,7 +3,6 @@ import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer, Scales } from '@/components/ui/icons';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { MotivationScene } from '@/components/scenes/MotivationScene';
 import { SmartLens } from '@/components/intel/SmartLens';
 import { Numeric } from '@/components/ui/Numeric';
 import { useApp } from '@/context/AppContext';
@@ -45,13 +44,6 @@ export function MotivationPage() {
   ), [filter, favorites]);
   const line = lines.length ? lines[(dailyLineIndex(getTodayKey(), lines.length) + offset) % lines.length] : undefined;
 
-  // The agora: interest per theme from the saved lessons (even when nothing is saved yet).
-  const themeWeights = useMemo(
-    () => MOTIVATION_CATEGORIES.map((category) => favorites.filter((id) => MOTIVATION_LINES.find((item) => item.id === id)?.category === category.id).length),
-    [favorites]
-  );
-  const activeTheme = Math.max(0, MOTIVATION_CATEGORIES.findIndex((category) => category.id === line?.category));
-
   const select = (value: Filter) => { setFilter(value); setOffset(0); };
   const toggleFavorite = async () => {
     if (!line || saving) return;
@@ -83,7 +75,6 @@ export function MotivationPage() {
           { label: 'ذخیره‌شده', value: <Numeric value={favorites.length} /> },
           { label: 'محور', value: <Numeric value={MOTIVATION_CATEGORIES.length} /> },
         ]}
-        scene={<MotivationScene weights={themeWeights} active={activeTheme} />}
       />
       <SmartLens section="motivation" />
       <CivicPowerHero />

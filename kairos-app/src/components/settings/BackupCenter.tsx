@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Clock, Download, HardDrives, Shield, ShieldCheck, TableIcon, Upload, Sparkles } from '@/components/ui/icons';
+import { Clock, Download, HardDrives, Shield, ShieldCheck, TableIcon, Upload } from '@/components/ui/icons';
 import { useApp } from '@/context/AppContext';
 import { exportBackup, importBackup, inspectBackup, updateSettings, type BackupImportResult } from '@/lib/db';
 import { exportBackupFile, readBackupFile, saveTextFile } from '@/lib/backup';
@@ -9,8 +9,6 @@ import { hasProgress } from '@/lib/chrono/persistence';
 import { useFocusSessions, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
 import { Numeric } from '@/components/ui/Numeric';
 import type { KairosBackupPayload } from '@/types/domain';
-import { StorageHealthPanel } from './StorageHealthPanel';
-import { SampleDataControl } from './SampleDataControl';
 import { MoreInfo, SettingList, SettingRow, StatusPill, Switch, SwitchRow } from './kit';
 
 /** Row counts of everything a backup carries (see KairosBackupPayload). */
@@ -56,9 +54,10 @@ interface BackupCenterProps {
 }
 
 /**
- * Local data and backups: freshness of the last backup, what is stored, the
- * device's storage health, encrypted export, merge-only restore with a
- * preview, CSV for spreadsheets and the sample-data switch.
+ * Local data and backups: freshness of the last backup, what is stored,
+ * encrypted export, merge-only restore with a preview and CSV for
+ * spreadsheets. (Storage health and sample data live in the troubleshooting
+ * fold since R19.)
  *
  * Safety rules kept from the previous screen, unchanged: private images force
  * an encrypted file; a restore never writes before the preview is confirmed;
@@ -294,8 +293,8 @@ export function BackupCenter({ counts }: BackupCenterProps) {
       <details className="kz-more kz-ledger-fold">
         <summary>
           <span>
-            روی این دستگاه: <Numeric value={total} /> رکورد
-            {counts.privateImages > 0 && <> · <Numeric value={counts.privateImages} /> عکس خصوصی</>}
+            روی این دستگاه: {fa(total)} رکورد
+            {counts.privateImages > 0 && `، ${fa(counts.privateImages)} عکس خصوصی`}
           </span>
         </summary>
         <dl className="kz-ledger">
@@ -307,10 +306,6 @@ export function BackupCenter({ counts }: BackupCenterProps) {
           ))}
         </dl>
       </details>
-
-      <div id="setting-storage" data-setting-row="storage" className="kz-storage">
-        <StorageHealthPanel />
-      </div>
 
       <SettingList label="بازیابی و خروجی جدول">
         <SettingRow
@@ -393,12 +388,6 @@ export function BackupCenter({ counts }: BackupCenterProps) {
             </button>
           }
         />
-      </SettingList>
-
-      <SettingList label="دادهٔ نمونه">
-        <div id="setting-sample" data-setting-row="sample" className="kz-row">
-          <SampleDataControl variant="settings" icon={Sparkles} />
-        </div>
       </SettingList>
 
       <MoreInfo summary="چه چیزهایی در پشتیبان ذخیره می‌شود؟">

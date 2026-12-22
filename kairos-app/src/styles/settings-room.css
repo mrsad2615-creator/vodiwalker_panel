@@ -1,7 +1,9 @@
 /* ===========================================================================
-   Settings room (R17)
+   Settings room (R17; organised by purpose since R19)
 
-   One kit for the whole room: section → grouped list → row → control.
+   One kit for the whole room: category → grouped list → row → control. The
+   four categories and the troubleshooting fold are closed by default, so the
+   room reads as one short page of summaries.
    Geometry: interactive targets ≥ 44px, text ≥ 12px, 8px spacing grid.
    Colour: tokens only (the user's accent recolours everything); text colours
    are checked against the darkest and lightest surfaces they sit on.
@@ -14,7 +16,6 @@
   --kz-success-fg: color-mix(in srgb, var(--success) 62%, var(--text));
   --kz-hairline: color-mix(in srgb, var(--text) 14%, transparent);
   --kz-chrome: 0px;
-  --kz-index-h: 56px;
   --kz-gap: .75rem;
   /* Density (R17 revision «denser»): rows and panels are tighter; targets stay ≥44px, text ≥12px. */
   --kz-row-pad: .62rem;
@@ -22,109 +23,111 @@
 }
 
 /* No one-word last lines in the fine print (text-wrap: pretty; engines without it wrap as before). */
-.kz-page :is(.kz-row__hint, .kz-section__desc, .kz-list__footer, .kz-fine, .kz-backup__advice, .kz-more__body, .kz-danger__text) { text-wrap: pretty; }
+.kz-page :is(.kz-row__hint, .kz-cat__summary, .kz-list__footer, .kz-fine, .kz-backup__advice, .kz-more__body, .kz-danger__text) { text-wrap: pretty; }
 /* Short titles break into even lines instead of leaving one word behind (text-wrap: balance). */
-.kz-page :is(.kz-row__title, .kz-section__title) { text-wrap: balance; }
+.kz-page :is(.kz-row__title, .kz-cat__title) { text-wrap: balance; }
 
 /* Keyboard focus and in-page jumps never end under the pinned bars (WCAG 2.4.11). */
 .kz-page :is(button, input, summary, select, textarea, [tabindex]) {
-  scroll-margin-top: calc(var(--kz-chrome) + var(--kz-index-h) + 16px);
+  scroll-margin-top: calc(var(--kz-chrome) + 16px);
   scroll-margin-bottom: calc(var(--nav-height) + var(--safe-bottom) + 16px);
 }
 
 /* The settings hero keeps the flagship rhythm without the dot lattice (R13). */
 .flagship-hero[data-flagship='settings']::before { content: none; }
-
-.kz-hero-age { color: var(--text); font-family: var(--font-persian); font-weight: 750; }
-/* Hero stat units stay legible (the shared unit is .68em of the number, under 12px here). */
-.flagship-unit.kz-hero-unit { font-size: .75rem; }
-.kz-hero-age[data-tone='danger'] { color: var(--danger-fg); }
-.kz-hero-age[data-tone='warn'] { color: var(--warn); }
+/* Slim header (R19): title, badge and search only, so the closed room fits one phone screen. */
+.flagship-hero[data-flagship='settings'] { padding-block: .85rem .8rem; }
+.flagship-hero[data-flagship='settings'] .flagship-hero__body { margin-top: .7rem; }
+.flagship-hero[data-flagship='settings'] .settings-search { margin-bottom: 0; }
+.flagship-hero[data-flagship='settings'] .settings-search__results,
+.flagship-hero[data-flagship='settings'] .settings-search__empty { margin-top: .6rem; margin-bottom: 0; }
 
 /* ---------------------------------------------------------------------------
-   Sticky section index
+   Category (R19): a purpose group that opens on demand
    --------------------------------------------------------------------------- */
-.kz-index {
-  position: sticky;
-  top: var(--kz-chrome);
-  z-index: 20;
-  margin-inline: -1rem;
-  padding: .5rem 1rem;
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  -webkit-backdrop-filter: blur(14px) saturate(120%);
-  backdrop-filter: blur(14px) saturate(120%);
-  border-bottom: 1px solid var(--border);
-  transition: top 300ms ease-out;
-}
-.kz-index__row {
+/* The hero, then the categories in a tighter rhythm: closed, the room reads as one screen. */
+.kz-page--settings { display: grid; gap: .6rem; }
+.kz-page--settings > .flagship-hero { margin-bottom: .2rem; }
+.kz-cat.flagship-panel { gap: 0; padding: 0; scroll-margin-top: calc(var(--kz-chrome) + 12px); }
+.kz-cat[data-open='true'] { border-color: color-mix(in srgb, var(--accent-fg) 24%, var(--border)); }
+.kz-cat__heading { margin: 0; font: inherit; border-radius: inherit; }
+.kz-cat__toggle {
   display: flex;
-  gap: .4rem;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scroll-snap-type: x proximity;
-  scrollbar-width: none;
-  -webkit-mask-image: linear-gradient(to left, transparent 0, black 14px, black calc(100% - 14px), transparent 100%);
-  mask-image: linear-gradient(to left, transparent 0, black 14px, black calc(100% - 14px), transparent 100%);
-  padding-inline: 6px;
-}
-.kz-index__row::-webkit-scrollbar { display: none; }
-.kz-index__chip {
-  display: inline-flex;
-  flex: none;
   align-items: center;
-  gap: .35rem;
-  min-height: 44px;
-  padding: 0 .85rem;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  background: var(--surface-1);
-  color: var(--text-2);
-  font-size: .8rem;
-  font-weight: 700;
-  white-space: nowrap;
-  scroll-snap-align: center;
-  transition: background-color var(--dur-base) var(--kz-ease), border-color var(--dur-base) var(--kz-ease), color var(--dur-base) var(--kz-ease);
+  gap: .7rem;
+  width: 100%;
+  min-height: 64px;
+  padding: .7rem .85rem;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  text-align: start;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
 }
-.kz-index__chip:hover { color: var(--text); border-color: var(--border-strong); }
-.kz-index__chip[aria-current='true'] {
-  border-color: color-mix(in srgb, var(--accent-fg) 45%, transparent);
-  background: color-mix(in srgb, var(--accent) 18%, var(--surface-1));
-  color: var(--text);
+/* Inset ring, concentric with the card: the card clips its overflow (rounded
+   corners), so the global outer ring (design-system.css, motion-details.css,
+   specificity 0,2,1) would be cut off. 0,3,0 outranks it. */
+.kz-cat .kz-cat__toggle:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--accent-fg) 78%, white);
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px color-mix(in srgb, var(--accent-fg) 12%, transparent);
 }
-.kz-index__chip[aria-current='true'] svg { color: var(--accent-fg); }
-.kz-index__chip:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
-
-/* ---------------------------------------------------------------------------
-   Section
-   --------------------------------------------------------------------------- */
-.kz-section { gap: .7rem; scroll-margin-top: calc(var(--kz-chrome) + var(--kz-index-h) + 12px); }
-.kz-section.flagship-panel { padding: .85rem; }
-.kz-section__head { display: flex; align-items: flex-start; gap: .65rem; }
-.kz-section__icon {
+@media (forced-colors: active) {
+  .kz-cat .kz-cat__toggle:focus-visible { outline-color: Highlight; box-shadow: none; }
+}
+.kz-cat__icon {
   display: grid;
   flex: none;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 38px;
+  height: 38px;
   border: 1px solid color-mix(in srgb, var(--accent-fg) 22%, var(--border));
   border-radius: 12px;
   background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
   color: var(--accent-fg);
+  transition: background-color var(--dur-base) var(--kz-ease), border-color var(--dur-base) var(--kz-ease), color var(--dur-base) var(--kz-ease);
 }
-.kz-section__heading { min-width: 0; flex: 1 1 auto; }
-.kz-section__title-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem .6rem; }
-.kz-section__title { margin: 0; color: var(--text); font-size: .98rem; font-weight: 800; line-height: 1.45; }
-/* The small top margin keeps a wrapped status pill off the description (they shared a pixel row at 0). */
-.kz-section__desc { margin: .15rem 0 0; color: var(--text-3); font-size: .78rem; line-height: 1.6; }
-.kz-section[data-tone='danger'] { border-color: color-mix(in srgb, var(--danger) 30%, var(--border)); background: linear-gradient(180deg, color-mix(in srgb, var(--danger) 7%, var(--surface-2)), var(--surface-1) 55%); }
-.kz-section[data-tone='danger'] .kz-section__icon { border-color: color-mix(in srgb, var(--danger) 35%, var(--border)); background: color-mix(in srgb, var(--danger) 14%, var(--surface-2)); color: var(--danger-fg); }
-
-.kz-section__icon { transition: background-color var(--dur-base) var(--kz-ease), border-color var(--dur-base) var(--kz-ease), color var(--dur-base) var(--kz-ease); }
-.kz-section__icon[data-saved='true'] {
+.kz-cat__icon[data-saved='true'] {
   border-color: color-mix(in srgb, var(--success) 55%, var(--border));
   background: color-mix(in srgb, var(--success) 20%, var(--surface-2));
   color: var(--kz-success-fg);
 }
+.kz-cat__copy { display: grid; flex: 1 1 auto; gap: .1rem; min-width: 0; }
+.kz-cat__title-line { display: flex; flex-wrap: wrap; align-items: center; gap: .2rem .5rem; }
+.kz-cat__title { color: var(--text); font-size: 1rem; font-weight: 800; line-height: 1.5; }
+.kz-cat__attention { display: inline-flex; }
+/* Two lines at most: the summary is a glance, the panel has the detail. */
+.kz-cat__summary {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: .78rem;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+/* Physical borders: the chevron points down (closed) or up (open) in either direction. */
+.kz-cat__chevron { display: grid; flex: none; place-items: center; width: 28px; height: 28px; color: var(--text-3); }
+.kz-cat__chevron::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform var(--dur-base) var(--kz-ease);
+}
+.kz-cat[data-open='true'] .kz-cat__chevron::before { transform: translateY(2px) rotate(-135deg); }
+.kz-cat__toggle:hover .kz-cat__chevron { color: var(--text); }
+.kz-cat__panel { display: grid; gap: var(--kz-gap); padding: .75rem .85rem .85rem; border-top: 1px solid var(--kz-hairline); }
+.kz-cat__panel[hidden] { display: none; }
+/* The troubleshooting fold: same behaviour, lower visual weight. */
+.kz-cat[data-tone='quiet'] { background: var(--surface-1); }
+.kz-cat[data-tone='quiet'] .kz-cat__icon { border-color: var(--border); background: var(--surface-2); color: var(--text-2); }
+.kz-cat[data-tone='quiet'] .kz-cat__title { font-size: .92rem; }
 
 /* ---------------------------------------------------------------------------
    Grouped list and rows
@@ -375,7 +378,6 @@
 .kz-pill[data-tone='accent'] { border-color: color-mix(in srgb, var(--accent-fg) 40%, var(--border)); color: var(--accent-fg); }
 
 .kz-fine { margin: 0; color: var(--text-3); font-size: .75rem; line-height: 1.8; }
-.kz-center { text-align: center; }
 .kz-inline-icon { display: inline-block; margin-inline-end: .3rem; vertical-align: -2px; color: var(--accent-fg); }
 .kz-alert {
   margin: 0;
@@ -387,17 +389,6 @@
   font-size: .8rem;
   line-height: 1.75;
 }
-.kz-lock {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .6rem;
-  padding: .7rem .8rem;
-  border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--border));
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--warn) 9%, var(--surface-1));
-}
-.kz-lock p { flex: 1 1 14rem; margin: 0; color: var(--text); font-size: .8rem; line-height: 1.75; }
 .kz-callout {
   display: grid;
   gap: .6rem;
@@ -441,63 +432,10 @@
 .kz-more__body { display: grid; gap: .5rem; padding: 0 .2rem .4rem; color: var(--text-3); font-size: .78rem; line-height: 1.85; }
 .kz-more__body p { margin: 0; }
 
-/* A folded row (kit FoldRow): the summary is the row's own title line, so a
-   closed fold reads like any other row (title + current values). <details> is
-   kept display:block so no engine depends on grid/flex support for it. */
-.kz-row.kz-fold { display: block; }
-.kz-fold > .kz-row__body { margin-top: .55rem; }
-.kz-fold__summary { cursor: pointer; list-style: none; border-radius: 10px; }
-.kz-fold__summary::-webkit-details-marker { display: none; }
-.kz-fold__summary:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
-.kz-fold__chevron {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 32px;
-  height: 32px;
-  margin-inline-start: auto;
-  border-radius: 10px;
-  background: var(--surface-2);
-  color: var(--text-2);
-}
-.kz-fold__chevron::before {
-  content: '';
-  width: 7px;
-  height: 7px;
-  margin-top: -3px;
-  border-inline-start: 1.6px solid currentColor;
-  border-bottom: 1.6px solid currentColor;
-  transform: rotate(45deg);
-  transition: transform var(--dur-base) var(--kz-ease);
-}
-.kz-fold[open] > .kz-fold__summary .kz-fold__chevron::before { margin-top: 3px; transform: rotate(-135deg); }
-.kz-fold__summary:hover .kz-fold__chevron { color: var(--text); background: var(--surface-3); }
-
 /* ---------------------------------------------------------------------------
    Appearance studio
    --------------------------------------------------------------------------- */
 .kz-studio { display: grid; gap: .7rem; }
-.kz-preview {
-  position: relative;
-  isolation: isolate;
-  display: grid;
-  gap: .6rem;
-  overflow: hidden;
-  padding: .8rem;
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  background: var(--bg);
-}
-.kz-preview__atmo { position: absolute; inset: 0; z-index: -1; }
-.kz-preview__top { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
-.kz-preview__eyebrow { margin: 0; color: var(--text-2); font-size: .75rem; font-weight: 700; }
-.kz-preview__name { margin: .1rem 0 0; color: var(--text); font-family: var(--font-numeric); font-size: 1.05rem; font-weight: 700; letter-spacing: .08em; text-align: right; }
-.kz-preview__orb { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 12px; box-shadow: 0 10px 24px -12px var(--accent-glow); }
-.kz-preview__foot { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
-.kz-preview__cta { display: inline-flex; align-items: center; min-height: 34px; padding: 0 .9rem; border-radius: 10px; font-size: .8rem; font-weight: 800; }
-.kz-preview__accent-text { font-size: .86rem; font-weight: 800; }
-.kz-preview__checks { display: flex; flex-wrap: wrap; gap: .35rem; }
-.kz-preview__note { margin: 0; color: var(--text-2); font-size: .75rem; line-height: 1.7; }
 
 .kz-accent { display: grid; gap: .55rem; }
 .kz-swatches { display: grid; grid-template-columns: repeat(4, minmax(44px, 48px)); justify-content: space-between; row-gap: .5rem; }
@@ -599,48 +537,7 @@
 }
 .kz-env__label { overflow: hidden; color: var(--text); font-size: .78rem; font-weight: 700; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
 
-.kz-preview__atmo { background: var(--atmosphere); }
-
 .kz-motion { display: grid; gap: .5rem; }
-
-/* ---------------------------------------------------------------------------
-   Navigation preferences
-   --------------------------------------------------------------------------- */
-.kz-dock-editor { display: grid; gap: .5rem; }
-.kz-dock-picker { display: grid; gap: .5rem; }
-.kz-dock-picker > .kz-row-btn { justify-self: end; }
-.kz-dock {
-  display: grid;
-  /* The two editable slots (2nd and 3rd) keep a 44px minimum on narrow phones. */
-  grid-template-columns: minmax(0, 1fr) repeat(2, minmax(44px, 1fr)) repeat(2, minmax(0, 1fr));
-  gap: 2px;
-  padding: 4px;
-  border: 1px solid var(--border-strong);
-  border-radius: 16px;
-  background: var(--surface-input);
-}
-.kz-dock__item {
-  display: flex;
-  min-width: 0;
-  min-height: 48px;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: .15rem;
-  border: 1px solid transparent;
-  border-radius: 12px;
-  color: var(--text-2);
-  font-size: .75rem;
-  font-weight: 700;
-  line-height: 1.3;
-  text-align: center;
-}
-.kz-dock__item > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.kz-dock__item[data-fixed='true'] { color: var(--text-3); }
-button.kz-dock__item { border-style: dashed; border-color: color-mix(in srgb, var(--accent-fg) 30%, transparent); color: var(--text); }
-button.kz-dock__item[aria-expanded='true'] { border-style: solid; border-color: var(--accent-fg); background: color-mix(in srgb, var(--accent) 18%, var(--surface-2)); }
-button.kz-dock__item svg { color: var(--accent-fg); }
-button.kz-dock__item:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 1px; }
 
 /* ---------------------------------------------------------------------------
    Data and backups
@@ -740,11 +637,24 @@ button.kz-dock__item:focus-visible { outline: 2px solid var(--accent-fg); outlin
 .kz-danger__btn:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ---------------------------------------------------------------------------
-   About
+   About: one line under the categories
    --------------------------------------------------------------------------- */
-.kz-signature { display: flex; align-items: center; gap: .85rem; padding: .2rem 0; }
-.kz-signature__name { margin: 0; color: var(--text); font-family: var(--font-numeric); font-size: .86rem; font-weight: 700; text-align: right; }
-.kz-signature__build { margin: .15rem 0 0; color: var(--text-3); font-size: .75rem; text-align: right; }
+.kz-about { display: flex; justify-content: center; padding: .1rem 0 .4rem; scroll-margin-top: calc(var(--kz-chrome) + 12px); }
+.kz-about__line {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .3rem .6rem;
+  min-height: 44px;
+  padding: .35rem .9rem;
+  border-radius: var(--r-pill);
+  color: var(--text-3);
+  font-size: .75rem;
+  line-height: 1.5;
+}
+.kz-about__mark { display: inline-grid; place-items: center; color: var(--accent-fg); }
+.kz-about__name { color: var(--text-2); font-weight: 700; letter-spacing: .02em; }
 
 /* ---------------------------------------------------------------------------
    Motion: one-shot highlights only when motion is allowed
@@ -752,7 +662,12 @@ button.kz-dock__item:focus-visible { outline: 2px solid var(--accent-fg); outlin
 @media (prefers-reduced-motion: no-preference) {
   :root:not([data-motion='standard']) [data-setting-row][data-hit='true']::after { animation: kz-hit 2.1s var(--kz-ease) both; }
   :root:not([data-motion='standard']) .kz-swatch:active { transform: scale(.94); }
-  :root:not([data-motion='standard']) .kz-section__icon[data-saved='true'] svg { animation: kz-pop 320ms var(--kz-ease) both; }
+  :root:not([data-motion='standard']) .kz-cat__panel:not([hidden]) { animation: kz-cat-open 220ms var(--kz-ease) both; }
+  :root:not([data-motion='standard']) .kz-cat__icon[data-saved='true'] svg { animation: kz-pop 320ms var(--kz-ease) both; }
+}
+@keyframes kz-cat-open {
+  from { opacity: 0; transform: translateY(-4px); }
+  to { opacity: 1; transform: none; }
 }
 @keyframes kz-pop {
   from { transform: scale(.6); opacity: 0; }
@@ -765,12 +680,11 @@ button.kz-dock__item:focus-visible { outline: 2px solid var(--accent-fg); outlin
   100% { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .kz-index, .kz-switch__thumb, .kz-switch__track, .kz-section__icon, .kz-seg__option, .kz-index__chip,
-  .kz-more > summary::before, .kz-fold__chevron::before { transition: none; }
+  .kz-switch__thumb, .kz-switch__track, .kz-seg__option, .kz-cat__icon,
+  .kz-cat__chevron::before, .kz-more > summary::before { transition: none; }
 }
-:root[data-motion='standard'] .kz-index,
 :root[data-motion='standard'] .kz-switch__thumb,
-:root[data-motion='standard'] .kz-section__icon,
-:root[data-motion='standard'] .kz-more > summary::before,
-:root[data-motion='standard'] .kz-fold__chevron::before { transition: none; }
+:root[data-motion='standard'] .kz-cat__icon,
+:root[data-motion='standard'] .kz-cat__chevron::before,
+:root[data-motion='standard'] .kz-more > summary::before { transition: none; }
 

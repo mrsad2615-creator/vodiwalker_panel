@@ -1,9 +1,9 @@
 /* ===========================================================================
-   KAIROS · Living scenes for dashboard, tasks, habits, projects, focus,
-   analytics and motivation. Same contract as room-scenes.css: decorative
-   only, theme colours only (inside .room-scene the accent tokens point at the
-   room signature), still at STANDARD and under reduced motion, transform /
-   opacity loops (plus one-shot stroke draws, as in the other scenes).
+   KAIROS · The home board's living scene (the orrery). Since R19 the other
+   rooms open without scene artwork. Same contract as room-scenes.css:
+   decorative only, theme colours only (inside .room-scene the accent tokens
+   point at the room signature), still at STANDARD and under reduced motion,
+   transform / opacity loops plus one-shot stroke draws.
    =========================================================================== */
 
 /* ---------- Dashboard · orrery ---------- */
@@ -19,91 +19,7 @@
 .sd-sun__corona { fill: none; stroke: color-mix(in oklab, var(--accent-fg) 40%, transparent); stroke-width: 0.8; stroke-dasharray: 2 3.5; transform-origin: 100px 86px; }
 .sd-sun { transform-origin: 100px 86px; }
 
-/* ---------- Tasks · prism ---------- */
-.st-beam { stroke-linecap: round; opacity: 0.85; }
-.st-lane[data-empty='true'] .st-beam { opacity: 0.25; }
-.st-lane[data-lane='high'] .st-pulse { fill: color-mix(in oklab, var(--accent-fg) 40%, white); }
-.st-pulse { fill: var(--accent-fg); opacity: 0.9; }
-.st-out { stroke-linecap: round; }
-.st-out-pulse { fill: color-mix(in oklab, var(--accent-fg) 30%, white); opacity: 0; }
-.st-prism__glass { opacity: 0.85; }
-.st-prism__edge { fill: none; stroke: color-mix(in oklab, var(--accent-fg) 70%, white); stroke-width: 1; stroke-linejoin: round; }
-.st-prism__facet { stroke: color-mix(in oklab, var(--accent-fg) 50%, transparent); stroke-width: 0.7; }
-.st-core { fill: color-mix(in oklab, var(--accent-fg) 35%, white); transform-origin: 96px 88px; filter: drop-shadow(0 0 4px var(--accent-fg)); }
-
-/* ---------- Habits · helix ---------- */
-.sh-bar { stroke-width: 1.3; stroke-linecap: round; opacity: calc(0.18 + var(--rung, 0) * 0.7); }
-.sh-node { stroke-width: 0.8; }
-.sh-node--a { fill: color-mix(in oklab, var(--accent-fg) calc(35% + var(--rung, 0) * 60%), var(--bg)); stroke: var(--accent-fg); }
-.sh-node--b { fill: color-mix(in oklab, var(--accent) 70%, var(--bg)); stroke: color-mix(in oklab, var(--accent-fg) 60%, transparent); }
-.sh-rung[data-full='true'] .sh-node--a { filter: drop-shadow(0 0 3px var(--accent-fg)); }
-.sh-today { fill: none; stroke: var(--accent-fg); stroke-width: 1; opacity: 0.7; transform-box: fill-box; transform-origin: center; }
-
-/* ---------- Projects · skyline ---------- */
-.sp-blueprint { fill: color-mix(in oklab, var(--accent-fg) 5%, transparent); stroke: color-mix(in oklab, var(--accent-fg) 45%, transparent); stroke-width: 0.8; stroke-dasharray: 2 2.5; }
-.sp-built { stroke: color-mix(in oklab, var(--accent-fg) 80%, white); stroke-width: 0.7; }
-.sp-windows rect { fill: color-mix(in oklab, var(--accent-fg) 25%, white); opacity: 0.85; }
-.sp-warning { fill: var(--warn); }
-.sp-beacon__halo { fill: color-mix(in oklab, var(--accent-fg) 30%, transparent); transform-box: fill-box; transform-origin: center; }
-.sp-beacon__core { fill: color-mix(in oklab, var(--accent-fg) 30%, white); }
-.sp-ground { stroke: color-mix(in oklab, var(--accent-fg) 55%, transparent); stroke-width: 1; }
-.sp-city rect { fill: color-mix(in oklab, var(--accent) 55%, transparent); opacity: 0.32; }
-.sp-searchlight { opacity: 0.8; }
-
-/* ---------- Focus · breathing nebula ---------- */
-.room-scene[data-scene='focus'][data-state='active'] { --scene-tempo: 1.1; }
-.sf-breath { fill: none; stroke: color-mix(in oklab, var(--accent-fg) 55%, transparent); stroke-width: 0.9; opacity: 0.5; }
-.sf-today { fill: none; stroke: color-mix(in oklab, var(--accent-fg) 55%, var(--accent)); stroke-width: 1.6; stroke-linecap: round; }
-.sf-session { fill: none; stroke: var(--accent-fg); stroke-width: 2.6; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--accent-fg)); }
-.sf-head { fill: color-mix(in oklab, var(--accent-fg) 35%, white); transform-box: fill-box; transform-origin: center; }
-.sf-mote circle { fill: color-mix(in oklab, var(--accent-fg) 45%, white); opacity: 0.85; }
-
-/* ---------- Analytics · spectrum ---------- */
-.sa-bar[data-today='true'] .sa-bar__fill { stroke: color-mix(in oklab, var(--accent-fg) 60%, white); stroke-width: 0.8; }
-.sa-base { stroke: color-mix(in oklab, var(--accent-fg) 40%, transparent); stroke-width: 0.8; }
-.sa-trend { fill: none; stroke: color-mix(in oklab, var(--accent-fg) 40%, white); stroke-width: 1.4; stroke-linecap: round; stroke-dasharray: 1 1; filter: drop-shadow(0 0 3px var(--accent-fg)); }
-.sa-cursor { opacity: 0.9; }
-
-/* ---------- Motivation · agora ---------- */
-.sm-beam { opacity: 0.65; }
-.sm-spark { fill: color-mix(in oklab, var(--accent-fg) 30%, white); opacity: 0; }
-.sm-thread { stroke: color-mix(in oklab, var(--accent-fg) 35%, transparent); stroke-width: 0.7; stroke-dasharray: 1.5 3; }
-.sm-cluster[data-active='true'] .sm-thread { stroke: var(--accent-fg); stroke-dasharray: none; }
-.sm-runner { fill: var(--accent-fg); opacity: 0; }
-.sm-voice { fill: color-mix(in oklab, var(--accent-fg) 55%, white); opacity: 0.55; }
-.sm-cluster[data-active='true'] .sm-voice { opacity: 1; }
-.sm-aura { opacity: 0.6; }
-.sm-cluster[data-active='true'] .sm-aura { opacity: 1; }
-.sm-beacon { fill: color-mix(in oklab, var(--accent-fg) 30%, white); filter: drop-shadow(0 0 5px var(--accent-fg)); }
-
-@keyframes st-travel {
-  0% { opacity: 0; transform: translate(0, 0); }
-  12% { opacity: 1; }
-  85% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--dx), var(--dy)); }
-}
-@keyframes st-exit {
-  0% { opacity: 0; transform: translateX(0); }
-  15% { opacity: 1; }
-  100% { opacity: 0; transform: translateX(-82px); }
-}
-@keyframes sh-turn { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(-1); } }
-@keyframes sp-sweep { from { transform: rotate(-32deg); } to { transform: rotate(32deg); } }
-@keyframes sf-breathe { 0%, 100% { opacity: 0.22; transform: scale(0.9); } 50% { opacity: 0.75; transform: scale(1.12); } }
-@keyframes sa-grow { from { transform: scaleY(0); } }
-@keyframes sa-scan { from { transform: translateX(0); } to { transform: translateX(172px); } }
-@keyframes sa-today { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
-@keyframes sm-rise { 0% { opacity: 0; transform: translateY(0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateY(-84px); } }
-@keyframes sm-run {
-  0% { opacity: 0; transform: translate(0, 0); }
-  15% { opacity: 1; }
-  90% { opacity: 1; }
-  100% { opacity: 0; transform: translate(var(--dx), var(--dy)); }
-}
-@keyframes sm-flicker { 0%, 100% { opacity: 0.55; transform: scaleY(1); } 50% { opacity: 0.85; transform: scaleY(1.06); } }
-
 @media (prefers-reduced-motion: no-preference) {
-  /* dashboard */
   :root:not([data-motion='standard']) .room-scene .sd-arc { animation: scene-draw calc(1.4s * var(--scene-tempo)) cubic-bezier(0.22, 1, 0.36, 1) both; }
   :root:not([data-motion='standard']) .room-scene .sd-comet { animation: scene-spin calc(var(--sd-speed, 12s) * var(--scene-tempo)) linear infinite; }
   :root:not([data-motion='standard']) .room-scene .sd-moon { animation: scene-spin calc(5s * var(--scene-tempo)) linear infinite; }
@@ -111,41 +27,4 @@
   :root:not([data-motion='standard']) .room-scene .sd-sun__corona { animation: scene-spin calc(40s * var(--scene-tempo)) linear infinite; }
   :root:not([data-motion='standard']) .room-scene .sd-sun { animation: scene-breathe calc(4.8s * var(--scene-tempo)) ease-in-out infinite; }
   :root:not([data-motion='standard']) .room-scene .sd-halo { animation: scene-glow calc(6s * var(--scene-tempo)) ease-in-out infinite; }
-
-  /* tasks */
-  :root:not([data-motion='standard']) .room-scene .st-pulse { animation: st-travel calc(3.45s * var(--scene-tempo)) linear infinite; }
-  :root:not([data-motion='standard']) .room-scene .st-out-pulse { animation: st-exit calc(2.8s * var(--scene-tempo)) linear infinite; }
-  :root:not([data-motion='standard']) .room-scene .st-prism__glass { animation: scene-shimmer calc(4.2s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .st-core { animation: scene-breathe calc(2.6s * var(--scene-tempo)) ease-in-out infinite; }
-
-  /* habits */
-  :root:not([data-motion='standard']) .room-scene .sh-rung { animation: sh-turn calc(7.2s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sh-today { animation: scene-pulse-ring calc(2.4s * var(--scene-tempo)) ease-out infinite; }
-
-  /* projects */
-  :root:not([data-motion='standard']) .room-scene .sp-tower { animation: scene-rise calc(1s * var(--scene-tempo)) cubic-bezier(0.22, 1, 0.36, 1) both; }
-  :root:not([data-motion='standard']) .room-scene .sp-windows { animation: scene-fire calc(4.4s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sp-searchlight { animation: sp-sweep calc(9s * var(--scene-tempo)) ease-in-out infinite alternate; }
-  :root:not([data-motion='standard']) .room-scene .sp-beacon__halo { animation: scene-pulse-ring calc(2.2s * var(--scene-tempo)) ease-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sp-warning { animation: scene-fire calc(1.3s * var(--scene-tempo)) ease-in-out infinite; }
-
-  /* focus */
-  :root:not([data-motion='standard']) .room-scene .sf-breath { animation: sf-breathe calc(8s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sf-mote { animation: scene-spin calc(var(--sf-speed, 16s) * var(--scene-tempo)) linear infinite; }
-  :root:not([data-motion='standard']) .room-scene .sf-core { animation: scene-breathe calc(8s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sf-head { animation: scene-node-pulse calc(1.6s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sf-today { animation: scene-draw calc(1.6s * var(--scene-tempo)) cubic-bezier(0.22, 1, 0.36, 1) both; }
-
-  /* analytics */
-  :root:not([data-motion='standard']) .room-scene .sa-bar { animation: sa-grow calc(0.9s * var(--scene-tempo)) cubic-bezier(0.22, 1, 0.36, 1) both; }
-  :root:not([data-motion='standard']) .room-scene .sa-bar[data-today='true'] .sa-bar__fill { animation: sa-today calc(2.2s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sa-trend { animation: scene-draw calc(1.8s * var(--scene-tempo)) ease-out 0.5s both; }
-  :root:not([data-motion='standard']) .room-scene .sa-cursor { animation: sa-scan calc(7s * var(--scene-tempo)) ease-in-out infinite alternate; }
-
-  /* motivation */
-  :root:not([data-motion='standard']) .room-scene .sm-beam { animation: sm-flicker calc(3.6s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sm-spark { animation: sm-rise calc(2.7s * var(--scene-tempo)) ease-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sm-runner { animation: sm-run calc(3.2s * var(--scene-tempo)) ease-in infinite; }
-  :root:not([data-motion='standard']) .room-scene .sm-voice { animation: scene-star calc(3s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sm-beacon__halo { animation: scene-breathe calc(3.2s * var(--scene-tempo)) ease-in-out infinite; }
 }

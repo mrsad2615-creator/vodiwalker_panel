@@ -51,8 +51,6 @@ import { parseIcsWithDiagnostics, type IcsParseResult } from '@/lib/ics';
 import { readFileText } from '@/lib/backup';
 import { importCalendarEvents, planCalendarImport } from '@/lib/calendarImport';
 import { YearOverview } from './YearOverview';
-import { CalendarScene } from '@/components/scenes/CalendarScene';
-import { useMinuteOfDay } from '@/components/scenes/useMinuteClock';
 
 type CalendarViewMode = 'year' | 'month' | 'week' | 'day';
 
@@ -139,16 +137,9 @@ export function CalendarPage() {
   const leadingBlanks = getPersianWeekdayIndex(firstDayKey);
 
   const weekKeys = useMemo(() => getPersianWeekKeys(selectedDateKey), [selectedDateKey]);
-  const nowMinutes = useMinuteOfDay();
   const monthKeys = useMemo(() => getDateKeysInJalaaliMonth(viewYear, viewMonth), [viewYear, viewMonth]);
   // Roving tab stop: exactly one day of the visible month is tabbable.
   const tabbableKey = monthKeys.includes(selectedDateKey) ? selectedDateKey : monthKeys.includes(todayKey) ? todayKey : monthKeys[0];
-  const skyDays = useMemo(() => monthKeys.map((key) => ({
-    key,
-    today: key === todayKey,
-    past: key < todayKey,
-    busy: (tasksByDate.get(key)?.length ?? 0) > 0,
-  })), [monthKeys, todayKey, tasksByDate]);
   // Workload density, 0–3, relative to the busiest day on screen: tasks count
   // fully, focus adds one point per 30 minutes.
   const loadLevel = useMemo(() => {
@@ -384,7 +375,6 @@ export function CalendarPage() {
           { label: 'عادت ماه', value: <Numeric value={monthStats.habits} /> },
           { label: 'تمرکز ماه', value: <Numeric value={formatDurationShort(monthStats.focus)} /> },
         ]}
-        scene={<CalendarScene minutes={nowMinutes} days={skyDays} />}
       >
         <div className="calendar-hero-row">
           <div className="calendar-today-tile">

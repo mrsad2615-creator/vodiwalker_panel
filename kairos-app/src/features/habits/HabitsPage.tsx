@@ -45,7 +45,6 @@ import { useApp } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { HabitsScene } from '@/components/scenes/HabitsScene';
 import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { HabitIcon } from '@/components/ui/KairosMark';
@@ -408,7 +407,6 @@ export function HabitsPage() {
           { label: 'پایداری دو هفته', value: <><Numeric value={helixConsistency} /><span className="flagship-unit">٪</span></> },
           { label: 'عادت فعال', value: <Numeric value={activeHabits.length} /> },
         ]}
-        scene={<HabitsScene days={helixDays} />}
       />
 
       <SmartLens section="habits" />

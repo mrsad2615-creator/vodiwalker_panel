@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { revealLinkedControl, useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { m } from 'framer-motion';
 import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Planet, Plus, Timer } from '@/components/ui/icons';
 import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
@@ -70,6 +71,8 @@ import { buildDayPlan } from '@/lib/planner';
 import { DayPlanSheet } from './DayPlanSheet';
 import { RecentTimeChanges } from './RecentTimeChanges';
 import { readStoredMode, storeMode } from '@/lib/homeMode';
+
+const HOME_LINKS: readonly RoomLink[] = ['home-layout'];
 
 export function DashboardPage() {
   const { setActiveTab, openCreateTask, openEditTask, settings, pushToast } = useApp();
@@ -228,6 +231,9 @@ export function DashboardPage() {
     if (habit) void handleQuickHabitAction(habit, log);
   };
 
+  // Settings search hands over here for «چیدمان صفحهٔ خانه» (R19).
+  useRoomLink(HOME_LINKS, () => revealLinkedControl('home-layout-switch'));
+
   const chooseMode = (mode: HomeMode) => {
     setBoardMode(mode);
     storeMode(mode);
@@ -350,8 +356,9 @@ export function DashboardPage() {
 
       {/* ── BOARD MODE ─────────────────────────────────────────────────────
           The first screen is a board, not a fixed page: three honest layouts
-          over the same data. */}
-      <div className="flex items-center gap-1.5">
+          over the same data. The only place to choose it (settings search
+          links here, R19). */}
+      <div id="home-layout-switch" role="group" aria-label="چیدمان خانه" className="flex items-center gap-1.5">
         {(
           [
             { id: 'cinematic', label: 'سینمایی' },

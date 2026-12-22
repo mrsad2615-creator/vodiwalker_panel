@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { openSettingsCategory } from '@/test/helpers/settings';
 import { fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { clearAllUserData, createTask, db, ensureSettings, exportBackup } from '@/lib/db';
@@ -63,6 +64,7 @@ describe('hide and restore samples', () => {
     await screen.findByText(sample.title);
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: 'بخش تنظیمات' }));
+    await openSettingsCategory('عیب‌یابی');
     const toggle = await screen.findByRole('switch', { name: 'نمایش داده‌های نمونه' });
     expect(toggle).toHaveAttribute('aria-checked', 'true');
     fireEvent.click(toggle);

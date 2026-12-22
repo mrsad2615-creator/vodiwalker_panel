@@ -3,6 +3,7 @@ import { MoreHorizontal, Sliders } from '@/components/ui/icons';
 import type { NavTab } from '@/types/domain';
 import { applySectionAppearance } from '@/lib/sections';
 import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
+import { useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { INITIAL_CHROME, resolveScrollChrome, type ScrollChrome } from '@/lib/scrollChrome';
 import { useApp } from '@/context/AppContext';
 import { KairosMarkTile } from '@/components/ui/KairosMark';
@@ -21,6 +22,8 @@ import { SIGNATURE_HUES } from '@/lib/sectionSignature';
 import { LivingBackdrop } from './LivingBackdrop';
 import { DESTINATIONS } from './destinations';
 
+
+const DOCK_LINKS: readonly RoomLink[] = ['dock'];
 
 export function AppShell({ children }: { children: ReactNode }) {
   const {
@@ -145,6 +148,14 @@ export function AppShell({ children }: { children: ReactNode }) {
   }, [searchOpen, setSearchOpen]);
 
   const shortcuts = normalizeShortcuts(settings.navShortcuts);
+
+  // Settings search hands over here for «میان‌برهای نوار پایین» (R19): the sheet
+  // is the one place to edit them, so open it straight into the editor.
+  useRoomLink(DOCK_LINKS, () => {
+    setDraftShortcuts(normalizeShortcuts(settings.navShortcuts));
+    setEditingNav(true);
+    setMoreOpen(true);
+  });
   const primaryTabs = DESTINATIONS.filter((item) => item.id === 'dashboard');
   for (const id of shortcuts.slice(0, 2)) {
     const item = DESTINATIONS.find((destination) => destination.id === id);
@@ -369,23 +380,23 @@ export function AppShell({ children }: { children: ReactNode }) {
             >
               <div className="luxury-glass-sheet max-h-[80dvh] overflow-y-auto p-2">
                 <div className="flex items-center justify-between gap-2 px-3 py-3">
-                  <div><p className="text-sm font-bold text-[var(--text)]">همهٔ بخش‌ها</p><p className="mt-1 text-[10px] text-[var(--text-3)]">میان‌برهای نوار پایین را خودت انتخاب کن</p></div>
-                  <button type="button" onClick={() => { setDraftShortcuts(normalizeShortcuts(settings.navShortcuts)); setEditingNav((value) => !value); }} className="flex items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-[10px] text-[var(--accent-fg)]"><Sliders size={15} /> شخصی‌سازی</button>
+                  <div><p className="text-sm font-bold text-[var(--text)]">همهٔ بخش‌ها</p><p className="mt-1 text-xs text-[var(--text-3)]">میان‌برهای نوار پایین را خودت انتخاب کن</p></div>
+                  <button type="button" aria-expanded={editingNav} aria-controls="shell-shortcut-editor" onClick={() => { setDraftShortcuts(normalizeShortcuts(settings.navShortcuts)); setEditingNav((value) => !value); }} className="flex min-h-11 items-center gap-1 rounded-xl border border-[var(--border)] px-3 py-2 text-xs text-[var(--accent-fg)]"><Sliders size={15} aria-hidden="true" /> شخصی‌سازی</button>
                 </div>
                 {editingNav && (
-                  <div className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
-                    <p className="text-[10px] leading-5 text-[var(--text-2)]">خانه، دستیار و فهرست ثابت‌اند؛ دو میان‌بر نمایان را انتخاب کن. میان‌برهای قبلی حفظ شده‌اند و همهٔ بخش‌ها در فهرست در دسترس‌اند. انتخاب تکراری جای دو مورد را عوض می‌کند.</p>
+                  <div id="shell-shortcut-editor" className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3">
+                    <p className="text-xs leading-5 text-[var(--text-2)]">خانه، دستیار و فهرست ثابت‌اند؛ دو میان‌بر نمایان را انتخاب کن. میان‌برهای قبلی حفظ شده‌اند و همهٔ بخش‌ها در فهرست در دسترس‌اند. انتخاب تکراری جای دو مورد را عوض می‌کند.</p>
                     {draftShortcuts.slice(0, 2).map((id, index) => (
-                      <label key={index} className="flex items-center justify-between gap-3 text-[11px] text-[var(--text-2)]">
+                      <label key={index} className="flex items-center justify-between gap-3 text-xs text-[var(--text-2)]">
                         <span>میان‌بر {index + 1}</span>
-                        <select aria-label={`میان‌بر ${index + 1}`} value={id} onChange={(event) => setDraftShortcuts((current) => changeShortcut(current, index, event.target.value as ShortcutTab))} className="luxury-input max-w-[65%] py-1 text-xs">
+                        <select aria-label={`میان‌بر ${index + 1}`} value={id} onChange={(event) => setDraftShortcuts((current) => changeShortcut(current, index, event.target.value as ShortcutTab))} className="luxury-input min-h-11 max-w-[65%] py-1 text-xs">
                           {SHORTCUTS.map((tab) => <option key={tab} value={tab}>{DESTINATIONS.find((item) => item.id === tab)?.label}</option>)}
                         </select>
                       </label>
                     ))}
                     <div className="flex gap-2">
-                      <button type="button" disabled={savingNav} onClick={async () => { setSavingNav(true); try { await updateSettings({ navShortcuts: draftShortcuts }); setEditingNav(false); pushToast({ title: 'میان‌برها ذخیره شدند', tone: 'success' }); } catch { pushToast({ title: 'ذخیره انجام نشد', tone: 'warning' }); } finally { setSavingNav(false); } }} className="btn-royal rounded-xl px-3 py-2 text-[11px] disabled:opacity-50">ذخیرهٔ میان‌برها</button>
-                      <button type="button" onClick={() => setEditingNav(false)} className="btn-ghost-luxury rounded-xl px-3 py-2 text-[11px]">انصراف</button>
+                      <button type="button" disabled={savingNav} onClick={async () => { setSavingNav(true); try { await updateSettings({ navShortcuts: draftShortcuts }); setEditingNav(false); pushToast({ title: 'میان‌برها ذخیره شدند', tone: 'success' }); } catch { pushToast({ title: 'ذخیره انجام نشد', tone: 'warning' }); } finally { setSavingNav(false); } }} className="btn-royal min-h-11 rounded-xl px-3 py-2 text-xs disabled:opacity-50">ذخیرهٔ میان‌برها</button>
+                      <button type="button" onClick={() => setEditingNav(false)} className="btn-ghost-luxury min-h-11 rounded-xl px-3 py-2 text-xs">انصراف</button>
                     </div>
                   </div>
                 )}

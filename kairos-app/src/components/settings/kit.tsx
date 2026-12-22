@@ -17,40 +17,68 @@ import { Switch, type SwitchProps } from './Switch';
 export type KitTone = 'neutral' | 'ok' | 'warn' | 'danger' | 'accent';
 
 /* ---------------------------------------------------------------------------
-   Section
+   Category (R19): one purpose group, closed until the user opens it
    --------------------------------------------------------------------------- */
 
-interface SettingsSectionProps {
-  /** Literal DOM id: the index, the search and the tests all address it. */
+interface SettingsCategoryProps {
+  /** Literal DOM id: the search and the tests address it. */
   id: string;
   icon: PhosphorIcon;
   title: string;
-  description?: ReactNode;
-  tone?: 'default' | 'danger';
-  /** True for a moment after this section saved something: the icon tile turns into a check. */
+  /** The current values in one line, readable while the category is closed. */
+  summary: ReactNode;
+  /** Beside the title only when something needs the user (a stale backup, blocked reminders). */
+  attention?: ReactNode;
+  open: boolean;
+  onToggle: (next: boolean) => void;
+  /** True for a moment after this category saved something: the icon tile turns into a check. */
   saved?: boolean;
-  /** Status next to the title, for example a pill (wraps under it when space runs out). */
-  aside?: ReactNode;
+  /** `quiet` for the troubleshooting fold: the same behaviour with less visual weight. */
+  tone?: 'default' | 'quiet';
   children: ReactNode;
 }
 
-export function SettingsSection({ id, icon: Icon, title, description, tone = 'default', saved = false, aside, children }: SettingsSectionProps) {
+/**
+ * A settings category, closed by default (WAI-ARIA accordion pattern): the
+ * heading holds one disclosure button whose name is its visible text — the
+ * title first, then the attention pill and the summary — so speech input can
+ * say the title (WCAG 2.5.3) and a screen reader hears the current state with
+ * it. The region is named by the title alone. The panel is rendered only while
+ * open, so the closed room stays short and cheap; edits still in flight are
+ * flushed when a category closes (NumberTile, the name field).
+ */
+export function SettingsCategory({ id, icon: Icon, title, summary, attention, open, onToggle, saved = false, tone = 'default', children }: SettingsCategoryProps) {
   const titleId = `${id}-title`;
+  const summaryId = `${id}-summary`;
+  const panelId = `${id}-panel`;
   return (
-    <section id={id} tabIndex={-1} aria-labelledby={titleId} className="flagship-panel settings-group kz-section" data-tone={tone}>
-      <header className="kz-section__head">
-        <span className="kz-section__icon" data-saved={saved || undefined} aria-hidden="true">
-          {saved ? <Check size={19} weight="bold" /> : <Icon size={19} weight="duotone" />}
-        </span>
-        <div className="kz-section__heading">
-          <div className="kz-section__title-line">
-            <h2 id={titleId} className="kz-section__title">{title}</h2>
-            {aside}
-          </div>
-          {description && <p className="kz-section__desc">{description}</p>}
-        </div>
-      </header>
-      {children}
+    <section id={id} tabIndex={-1} aria-labelledby={titleId} className="flagship-panel settings-group kz-cat" data-open={open ? 'true' : 'false'} data-tone={tone}>
+      <h2 className="kz-cat__heading">
+        <button
+          type="button"
+          className="kz-cat__toggle"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => onToggle(!open)}
+        >
+          <span className="kz-cat__icon" data-saved={saved || undefined} aria-hidden="true">
+            {saved ? <Check size={19} weight="bold" /> : <Icon size={19} weight="duotone" />}
+          </span>
+          <span className="kz-cat__copy">
+            {/* The spaces keep the words apart in the accessible name; flex and grid drop them from layout. */}
+            <span className="kz-cat__title-line">
+              <span id={titleId} className="kz-cat__title">{title}</span>
+              {attention && <>{' '}<span className="kz-cat__attention">{attention}</span></>}
+            </span>
+            {' '}
+            <span id={summaryId} className="kz-cat__summary">{summary}</span>
+          </span>
+          <span className="kz-cat__chevron" aria-hidden="true" />
+        </button>
+      </h2>
+      <div id={panelId} className="kz-cat__panel" hidden={!open}>
+        {open && children}
+      </div>
     </section>
   );
 }
@@ -329,38 +357,6 @@ export function NumberTile({ anchor, title, unit, value, onCommit, delay = 450, 
 
 export function StatusPill({ tone = 'neutral', children }: { tone?: KitTone; children: ReactNode }) {
   return <span className="kz-pill" data-tone={tone}>{children}</span>;
-}
-
-interface FoldRowProps {
-  /** SETTINGS_INDEX id: search lands here and opens the fold (see revealInScroller). */
-  anchor?: string;
-  icon?: PhosphorIcon;
-  title: string;
-  /** One-line summary of the current values, readable while the row is closed. */
-  summary: ReactNode;
-  children: ReactNode;
-}
-
-/**
- * A row that keeps rarely changed settings one tap away. Closed, it shows the
- * title and a summary of the current values; open, it shows the controls.
- * Native <details>/<summary>: keyboard and screen-reader support (expanded
- * state) come from the platform, and closed content is not rendered or focusable.
- */
-export function FoldRow({ anchor, icon: Icon, title, summary, children }: FoldRowProps) {
-  return (
-    <details id={anchor ? settingRowId(anchor) : undefined} data-setting-row={anchor} className="kz-row kz-fold">
-      <summary className="kz-row__line kz-fold__summary">
-        {Icon && <span className="kz-row__icon" aria-hidden="true"><Icon size={17} weight="duotone" /></span>}
-        <span className="kz-row__copy">
-          <span className="kz-row__title">{title}</span>
-          <span className="kz-row__hint">{summary}</span>
-        </span>
-        <span className="kz-fold__chevron" aria-hidden="true" />
-      </summary>
-      <div className="kz-row__body">{children}</div>
-    </details>
-  );
 }
 
 /** Collapsed detail text: the page stays scannable, the fine print stays one tap away. */

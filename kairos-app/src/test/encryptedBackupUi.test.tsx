@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { completeFirstRun } from '@/test/helpers/firstRun';
+import { openSettingsCategory } from '@/test/helpers/settings';
 import { clearAllUserData, createTask, db, exportBackup } from '@/lib/db';
 import { encryptBackup } from '@/lib/backupCrypto';
 
@@ -28,7 +29,7 @@ describe('encrypted restore UI', () => {
     await screen.findByTestId('home-ready');
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: /^بخش تنظیمات$/ }));
-    await screen.findByText('ذخیره‌سازی آفلاین و پشتیبان‌گیری');
+    await openSettingsCategory('داده‌های من');
     const input = document.querySelector('input[type="file"][accept="application/json"]') as HTMLInputElement;
     fireEvent.change(input, { target: { files: [new File([JSON.stringify(envelope)], 'backup.json')] } });
     const prompt = await screen.findByRole('region', { name: 'گذرواژهٔ پشتیبان' });

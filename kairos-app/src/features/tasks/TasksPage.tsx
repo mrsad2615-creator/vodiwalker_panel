@@ -45,7 +45,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { MotionPop } from '@/components/motion/SectionMotion';
 import { TaskConstellation } from '@/components/tasks/TaskConstellation';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { TasksScene } from '@/components/scenes/TasksScene';
 import { SmartLens } from '@/components/intel/SmartLens';
 
 type TaskViewMode = 'list' | 'kanban' | 'eisenhower' | 'archive';
@@ -104,16 +103,6 @@ export function TasksPage() {
   }, [tasks]);
 
   const completionRate = counts.total ? Math.round((counts.done / counts.total) * 100) : 0;
-  // Open work by priority: the three beams entering the prism.
-  const openByPriority = useMemo(() => {
-    const open = tasks.filter((t) => !t.archived && t.status !== 'completed');
-    return {
-      high: open.filter((t) => t.priority === 'high').length,
-      medium: open.filter((t) => t.priority === 'medium').length,
-      low: open.filter((t) => t.priority !== 'high' && t.priority !== 'medium').length,
-    };
-  }, [tasks]);
-
   const handleStatusChange = async (task: Task, nextStatus: TaskStatus) => {
     const { spawnedNext } = await setTaskStatus(task.id, nextStatus);
     void triggerHaptic(nextStatus === 'completed' ? 'success' : 'light', settings.hapticsEnabled);
@@ -401,7 +390,6 @@ export function TasksPage() {
           { label: 'در حال انجام', value: <Numeric value={counts.inProgress} /> },
           { label: 'در آرشیو', value: <Numeric value={counts.archived} /> },
         ]}
-        scene={<TasksScene high={openByPriority.high} medium={openByPriority.medium} low={openByPriority.low} rate={counts.total ? counts.done / counts.total : 0} />}
       >
         <button type="button" onClick={() => openCreateTask({ defaultDueDate: todayKey })} className="tasks-hero__add tasks-flagship__add">
           <Plus aria-hidden="true" /><span>وظیفه جدید</span>

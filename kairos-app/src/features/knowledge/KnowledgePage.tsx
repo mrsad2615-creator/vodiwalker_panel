@@ -8,7 +8,6 @@ import type { KnowledgeNote } from '@/types/domain';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { SmartLens } from '@/components/intel/SmartLens';
 import { Numeric } from '@/components/ui/Numeric';
-import { KnowledgeScene } from '@/components/scenes/KnowledgeScene';
 import { hashString } from '@/components/scenes/sceneMath';
 import { BookBookmark, Check, Clock, Copy, Graph, Hash, Lightbulb, List, NotePencil, Plus, PushPin, Search, Shuffle, SortAscending, Sparkles, Trash2 } from '@/components/ui/icons';
 import { KnowledgeMap } from './KnowledgeMap';
@@ -265,7 +264,6 @@ export function KnowledgePage() {
         { label: 'برچسب', value: <Numeric value={stats.tags} /> },
         { label: 'واژه', value: <Numeric value={stats.words} /> },
       ]}
-      scene={<KnowledgeScene notes={notes} />}
     >
       <div className="vault-search">
         <label className="sr-only" htmlFor="knowledge-search">جست‌وجوی یادداشت‌ها</label>

@@ -2,10 +2,9 @@
  * Scrolling inside the settings room.
  *
  * The shell scrolls its `<main class="app-scroll">`, not the document, and keeps
- * two things pinned to the top of it: the app bar (which tucks away while the
- * reader scrolls down and returns when they scroll up) and, in this room, the
- * section index. A jump must land below both, or the heading the user asked
- * for ends up hidden under the bars. Everything degrades to plain
+ * the app bar pinned to the top of it (it tucks away while the reader scrolls
+ * down and returns when they scroll up). A jump must land below it, or the
+ * heading the user asked for ends up hidden under the bar. Everything degrades to plain
  * `scrollIntoView` when the shell is absent (tests, embedded renders).
  */
 
@@ -41,7 +40,7 @@ export function openFolds(target: HTMLElement): void {
 }
 
 /**
- * Scrolls `target` into view below the pinned bars.
+ * Scrolls `target` into view below the pinned app bar.
  * `start` aligns the top (sections); `center` centres it (rows from search),
  * but never lets the top of a tall row slide under the bars.
  */
@@ -56,17 +55,15 @@ export function revealInScroller(target: HTMLElement, block: 'start' | 'center')
   const scrollerRect = scroller.getBoundingClientRect();
   const rect = target.getBoundingClientRect();
   const targetTop = rect.top - scrollerRect.top + scroller.scrollTop;
-  const bar = scroller.querySelector<HTMLElement>('.kz-index');
-  const barHeight = bar?.getBoundingClientRect().height ?? 0;
   const gap = 12;
 
   const centred = targetTop - Math.max(0, (scroller.clientHeight - rect.height) / 2);
-  let top = block === 'start' ? targetTop - barHeight - gap : centred;
+  let top = block === 'start' ? targetTop - gap : centred;
   // The app bar comes back when the reader scrolls up, so an upward jump has
   // to clear it as well; a downward jump tucks it away.
   const goingUp = top < scroller.scrollTop;
   const { height: chromeHeight } = readShellChrome(scroller);
-  const cover = barHeight + gap + (goingUp ? chromeHeight : 0);
+  const cover = gap + (goingUp ? chromeHeight : 0);
   top = Math.min(top, targetTop - cover);
   scroller.scrollTo({ top: Math.max(0, top), behavior });
 }

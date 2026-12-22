@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { openSettingsCategory } from '@/test/helpers/settings';
 import { render, screen, within } from '@testing-library/react';
 import { AppProvider } from '@/context/AppContext';
 import { db, ensureSettings } from '@/lib/db';
@@ -14,6 +15,8 @@ beforeEach(async () => {
 describe('accessibility of the measured problem areas', () => {
   it('gives each profile field and notification switch a programmatic name', async () => {
     render(<AppProvider><SettingsPage /></AppProvider>);
+    await openSettingsCategory('روز من');
+    await openSettingsCategory('روی گوشی');
     expect(await screen.findByLabelText('نام نمایشی در داشبورد')).toBeInTheDocument();
     expect(screen.getByLabelText('هدف تمرکز روزانه (دقیقه)')).toBeInTheDocument();
     expect(screen.getByLabelText('هدف وظایف روزانه')).toBeInTheDocument();

@@ -638,7 +638,8 @@ internal fun TestModePanelCard(
 @Composable
 internal fun AppearanceScreen(
     deps: DynovaAppDependencies,
-    bottomInset: Dp
+    bottomInset: Dp,
+    onBack: () -> Unit
 ) {
     val repo = deps.coordinator.settingsRepository
     val settings by repo.settings.collectAsState()
@@ -648,7 +649,8 @@ internal fun AppearanceScreen(
     DynovaPageColumn(
         title = if (isFa) "ظاهر و شیشه مایع" else "Appearance & Liquid Glass",
         subtitle = if (isFa) "تم‌های هماهنگ و تنظیم نور شیشه" else "Coordinated themes and glass lighting",
-        bottomInset = bottomInset
+        bottomInset = bottomInset,
+        onBack = onBack
     ) {
         // Live 3-Theme Selector
         item(key = "themes") {
@@ -749,7 +751,7 @@ internal fun AppearanceScreen(
                         )
                         DynovaDivider()
                         DynovaSettingRow(
-                            icon = DynovaIcons.Layers,
+                            icon = DynovaIcons.Sliders,
                             title = if (isFa) "بهینه‌سازی خودکار شیشه" else "Smart Hardware Scaling",
                             subtitle = if (isFa) "تنظیم ملایم شدت بلور روی دستگاه‌های کم‌مصرف" else "Gracefully tunes glass intensity on low-RAM hardware",
                             active = settings.adaptiveGlassAutoScale,
@@ -775,7 +777,7 @@ internal fun AppearanceScreen(
                         )
                         DynovaDivider()
                         DynovaSettingRow(
-                            icon = DynovaIcons.Sparkle,
+                            icon = DynovaIcons.Aurora,
                             title = if (isFa) "شیدر اپتیکال AGSL و قطره مایع" else "AGSL Liquid Lens & Metaball GPU",
                             subtitle = if (isFa) "انکسار لبه Fresnel و پیوند مایع کپسول دوقلو (اندروید ۱۳+)" else "Hardware SDF Fresnel refraction & liquid droplet merge (Android 13+)",
                             active = settings.agslLiquidShaderEnabled,
@@ -827,7 +829,7 @@ internal fun AppearanceScreen(
                         )
                         DynovaDivider()
                         DynovaSettingRow(
-                            icon = DynovaIcons.Island,
+                            icon = DynovaIcons.Bolt,
                             title = if (isFa) "درخشش لبه (Edge Glow)" else "Monochrome Edge Glow",
                             subtitle = if (isFa) "هاله نوری مونوکروم هنگام رویدادهای مهم" else "Subtle white edge pulse on priority transitions",
                             active = settings.edgeGlowEnabled,
@@ -882,8 +884,7 @@ internal fun AppearanceScreen(
                         ) {
                             GlassButton(
                                 text = if (isFa) "کپی پروفایل" else "Export Preset",
-                                icon = DynovaIcons.Download,
-                                primary = true,
+                                icon = DynovaIcons.Upload,
                                 onClick = {
                                     val json = repo.exportPresetJson()
                                     val ok = IntentLauncherHelper.copyPlainTextToClipboard(
@@ -901,7 +902,7 @@ internal fun AppearanceScreen(
                             )
                             GlassButton(
                                 text = if (isFa) "بازیابی" else "Restore Preset",
-                                icon = DynovaIcons.Upload,
+                                icon = DynovaIcons.Download,
                                 onClick = {
                                     scope.launch {
                                         val raw = IntentLauncherHelper.readPlainTextFromClipboard(ctx).orEmpty()
@@ -989,6 +990,7 @@ private fun ThemePreviewCard(
 internal fun MusicSettingsScreen(
     deps: DynovaAppDependencies,
     bottomInset: Dp,
+    onBack: () -> Unit,
     onOpenListenerSettings: () -> Unit
 ) {
     val coord = deps.coordinator
@@ -1035,6 +1037,7 @@ internal fun MusicSettingsScreen(
             title = if (isFa) "موتور موسیقی DYNOVA" else "DYNOVA Music Engine",
             subtitle = if (isFa) "کنترل دقیق MediaSession، مدیریت چند پلیر و زمان‌سنجی همگام" else "Precision MediaSession control & multi-player intelligence",
             bottomInset = bottomInset,
+            onBack = onBack,
             trailingHeader = {
                 GlassIconBubble(
                     icon = DynovaIcons.Refresh,
@@ -1906,6 +1909,7 @@ internal fun MusicSettingsScreen(
 internal fun NotificationsSettingsScreen(
     deps: DynovaAppDependencies,
     bottomInset: Dp,
+    onBack: () -> Unit,
     onOpenListenerSettings: () -> Unit
 ) {
     val coord = deps.coordinator
@@ -1932,7 +1936,8 @@ internal fun NotificationsSettingsScreen(
         DynovaPageColumn(
             title = if (isFa) "مدیریت اعلان‌ها و حریم خصوصی" else "Notifications & Privacy",
             subtitle = if (isFa) "فیلتر هوشمند برنامه‌ها، حالت تمرکز و تاریخچه اعلان" else "App rules, Focus Mode, privacy shielding & history",
-            bottomInset = bottomInset
+            bottomInset = bottomInset,
+            onBack = onBack
         ) {
             if (!permissions.notificationListenerEnabled || !permissions.notificationListenerConnected) {
                 item(key = "notif_perm") {

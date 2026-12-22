@@ -546,7 +546,9 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
                     subtitle = if (fa) "پخش‌کننده و جلوه‌ها" else "Player and effects", onClick = { onNavigate(DynovaScreen.MUSIC) }, trailing = { SettingsValueChevron { DynovaTag("$volume%", DynovaPreviewAccents.Music) } })
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.Bell, accent = DynovaPreviewAccents.Alert, title = if (fa) "اعلان‌ها" else "Notifications",
-                    subtitle = if (fa) "حریم خصوصی، برنامه‌ها و پاسخ" else "Privacy, apps and replies", onClick = { onNavigate(DynovaScreen.NOTIFICATIONS) }, trailing = { DynovaRowChevron() })
+                    subtitle = if (fa) "حریم خصوصی، برنامه‌ها و پاسخ" else "Privacy, apps and replies", onClick = { onNavigate(DynovaScreen.NOTIFICATIONS) }, trailing = { SettingsValueChevron {
+                        if (settings.focusModeEnabled) DynovaTag(if (fa) "تمرکز" else "Focus", DynovaPreviewAccents.Music)
+                    } })
                 }
             }
         }

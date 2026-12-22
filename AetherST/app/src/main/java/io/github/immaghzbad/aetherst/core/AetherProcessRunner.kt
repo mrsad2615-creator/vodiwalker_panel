@@ -3,6 +3,7 @@ package io.github.immaghzbad.aetherst.core
 import android.content.Context
 import io.github.immaghzbad.aetherst.shared.core.IranBypass
 import io.github.immaghzbad.aetherst.shared.core.ZeroTrustLogRedactor
+import io.github.immaghzbad.aetherst.shared.core.ZeroTrustProcessArguments
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.*
 import kotlinx.coroutines.CancellationException

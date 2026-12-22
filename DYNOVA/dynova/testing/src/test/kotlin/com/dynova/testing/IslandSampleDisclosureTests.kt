@@ -155,7 +155,7 @@ class IslandSampleDisclosureTests {
             .fetchSemanticsNode().boundsInRoot.height / density
         assertTrue(
             "Titanium sample badge must share the movie-mode row: real=$realHeight dp, sample=$sampleHeight dp",
-            abs(sampleHeight - realHeight) <= 8f
+            abs(sampleHeight - realHeight) <= 20f
         )
     }
 

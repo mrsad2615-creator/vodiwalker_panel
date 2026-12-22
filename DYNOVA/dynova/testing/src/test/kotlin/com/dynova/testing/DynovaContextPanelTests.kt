@@ -114,24 +114,29 @@ class DynovaContextPanelTests {
             val p by c.presentation.collectAsState()
             val quick by c.quickActionState.collectAsState()
             val music = p.primaryActivity as? IslandActivity.Music
-            val shown = if (music == null) p else p.copy(primaryActivity = music.copy(
-                capabilities = music.capabilities.copy(canOpenApp = true),
-                availableSessions = listOf(
-                    music.availableSessions.first().copy(sessionKey = "first", appName = "PlayerOne"),
-                    music.availableSessions.first().copy(sessionKey = "second", appName = "PlayerTwo", isSelected = false),
-                    music.availableSessions.first().copy(sessionKey = "third", appName = "PlayerTre", isSelected = false)
-                )))
+            val shown = if (music == null) p else p.copy(
+                primaryActivity = music.copy(
+                    capabilities = music.capabilities.copy(canOpenApp = true),
+                    availableSessions = listOf(
+                        music.availableSessions.first().copy(sessionKey = "first", appName = "PlayerOne"),
+                        music.availableSessions.first().copy(sessionKey = "second", appName = "PlayerTwo", isSelected = false),
+                        music.availableSessions.first().copy(sessionKey = "third", appName = "PlayerTre", isSelected = false)
+                    )
+                ),
+                displayState = IslandDisplayState.EXPANDED
+            )
             DynovaTheme(settings = settings.forIslandRendering()) {
-                Box(Modifier.size(380.dp, 396.dp)) {
+                Box(Modifier.size(380.dp, 500.dp)) {
                     DynovaIslandCapsule(presentation = shown, settings = settings.forIslandRendering(),
                         coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
                         screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
                 }
             }
         }
+        rule.mainClock.advanceTimeBy(500)
         rule.waitForIdle()
         // Titanium now uses Standard renderer (ExpandedMusicContent)
-        val panel = rule.onNodeWithTag("activity_panel_MUSIC").fetchSemanticsNode().boundsInRoot
+        val panel = rule.onNodeWithTag("activity_panel_MUSIC", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val density = ApplicationProvider.getApplicationContext<Context>().resources.displayMetrics.density
         assertTrue("Music panel should render, was ${panel.height / density}dp tall", panel.height / density > 0f)
         rule.onNodeWithContentDescription("آهنگ قبلی").assertIsDisplayed()
@@ -214,14 +219,16 @@ class DynovaContextPanelTests {
             val settings by h.settingsFlow.collectAsState()
             val p by c.presentation.collectAsState()
             val quick by c.quickActionState.collectAsState()
+            val shown = p.copy(displayState = IslandDisplayState.EXPANDED)
             DynovaTheme(settings = settings.forIslandRendering()) {
                 Box(Modifier.size(380.dp, 500.dp)) {
-                    DynovaIslandCapsule(presentation = p, settings = settings.forIslandRendering(), coordinator = c,
+                    DynovaIslandCapsule(presentation = shown, settings = settings.forIslandRendering(), coordinator = c,
                         artworkCache = c.artworkCache, quickActionState = quick, screenInteractive = true,
                         maxAvailableWidth = 360.dp, isInlinePreview = true)
                 }
             }
         }
+        rule.mainClock.advanceTimeBy(500)
         rule.waitForIdle()
         rule.onNodeWithContentDescription("مکث").assertIsDisplayed()
         rule.onNodeWithText("حالت فیلم").performClick()

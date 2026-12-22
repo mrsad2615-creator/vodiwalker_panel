@@ -2,7 +2,7 @@
 
 **Branch:** `arena/c58cca3c-vodiwalker-panel`
 **Reference:** `dynova-preview-legacy.html` (current approved web island reference)
-**Evidence cutoff:** changes in this branch are pending the next CI run; the previous green Android QA run is `51181963733` on `16fabbe`, before this change set.
+**Evidence cutoff:** latest complete QA attempt is run `51201749805` on commit `0b61691`; native regression/capture inventory, browser preview, and paired-render generation passed, but the deliberate parity gate blocked APK build because acceptance evidence remains unrecorded.
 
 This document deliberately separates implementation from verification. A rendered panel, a source-level check, a passing unit test, an emulator run, a device run, and a web/native pixel comparison are different kinds of evidence.
 
@@ -49,12 +49,13 @@ This document deliberately separates implementation from verification. A rendere
 
 ## Verification evidence and blockers
 
-- Latest baseline green CI before these edits: QA run [`51181963733`](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51181963733), commit `16fabbe`. Its native regression, API 31 emulator install/exercise, web smoke and native/web capture jobs passed. It does **not** verify this new change set.
-- Workspace build cannot run locally: this sandbox has no Java (`JAVA_HOME` unset and no `java` executable). `./gradlew :testing:testDebugUnitTest --offline` stops before Gradle configuration for that reason.
-- The previous run produced native, web, paired visual review, emulator evidence, and a debug APK. The paired artifact download via GitHub Actions artifact CDN returned EOF; the artifact remains available by ID `17600228598`. That download failure is not a build or test failure.
-- The current change set adds UI regression checks for the shared Music stage, timer gauge/simulation semantics, and incoming-call action order/state, plus a denied-DND-access check. Those checks are **not yet executed** until CI runs on this commit.
-- No physical Android device, hardware Bluetooth/torch/ringer, real notification RemoteInput, real call, background/reboot, or OEM permission transition has been tested in this workspace. No fresh post-change image comparison or performance measurement is claimed.
+- Latest QA run [`51201749805`](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51201749805) on `0b61691` passed the native regression suite, required-native-test-group check, native capture inventory, browser preview, and paired-render generation/upload. The UI checks for Music stage, timer gauge/sample semantics, call order/state, and denied DND access ran under this suite.
+- APK build did **not** run: `Require complete web parity before building Android` intentionally failed the repository's acceptance gate. `python3 tools/android-qa/parity-gate.py` lists all 13 route records, all 20 Standard/Titanium island-panel records, and all 9 cross-cutting records as missing implementation/interaction/visual acceptance evidence. This is an acceptance-evidence blocker, not a Kotlin/Gradle build failure.
+- Native and paired-render artifacts were produced by CI, including paired artifact ID `17607922275` (native captures `17608226557`, web captures `17606873915`). Local download via `gh run download` returned `EOF`; the visual assets therefore could not be manually inspected in this workspace. Preserve this as a download limitation, not evidence that visual comparison passed or failed.
+- Run [`51201749903`](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51201749903) successfully rendered and published native review images; this is capture generation, not human visual approval or parity acceptance.
+- Local Android Gradle remains unavailable because this sandbox has no Java. CI supplied execution evidence for unit/UI regression tests; the APK build and API 31 install/exercise were gated off.
+- No physical Android device, hardware Bluetooth/torch/ringer, real notification RemoteInput, real call, background/reboot, or OEM permission transition has been tested. No manual pixel-difference score, physical-device performance measurement, or visual parity pass is claimed.
 
 ## Current acceptance summary
 
-All ten activity routes have an existing native renderer. This change improves selected parity and real behavior, but the ten-island visual acceptance gate is **not passed**: no fresh post-change screenshots have been inspected, and several reference details remain intentionally unavailable or differ (e.g. true codec/latency, hardware call operations, optional controls). The next status can only be upgraded after the new CI run and a new paired screenshot review; real-device-only claims remain pending a physical device.
+All ten activity routes have an existing native renderer. This change improves selected parity and real behavior, and CI generated fresh paired screenshots, but the ten-island visual acceptance gate is **not passed**: artifact CDN EOF prevented manual inspection, and the gate has no recorded implementation/interaction/visual acceptance evidence for the routes, panels, or cross-cutting cases. Android APK build and API 31 exercise were gated off. Do not upgrade island statuses until the pair is inspected and the evidence matrix is honestly completed; hardware/OEM claims remain pending physical-device testing.

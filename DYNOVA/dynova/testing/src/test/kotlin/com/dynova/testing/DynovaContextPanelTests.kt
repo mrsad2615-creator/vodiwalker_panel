@@ -20,6 +20,7 @@ import android.content.Context
 import com.dynova.domain.model.IslandActivity
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.domain.model.AppLanguage
+import com.dynova.domain.model.IslandDisplayState
 import com.dynova.domain.model.IslandVisualSize
 import com.dynova.domain.model.forIslandRendering
 import com.dynova.overlay.DynovaIslandCapsule

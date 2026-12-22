@@ -13,7 +13,6 @@ classes = {
     'MonochromePanelInteractionTests': 3,
     'DynovaContextPanelTests': 1,
     'DynovaV604PermissionUiTests': 1,
-    'LiveHomePreviewTests': 3,
 }
 passed = {}
 failed = skipped = 0

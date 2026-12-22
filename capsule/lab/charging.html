@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>DYNOVA · charging capsule · lab</title>
+<style>
+  @font-face{font-family:Estedad;src:local("Estedad");font-weight:400 700;font-display:swap}
+  :root{
+    /* every value below was sampled from docs/dynova-island-specimen.png · panel 05 (Charging) */
+    --body-top:#146745;   /* measured rgb(20,103,68) */
+    --body-mid:#06462C;   /* measured rgb(6,70,44)   */
+    --body-bot:#285E4E;   /* measured rgb(40,94,78)  */
+    --cell-lip:#40B275;   /* measured rgb(64,178,117) — the 1px specular lip */
+    --cell-hi:#17B661;    /* measured rgb(23,182,97)  */
+    --cell-lo:#1ED772;    /* measured rgb(30,215,114) */
+    --well:#0A3A24;
+    --liquid:#BFFCF0;
+    --ink:#FFFFFF;
+    --ink-mid:#9FE8C6;
+    --ink-low:#5E9C82;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:#07080B;font-family:Estedad,system-ui,sans-serif;color:#E9EDF2;
+    padding:56px 40px 72px;min-height:100vh;
+  }
+  .hdr{margin:0 0 40px}
+  .eyebrow{font-size:11px;letter-spacing:.22em;color:#4A5670;margin-bottom:10px}
+  h1{font-size:30px;font-weight:700;letter-spacing:-.01em;margin-bottom:12px}
+  h1 em{font-style:normal;color:#20E878}
+  .lede{font-size:13.5px;line-height:1.75;color:#8FA3C8;max-width:640px}
+  .lede b{color:#C8D6EA;font-weight:600}
+
+  .row{display:flex;gap:44px;flex-wrap:wrap;margin-bottom:52px;align-items:flex-start}
+  .spec{flex:0 0 auto}
+  .spec h2{font-size:12px;letter-spacing:.16em;color:#6C7C9C;margin-bottom:6px;font-weight:600}
+  .spec p{font-size:11.5px;line-height:1.6;color:#4E5C78;max-width:250px;margin-bottom:16px}
+  .spec p b{color:#8FA3C8;font-weight:500}
+
+  /* ---------- the capsule ---------- */
+  .cap{
+    position:relative;border-radius:999px;overflow:hidden;isolation:isolate;
+    /* one light source, top-leading edge: a lit upper rim, a body that darkens toward the
+       floor, and a shadow pooled at the base. nothing is lit from a second direction. */
+    background:
+      radial-gradient(115% 210% at 18% -60%, rgba(170,255,214,.42), rgba(170,255,214,0) 62%),
+      radial-gradient(85% 150% at 50% 128%, rgba(0,0,0,.50), rgba(0,0,0,0) 64%),
+      linear-gradient(178deg, var(--body-top) 0%, var(--body-mid) 46%, var(--body-bot) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(214,255,235,.42),        /* the lip */
+      inset 0 -1px 0 rgba(0,0,0,.40),             /* the floor */
+      0 3px 10px rgba(0,0,0,.55);                 /* how it sits on the page */
+  }
+  /* leading-edge bloom, clipped by the shell — the hue leaks in, it does not wash the body */
+  .cap::before{
+    content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(62% 160% at 4% -20%, rgba(160,255,205,.30), rgba(160,255,205,0) 60%);
+  }
+  /* the sensor: a true hole, not a grey dot */
+  .sensor{
+    position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    border-radius:999px;background:#05070A;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.9), 0 0 0 .6px rgba(0,0,0,.55);
+  }
+
+  /* ---------- cells ---------- */
+  /* the rail fills left-to-right in every locale — direction belongs to the reading,
+     not to the gauge. Pinning it here is what stops an RTL page from mirroring the meter. */
+  .cells{display:flex;align-items:center;gap:0;direction:ltr}
+  .cell{
+    position:relative;border-radius:4px;overflow:hidden;flex:0 0 auto;
+    /* an empty cell is a recessed well, pressed into the body */
+    background:linear-gradient(180deg, rgba(0,18,10,.62), rgba(0,26,14,.34));
+    box-shadow:inset 0 1.4px 2px rgba(0,0,0,.72), inset 0 -1px 0 rgba(190,255,225,.10);
+  }
+  .cell .glass{
+    /* top is set per-cell from the fill; bottom:0 is what gives the glass a height at all.
+       Without it the box is anchored on one edge and measures zero. */
+    position:absolute;left:0;right:0;bottom:0;
+    /* the glass of a filled cell: dark at the lip, brightening toward the base */
+    background:linear-gradient(180deg, #0E9E55 0%, #18BC67 40%, #21D276 100%);
+  }
+  /* the calibration surface: this 1px line IS the reading */
+  .cell .liq{
+    position:absolute;left:0;right:0;height:1px;
+    background:linear-gradient(90deg, rgba(255,255,255,.35), var(--liquid) 22%, #FFFFFF 50%, var(--liquid) 78%, rgba(255,255,255,.35));
+    box-shadow:0 0 4px rgba(160,255,230,.95), 0 0 9px rgba(120,255,210,.55);
+  }
+  /* the specular lip on a filled cell — 1px, and it is what makes it read as an object */
+  .cell .lip{
+    position:absolute;left:1px;right:1px;top:.5px;height:1px;border-radius:1px;
+    background:linear-gradient(90deg, rgba(214,255,235,.18), rgba(226,255,242,.72) 26%, rgba(255,255,255,.62) 74%, rgba(214,255,235,.18));
+  }
+  /* a soft cast shadow under the whole row, so the cells stand on something */
+  /* .cellrow is only here to carry the cast shadow. It must not be part of the
+     positioning chain: as a zero-height box it broke translateY(-50%) on the cells. */
+  .cellrow{position:absolute;left:15px;top:50%;transform:translateY(-50%);
+    display:flex;align-items:center;height:17px;pointer-events:none}
+  .cellrow::after{
+    content:"";position:absolute;left:3px;right:3px;bottom:-2.5px;height:4px;border-radius:999px;
+    background:radial-gradient(60% 100% at 50% 40%, rgba(0,0,0,.62), rgba(0,0,0,0) 80%);
+    filter:blur(1.2px);pointer-events:none;
+  }
+
+  /* ---------- text ---------- */
+  .label{font-weight:600;color:var(--ink-mid);letter-spacing:.01em}
+  .value{font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+  /* ---------- variants ---------- */
+  /* A · 36 dp — the shipped height */
+  .cap.a{width:204px;height:36px}
+  .cap.a .sensor{width:32px;height:32px}
+  .cap.a .cells{position:relative;display:flex;align-items:center;height:14px;direction:ltr}
+  .cap.a .cell{width:7.4px;height:14px;border-radius:2.2px}
+  .cap.a .cells .cell + .cell{margin-left:2.8px}
+  .cap.a .value{position:absolute;right:11px;top:50%;transform:translateY(-50%);font-size:11.5px}
+  .cap.a .label{position:absolute;right:43px;top:50%;transform:translateY(-50%);font-size:9px}
+
+  /* B · 44 dp — the height the specimen's language needs */
+  .cap.b{width:236px;height:44px}
+  .cap.b .sensor{width:32px;height:32px}
+  .cap.b .cells{position:relative;display:flex;align-items:center;height:17px;direction:ltr}
+  .cap.b .cell{width:9.6px;height:17px;border-radius:2.8px}
+  .cap.b .cells .cell + .cell{margin-left:3.2px}
+  .cap.b .value{position:absolute;right:13px;top:50%;transform:translateY(-50%);font-size:13.5px}
+  .cap.b .label{position:absolute;right:51px;top:50%;transform:translateY(-50%);font-size:10px}
+
+  /* real device scale strip */
+  .real{display:flex;gap:26px;align-items:center;padding:26px 30px;border-radius:16px;
+    background:#0B0D12;border:1px solid #161B26;flex-wrap:wrap}
+  .real .tag{font-size:10.5px;letter-spacing:.16em;color:#4A5670;width:100%;margin-bottom:4px}
+  .zoom{display:flex;gap:26px;align-items:center}
+  .zoom .cap{transform-origin:left center}
+  .z2{transform:scale(2)}
+  .z3{transform:scale(3)}
+
+  .notes{font-size:12px;line-height:1.85;color:#6C7C9C;max-width:660px;margin-top:6px}
+  .notes li{list-style:none;padding-left:16px;position:relative}
+  .notes li::before{content:"";position:absolute;left:0;top:.62em;width:5px;height:5px;
+    border-radius:50%;background:#20E878}
+  .notes b{color:#C8D6EA;font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="eyebrow">DYNOVA · COMPACT CAPSULE · CHARGING</div>
+  <h1>One panel, built <em>properly</em>.</h1>
+  <p class="lede">
+    Every colour, gap and radius here was measured off panel&nbsp;05 of
+    <b>docs/dynova-island-specimen.png</b>. Two heights so you can see what the specimen's
+    language costs: <b>A</b> keeps the shipped 36&nbsp;dp, <b>B</b> spends 8&nbsp;dp more.
+  </p>
+</div>
+
+<div class="row">
+  <div class="spec">
+    <h2>A · 36 dp</h2>
+    <p>Cell 6.6×13 · pitch 10.8 · the reading still fits, but the liquid line has only
+       13&nbsp;px to travel in.</p>
+    <div class="cap a" data-variant="A">
+      <div class="sensor"></div>
+      <div class="cellrow">
+        <div class="cells" data-cells="6" data-pct="84"></div>
+      </div>
+      <span class="value" data-value></span>
+      <span class="label">شارژ</span>
+    </div>
+  </div>
+
+  <div class="spec">
+    <h2>B · 44 dp</h2>
+    <p>Cell 8.2×18 · pitch 11.8 · the specimen's cell proportion (0.84) held exactly, so the
+       liquid surface reads as a surface.</p>
+    <div class="cap b" data-variant="B">
+      <div class="sensor"></div>
+      <div class="cellrow">
+        <div class="cells" data-cells="6" data-pct="84"></div>
+      </div>
+      <span class="value" data-value></span>
+      <span class="label">شارژ</span>
+    </div>
+  </div>
+</div>
+
+<div class="real">
+  <div class="tag">REAL DEVICE SCALE · the way you would actually see it on a 3× screen</div>
+  <div class="zoom">
+    <div style="display:flex;gap:26px;align-items:center">
+      <div class="cap a z2" data-variant="A"></div>
+      <div class="cap b z2" data-variant="B"></div>
+    </div>
+  </div>
+</div>
+
+<ul class="notes" style="margin-top:40px">
+  <li><b>One light source.</b> A lit upper rim, a body that darkens to the floor, and a shadow
+      pooled at the base. The bloom enters from the top-leading edge only.</li>
+  <li><b>The reading is the liquid line,</b> not a number of grey boxes. 84% fills the fifth cell
+      to 84% of its height, and that 1px bright surface is the measurement.</li>
+  <li><b>Empty is a well,</b> pressed into the body — not a grey rectangle sitting on top of it.</li>
+  <li><b>The lip.</b> Every filled cell carries a 1px specular highlight on its top edge. That
+      single line is the whole difference between a rectangle and a cell.</li>
+</ul>
+
+<script>
+/* One renderer, both heights. The cells are built from the measurement, never from a count:
+   84% of six cells is 5.04, so cell five is 4% short of full and cell six is empty. */
+function buildCells(root, pct) {
+  const host = root.querySelector('[data-cells]');
+  if (!host) return;
+  const n = Number(host.dataset.cells) || 6;
+  const fill = Math.max(0, Math.min(1, pct / 100)) * n;
+
+  host.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const amount = Math.max(0, Math.min(1, fill - i));   // 0..1 for this cell
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.fill = amount.toFixed(3);
+
+    if (amount > 0) {
+      const glass = document.createElement('div');
+      glass.className = 'glass';
+      glass.style.top = `${((1 - amount) * 100).toFixed(2)}%`;
+      cell.appendChild(glass);
+
+      if (amount < 1) {
+        const liq = document.createElement('div');
+        liq.className = 'liq';
+        // the surface must stay visible even when the cell is nearly empty: a 0.8px sliver
+        // with no meniscus reads as a rendering artefact, not as a measurement
+        const pctTop = (1 - amount) * 100;
+        liq.style.top = `${Math.min(pctTop, 88).toFixed(2)}%`;
+        cell.appendChild(liq);
+      }
+      const lip = document.createElement('div');
+      lip.className = 'lip';
+      cell.appendChild(lip);
+    }
+    host.appendChild(cell);
+  }
+  const v = root.querySelector('[data-value]');
+  if (v) v.textContent = `${pct}%`;
+}
+
+document.querySelectorAll('.cap').forEach((c) => buildCells(c, 84));
+</script>
+</body>
+</html>

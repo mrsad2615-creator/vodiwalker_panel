@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>DYNOVA · charging capsule · A/B</title>
+<style>
+  @font-face{font-family:Estedad;src:local("Estedad");font-weight:400 700;font-display:swap}
+  :root{
+    /* sampled from docs/dynova-island-specimen.png · panel 05 */
+    --body-top:#146745; --body-mid:#06462C; --body-bot:#285E4E;
+    --liquid:#BFFCF0; --ink:#FFFFFF; --ink-mid:#9FE8C6;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:#06070A;font-family:Estedad,system-ui,sans-serif;color:#E9EDF2;
+    padding:52px 44px 64px}
+  .eyebrow{font-size:10.5px;letter-spacing:.24em;color:#46526B;margin-bottom:14px}
+  h1{font-size:29px;font-weight:700;letter-spacing:-.012em;line-height:1.2;margin-bottom:14px}
+  h1 em{font-style:normal;color:#20E878}
+  .lede{font-size:13px;line-height:1.8;color:#8494AF;max-width:620px}
+  .lede b{color:#C6D4E8;font-weight:600}
+
+  .grid{display:flex;gap:84px;margin:46px 0 0;flex-wrap:wrap;align-items:flex-start}
+  .col{flex:0 0 auto;min-width:280px}
+  .col h2{font-size:11.5px;letter-spacing:.15em;color:#66768F;font-weight:600;margin-bottom:4px}
+  .col .sub{font-size:11px;color:#44506A;margin-bottom:22px;line-height:1.6;max-width:270px}
+  .col .sub b{color:#7E8FAC;font-weight:500}
+
+  /* ---------- capsule ---------- */
+  .cap{
+    position:relative;border-radius:999px;overflow:hidden;isolation:isolate;
+    background:
+      radial-gradient(115% 210% at 18% -60%, rgba(170,255,214,.40), rgba(170,255,214,0) 62%),
+      radial-gradient(85% 150% at 50% 128%, rgba(0,0,0,.50), rgba(0,0,0,0) 64%),
+      linear-gradient(178deg, var(--body-top), var(--body-mid) 46%, var(--body-bot));
+    box-shadow:
+      inset 0 1px 0 rgba(214,255,235,.40),
+      inset 0 -1px 0 rgba(0,0,0,.40),
+      0 3px 10px rgba(0,0,0,.55);
+  }
+  .cap::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+    background:radial-gradient(62% 160% at 4% -20%, rgba(160,255,205,.28), rgba(160,255,205,0) 60%)}
+  .sensor{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+    border-radius:999px;background:#05070A;
+    box-shadow:inset 0 1px 2px rgba(0,0,0,.9), 0 0 0 .6px rgba(0,0,0,.55)}
+  .cellrow{position:absolute;display:flex;align-items:center;pointer-events:none}
+  .cells{position:relative;display:flex;align-items:center;direction:ltr}
+  .cell{position:relative;border-radius:3px;overflow:hidden;flex:0 0 auto;
+    background:linear-gradient(180deg, rgba(0,18,10,.62), rgba(0,26,14,.34));
+    box-shadow:inset 0 1.4px 2px rgba(0,0,0,.72), inset 0 -1px 0 rgba(190,255,225,.10);
+    filter:drop-shadow(0 1px 1.2px rgba(0,0,0,.55))}
+  .cell .glass{position:absolute;left:0;right:0;bottom:0;
+    background:linear-gradient(180deg, #0E9E55, #18BC67 40%, #21D276)}
+  .cell .liq{position:absolute;left:0;right:0;height:1px;
+    background:linear-gradient(90deg, rgba(255,255,255,.35), var(--liquid) 22%, #FFF 50%, var(--liquid) 78%, rgba(255,255,255,.35));
+    box-shadow:0 0 4px rgba(160,255,230,.95), 0 0 9px rgba(120,255,210,.55)}
+  .cell .lip{position:absolute;left:1px;right:1px;top:.5px;height:1px;border-radius:1px;
+    background:linear-gradient(90deg, rgba(214,255,235,.18), rgba(226,255,242,.72) 26%, rgba(255,255,255,.62) 74%, rgba(214,255,235,.18))}
+  .cellrow::after{content:"";position:absolute;left:3px;right:3px;bottom:-2.5px;height:4px;
+    border-radius:999px;background:radial-gradient(60% 100% at 50% 40%, rgba(0,0,0,.62), rgba(0,0,0,0) 80%);
+    filter:blur(1.2px);pointer-events:none}
+  .value{position:absolute;top:50%;transform:translateY(-50%);font-weight:700;color:var(--ink);
+    font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .label{position:absolute;top:50%;transform:translateY(-50%);font-weight:600;color:var(--ink-mid)}
+
+  .cap.a{width:204px;height:36px}
+  .cap.a .sensor{width:32px;height:32px}
+  .cap.a .cellrow{left:13px;top:50%;transform:translateY(-50%);height:14px}
+  .cap.a .cells{height:14px}
+  .cap.a .cell{width:10.5px;height:14px;border-radius:2.4px}
+  .cap.a .cell + .cell{margin-left:3px}
+  .cap.a .value{right:11px;font-size:11.5px}
+  .cap.a .label{right:43px;font-size:9px}
+
+  .cap.b{width:236px;height:44px}
+  .cap.b .sensor{width:32px;height:32px}
+  .cap.b .cellrow{left:15px;top:50%;transform:translateY(-50%);height:17px}
+  .cap.b .cells{height:17px}
+  .cap.b .cell{width:13px;height:17px;border-radius:3px}
+  .cap.b .cell + .cell{margin-left:3.4px}
+  .cap.b .value{right:13px;font-size:13.5px}
+  .cap.b .label{right:51px;font-size:10px}
+
+  /* 1:1 strip */
+  .strip{margin-top:44px;padding:30px 34px;border-radius:14px;background:#0A0C11;
+    border:1px solid #151A24}
+  .strip .tag{font-size:10px;letter-spacing:.18em;color:#46526B;margin-bottom:22px}
+  .strip .pair{display:flex;gap:34px;align-items:center;flex-wrap:wrap}
+  .strip .cap{transform-origin:left center}
+
+  /* 3x zoom so the craft is judged, not guessed */
+  .zoom{margin-top:30px;padding:30px 34px;border-radius:14px;background:#0A0C11;
+    border:1px solid #151A24;overflow-x:auto}
+  .zoom .tag{font-size:10px;letter-spacing:.18em;color:#46526B;margin-bottom:20px}
+  .zoom .stack{display:flex;flex-direction:column;gap:34px}
+  .zoom .box{position:relative;overflow:visible}
+  .zoom .box .cap{position:absolute;left:0;top:0;transform-origin:left top}
+
+  .verdict{margin-top:46px;display:flex;gap:22px;flex-wrap:wrap}
+  .card{flex:1 1 300px;padding:22px 24px;border-radius:12px;background:#0B0E14;
+    border:1px solid #171C27}
+  .card h3{font-size:12px;letter-spacing:.1em;color:#8FA3C8;margin-bottom:12px;font-weight:600}
+  .card p{font-size:12px;line-height:1.85;color:#6A7A96}
+  .card p b{color:#C6D4E8;font-weight:600}
+  .card.win{border-color:#1E4A34;background:#0A1510}
+  .card.win h3{color:#20E878}
+</style>
+</head>
+<body>
+
+<div class="eyebrow">DYNOVA · COMPACT CAPSULE · CHARGING · A/B</div>
+<h1>The specimen's language, at two heights.</h1>
+<p class="lede">
+  Same renderer, same measured palette, same rules. The only difference is
+  <b>36 dp</b> versus <b>44 dp</b>. The rail fills from the leading edge, the reading is the
+  liquid meniscus, and every filled cell carries a 1 px specular lip.
+</p>
+
+<div class="grid">
+  <div class="col">
+    <h2>A · 36 dp · shipped height</h2>
+    <div class="sub">Cell 10.5×14 · pitch 13.5 · four cells. <b>The rail is 14 px tall</b>, so the
+      meniscus travels in 8.95 px of glass. It reads — but the fourth cell holds only 5 px of
+      liquid above the floor.</div>
+    <div class="cap a" data-pct="84" data-cells="4"><div class="sensor"></div>
+      <div class="cellrow"><div class="cells"></div></div>
+      <span class="value"></span><span class="label">شارژ</span></div>
+  </div>
+
+  <div class="col">
+    <h2>B · 44 dp · +8 dp</h2>
+    <div class="sub">Cell 13×17 · pitch 16.4 · four cells. <b>The rail is 17 px tall</b> and the
+      meniscus travels in 10.88 px of glass. Same palette, same rules — more room to be a
+      gauge instead of a badge.</div>
+    <div class="cap b" data-pct="84" data-cells="4"><div class="sensor"></div>
+      <div class="cellrow"><div class="cells"></div></div>
+      <span class="value"></span><span class="label">شارژ</span></div>
+  </div>
+</div>
+
+<div class="strip">
+  <div class="tag">1:1 · WHAT YOU WOULD SEE ON THE DEVICE</div>
+  <div class="pair" id="pair"></div>
+</div>
+
+<div class="zoom">
+  <div class="tag">4:1 · WHERE THE CRAFT LIVES OR DIES</div>
+  <div class="stack" id="stack"></div>
+</div>
+
+<div class="verdict">
+  <div class="card">
+    <h3>A · 36 DP · VIABLE, TIGHTER</h3>
+    <p>The rail is 14 px and 84% still lands on a <b>visible third-of-a-cell</b>, because four
+      cells divide the height into reading-sized steps. What it loses is headroom: the top
+      cell is pinned 11 px from the crown of the pill, against 13.5 px on B.</p>
+  </div>
+  <div class="card win">
+    <h3>B · 44 DP · RECOMMENDED</h3>
+    <p>17 px of rail and 13.5 px of clearance above and below. The lip stays 1 px, the
+      meniscus lands on a whole pixel, and the cells reach the specimen's <b>0.76</b>
+      width-to-height. This is the height the language was drawn for.</p>
+  </div>
+  <div class="card">
+    <h3>THE REAL FINDING</h3>
+    <p>Six cells at this width read as a <b>count</b>, not a level: 84% becomes 5.04, so the
+      fifth cell rounds to full and the meniscus never draws. Four cells are what turn the
+      same number into a measurement. <b>The cell count is the design decision.</b></p>
+  </div>
+</div>
+
+<script>
+function buildCells(root, pct) {
+  const host = root.querySelector('.cells');
+  /* Four cells, not six. At six, 84% resolves to 5.04 — the fifth cell rounds to a full
+     block and the meniscus is never drawn, so the rail is a count, not a level. At four,
+     84% = 3.36: three full cells and a fourth that is visibly a third full, which is what
+     the specimen's half-filled cell is doing. The count is a design decision, not physics. */
+  const n = Number(root.dataset.cells) || 4;
+  const fill = Math.max(0, Math.min(1, pct / 100)) * n;
+  host.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    const amount = Math.max(0, Math.min(1, fill - i));
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.fill = amount.toFixed(3);
+    if (amount > 0) {
+      const glass = document.createElement('div');
+      glass.className = 'glass';
+      glass.style.top = `${((1 - amount) * 100).toFixed(2)}%`;
+      cell.appendChild(glass);
+      if (amount < 1) {
+        const liq = document.createElement('div');
+        liq.className = 'liq';
+        liq.style.top = `${Math.min((1 - amount) * 100, 88).toFixed(2)}%`;
+        cell.appendChild(liq);
+      }
+      const lip = document.createElement('div');
+      lip.className = 'lip';
+      cell.appendChild(lip);
+    }
+    host.appendChild(cell);
+  }
+  root.querySelector('.value').textContent = `${pct}%`;
+}
+
+document.querySelectorAll('.cap').forEach((c) => buildCells(c, 84));
+
+/* the 1:1 pair and the 6:1 stack are clones, so there is exactly one renderer */
+const pair = document.getElementById('pair');
+const stack = document.getElementById('stack');
+['a', 'b'].forEach((k) => {
+  pair.appendChild(document.querySelector(`.cap.${k}`).cloneNode(true));
+});
+/* the zoom is a real scale of the SAME markup, but the box reserves the scaled size so it
+   cannot push the page — a transform does not affect layout on its own. */
+[['a', 204, 36], ['b', 236, 44]].forEach(([k, w, h]) => {
+  const z = document.querySelector(`.cap.${k}`).cloneNode(true);
+  z.style.transform = 'scale(4)';
+  const box = document.createElement('div');
+  box.className = 'box';
+  box.style.width = `${w * 4}px`;
+  box.style.height = `${h * 4}px`;
+  box.appendChild(z);
+  stack.appendChild(box);
+});
+</script>
+</body>
+</html>

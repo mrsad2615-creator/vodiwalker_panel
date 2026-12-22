@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12+ (API 31+) backup & device-to-device transfer rules.
+  allowBackup stays true for settings; real notification history (including OTPs) is
+  excluded from BOTH cloud backups and device-to-device transfer. AtomicFile temp siblings
+  are excluded as well so an in-flight write can never leak partial notification JSON.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="notification_history_v2.json" />
+        <exclude domain="file" path="notification_history_v2.json.new" />
+        <exclude domain="file" path="notification_history_v2.json.bak" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="notification_history_v2.json" />
+        <exclude domain="file" path="notification_history_v2.json.new" />
+        <exclude domain="file" path="notification_history_v2.json.bak" />
+    </device-transfer>
+</data-extraction-rules>

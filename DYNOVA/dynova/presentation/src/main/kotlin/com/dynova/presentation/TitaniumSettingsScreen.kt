@@ -1,11 +1,18 @@
 package com.dynova.presentation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -13,17 +20,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.dynova.designsystem.DynovaColorSchemes
 import com.dynova.designsystem.DynovaDivider
+import com.dynova.designsystem.DynovaHeroPanel
 import com.dynova.designsystem.DynovaIcon
 import com.dynova.designsystem.DynovaIcons
 import com.dynova.designsystem.DynovaModalSheet
+import com.dynova.designsystem.DynovaPreviewAccents
 import com.dynova.designsystem.DynovaSectionHeader
 import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.DynovaSettingRow
 import com.dynova.designsystem.DynovaSlider
+import com.dynova.designsystem.DynovaTag
 import com.dynova.designsystem.DynovaText
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.designsystem.DynovaToggle
@@ -31,13 +45,13 @@ import com.dynova.designsystem.GlassCard
 import com.dynova.designsystem.GlassChip
 import com.dynova.domain.model.DynovaThemeMode
 import com.dynova.domain.model.EdgeLightShowMode
+import com.dynova.domain.model.GestureAction
 import com.dynova.domain.model.MusicVisualizerStyle
 import com.dynova.domain.model.NotificationEntryStyle
-import com.dynova.domain.model.GestureAction
 import com.dynova.domain.model.PrivacyMode
 import com.dynova.domain.model.TitaniumIslandSettings
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 /** Opt-in mode settings; the legacy settings object is never overwritten. */
 @Composable
@@ -69,15 +83,33 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
         subtitle = if (fa) "حالت مستقل، درون DYNOVA" else "A separate mode inside DYNOVA",
         bottomInset = bottomInset, onBack = onBack) {
         item(key = "mode") {
-            GlassCard {
-                DynovaSettingRow(icon = DynovaIcons.Island,
-                    title = if (fa) "فعال‌کردن حالت تیتانیوم" else "Enable Titanium mode",
-                    subtitle = if (fa) "خاموش: بازگشت به جزیرهٔ فعلی؛ کلید اصلی خانه همچنان بر نمایش کنترل دارد."
-                        else "Off returns to the original island. The Home master switch still controls display.",
-                    active = t.enabled, trailing = { DynovaToggle(t.enabled, { value -> change { it.copy(enabled = value) } }) })
+            val colors = DynovaTheme.colors
+            val state = if (t.enabled) DynovaPreviewAccents.Privacy else DynovaPreviewAccents.Alert
+            DynovaHeroPanel(rim = state) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(6.dp).background(state, CircleShape))
+                            DynovaText(if (t.enabled) { if (fa) "تیتانیوم فعال" else "Titanium on" } else { if (fa) "تیتانیوم خاموش" else "Titanium off" },
+                                style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                        }
+                        DynovaText(if (fa) "فعال‌کردن حالت تیتانیوم" else "Enable Titanium mode",
+                            style = DynovaTheme.typography.title, color = colors.textHeadline)
+                    }
+                    DynovaToggle(t.enabled, { value -> change { it.copy(enabled = value) } })
+                }
+                Spacer(Modifier.height(14.dp))
+                TitaniumCapsuleSample(t)
+                Spacer(Modifier.height(11.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("${t.widthDp}dp", "${t.heightDp}dp", "${(t.glassOpacity * 100).roundToInt()}%").forEach {
+                        DynovaTag(it, DynovaPreviewAccents.Privacy)
+                    }
+                }
+                Spacer(Modifier.height(11.dp))
                 DynovaText(if (fa) "فقط یک جزیره نمایش داده می‌شود. تنظیمات حالت قبلی تغییر نمی‌کنند."
                     else "Only one island is shown at a time. Legacy settings are preserved.",
-                    style = DynovaTheme.typography.label, color = DynovaTheme.colors.textSecondary)
+                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
             }
         }
         item(key = "appearance") {
@@ -85,10 +117,12 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                 DynovaSectionHeader(title = if (fa) "ظاهر و جایگاه" else "APPEARANCE & POSITION")
                 GlassCard {
                     DynovaText(if (fa) "تم تیتانیوم" else "Titanium theme", style = DynovaTheme.typography.body)
+                    Spacer(Modifier.height(8.dp))
                     val themes = listOf(DynovaThemeMode.NOIR_GLASS, DynovaThemeMode.OBSIDIAN_CHROME,
                         DynovaThemeMode.CRYSTAL_WHITE, DynovaThemeMode.PRISMATIC_MONO)
                     DynovaSegmentedControl(if (fa) listOf("مشکی", "ابسیدین") else listOf("Noir", "Obsidian"),
                         themes.indexOf(t.themeMode), onSelect = { i -> change { it.copy(themeMode = themes[i]) } })
+                    Spacer(Modifier.height(4.dp))
                     DynovaSegmentedControl(if (fa) listOf("سفید", "منشوری") else listOf("White", "Prismatic"),
                         themes.indexOf(t.themeMode) - 2, onSelect = { i -> change { it.copy(themeMode = themes[i + 2]) } })
                     Spacer(Modifier.height(12.dp))
@@ -101,9 +135,6 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                     DynovaSlider(title = if (fa) "ارتفاع کپسول" else "Capsule height", valueText = "${t.heightDp} dp",
                         value = t.heightDp.toFloat(), valueRange = 28f..56f, onValueChange = { v -> change { it.copy(heightDp = v.roundToInt()) } })
                     Spacer(Modifier.height(12.dp))
-                    DynovaSlider(title = if (fa) "عرض پنل باز" else "Expanded panel width", valueText = "${(t.panelWidthFraction * 100).roundToInt()}%",
-                        value = t.panelWidthFraction, valueRange = 0.80f..0.98f, onValueChange = { v -> change { it.copy(panelWidthFraction = v) } })
-                    Spacer(Modifier.height(12.dp))
                     DynovaSlider(title = if (fa) "جابجایی افقی" else "Horizontal offset", valueText = "${t.offsetXDp} dp",
                         value = t.offsetXDp.toFloat(), valueRange = -140f..140f, onValueChange = { v -> change { it.copy(offsetXDp = v.roundToInt()) } })
                     Spacer(Modifier.height(12.dp))
@@ -113,7 +144,7 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                     DynovaSlider(title = if (fa) "درخشش لبهٔ تیتانیوم" else "Titanium edge", valueText = "${(t.edgeIntensity * 100).roundToInt()}%",
                         value = t.edgeIntensity, onValueChange = { v -> change { it.copy(edgeIntensity = v) } })
                     DynovaText(if (fa) "کپسول به بریدگی نمایشگر تراز می‌شود و هر پنل خودکار به اندازهٔ همان فعالیت باز می‌شود. بدنه برای خوانایی مات است."
-                        else "The capsule aligns to the display cutout, and every panel opens sized to its own activity. The shell is opaque for legibility.",
+                        else "The capsule aligns to the display cutout and each panel auto-sizes to its own activity. The shell stays opaque for readability.",
                         style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
                 }
             }
@@ -132,7 +163,7 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                         style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
                     sizeToggle(if (fa) "نورپردازی فعالیت‌ها" else "Activity lighting", t.lightingEnabled) { x, v -> x.copy(lightingEnabled = v) }
                     DynovaText(if (fa) "کلید نورپردازی و نمایهٔ هر فعالیت هم روی کپسول جمع و هم روی پنل باز همان فعالیت اعمال می‌شود. حرکت کمتر بر همه مقدم است."
-                        else "The lighting switch and each activity's profile apply to both the compact capsule and that activity's open panel. Reduced motion takes precedence.",
+                        else "Lighting and each activity profile apply equally to the compact capsule and its open panel. Reduced motion takes precedence.",
                         style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
                 }
             }
@@ -161,6 +192,7 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                     val lightLabels = if (fa) listOf("شفق", "تپش", "منشور", "مخمل", "دنباله", "خاموش")
                         else listOf("Aurora", "Pulse", "Prism", "Velvet", "Comets", "Off")
                     (0..1).forEach { row ->
+                        Spacer(Modifier.height(if (row == 0) 8.dp else 4.dp))
                         DynovaSegmentedControl(lightLabels.subList(row * 3, row * 3 + 3), lights.indexOf(t.edgeLightMode) - row * 3,
                             onSelect = { index -> change { it.copy(edgeLightMode = lights[row * 3 + index]) } })
                     }
@@ -170,15 +202,18 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                     val visualizers = listOf(MusicVisualizerStyle.HARMONIC_BARS, MusicVisualizerStyle.LIQUID_WAVE,
                         MusicVisualizerStyle.ORBITAL_RING, MusicVisualizerStyle.DOT_MATRIX, MusicVisualizerStyle.VINYL_STUDIO)
                     val visualLabels = if (fa) listOf("میله", "موج", "حلقه", "نقطه", "صفحه") else listOf("Bars", "Wave", "Ring", "Dots", "Vinyl")
+                    Spacer(Modifier.height(8.dp))
                     DynovaSegmentedControl(visualLabels.take(3), visualizers.indexOf(t.visualizerStyle),
                         onSelect = { index -> change { it.copy(visualizerStyle = visualizers[index]) } })
+                    Spacer(Modifier.height(4.dp))
                     DynovaSegmentedControl(visualLabels.drop(3), visualizers.indexOf(t.visualizerStyle) - 3,
                         onSelect = { index -> change { it.copy(visualizerStyle = visualizers[index + 3]) } })
                     DynovaText(if (fa) "در کپسول جمع، اکولایزر میله‌ای کنار کاور چرخان نمایش داده می‌شود."
-                        else "In the compact capsule, a bars equalizer is shown next to the rotating artwork.", style = DynovaTheme.typography.caption,
+                        else "When compact, bars visualizer appears beside the spinning vinyl artwork.", style = DynovaTheme.typography.caption,
                         color = DynovaTheme.colors.textSecondary)
                     Spacer(Modifier.height(12.dp))
                     DynovaText(if (fa) "ورود اعلان" else "Notification entry", style = DynovaTheme.typography.body)
+                    Spacer(Modifier.height(8.dp))
                     val entries = listOf(NotificationEntryStyle.SILK_GLIDE, NotificationEntryStyle.LIQUID_BLOOM, NotificationEntryStyle.ELASTIC_POP)
                     DynovaSegmentedControl(if (fa) listOf("آرام", "مایع", "جهشی") else listOf("Silk", "Liquid", "Elastic"),
                         entries.indexOf(t.notificationMotion), onSelect = { index -> change { it.copy(notificationMotion = entries[index]) } })
@@ -290,6 +325,25 @@ internal fun TitaniumSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp
                     }
                 }
             }
+        }
+    }
+}
+
+/** The compact Titanium shell at its saved height, theme and opacity. */
+@Composable
+private fun TitaniumCapsuleSample(t: TitaniumIslandSettings) {
+    val scheme = remember(t.themeMode) { DynovaColorSchemes.forMode(t.themeMode) }
+    val accent = DynovaPreviewAccents.Privacy
+    val height = t.heightDp.coerceIn(26, 52).dp
+    val shape = RoundedCornerShape(50)
+    Box(Modifier.fillMaxWidth().height(height + 22.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.width((t.widthDp.coerceIn(120, 280) * 0.72f).dp).height(height).clip(shape)
+            .background(Brush.verticalGradient(listOf(scheme.surfaceElevated.copy(alpha = t.glassOpacity), scheme.capsuleBase.copy(alpha = t.glassOpacity))))
+            .border(1.dp, scheme.borderStrong.copy(alpha = 0.22f), shape),
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(14.dp, 4.dp).background(accent.copy(alpha = 0.7f), CircleShape))
+            Box(Modifier.size(22.dp, 4.dp).background(scheme.textSecondary.copy(alpha = 0.25f), CircleShape))
+            Box(Modifier.size(5.dp).background(accent, CircleShape))
         }
     }
 }

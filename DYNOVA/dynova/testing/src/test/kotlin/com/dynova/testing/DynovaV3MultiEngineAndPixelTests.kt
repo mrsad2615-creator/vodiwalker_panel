@@ -516,8 +516,8 @@ class DynovaV3MultiEngineAndPixelTests {
         composeRule.onNodeWithText("جایگاه و ژست‌ها").performScrollTo().performClick()
         composeRule.waitForIdle()
         composeRule.onNodeWithText("موتورها و شخصی‌سازی کپسول").assertIsDisplayed()
-        composeRule.onNodeWithText("سوپر W1").assertIsDisplayed()
-        composeRule.onNodeWithText("ایمن W2").assertIsDisplayed()
+        composeRule.onNodeWithText("موتور W1").assertIsDisplayed()
+        composeRule.onNodeWithText("موتور ایمن W2").assertIsDisplayed()
         saveViewPng(requireNotNull(rootView).rootView, File(outDir, "03_customization_engines_fa_rtl.png"))
 
         // 3. Return to the settings hub, then open the music controls.

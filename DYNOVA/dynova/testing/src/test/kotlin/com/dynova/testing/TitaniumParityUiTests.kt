@@ -31,9 +31,8 @@ class TitaniumParityUiTests {
         rule.runOnIdle { h.settingsFlow.value = h.settingsFlow.value.copy(multiIslandEnabled = true,
             titanium = h.settingsFlow.value.titanium.copy(enabled = true, multiIslandEnabled = true)) }
         rule.onNodeWithTag("navigation_ACTIVITIES").performClick()
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(2)
-        rule.onNodeWithText("تایمر، اولویت‌ها و ابزارهای بیشتر").performScrollTo().performClick()
-        rule.onNode(hasScrollToIndexAction()).performScrollToIndex(4)
+        // Multi Island is part of the page itself; only the timer studio sits behind the tools button.
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("multi_island")
         val multi = rule.onNodeWithContentDescription("نمایش هم‌زمان فعالیت‌ها")
         multi.performScrollTo().assertIsOn().performClick().assertIsOff()
         rule.runOnIdle {

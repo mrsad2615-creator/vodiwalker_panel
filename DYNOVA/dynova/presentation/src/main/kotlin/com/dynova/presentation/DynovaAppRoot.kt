@@ -15,11 +15,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +26,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,12 +37,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -53,20 +49,18 @@ import com.dynova.core.DeviceCapabilityInspector
 import com.dynova.designsystem.DynovaAmbientBackground
 import com.dynova.designsystem.DynovaBottomBar
 import com.dynova.designsystem.DynovaIcons
-import com.dynova.designsystem.DynovaDivider
 import com.dynova.designsystem.DynovaMotion
 import com.dynova.designsystem.DynovaNavItem
 import com.dynova.designsystem.DynovaNavigationRail
+import com.dynova.designsystem.DynovaPageHeader
+import com.dynova.designsystem.DynovaPageIdentities
 import com.dynova.designsystem.DynovaSpacing
-import com.dynova.designsystem.DynovaText
 import com.dynova.designsystem.DynovaTheme
-import com.dynova.designsystem.GlassIconBubble
-import com.dynova.designsystem.dynovaPressable
-import com.dynova.domain.model.DynovaThemeMode
+import com.dynova.designsystem.LocalDynovaPageIdentity
 import com.dynova.domain.repository.InstalledAppsRepository
 import com.dynova.domain.repository.PermissionRepository
-import com.dynova.overlay.DynovaOverlayService
 import com.dynova.overlay.DynovaOverlayRuntime
+import com.dynova.overlay.DynovaOverlayService
 import com.dynova.overlay.IslandCoordinator
 import com.dynova.permissions.AndroidPermissionRepository
 import kotlinx.coroutines.launch
@@ -226,6 +220,11 @@ fun DynovaAppRoot(deps: DynovaAppDependencies) {
         val openBatterySettings: () -> Unit = {
             AndroidPermissionRepository.openBatteryOptimizationSettings(context)
         }
+        val restartOverlay: () -> Unit = {
+            DynovaOverlayService.stopSafely(context)
+            DynovaOverlayRuntime.retrySuperWindow(context)
+            deps.syncOverlayService(context, deps.coordinator.settingsRepository.settings.value.islandEnabled)
+        }
         val toggleMasterOverlay: (Boolean) -> Unit = { enable ->
             scope.launch {
                 if (enable && !permissions.anyOverlayReady) {
@@ -270,11 +269,7 @@ fun DynovaAppRoot(deps: DynovaAppDependencies) {
                             onRequestBluetooth = requestBluetoothConnect,
                             onRequestCallPermissions = requestCallPermissions,
                             onOpenBatterySettings = openBatterySettings,
-                            onRestartOverlay = {
-                                DynovaOverlayService.stopSafely(context)
-                                DynovaOverlayRuntime.retrySuperWindow(context)
-                                deps.syncOverlayService(context, deps.coordinator.settingsRepository.settings.value.islandEnabled)
-                            },
+                            onRestartOverlay = restartOverlay,
                             motionDurationMs = motion.standardMs
                         )
                     }
@@ -296,10 +291,7 @@ fun DynovaAppRoot(deps: DynovaAppDependencies) {
                         onRequestBluetooth = requestBluetoothConnect,
                         onRequestCallPermissions = requestCallPermissions,
                         onOpenBatterySettings = openBatterySettings,
-                        onRestartOverlay = {
-                            DynovaOverlayService.stopSafely(context)
-                            deps.syncOverlayService(context, settings.islandEnabled)
-                        },
+                        onRestartOverlay = restartOverlay,
                         motionDurationMs = motion.standardMs
                     )
 
@@ -375,6 +367,7 @@ private fun ScreenRouter(
         },
         label = "screenTransition"
     ) { target ->
+        CompositionLocalProvider(LocalDynovaPageIdentity provides target.identity()) {
         Box(Modifier.testTag("screen_${target.name}"), propagateMinConstraints = true) {
             when (target) {
                 DynovaScreen.ACTIVITY_HUB -> ActivityHubScreen(deps, bottomInset, onBack, onOpenTitanium = { onNavigate(DynovaScreen.TITANIUM) })
@@ -384,16 +377,19 @@ private fun ScreenRouter(
                 DynovaScreen.SETTINGS -> SimpleSettingsScreen(deps = deps, bottomInset = bottomInset, onNavigate = onNavigate)
                 DynovaScreen.APPEARANCE -> AppearanceScreen(
                     deps = deps,
-                    bottomInset = bottomInset
+                    bottomInset = bottomInset,
+                    onBack = onBack
                 )
                 DynovaScreen.MUSIC -> MusicSettingsScreen(
                     deps = deps,
                     bottomInset = bottomInset,
+                    onBack = onBack,
                     onOpenListenerSettings = onOpenListenerSettings
                 )
                 DynovaScreen.NOTIFICATIONS -> NotificationsSettingsScreen(
                     deps = deps,
                     bottomInset = bottomInset,
+                    onBack = onBack,
                     onOpenListenerSettings = onOpenListenerSettings
                 )
                 DynovaScreen.ACTIVITIES -> ActivitiesScreen(
@@ -427,11 +423,24 @@ private fun ScreenRouter(
                     deps = deps,
                     bottomInset = bottomInset,
                     onBack = onBack,
+                    onOpenPermissions = { onNavigate(DynovaScreen.PERMISSIONS) },
                     onRestartOverlay = onRestartOverlay
                 )
             }
         }
+        }
     }
+}
+
+/** Route accents of the approved web skin. */
+private fun DynovaScreen.identity() = when (this) {
+    DynovaScreen.ACTIVITIES, DynovaScreen.ACTIVITY_HUB -> DynovaPageIdentities.Mint
+    DynovaScreen.MUSIC, DynovaScreen.LUNA_STUDIO -> DynovaPageIdentities.Violet
+    DynovaScreen.NOTIFICATIONS -> DynovaPageIdentities.Sky
+    DynovaScreen.CUSTOMIZATION, DynovaScreen.PERMISSIONS -> DynovaPageIdentities.Periwinkle
+    DynovaScreen.TITANIUM, DynovaScreen.DIAGNOSTICS -> DynovaPageIdentities.Steel
+    DynovaScreen.DASHBOARD, DynovaScreen.SETTINGS, DynovaScreen.APPEARANCE,
+    DynovaScreen.PROFILES, DynovaScreen.LEGACY_ADDITIONS -> DynovaPageIdentities.Gold
 }
 
 @Composable
@@ -443,8 +452,6 @@ internal fun DynovaPageColumn(
     trailingHeader: (@Composable () -> Unit)? = null,
     content: LazyListScope.() -> Unit
 ) {
-    val colors = DynovaTheme.colors
-    val isFa = DynovaTheme.isPersian
     LazyColumn(
         // Keep the scroll viewport above the floating navigation dock. Padding only the
         // content left the last visible rows behind the dock, so scroll-to and taps could
@@ -462,42 +469,7 @@ internal fun DynovaPageColumn(
         verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)
     ) {
         item(key = "page_header") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)
-            ) {
-                if (onBack != null) {
-                    GlassIconBubble(
-                        icon = if (isFa) DynovaIcons.ChevronRight else DynovaIcons.ChevronLeft,
-                        modifier = Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .semantics { contentDescription = if (isFa) "بازگشت" else "Back" }
-                            .dynovaPressable(onClick = onBack)
-                    )
-                }
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)
-                ) {
-                    DynovaText(
-                        text = title,
-                        style = DynovaTheme.typography.titleLarge,
-                        color = colors.textHeadline
-                    )
-                    DynovaText(
-                        text = subtitle,
-                        style = DynovaTheme.typography.label,
-                        color = colors.textSecondary
-                    )
-                }
-                trailingHeader?.invoke()
-            }
-            if (colors.mode == DynovaThemeMode.NOIR_GLASS) {
-                Spacer(Modifier.height(DynovaSpacing.Space12))
-                DynovaDivider()
-            } else {
-                Spacer(Modifier.height(DynovaSpacing.Space4))
-            }
+            DynovaPageHeader(title, subtitle, onBack = onBack, trailing = trailingHeader)
         }
         content()
     }

@@ -33,7 +33,7 @@ class LiveHomePreviewTests {
         rule.waitForIdle()
         rule.runOnIdle { assertEquals(TestScenario.TIMER, harness.deps.coordinator.activeTestScenario.value) }
         rule.onNodeWithText("Sample mode can also appear in the floating island; some general actions still change real settings.").assertExists()
-        rule.onNodeWithText("Stop test").assertExists()
+        rule.onNodeWithText("Stop scenario").assertExists()
     }
     @Test fun activityHubRendersSampleInsideTheAppAndCanEndIt() {
         val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)

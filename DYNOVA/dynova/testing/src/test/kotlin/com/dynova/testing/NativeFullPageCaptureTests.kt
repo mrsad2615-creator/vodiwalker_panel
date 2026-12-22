@@ -68,8 +68,10 @@ class NativeFullPageCaptureTests {
             val bottom = page.children.maxOf { it.boundsInRoot.bottom }
             assertTrue("$name does not fit one page: $bottom", bottom > 200f && bottom < page.boundsInRoot.bottom)
             rule.runOnIdle {
+                // The window also holds a title bar above the Compose host.
+                val origin = IntArray(2).also(host::getLocationInWindow)[1]
                 saveNativeParityCapture(host, if (fa) "routes-fa" else "routes-en", name,
-                    root = "native-parity-full", cropHeight = bottom.toInt() + 48)
+                    root = "native-parity-full", cropHeight = origin + bottom.toInt() + 48)
             }
         }
         fun open(screen: String, label: String) {

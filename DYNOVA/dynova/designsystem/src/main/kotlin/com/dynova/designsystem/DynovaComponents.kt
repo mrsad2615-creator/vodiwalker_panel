@@ -77,12 +77,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.setProgress
@@ -245,31 +247,34 @@ fun GlassIconBubble(
     val colors = DynovaTheme.colors
     // Preview accents are optional; neutral callers and light-theme contrast remain unchanged.
     val tint = accent?.takeUnless { colors.isLight }
-    val fill = tint?.copy(alpha = 0.18f) ?: if (active) colors.bubbleActiveFill else colors.bubbleFill
+    val fill = if (active) colors.bubbleActiveFill else colors.bubbleFill
     val borderAlpha = if (active) 0.28f else 0.14f
     val bubbleShape = if (colors.mode == DynovaThemeMode.NOIR_GLASS) RoundedCornerShape(12.dp) else CircleShape
     val iconColor = when {
-        tint != null -> tint
+        tint != null -> lerp(tint, Color.White, 0.18f)
         active && colors.isLight -> colors.textInverse
         active -> colors.iconActive
         else -> colors.iconInactive
     }
+    val body = remember(tint, fill, active) {
+        val top = tint?.let { lerp(DynovaPalette.Graphite, it, 0.44f) } ?: fill
+        val base = tint?.let { lerp(DynovaPalette.DeepCharcoal, it, 0.17f) } ?: fill
+        DynovaAngledBrush(168f, 0f to top.copy(alpha = 0.96f),
+            0.58f to base.copy(alpha = if (active && tint == null) 0.90f else 0.82f), 1f to base.copy(alpha = 0.72f))
+    }
+    val shine = if (colors.isLight) 0f else if (active && tint == null) 0.22f else 0.10f
 
     Box(
         modifier = modifier
             .size(size)
             .clip(bubbleShape)
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        if (tint != null) fill else fill.copy(alpha = 0.96f),
-                        if (tint != null) tint.copy(alpha = 0.08f) else fill.copy(alpha = 0.82f)
-                    )
-                )
-            )
+            .background(body)
+            .background(Brush.verticalGradient(0f to Color.White.copy(alpha = shine), 0.42f to Color.Transparent, 1f to Color.Transparent))
             .border(
                 width = DynovaSpacing.GlassBorderWidth,
-                brush = Brush.verticalGradient(
+                brush = if (tint != null) Brush.verticalGradient(
+                    listOf(lerp(tint, Color.White, 0.4f).copy(alpha = 0.55f), tint.copy(alpha = 0.30f))
+                ) else Brush.verticalGradient(
                     colors = listOf(
                         colors.borderStrong.copy(alpha = borderAlpha),
                         Color.Transparent,
@@ -580,14 +585,14 @@ fun DynovaSlider(
                     text = title,
                     style = DynovaTheme.typography.body,
                     color = colors.textHeadline,
-                    maxLines = 1
+                    maxLines = 2
                 )
                 if (!subtitle.isNullOrBlank()) {
                     DynovaText(
                         text = subtitle,
                         style = DynovaTheme.typography.label,
                         color = colors.textSecondary,
-                        maxLines = 1
+                        maxLines = 4
                     )
                 }
             }
@@ -763,7 +768,7 @@ fun DynovaSettingRow(
             .then(
                 if (onClick != null) Modifier.dynovaPressable(onClick = onClick) else Modifier
             )
-            .padding(vertical = DynovaSpacing.Space8),
+            .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)
     ) {
@@ -783,7 +788,7 @@ fun DynovaSettingRow(
                     text = subtitle,
                     style = DynovaTheme.typography.label,
                     color = colors.textSecondary,
-                    maxLines = 3
+                    maxLines = 6
                 )
             }
         }
@@ -812,36 +817,43 @@ fun DynovaDivider(modifier: Modifier = Modifier) {
     )
 }
 
+/** Section title with the route's accent marker. Groups with their own colour pass [accent]. */
 @Composable
 fun DynovaSectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     trailingText: String? = null,
+    accent: Color? = null,
     onTrailingClick: (() -> Unit)? = null
 ) {
     val colors = DynovaTheme.colors
-    val isPersian = DynovaTheme.isPersian
+    val marker = accent ?: LocalDynovaPageIdentity.current.accent.copy(alpha = 0.7f)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = DynovaSpacing.Space4),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)
     ) {
+        Box(Modifier.size(width = if (accent != null) 3.dp else 4.dp, height = if (accent != null) 11.dp else 14.dp)
+            .clip(RoundedCornerShape(4.dp)).background(marker))
         DynovaText(
-            text = if (isPersian) title else title.uppercase(),
+            text = title,
+            modifier = Modifier.weight(1f).semantics { heading() },
             style = DynovaTheme.typography.caption,
             color = colors.textSecondary,
-            maxLines = 1
+            maxLines = 2
         )
         if (trailingText != null && onTrailingClick != null) {
-            DynovaText(
-                text = trailingText,
-                style = DynovaTheme.typography.caption,
-                color = colors.textHeadline,
-                maxLines = 1,
-                modifier = Modifier.defaultMinSize(minHeight = 48.dp).dynovaPressable(onClick = onTrailingClick)
-            )
+            Box(Modifier.defaultMinSize(minWidth = 48.dp, minHeight = 48.dp).dynovaPressable(onClick = onTrailingClick),
+                contentAlignment = Alignment.CenterEnd) {
+                DynovaText(
+                    text = trailingText,
+                    style = DynovaTheme.typography.caption,
+                    color = colors.textHeadline,
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -1152,51 +1164,31 @@ fun DynovaTextField(
     }
 }
 
-/**
- * Designed Empty State (Section 12).
- */
+/** Quiet note shown where a list has nothing yet, aligned with the cards around it. */
 @Composable
 fun DynovaEmptyState(
-    icon: ImageVector,
+    icon: ImageVector?,
     title: String,
     description: String,
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
+    actionIcon: ImageVector? = null,
     onAction: (() -> Unit)? = null
 ) {
     val colors = DynovaTheme.colors
-    GlassCard(
-        modifier = modifier,
-        level = GlassElevationLevel.Level1,
-        contentPadding = PaddingValues(DynovaSpacing.CardPaddingLarge)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)
-        ) {
-            GlassIconBubble(
-                icon = icon,
-                active = false,
-                size = DynovaSpacing.Space48,
-                iconSize = DynovaSpacing.IconSizeLarge
-            )
-            DynovaText(
-                text = title,
-                style = DynovaTheme.typography.title,
-                color = colors.textHeadline,
-                textAlign = TextAlign.Center
-            )
-            DynovaText(
-                text = description,
-                style = DynovaTheme.typography.body,
-                color = colors.textSecondary,
-                textAlign = TextAlign.Center
-            )
-            if (actionLabel != null && onAction != null) {
-                Spacer(Modifier.height(DynovaSpacing.Space4))
-                GlassButton(text = actionLabel, onClick = onAction, primary = false)
+    GlassCard(modifier = modifier) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12),
+            verticalAlignment = Alignment.CenterVertically) {
+            if (icon != null) DynovaIcon(icon, contentDescription = null, size = 16.dp, tint = colors.iconInactive)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+                DynovaText(title, style = if (icon == null) DynovaTheme.typography.title else DynovaTheme.typography.body,
+                    color = colors.textHeadline)
+                DynovaText(description, style = DynovaTheme.typography.label, color = colors.textSecondary)
             }
+        }
+        if (actionLabel != null && onAction != null) {
+            Spacer(Modifier.height(DynovaSpacing.Space16))
+            GlassButton(text = actionLabel, onClick = onAction, icon = actionIcon, modifier = Modifier.fillMaxWidth())
         }
     }
 }

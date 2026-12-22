@@ -491,6 +491,16 @@ fun GlassSurface(
                     )
                 }
 
+                // In-app dark cards are lit from the top edge with a cool cast in two corners, like the web.
+                val litCard = !isCapsule && !colors.isLight
+                val topLight = if (litCard) Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = 0.14f), 0.34f to Color.Transparent, 1f to Color.Transparent
+                ) else null
+                val coolTop = if (litCard) DynovaEllipticalBrush(0.10f, 0f, 1.30f, 0.95f,
+                    0f to DynovaPalette.CoolTop.copy(alpha = 0.05f), 0.62f to DynovaPalette.CoolTop.copy(alpha = 0f)) else null
+                val coolBottom = if (litCard) DynovaEllipticalBrush(1f, 1f, 0.95f, 0.75f,
+                    0f to DynovaPalette.CoolBottom.copy(alpha = 0.043f), 0.60f to DynovaPalette.CoolBottom.copy(alpha = 0f)) else null
+
                 // Subtle iOS-style expanded album artwork ambient wash (kept dark so legibility stays 10/10)
                 val albumWashBrush = if (accentGlowColor != null && isCapsule && !isCompactHardwarePill) {
                     Brush.radialGradient(
@@ -603,7 +613,11 @@ fun GlassSurface(
                     isCapsule -> 0.08f
                     else -> level.borderEndAlpha
                 }
-                val borderBrush = Brush.verticalGradient(
+                val borderBrush = if (litCard) Brush.verticalGradient(
+                    0f to Color.White.copy(alpha = max(bStart, 0.22f)),
+                    0.5f to DynovaPalette.ChromeSilver.copy(alpha = 0.15f),
+                    1f to DynovaPalette.ChromeSilver.copy(alpha = 0.135f)
+                ) else Brush.verticalGradient(
                     0.0f to colors.borderStrong.copy(alpha = bStart),
                     0.50f to colors.borderSubtle.copy(alpha = (bStart + bEnd) * 0.35f),
                     1.0f to colors.borderSubtle.copy(alpha = bEnd)
@@ -632,6 +646,12 @@ fun GlassSurface(
                         // Layer 1: Surface body (skipped on compact pure-OLED pill to preserve exact #000000 camera fusion)
                         if (!purePitchBlackPill) {
                             drawRoundRect(brush = baseBrush, size = size, cornerRadius = corner)
+                        }
+
+                        if (topLight != null && coolTop != null && coolBottom != null) {
+                            drawRoundRect(brush = topLight, size = size, cornerRadius = corner)
+                            drawRoundRect(brush = coolTop, size = size, cornerRadius = corner)
+                            drawRoundRect(brush = coolBottom, size = size, cornerRadius = corner)
                         }
 
                         // Layer 2: Subtle album cover wash on expanded music card

@@ -1,46 +1,61 @@
 package com.dynova.presentation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.dynova.designsystem.DynovaText
-import com.dynova.designsystem.DynovaToggle
-import com.dynova.designsystem.DynovaSettingRow
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dynova.designsystem.DynovaAngledBrush
+import com.dynova.designsystem.DynovaIcon
 import com.dynova.designsystem.DynovaIcons
-import kotlinx.coroutines.launch
-import com.dynova.designsystem.DynovaTextField
+import com.dynova.designsystem.DynovaSpacing
+import com.dynova.designsystem.DynovaText
 import com.dynova.designsystem.DynovaTheme
-import com.dynova.designsystem.GlassButton
-import com.dynova.designsystem.GlassChip
-import com.dynova.designsystem.DynovaSegmentedControl
-import com.dynova.designsystem.GlassHeroCard
-import com.dynova.designsystem.GlassCard
-import com.dynova.domain.model.IslandVisualSize
+import com.dynova.designsystem.DynovaToggle
+import com.dynova.designsystem.dynovaPressable
+import com.dynova.designsystem.ink
 import com.dynova.domain.model.IslandDisplayState
+import com.dynova.domain.model.IslandVisualSize
 import com.dynova.domain.model.TimerMode
 import com.dynova.domain.model.isTimerModeEnabled
 import com.dynova.overlay.TestScenario
+import kotlinx.coroutines.launch
 
 private data class HubTimerPreset(val durationMs: Long, val face: String, val label: String, val detail: String)
 
@@ -52,7 +67,6 @@ internal fun ActivityHubScreen(
     val coordinator = deps.coordinator
     val settings by coordinator.settingsRepository.settings.collectAsStateWithLifecycle()
     val active by coordinator.timerEngine.activeTimer.collectAsStateWithLifecycle()
-    val colors = DynovaTheme.colors
     val fa = DynovaTheme.isPersian
     fun text(persian: String, english: String) = if (fa) persian else english
     val countdown = settings.isTimerModeEnabled(TimerMode.COUNTDOWN)
@@ -71,111 +85,140 @@ internal fun ActivityHubScreen(
         HubTimerPreset(0L, "00:00", text("کرنومتر", "Stopwatch"), text("اندازه‌گیری زمان سپری‌شده", "Measure elapsed time"))
     )
     val scenes = listOf(
-        TestScenario.MUSIC to text("موسیقی", "Music"), TestScenario.INCOMING_CALL to text("تماس", "Call"),
-        TestScenario.NOTIFICATION to text("اعلان", "Notification"), TestScenario.TIMER to text("تایمر", "Timer"),
-        TestScenario.CHARGING to text("شارژ", "Charging"), TestScenario.HEADPHONES to text("اتصال", "Headphones"),
-        TestScenario.VOLUME_HUD to text("ولوم", "Volume"), TestScenario.FOCUS_DND to text("تمرکز سیستم", "System focus"),
-        TestScenario.RINGER_SILENT to text("زنگ", "Ringer"), TestScenario.FLASHLIGHT to text("چراغ‌قوه", "Torch")
+        HubScene(TestScenario.MUSIC, text("موسیقی", "Music"), DynovaIcons.MusicNote),
+        HubScene(TestScenario.INCOMING_CALL, text("تماس ورودی", "Incoming call"), DynovaIcons.Phone),
+        HubScene(TestScenario.TIMER, text("تایمر", "Timer"), DynovaIcons.Timer),
+        HubScene(TestScenario.NOTIFICATION, text("اعلان", "Notification"), DynovaIcons.Bell),
+        HubScene(TestScenario.HEADPHONES, text("اتصال دستگاه", "Accessory link"), DynovaIcons.Headphones),
+        HubScene(TestScenario.FLASHLIGHT, text("چراغ‌قوه", "Torch"), DynovaIcons.Flashlight),
+        HubScene(TestScenario.CHARGING, text("شارژ", "Charging"), DynovaIcons.Battery),
+        HubScene(TestScenario.VOLUME_HUD, text("ولوم", "Volume"), DynovaIcons.Volume),
+        HubScene(TestScenario.FOCUS_DND, text("تمرکز سیستم", "System focus"), DynovaIcons.FocusMoon),
+        HubScene(TestScenario.RINGER_SILENT, text("زنگ بی‌صدا", "Silent ringer"), DynovaIcons.Vibrate)
     )
-    DynovaPageColumn(title = text("مرکز فعالیت‌ها", "Activity hub"), subtitle = text("ابزارها و پیش‌نمایش‌ها", "Tools and previews"), bottomInset = bottomInset, onBack = onBack) {
-        item(key = "island_mode") {
-            GlassHeroCard {
-                DynovaSettingRow(icon = DynovaIcons.Island, title = text("جزیرهٔ تیتانیوم", "Titanium island"),
-                    subtitle = text("خاموش: جزیرهٔ اصلی. تنظیمات هر حالت حفظ می‌شوند.", "Off: standard island. Both modes keep their settings."),
-                    active = settings.titanium.enabled, trailing = {
-                        DynovaToggle(settings.titanium.enabled, { enabled ->
-                            scope.launch {
-                                coordinator.settingsRepository.update { current ->
-                                    current.copy(titanium = current.titanium.copy(enabled = enabled).sanitized())
-                                }
-                            }
-                        })
-                    })
-                if (settings.titanium.enabled) GlassButton(
-                    text = text("تنظیمات تیتانیوم", "Titanium settings"), icon = DynovaIcons.Sliders,
-                    modifier = Modifier.fillMaxWidth(), onClick = onOpenTitanium
-                )
+    val ink = DynovaTheme.ink
+    val page = remember(ink) { DynovaAngledBrush(155f, 0f to ink.cardTop, 0.65f to ink.cardBottom, 1f to ink.cardBottom) }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().statusBarsPadding().padding(bottom = bottomInset)
+            .clip(RoundedCornerShape(16.dp)).background(page),
+        contentPadding = PaddingValues(DynovaSpacing.Space16),
+        verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)
+    ) {
+        item(key = "page_header") {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                StudioKey(text("بازگشت به خانه", "Back to home"), radius = 9.dp, onClick = onBack)
+                DynovaText(text("مرکز فعالیت‌ها", "Activity hub"), Modifier.semantics { heading() },
+                    style = DynovaTheme.typography.titleLarge.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold), color = ink.text)
+                DynovaText(text("ابزارهای قابل اجرا و سناریوهای پیش‌نمایش، جدا از هم.", "Start live tools or explore clearly labeled previews."),
+                    style = DynovaTheme.typography.body, color = ink.textSoft)
             }
         }
-        item(key = "live_tools") {
-            GlassHeroCard {
-                DynovaText(text("ابزارهای زنده", "Live tools"), style = DynovaTheme.typography.title, color = colors.textHeadline)
-                if (!countdown || !stopwatch) DynovaText(text("ابزارهای غیرفعال از سیاست جزیره پیروی می‌کنند.", "Unavailable tools follow the island settings."), style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                if (active != null) {
-                    DynovaText(active?.label ?: text("زمان‌سنج جاری", "Current time tool"), style = DynovaTheme.typography.body, color = colors.textHeadline)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        GlassButton(text = if (active?.isFinished == true) text("تأیید", "Done") else if (active?.isRunning == true) text("مکث", "Pause") else text("ادامه", "Resume"), modifier = Modifier.weight(1f), onClick = { coordinator.timerEngine.pauseOrResume() })
-                        GlassButton(text = text("پایان", "Stop"), modifier = Modifier.weight(1f), onClick = { coordinator.timerEngine.stopAndClear() })
-                    }
-                }
-                if (active != null) DynovaText(text("برای شروع ابزار دیگری، ابتدا زمان‌سنج فعلی را پایان بده.",
-                    "Stop the current tool before starting another."), style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                presets.chunked(2).forEach { pair ->
-                    Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        pair.forEach { preset ->
-                            val mode = if (preset.durationMs > 0) TimerMode.COUNTDOWN else TimerMode.STOPWATCH
-                            val allowed = if (mode == TimerMode.COUNTDOWN) countdown else stopwatch
-                            val start: (() -> Unit)? = if (allowed && active == null) ({
-                                if (coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(mode)) {
-                                    if (mode == TimerMode.COUNTDOWN) coordinator.onStartInstantTimer(preset.durationMs, preset.label)
-                                    else coordinator.onStartInstantStopwatch(null)
-                                }
-                            }) else null
-                            val card = Modifier.weight(1f).testTag("hub_timer_${preset.durationMs}")
-                            GlassCard(modifier = if (start == null) card.semantics { disabled() } else card,
-                                contentPadding = PaddingValues(12.dp), onClick = start) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    DynovaText(preset.face, style = DynovaTheme.typography.title, color = colors.textHeadline)
-                                    DynovaText(preset.label, style = DynovaTheme.typography.label, color = colors.textHeadline)
-                                    DynovaText(if (allowed) preset.detail else text("در تنظیمات جزیره غیرفعال است", "Disabled in island settings"),
-                                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                                }
-                            }
+        item(key = "island_mode") {
+            StudioPanel {
+                val modeLabel = text("جزیرهٔ تیتانیوم", "Titanium island")
+                val setMode: (Boolean) -> Unit = { enabled ->
+                    scope.launch {
+                        coordinator.settingsRepository.update { current ->
+                            current.copy(titanium = current.titanium.copy(enabled = enabled).sanitized())
                         }
                     }
                 }
+                val shape = RoundedCornerShape(9.dp)
+                Row(Modifier.fillMaxWidth().clip(shape).background(ink.key).border(1.dp, ink.fieldBorder, shape).padding(start = 12.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    DynovaText(modeLabel, Modifier.weight(1f), style = DynovaTheme.typography.label.copy(fontWeight = FontWeight.Normal), color = ink.text)
+                    DynovaToggle(settings.titanium.enabled, setMode, modifier = Modifier.semantics { contentDescription = modeLabel })
+                }
+                DynovaText(if (settings.titanium.enabled) text("تیتانیوم فعال است", "Titanium is active") else text("جزیره استاندارد", "Standard island"),
+                    style = DynovaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = ink.text)
+                if (settings.titanium.enabled) StudioKey(text("تنظیمات تیتانیوم", "Titanium settings"),
+                    Modifier.fillMaxWidth(), radius = 9.dp, onClick = onOpenTitanium)
+            }
+        }
+        item(key = "live_tools") {
+            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)) {
+                val running = active
+                if (running != null) StudioPanel {
+                    DynovaText(running.label ?: text("زمان‌سنج جاری", "Current time tool"),
+                        style = DynovaTheme.typography.body.copy(fontWeight = FontWeight.Bold), color = ink.text)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StudioKey(when {
+                            running.isFinished -> text("تأیید", "Done")
+                            running.isRunning -> text("مکث", "Pause")
+                            else -> text("ادامه", "Resume")
+                        }, Modifier.weight(1f), radius = 9.dp) { coordinator.timerEngine.pauseOrResume() }
+                        StudioKey(text("پایان", "Stop"), Modifier.weight(1f), radius = 9.dp) { coordinator.timerEngine.stopAndClear() }
+                    }
+                }
+                StudioHeading(text("ابزارهای قابل اجرا", "Live tools"))
+                if (!countdown || !stopwatch) StudioNote(text("ابزارهای غیرفعال از سیاست جزیره پیروی می‌کنند.", "Unavailable tools follow the island settings."))
+                StudioGrid(presets, columns = 2, gap = 8.dp) { preset, cell ->
+                    val mode = if (preset.durationMs > 0) TimerMode.COUNTDOWN else TimerMode.STOPWATCH
+                    val allowed = if (mode == TimerMode.COUNTDOWN) countdown else stopwatch
+                    HubTimerCard(preset, allowed, enabled = allowed && active == null, disabledText = text("در تنظیمات جزیره غیرفعال است", "Disabled in island settings"),
+                        modifier = cell.testTag("hub_timer_${preset.durationMs}")) {
+                        if (coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(mode)) {
+                            if (mode == TimerMode.COUNTDOWN) coordinator.onStartInstantTimer(preset.durationMs, preset.label)
+                            else coordinator.onStartInstantStopwatch(null)
+                        }
+                    }
+                }
+                if (running != null) StudioNote(text("برای شروع ابزار دیگری، ابتدا زمان‌سنج فعلی را پایان بده.", "Stop the current tool before starting another."))
             }
         }
         item(key = "custom_countdown") {
-            GlassHeroCard {
-                DynovaText(text("تایمر سفارشی", "Custom timer"), style = DynovaTheme.typography.title, color = colors.textHeadline)
-                DynovaTextField(label, { label = it.take(40) }, text("نام (اختیاری)", "Name (optional)"))
+            StudioPanel {
+                StudioHeading(text("تایمر سفارشی", "Custom timer"))
+                StudioField(text("نام تایمر (اختیاری)", "Timer name (optional)"), label, { label = it.take(40) })
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val minuteLabel = text("دقیقه", "Minutes")
-                    val secondLabel = text("ثانیه", "Seconds")
-                    HubTimeField(minutesText, minuteLabel, Modifier.weight(1f)) { minutesText = it }
-                    HubTimeField(secondsText, secondLabel, Modifier.weight(1f)) { secondsText = it }
+                    val digits = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    fun clean(input: String) = input.filter(Char::isDigit).take(2)
+                    StudioField(text("دقیقه", "Minutes"), minutesText, { minutesText = clean(it) }, Modifier.weight(1f), digits)
+                    StudioField(text("ثانیه", "Seconds"), secondsText, { secondsText = clean(it) }, Modifier.weight(1f), digits)
                 }
+                // The web form fails silently; say what is missing instead.
                 val help = when {
                     !countdown -> text("تایمر در تنظیمات جزیره غیرفعال است", "Countdown is disabled in island settings")
                     active != null -> text("ابتدا زمان‌سنج جاری را پایان دهید", "Stop the current timer or stopwatch first")
                     duration == 0L -> text("زمانی از ۱ ثانیه تا ۵۹:۵۹ وارد کنید", "Enter a duration between 1 second and 59:59")
-                    else -> text("بازه: ۰۰:۰۱ تا ۵۹:۵۹", "Range: 00:01 to 59:59")
+                    else -> null
                 }
-                DynovaText(help, style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                GlassButton(text = text("شروع شمارش", "Start countdown"), enabled = countdown && active == null && duration > 0L, modifier = Modifier.fillMaxWidth(), onClick = {
-                    if (duration > 0L && coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(TimerMode.COUNTDOWN)) coordinator.onStartInstantTimer(duration, label.trim().ifBlank { text("تایمر سفارشی", "Custom timer") })
-                })
+                if (help != null) StudioNote(help)
+                StudioKey(text("شروع شمارش", "Start countdown"), Modifier.fillMaxWidth(),
+                    enabled = countdown && active == null && duration > 0L, radius = 9.dp) {
+                    if (duration > 0L && coordinator.timerEngine.activeTimer.value == null && coordinator.settingsRepository.settings.value.isTimerModeEnabled(TimerMode.COUNTDOWN)) {
+                        coordinator.onStartInstantTimer(duration, label.trim().ifBlank { text("تایمر سفارشی", "Custom timer") })
+                    }
+                }
             }
         }
         item(key = "island_stage") {
-            ActivityHubIslandStage(deps, scenes)
+            ActivityHubScenarios(deps, scenes)
         }
     }
 }
 
+private class HubScene(val scenario: TestScenario, val label: String, val icon: ImageVector)
+
 @Composable
-private fun HubTimeField(value: String, label: String, modifier: Modifier, onValueChange: (String) -> Unit) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        DynovaText(label, style = DynovaTheme.typography.caption, color = DynovaTheme.colors.textSecondary)
-        DynovaTextField(value, { onValueChange(it.filter(Char::isDigit).take(2)) }, "00",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), inputLabel = label)
+private fun HubTimerCard(preset: HubTimerPreset, allowed: Boolean, enabled: Boolean, disabledText: String, modifier: Modifier, onStart: () -> Unit) {
+    val ink = DynovaTheme.ink
+    val shape = RoundedCornerShape(9.dp)
+    Column(
+        modifier.alpha(if (enabled) 1f else 0.55f).clip(shape).background(ink.key).border(1.dp, ink.fieldBorder, shape)
+            .dynovaPressable(enabled = enabled, onClick = onStart).padding(horizontal = 13.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        DynovaText(preset.face, style = DynovaTheme.typography.titleTabular.copy(fontSize = 24.sp, lineHeight = 29.sp), color = ink.text, maxLines = 1)
+        DynovaText(preset.label, style = DynovaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = ink.text, maxLines = 2)
+        StudioNote(if (allowed) preset.detail else disabledText)
     }
 }
 
+/** Scenario keys, then the panel they open. The floating island may be off or lack access, so the page shows its own copy. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun ActivityHubIslandStage(deps: DynovaAppDependencies, scenes: List<Pair<TestScenario, String>>) {
+private fun ActivityHubScenarios(deps: DynovaAppDependencies, scenes: List<HubScene>) {
     val coordinator = deps.coordinator
     val settings by coordinator.settingsRepository.settings.collectAsStateWithLifecycle()
     val preview by coordinator.activeTestScenario.collectAsStateWithLifecycle()
@@ -183,35 +226,42 @@ private fun ActivityHubIslandStage(deps: DynovaAppDependencies, scenes: List<Pai
     val quick by coordinator.quickActionState.collectAsStateWithLifecycle()
     val screenInteractive by coordinator.batteryMonitor.isScreenInteractive.collectAsStateWithLifecycle()
     val fa = DynovaTheme.isPersian
-    val colors = DynovaTheme.colors
-    val expanded = presentation.displayState == IslandDisplayState.EXPANDED || presentation.displayState == IslandDisplayState.INTERACTIVE
-    GlassHeroCard {
-        DynovaText(if (fa) "جزیره در برنامه" else "Island in the app",
-            style = DynovaTheme.typography.title, color = colors.textHeadline)
-        DynovaText(
-            if (presentation.isTestModeActive) {
-                if (fa) "فعالیت نمایشی" else "Simulated activity"
-            } else if (preview != null) {
-                if (fa) "فعالیت زنده در اولویت است" else "A live activity takes priority"
-            } else {
-                if (fa) "نمای زنده؛ برای دیدن پنل‌ها یک نمونه انتخاب کنید." else "Live view. Choose a sample to inspect a panel."
-            }, style = DynovaTheme.typography.caption, color = colors.textSecondary)
-        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("hub_scenario_picker"),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            scenes.forEach { (scene, label) ->
-                GlassChip(label = label, selected = preview == scene,
-                    onClick = { coordinator.previewTestScenario(scene, IslandVisualSize.LARGE) })
+    val ink = DynovaTheme.ink
+    val shape = RoundedCornerShape(9.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)) {
+        StudioHeading(if (fa) "سناریوهای شبیه‌سازی‌شده" else "Simulated scenarios")
+        StudioGrid(scenes, columns = 3, gap = 7.dp, modifier = Modifier.testTag("hub_scenario_picker")) { scene, cell ->
+            Row(
+                cell.heightIn(min = 54.dp).clip(shape).background(if (preview == scene.scenario) ink.keySelected else ink.scene)
+                    .border(1.dp, if (preview == scene.scenario) ink.keyBorderSelected else ink.keyBorder, shape)
+                    .semantics { selected = preview == scene.scenario }
+                    .dynovaPressable(onClick = { coordinator.previewTestScenario(scene.scenario, IslandVisualSize.LARGE) })
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically
+            ) {
+                DynovaIcon(scene.icon, contentDescription = null, size = 18.dp, tint = ink.text)
+                // The web breaks "Notification" mid-word here; a slightly tighter face keeps it whole.
+                DynovaText(scene.label, style = DynovaTheme.typography.caption.copy(fontWeight = FontWeight.Normal, letterSpacing = 0.sp, lineHeight = 16.sp),
+                    color = ink.text, maxLines = 2)
             }
         }
-        EmbeddedIslandStage(coordinator, presentation, settings, quick, screenInteractive)
-        if (preview != null || presentation.primaryActivity != null) {
-            DynovaSegmentedControl(
-                options = if (fa) listOf("خلاصه", "پنل فعالیت") else listOf("Summary", "Activity panel"),
-                selectedIndex = if (expanded) 1 else 0,
-                onSelect = { index -> coordinator.setDisplayState(if (index == 1) IslandDisplayState.EXPANDED else IslandDisplayState.COMPACT) }
-            )
+        if (preview != null) {
+            val stage = remember { BringIntoViewRequester() }
+            LaunchedEffect(preview) { stage.bringIntoView() }
+            Column(Modifier.bringIntoViewRequester(stage), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                StudioNote(if (presentation.isTestModeActive) {
+                    if (fa) "فعالیت نمایشی" else "Simulated activity"
+                } else {
+                    if (fa) "فعالیت زنده در اولویت است" else "A live activity takes priority"
+                })
+                EmbeddedIslandStage(coordinator, presentation, settings, quick, screenInteractive)
+                val expanded = presentation.displayState == IslandDisplayState.EXPANDED || presentation.displayState == IslandDisplayState.INTERACTIVE
+                StudioKeyRow {
+                    StudioKey(if (fa) "کپسول" else "Capsule", selected = !expanded, radius = 9.dp) { coordinator.setDisplayState(IslandDisplayState.COMPACT) }
+                    StudioKey(if (fa) "پنل باز" else "Open panel", selected = expanded, radius = 9.dp) { coordinator.setDisplayState(IslandDisplayState.EXPANDED) }
+                    StudioKey(if (fa) "پایان پیش‌نمایش" else "End preview", radius = 9.dp, onClick = coordinator::stopTestMode)
+                }
+            }
         }
-        if (preview != null) GlassButton(text = if (fa) "پایان پیش‌نمایش" else "End preview",
-            modifier = Modifier.fillMaxWidth(), onClick = coordinator::stopTestMode)
     }
 }

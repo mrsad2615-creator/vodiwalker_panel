@@ -1,22 +1,27 @@
 package com.dynova.presentation
 
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.unit.sp
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -29,31 +34,38 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dynova.core.TimeFormatter
-import com.dynova.domain.model.ActivityVisualCategory
-import com.dynova.domain.model.ActivityVisualProfile
-import com.dynova.domain.model.baseActivityProfileFor
-import com.dynova.domain.model.ActivityAccent
-import com.dynova.domain.model.EdgeLightShowMode
-import com.dynova.domain.model.IslandVisualSize
-import com.dynova.domain.model.IslandMotionStyle
-import com.dynova.domain.model.profileFor
-import com.dynova.overlay.TestScenario
+import com.dynova.designsystem.DynovaAngledBrush
 import com.dynova.designsystem.DynovaDivider
+import com.dynova.designsystem.DynovaEmptyState
+import com.dynova.designsystem.DynovaHeroPanel
+import com.dynova.designsystem.DynovaIcon
+import com.dynova.designsystem.DynovaIconWell
+import com.dynova.designsystem.DynovaIcons
 import com.dynova.designsystem.DynovaIslandSignals
+import com.dynova.designsystem.DynovaLevelBar
+import com.dynova.designsystem.DynovaModalSheet
 import com.dynova.designsystem.DynovaPreviewAccents
 import com.dynova.designsystem.DynovaRadialProgressRing
-import com.dynova.designsystem.DynovaEmptyState
-import com.dynova.designsystem.DynovaIcon
-import com.dynova.designsystem.DynovaIcons
-import com.dynova.designsystem.DynovaModalSheet
 import com.dynova.designsystem.DynovaSectionHeader
 import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.DynovaSettingRow
 import com.dynova.designsystem.DynovaSlider
 import com.dynova.designsystem.DynovaSpacing
+import com.dynova.designsystem.DynovaTag
 import com.dynova.designsystem.DynovaText
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.designsystem.DynovaToggle
@@ -64,33 +76,42 @@ import com.dynova.designsystem.GlassHeroCard
 import com.dynova.designsystem.GlassIconBubble
 import com.dynova.designsystem.dynovaBackdropBlur
 import com.dynova.designsystem.dynovaPressable
-import com.dynova.domain.model.DiagnosticSeverity
-import com.dynova.domain.model.GestureAction
-import com.dynova.domain.model.GestureSensitivity
-import androidx.activity.compose.BackHandler
-import com.dynova.domain.model.MultiIslandStyle
-import com.dynova.domain.model.OverlayEngineMode
-import com.dynova.domain.model.StatusBarPlacement
-import com.dynova.domain.model.PriorityCategory
-import com.dynova.domain.model.QuickActionType
 import com.dynova.domain.engine.TimerPresets
 import com.dynova.domain.engine.TimerRepeat
 import com.dynova.domain.engine.TimerRepeatPolicy
+import com.dynova.domain.model.ActivityAccent
+import com.dynova.domain.model.ActivityVisualCategory
+import com.dynova.domain.model.ActivityVisualProfile
+import com.dynova.domain.model.DiagnosticSeverity
+import com.dynova.domain.model.EdgeLightShowMode
+import com.dynova.domain.model.GestureAction
+import com.dynova.domain.model.GestureSensitivity
+import com.dynova.domain.model.IslandMotionStyle
+import com.dynova.domain.model.IslandVisualSize
+import com.dynova.domain.model.MultiIslandStyle
+import com.dynova.domain.model.OverlayEngineMode
+import com.dynova.domain.model.PriorityCategory
+import com.dynova.domain.model.QuickActionType
+import com.dynova.domain.model.ServiceHealthSnapshot
+import com.dynova.domain.model.StatusBarPlacement
 import com.dynova.domain.model.TimerMode
-import com.dynova.overlay.OverlayGeometryEngine
+import com.dynova.domain.model.baseActivityProfileFor
 import com.dynova.overlay.DynovaOverlayRuntime
+import com.dynova.overlay.OverlayGeometryEngine
 import com.dynova.overlay.StatusBarIntegration
+import com.dynova.overlay.TestScenario
 import com.dynova.overlay.statusBarIntegration
+import java.util.Locale
+import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.util.Locale
-import kotlin.math.roundToInt
 
 // ============================================================================
 // 5. ACTIVITIES SCREEN (Real Timer/Stopwatch + Multi-Island + Smart Priority + Quick Actions)
 // ============================================================================
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ActivitiesScreen(
     deps: DynovaAppDependencies,
@@ -180,43 +201,52 @@ internal fun ActivitiesScreen(
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(title = if (isFa) "شخصی‌سازی مستقل فعالیت‌ها" else "INDIVIDUAL ACTIVITY STYLES")
                 GlassCard {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                        categories.forEach { cat -> GlassChip(label = label(cat), selected = selectedVisual == cat,
-                            icon = activityIcon(cat), accent = accent(cat), onClick = { selectedVisual = cat }) }
+                    BoxWithConstraints(Modifier.fillMaxWidth()) {
+                        // Three columns as on the web; two on narrow screens, where a third would cut the names.
+                        StudioGrid(categories, columns = if (maxWidth < 300.dp) 2 else 3, gap = DynovaSpacing.Space8) { cat, cell ->
+                            ActivityCategoryTile(label(cat), activityIcon(cat), accent(cat), selected = selectedVisual == cat,
+                                modifier = cell, onClick = { selectedVisual = cat })
+                        }
                     }
                     Spacer(Modifier.height(DynovaSpacing.Space12))
                     if (settings.titanium.enabled && !settings.titanium.useActivityMotion) {
                         DynovaText(if (isFa) "حرکت اختصاصی در تنظیمات تیتانیوم خاموش است؛ برای دیدن تفاوت هر فعالیت آن را روشن کنید."
                             else "Activity motion is off in Titanium settings; enable it to see each activity's motion.",
                             style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                        Spacer(Modifier.height(DynovaSpacing.Space8))
                     }
+                    DynovaText(if (isFa) "ظاهر و حرکت ${label(selectedVisual)} برای خود فعالیت ذخیره می‌شود؛ پنل هر فعالیت محتوای مخصوص خود را دارد. برای نور، کلید اصلی نور را روشن کنید."
+                        else "Appearance and motion are saved for ${label(selectedVisual)}. Each activity has its own panel. Enable master lighting to see light effects.",
+                        style = DynovaTheme.typography.label, color = colors.textSecondary)
                     Spacer(Modifier.height(DynovaSpacing.Space12))
-                    GlassCard {
+                    val tone = accent(selectedVisual)
+                    DynovaHeroPanel(rim = tone) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            GlassIconBubble(icon = activityIcon(selectedVisual), active = profile.lightEnabled, size = 38.dp, accent = accent(selectedVisual))
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            DynovaIconWell(activityIcon(selectedVisual), tone)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 DynovaText(label(selectedVisual), style = DynovaTheme.typography.title,
                                     color = colors.textHeadline, maxLines = 1)
-                                DynovaText(
-                                    (if (profile.lightEnabled) { if (isFa) "نور روشن" else "Light on" }
-                                        else { if (isFa) "نور خاموش" else "Light off" }) + " · " +
-                                        (if (profile.motionEnabled) { if (isFa) "حرکت" else "Motion" }
-                                        else { if (isFa) "ساکن" else "Still" }),
-                                    style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                    DynovaTag(if (profile.lightEnabled) { if (isFa) "نور روشن" else "Light on" } else { if (isFa) "نور خاموش" else "Light off" },
+                                        accent = if (profile.lightEnabled) DynovaPreviewAccents.Call else colors.textSecondary, dot = true)
+                                    DynovaTag(if (profile.motionEnabled) { if (isFa) "حرکت" else "Motion" } else { if (isFa) "ساکن" else "Still" },
+                                        accent = if (profile.motionEnabled) tone else colors.textSecondary)
+                                }
                             }
-                            DynovaRadialProgressRing(progress = profile.intensity, color = if (colors.isLight) colors.iconActive else accent(selectedVisual),
+                            DynovaRadialProgressRing(progress = profile.intensity, color = if (colors.isLight) colors.iconActive else tone,
                                 size = 48.dp, strokeWidth = 4.dp) {
                                 DynovaText("${(profile.intensity * 100).roundToInt()}%",
                                     style = DynovaTheme.typography.labelTabular, color = colors.textHeadline, maxLines = 1)
                             }
                         }
-                        DynovaText(if (isFa) "ظاهر و حرکت ${label(selectedVisual)} برای خود فعالیت ذخیره می‌شود؛ پنل هر فعالیت محتوای مخصوص خود را دارد. برای نور، کلید اصلی نور را روشن کنید."
-                            else "Appearance and motion are saved for ${label(selectedVisual)}. Each activity has its own panel. Enable master lighting to see light effects.",
-                            style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                        Spacer(Modifier.height(DynovaSpacing.Space12))
+                        DynovaText(if (isFa) "شدت نور" else "Light intensity", style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                        Spacer(Modifier.height(6.dp))
+                        DynovaLevelBar(profile.intensity, if (colors.isLight) colors.iconActive else tone)
                     }
                     if (preview != null) {
-                        Spacer(Modifier.height(DynovaSpacing.Space8))
+                        Spacer(Modifier.height(DynovaSpacing.Space12))
                         GlassButton(text = if (isFa) "پیش‌نمایش ${label(selectedVisual)}" else "Preview ${label(selectedVisual)}", icon = DynovaIcons.Play,
                             onClick = { coord.previewTestScenario(preview, IslandVisualSize.LARGE) }, modifier = Modifier.fillMaxWidth(), primary = true)
                         if (activeTest != null) GlassButton(text = if (isFa) "پایان پیش‌نمایش" else "Stop preview", icon = DynovaIcons.Close,
@@ -517,6 +547,8 @@ internal fun ActivitiesScreen(
             }
         }
 
+        }
+
         // Multi-Island Settings
         item(key = "multi_island") {
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
@@ -593,50 +625,24 @@ internal fun ActivitiesScreen(
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(title = if (isFa) "اقدام‌های سریع (Quick Actions)" else "QUICK ACTIONS")
                 GlassCard {
-                    // Reference parity: the preview shows the active quick actions as keycap chips
-                    // in this page as well. They were previously reachable only from the open island
-                    // panel, so this page listed the toggles but never showed what a tap would do.
-                    val enabledActions = QuickActionType.entries.filter { it in settings.quickActions }
-                    if (enabledActions.isNotEmpty()) {
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                            enabledActions.forEach { qa ->
-                                GlassChip(
-                                    label = quickActionTitle(qa, isFa, qaState.flashlightAvailable),
-                                    icon = quickActionIcon(qa),
-                                    selected = false,
-                                    onClick = { coord.triggerQuickAction(qa) }
-                                )
-                            }
+                    // A chip chooses whether the action appears in the island; it never runs it from here,
+                    // so browsing this page cannot lock the screen or take a screenshot.
+                    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8),
+                        verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                        QuickActionOrder.forEach { qa ->
+                            val chosen = qa in settings.quickActions
+                            GlassChip(label = quickActionTitle(qa, isFa, qaState.flashlightAvailable), selected = chosen, onClick = {
+                                scope.launch { repo.update { cur ->
+                                    cur.copy(quickActions = if (qa in cur.quickActions) cur.quickActions - qa else (cur.quickActions + qa).distinct())
+                                } }
+                            })
                         }
-                        Spacer(Modifier.height(DynovaSpacing.Space12))
                     }
-                    val allQa = QuickActionType.entries
-                    allQa.forEachIndexed { idx, qa ->
-                        if (idx > 0) DynovaDivider()
-                        val selected = qa in settings.quickActions
-                        val label = quickActionTitle(qa, isFa, qaState.flashlightAvailable)
-                        DynovaSettingRow(
-                            icon = quickActionIcon(qa),
-                            title = label,
-                            subtitle = quickActionDetail(qa, isFa, qaState.flashlightAvailable),
-                            active = selected,
-                            onClick = { coord.triggerQuickAction(qa) },
-                            trailing = {
-                                DynovaToggle(
-                                    checked = selected,
-                                    onCheckedChange = { checked ->
-                                        scope.launch {
-                                            repo.update { cur ->
-                                                val next = if (checked) (cur.quickActions + qa).distinct()
-                                                else cur.quickActions - qa
-                                                cur.copy(quickActions = next)
-                                            }
-                                        }
-                                    }
-                                )
-                            }
-                        )
+                    if (QuickActionType.LOCK_SCREEN in settings.quickActions || QuickActionType.SCREENSHOT in settings.quickActions) {
+                        Spacer(Modifier.height(DynovaSpacing.Space12))
+                        DynovaText(if (isFa) "قفل صفحه و اسکرین‌شات به سرویس دسترسی‌پذیری DYNOVA نیاز دارند."
+                            else "Lock screen and Screenshot need the DYNOVA accessibility service.",
+                            style = DynovaTheme.typography.caption, color = colors.textSecondary)
                     }
                 }
             }
@@ -763,7 +769,7 @@ internal fun ActivitiesScreen(
         }
 
         // Test Mode Lab
-        item(key = "activities_test_mode") {
+        if (showActivityTools) item(key = "activities_test_mode") {
             val cinemaRunning by coord.isCinemaRunning.collectAsState()
             TestModePanelCard(
                 activeScenario = activeTest,
@@ -773,7 +779,6 @@ internal fun ActivitiesScreen(
                 onStop = coord::stopTestMode,
                 isFa = isFa
             )
-        }
         }
     }
 }
@@ -804,39 +809,41 @@ private fun quickActionTitle(qa: QuickActionType, isFa: Boolean, torchOk: Boolea
     QuickActionType.RINGER_STATUS -> if (isFa) "حالت زنگ" else "Ringer mode"
     QuickActionType.LOCK_SCREEN -> if (isFa) "قفل صفحه" else "Lock screen"
     QuickActionType.SCREENSHOT -> if (isFa) "اسکرین‌شات" else "Screenshot"
-    QuickActionType.HIDE_ISLAND -> if (isFa) "پنهان موقت" else "Hide for now"
+    QuickActionType.HIDE_ISLAND -> if (isFa) "پنهان کردن جزیره" else "Hide island"
 }
 
-/**
- * The engine each quick action needs, shown under the chip label. The preview puts this in the
- * keycap title; in a full-width row there is room for it, and losing it would hide the fact that
- * lock screen and screenshot depend on the accessibility engine and torch on the camera service.
- */
-private fun quickActionDetail(qa: QuickActionType, isFa: Boolean, torchOk: Boolean): String = when (qa) {
-    QuickActionType.FLASHLIGHT ->
-        if (torchOk) { if (isFa) "دوربین و فلش دستگاه" else "Device camera flash" }
-        else { if (isFa) "فلش در دسترس نیست" else "Flash not available" }
-    QuickActionType.TIMER_5_MIN -> if (isFa) "شروع فوری تایمر پنج‌دقیقه‌ای" else "Start a five-minute timer"
-    QuickActionType.FOCUS_MODE -> if (isFa) "حالت مزاحم نشوید" else "Do not disturb"
-    QuickActionType.OPEN_PLAYER -> if (isFa) "باز کردن پلیر موسیقی" else "Open the music player"
-    QuickActionType.AUDIO_OUTPUT -> if (isFa) "انتخاب اسپیکر / ایرپاد" else "Speaker or earbuds"
-    QuickActionType.RINGER_STATUS -> if (isFa) "چرخش بین صدا، لرزش و بی‌صدا" else "Cycle sound, vibrate, silent"
-    QuickActionType.LOCK_SCREEN -> if (isFa) "موتور دسترسی‌پذیری" else "Accessibility engine"
-    QuickActionType.SCREENSHOT -> if (isFa) "موتور دسترسی‌پذیری" else "Accessibility engine"
-    QuickActionType.HIDE_ISLAND -> if (isFa) "کپسول تا فعالیت بعدی پنهان می‌شود" else "Hide the capsule until the next activity"
+private val QuickActionOrder = listOf(
+    QuickActionType.FLASHLIGHT, QuickActionType.RINGER_STATUS, QuickActionType.AUDIO_OUTPUT, QuickActionType.TIMER_5_MIN,
+    QuickActionType.LOCK_SCREEN, QuickActionType.SCREENSHOT, QuickActionType.FOCUS_MODE, QuickActionType.OPEN_PLAYER,
+    QuickActionType.HIDE_ISLAND
+)
+
+/** One of the ten activities. The dot repeats its accent; the outline marks the one being edited. */
+@Composable
+private fun ActivityCategoryTile(label: String, icon: ImageVector, accent: Color, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val colors = DynovaTheme.colors
+    val shape = RoundedCornerShape(14.dp)
+    val tone = if (colors.isLight) colors.textHeadline else accent
+    val wash = remember(accent) { DynovaAngledBrush(155f, 0f to accent.copy(alpha = 0.13f), 0.73f to accent.copy(alpha = 0f), 1f to accent.copy(alpha = 0f)) }
+    Box(
+        modifier.heightIn(min = 74.dp).clip(shape)
+            .background(if (selected) accent.copy(alpha = 0.18f) else colors.surfaceElevated.copy(alpha = 0.55f)).background(wash)
+            .border(if (selected) 1.5.dp else 1.dp, if (selected) accent else colors.textHeadline.copy(alpha = 0.08f), shape)
+            .semantics { this.selected = selected }
+            .dynovaPressable(onClick = onClick),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(if (selected) 6.dp else 4.dp)
+            .background(accent.copy(alpha = if (selected) 1f else 0.85f), CircleShape))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            DynovaIcon(icon, contentDescription = null, size = 14.dp, tint = if (selected) tone else colors.textPrimary)
+            DynovaText(label, style = DynovaTheme.typography.caption.copy(fontSize = 11.sp, letterSpacing = 0.sp),
+                color = if (selected) tone else colors.textPrimary, maxLines = 2)
+        }
+    }
 }
 
-private fun quickActionIcon(qa: QuickActionType) = when (qa) {
-    QuickActionType.FLASHLIGHT -> DynovaIcons.Flashlight
-    QuickActionType.TIMER_5_MIN -> DynovaIcons.Timer
-    QuickActionType.FOCUS_MODE -> DynovaIcons.Moon
-    QuickActionType.OPEN_PLAYER -> DynovaIcons.MusicNote
-    QuickActionType.AUDIO_OUTPUT -> DynovaIcons.SpeakerOutput
-    QuickActionType.RINGER_STATUS -> DynovaIcons.Volume
-    QuickActionType.LOCK_SCREEN -> DynovaIcons.LockScreen
-    QuickActionType.SCREENSHOT -> DynovaIcons.Screenshot
-    QuickActionType.HIDE_ISLAND -> DynovaIcons.EyeOff
-}
 
 // ============================================================================
 // 6. CUSTOMIZATION SCREEN (Geometry + Cutout + Gestures + Haptics)
@@ -886,50 +893,48 @@ internal fun CustomizationScreen(
                 )
             }
         ) {
-            // Reference parity (dynova-preview.html StudioScreens::CustomizationScreen): the screen opens
-            // with a gesture map — every configured gesture with the action actually bound to it.
             item(key = "gesture_map") {
+                // Short tap always opens or closes the panel, so only the four bindable gestures are counted.
                 val slots = listOf(
-                    Triple(if (isFa) "لمس کوتاه" else "Short tap", DynovaIcons.Move, settings.shortTapAction),
-                    Triple(if (isFa) "لمس طولانی" else "Long press", DynovaIcons.Lock, settings.longPressAction),
-                    Triple(if (isFa) "کشیدن به چپ" else "Swipe left", DynovaIcons.ChevronLeft, settings.swipeLeftAction),
-                    Triple(if (isFa) "کشیدن به راست" else "Swipe right", DynovaIcons.ChevronRight, settings.swipeRightAction),
-                    Triple(if (isFa) "کشیدن به بالا" else "Swipe up", DynovaIcons.ChevronUp, settings.swipeUpAction)
+                    GestureMapEntry(DynovaIcons.Timer, DynovaPreviewAccents.Alert, settings.longPressAction),
+                    GestureMapEntry(DynovaIcons.ChevronLeft, DynovaPreviewAccents.Privacy, settings.swipeLeftAction),
+                    GestureMapEntry(DynovaIcons.ChevronRight, DynovaPreviewAccents.Privacy, settings.swipeRightAction),
+                    GestureMapEntry(DynovaIcons.ArrowUp, DynovaPreviewAccents.Rose, settings.swipeUpAction)
                 )
-                val mapped = slots.count { (_, _, action) -> action != GestureAction.NONE }
+                val mapped = slots.count { it.action != GestureAction.NONE }
                 val fraction = mapped.toFloat() / slots.size
-                GlassHeroCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12),
+                DynovaHeroPanel(rim = DynovaPreviewAccents.Privacy) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(11.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+                        DynovaIconWell(DynovaIcons.Move, DynovaPreviewAccents.Privacy)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             DynovaText(if (isFa) "نقشهٔ ژست‌ها" else "Gesture map",
                                 style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
-                            DynovaText("$mapped / ${slots.size} ${if (isFa) "ژست فعال" else "gestures bound"}",
+                            DynovaText("\u2066$mapped / ${slots.size}\u2069 ${if (isFa) "ژست فعال" else "bound"}",
                                 style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 1)
                         }
                         DynovaRadialProgressRing(progress = fraction, color = DynovaPreviewAccents.Privacy,
-                            size = 62.dp, strokeWidth = 4.dp) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                DynovaText("${(fraction * 100).roundToInt()}", style = DynovaTheme.typography.labelTabular,
-                                    color = colors.textHeadline, maxLines = 1)
-                                DynovaText("%", style = DynovaTheme.typography.caption,
-                                    color = colors.textSecondary, maxLines = 1)
-                            }
+                            size = 50.dp, strokeWidth = 4.dp) {
+                            DynovaText("${(fraction * 100).roundToInt()}%", style = DynovaTheme.typography.captionTabular,
+                                color = colors.textHeadline, maxLines = 1)
                         }
                     }
                     Spacer(Modifier.height(DynovaSpacing.Space12))
-                    slots.forEachIndexed { index, (gesture, icon, action) ->
-                        if (index > 0) DynovaDivider()
-                        Row(Modifier.fillMaxWidth().padding(vertical = DynovaSpacing.Space8),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                            DynovaIcon(imageVector = icon, contentDescription = null, size = 13.dp,
-                                tint = colors.iconInactive)
-                            DynovaText(gesture, style = DynovaTheme.typography.label, color = colors.textSecondary,
-                                modifier = Modifier.weight(1f), maxLines = 1)
-                            DynovaText(gestureActionLabel(action, isFa), style = DynovaTheme.typography.label,
-                                color = if (action == GestureAction.NONE) colors.textSecondary else colors.textHeadline,
-                                maxLines = 1)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                        slots.forEach { slot ->
+                            val bound = slot.action != GestureAction.NONE
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Box(Modifier.size(24.dp).clip(RoundedCornerShape(8.dp))
+                                    .background(if (bound) slot.accent.copy(alpha = 0.22f) else colors.textSecondary.copy(alpha = 0.10f)),
+                                    contentAlignment = Alignment.Center) {
+                                    DynovaIcon(slot.icon, contentDescription = null, size = 12.dp,
+                                        tint = if (!bound) colors.iconInactive else if (colors.isLight) colors.textHeadline else slot.accent)
+                                }
+                                DynovaText(gestureActionLabel(slot.action, isFa),
+                                    style = DynovaTheme.typography.caption.copy(fontSize = 10.sp, lineHeight = 13.sp, letterSpacing = 0.sp, textAlign = TextAlign.Center),
+                                    color = if (bound) colors.textPrimary else colors.textSecondary, maxLines = 3)
+                            }
                         }
                     }
                 }
@@ -953,8 +958,8 @@ internal fun CustomizationScreen(
                                 OverlayEngineMode.FLOATING_SAFE
                             )
                             DynovaSegmentedControl(
-                                options = if (isFa) listOf("خودکار", "سوپر W1", "ایمن W2")
-                                else listOf("Hybrid", "Super W1", "Safe W2"),
+                                options = if (isFa) listOf("خودکار", "موتور W1", "موتور ایمن W2")
+                                else listOf("Auto", "W1 Super", "W2 Safe"),
                                 selectedIndex = engineModes.indexOf(settings.overlayEngineMode).coerceAtLeast(0),
                                 onSelect = { idx ->
                                     scope.launch { repo.update { it.copy(overlayEngineMode = engineModes[idx]) } }
@@ -1017,8 +1022,8 @@ internal fun CustomizationScreen(
                                 StatusBarPlacement.BELOW_STATUS_BAR
                             )
                             DynovaSegmentedControl(
-                                options = if (isFa) listOf("پوشش روی نوار وضعیت", "زیر نوار وضعیت")
-                                else listOf("Cover Status Bar", "Below Status Bar"),
+                                options = if (isFa) listOf("روی نوار وضعیت", "زیر نوار وضعیت")
+                                else listOf("Cover status bar", "Below status bar"),
                                 selectedIndex = placements.indexOf(settings.statusBarPlacement).coerceAtLeast(0),
                                 onSelect = { idx ->
                                     scope.launch { repo.update { it.copy(statusBarPlacement = placements[idx]) } }
@@ -1039,7 +1044,6 @@ internal fun CustomizationScreen(
                     GlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)) {
                             DynovaSlider(
-                                icon = DynovaIcons.Island,
                                 title = if (isFa) "عرض کپسول فعال (Compact Width)" else "Active Capsule Width",
                                 subtitle = if (isFa) "هنگام پخش موسیقی، تماس، تایمر و اعلان" else "Width during music, calls, timers & alerts",
                                 valueText = "\u2066${(settings.compactWidthDp * settings.compactWidthScale).roundToInt()} dp\u2069",
@@ -1082,38 +1086,18 @@ internal fun CustomizationScreen(
                                 valueRange = 0f..72f,
                                 onValueChange = { v -> scope.launch { repo.update { it.copy(cutoutSafeGapDp = v.roundToInt()) } } }
                             )
-                            // Reference parity: the preview states that the panel sizes itself to the
-                            // activity's content rather than to one fixed geometry. Android already
-                            // stores per-activity sizes in `sizedActivityVisualProfiles`, so this is a
-                            // description of real behaviour, not a new switch.
                             DynovaDivider()
-                            DynovaText(
-                                if (isFa) "اندازهٔ خودکار مخصوص هر فعالیت" else "Adaptive per-activity sizing",
-                                style = DynovaTheme.typography.body, color = colors.textHeadline
-                            )
-                            DynovaText(
-                                if (isFa) "هر فعالیت با یک ضربه مستقیم در پهنا، ارتفاع و گردی گوشهٔ مورد نیاز محتوای خودش باز می‌شود؛ نه بزرگ‌تر و نه کوچک‌تر."
-                                else "Each activity opens from a single tap at exactly the width, height and corner radius its own content needs — never larger, never smaller.",
-                                style = DynovaTheme.typography.caption, color = colors.textSecondary
-                            )
-                            DynovaDivider()
-                            DynovaSlider(
-                                title = if (isFa) "عرض پنل بازشده (Expanded Width)" else "Expanded Panel Width",
-                                subtitle = if (isFa) "درصد از کل عرض صفحه نمایش گوشی" else "Percentage of phone screen width",
-                                valueText = "\u2066${(settings.expandedWidthFraction * 100).roundToInt()}%\u2069",
-                                value = settings.expandedWidthFraction,
-                                valueRange = 0.80f..0.98f,
-                                onValueChange = { v -> scope.launch { repo.update { it.copy(expandedWidthFraction = v) } } }
-                            )
-                            DynovaDivider()
-                            DynovaSlider(
-                                title = if (isFa) "ارتفاع پنل بازشده (Expanded Height)" else "Expanded Panel Height",
-                                subtitle = if (isFa) "حداقل ارتفاع پنل در حالت باز" else "Minimum panel height when expanded",
-                                valueText = "\u2066${settings.expandedMinHeightDp} dp\u2069",
-                                value = settings.expandedMinHeightDp.toFloat(),
-                                valueRange = 152f..288f,
-                                onValueChange = { v -> scope.launch { repo.update { it.copy(expandedMinHeightDp = v.roundToInt()) } } }
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8), verticalAlignment = Alignment.CenterVertically) {
+                                    DynovaIcon(DynovaIcons.Sparkle, contentDescription = null, size = 18.dp, tint = colors.iconActive)
+                                    DynovaText(if (isFa) "اندازهٔ خودکار مخصوص هر فعالیت" else "Adaptive per-activity sizing",
+                                        style = DynovaTheme.typography.label, color = colors.textHeadline)
+                                }
+                                DynovaText(
+                                    if (isFa) "هر فعالیت با یک ضربه مستقیم در پهنا، ارتفاع و گردی گوشهٔ مورد نیاز محتوای خودش باز می‌شود؛ نه بزرگ‌تر و نه کوچک‌تر."
+                                    else "One tap opens each activity at the exact width, height and corner radius its content needs — never larger or smaller.",
+                                    style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                            }
                         }
                     }
                 }
@@ -1125,9 +1109,8 @@ internal fun CustomizationScreen(
                     GlassCard {
                         Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)) {
                             DynovaSlider(
-                                icon = DynovaIcons.Move,
                                 title = if (isFa) "جابه‌جایی افقی (X Offset)" else "Horizontal Offset (X)",
-                                valueText = "\u2066${settings.offsetXDp} dp\u2069",
+                                valueText = if (settings.offsetXDp == 0) { if (isFa) "مرکز (0)" else "Center (0)" } else "\u2066${settings.offsetXDp} dp\u2069",
                                 value = settings.offsetXDp.toFloat(),
                                 valueRange = -120f..120f,
                                 onValueChange = { v -> scope.launch { repo.update { it.copy(offsetXDp = v.roundToInt()) } } }
@@ -1222,7 +1205,7 @@ internal fun CustomizationScreen(
                             }
                             DynovaDivider()
                             DynovaSettingRow(
-                                icon = DynovaIcons.Eye,
+                                icon = DynovaIcons.Move,
                                 title = if (isFa) "تطبیق خودکار با بریدگی دوربین" else "Auto Camera Cutout Alignment",
                                 subtitle = if (health.cutoutDetected) {
                                     if (isFa) "بریدگی دوربین شناسایی شد (Top: ${health.cutoutTopHeightPx}px)"
@@ -1246,7 +1229,7 @@ internal fun CustomizationScreen(
                             )
                             DynovaDivider()
                             DynovaSettingRow(
-                                icon = DynovaIcons.Island,
+                                icon = DynovaIcons.Refresh,
                                 title = if (isFa) "نمایش در حالت افقی (Landscape)" else "Show in Landscape Orientation",
                                 active = settings.supportLandscape,
                                 trailing = {
@@ -1264,7 +1247,7 @@ internal fun CustomizationScreen(
                     DynovaSectionHeader(title = if (isFa) "ژست‌های سفارشی و بازخورد لمسی" else "GESTURES & HAPTIC PHYSICS")
                     GlassCard {
                         DynovaSettingRow(
-                            icon = DynovaIcons.Sparkle,
+                            icon = DynovaIcons.Vibrate,
                             title = if (isFa) "بازخورد لمسی (Haptics)" else "Tactile Haptic Feedback",
                             subtitle = if (isFa) "هماهنگ با تنظیمات لرزش سیستم اندروید" else "Respects Android system haptic preferences",
                             active = settings.hapticsEnabled,
@@ -1386,6 +1369,8 @@ internal fun CustomizationScreen(
     }
 }
 
+private class GestureMapEntry(val icon: ImageVector, val accent: Color, val action: GestureAction)
+
 /**
  * Wording is taken verbatim from the preview (StudioScreens::gestureActionLabel), so the same
  * gesture reads the same in both. `OPEN_INTERACTIVE` is the one Kotlin-only behaviour: the preview
@@ -1461,103 +1446,101 @@ internal fun PermissionsScreen(
                 modifier = Modifier.dynovaPressable { deps.permissionRepository.refresh() })
         }
     ) {
-        // Reference parity (dynova-preview.html StudioScreens::PermissionsScreen): the screen opens
-        // with an island-readiness hero — a gauge over the real permission set, the wired state
-        // sentence, and a "n of 6 steps" line. It reports configuration only, never a health score.
         item(key = "island_readiness") {
+            // The chain behind the sentence above it: each step needs the one before.
             val steps = listOf(
-                perm.anyOverlayReady,
-                settings.islandEnabled,
-                perm.accessibilityOverlayConnected,
-                settings.overlayEngineMode != OverlayEngineMode.SUPER_STATUS_BAR ||
-                    settings.statusBarPlacement == StatusBarPlacement.COVER_STATUS_BAR,
-                perm.notificationListenerConnected,
-                perm.readPhoneStateGranted && perm.answerPhoneCallsGranted
+                settings.islandEnabled, perm.accessibilityOverlayEnabled, perm.accessibilityOverlayConnected,
+                settings.overlayEngineMode != OverlayEngineMode.FLOATING_SAFE,
+                settings.statusBarPlacement == StatusBarPlacement.COVER_STATUS_BAR,
+                attached != com.dynova.overlay.ActiveOverlayEngine.NONE
             )
             val done = steps.count { it }
             val fraction = done.toFloat() / steps.size
-            GlassHeroCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12),
-                    verticalAlignment = Alignment.CenterVertically) {
+            val tone = if (done == steps.size) DynovaPreviewAccents.Call else DynovaPreviewAccents.Alert
+            DynovaHeroPanel(rim = tone) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
                         DynovaText(if (isFa) "آمادگی جزیره" else "Island readiness",
                             style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
-                        DynovaText(stateText, style = DynovaTheme.typography.body, color = colors.textHeadline, maxLines = 2)
-                        DynovaText("${done} / ${steps.size} ${if (isFa) "مرحله" else "steps"}",
-                            style = DynovaTheme.typography.label, color = colors.textSecondary, maxLines = 1)
+                        DynovaText(stateText, style = DynovaTheme.typography.label, color = colors.textHeadline)
                     }
-                    DynovaRadialProgressRing(
-                        progress = fraction,
-                        color = if (done == steps.size) DynovaIslandSignals.Emerald else DynovaIslandSignals.Amber,
-                        size = 62.dp, strokeWidth = 4.dp
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            DynovaText("${(fraction * 100).roundToInt()}", style = DynovaTheme.typography.labelTabular,
-                                color = colors.textHeadline, maxLines = 1)
-                            DynovaText("%", style = DynovaTheme.typography.caption,
-                                color = colors.textSecondary, maxLines = 1)
-                        }
+                    DynovaRadialProgressRing(progress = fraction, color = tone, size = 62.dp, strokeWidth = 5.dp) {
+                        DynovaText("${(fraction * 100).roundToInt()}%", style = DynovaTheme.typography.labelTabular,
+                            color = colors.textHeadline, maxLines = 1)
                     }
+                }
+                Spacer(Modifier.height(13.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    steps.forEach { ok ->
+                        Box(Modifier.weight(1f).height(4.dp).background(
+                            if (ok) DynovaPreviewAccents.Call else colors.textSecondary.copy(alpha = 0.16f), CircleShape))
+                    }
+                }
+                Spacer(Modifier.height(9.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    DynovaText("\u2066$done / ${steps.size}\u2069 ${if (isFa) "مرحله" else "steps"}", Modifier.weight(1f),
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
+                    DynovaTag(if (done == steps.size) { if (isFa) "آماده" else "Ready" } else { if (isFa) "ناقص" else "Incomplete" }, tone, dot = true)
                 }
             }
         }
         item(key = "placement_status") {
-            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)) {
+                GlassCard {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(10.dp).background(
+                            if (state == StatusBarIntegration.ACTIVE) DynovaIslandSignals.Emerald else DynovaIslandSignals.Amber, CircleShape))
+                        DynovaText(stateText, modifier = Modifier.weight(1f).testTag("permission_placement_state"),
+                            style = DynovaTheme.typography.body, color = colors.textHeadline)
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(title = if (isFa) "۱. جایگاه جزیره" else "1. ISLAND POSITION")
                 GlassCard {
-                    DynovaText(stateText, modifier = Modifier.testTag("permission_placement_state"), style = DynovaTheme.typography.title, color = colors.textHeadline)
-                    Spacer(Modifier.height(DynovaSpacing.Space8))
                     DynovaText(
                         text = if (isFa) "برای قرارگیری روی نوار وضعیت، سرویس دسترس‌پذیری باید واقعاً متصل باشد. نمایش دقیق به سازنده و تنظیمات گوشی بستگی دارد."
                         else "To position over the status bar, the accessibility service must actually be connected. Exact placement depends on your device.",
                         style = DynovaTheme.typography.label, color = colors.textSecondary)
                     Spacer(Modifier.height(DynovaSpacing.Space12))
                     GlassButton(text = if (isFa) "تنظیم جایگاه روی نوار وضعیت" else "Set position over status bar",
-                        icon = DynovaIcons.Island, primary = true, modifier = Modifier.fillMaxWidth(),
+                        icon = DynovaIcons.Move, primary = true, modifier = Modifier.fillMaxWidth(),
                         onClick = { scope.launch { repo.update { it.copy(
                             overlayEngineMode = OverlayEngineMode.HYBRID_AUTO,
                             statusBarPlacement = StatusBarPlacement.COVER_STATUS_BAR,
                             autoDetectCutout = true, offsetYDp = 0) } } })
-                    Spacer(Modifier.height(DynovaSpacing.Space12))
+                    Spacer(Modifier.height(DynovaSpacing.Space8))
                     DynovaText(
-                        if (isFa) "تنظیم دقیق دوربین: اگر جزیره پایین است، بالا را بزنید؛ دوربین در مرکز بخش مشکی قرار بگیرد. مقدار: ${settings.offsetYDp} dp"
+                        if (isFa) "تنظیم دقیق دوربین: اگر جزیره پایین است، بالا را بزنید؛ دوربین در مرکز بخش مشکی قرار بگیرد. مقدار: \u2066${settings.offsetYDp}\u2069 dp"
                         else "Camera alignment: if the island is too low, tap Up until the camera is centered in black. Offset: ${settings.offsetYDp} dp",
-                        style = DynovaTheme.typography.label, color = colors.textSecondary)
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
                     Spacer(Modifier.height(DynovaSpacing.Space8))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                        GlassChip(label = if (isFa) "بالا −۱" else "Up −1", selected = false,
-                            modifier = Modifier.weight(1f),
-                            onClick = { scope.launch { repo.update { it.copy(offsetYDp = (it.offsetYDp - 1).coerceIn(-32, 120)) } } })
-                        GlassChip(label = if (isFa) "بازنشانی" else "Reset", selected = settings.offsetYDp == 0,
-                            modifier = Modifier.weight(1f),
+                        fun nudge(by: Int) { scope.launch { repo.update { it.copy(offsetYDp = (it.offsetYDp + by).coerceIn(-32, 120)) } } }
+                        GlassButton(text = if (isFa) "بالا −۱" else "Up −1", onClick = { nudge(-1) }, modifier = Modifier.weight(1f))
+                        GlassButton(text = if (isFa) "بازنشانی" else "Reset", modifier = Modifier.weight(1f),
                             onClick = { scope.launch { repo.update { it.copy(offsetYDp = 0) } } })
-                        GlassChip(label = if (isFa) "پایین +۱" else "Down +1", selected = false,
-                            modifier = Modifier.weight(1f),
-                            onClick = { scope.launch { repo.update { it.copy(offsetYDp = (it.offsetYDp + 1).coerceIn(-32, 120)) } } })
+                        GlassButton(text = if (isFa) "پایین +۱" else "Down +1", onClick = { nudge(1) }, modifier = Modifier.weight(1f))
                     }
                     Spacer(Modifier.height(DynovaSpacing.Space8))
                     GlassButton(text = if (isFa) "بازکردن دسترس‌پذیری سیستم" else "Open accessibility settings",
-                        icon = DynovaIcons.ExternalLink, modifier = Modifier.fillMaxWidth(), onClick = onOpenAccessibilitySettings)
-                    if (state == StatusBarIntegration.SUPER_WINDOW_FAILED) {
-                        Spacer(Modifier.height(DynovaSpacing.Space8))
-                        GlassButton(text = if (isFa) "فعال‌سازی مجوز نمایش شناور" else "Allow display over apps",
-                            icon = DynovaIcons.ExternalLink, modifier = Modifier.fillMaxWidth(), onClick = onOpenOverlaySettings)
-                        Spacer(Modifier.height(DynovaSpacing.Space8))
-                        GlassButton(text = if (isFa) "تلاش دوباره برای پنجرهٔ نوار وضعیت" else "Retry status-bar window",
-                            icon = DynovaIcons.Refresh, modifier = Modifier.fillMaxWidth(),
-                            onClick = { DynovaOverlayRuntime.retrySuperWindow(context) })
-                    }
-                    if (state == StatusBarIntegration.DISCONNECTED) {
-                        Spacer(Modifier.height(DynovaSpacing.Space8))
-                        DynovaText(if (isFa) "در تنظیمات سیستم، DYNOVA را یک‌بار خاموش و دوباره روشن کنید؛ سپس به برنامه برگردید. اگر دوباره قطع شد، تنظیمات باتری را بررسی کنید."
-                            else "In system settings, turn DYNOVA off and on again, then return. If it disconnects again, check battery settings.",
-                            style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                    }
+                        icon = DynovaIcons.Shield, modifier = Modifier.fillMaxWidth(), onClick = onOpenAccessibilitySettings)
+                    Spacer(Modifier.height(DynovaSpacing.Space8))
+                    GlassButton(text = if (isFa) "فعال‌سازی مجوز نمایش شناور" else "Allow display over apps",
+                        icon = DynovaIcons.Layers, modifier = Modifier.fillMaxWidth(), onClick = onOpenOverlaySettings)
+                    Spacer(Modifier.height(DynovaSpacing.Space8))
+                    GlassButton(text = if (isFa) "تلاش دوباره برای پنجرهٔ نوار وضعیت" else "Retry status-bar window",
+                        icon = DynovaIcons.Refresh, modifier = Modifier.fillMaxWidth(),
+                        onClick = { DynovaOverlayRuntime.retrySuperWindow(context) })
+                    Spacer(Modifier.height(DynovaSpacing.Space8))
+                    DynovaText(if (isFa) "در تنظیمات سیستم، DYNOVA را یک‌بار خاموش و دوباره روشن کنید؛ سپس به برنامه برگردید. اگر دوباره قطع شد، تنظیمات باتری را بررسی کنید."
+                        else "In system settings, turn DYNOVA off and on again, then return. If it disconnects again, check battery settings.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                }
                 }
             }
         }
         item(key = "listener") {
-            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(title = if (isFa) "۲. موسیقی و اعلان‌ها" else "2. MUSIC & NOTIFICATIONS")
                 PermissionDetailCard(icon = DynovaIcons.Bell,
                     title = if (isFa) "دسترسی به اعلان‌ها" else "Notification access",
@@ -1573,7 +1556,7 @@ internal fun PermissionsScreen(
             }
         }
         item(key = "cellular_calls") {
-            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(title = if (isFa) "۳. تماس سیم‌کارت" else "3. CELLULAR CALLS")
                 PermissionDetailCard(icon = DynovaIcons.Phone,
                     title = if (isFa) "تشخیص و پاسخ تماس" else "Detect and answer calls",
@@ -1592,7 +1575,7 @@ internal fun PermissionsScreen(
         }
         if (showAdvanced) {
             item(key = "optional_overlay") {
-                PermissionDetailCard(icon = DynovaIcons.Island,
+                PermissionDetailCard(icon = DynovaIcons.Layers,
                     title = if (isFa) "نمایش روی برنامه‌ها (حالت پشتیبان)" else "Display over apps (fallback)",
                     description = if (isFa) "اگر سرویس دسترس‌پذیری قطع شود، حالت پشتیبان جزیره را زیر نوار وضعیت نشان می‌دهد."
                         else "If accessibility disconnects, fallback displays the island below the status bar.",
@@ -1654,39 +1637,19 @@ private fun PermissionDetailCard(
 ) {
     val colors = DynovaTheme.colors
     GlassCard {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
             GlassIconBubble(icon = icon, active = granted)
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
-                DynovaText(title, style = DynovaTheme.typography.title, color = colors.textHeadline)
-                DynovaText(
-                    text = if (granted) {
-                        if (isFa) "وضعیت: فعال" else "STATUS: GRANTED"
-                    } else {
-                        if (isFa) "وضعیت: نیازمند اقدام" else "STATUS: NOT GRANTED"
-                    },
-                    style = DynovaTheme.typography.caption,
-                    color = if (granted) colors.textHighlight else colors.textSecondary
-                )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
+                DynovaText(title, style = DynovaTheme.typography.body, color = colors.textHeadline)
+                DynovaText(description, style = DynovaTheme.typography.label, color = colors.textSecondary)
             }
-            DynovaIcon(
-                imageVector = if (granted) DynovaIcons.Check else DynovaIcons.Warning,
-                contentDescription = null,
-                size = DynovaSpacing.IconSizeStandard,
-                tint = colors.iconActive
-            )
+            if (granted) DynovaIcon(DynovaIcons.Check, contentDescription = if (isFa) "فعال" else "Granted",
+                size = 20.dp, tint = DynovaIslandSignals.Emerald)
         }
-        Spacer(Modifier.height(DynovaSpacing.Space12))
-        DynovaText(description, style = DynovaTheme.typography.body, color = colors.textSecondary)
-        Spacer(Modifier.height(DynovaSpacing.Space16))
-        GlassButton(
-            text = buttonLabel,
-            primary = !granted,
-            onClick = onAction,
-            modifier = Modifier.fillMaxWidth()
-        )
+        if (!granted) {
+            Spacer(Modifier.height(DynovaSpacing.Space12))
+            GlassButton(text = buttonLabel, primary = true, onClick = onAction, modifier = Modifier.fillMaxWidth())
+        }
     }
 }
 
@@ -1699,11 +1662,13 @@ internal fun DiagnosticsScreen(
     deps: DynovaAppDependencies,
     bottomInset: Dp,
     onBack: () -> Unit,
+    onOpenPermissions: () -> Unit,
     onRestartOverlay: () -> Unit
 ) {
     val coord = deps.coordinator
     val health by coord.diagnostics.health.collectAsState()
     val events by coord.diagnostics.events.collectAsState()
+    val settings by coord.settingsRepository.settings.collectAsState()
     val colors = DynovaTheme.colors
     val isFa = DynovaTheme.isPersian
 
@@ -1713,131 +1678,85 @@ internal fun DiagnosticsScreen(
         bottomInset = bottomInset,
         onBack = onBack
     ) {
-        // Reference parity (dynova-preview.html StudioScreens::DiagnosticsScreen): a readiness hero
-        // groups the same live telemetry into four clusters with a passing-checks gauge, and lists
-        // the failing checks underneath, each linking to the section that fixes it.
+        val groups = healthGroups(health, settings.islandEnabled, settings.musicEnabled, isFa)
+        val counted = groups.flatMap { it.checks }.filter { it.ok != null }
+        val failing = counted.filter { it.ok == false }
         item(key = "engine_health") {
-            // Every entry is a real field of ServiceHealthSnapshot; nothing is fabricated.
-            val clusters = listOf(
-                Triple(if (isFa) "پنجره" else "Overlay", DynovaIcons.Island, DynovaPreviewAccents.Music) to listOf(
-                    health.superOverlayConnected || health.activeOverlayEngine != "STANDBY",
-                    health.overlayWindowAttached,
-                    health.statusBarHeightPx > 0,
-                    health.cutoutDetected
-                ),
-                Triple(if (isFa) "رسانه" else "Media", DynovaIcons.MusicNote, DynovaPreviewAccents.Privacy) to listOf(
-                    health.notificationListenerBound,
-                    health.mediaMonitorActive,
-                    health.audioHardwareActive,
-                    health.batteryReceiverRegistered
-                ),
-                Triple(if (isFa) "موتور" else "Engine", DynovaIcons.Sparkle, DynovaPreviewAccents.Alert) to listOf(
-                    health.renderEffectSupported,
-                    health.agslShaderSupported,
-                    health.overlayServiceRunning,
-                    health.screenInteractive
-                ),
-                Triple(if (isFa) "سیگنال" else "Signals", DynovaIcons.Bell, DynovaPreviewAccents.Rose) to listOf(
-                    !health.systemBatterySaverOn,
-                    !health.isLowRamDevice
-                )
-            )
-            val passed = clusters.sumOf { cluster -> cluster.second.count { it } }
-            val total = clusters.sumOf { cluster -> cluster.second.size }
-            val fraction = if (total == 0) 1f else passed.toFloat() / total
-            val failing = total - passed
-            GlassHeroCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12),
-                    verticalAlignment = Alignment.Top) {
+            val fraction = if (counted.isEmpty()) 1f else (counted.size - failing.size).toFloat() / counted.size
+            val tone = if (failing.isEmpty()) DynovaPreviewAccents.Call else DynovaPreviewAccents.Alert
+            DynovaHeroPanel(rim = tone) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space4)) {
                         DynovaText(if (isFa) "سلامت موتور" else "Engine health",
                             style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
-                        DynovaText(if (failing == 0) {
-                            if (isFa) "همه‌چیز سالم" else "All systems nominal"
-                        } else {
-                            if (isFa) "$failing ایراد" else "$failing ${if (failing == 1) "issue" else "issues"}"
+                        DynovaText(when {
+                            failing.isEmpty() -> if (isFa) "همه‌چیز سالم" else "All systems nominal"
+                            isFa -> "${failing.size} ایراد"
+                            else -> "${failing.size} ${if (failing.size == 1) "issue" else "issues"}"
                         }, style = DynovaTheme.typography.title, color = colors.textHeadline, maxLines = 1)
-                        DynovaText("$passed/$total ${if (isFa) "بررسی موفق" else "checks passing"}",
+                        DynovaText("\u2066${counted.size - failing.size}/${counted.size}\u2069 ${if (isFa) "بررسی موفق" else "checks passing"}",
                             style = DynovaTheme.typography.caption, color = colors.textSecondary, maxLines = 1)
-                        // The preview states a verdict, not just a count: "نیازمند توجه" when anything
-                        // fails and "سالم" when nothing does. A bare "2 ایراد" leaves the reader to
-                        // decide whether that matters; the verdict is the answer.
-                        DynovaText(
-                            text = if (failing == 0) {
-                                if (isFa) "وضعیت: سالم" else "STATUS: NOMINAL"
-                            } else {
-                                if (isFa) "وضعیت: نیازمند توجه" else "STATUS: NEEDS ATTENTION"
-                            },
-                            style = DynovaTheme.typography.caption.copy(fontSize = 9.sp, letterSpacing = 0.6.sp),
-                            color = if (failing == 0) DynovaIslandSignals.Emerald else DynovaIslandSignals.Amber,
-                            maxLines = 1)
                     }
-                    DynovaRadialProgressRing(
-                        progress = fraction,
-                        color = if (failing == 0) DynovaIslandSignals.Emerald else DynovaIslandSignals.Amber,
-                        size = 62.dp, strokeWidth = 4.dp
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            DynovaText("${(fraction * 100).roundToInt()}", style = DynovaTheme.typography.labelTabular,
-                                color = colors.textHeadline, maxLines = 1)
-                            DynovaText("%", style = DynovaTheme.typography.caption,
-                                color = colors.textSecondary, maxLines = 1)
-                        }
+                    DynovaRadialProgressRing(progress = fraction, color = tone, size = 66.dp, strokeWidth = 5.dp) {
+                        DynovaText("${(fraction * 100).roundToInt()}%", style = DynovaTheme.typography.labelTabular,
+                            color = colors.textHeadline, maxLines = 1)
                     }
                 }
-                Spacer(Modifier.height(DynovaSpacing.Space12))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                    clusters.forEach { (meta, checks) ->
-                        val (label, icon, accent) = meta
-                        val ok = checks.count { it }
-                        val complete = ok == checks.size
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically) {
-                                DynovaIcon(imageVector = icon, contentDescription = null,
-                                    size = 12.dp, tint = if (complete) accent else DynovaIslandSignals.Coral)
-                                DynovaText("$ok/${checks.size}", style = DynovaTheme.typography.captionTabular,
-                                    color = if (complete) accent else DynovaIslandSignals.Coral, maxLines = 1)
+                Spacer(Modifier.height(13.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    groups.forEach { group ->
+                        val total = group.checks.count { it.ok != null }
+                        val passed = group.checks.count { it.ok == true }
+                        val mark = if (passed == total) group.accent else DynovaPreviewAccents.Danger
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                DynovaIcon(group.icon, contentDescription = null, size = 12.dp, tint = mark)
+                                DynovaText("\u2066$passed/$total\u2069", style = DynovaTheme.typography.captionTabular.copy(fontSize = 10.sp), color = mark, maxLines = 1)
                             }
-                            DynovaText(label, style = DynovaTheme.typography.caption,
+                            DynovaLevelBar(if (total == 0) 1f else passed.toFloat() / total, mark)
+                            DynovaText(group.name, style = DynovaTheme.typography.caption.copy(fontSize = 10.sp),
                                 color = colors.textSecondary, maxLines = 1)
                         }
                     }
                 }
             }
         }
-        item(key = "health_matrix") {
-            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
-                DynovaSectionHeader(title = if (isFa) "وضعیت زنده زیرسیستم‌ها" else "LIVE SUBSYSTEM TELEMETRY")
-                GlassCard(contentPadding = PaddingValues(horizontal = DynovaSpacing.CardPadding, vertical = DynovaSpacing.Space12)) {
-                    val rows = listOf(
-                        (if (isFa) "موتور فعال پنجره" else "Active Window Engine") to health.activeOverlayEngine,
-                        (if (isFa) "موتور سوپر نوار وضعیت (W1)" else "W1 Super Status-Bar Engine") to boolLabel(health.superOverlayConnected, isFa),
-                        (if (isFa) "پنجره کپسول متصل" else "Capsule Window Attached") to boolLabel(health.overlayWindowAttached, isFa),
-                        (if (isFa) "ارتفاع نوار وضعیت سیستم" else "System Status Bar Height") to "${health.statusBarHeightPx} px",
-                        (if (isFa) "سپر اپتیکال ضد نفوذ متن" else "Opaque Capsule Core Shield") to "100% SOLID",
-                        (if (isFa) "سرویس شنود اعلان" else "Notification Listener") to boolLabel(health.notificationListenerBound, isFa),
-                        (if (isFa) "موتور موسیقی M1 (MediaSession)" else "M1 MediaSession Engine") to "${boolLabel(health.mediaMonitorActive, isFa)} (${health.activeMediaSessionCount})",
-                        (if (isFa) "موتور موسیقی M2 (توکن اعلان)" else "M2 Notification Tokens") to "${health.notificationMediaTokenCount}",
-                        (if (isFa) "موتور موسیقی M3 (خروجی صدا)" else "M3 Audio Hardware Stream") to boolLabel(health.audioHardwareActive, isFa),
-                        (if (isFa) "شنود باتری و بلوتوث" else "Battery & Audio Monitor") to boolLabel(health.batteryReceiverRegistered, isFa),
-                        (if (isFa) "پشتیبانی RenderEffect" else "RenderEffect Blur (API 31+)") to boolLabel(health.renderEffectSupported, isFa),
-                        (if (isFa) "شیدر پیشرفته AGSL" else "AGSL RuntimeShader (API 33+)") to boolLabel(health.agslShaderSupported, isFa),
-                        (if (isFa) "حافظه کش کاورها" else "Artwork LRU Cache") to "${health.artworkCacheBytes / 1024} KB (${health.artworkCacheCount})",
-                        (if (isFa) "ذخیره باتری سیستم" else "System Battery Saver") to boolLabel(health.systemBatterySaverOn, isFa),
-                        (if (isFa) "دستگاه کم‌حافظه (Low RAM)" else "Low-RAM Tier") to boolLabel(health.isLowRamDevice, isFa)
-                    )
-                    rows.forEachIndexed { idx, (k, v) ->
-                        if (idx > 0) DynovaDivider()
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = DynovaSpacing.Space8),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            DynovaText(k, style = DynovaTheme.typography.body, color = colors.textSecondary)
-                            DynovaText(v, style = DynovaTheme.typography.labelTabular, color = colors.textHeadline)
+        if (failing.isNotEmpty()) item(key = "needs_attention") {
+            GlassCard {
+                DynovaSectionHeader(if (isFa) "نیازمند توجه" else "Needs attention", accent = DynovaPreviewAccents.Danger)
+                failing.forEach { check ->
+                    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        .then(if (check.needsPermission) Modifier.dynovaPressable(onClick = onOpenPermissions) else Modifier),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(5.dp).background(DynovaPreviewAccents.Danger, CircleShape))
+                        DynovaText(check.label, Modifier.weight(1f), style = DynovaTheme.typography.label, color = colors.textHeadline)
+                        if (check.needsPermission) DynovaIcon(if (isFa) DynovaIcons.ChevronLeft else DynovaIcons.ChevronRight,
+                            contentDescription = null, size = 14.dp, tint = colors.iconInactive)
+                    }
+                }
+            }
+        }
+        groups.forEachIndexed { index, group ->
+            item(key = "health_group_$index") {
+                Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                    val total = group.checks.count { it.ok != null }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DynovaSectionHeader(group.name, Modifier.weight(1f), accent = group.accent)
+                        DynovaText("\u2066${group.checks.count { it.ok == true }}/$total\u2069",
+                            style = DynovaTheme.typography.captionTabular, color = if (colors.isLight) colors.textHeadline else group.accent)
+                    }
+                    GlassCard {
+                        group.checks.forEachIndexed { row, check ->
+                            if (row > 0) DynovaDivider()
+                            Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                DynovaText(check.label, Modifier.weight(1f), style = DynovaTheme.typography.label, color = colors.textPrimary)
+                                DynovaText(check.value, style = DynovaTheme.typography.captionTabular, color = when (check.ok) {
+                                    true -> if (colors.isLight) colors.textHeadline else DynovaPreviewAccents.Call
+                                    false -> if (colors.isLight) colors.textHeadline else DynovaPreviewAccents.Danger
+                                    null -> colors.textSecondary
+                                })
+                            }
                         }
                     }
                 }
@@ -1881,6 +1800,7 @@ internal fun DiagnosticsScreen(
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                 DynovaSectionHeader(
                     title = if (isFa) "گزارش رویدادها (${events.size})" else "DIAGNOSTIC LOG (${events.size})",
+                    accent = DynovaPreviewAccents.Privacy,
                     trailingText = if (events.isNotEmpty()) {
                         if (isFa) "پاک‌کردن" else "CLEAR"
                     } else null,
@@ -1890,7 +1810,7 @@ internal fun DiagnosticsScreen(
                 )
                 if (events.isEmpty()) {
                     DynovaEmptyState(
-                        icon = DynovaIcons.Diagnostics,
+                        icon = DynovaIcons.History,
                         title = if (isFa) "هیچ خطا یا رویدادی ثبت نشده" else "Log Clean",
                         description = if (isFa) {
                             "تمام رویدادهای سرویس‌ها، نشست‌های موسیقی و هشدارها به‌صورت زنده در اینجا نمایش داده می‌شوند."
@@ -1939,8 +1859,57 @@ internal fun DiagnosticsScreen(
     }
 }
 
-private fun boolLabel(value: Boolean, isFa: Boolean): String =
-    if (value) (if (isFa) "ON" else "ACTIVE") else (if (isFa) "OFF" else "IDLE")
+private class HealthGroup(val name: String, val icon: ImageVector, val accent: Color, val checks: List<HealthCheck>)
+
+/** [ok] is null when the value is only information: a missing Android feature or a silent speaker is not a fault. */
+private class HealthCheck(val label: String, val value: String, val ok: Boolean?, val needsPermission: Boolean = false)
+
+/** Every row reads one field of the live health snapshot; nothing here is estimated. */
+private fun healthGroups(health: ServiceHealthSnapshot, islandOn: Boolean, musicOn: Boolean, fa: Boolean): List<HealthGroup> {
+    fun t(persian: String, english: String) = if (fa) persian else english
+    fun mark(ok: Boolean) = if (ok) "● OK" else "○ —"
+    fun required(label: String, ok: Boolean, needed: Boolean, permission: Boolean = false, value: String = mark(ok)) =
+        HealthCheck(label, value, if (needed || ok) ok else null, permission)
+    val notSupported = t("این اندروید ندارد", "Not on this Android")
+    val engine = when (health.activeOverlayEngine) {
+        "W1_SUPER" -> t("نوار وضعیت W1", "W1 Super Status-Bar")
+        "W2_FLOATING" -> t("شناور ایمن W2", "W2 Safe Overlay")
+        "STANDBY" -> t("آماده‌باش", "Standby")
+        else -> health.activeOverlayEngine
+    }
+    return listOf(
+        HealthGroup(t("پنجره", "Overlay"), DynovaIcons.Island, DynovaPreviewAccents.Music, listOf(
+            HealthCheck(t("موتور فعال پنجره", "Active Window Engine"), engine, if (health.overlayWindowAttached) true else null),
+            required(t("پنجره کپسول متصل", "Capsule Window Attached"), health.overlayWindowAttached, islandOn, permission = true,
+                value = if (islandOn || health.overlayWindowAttached) mark(health.overlayWindowAttached) else t("جزیره خاموش است", "Island is off")),
+            HealthCheck(t("ارتفاع نوار وضعیت سیستم", "System Status Bar Height"), "\u2066${health.statusBarHeightPx} px\u2069",
+                if (health.statusBarHeightPx > 0) true else null),
+            HealthCheck(t("بریدگی دوربین", "Camera Cutout"), if (health.cutoutDetected) "● OK" else t("شناسایی نشد", "Not detected"),
+                if (health.cutoutDetected) true else null)
+        )),
+        HealthGroup(t("رسانه", "Media"), DynovaIcons.MusicNote, DynovaPreviewAccents.Privacy, listOf(
+            required(t("سرویس شنود اعلان", "Notification Listener"), health.notificationListenerBound, true, permission = true),
+            required(t("موتور موسیقی M1 (MediaSession)", "M1 MediaSession Engine"), health.mediaMonitorActive, musicOn && health.notificationListenerBound,
+                value = "${mark(health.mediaMonitorActive)} (${health.activeMediaSessionCount})"),
+            HealthCheck(t("موتور موسیقی M2 (توکن اعلان)", "M2 Notification Tokens"), health.notificationMediaTokenCount.toString(), null),
+            HealthCheck(t("موتور موسیقی M3 (خروجی صدا)", "M3 Audio Hardware Stream"),
+                if (health.audioHardwareActive) t("در حال پخش", "Playing") else t("بی‌صدا", "Silent"), null)
+        )),
+        HealthGroup(t("موتور", "Engine"), DynovaIcons.Sparkle, DynovaPreviewAccents.Alert, listOf(
+            required(t("شنود باتری و بلوتوث", "Battery & Audio Monitor"), health.batteryReceiverRegistered, true),
+            HealthCheck(t("پشتیبانی RenderEffect", "RenderEffect Blur (API 31+)"), if (health.renderEffectSupported) "● OK" else notSupported,
+                if (health.renderEffectSupported) true else null),
+            HealthCheck(t("شیدر پیشرفته AGSL", "AGSL RuntimeShader (API 33+)"), if (health.agslShaderSupported) "● OK" else notSupported,
+                if (health.agslShaderSupported) true else null),
+            HealthCheck(t("حافظه کش کاورها", "Artwork LRU Cache"),
+                "\u2066${health.artworkCacheCount} · ${health.artworkCacheBytes / 1024} KB\u2069", null)
+        )),
+        HealthGroup(t("سیگنال", "Signals"), DynovaIcons.Bell, DynovaPreviewAccents.Rose, listOf(
+            HealthCheck(t("ذخیره باتری سیستم", "System Battery Saver"), if (health.systemBatterySaverOn) t("روشن", "On") else t("خاموش", "Off"), !health.systemBatterySaverOn),
+            HealthCheck(t("دستگاه کم‌حافظه (Low RAM)", "Low-RAM Tier"), if (health.isLowRamDevice) t("بله", "Yes") else t("خیر", "No"), !health.isLowRamDevice)
+        ))
+    )
+}
 
 /**
  * The repeat switch, with the sentence that explains it.

@@ -1,71 +1,213 @@
 package com.dynova.presentation
 
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
-import kotlinx.coroutines.isActive
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
+import com.dynova.designsystem.DynovaAngledBrush
 import com.dynova.designsystem.DynovaDivider
+import com.dynova.designsystem.DynovaEllipticalBrush
+import com.dynova.designsystem.DynovaIcon
+import com.dynova.designsystem.DynovaIcons
+import com.dynova.designsystem.DynovaIslandSignals
 import com.dynova.designsystem.DynovaPreviewAccents
 import com.dynova.designsystem.DynovaRadialProgressRing
-import com.dynova.designsystem.DynovaIslandSignals
-import com.dynova.designsystem.GlassIconBubble
-import com.dynova.designsystem.dynovaPressable
-import com.dynova.designsystem.DynovaIcons
+import com.dynova.designsystem.DynovaRowChevron
 import com.dynova.designsystem.DynovaSectionHeader
-import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.DynovaSettingRow
 import com.dynova.designsystem.DynovaSpacing
+import com.dynova.designsystem.DynovaStudioInk
+import com.dynova.designsystem.DynovaTag
 import com.dynova.designsystem.DynovaText
 import com.dynova.designsystem.DynovaTheme
-import com.dynova.designsystem.DynovaToggle
 import com.dynova.designsystem.GlassButton
-import com.dynova.designsystem.GlassChip
 import com.dynova.designsystem.GlassCard
 import com.dynova.designsystem.GlassHeroCard
-import com.dynova.domain.repository.SettingsStorageStatus
+import com.dynova.designsystem.GlassIconBubble
+import com.dynova.designsystem.dynovaPressable
+import com.dynova.designsystem.ink
+import com.dynova.domain.model.DynovaSettings
 import com.dynova.domain.model.DynovaThemeMode
+import com.dynova.domain.model.IslandDisplayState
+import com.dynova.domain.model.IslandPresentation
 import com.dynova.domain.model.IslandVisualSize
-import com.dynova.domain.model.visualSize
-import com.dynova.domain.model.movieModeActive
+import com.dynova.domain.model.QuickActionState
 import com.dynova.domain.model.activeMovieDurationMinutes
-import com.dynova.overlay.DynovaOverlayRuntime
+import com.dynova.domain.model.movieModeActive
+import com.dynova.domain.repository.SettingsStorageStatus
 import com.dynova.overlay.ActiveOverlayEngine
+import com.dynova.overlay.DynovaOverlayRuntime
+import com.dynova.overlay.IslandCoordinator
 import com.dynova.overlay.TestScenario
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
-private data class HomeShortcut(
-    val icon: androidx.compose.ui.graphics.vector.ImageVector,
-    val label: String,
-    val detail: String,
-    val screen: DynovaScreen
-)
+private class HomeRoute(val icon: ImageVector, val label: String, val detail: String, val screen: DynovaScreen)
+
+/** Four joined route keys under the hero. */
+@Composable
+private fun HomeRouteGrid(fa: Boolean, onNavigate: (DynovaScreen) -> Unit) {
+    val ink = DynovaTheme.ink
+    val routes = listOf(
+        HomeRoute(DynovaIcons.Layers, if (fa) "فعالیت‌های زنده" else "Live activities",
+            if (fa) "پنل‌ها و رفتار فعالیت‌ها" else "Panels and behavior", DynovaScreen.ACTIVITIES),
+        HomeRoute(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings",
+            if (fa) "کنترل تجربهٔ جزیره" else "Island controls", DynovaScreen.SETTINGS),
+        HomeRoute(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Access",
+            if (fa) "وضعیت مجوزها" else "Permission status", DynovaScreen.PERMISSIONS),
+        HomeRoute(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics",
+            if (fa) "بررسی عملکرد سرویس‌ها" else "Check service health", DynovaScreen.DIAGNOSTICS)
+    )
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(ink.text.copy(alpha = 0.13f)),
+        verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        routes.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(1.dp)) {
+                pair.forEach { route ->
+                    val shape = RoundedCornerShape(8.dp)
+                    Row(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 57.dp).clip(shape).background(ink.key)
+                            .border(1.dp, ink.keyBorder, shape).dynovaPressable(onClick = { onNavigate(route.screen) })
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        DynovaIcon(route.icon, contentDescription = null, size = 20.dp, tint = ink.text)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            DynovaText(route.label, style = DynovaTheme.typography.label.copy(fontWeight = FontWeight.Bold), color = ink.text, maxLines = 2)
+                            StudioNote(route.detail, maxLines = 2)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Ten sample scenarios and the same capsule the overlay draws, without needing overlay access. */
+@Composable
+private fun HomePreviewStudio(
+    coordinator: IslandCoordinator, presentation: IslandPresentation, settings: DynovaSettings,
+    quickActions: QuickActionState, screenOn: Boolean, active: TestScenario?, fa: Boolean
+) {
+    val ink = DynovaTheme.ink
+    val glow = remember(ink) { DynovaEllipticalBrush(0.8f, 0f, 0.92f, 1f, 0f to ink.cardGlow, 0.57f to ink.cardGlow.copy(alpha = 0f)) }
+    val body = remember(ink) { DynovaAngledBrush(145f, 0f to ink.tileBottom, 1f to ink.slotOrCard()) }
+    val scenes = listOf(
+        Triple(TestScenario.MUSIC, if (fa) "موسیقی" else "Music", DynovaIcons.MusicNote),
+        Triple(TestScenario.INCOMING_CALL, if (fa) "تماس" else "Call", DynovaIcons.Phone),
+        Triple(TestScenario.NOTIFICATION, if (fa) "اعلان" else "Notification", DynovaIcons.Bell),
+        Triple(TestScenario.TIMER, if (fa) "تایمر" else "Timer", DynovaIcons.Timer),
+        Triple(TestScenario.CHARGING, if (fa) "شارژ" else "Charging", DynovaIcons.Battery),
+        Triple(TestScenario.HEADPHONES, if (fa) "اتصال" else "Connection", DynovaIcons.Headphones),
+        Triple(TestScenario.VOLUME_HUD, if (fa) "ولوم" else "Volume", DynovaIcons.Volume),
+        Triple(TestScenario.FOCUS_DND, if (fa) "تمرکز" else "Focus", DynovaIcons.FocusMoon),
+        Triple(TestScenario.RINGER_SILENT, if (fa) "زنگ" else "Ringer", DynovaIcons.Vibrate),
+        Triple(TestScenario.FLASHLIGHT, if (fa) "چراغ‌قوه" else "Torch", DynovaIcons.Flashlight)
+    )
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(body).background(glow).padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        StudioHeading(if (fa) "استودیوی پیش‌نمایش" else "Preview studio")
+        StudioNote(if (active != null) {
+            if (fa) "حالت نمونه فعال است و ممکن است روی جزیرهٔ شناور هم دیده شود؛ برخی اقدام‌های عمومی همچنان تنظیمات واقعی را تغییر می‌دهند."
+            else "Sample mode can also appear in the floating island; some general actions still change real settings."
+        } else {
+            if (fa) "سناریوهای شبیه‌سازی‌شده؛ بدون کنترل سخت‌افزار گوشی." else "Simulated scenarios; no phone hardware is controlled."
+        })
+        StudioGrid(scenes, columns = 4, gap = 6.dp) { (scenario, label, icon), cell ->
+            StudioSceneTile(icon, label, selected = active == scenario, modifier = cell) {
+                coordinator.previewTestScenario(scenario, IslandVisualSize.LARGE)
+            }
+        }
+        EmbeddedIslandStage(coordinator, presentation, settings, quickActions, screenOn)
+        val open = presentation.displayState == IslandDisplayState.EXPANDED || presentation.displayState == IslandDisplayState.INTERACTIVE
+        StudioKeyRow {
+            StudioKey(if (fa) "کپسول" else "Capsule", selected = active != null && !open) {
+                coordinator.previewTestScenario(active ?: TestScenario.MUSIC, IslandVisualSize.SMALL)
+            }
+            StudioKey(if (fa) "پنل باز" else "Open panel", selected = active != null && open) {
+                coordinator.previewTestScenario(active ?: TestScenario.MUSIC, IslandVisualSize.LARGE)
+            }
+            if (active != null) StudioKey(if (fa) "پایان سناریو" else "Stop scenario", onClick = coordinator::stopTestMode)
+        }
+    }
+}
+
+private fun DynovaStudioInk.slotOrCard() = if (this === DynovaStudioInk.Dark) slot else cardBottom
+
+/** Standalone Movie. It starts on a plain tap; only the button inside the Titanium panel needs a hold. */
+@Composable
+private fun HomeMovieCard(
+    active: Boolean, duration: Int, fa: Boolean, onDuration: (Int) -> Unit, onStart: () -> Unit, onStop: () -> Unit
+) {
+    val ink = DynovaTheme.ink
+    val body = remember(ink) { DynovaAngledBrush(145f, 0f to ink.cardTop, 0.7f to ink.cardBottom, 1f to ink.cardBottom) }
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(body)
+            .drawBehind {
+                // Three projector beams across the card.
+                val beam = Brush.horizontalGradient(listOf(Color.Transparent, ink.beam.copy(alpha = 0.10f), Color.Transparent))
+                for (step in -1..1) rotate(-18f, center) {
+                    drawRect(beam, topLeft = Offset(-size.width * 0.12f, size.height * (0.06f + 0.30f * step)),
+                        size = Size(size.width * 1.24f, size.height * 0.62f))
+                }
+            }
+            .padding(13.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column {
+            StudioHeading(if (fa) "حالت فیلم" else "Movie mode")
+            StudioNote(if (active) { if (fa) "جزیره موقتاً پنهان است؛ تماس‌ها و اعلان‌های گوشی ادامه دارند." else "Island temporarily hidden; phone calls and notifications continue." }
+                else { if (fa) "جزیره را موقتاً پنهان کن؛ تماس‌ها و اعلان‌های گوشی ادامه دارند." else "Temporarily hide the island; phone calls and notifications continue." })
+        }
+        StudioKeyRow {
+            listOf(0, 30, 60, 120).forEach { minutes ->
+                StudioKey(when {
+                    minutes == 0 -> if (fa) "دستی" else "Manual"
+                    fa -> "$minutes دقیقه"
+                    else -> "$minutes min"
+                }, selected = duration == minutes) { onDuration(minutes) }
+            }
+        }
+        if (duration !in listOf(0, 30, 60, 120)) StudioNote(if (fa) "آخرین مدت انتخاب‌شده: $duration دقیقه" else "Last duration: $duration min")
+        StudioKey(if (active) { if (fa) "پایان حالت فیلم" else "End movie mode" } else { if (fa) "شروع حالت فیلم" else "Start movie mode" },
+            modifier = Modifier.fillMaxWidth(), onClick = if (active) onStop else onStart)
+    }
+}
 
 /** A short, task-oriented home; specialised controls live one level deeper. */
 @Composable
@@ -77,7 +219,6 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     val presentation by coord.presentation.collectAsStateWithLifecycle()
     val stats by coord.settingsRepository.dailyStats.collectAsStateWithLifecycle()
     val battery by coord.batteryMonitor.batteryState.collectAsStateWithLifecycle()
-    val health by coord.diagnostics.health.collectAsStateWithLifecycle()
     val attachedEngine by DynovaOverlayRuntime.activeEngine.collectAsStateWithLifecycle()
     val superFailed by DynovaOverlayRuntime.superWindowFailed.collectAsStateWithLifecycle()
     val permission by deps.permissionRepository.permissions.collectAsStateWithLifecycle()
@@ -134,7 +275,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
         islandHidden -> if (fa) "پنجره متصل است؛ جزیره نمایش داده نمی‌شود" else "Window attached; island not visible"
         else -> if (fa) "جزیره آماده است" else "Island ready"
     }
-    DynovaPageColumn(title = "DYNOVA", subtitle = if (fa) "جزیرهٔ شما، به سبک خودتان" else "Your island, your style", bottomInset = bottomInset) {
+    DynovaPageColumn(title = "DYNOVA", subtitle = if (fa) "خانه" else "Home", bottomInset = bottomInset) {
         if (storageStatus == SettingsStorageStatus.ERROR) {
             item(key = "settings_storage_error") {
                 GlassCard {
@@ -149,36 +290,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 visibilityEnabled = settings.islandEnabled && permission.anyOverlayReady,
                 onToggleVisibility = onToggleMaster, onLaunch = { onNavigate(DynovaScreen.ACTIVITY_HUB) })
         }
-        item(key = "home_shortcuts") {
-            val shortcuts = listOf(
-                HomeShortcut(DynovaIcons.Layers, if (fa) "فعالیت‌ها" else "Activities",
-                    if (fa) "پنل‌ها و رفتار فعالیت‌ها" else "Panels and behavior", DynovaScreen.ACTIVITIES),
-                HomeShortcut(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings",
-                    if (fa) "کنترل تجربهٔ جزیره" else "Island controls", DynovaScreen.SETTINGS),
-                HomeShortcut(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Permissions",
-                    if (fa) "وضعیت مجوزها" else "Permission status", DynovaScreen.PERMISSIONS),
-                HomeShortcut(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics",
-                    if (fa) "بررسی عملکرد سرویس‌ها" else "Check service health", DynovaScreen.DIAGNOSTICS)
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                shortcuts.chunked(2).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { shortcut ->
-                            GlassCard(modifier = Modifier.weight(1f), contentPadding = PaddingValues(10.dp),
-                                onClick = { onNavigate(shortcut.screen) }) {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    GlassIconBubble(icon = shortcut.icon, size = 32.dp)
-                                    DynovaText(shortcut.label, style = DynovaTheme.typography.label,
-                                        color = colors.textHeadline, maxLines = 2)
-                                    DynovaText(shortcut.detail, style = DynovaTheme.typography.caption,
-                                        color = colors.textSecondary, maxLines = 2)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        item(key = "home_shortcuts") { HomeRouteGrid(fa, onNavigate) }
         if (settings.themeMode != DynovaThemeMode.NOIR_GLASS) {
             item(key = "noir_glass") {
                 GlassCard {
@@ -196,76 +308,14 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
             }
         }
         item(key = "preview") {
-            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
-                DynovaSectionHeader(title = if (fa) "پیش‌نمایش زنده" else "LIVE PREVIEW")
-                GlassCard {
-                    DynovaText(if (test != null) {
-                        if (fa) "حالت نمونه فعال است و ممکن است روی جزیرهٔ شناور هم دیده شود؛ برخی اقدام‌های عمومی همچنان تنظیمات واقعی را تغییر می‌دهند." else "Sample mode can also appear in the floating island; some general actions still change real settings."
-                    } else {
-                        if (fa) "نمای فعلی جزیره را می‌بینید. برای بررسی پنل‌ها یک فعالیت نمونه انتخاب کنید." else "Showing the current island. Choose a sample activity to explore its panel."
-                    }, style = DynovaTheme.typography.label, color = colors.textSecondary)
-                    Spacer(Modifier.height(12.dp))
-                    val examples = listOf(
-                        Triple(TestScenario.MUSIC, if (fa) "موسیقی" else "Music", DynovaIcons.MusicNote),
-                        Triple(TestScenario.INCOMING_CALL, if (fa) "تماس" else "Call", DynovaIcons.Phone),
-                        Triple(TestScenario.NOTIFICATION, if (fa) "اعلان" else "Notification", DynovaIcons.Bell),
-                        Triple(TestScenario.TIMER, if (fa) "تایمر" else "Timer", DynovaIcons.Timer),
-                        Triple(TestScenario.CHARGING, if (fa) "شارژ" else "Charging", DynovaIcons.Battery),
-                        Triple(TestScenario.HEADPHONES, if (fa) "هدفون" else "Headphones", DynovaIcons.Headphones),
-                        Triple(TestScenario.VOLUME_HUD, if (fa) "صدا" else "Volume", DynovaIcons.Volume),
-                        Triple(TestScenario.FOCUS_DND, if (fa) "تمرکز" else "Focus", DynovaIcons.FocusMoon),
-                        Triple(TestScenario.RINGER_SILENT, if (fa) "زنگ" else "Ringer", DynovaIcons.Silent),
-                        Triple(TestScenario.FLASHLIGHT, if (fa) "چراغ‌قوه" else "Flashlight", DynovaIcons.Flashlight)
-                    )
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        examples.forEach { (scenario, label, icon) ->
-                            GlassChip(label = label, selected = test == scenario, icon = icon,
-                                onClick = { coord.previewTestScenario(scenario, IslandVisualSize.LARGE) })
-                        }
-                    }
-                    EmbeddedIslandStage(coord, presentation, settings, qa, screenOn)
-                    DynovaSegmentedControl(options = if (fa) listOf("خلاصه", "پنل فعالیت") else listOf("Summary", "Activity panel"),
-                        selectedIndex = if (presentation.displayState == com.dynova.domain.model.IslandDisplayState.EXPANDED ||
-                            presentation.displayState == com.dynova.domain.model.IslandDisplayState.INTERACTIVE) 1 else 0,
-                        onSelect = { coord.previewTestScenario(test ?: TestScenario.MUSIC, if (it == 0) IslandVisualSize.SMALL else IslandVisualSize.LARGE) })
-                    Spacer(Modifier.height(DynovaSpacing.Space8))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                        GlassButton(text = if (fa) "شخصی‌سازی" else "Customize", icon = DynovaIcons.Sliders,
-                            onClick = { onNavigate(DynovaScreen.ACTIVITIES) }, modifier = Modifier.weight(1f))
-                        if (test != null) GlassButton(text = if (fa) "پایان تست" else "Stop test", icon = DynovaIcons.Close,
-                            onClick = coord::stopTestMode, modifier = Modifier.weight(1f))
-                    }
-                }
-            }
+            HomePreviewStudio(coord, presentation, settings, qa, screenOn, test, fa)
         }
         item(key = "movie_mode") {
-            GlassCard {
-                DynovaSectionHeader(title = if (fa) "حالت فیلم" else "MOVIE MODE")
-                Spacer(Modifier.height(8.dp))
-                DynovaText(if (fa) "جزیره، از جمله نمایش تماس و اعلان در آن، پنهان می‌شود؛ اعلان‌ها و تماس‌های خود گوشی ادامه دارند."
-                    else "The island, including its call and notification display, is hidden; system calls and notifications continue.",
-                    style = DynovaTheme.typography.label, color = colors.textSecondary)
-                Spacer(Modifier.height(8.dp))
-                val durations = listOf(0, 30, 60, 120)
-                DynovaSegmentedControl(options = if (fa) listOf("دستی", "۳۰د", "۶۰د", "۱۲۰د") else listOf("Manual", "30m", "60m", "120m"),
-                    selectedIndex = durations.indexOf(settings.activeMovieDurationMinutes()),
-                    onSelect = { i -> scope.launch { coord.settingsRepository.update {
-                        if (it.titanium.enabled) it.copy(titanium = it.titanium.copy(movieDurationMinutes = durations[i]))
-                        else it.copy(legacyAdditions = it.legacyAdditions.copy(movieDurationMinutes = durations[i]))
-                    } } })
-                Spacer(Modifier.height(8.dp))
-                if (settings.activeMovieDurationMinutes() !in durations) {
-                    DynovaText(if (fa) "آخرین مدت انتخاب‌شده: ${settings.activeMovieDurationMinutes()} دقیقه" else "Last duration: ${settings.activeMovieDurationMinutes()} min",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                }
-                if (settings.movieModeActive()) {
-                    GlassButton(text = if (fa) "پایان حالت فیلم" else "End movie mode", icon = DynovaIcons.Eye,
-                        modifier = Modifier.fillMaxWidth(), onClick = coord::stopMovieMode)
-                } else {
-                    GlassButton(text = if (fa) "شروع حالت فیلم" else "Start movie mode", icon = DynovaIcons.EyeOff,
-                        modifier = Modifier.fillMaxWidth(), onClick = coord::startMovieMode)
-                }
-            }
+            HomeMovieCard(movieActive, settings.activeMovieDurationMinutes(), fa,
+                onDuration = { minutes -> scope.launch { coord.settingsRepository.update {
+                    if (it.titanium.enabled) it.copy(titanium = it.titanium.copy(movieDurationMinutes = minutes))
+                    else it.copy(legacyAdditions = it.legacyAdditions.copy(movieDurationMinutes = minutes))
+                } } }, onStart = coord::startMovieMode, onStop = coord::stopMovieMode)
         }
         item(key = "status") {
             GlassHeroCard {
@@ -345,7 +395,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
         }
         item(key = "home_daily_stats") {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                DynovaSectionHeader(title = if (fa) "فعالیت‌های امروز" else "TODAY")
+                DynovaSectionHeader(title = if (fa) "فعالیت‌های امروز" else "Today")
                 val entries = listOf(
                     (if (fa) "فعالیت‌ها" else "Events") to stats.activitiesCount.toString(),
                     (if (fa) "اعلان‌های دریافتی" else "Notifications") to stats.notificationsReceived.toString(),
@@ -365,42 +415,6 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
                 DynovaText(if (fa) "شمارنده‌ها رویدادهای ثبت‌شده در برنامه را نشان می‌دهند." else "Counts reflect events recorded by the app.",
                     style = DynovaTheme.typography.caption, color = colors.textSecondary)
-            }
-        }
-        item(key = "home_system_studio") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                DynovaSectionHeader(title = if (fa) "کنترل و مهندسی سیستم" else "SYSTEM STUDIO")
-                GlassCard {
-                    DynovaSettingRow(icon = DynovaIcons.Sliders,
-                        title = if (fa) "شخصی‌سازی کپسول و ژست‌ها" else "Capsule customization & gestures",
-                        subtitle = if (fa) "اندازه، موقعیت و حرکات" else "Size, position and gestures",
-                        onClick = { onNavigate(DynovaScreen.CUSTOMIZATION) })
-                    DynovaDivider()
-                    DynovaSettingRow(icon = DynovaIcons.Shield,
-                        title = if (fa) "مدیریت دسترسی‌ها" else "Permissions & compatibility",
-                        subtitle = if (permission.coreReady) { if (fa) "دسترسی‌های اصلی فعال‌اند" else "Core permissions active" }
-                            else { if (fa) "بررسی دسترسی‌های سیستم" else "Review system permissions" },
-                        active = permission.coreReady, onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
-                    DynovaDivider()
-                    DynovaSettingRow(icon = DynovaIcons.Diagnostics,
-                        title = if (fa) "عیب‌یابی و وضعیت سرویس‌ها" else "Diagnostics & service health",
-                        subtitle = if (fa) "نشست‌های موسیقی: ${health.activeMediaSessionCount}" else "Media sessions: ${health.activeMediaSessionCount}",
-                        onClick = { onNavigate(DynovaScreen.DIAGNOSTICS) })
-                }
-            }
-        }
-        item(key = "home_actions") {
-            Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
-                DynovaSectionHeader(title = if (fa) "شروع سریع" else "QUICK START")
-                GlassCard {
-                    DynovaSettingRow(icon = DynovaIcons.Layers, title = if (fa) "فعالیت‌ها و پنل‌ها" else "Activities & panels",
-                        subtitle = if (fa) "ظاهر و حرکت اختصاصی هر فعالیت" else "Distinct style and motion for each activity",
-                        onClick = { onNavigate(DynovaScreen.ACTIVITIES) })
-                    DynovaDivider()
-                    DynovaSettingRow(icon = DynovaIcons.Shield, title = if (fa) "دسترسی‌ها" else "Permissions",
-                        subtitle = if (fa) "نمایش، اعلان و تماس" else "Display, notifications and calls",
-                        onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
-                }
             }
         }
         if (settings.companionEnabled) item(key = "pixel_companion") {
@@ -505,51 +519,59 @@ internal fun SimpleSettingsScreen(deps: DynovaAppDependencies, bottomInset: Dp, 
         }
         item(key = "settings_island") {
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                DynovaSectionHeader(title = if (fa) "جزیره" else "ISLAND")
+                DynovaSectionHeader(title = if (fa) "جزیره" else "Island", accent = DynovaPreviewAccents.Rose)
                 GlassCard {
                 DynovaSettingRow(icon = DynovaIcons.Island, accent = DynovaPreviewAccents.Music, title = if (fa) "جزیرهٔ تیتانیوم" else "Titanium Island",
                     subtitle = if (fa) "حالت مستقل و تنظیمات اختصاصی" else "Independent mode & controls",
-                    onClick = { onNavigate(DynovaScreen.TITANIUM) })
+                    onClick = { onNavigate(DynovaScreen.TITANIUM) }, trailing = { DynovaRowChevron() })
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.Layers, accent = DynovaPreviewAccents.Privacy, title = if (fa) "امکانات تازهٔ جزیرهٔ قبلی" else "Original island additions",
                     subtitle = if (fa) "پنل جمع‌وجور و گزینه‌های تیتانیوم" else "Compact panel and Titanium-inspired options",
-                    onClick = { onNavigate(DynovaScreen.LEGACY_ADDITIONS) })
+                    onClick = { onNavigate(DynovaScreen.LEGACY_ADDITIONS) }, trailing = { DynovaRowChevron() })
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.Layers, accent = DynovaPreviewAccents.Rose, title = if (fa) "نمایه‌های ذخیره‌شده" else "Saved island profiles",
                     subtitle = if (fa) "ذخیره و بازیابی شخصی‌سازی جزیره" else "Save and restore island customization",
-                    onClick = { onNavigate(DynovaScreen.PROFILES) })
+                    onClick = { onNavigate(DynovaScreen.PROFILES) }, trailing = { DynovaRowChevron() })
                 }
             }
         }
         item(key = "settings_look_sound") {
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                DynovaSectionHeader(title = if (fa) "ظاهر و صدا" else "LOOK & SOUND")
+                DynovaSectionHeader(title = if (fa) "ظاهر و صدا" else "Look & sound", accent = DynovaPreviewAccents.Music)
                 GlassCard {
                 DynovaSettingRow(icon = DynovaIcons.Appearance, accent = DynovaPreviewAccents.Rose, title = if (fa) "ظاهر و زبان" else "Appearance & language",
-                    subtitle = if (fa) "تم، شیشه و زبان برنامه" else "Theme, glass and language", onClick = { onNavigate(DynovaScreen.APPEARANCE) })
+                    subtitle = if (fa) "تم، شیشه و زبان برنامه" else "Theme, glass and language", onClick = { onNavigate(DynovaScreen.APPEARANCE) }, trailing = { SettingsValueChevron { DynovaTag(settings.themeMode.name.replace('_', ' '), DynovaPreviewAccents.Music) } })
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.MusicNote, accent = DynovaPreviewAccents.Music, title = if (fa) "موسیقی" else "Music",
-                    subtitle = if (fa) "پخش‌کننده و جلوه‌ها" else "Player and effects", onClick = { onNavigate(DynovaScreen.MUSIC) })
+                    subtitle = if (fa) "پخش‌کننده و جلوه‌ها" else "Player and effects", onClick = { onNavigate(DynovaScreen.MUSIC) }, trailing = { SettingsValueChevron { DynovaTag("$volume%", DynovaPreviewAccents.Music) } })
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.Bell, accent = DynovaPreviewAccents.Alert, title = if (fa) "اعلان‌ها" else "Notifications",
-                    subtitle = if (fa) "حریم خصوصی، برنامه‌ها و پاسخ" else "Privacy, apps and replies", onClick = { onNavigate(DynovaScreen.NOTIFICATIONS) })
+                    subtitle = if (fa) "حریم خصوصی، برنامه‌ها و پاسخ" else "Privacy, apps and replies", onClick = { onNavigate(DynovaScreen.NOTIFICATIONS) }, trailing = { DynovaRowChevron() })
                 }
             }
         }
         item(key = "settings_privacy_control") {
             Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                DynovaSectionHeader(title = if (fa) "حریم و کنترل" else "PRIVACY & CONTROL")
+                DynovaSectionHeader(title = if (fa) "حریم و کنترل" else "Privacy & control", accent = DynovaPreviewAccents.Privacy)
                 GlassCard {
                 DynovaSettingRow(icon = DynovaIcons.Move, accent = DynovaPreviewAccents.Privacy, title = if (fa) "جایگاه و ژست‌ها" else "Position & gestures",
-                    subtitle = if (fa) "تنظیمات پیشرفتهٔ جزیره" else "Advanced island controls", onClick = { onNavigate(DynovaScreen.CUSTOMIZATION) })
+                    subtitle = if (fa) "تنظیمات پیشرفتهٔ جزیره" else "Advanced island controls", onClick = { onNavigate(DynovaScreen.CUSTOMIZATION) }, trailing = { DynovaRowChevron() })
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.Shield, accent = DynovaPreviewAccents.Privacy, title = if (fa) "دسترسی‌ها" else "Permissions",
-                    subtitle = if (fa) "نمایش، اعلان‌ها و تماس" else "Display, notifications and calls", onClick = { onNavigate(DynovaScreen.PERMISSIONS) })
+                    subtitle = if (fa) "نمایش، اعلان‌ها و تماس" else "Display, notifications and calls", onClick = { onNavigate(DynovaScreen.PERMISSIONS) }, trailing = { DynovaRowChevron() })
                 DynovaDivider()
                 DynovaSettingRow(icon = DynovaIcons.TestLab, accent = DynovaPreviewAccents.Call, title = if (fa) "عیب‌یابی" else "Diagnostics",
-                    subtitle = if (fa) "وضعیت سرویس و راهنما" else "Service status and help", onClick = { onNavigate(DynovaScreen.DIAGNOSTICS) })
+                    subtitle = if (fa) "وضعیت سرویس و راهنما" else "Service status and help", onClick = { onNavigate(DynovaScreen.DIAGNOSTICS) }, trailing = { DynovaRowChevron() })
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SettingsValueChevron(tag: @Composable () -> Unit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12), verticalAlignment = Alignment.CenterVertically) {
+        tag()
+        DynovaRowChevron()
     }
 }

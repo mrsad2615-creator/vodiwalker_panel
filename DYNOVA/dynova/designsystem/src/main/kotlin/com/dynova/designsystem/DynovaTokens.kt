@@ -15,6 +15,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +44,9 @@ object DynovaPalette {
     val SatinSilver = Color(0xFFD4D4D4)
     val OpalMist = Color(0xFFEDEDED)
     val Transparent = Color(0x00000000)
+    // Cool casts at the top-left and bottom-right of a lit card.
+    val CoolTop = Color(0xFF8C98BA)
+    val CoolBottom = Color(0xFF607098)
     // Calibrated glass-capsule gradient stops.
     val CapsuleLight = Color(0xFFF6F6F8)
     val CapsuleDark = Color(0xFF070709)
@@ -90,13 +94,14 @@ object DynovaIslandSignals {
     val NeutralMuted = Color(0xFFA1A1AA)
 }
 
-/** Accent tokens used by the approved interactive preview, not the black capsule surface. */
+/** In-app accents, at the lightness the approved web version resolves them to on dark cards. */
 object DynovaPreviewAccents {
-    val Music = Color(0xFFA477FF)
-    val Call = Color(0xFF20E878)
-    val Alert = Color(0xFFFFB82E)
-    val Privacy = Color(0xFF61D8FF)
-    val Rose = Color(0xFFFF6EC7)
+    val Music = Color(0xFFAF8CFF)
+    val Call = Color(0xFF00C562)
+    val Alert = Color(0xFFD79700)
+    val Privacy = Color(0xFF26B5DE)
+    val Rose = Color(0xFFFC61C2)
+    val Danger = Color(0xFFFF726A)
 }
 
 @Immutable
@@ -791,7 +796,17 @@ fun createDynovaTypography(isPersian: Boolean): DynovaTypographyScale {
             letterSpacing = 0.44.sp,
             fontFeatureSettings = tabular
         )
-    )
+    ).withFullLineBoxes()
+}
+
+/** The web reserves the full line height on the first and last line too; Compose trims both by default. */
+private fun DynovaTypographyScale.withFullLineBoxes(): DynovaTypographyScale {
+    val lines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
+    fun TextStyle.full() = copy(lineHeightStyle = lines)
+    return copy(display = display.full(), displayCompact = displayCompact.full(), titleLarge = titleLarge.full(),
+        title = title.full(), titleTabular = titleTabular.full(), body = body.full(), bodyTabular = bodyTabular.full(),
+        label = label.full(), labelTabular = labelTabular.full(), caption = caption.full(),
+        captionTabular = captionTabular.full())
 }
 
 @Composable

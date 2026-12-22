@@ -9,14 +9,20 @@ from pathlib import Path
 repo, commit, out = sys.argv[1], sys.argv[2], Path(sys.argv[3])
 
 
-def api(path):
-    pages = subprocess.run(['gh', 'api', '--paginate', '--slurp', f'repos/{repo}/{path}'],
-                           check=True, capture_output=True, text=True).stdout
-    return json.loads(pages)
+def pages(path):
+    """Every page of a listing. Older gh releases have no --slurp, so page explicitly."""
+    number = 1
+    while True:
+        page = json.loads(subprocess.run(['gh', 'api', f'repos/{repo}/{path}?per_page=100&page={number}'],
+                                         check=True, capture_output=True, text=True).stdout)
+        items = page['check_runs'] if isinstance(page, dict) else page
+        yield from items
+        if len(items) < 100:
+            return
+        number += 1
 
 
-runs = [run for page in api(f'commits/{commit}/check-runs?per_page=100') for run in page['check_runs']
-        if run['name'].startswith('Review images')]
+runs = [run for run in pages(f'commits/{commit}/check-runs') if run['name'].startswith('Review images')]
 if not runs:
     raise SystemExit(f'No review images on {commit}')
 latest = {}
@@ -25,10 +31,9 @@ for run in runs:
         latest[run['name']] = run
 for run in latest.values():
     images = {}
-    for page in api(f"check-runs/{run['id']}/annotations?per_page=100"):
-        for part in page:
-            index, total = map(int, part['message'].rsplit(' ', 1)[1].split('/'))
-            images.setdefault(part['title'], {})[index] = (total, part['raw_details'])
+    for part in pages(f"check-runs/{run['id']}/annotations"):
+        index, total = map(int, part['message'].rsplit(' ', 1)[1].split('/'))
+        images.setdefault(part['title'], {})[index] = (total, part['raw_details'])
     for name, chunks in sorted(images.items()):
         total = next(iter(chunks.values()))[0]
         if len(chunks) != total:

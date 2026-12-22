@@ -147,7 +147,7 @@ class DynovaContextPanelTests {
         rule.onNodeWithText("+1 min").performClick()
         rule.waitForIdle()
         // The same value is intentionally exposed in the gauge and quick-preset controls.
-        rule.onAllNodesWithText("05:00").assertCountEquals(3)
+        assertEquals(3, rule.onAllNodesWithText("05:00").fetchSemanticsNodes().size)
         rule.onNodeWithText("Pause").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Paused").assertExists()

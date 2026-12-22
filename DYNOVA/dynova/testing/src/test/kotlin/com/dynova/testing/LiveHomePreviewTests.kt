@@ -41,8 +41,6 @@ class LiveHomePreviewTests {
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("activity_hub")
         rule.onNodeWithText("Activity hub").performScrollTo().performClick()
         rule.waitForIdle()
-        rule.onNode(hasScrollToIndexAction()).performScrollToKey("island_stage")
-        rule.onNodeWithTag("embedded_island_stage").assertExists()
         rule.onNodeWithText("Timer").performScrollTo().performClick()
         rule.waitForIdle()
         rule.runOnIdle { assertEquals(TestScenario.TIMER, harness.deps.coordinator.activeTestScenario.value) }

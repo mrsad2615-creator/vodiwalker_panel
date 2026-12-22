@@ -9,7 +9,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.hasScrollToIndexAction
-import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToKey
 import com.dynova.domain.model.AppLanguage
 import com.dynova.presentation.DynovaAppRoot
 import org.junit.Assert.*

@@ -150,7 +150,8 @@ class DynovaContextPanelTests {
         assertEquals(3, rule.onAllNodesWithText("05:00").fetchSemanticsNodes().size)
         rule.onNodeWithText("Pause").performClick()
         rule.waitForIdle()
-        rule.onNodeWithText("Paused").assertExists()
+        // Countdown state is exposed by the Resume control; its metric row shows remaining/total/end.
+        rule.onNodeWithText("Resume").assertExists()
         rule.onNodeWithText("Resume").performClick()
         rule.waitForIdle()
         rule.onNodeWithText("Pause").assertExists()

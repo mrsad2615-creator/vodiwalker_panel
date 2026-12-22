@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [arena/ad705d32-vodiwalker-panel, arena/fe082a9b-vodiwalker-panel]
+    branches: [arena/ad705d32-vodiwalker-panel, arena/fe082a9b-vodiwalker-panel, arena/c58cca3c-vodiwalker-panel]
     paths:
       - 'DYNOVA/**'
       - 'dynova-preview.html'
@@ -60,7 +60,7 @@ jobs:
           path: DYNOVA/dynova/testing/build/reports/native-parity/
           if-no-files-found: error
       - name: Require complete web parity before building Android
-        if: github.ref_name == 'arena/fe082a9b-vodiwalker-panel' && !(github.event_name == 'workflow_dispatch' && inputs.device_test_candidate)
+        if: (github.ref_name == 'arena/fe082a9b-vodiwalker-panel' || github.ref_name == 'arena/c58cca3c-vodiwalker-panel') && !(github.event_name == 'workflow_dispatch' && inputs.device_test_candidate)
         working-directory: ${{ github.workspace }}
         run: python3 tools/android-qa/parity-gate.py
       - name: Build Android debug APK

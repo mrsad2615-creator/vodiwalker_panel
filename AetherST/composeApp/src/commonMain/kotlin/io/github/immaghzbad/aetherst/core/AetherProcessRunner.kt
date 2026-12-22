@@ -60,7 +60,7 @@ class AetherProcessRunner(private val context: PlatformContext) {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    LogRepository.e("Execution cycle critical error: ${e.message}")
+                    LogRepository.e("Execution cycle critical error: ${ZeroTrustLogRedactor.redact(e.message.orEmpty(), config)}")
                 }
                 retryCount++
                 if (connectionStatus.value == ConnectionStatus.RUNNING) {
@@ -94,29 +94,7 @@ class AetherProcessRunner(private val context: PlatformContext) {
                 command.add(routingFile.absolutePath)
             }
 
-            if (config.protocol == AetherProtocol.ZERO_TRUST) {
-                if (config.teamName.isNotEmpty()) {
-                    command.add("--team")
-                    command.add(config.teamName)
-                }
-                when {
-                    config.accessToken.isNotEmpty() -> {
-                        command.add("--access-token")
-                        command.add(config.accessToken)
-                    }
-                    config.accessId.isNotEmpty() || config.accessSecret.isNotEmpty() -> {
-                        command.add("--access-id")
-                        command.add(config.accessId)
-                        command.add("--access-secret")
-                        command.add(config.accessSecret)
-                    }
-                    config.accessEmail.isNotEmpty() -> {
-                        command.add("--access-email")
-                        command.add(config.accessEmail)
-                    }
-                }
-                if (config.useGateway) command.add("--gateway")
-            }
+            command.addAll(ZeroTrustProcessArguments.publicArguments(config))
             val effectiveIp = config.effectiveIpMode()
             command.add(when (effectiveIp) {
                 AetherIpMode.IPV4 -> "-4"
@@ -235,12 +213,12 @@ class AetherProcessRunner(private val context: PlatformContext) {
             if (config.netstackTcpRx > 0) env["AETHER_NETSTACK_TCP_RX"] = config.netstackTcpRx.toString()
             if (config.netstackTcpTx > 0) env["AETHER_NETSTACK_TCP_TX"] = config.netstackTcpTx.toString()
             if (config.protocol == AetherProtocol.ZERO_TRUST) {
+                // The bundled Core v2.0 CLI only reads authentication from environment; keep sign-in working,
+                // but track this hand-off as a P1 until the packaged Core supports a private pipe/FD API.
                 if (config.teamName.isNotEmpty()) env["AETHER_TEAM"] = config.teamName
                 when {
                     config.accessToken.isNotEmpty() -> env["AETHER_ACCESS_TOKEN"] = config.accessToken
                     config.accessId.isNotEmpty() || config.accessSecret.isNotEmpty() -> {
-                        env["AETHER_ACCESS_ID"] = config.accessId
-                        env["AETHER_ACCESS_SECRET"] = config.accessSecret
                         env["AETHER_ACCESS_CLIENT_ID"] = config.accessId
                         env["AETHER_ACCESS_CLIENT_SECRET"] = config.accessSecret
                     }
@@ -254,7 +232,7 @@ class AetherProcessRunner(private val context: PlatformContext) {
             env["AETHER_ROUTE_SNIFF_MS"] = config.sniffingTimeoutMs.toString()
             env["AETHER_REPROVISION"] = if (config.reprovision) "1" else "0"
 
-            LogRepository.d("Executing: ${command.joinToString(" ")}")
+            LogRepository.d("Starting Aether Core (command arguments withheld)")
             if (!proc.start(command, systemUtils.getFilesDir(), env)) {
                 LogRepository.e("Failed to start process: $binaryPath. Check if file exists and is executable.")
                 return@coroutineScope false
@@ -267,13 +245,13 @@ class AetherProcessRunner(private val context: PlatformContext) {
                 onSent = { LogRepository.d("Sent input to binary") },
                 onFailure = { exception ->
                     if (currentAttemptId.get() == attemptId) {
-                        LogRepository.e("Process input pipe failed: ${exception.localizedMessage}")
+                        LogRepository.e("Process input pipe failed: ${ZeroTrustLogRedactor.redact(exception.localizedMessage.orEmpty(), config)}")
                     }
                 },
             )
             while (isActive && currentAttemptId.get() == attemptId) {
                 val line = proc.readLine() ?: break
-                parseOutputLine(line, attemptId, config.protocol, onCodeRequired)
+                parseOutputLine(line, attemptId, config, onCodeRequired)
             }
             inputJob?.cancel()
             val exitCode = proc.waitFor()
@@ -283,7 +261,7 @@ class AetherProcessRunner(private val context: PlatformContext) {
             throw e
         } catch (e: Exception) {
             if (currentAttemptId.get() == attemptId) {
-                LogRepository.e("Binary execution runtime error: ${e.message}")
+                LogRepository.e("Binary execution runtime error: ${ZeroTrustLogRedactor.redact(e.message.orEmpty(), config)}")
             }
             false
         } finally {
@@ -291,13 +269,15 @@ class AetherProcessRunner(private val context: PlatformContext) {
         }
     }
 
-    private fun parseOutputLine(line: String, attemptId: Long, protocol: AetherProtocol, onCodeRequired: () -> Unit) {
+    private fun parseOutputLine(line: String, attemptId: Long, config: AetherConfig, onCodeRequired: () -> Unit) {
         if (currentAttemptId.get() != attemptId) return
+        val protocol = config.protocol
         val lower = line.lowercase()
+        val safeLine = ZeroTrustLogRedactor.redact(line, config)
         when {
-            lower.contains(" error ") || lower.contains("[error]") -> LogRepository.e(line, "AetherCore")
-            lower.contains(" warn ") || lower.contains("[warn]") -> LogRepository.w(line, "AetherCore")
-            else -> LogRepository.i(line, "AetherCore")
+            lower.contains(" error ") || lower.contains("[error]") -> LogRepository.e(safeLine, "AetherCore")
+            lower.contains(" warn ") || lower.contains("[warn]") -> LogRepository.w(safeLine, "AetherCore")
+            else -> LogRepository.i(safeLine, "AetherCore")
         }
         if (isZeroTrustCodePrompt(lower)) {
             onCodeRequired()

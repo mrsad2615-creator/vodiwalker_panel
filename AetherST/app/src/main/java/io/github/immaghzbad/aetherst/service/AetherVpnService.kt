@@ -365,7 +365,7 @@ class AetherVpnService : VpnService() {
                             if (vpnInterface == null) {
                                 startAttempt(expectedCommandId)
                             } else {
-                                hevEngine?.resume()
+                                hevEngine?.resumeStatsPolling()
                             }
                         } catch (e: CancellationException) {
                             throw e
@@ -577,8 +577,13 @@ class AetherVpnService : VpnService() {
             if (!drained) {
                 LogRepository.w("[VpnService] revoke cleanup left the previous HEV loop owned; a replacement will wait for it")
             }
-            runCatching { bridge?.stop() }
-            runCatching { descriptor?.close() }
+            try {
+                if (bridge?.stopAndAwait() == false) {
+                    LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain within its shutdown bound after revoke")
+                }
+            } finally {
+                runCatching { descriptor?.close() }
+            }
             if (commandCounter.get() == revokeCommandId) {
                 runCatching { if (wakeLock?.isHeld == true) wakeLock?.release() }
             } else {
@@ -779,7 +784,12 @@ class AetherVpnService : VpnService() {
                 } else {
                     val psiphonUrl = ActiveProxyProvider.psiphonProxyUrl
                     val (bridgeHost, bridgePort) = resolveEffectiveSocks(config, psiphonUrl)
-                    socksBridge?.let { runCatching { it.stop() } }
+                    socksBridge?.let { previousBridge ->
+                        socksBridge = null
+                        if (!previousBridge.stopAndAwait()) {
+                            throw IllegalStateException("Previous SOCKS/TUN bridge did not drain; refusing to overlap bridge workers")
+                        }
+                    }
                     val newBridge = SocksTunBridge(
                         vpnService = this@AetherVpnService,
                         tunDescriptor = descriptor,
@@ -950,7 +960,9 @@ class AetherVpnService : VpnService() {
         }
         bridge?.let {
             if (socksBridge === it) socksBridge = null
-            runCatching { it.stop() }
+            if (!it.stopAndAwait()) {
+                LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain for stale attempt $attemptId")
+            }
         }
         if (vpnInterface === descriptor) vpnInterface = null
         runCatching { descriptor.close() }
@@ -1338,15 +1350,18 @@ class AetherVpnService : VpnService() {
             Bridge.tunActive.value = false
             stopStatsJob()
             if (pauseOnly) {
-                LogRepository.i("[VpnService] Reconnect in progress; pausing TUN instead of tearing down")
-                hevEngine?.pause()
+                LogRepository.i("[VpnService] Reconnect in progress; retaining TUN resources (native HEV pause is unavailable)")
+                hevEngine?.suspendStatsPolling()
             } else {
                 val engine = hevEngine
                 if (awaitHevLoopStopped(engine, "TUN resource cleanup") && hevEngine === engine) {
                     hevEngine = null
                 }
-                socksBridge?.stop()
+                val bridge = socksBridge
                 socksBridge = null
+                if (bridge != null && !bridge.stopAndAwait()) {
+                    LogRepository.w("[VpnService] SOCKS/TUN bridge did not drain within its shutdown bound")
+                }
                 closeVpnInterface(attemptId)
                 activeTunnelEngine = null
                 lastHevUpstream = null
@@ -1364,13 +1379,13 @@ class AetherVpnService : VpnService() {
             ConnectionStatus.RECONNECTING -> {
                 if (!wasEverRunning) return
                 stopStatsJob()
-                hevEngine?.pause()
-                LogRepository.i("[VpnService] RECONNECTING: TUN paused, waiting for core recovery")
+                hevEngine?.suspendStatsPolling()
+                LogRepository.i("[VpnService] RECONNECTING: TUN resources retained; waiting for core recovery")
             }
             ConnectionStatus.DATAPLANE_VALIDATED, ConnectionStatus.SOCKS_READY -> {
                 if (!wasEverRunning) return
                 stopStatsJob()
-                hevEngine?.pause()
+                hevEngine?.suspendStatsPolling()
             }
             ConnectionStatus.RUNNING, ConnectionStatus.TUN_ACTIVE -> {
                 // The core runs but the interface is gone (a START_STICKY restart after the process was killed, a
@@ -1403,7 +1418,7 @@ class AetherVpnService : VpnService() {
                                 startStatsJob()
                             }
                         } else {
-                            hevEngine?.resume()
+                            hevEngine?.resumeStatsPolling()
                             if (statsJob == null) startStatsJob()
                             if (lastHevUpstream == null) lastHevUpstream = target
                         }
@@ -1429,7 +1444,7 @@ class AetherVpnService : VpnService() {
             ConnectionStatus.ERROR, ConnectionStatus.FAILED -> {
                 if (!wasEverRunning) return
                 stopStatsJob()
-                hevEngine?.pause()
+                hevEngine?.suspendStatsPolling()
             }
             else -> {}
         }
@@ -2011,8 +2026,13 @@ class AetherVpnService : VpnService() {
                 engineSwitchMutex.withLock {
                     val drained = awaitHevLoopStopped(engineToStop, "VPN service destruction")
                     if (!drained) LogRepository.w("[VpnService] service destruction left the native HEV owner draining")
-                    runCatching { bridgeToStop?.stop() }
-                    runCatching { descriptorToClose?.close() }
+                    try {
+                        if (bridgeToStop?.stopAndAwait() == false) {
+                            LogRepository.w("[VpnService] service destruction left SOCKS/TUN bridge workers draining")
+                        }
+                    } finally {
+                        runCatching { descriptorToClose?.close() }
+                    }
                 }
                 if (stopOwnedSession) {
                     delay(1_500)

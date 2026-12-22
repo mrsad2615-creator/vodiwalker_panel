@@ -28,7 +28,6 @@ class HevTun2SocksEngine {
         IDLE,
         STARTING,
         RUNNING,
-        PAUSED,
         STOPPING,
         STOPPED,
         FAILED
@@ -50,8 +49,10 @@ class HevTun2SocksEngine {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val lifecycleMutex = Mutex()
     private val dupLock = Any()
+    private val statsPollingLock = Any()
     private val active = AtomicBoolean(false)
     private val stopping = AtomicBoolean(false)
+    private val statsPollingSuspended = AtomicBoolean(false)
     private val currentAttemptId = AtomicLong(0)
     private val nativeOwnerToken = AtomicLong(0)
     private var engineJob: Job? = null
@@ -72,6 +73,7 @@ class HevTun2SocksEngine {
             return false
         }
         stopping.set(false)
+        synchronized(statsPollingLock) { statsPollingSuspended.set(false) }
         currentAttemptId.set(attemptId)
         _state.value = State.STARTING
         val started = CompletableDeferred<Boolean>()
@@ -187,7 +189,7 @@ class HevTun2SocksEngine {
     fun requestStop() {
         if (!active.get()) return
         stopping.set(true)
-        if (_state.value == State.STARTING || _state.value == State.RUNNING || _state.value == State.PAUSED) {
+        if (_state.value == State.STARTING || _state.value == State.RUNNING) {
             _state.value = State.STOPPING
         }
         stopStatsPolling()
@@ -233,50 +235,67 @@ class HevTun2SocksEngine {
         return drained && !active.get() && !ownsNativeLoop()
     }
 
-    fun pause() {
-        if (!active.get() || !ownsNativeLoop()) return
-        if (_state.value != State.RUNNING && _state.value != State.STARTING) return
-        _state.value = State.PAUSED
-        stopStatsPolling()
-        runCatching { HevTun2SocksNative.nativePause() }
-            .onSuccess { LogRepository.i("[Hev] Engine paused (TUN interface kept open for fast resume)") }
-            .onFailure { LogRepository.i("[Hev] pause is not part of this native build -> the engine keeps running (nothing to resume later)") }
+    /**
+     * Stops only this engine's one-second statistics polling while Android/core recovery is in progress.
+     * The shipped HEV native API has no pause/resume entry points, so packet forwarding remains RUNNING.
+     */
+    fun suspendStatsPolling() {
+        val suspended = synchronized(statsPollingLock) {
+            val engineState = _state.value
+            if (!active.get() || !ownsNativeLoop() || (engineState != State.RUNNING && engineState != State.STARTING)) {
+                false
+            } else if (!statsPollingSuspended.compareAndSet(false, true)) {
+                false
+            } else {
+                statsJob?.cancel()
+                statsJob = null
+                true
+            }
+        }
+        if (suspended) {
+            LogRepository.i("[Hev] Stats polling suspended; native dataplane remains active (pause API unsupported)")
+        }
     }
 
-    fun resume() {
-        if (!active.get() || !ownsNativeLoop()) return
-        if (_state.value != State.PAUSED) return
-        _state.value = State.RUNNING
-        startStatsPolling(currentAttemptId.get())
-        runCatching { HevTun2SocksNative.nativeResume() }
-            .onSuccess { LogRepository.i("[Hev] Engine resumed") }
-            .onFailure { LogRepository.d("[Hev] resume is not part of this native build -> the engine never stopped") }
-    }
-
-    fun updateUpstream(host: String, port: Int) {
-        if (!active.get() || !ownsNativeLoop()) return
-        runCatching { HevTun2SocksNative.nativeUpdateUpstream(host, port) }
-            .onFailure { LogRepository.w("[Hev] UpdateUpstream failed (nativeUpdateUpstream unavailable): ${it.localizedMessage}") }
+    /** Restarts statistics polling after recovery; it does not restart the native dataplane. */
+    fun resumeStatsPolling() {
+        val resumed = synchronized(statsPollingLock) {
+            val engineState = _state.value
+            if (!active.get() || !ownsNativeLoop() || (engineState != State.RUNNING && engineState != State.STARTING)) {
+                false
+            } else if (!statsPollingSuspended.compareAndSet(true, false)) {
+                false
+            } else {
+                if (engineState == State.RUNNING) startStatsPolling(currentAttemptId.get())
+                true
+            }
+        }
+        if (resumed) LogRepository.i("[Hev] Stats polling resumed; native dataplane remained active")
     }
 
     private fun startStatsPolling(attemptId: Long) {
-        statsJob?.cancel()
-        statsJob = scope.launch {
-            while (isActive && _state.value == State.RUNNING && currentAttemptId.get() == attemptId && ownsNativeLoop()) {
-                runCatching { HevTun2SocksNative.nativeGetStats() }
-                    .getOrNull()
-                    ?.takeIf { it.size >= 4 }
-                    ?.let { values ->
-                        _stats.value = Stats(values[0], values[1], values[2], values[3])
-                    }
-                delay(1.seconds)
+        synchronized(statsPollingLock) {
+            if (statsPollingSuspended.get()) return
+            statsJob?.cancel()
+            statsJob = scope.launch {
+                while (isActive && _state.value == State.RUNNING && currentAttemptId.get() == attemptId && ownsNativeLoop()) {
+                    runCatching { HevTun2SocksNative.nativeGetStats() }
+                        .getOrNull()
+                        ?.takeIf { it.size >= 4 }
+                        ?.let { values ->
+                            _stats.value = Stats(values[0], values[1], values[2], values[3])
+                        }
+                    delay(1.seconds)
+                }
             }
         }
     }
 
     private fun stopStatsPolling() {
-        statsJob?.cancel()
-        statsJob = null
+        synchronized(statsPollingLock) {
+            statsJob?.cancel()
+            statsJob = null
+        }
     }
 
     private fun closeDuplicatedFd(attemptId: Long) {

@@ -1,8 +1,9 @@
 package io.github.immaghzbad.aetherst.core
 
 import android.content.Context
-import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.core.IranBypass
+import io.github.immaghzbad.aetherst.shared.core.ZeroTrustLogRedactor
+import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.*
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -251,7 +252,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        LogRepository.e("Execution cycle critical error: ${e.localizedMessage}")
+                        LogRepository.e("Execution cycle critical error: ${ZeroTrustLogRedactor.redact(e.localizedMessage.orEmpty(), config)}")
                     }
 
                     retryCount++
@@ -362,31 +363,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
 
             if (config.noProfileRetry) commandList.add("--no-profile-retry")
 
-            if (config.protocol == AetherProtocol.ZERO_TRUST) {
-                if (config.teamName.isNotEmpty()) {
-                    commandList.add("--team")
-                    commandList.add(config.teamName)
-                }
-                when {
-                    config.accessToken.isNotEmpty() -> {
-                        commandList.add("--access-token")
-                        commandList.add(config.accessToken)
-                    }
-                    config.accessId.isNotEmpty() || config.accessSecret.isNotEmpty() -> {
-                        commandList.add("--access-id")
-                        commandList.add(config.accessId)
-                        commandList.add("--access-secret")
-                        commandList.add(config.accessSecret)
-                    }
-                    config.accessEmail.isNotEmpty() -> {
-                        commandList.add("--access-email")
-                        commandList.add(config.accessEmail)
-                    }
-                }
-                if (config.useGateway) {
-                    commandList.add("--gateway")
-                }
-            }
+            commandList.addAll(ZeroTrustProcessArguments.publicArguments(config))
 
             if (config.dnsEnabled && config.dnsList.isNotEmpty()) {
                 commandList.add("--dns")
@@ -530,12 +507,12 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             if (config.netstackTcpTx > 0) env["AETHER_NETSTACK_TCP_TX"] = config.netstackTcpTx.toString()
 
             if (config.protocol == AetherProtocol.ZERO_TRUST) {
+                // The bundled Core v2.0 CLI only reads authentication from environment; keep sign-in working,
+                // but track this hand-off as a P1 until the packaged Core supports a private pipe/FD API.
                 if (config.teamName.isNotEmpty()) env["AETHER_TEAM"] = config.teamName
                 when {
                     config.accessToken.isNotEmpty() -> env["AETHER_ACCESS_TOKEN"] = config.accessToken
                     config.accessId.isNotEmpty() || config.accessSecret.isNotEmpty() -> {
-                        env["AETHER_ACCESS_ID"] = config.accessId
-                        env["AETHER_ACCESS_SECRET"] = config.accessSecret
                         env["AETHER_ACCESS_CLIENT_ID"] = config.accessId
                         env["AETHER_ACCESS_CLIENT_SECRET"] = config.accessSecret
                     }
@@ -679,7 +656,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 onSent = { LogRepository.d("Sent input to binary") },
                 onFailure = { exception ->
                     if (currentAttemptId.get() == attemptId) {
-                        LogRepository.w("Process input pipe closed: ${exception.localizedMessage}")
+                        LogRepository.w("Process input pipe closed: ${ZeroTrustLogRedactor.redact(exception.localizedMessage.orEmpty(), config)}")
                     }
                 },
             )
@@ -693,7 +670,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                         if (currentAttemptId.get() != attemptId) null else throw e
                     } ?: break
 
-                    parseOutputLine(line, attemptId, config.protocol, onCodeRequired)
+                    parseOutputLine(line, attemptId, config, onCodeRequired)
                     if (bindFailed.get()) {
                         // The core keeps retrying its tunnel on a port it can never bind; nothing good can come of it.
                         LogRepository.w("[AetherCore] stopping this core: its listener port is taken", "AetherCore")
@@ -713,7 +690,7 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
             throw e
         } catch (e: Exception) {
             if (currentAttemptId.get() == attemptId) {
-                LogRepository.e("Binary runtime error: ${e.localizedMessage}")
+                LogRepository.e("Binary runtime error: ${ZeroTrustLogRedactor.redact(e.localizedMessage.orEmpty(), config)}")
                 return@coroutineScope false
             }
             true
@@ -753,10 +730,12 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
     }
 
     @Suppress("CyclomaticComplexMethod") // one branch per core status line; a table would hide the protocol
-    private suspend fun parseOutputLine(line: String, attemptId: Long, protocol: AetherProtocol, onCodeRequired: () -> Unit) {
+    private suspend fun parseOutputLine(line: String, attemptId: Long, config: AetherConfig, onCodeRequired: () -> Unit) {
         if (currentAttemptId.get() != attemptId) return
 
+        val protocol = config.protocol
         val lower = line.lowercase()
+        val safeLine = ZeroTrustLogRedactor.redact(line, config)
 
         // The SOCKS listener only: the core's HTTP proxy port is a different one, and a clash there is not a reason
         // to give up a core whose data plane is fine.
@@ -775,14 +754,14 @@ class AetherProcessRunner(private val context: Context, private var probeMode: B
                 lower.contains("h2") || lower.contains("stream") -> "H2_STREAM_PEER_CLOSED"
                 else -> "BROKEN_PIPE_UNKNOWN"
             }
-            LogRepository.e("[AetherCore] $cause: $line", "AetherCore")
+            LogRepository.e("[AetherCore] $cause: $safeLine", "AetherCore")
             if (!PsiphonController.isConnected() && !TorController.isConnected()) {
                 LogRepository.e("[AetherCore] Chain upstream down; delaying reconnect 5s before retry", "AetherCore")
                 delay(5000.milliseconds)
             }
         } else {
             val source = if (lower.contains("tor")) "Tor" else "AetherCore"
-            val tagged = if (corePortTag.isEmpty()) line else "[$corePortTag] $line"
+            val tagged = if (corePortTag.isEmpty()) safeLine else "[$corePortTag] $safeLine"
             when {
                 lower.contains(" error ") || lower.contains("[error]") -> LogRepository.e(tagged, source)
                 lower.contains(" warn ") || lower.contains("[warn]") -> LogRepository.w(tagged, source)

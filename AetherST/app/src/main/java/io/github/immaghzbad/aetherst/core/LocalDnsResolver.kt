@@ -7,6 +7,7 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 class LocalDnsResolver(
@@ -19,6 +20,7 @@ class LocalDnsResolver(
         socksPort = port
     }
     private val closed = AtomicBoolean(false)
+    private val activeSockets = ConcurrentHashMap.newKeySet<Socket>()
 
     fun resolve(query: ByteArray, serverIp: String): ByteArray? {
         if (closed.get()) return null
@@ -28,6 +30,23 @@ class LocalDnsResolver(
 
     fun shutdown() {
         closed.set(true)
+        activeSockets.toList().forEach(::closeSocket)
+    }
+
+    private fun openSocket(): Socket? {
+        if (closed.get()) return null
+        val socket = Socket()
+        activeSockets.add(socket)
+        if (closed.get()) {
+            closeSocket(socket)
+            return null
+        }
+        return socket
+    }
+
+    private fun closeSocket(socket: Socket) {
+        activeSockets.remove(socket)
+        runCatching { socket.close() }
     }
 
     private fun isUsableQuery(data: ByteArray): Boolean {
@@ -40,7 +59,7 @@ class LocalDnsResolver(
     private fun resolveViaSocks(query: ByteArray, serverIp: String): ByteArray? {
         if (closed.get()) return null
         val address = runCatching { InetAddress.getByName(serverIp) }.getOrNull() ?: return null
-        val socket = Socket()
+        val socket = openSocket() ?: return null
         runCatching { vpnService.protect(socket) }
         return try {
             socket.tcpNoDelay = true
@@ -59,14 +78,14 @@ class LocalDnsResolver(
             LogRepository.w("[DnsResolver] SOCKS resolve failed server=$serverIp: ${e.localizedMessage}")
             null
         } finally {
-            runCatching { socket.close() }
+            closeSocket(socket)
         }
     }
 
     private fun resolveDirect(query: ByteArray, serverIp: String): ByteArray? {
         if (closed.get()) return null
         val address = runCatching { InetAddress.getByName(serverIp) }.getOrNull() ?: return null
-        val socket = Socket()
+        val socket = openSocket() ?: return null
         runCatching { vpnService.protect(socket) }
         return try {
             socket.tcpNoDelay = true
@@ -76,7 +95,7 @@ class LocalDnsResolver(
             LogRepository.w("[DnsResolver] Direct resolve failed server=$serverIp: ${e.localizedMessage}")
             null
         } finally {
-            runCatching { socket.close() }
+            closeSocket(socket)
         }
     }
 

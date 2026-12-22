@@ -8,7 +8,9 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
+import android.system.Os
 import android.system.OsConstants
+import android.system.StructPollfd
 import io.github.immaghzbad.aetherst.shared.data.LogRepository
 import io.github.immaghzbad.aetherst.shared.model.RoutingMode
 import io.github.immaghzbad.aetherst.shared.model.SocksReadiness
@@ -29,11 +31,17 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration.Companion.milliseconds
 
 sealed interface FlowKey
 
@@ -93,22 +101,26 @@ class SocksTunBridge(
     private enum class TcpState { SYN_RCVD, POLICY, CONNECTING, ESTABLISHED, CLOSING }
 
     private val isRunning = AtomicBoolean(false)
+    private val stopRequested = AtomicBoolean(false)
+    private val lifecycleLock = Any()
+    private var duplicatedTunDescriptor: ParcelFileDescriptor? = null
     private var readThread: Thread? = null
     private var writeThread: Thread? = null
     private companion object {
-        private const val UDP_IDLE_SHORT = 60000L
-        private const val UDP_IDLE_VOIP = 180000L
         private const val TCP_IDLE_MS = 120000L
         private const val MAX_PENDING_SESSIONS = 512
         private const val MAX_TCP_SESSIONS = 2048
         private const val TUN_QUEUE_CAP = 8192
+        private const val TUN_READ_POLL_MS = 250
+        private const val THREAD_JOIN_SLICE_MS = 50L
+        private const val STOP_DRAIN_TIMEOUT_MS = 3000L
         private const val SNI_WAIT_MS = 250L
         private const val CONNECT_WARMUP_MS = 1500
         private const val CONNECT_READY_MS = 4000
         private const val BLOCK_CACHE_TTL_MS = 300000L
-        private fun isVoipPort(port: Int) = port in 3478..3480 || port >= 1024
     }
-    private val bridgeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(64))
+    private val bridgeJob = SupervisorJob()
+    private val bridgeScope = CoroutineScope(bridgeJob + Dispatchers.IO.limitedParallelism(64))
     private val pendingSessions = AtomicLong(0)
     private val rejectedCount = AtomicLong(0)
     private val fastGateRst = AtomicLong(0)
@@ -124,6 +136,10 @@ class SocksTunBridge(
     @Volatile
     private var lastGateSeen: SocksReadiness? = null
     private fun launchSession(key: FlowKey, isTcp: Boolean, onRst: () -> Unit, block: suspend () -> Unit) {
+        if (!isRunning.get() || stopRequested.get()) {
+            if (isTcp) removeTcpKey(key) else removeUdpKey(key)
+            return
+        }
         pendingSessions.incrementAndGet()
         if (pendingSessions.get() > MAX_PENDING_SESSIONS) {
             pendingSessions.decrementAndGet()
@@ -137,14 +153,16 @@ class SocksTunBridge(
             }
         }
         try {
-            bridgeScope.launch {
+            val job = bridgeScope.launch {
                 try {
                     block()
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
                 } catch (_: Exception) {
-                } finally {
-                    pendingSessions.decrementAndGet()
+                    // A flow-local failure must not cancel the other bridge sessions.
                 }
             }
+            job.invokeOnCompletion { pendingSessions.decrementAndGet() }
         } catch (_: Exception) {
             pendingSessions.decrementAndGet()
             if (isTcp) removeTcpKey(key) else removeUdpKey(key)
@@ -215,50 +233,88 @@ class SocksTunBridge(
     )
 
     override fun start() {
-        if (isRunning.getAndSet(true)) return
+        synchronized(lifecycleLock) {
+            if (stopRequested.get() || !isRunning.compareAndSet(false, true)) return
 
-        LogRepository.i("Initializing tunnel bridge (MTU=$mtu socks=$socksHost:$socksPort gate=${SocksGate.readiness.value})...")
-
-        writeThread = Thread({
-            val fos = FileOutputStream(tunDescriptor.fileDescriptor)
-            while (isRunning.get()) {
-                try {
-                    val packet = tunOutputQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
-                    fos.write(packet)
-                    rxBytes.addAndGet(packet.size.toLong())
-                } catch (_: InterruptedException) {
-                    break
-                } catch (e: Exception) {
-                    LogRepository.w("TUN write error: ${e.message}")
-                    if (!isRunning.get()) break
-                }
+            val duplicatedDescriptor = try {
+                ParcelFileDescriptor.dup(tunDescriptor.fileDescriptor)
+            } catch (error: Exception) {
+                isRunning.set(false)
+                throw error
             }
-        }, "Aether-TunWriter").apply {
-            isDaemon = true
-            start()
-        }
+            duplicatedTunDescriptor = duplicatedDescriptor
 
-        readThread = Thread({
-            val fis = FileInputStream(tunDescriptor.fileDescriptor)
-            val buffer = ByteArray(mtu + 200)
-            while (isRunning.get()) {
-                try {
-                    val n = fis.read(buffer)
-                    if (n <= 0) continue
-                    txBytes.addAndGet(n.toLong())
-                    processPacket(buffer, n)
-                } catch (e: Exception) {
-                    if (isRunning.get()) LogRepository.w("TUN read error: ${e.message}")
+            LogRepository.i("Initializing tunnel bridge (MTU=$mtu socks=$socksHost:$socksPort gate=${SocksGate.readiness.value})...")
+
+            try {
+                writeThread = Thread({
+                    val fos = FileOutputStream(duplicatedDescriptor.fileDescriptor)
+                    while (isRunning.get()) {
+                        try {
+                            val packet = tunOutputQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
+                            fos.write(packet)
+                            rxBytes.addAndGet(packet.size.toLong())
+                        } catch (_: InterruptedException) {
+                            break
+                        } catch (e: Exception) {
+                            if (isRunning.get()) LogRepository.w("TUN write error: ${e.message}")
+                            break
+                        }
+                    }
+                }, "Aether-TunWriter").apply {
+                    isDaemon = true
+                    start()
                 }
+
+                readThread = Thread({
+                    val fis = FileInputStream(duplicatedDescriptor.fileDescriptor)
+                    val pollFd = StructPollfd().apply {
+                        fd = duplicatedDescriptor.fileDescriptor
+                        events = OsConstants.POLLIN.toShort()
+                    }
+                    val buffer = ByteArray(mtu + 200)
+                    while (isRunning.get()) {
+                        try {
+                            pollFd.revents = 0
+                            val ready = Os.poll(arrayOf(pollFd), TUN_READ_POLL_MS)
+                            if (!isRunning.get()) break
+                            if (ready <= 0) continue
+
+                            val revents = pollFd.revents.toInt()
+                            val terminalEvents = OsConstants.POLLERR or OsConstants.POLLHUP or OsConstants.POLLNVAL
+                            if ((revents and terminalEvents) != 0) break
+                            if ((revents and OsConstants.POLLIN) == 0) continue
+
+                            val count = fis.read(buffer)
+                            if (count < 0) break
+                            if (count == 0) continue
+                            txBytes.addAndGet(count.toLong())
+                            processPacket(buffer, count)
+                        } catch (_: InterruptedException) {
+                            break
+                        } catch (error: Exception) {
+                            if (isRunning.get()) LogRepository.w("TUN read error: ${error.message}")
+                            break
+                        }
+                    }
+                }, "Aether-TunReader").apply {
+                    isDaemon = true
+                    start()
+                }
+            } catch (error: Exception) {
+                stop()
+                throw error
             }
-        }, "Aether-TunReader").apply {
-            isDaemon = true
-            start()
         }
     }
 
     override fun stop() {
-        if (!isRunning.getAndSet(false)) return
+        val duplicatedDescriptor = synchronized(lifecycleLock) {
+            if (!stopRequested.compareAndSet(false, true)) return
+            isRunning.set(false)
+            duplicatedTunDescriptor.also { duplicatedTunDescriptor = null }
+        }
+
         bridgeScope.cancel()
         tcpSessions.values.forEach { it.forceClose() }
         tcpSessions.clear()
@@ -269,6 +325,36 @@ class SocksTunBridge(
         dnsResolver.shutdown()
         readThread?.interrupt()
         writeThread?.interrupt()
+        runCatching { duplicatedDescriptor?.close() }
+    }
+
+    /** Stops packet workers and session jobs, waiting up to [timeoutMs] for all owned work to drain. */
+    suspend fun stopAndAwait(timeoutMs: Long = STOP_DRAIN_TIMEOUT_MS): Boolean {
+        stop()
+        val threads = synchronized(lifecycleLock) { listOfNotNull(readThread, writeThread) }
+        val drained = withTimeoutOrNull(timeoutMs.milliseconds) {
+            val workersStopped = withContext(Dispatchers.IO) {
+                val deadlineNs = System.nanoTime() + timeoutMs * 1_000_000L
+                while (threads.any { it.isAlive } && System.nanoTime() < deadlineNs) {
+                    currentCoroutineContext().ensureActive()
+                    threads.filter { it.isAlive }.forEach { thread ->
+                        try {
+                            thread.join(THREAD_JOIN_SLICE_MS)
+                        } catch (_: InterruptedException) {
+                            return@withContext false
+                        }
+                    }
+                }
+                threads.none { it.isAlive }
+            }
+            bridgeJob.join()
+            workersStopped
+        } ?: false
+
+        if (!drained) {
+            LogRepository.w("[TunBridge] shutdown did not drain within ${timeoutMs}ms (reader=${readThread?.isAlive == true} writer=${writeThread?.isAlive == true} sessions=${bridgeJob.children.count()})")
+        }
+        return drained
     }
 
     override fun getStats(): Stats = Stats(txBytes.get(), rxBytes.get(), tunDropCount.get(), sessDropCount.get(), tcpSessions.size, udpSessions.size, rejectedCount.get())
@@ -1345,8 +1431,7 @@ class SocksTunBridge(
             return ok
         }
         fun isActiveFlow(now: Long): Boolean {
-            val idle = if (isVoipPort(serverPort)) UDP_IDLE_VOIP else UDP_IDLE_SHORT
-            return lastActivity.get() + idle > now
+            return lastActivity.get() + UdpFlowIdlePolicy.idleTimeoutMs(serverPort) > now
         }
 
         fun run() {
@@ -1458,7 +1543,7 @@ class SocksTunBridge(
                 }
 
                 val relayAddress = InetSocketAddress(relayHost, relayPort)
-                val idleTimeoutMs = if (isVoipPort(serverPort)) UDP_IDLE_VOIP else UDP_IDLE_SHORT
+                val idleTimeoutMs = UdpFlowIdlePolicy.idleTimeoutMs(serverPort)
 
                 while (!isClosed.get() && isRunning.get()) {
                     val payload = payloadQueue.poll(2, TimeUnit.SECONDS)
@@ -1527,7 +1612,7 @@ class SocksTunBridge(
                             enqueueTun(buildUdp6(srcBytes, clientIp, source.port, clientPort, payload))
                         }
                     } catch (_: SocketTimeoutException) {
-                        val t = if (isVoipPort(serverPort)) UDP_IDLE_VOIP else UDP_IDLE_SHORT
+                        val t = UdpFlowIdlePolicy.idleTimeoutMs(serverPort)
                         if (SystemClock.elapsedRealtime() - lastActivity.get() > t) break
                     } catch (_: Exception) {
                         break

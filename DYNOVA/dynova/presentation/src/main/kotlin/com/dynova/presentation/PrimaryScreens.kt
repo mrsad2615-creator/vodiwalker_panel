@@ -1,6 +1,7 @@
 package com.dynova.presentation
 
 import com.dynova.overlay.PixelCompanionStage
+import com.dynova.overlay.CompanionStageToolbar
 import com.dynova.overlay.MusicDuetToggle
 
 import androidx.compose.foundation.background

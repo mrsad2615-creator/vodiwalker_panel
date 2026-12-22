@@ -556,7 +556,7 @@ private fun DrawScope.drawEllipseWash(
  * reports that it cannot enable anything rather than pretending to start a sound.
  */
 @Composable
-internal fun CompanionStageToolbar(
+fun CompanionStageToolbar(
     settings: com.dynova.domain.model.DynovaSettings,
     isFa: Boolean,
     onWingMode: (Int) -> Unit,

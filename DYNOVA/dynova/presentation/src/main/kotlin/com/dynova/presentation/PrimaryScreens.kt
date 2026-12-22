@@ -1059,12 +1059,10 @@ internal fun MusicSettingsScreen(
                         onAction = onOpenListenerSettings
                     )
                 }
-            }                        Spacer(Modifier.height(DynovaSpacing.Space8))
-                        DynovaText(if (isFa) "کتابخانه‌ای برای مسیر پیدا نشد" else "No journey library found",
-                            style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                    }
-                }
             }
+
+
+
 
 
             item(key = "concert_lightshow_studio") {
@@ -1085,21 +1083,26 @@ internal fun MusicSettingsScreen(
                     )
                     GlassHeroCard {
                         Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space16)) {
-                            
-                    MusicSignalMonitor(
-                        music = music,
-                        settings = settings,
-                        artworkCache = coord.artworkCache,
-                        isFa = isFa)
-                    // Journey label + library state (preview: DistillSettingsSection header area).
-                    GlassCard {
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
-                            Box(Modifier.size(6.dp).clip(CircleShape)
-                                .background(DynovaIslandSignals.Ice.copy(alpha = 0.8f)))
-                            DynovaText(if (isFa) "مسیر بخش‌های تراک" else "Track section journey",
-                                style = DynovaTheme.typography.label, color = colors.textHeadline, maxLines = 1)
-// Live Real-Time Hardware-Style Preview Capsule showing exact Light-Show + Visualizer!
+
+                MusicSignalMonitor(
+                    music = music,
+                    settings = settings,
+                    artworkCache = coord.artworkCache,
+                    isFa = isFa)
+                // Journey label + library state (preview: DistillSettingsSection header area).
+                GlassCard {
+                    Row(verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+                        Box(Modifier.size(6.dp).clip(CircleShape)
+                            .background(DynovaIslandSignals.Ice.copy(alpha = 0.8f)))
+                        DynovaText(if (isFa) "مسیر بخش‌های تراک" else "Track section journey",
+                            style = DynovaTheme.typography.label, color = colors.textHeadline, maxLines = 1)
+                    }
+                    Spacer(Modifier.height(DynovaSpacing.Space8))
+                    DynovaText(if (isFa) "کتابخانه‌ای برای مسیر پیدا نشد" else "No journey library found",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                }
+                            // Live Real-Time Hardware-Style Preview Capsule showing exact Light-Show + Visualizer!
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()

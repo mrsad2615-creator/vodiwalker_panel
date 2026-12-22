@@ -1061,6 +1061,8 @@ internal fun MusicSettingsScreen(
                 }
             }
 
+
+
             item(key = "music_signal_monitor") {
                 Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                     MusicSignalMonitor(
@@ -1084,121 +1086,7 @@ internal fun MusicSettingsScreen(
                 }
             }
 
-            item(key = "music_pixel_companion") {
-                Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
-                // Section name and framing follow the preview (CompanionSettingsSection).
-                DynovaSectionHeader(title = if (isFa) "همراه صحنه و دی‌جی پیکسلی" else "STAGE COMPANION & PIXEL DJ")
-                GlassCard {
-                    DynovaText(
-                        if (isFa) "متخصص موسیقی: فقط در بال کپسول موسیقی و صحنهٔ پنل موزیک حضور دارد؛ هیچ دخالتی در تماس، اعلان، تایمر یا شارژ ندارد."
-                            else "Music specialist: appears only in the music capsule wing and the music panel stage; never touches call, notification, timer or charging.",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                    DynovaText(if (isFa) "نمایش همراه در جزیرهٔ موسیقی" else "Show companion in the music island",
-                        style = DynovaTheme.typography.title, color = colors.textHeadline)
-                    DynovaText(if (isFa) "صحنهٔ تمام‌قد در پنل + سر و گوش‌های متحرک در کپسول"
-                        else "Full-body stage in the panel, animated head and ears in the capsule",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                    Spacer(Modifier.height(8.dp))
-                    DynovaSettingRow(icon = DynovaIcons.Appearance,
-                        title = if (isFa) "همراه در جزیره" else "Companion in the island",
-                        active = settings.companionEnabled,
-                        trailing = { DynovaToggle(settings.companionEnabled, { enabled ->
-                            scope.launch { repo.update { it.copy(companionEnabled = enabled) } }
-                        }) })
-                    if (settings.companionEnabled) {
-                        // The stage plus its toolbar, matching the preview's MusicCompanionSection:
-                        // 204dp stage, then a 28dp toolbar holding the synth toggle, the three wing
-                        // chips and the hide control. The chips were previously three generic
-                        // segmented options below the stage with no relation to where they apply.
-                        PixelCompanionStage(
-                            playing = music?.isPlaying == true,
-                            screenOn = screenOn,
-                            batterySaver = settings.batterySaverMode,
-                            // Preview: 204dp with the duet on, 182dp solo.
-                            height = if (settings.shigureDuetEnabled) 204.dp else 182.dp,
-                            stageFx = settings.companionStageFx,
-                            intensity = settings.companionIntensity,
-                            accent = music?.accentColorArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.StudioPink,
-                            secondaryAccent = music?.secondaryAccentArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.StudioViolet,
-                            tertiaryAccent = music?.tertiaryAccentArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.ElectricCyan,
-                            bpm = music?.bpm ?: 0,
-                            sectionLabel = if (isFa) "استراحت" else "REST",
-                            phraseLabel = "AABA",
-                            duetOn = settings.shigureDuetEnabled,
-                            positionMs = musicPosMs.takeIf { it >= 0L },
-                            onToggleDuet = { on -> scope.launch { repo.update { it.copy(shigureDuetEnabled = on) } } }
-                        )
-                        Spacer(Modifier.height(6.dp))
-                        CompanionStageToolbar(
-                            settings = settings,
-                            isFa = isFa,
-                            onWingMode = { mode -> scope.launch { repo.update { it.copy(capsuleWingMode = mode) } } },
-                            onToggleStageFx = { on -> scope.launch { repo.update { it.copy(companionStageFx = on) } } }
-                        )
-                        Spacer(Modifier.height(10.dp))
-                    }
-                    MusicDuetToggle(
-                        enabled = settings.shigureDuetEnabled,
-                        onToggle = { on -> scope.launch { repo.update { it.copy(shigureDuetEnabled = on) } } },
-                        isFa = isFa)
-                    SettingsSynthToggle(
-                        enabled = false,
-                        onToggle = { },
-                        isFa = isFa)
-                    DynovaSettingRow(icon = DynovaIcons.Headphones,
-                        title = if (isFa) "هدست میکروفنِ صحنه" else "Stage mic headset",
-                        subtitle = if (isFa) "هم‌رنگ با پالت آلبوم جاری" else "Tinted with the current album palette",
-                        active = settings.companionHeadsetEnabled,
-                        trailing = { DynovaToggle(settings.companionHeadsetEnabled, { enabled ->
-                            scope.launch { repo.update { it.copy(companionHeadsetEnabled = enabled) } }
-                        }) })
-                    DynovaSettingRow(icon = DynovaIcons.Sparkle,
-                        title = if (isFa) "درخشش ضربان‌دار (گیره‌سر و گوشواره)" else "Pulse glow (hairpin & earrings)",
-                        active = settings.companionBeatGlowEnabled,
-                        trailing = { DynovaToggle(settings.companionBeatGlowEnabled, { enabled ->
-                            scope.launch { repo.update { it.copy(companionBeatGlowEnabled = enabled) } }
-                        }) })
-                    DynovaSettingRow(icon = DynovaIcons.Aurora,
-                        title = if (isFa) "نور صحنه و ذرات باس" else "Stage lighting and bass particles",
-                        active = settings.companionStageFx,
-                        trailing = { DynovaToggle(settings.companionStageFx, { enabled ->
-                            scope.launch { repo.update { it.copy(companionStageFx = enabled) } }
-                        }) })
-                    DynovaText(if (isFa) "بال سمت چپِ کپسول موسیقی (پنل باز)" else "Music panel wing mode",
-                        style = DynovaTheme.typography.label, color = colors.textHeadline)
-                    Spacer(Modifier.height(8.dp))
-                    DynovaSegmentedControl(options = if (isFa) listOf("همراه", "اکولایزر", "کاور") else listOf("Companion", "Equalizer", "Artwork"),
-                        selectedIndex = settings.musicWingMode.coerceIn(0, 2),
-                        onSelect = { index -> scope.launch { repo.update { it.copy(musicWingMode = index) } } })
-                    Spacer(Modifier.height(8.dp))
-                    DynovaSlider(title = if (isFa) "شدت رقص" else "Dance intensity",
-                        value = settings.companionIntensity, valueRange = .4f..1.4f,
-                        valueText = "${(settings.companionIntensity * 100).roundToInt()}%",
-                        onValueChange = { value -> scope.launch { repo.update { it.copy(companionIntensity = value) } } })
-                    Spacer(Modifier.height(8.dp))
-                    DynovaText(if (isFa) "حرکت تزئینی با وضعیت پخش فعال می‌شود و تحلیل ضرب صدا نیست." else "Decorative motion follows playback state; it does not analyze the beat.",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                    DynovaSettingRow(icon = DynovaIcons.MusicNote,
-                        title = if (isFa) "هم‌رقصی Shigure Ui کنار لونا" else "Shigure Ui duet beside Luna",
-                        subtitle = if (isFa) "هم‌تیمیِ کوچک‌تر در چپِ لونا با رنگ‌های لطیف و لبه‌های تیز · نور و سایهٔ مشترک در وسط · اورجینال ۱×"
-                            else "Smaller teammate left of Luna · shared light & shadow · 1× original",
-                        active = settings.shigureDuetEnabled,
-                        trailing = { DynovaToggle(settings.shigureDuetEnabled, { enabled ->
-                            scope.launch { repo.update { it.copy(shigureDuetEnabled = enabled) } }
-                        }) })
-                    DynovaText(if (isFa) "هم‌گام با موقعیت پخش + BPM حتی در حالت بی‌صدا و بدون هیچ دسترسی میکروفون. دکمهٔ صدا فقط یک لوپ سنتزشدهٔ محلی در مرورگر پخش می‌کند."
-                        else "Local preview: follows playback position + BPM even when muted, no mic access. The sound button plays a synthesised local loop in the browser only.",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                    // Truthful note: the preview's Shigure sprite sheets are not in this repository, so the
-                    // partner is an original pixel sprite drawn at the preview's exact duet geometry.
-                    DynovaText(if (isFa) "در این نسخه آرت اصلی شیت‌های Shigure در مخزن نیست؛ هم‌رقص یک اسپرایت پیکسلی اورجینال است که در همان هندسهٔ دوئت (خط رزرو، زمین و نور مشترک) کشیده می‌شود."
-                        else "This build ships an original pixel sprite (the preview's Shigure sheets are absent) drawn at the preview's duet geometry: reserved lane, shared ground and shared light.",
-                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                }
-                }
-            }
 
-            // v5.0 Flagship Concert Edge Light-Show & Multi-Style Visualizer Studio!
             item(key = "concert_lightshow_studio") {
                 val previewPalette = remember(music, settings.adaptiveAlbumAccent) {
                     val m = music
@@ -1424,6 +1312,122 @@ internal fun MusicSettingsScreen(
                 }
             }
 
+
+            item(key = "music_pixel_companion") {
+                Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
+                // Section name and framing follow the preview (CompanionSettingsSection).
+                DynovaSectionHeader(title = if (isFa) "همراه صحنه و دی‌جی پیکسلی" else "STAGE COMPANION & PIXEL DJ")
+                GlassCard {
+                    DynovaText(
+                        if (isFa) "متخصص موسیقی: فقط در بال کپسول موسیقی و صحنهٔ پنل موزیک حضور دارد؛ هیچ دخالتی در تماس، اعلان، تایمر یا شارژ ندارد."
+                            else "Music specialist: appears only in the music capsule wing and the music panel stage; never touches call, notification, timer or charging.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                    DynovaText(if (isFa) "نمایش همراه در جزیرهٔ موسیقی" else "Show companion in the music island",
+                        style = DynovaTheme.typography.title, color = colors.textHeadline)
+                    DynovaText(if (isFa) "صحنهٔ تمام‌قد در پنل + سر و گوش‌های متحرک در کپسول"
+                        else "Full-body stage in the panel, animated head and ears in the capsule",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                    Spacer(Modifier.height(8.dp))
+                    DynovaSettingRow(icon = DynovaIcons.Appearance,
+                        title = if (isFa) "همراه در جزیره" else "Companion in the island",
+                        active = settings.companionEnabled,
+                        trailing = { DynovaToggle(settings.companionEnabled, { enabled ->
+                            scope.launch { repo.update { it.copy(companionEnabled = enabled) } }
+                        }) })
+                    if (settings.companionEnabled) {
+                        // The stage plus its toolbar, matching the preview's MusicCompanionSection:
+                        // 204dp stage, then a 28dp toolbar holding the synth toggle, the three wing
+                        // chips and the hide control. The chips were previously three generic
+                        // segmented options below the stage with no relation to where they apply.
+                        PixelCompanionStage(
+                            playing = music?.isPlaying == true,
+                            screenOn = screenOn,
+                            batterySaver = settings.batterySaverMode,
+                            // Preview: 204dp with the duet on, 182dp solo.
+                            height = if (settings.shigureDuetEnabled) 204.dp else 182.dp,
+                            stageFx = settings.companionStageFx,
+                            intensity = settings.companionIntensity,
+                            accent = music?.accentColorArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.StudioPink,
+                            secondaryAccent = music?.secondaryAccentArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.StudioViolet,
+                            tertiaryAccent = music?.tertiaryAccentArgb?.let { Color(it) } ?: com.dynova.designsystem.DynovaStudioPalette.ElectricCyan,
+                            bpm = music?.bpm ?: 0,
+                            sectionLabel = if (isFa) "استراحت" else "REST",
+                            phraseLabel = "AABA",
+                            duetOn = settings.shigureDuetEnabled,
+                            positionMs = musicPosMs.takeIf { it >= 0L },
+                            onToggleDuet = { on -> scope.launch { repo.update { it.copy(shigureDuetEnabled = on) } } }
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        CompanionStageToolbar(
+                            settings = settings,
+                            isFa = isFa,
+                            onWingMode = { mode -> scope.launch { repo.update { it.copy(capsuleWingMode = mode) } } },
+                            onToggleStageFx = { on -> scope.launch { repo.update { it.copy(companionStageFx = on) } } }
+                        )
+                        Spacer(Modifier.height(10.dp))
+                    }
+                    MusicDuetToggle(
+                        enabled = settings.shigureDuetEnabled,
+                        onToggle = { on -> scope.launch { repo.update { it.copy(shigureDuetEnabled = on) } } },
+                        isFa = isFa)
+                    SettingsSynthToggle(
+                        enabled = false,
+                        onToggle = { },
+                        isFa = isFa)
+                    DynovaSettingRow(icon = DynovaIcons.Headphones,
+                        title = if (isFa) "هدست میکروفنِ صحنه" else "Stage mic headset",
+                        subtitle = if (isFa) "هم‌رنگ با پالت آلبوم جاری" else "Tinted with the current album palette",
+                        active = settings.companionHeadsetEnabled,
+                        trailing = { DynovaToggle(settings.companionHeadsetEnabled, { enabled ->
+                            scope.launch { repo.update { it.copy(companionHeadsetEnabled = enabled) } }
+                        }) })
+                    DynovaSettingRow(icon = DynovaIcons.Sparkle,
+                        title = if (isFa) "درخشش ضربان‌دار (گیره‌سر و گوشواره)" else "Pulse glow (hairpin & earrings)",
+                        active = settings.companionBeatGlowEnabled,
+                        trailing = { DynovaToggle(settings.companionBeatGlowEnabled, { enabled ->
+                            scope.launch { repo.update { it.copy(companionBeatGlowEnabled = enabled) } }
+                        }) })
+                    DynovaSettingRow(icon = DynovaIcons.Aurora,
+                        title = if (isFa) "نور صحنه و ذرات باس" else "Stage lighting and bass particles",
+                        active = settings.companionStageFx,
+                        trailing = { DynovaToggle(settings.companionStageFx, { enabled ->
+                            scope.launch { repo.update { it.copy(companionStageFx = enabled) } }
+                        }) })
+                    DynovaText(if (isFa) "بال سمت چپِ کپسول موسیقی (پنل باز)" else "Music panel wing mode",
+                        style = DynovaTheme.typography.label, color = colors.textHeadline)
+                    Spacer(Modifier.height(8.dp))
+                    DynovaSegmentedControl(options = if (isFa) listOf("همراه", "اکولایزر", "کاور") else listOf("Companion", "Equalizer", "Artwork"),
+                        selectedIndex = settings.musicWingMode.coerceIn(0, 2),
+                        onSelect = { index -> scope.launch { repo.update { it.copy(musicWingMode = index) } } })
+                    Spacer(Modifier.height(8.dp))
+                    DynovaSlider(title = if (isFa) "شدت رقص" else "Dance intensity",
+                        value = settings.companionIntensity, valueRange = .4f..1.4f,
+                        valueText = "${(settings.companionIntensity * 100).roundToInt()}%",
+                        onValueChange = { value -> scope.launch { repo.update { it.copy(companionIntensity = value) } } })
+                    Spacer(Modifier.height(8.dp))
+                    DynovaText(if (isFa) "حرکت تزئینی با وضعیت پخش فعال می‌شود و تحلیل ضرب صدا نیست." else "Decorative motion follows playback state; it does not analyze the beat.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                    DynovaSettingRow(icon = DynovaIcons.MusicNote,
+                        title = if (isFa) "هم‌رقصی Shigure Ui کنار لونا" else "Shigure Ui duet beside Luna",
+                        subtitle = if (isFa) "هم‌تیمیِ کوچک‌تر در چپِ لونا با رنگ‌های لطیف و لبه‌های تیز · نور و سایهٔ مشترک در وسط · اورجینال ۱×"
+                            else "Smaller teammate left of Luna · shared light & shadow · 1× original",
+                        active = settings.shigureDuetEnabled,
+                        trailing = { DynovaToggle(settings.shigureDuetEnabled, { enabled ->
+                            scope.launch { repo.update { it.copy(shigureDuetEnabled = enabled) } }
+                        }) })
+                    DynovaText(if (isFa) "هم‌گام با موقعیت پخش + BPM حتی در حالت بی‌صدا و بدون هیچ دسترسی میکروفون. دکمهٔ صدا فقط یک لوپ سنتزشدهٔ محلی در مرورگر پخش می‌کند."
+                        else "Local preview: follows playback position + BPM even when muted, no mic access. The sound button plays a synthesised local loop in the browser only.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                    // Truthful note: the preview's Shigure sprite sheets are not in this repository, so the
+                    // partner is an original pixel sprite drawn at the preview's exact duet geometry.
+                    DynovaText(if (isFa) "در این نسخه آرت اصلی شیت‌های Shigure در مخزن نیست؛ هم‌رقص یک اسپرایت پیکسلی اورجینال است که در همان هندسهٔ دوئت (خط رزرو، زمین و نور مشترک) کشیده می‌شود."
+                        else "This build ships an original pixel sprite (the preview's Shigure sheets are absent) drawn at the preview's duet geometry: reserved lane, shared ground and shared light.",
+                        style = DynovaTheme.typography.caption, color = colors.textSecondary)
+                }
+                }
+            }
+
+
             item(key = "track_score_section") {
                 TrackScoreSettingsSection(
                     settings = settings,
@@ -1432,13 +1436,11 @@ internal fun MusicSettingsScreen(
                     accent = DynovaIslandSignals.Ice)
             }
 
-            item(key = "distill_section") {
-                DistillSettingsSection(
-                    settings = settings,
-                    repo = repo,
-                    isFa = isFa,
-                    onOpenWavExport = { /* WAV export entry lives in the Audio Master card below */ })
+
+            item(key = "music_audio_master") {
+                MusicAudioMaster(settings = settings, repo = repo)
             }
+
 
             item(key = "paused_music_sleep") {
                 Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
@@ -1460,11 +1462,16 @@ internal fun MusicSettingsScreen(
                 }
             }
 
-            item(key = "music_audio_master") {
-                MusicAudioMaster(settings = settings, repo = repo)
+
+            item(key = "distill_section") {
+                DistillSettingsSection(
+                    settings = settings,
+                    repo = repo,
+                    isFa = isFa,
+                    onOpenWavExport = { /* WAV export entry lives in the Audio Master card below */ })
             }
 
-            // Live Real Now-Playing Inspector (Zero fabricated data!)
+
             item(key = "now_playing") {
                 DynovaSectionHeader(title = if (isFa) "پخش زنده فعلی" else "LIVE MEDIA SESSION")
                 Spacer(Modifier.height(DynovaSpacing.Space8))
@@ -1645,7 +1652,7 @@ internal fun MusicSettingsScreen(
                 }
             }
 
-            // Multi-session switcher
+
             if (sessions.isNotEmpty()) {
                 item(key = "active_sessions") {
                     Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
@@ -1672,6 +1679,8 @@ internal fun MusicSettingsScreen(
             }
 
             // Triple-Engine Music Core (M1 + M2 + M3)
+
+
             item(key = "triple_music_engines") {
                 Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space12)) {
                     DynovaSectionHeader(
@@ -1740,7 +1749,7 @@ internal fun MusicSettingsScreen(
                 }
             }
 
-            // Music Engine Preferences
+
             item(key = "music_prefs") {
                 val prefName = installedApps.firstOrNull { it.packageName == settings.preferredPlayerPackage }?.appName
                     ?: settings.preferredPlayerPackage.ifBlank { if (isFa) "خودکار (پلیر فعال)" else "Automatic (Active Player)" }
@@ -1857,6 +1866,7 @@ internal fun MusicSettingsScreen(
                     }
                 }
             }
+
 
             if (loadingApps && installedApps.isEmpty()) {
                 item(key = "apps_skeleton") {
@@ -2211,7 +2221,7 @@ internal fun NotificationsSettingsScreen(
                         Spacer(Modifier.height(DynovaSpacing.Space8))
                         val modes = listOf(PrivacyMode.OFF, PrivacyMode.LOCKSCREEN_ONLY, PrivacyMode.ALWAYS_HIDE_CONTENT)
                         DynovaSegmentedControl(
-                            options = if (isFa) listOf("خاموش", "صفحه قفل", "همیشه پنهان") else listOf("Off", "Lockscreen", "Always"),
+                            options = if (isFa) listOf("نمایش", "مخفی در قفل", "همیشه مخفی") else listOf("Show", "Hide on lock", "Always hide"),
                             selectedIndex = modes.indexOf(settings.privacyMode).coerceAtLeast(0),
                             onSelect = { i -> scope.launch { repo.update { it.copy(privacyMode = modes[i]) } } }
                         )

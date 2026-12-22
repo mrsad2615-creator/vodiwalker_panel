@@ -758,6 +758,7 @@ fun DynovaSettingRow(
     active: Boolean = false,
     onClick: (() -> Unit)? = null,
     accent: Color? = null,
+    trailingTag: String? = null,
     trailing: @Composable () -> Unit = {}
 ) {
     val colors = DynovaTheme.colors
@@ -791,6 +792,9 @@ fun DynovaSettingRow(
                     maxLines = 6
                 )
             }
+        }
+        if (!trailingTag.isNullOrBlank()) {
+            DynovaTag(text = trailingTag, accent = colors.iconActive.copy(alpha = 0.7f), modifier = Modifier.padding(end = DynovaSpacing.Space8))
         }
         androidx.compose.runtime.CompositionLocalProvider(LocalDynovaToggleLabel provides title) {
             trailing()

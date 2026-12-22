@@ -919,10 +919,6 @@ private fun ExpandedActivityBody(
                 isFa = isFa
             )
         }
-        expAct is IslandActivity.Music && (settings.titanium.enabled || settings.legacyAdditions.compactMusicPanel) -> {
-            TitaniumMusicContent(expAct, settings, coordinator, artworkCache, artworkVersion,
-                concertPalette, screenInteractive && isExpanded, isFa)
-        }
         expAct is IslandActivity.Music -> {
             ExpandedMusicContent(
                 music = expAct,
@@ -3292,11 +3288,18 @@ private fun ExpandedTimerContent(
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
+    var sampleRunning by remember(timer.timerId) { mutableStateOf(timer.isRunning) }
+    var sampleElapsed by remember(timer.timerId) { mutableStateOf(timer.accumulatedMs) }
+    val isRunning = if (timer.isTestSimulation) sampleRunning else timer.isRunning
     val nowMs = rememberOneSecondTicker(
         coordinator = coordinator,
-        enabled = screenInteractive && timer.isRunning && !timer.isFinished
+        enabled = screenInteractive && isRunning && !timer.isFinished
     )
-    val displayMs = computeTimerDisplayMs(timer, nowMs)
+    val displayMs = if (timer.isTestSimulation) {
+        if (isRunning) sampleElapsed + (nowMs % 1000L) else sampleElapsed
+    } else {
+        computeTimerDisplayMs(timer, nowMs)
+    }
     val subtitle = when {
         timer.isFinished -> if (isFa) "زمان به پایان رسید" else "Timer Complete"
         timer.mode == TimerMode.STOPWATCH -> timer.label ?: (if (isFa) "کرنومتر" else "Stopwatch")
@@ -3364,18 +3367,24 @@ private fun ExpandedTimerContent(
         // Button row.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!timer.isFinished && !timer.isTestSimulation) {
+            if (!timer.isFinished) {
                 TimerToggleButton(
-                    label = if (timer.isRunning) (if (isFa) "مکث" else "Pause") else (if (isFa) "ادامه" else "Resume"),
-                    icon = if (timer.isRunning) DynovaIcons.Pause else DynovaIcons.Play,
+                    label = if (isRunning) (if (isFa) "مکث" else "Pause") else (if (isFa) "ادامه" else "Resume"),
+                    icon = if (isRunning) DynovaIcons.Pause else DynovaIcons.Play,
                     accent = SignalAmber, filled = true,
-                    onClick = { coordinator.timerEngine.pauseOrResume() })
+                    onClick = {
+                        if (timer.isTestSimulation) sampleRunning = !sampleRunning
+                        else coordinator.timerEngine.pauseOrResume()
+                    })
             }
-            if (isCountdown && !timer.isTestSimulation && !timer.isFinished) {
+            if (isCountdown && !timer.isFinished) {
                 TimerToggleButton(
                     label = if (isFa) "۱ دقیقه" else "+1 min",
                     icon = DynovaIcons.Plus, accent = SignalAmber, filled = false,
-                    onClick = { coordinator.timerEngine.addOneMinute() })
+                    onClick = {
+                        if (timer.isTestSimulation) sampleElapsed = (sampleElapsed + 60_000L).coerceAtMost(timer.totalDurationMs)
+                        else coordinator.timerEngine.addOneMinute()
+                    })
             }
             Box(Modifier.width(1.dp).height(22.dp).background(colors.textHeadline.copy(alpha = 0.12f)))
             IslandCircleControl(
@@ -4700,7 +4709,7 @@ private fun FocusMoonPanel(
                 modifier = Modifier.weight(1f), style = DynovaTheme.typography.title, color = colors.textHeadline
             )
             IslandPillButton(
-                label = if (active) (if (isFa) "پایان" else "End") else (if (isFa) "فعال" else "Enable"),
+                label = if (active) (if (isFa) "پایان تمرکز" else "End focus") else (if (isFa) "شروع تمرکز" else "Start focus"),
                 icon = if (active) DynovaIcons.FocusMoon else DynovaIcons.Bell,
                 accent = null, filled = !active,
                 onClick = { if (conn.isTestSimulation) sampleActive = !sampleActive else coordinator.toggleDnd() }
@@ -4739,7 +4748,7 @@ private fun RingerSelectorPanel(
             val modes = listOf(
                 Mode(ConnectivityEventKind.RINGER_SILENT, DynovaIcons.Silent, if (isFa) "بی‌صدا" else "Silent"),
                 Mode(ConnectivityEventKind.RINGER_VIBRATE, DynovaIcons.Vibrate, if (isFa) "لرزش" else "Vibrate"),
-                Mode(ConnectivityEventKind.RINGER_NORMAL, DynovaIcons.Volume, if (isFa) "صدادار" else "Sound")
+                Mode(ConnectivityEventKind.RINGER_NORMAL, DynovaIcons.Volume, if (isFa) "صدادار" else "Ring")
             )
             modes.forEach { mode ->
                 val selected = mode.kind == current

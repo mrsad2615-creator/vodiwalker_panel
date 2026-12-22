@@ -1,4 +1,4 @@
-package com.dynova.presentation
+package com.dynova.overlay
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -37,7 +37,7 @@ import kotlin.math.tan
  * artist's layered files — large rotations can show seams. The engine amplitudes are small
  * (torso sub-degree, ears single-digit degrees), which is what the preview animates.
  */
-internal object LunaRig {
+object LunaRig {
     const val CANVAS_W = 396f
     const val CANVAS_H = 1232f
     const val DL = 192f       // preview `dl` — heel x on the rig canvas
@@ -79,7 +79,7 @@ internal object LunaRig {
  * `anchorX` is the preview's `b`: the horizontal centre of the figure; `floorY` is the
  * floor line; the heel (192,1212) lands on it.
  */
-internal fun DrawScope.drawLunaRig(
+fun DrawScope.drawLunaRig(
     layers: LunaRig.Layers,
     pose: LunaDanceEngine.Pose,
     anchorX: Float,
@@ -172,7 +172,7 @@ internal fun DrawScope.drawLunaRig(
  * rig is anchored with `anchorX` (px), `floorY` (px) and `scale` (px per rig px).
  */
 @Composable
-internal fun LunaRigCanvas(
+fun LunaRigCanvas(
     pose: LunaDanceEngine.Pose,
     anchorX: Float,
     floorY: Float,

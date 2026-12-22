@@ -1065,17 +1065,19 @@ class IslandCoordinator(
         mediaEngine.openAudioOutputSwitcher()
     }
 
-    /**
-     * Toggle system Do Not Disturb from the island panel.
-     *
-     * Uses the same path the FOCUS_MODE quick action uses so the panel and the keypad cannot drift
-     * apart. Returns false when the device refuses the change (DND needs an explicit user grant on
-     * some OEM builds); the caller surfaces that rather than pretending it worked.
-     */
-    fun toggleDnd() {
+    /** System DND is a special-access operation, distinct from DYNOVA's in-app notification focus policy. */
+    fun hasDndPolicyAccess(): Boolean = batteryMonitor.hasDndPolicyAccess()
+
+    fun setDndEnabled(enabled: Boolean): Boolean {
         hapticEngine.tick()
         notifyUserInteraction()
-        scope.launch { quickActionController.execute(QuickActionType.FOCUS_MODE) }
+        return batteryMonitor.setDndEnabled(enabled)
+    }
+
+    fun openDndPolicySettings(): Boolean {
+        hapticEngine.tick()
+        notifyUserInteraction()
+        return batteryMonitor.openDndPolicySettings()
     }
 
     /**
@@ -1090,7 +1092,7 @@ class IslandCoordinator(
      * A direct absolute set needs an AudioManager handle added to the contract; that is the
      * follow-up, not a claim this method makes good on today.
      */
-    fun setRingerMode(kind: ConnectivityEventKind) {
+    fun setRingerMode(kind: ConnectivityEventKind): Boolean {
         hapticEngine.tick()
         notifyUserInteraction()
         val target = when (kind) {
@@ -1099,7 +1101,7 @@ class IslandCoordinator(
             else -> android.media.AudioManager.RINGER_MODE_NORMAL
         }
         // A tap on the already-lit position must not toggle away from it.
-        if (mediaEngine.getRingerMode() == target) return
+        if (mediaEngine.getRingerMode() == target) return true
         val applied = mediaEngine.setRingerModeAbsolute(target)
         // The panel must reflect the device, not the tap. If the write was refused (no DND grant on
         // Android 13+ for SILENT), refresh so the selector falls back to the true mode instead of
@@ -1108,6 +1110,7 @@ class IslandCoordinator(
         if (!applied) {
             android.util.Log.w("DynovaRinger", "ringer mode $target refused; keeping device state")
         }
+        return applied
     }
 
     fun onStepNotificationPage(delta: Int) {

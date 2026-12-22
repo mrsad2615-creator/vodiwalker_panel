@@ -163,7 +163,7 @@ class LunaAssetQualityTests {
         // The jointed rig (`LunaRig.kt`) draws five layers on the preview's 396x1232 canvas.
         // tools/rig/cut_rig.py cuts them from pixel_companion.png and asserts the same
         // invariants in Python; this test is the guard in the JVM suite.
-        val res = File(File("..").canonicalFile, "presentation/src/main/res/drawable-nodpi")
+        val res = File(File("..").canonicalFile, "overlay/src/main/res/drawable-nodpi")
         val layers = listOf("ears", "hair", "legs", "torso", "head")
         val imgs = layers.associateWith { decodeRgbaPng(File(res, "luna_rig_$it.png")) }
         for ((name, img) in imgs) {
@@ -195,7 +195,7 @@ class LunaAssetQualityTests {
 
     @Test fun rigCanvasAndJointsMatchThePreview() {
         // Constants must stay in step with dynova-preview.html (dx/Do/Ge) and LunaRig.kt.
-        val kt = File(File("..").canonicalFile, "presentation/src/main/kotlin/com/dynova/presentation/LunaRig.kt").readText()
+        val kt = File(File("..").canonicalFile, "overlay/src/main/kotlin/com/dynova/overlay/LunaRig.kt").readText()
         for (needle in listOf("CANVAS_W = 396f", "CANVAS_H = 1232f", "DL = 192f", "DO = 1212f",
                               "NECK_X = 192f", "NECK_Y = 312f", "EAR_X = 178f", "EAR_Y = 170f",
                               "HIP_X = 176f", "HIP_Y = 666f")) {

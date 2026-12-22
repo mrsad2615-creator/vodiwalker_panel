@@ -1,7 +1,5 @@
 package com.dynova.media
 
-import android.bluetooth.BluetoothProfile
-import android.bluetooth.BluetoothManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
@@ -220,9 +218,8 @@ class DynovaMediaEngine(
      *  - **battery**: BluetoothProfile.getBatteryLevel needs a privileged permission that a normal
      *    app does not hold, so this is only derivable from a device that broadcasts it. Left null
      *    rather than guessed; the panel renders an em-dash.
-     *  - **codec / latency**: only readable through BluetoothCodecStatus on API 30+ and only when
-     *    the A2DP stack chooses to report it. Wrapped in runCatching because several OEM builds throw
-     *    SecurityException or return a status with no codec config.
+     *  - **codec / latency**: not reliably exposed to ordinary apps by public Android APIs. Both
+     *    remain null and the UI renders an em dash; no hidden API or decorative estimate is used.
      *  - **linkLabel**: derived from whether a Bluetooth route is actually active.
      */
     override fun getAccessoryInfo(): AccessoryInfo? {
@@ -252,28 +249,11 @@ class DynovaMediaEngine(
             }?.productName?.toString()?.takeIf { it.isNotBlank() }
         }.getOrNull()
 
-        var codec: String? = null
-        var latency: Int? = null
-        if (btActive && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            runCatching {
-                val adapter = (appContext.getSystemService(Context.BLUETOOTH_SERVICE)
-                    as? BluetoothManager)?.adapter
-                val a2dp = adapter?.getProfileProxy(
-                    appContext, object : BluetoothProfile.ServiceListener {
-                        override fun onServiceConnected(profile: Int, proxy: BluetoothProfile) {
-                            // Proxy callbacks are asynchronous; nothing to read synchronously here.
-                            adapter.closeProfileProxy(profile, proxy)
-                        }
-                        override fun onServiceDisconnected(profile: Int) = Unit
-                    }, BluetoothProfile.A2DP
-                )
-                // getProfileProxy returns Boolean, not a proxy. Reading codec status requires the
-                // proxy from the listener above; without it we honestly report unknown.
-                if (a2dp == false) {
-                    codec = null
-                }
-            }
-        }
+        // Public Android APIs do not expose a reliable active A2DP codec or end-to-end latency
+        // measurement to ordinary apps. Keep both fields unknown; do not open a Bluetooth profile
+        // proxy merely to display decorative telemetry.
+        val codec: String? = null
+        val latency: Int? = null
 
         return AccessoryInfo(
             deviceName = name,

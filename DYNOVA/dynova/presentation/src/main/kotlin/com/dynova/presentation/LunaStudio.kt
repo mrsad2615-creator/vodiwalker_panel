@@ -1,5 +1,8 @@
 package com.dynova.presentation
 
+import com.dynova.overlay.LunaRig
+import com.dynova.overlay.LunaRigCanvas
+
 import android.animation.ValueAnimator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -161,8 +164,8 @@ internal fun LunaStudioScreen(deps: DynovaAppDependencies, bottomInset: Dp, onBa
             GlassCard {
                 LunaPortrait(settings.lunaScene, animate, 380.dp)
                 Spacer(Modifier.height(12.dp))
-                DynovaText(if (fa) "مدل اصلی لونا پیکسلی است. حرکت فعلی همان رقص اسپرینگِ صحنهٔ پیش‌نمایش است که روی کل تصویر پیکسلی اعمال می‌شود؛ لایه‌های جداگانهٔ ریگ در این مخزن نیستند و انیمیشن فریمی یا تحلیل صدا هم انجام نمی‌شود." else
-                    "LUNA's model is the pixel sprite. The current motion is the preview's spring dance applied to the whole pixel image; the separate rig layers are not in this repository, and there is no frame-by-frame animation or audio analysis.",
+                DynovaText(if (fa) "لونا با ریگ پیکسلی چندلایه و حرکت مفصلی نمایش داده می‌شود. حرکت از موقعیت پخش و BPM پیروی می‌کند؛ تحلیل میکروفون یا طیف صدا انجام نمی‌شود." else
+                    "LUNA uses the jointed, layered pixel rig. Motion follows playback position and BPM; there is no microphone or spectrum analysis.",
                     style = DynovaTheme.typography.label, color = DynovaTheme.colors.textSecondary)
             }
         }

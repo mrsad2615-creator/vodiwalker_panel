@@ -336,9 +336,8 @@ data class DynovaSettings(
     /**
      * Duet partner on the companion stage — the preview's `shigureDuetEnabled` (default true).
      *
-     * The preview's guest frames (`assets/shigure/shigure_sheet_*.webp`) are not in this repository,
-     * so the partner is an original pixel sprite drawn at the preview's duet geometry and lit by the
-     * same shared key light ([com.dynova.domain.engine.DuetLayout]).
+     * Android uses the real guest frame crops packaged in the overlay module and the same shared
+     * placement geometry/key light ([com.dynova.domain.engine.DuetLayout]) as the preview.
      */
     val shigureDuetEnabled: Boolean = true,
     val musicEqEnabled: Boolean = true,

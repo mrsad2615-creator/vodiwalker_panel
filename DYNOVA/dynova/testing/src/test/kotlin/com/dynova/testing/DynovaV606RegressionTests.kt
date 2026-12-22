@@ -52,6 +52,18 @@ class DynovaV606RegressionTests {
         assertNotNull(after.secondaryActivity)
     }
 
+    @Test fun dndControllerRefusesChangesWithoutNotificationPolicyAccess() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, false)
+        val monitor = AndroidBatteryConnectivityMonitor(
+            ApplicationProvider.getApplicationContext<Context>(),
+            CoroutineScope(Dispatchers.Unconfined), h.deps.coordinator.clock,
+            h.deps.coordinator.settingsRepository, h.deps.coordinator.diagnostics
+        )
+        if (!monitor.hasDndPolicyAccess()) {
+            assertFalse("DND must not be changed without explicit special access", monitor.setDndEnabled(true))
+        }
+    }
+
     @Test fun tapOpensAndOutsideCloses() {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, false)
         val c = h.deps.coordinator

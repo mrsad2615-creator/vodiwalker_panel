@@ -1,5 +1,7 @@
 package com.dynova.presentation
 
+import com.dynova.overlay.PixelCompanionStage
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -1415,10 +1417,8 @@ internal fun MusicSettingsScreen(
                     DynovaText(if (isFa) "هم‌گام با موقعیت پخش + BPM حتی در حالت بی‌صدا و بدون هیچ دسترسی میکروفون. دکمهٔ صدا فقط یک لوپ سنتزشدهٔ محلی در مرورگر پخش می‌کند."
                         else "Local preview: follows playback position + BPM even when muted, no mic access. The sound button plays a synthesised local loop in the browser only.",
                         style = DynovaTheme.typography.caption, color = colors.textSecondary)
-                    // Truthful note: the preview's Shigure sprite sheets are not in this repository, so the
-                    // partner is an original pixel sprite drawn at the preview's exact duet geometry.
-                    DynovaText(if (isFa) "در این نسخه آرت اصلی شیت‌های Shigure در مخزن نیست؛ هم‌رقص یک اسپرایت پیکسلی اورجینال است که در همان هندسهٔ دوئت (خط رزرو، زمین و نور مشترک) کشیده می‌شود."
-                        else "This build ships an original pixel sprite (the preview's Shigure sheets are absent) drawn at the preview's duet geometry: reserved lane, shared ground and shared light.",
+                    DynovaText(if (isFa) "ریگ چندلایهٔ لونا و فریم‌های اصلی هم‌رقص با هندسهٔ مشترک اجرا می‌شوند؛ حرکت بر اساس موقعیت پخش و BPM است، نه تحلیل میکروفون یا طیف صدا."
+                        else "The jointed LUNA rig and source duet frames share the preview geometry; motion follows playback position and BPM, not microphone or spectrum analysis.",
                         style = DynovaTheme.typography.caption, color = colors.textSecondary)
                 }
                 }

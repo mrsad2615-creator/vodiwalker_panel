@@ -769,7 +769,7 @@ private fun ExpandedPanelSlot(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(if (settings.titanium.enabled || movieChooserOpen || settings.legacyAdditions.fullNotificationBody && expAct is IslandActivity.Notification) Modifier.heightIn(max = 396.dp).verticalScroll(rememberScrollState()) else Modifier)
+                .then(if (expAct is IslandActivity.Music || settings.titanium.enabled || movieChooserOpen || settings.legacyAdditions.fullNotificationBody && expAct is IslandActivity.Notification) Modifier.heightIn(max = 396.dp).verticalScroll(rememberScrollState()) else Modifier)
                 .padding(
                     start = 16.dp,
                     end = 16.dp,
@@ -2047,6 +2047,7 @@ private fun ExpandedMusicContent(
     )
 
     val liveVolumePercent by (if (music.isTestSimulation) coordinator.sampleMusicVolumePercent else coordinator.mediaVolumePercent).collectAsState()
+    val companionSettingsScope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -2065,6 +2066,31 @@ private fun ExpandedMusicContent(
             screenInteractive = screenInteractive,
             isFa = isFa
         )
+
+        if (settings.companionEnabled) {
+            PixelCompanionStage(
+                playing = music.isPlaying,
+                screenOn = screenInteractive,
+                batterySaver = settings.batterySaverMode,
+                height = if (settings.shigureDuetEnabled) 204.dp else 182.dp,
+                stageFx = settings.companionStageFx,
+                intensity = settings.companionIntensity,
+                accent = palette.primary,
+                secondaryAccent = palette.secondary,
+                tertiaryAccent = palette.tertiary,
+                bpm = music.bpm ?: 0,
+                sectionLabel = music.title?.takeIf { it.isNotBlank() } ?: if (isFa) "استراحت" else "REST",
+                phraseLabel = "AABA",
+                duetOn = settings.shigureDuetEnabled,
+                positionMs = music.basePositionMs,
+                onToggleDuet = { enabled ->
+                    companionSettingsScope.launch {
+                        coordinator.settingsRepository.update { it.copy(shigureDuetEnabled = enabled) }
+                    }
+                },
+                onTapStage = { coordinator.openPrimarySourceApp() }
+            )
+        }
 
         // Row 2: Isolated Leaf Timeline (ticks smoothly without EVER recomposing cover/title/transport!)
         MusicScrubTimeline(
@@ -2838,23 +2864,60 @@ private fun ExpandedCallContent(
                 }
             }
         }
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (incoming && call.canAnswer) IslandPillButton(
-                if (isFa) "پاسخ" else "Answer", DynovaIcons.Phone, SignalEmerald, true,
-                onClick = { if (!coordinator.onAnswerCall()) android.widget.Toast.makeText(context,
-                    if (isFa) "عملیات انجام نشد؛ از برنامهٔ تماس استفاده کنید" else "Action failed; use the call app",
-                    android.widget.Toast.LENGTH_SHORT).show() })
-            if (call.canEnd) IslandPillButton(
-                if (incoming) { if (isFa) "رد تماس" else "Decline" } else { if (isFa) "پایان" else "End" },
-                DynovaIcons.PhoneOff, SignalCoral, true,
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The preview's incoming-call hierarchy is action-first: wide Decline, then Answer.
+            if (incoming && call.canEnd) CallActionButton(
+                label = if (isFa) "رد تماس" else "Decline",
+                icon = DynovaIcons.PhoneOff,
+                accent = SignalCoral,
+                modifier = Modifier.weight(1f),
                 onClick = { if (!coordinator.onEndCall()) android.widget.Toast.makeText(context,
                     if (isFa) "عملیات انجام نشد؛ از برنامهٔ تماس استفاده کنید" else "Action failed; use the call app",
                     android.widget.Toast.LENGTH_SHORT).show() })
-            if (call.canOpenCall && !call.isTestSimulation && !call.isPrivateRedacted && (!incoming || !call.canAnswer || !call.canEnd)) IslandPillButton(
+            if (incoming && call.canAnswer) CallActionButton(
+                label = if (isFa) "پاسخ" else "Answer",
+                icon = DynovaIcons.Phone,
+                accent = SignalEmerald,
+                modifier = Modifier.weight(1f),
+                onClick = { if (!coordinator.onAnswerCall()) android.widget.Toast.makeText(context,
+                    if (isFa) "عملیات انجام نشد؛ از برنامهٔ تماس استفاده کنید" else "Action failed; use the call app",
+                    android.widget.Toast.LENGTH_SHORT).show() })
+            if (!incoming && call.canEnd) CallActionButton(
+                label = if (isFa) "پایان تماس" else "End call",
+                icon = DynovaIcons.PhoneOff,
+                accent = SignalCoral,
+                modifier = Modifier.weight(1f),
+                onClick = { if (!coordinator.onEndCall()) android.widget.Toast.makeText(context,
+                    if (isFa) "عملیات انجام نشد؛ از برنامهٔ تماس استفاده کنید" else "Action failed; use the call app",
+                    android.widget.Toast.LENGTH_SHORT).show() })
+            if (call.canOpenCall && !call.isTestSimulation && !call.isPrivateRedacted &&
+                (!incoming || !call.canAnswer || !call.canEnd)) IslandPillButton(
                 if (isFa) "صفحهٔ تماس" else "Open call", DynovaIcons.ExternalLink, null, false,
                 onClick = { coordinator.openPrimarySourceApp() })
         }
+    }
+}
+
+@Composable
+private fun CallActionButton(
+    label: String,
+    icon: ImageVector,
+    accent: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = modifier.height(48.dp).clip(RoundedCornerShape(15.dp))
+            .background(accent.copy(alpha = .88f))
+            .dynovaPressable(onClick = onClick)
+            .padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        DynovaIcon(icon, contentDescription = null, tint = Color.White, size = 17.dp)
+        Spacer(Modifier.width(7.dp))
+        DynovaText(label, style = DynovaTheme.typography.label.copy(fontWeight = FontWeight.SemiBold),
+            color = Color.White, maxLines = 1)
     }
 }
 
@@ -3000,10 +3063,8 @@ private fun ExpandedNotificationHeader(
                 ),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            if (settings.titanium.enabled || settings.legacyAdditions.fullNotificationBody) {
-                DynovaText(text = notif.appName, style = DynovaTheme.typography.caption,
-                    color = colors.textSecondary, maxLines = 1)
-            }
+            DynovaText(text = notif.appName, style = DynovaTheme.typography.caption,
+                color = colors.textSecondary, maxLines = 1)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -3252,8 +3313,8 @@ private fun ExpandedNotificationActions(
                     IslandPillButton(
                         label = if (isFa) "پاسخ سریع" else "Reply",
                         icon = DynovaIcons.Reply,
-                        accent = null,
-                        filled = otp == null,
+                        accent = SignalViolet,
+                        filled = true,
                         onClick = { coordinator.openReplyComposer() }
                     )
                 }
@@ -3289,55 +3350,64 @@ private fun ExpandedTimerContent(
 ) {
     val colors = DynovaTheme.colors
     var sampleRunning by remember(timer.timerId) { mutableStateOf(timer.isRunning) }
-    var sampleElapsed by remember(timer.timerId) { mutableStateOf(timer.accumulatedMs) }
+    var sampleBaseDisplayMs by remember(timer.timerId) {
+        mutableLongStateOf(computeTimerDisplayMs(timer, coordinator.clock.elapsedRealtime()))
+    }
+    var sampleAnchorElapsedMs by remember(timer.timerId) {
+        mutableLongStateOf(coordinator.clock.elapsedRealtime())
+    }
     val isRunning = if (timer.isTestSimulation) sampleRunning else timer.isRunning
     val nowMs = rememberOneSecondTicker(
         coordinator = coordinator,
         enabled = screenInteractive && isRunning && !timer.isFinished
     )
+    val sampleDeltaMs = (nowMs - sampleAnchorElapsedMs).coerceAtLeast(0L)
     val displayMs = if (timer.isTestSimulation) {
-        if (isRunning) sampleElapsed + (nowMs % 1000L) else sampleElapsed
+        if (!isRunning) sampleBaseDisplayMs.coerceAtLeast(0L)
+        else if (timer.mode == TimerMode.COUNTDOWN) (sampleBaseDisplayMs - sampleDeltaMs).coerceAtLeast(0L)
+        else sampleBaseDisplayMs + sampleDeltaMs
     } else {
         computeTimerDisplayMs(timer, nowMs)
     }
+    val isFinished = timer.isFinished || (timer.isTestSimulation && timer.mode == TimerMode.COUNTDOWN && isRunning && displayMs <= 0L)
     val subtitle = when {
-        timer.isFinished -> if (isFa) "زمان به پایان رسید" else "Timer Complete"
+        isFinished -> if (isFa) "زمان به پایان رسید" else "Timer Complete"
         timer.mode == TimerMode.STOPWATCH -> timer.label ?: (if (isFa) "کرنومتر" else "Stopwatch")
         else -> timer.label ?: (if (isFa) "تایمر معکوس" else "Timer")
     }
 
     val isCountdown = timer.mode == TimerMode.COUNTDOWN && timer.totalDurationMs > 0L
     val remainingFrac = if (isCountdown) {
-        if (timer.isFinished) 0f
+        if (isFinished) 0f
         else (displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
     } else ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
-    val elapsedFrac = 1f - remainingFrac
     val sdf = remember { SimpleDateFormat("HH:mm", Locale.US) }
-    val startLabel = sdf.format(Date(System.currentTimeMillis() - (timer.totalDurationMs - displayMs).coerceAtLeast(0L)))
-    val minutesTotal = (timer.totalDurationMs / 60_000L).coerceAtLeast(1L)
 
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
         Box(
-            Modifier.fillMaxWidth().height(122.dp).clip(RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().height(122.dp).testTag("timer_gauge").clip(RoundedCornerShape(16.dp))
                 .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .19f), Color.Black))),
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.matchParentSize()) {
-                repeat(5) { index ->
-                    val reserve = ((remainingFrac - index / 5f) * 5f).coerceIn(0.06f, 1f)
-                    val w = size.width
-                    val h = size.height
-                    val top = h * (0.12f + index * 0.07f)
-                    val path = androidx.compose.ui.graphics.Path().apply {
-                        moveTo(w * (1f - .83f * reserve), top + h * .46f)
-                        lineTo(w * (1f - .49f * reserve), top)
-                        lineTo(w, top)
-                        lineTo(w * (1f - .27f * reserve), top + h * .46f)
-                        lineTo(w * .96f, top + h * .57f)
-                        close()
-                    }
-                    drawPath(path, Brush.linearGradient(listOf(Color.DarkGray, Color.LightGray, Color.DarkGray)), alpha = .72f - index * .08f)
-                }
+                val diameter = size.minDimension * 0.88f
+                val stroke = size.minDimension * 0.055f
+                val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
+                drawArc(
+                    color = Color.White.copy(alpha = 0.15f),
+                    startAngle = -90f, sweepAngle = 360f, useCenter = false,
+                    topLeft = topLeft, size = Size(diameter, diameter),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
+                )
+                drawArc(
+                    brush = Brush.sweepGradient(listOf(SignalAmber.copy(alpha = .45f), SignalAmber, SignalAmber.copy(alpha = .62f))),
+                    startAngle = -90f,
+                    sweepAngle = 360f * (if (isCountdown) remainingFrac else (displayMs % 60_000L) / 60_000f),
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = Size(diameter, diameter),
+                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                )
             }
             Column(
                 Modifier.clip(RoundedCornerShape(11.dp)).background(Color.Black.copy(alpha = .9f)).padding(horizontal = 16.dp, vertical = 8.dp),
@@ -3348,42 +3418,62 @@ private fun ExpandedTimerContent(
             }
         }
 
-        // Meta row.
-        if (isCountdown) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                DynovaText(
-                    text = if (isFa) "مدت $minutesTotal دقیقه" else "$minutesTotal min",
-                    style = DynovaTheme.typography.caption.copy(fontSize = 6.5.sp),
-                    color = colors.textSecondary, maxLines = 1)
-                DynovaText(
-                    text = if (isFa) "شروع $startLabel" else "Start $startLabel",
-                    style = DynovaTheme.typography.captionTabular.copy(fontSize = 8.5.sp),
-                    color = colors.textSecondary, maxLines = 1)
+        // Three measured values, with unavailable fields represented as an em dash rather than inferred.
+        val metrics = if (isCountdown) {
+            val finishAt = sdf.format(Date(System.currentTimeMillis() + displayMs.coerceAtLeast(0L)))
+            listOf(
+                (if (isFa) "باقی‌مانده" else "REMAINING") to TimeFormatter.formatDuration(displayMs),
+                (if (isFa) "مدت کل" else "TOTAL") to TimeFormatter.formatDuration(timer.totalDurationMs),
+                (if (isFa) "پایان" else "ENDS") to finishAt
+            )
+        } else {
+            listOf(
+                (if (isFa) "سپری‌شده" else "ELAPSED") to TimeFormatter.formatDuration(displayMs),
+                (if (isFa) "وضعیت" else "STATE") to if (isRunning) (if (isFa) "درحال اجرا" else "Running") else (if (isFa) "مکث" else "Paused"),
+                (if (isFa) "حالت" else "MODE") to (if (isFa) "کرنومتر" else "Stopwatch")
+            )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            metrics.forEach { (label, value) ->
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(colors.textHeadline.copy(alpha = .055f))
+                        .padding(horizontal = 7.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    DynovaText(label, style = DynovaTheme.typography.caption.copy(fontSize = 8.sp),
+                        color = colors.textSecondary, maxLines = 1)
+                    DynovaText(value, style = DynovaTheme.typography.captionTabular,
+                        color = colors.textHeadline, maxLines = 1)
+                }
             }
-            TimerProgressSpine(fraction = elapsedFrac, color = SignalAmber, bars = 20, height = 26.dp)
         }
 
         // Button row.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            if (!timer.isFinished) {
+            if (!isFinished) {
                 TimerToggleButton(
                     label = if (isRunning) (if (isFa) "مکث" else "Pause") else (if (isFa) "ادامه" else "Resume"),
                     icon = if (isRunning) DynovaIcons.Pause else DynovaIcons.Play,
                     accent = SignalAmber, filled = true,
                     onClick = {
-                        if (timer.isTestSimulation) sampleRunning = !sampleRunning
-                        else coordinator.timerEngine.pauseOrResume()
+                        if (timer.isTestSimulation) {
+                            sampleBaseDisplayMs = displayMs
+                            sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
+                            sampleRunning = !sampleRunning
+                        } else coordinator.timerEngine.pauseOrResume()
                     })
             }
-            if (isCountdown && !timer.isFinished) {
+            if (isCountdown && !isFinished) {
                 TimerToggleButton(
                     label = if (isFa) "۱ دقیقه" else "+1 min",
                     icon = DynovaIcons.Plus, accent = SignalAmber, filled = false,
                     onClick = {
-                        if (timer.isTestSimulation) sampleElapsed = (sampleElapsed + 60_000L).coerceAtMost(timer.totalDurationMs)
-                        else coordinator.timerEngine.addOneMinute()
+                        if (timer.isTestSimulation) {
+                            sampleBaseDisplayMs = (displayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
+                            sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
+                        } else coordinator.timerEngine.addOneMinute()
                     })
             }
             Box(Modifier.width(1.dp).height(22.dp).background(colors.textHeadline.copy(alpha = 0.12f)))
@@ -3443,20 +3533,18 @@ private fun ExpandedBatteryContent(
         battery.isLowBattery -> if (isFa) "هشدار کاهش باتری" else "Low Battery"
         else -> if (isFa) "شارژر جدا شد" else "Charger disconnected"
     }
-    val meta = buildString {
-        val plugLabel = when (battery.plugType) {
-            PlugType.AC -> if (isFa) "آداپتور" else "AC Adapter"
-            PlugType.WIRELESS -> if (isFa) "بی‌سیم" else "MagSafe / Qi"
-            PlugType.USB -> "USB"
-            PlugType.DOCK -> "Dock"
-            PlugType.NONE -> if (isFa) "روی باتری" else "On Battery"
-        }
-        append(plugLabel)
-        battery.temperatureTenthsC?.let { t ->
-            append(" · ")
-            append(String.format(Locale.US, "%.1f°C", t / 10f))
-        }
+    val plugLabel = when (battery.plugType) {
+        PlugType.AC -> if (isFa) "آداپتور" else "AC adapter"
+        PlugType.WIRELESS -> if (isFa) "بی‌سیم" else "Wireless"
+        PlugType.USB -> "USB"
+        PlugType.DOCK -> "Dock"
+        PlugType.NONE -> if (isFa) "باتری" else "Battery"
     }
+    val chargingMetrics = listOf(
+        (if (isFa) "توان تقریبی" else "EST. POWER") to (watts?.takeIf { it > 0f }?.let { String.format(Locale.US, "%.1f W", it) } ?: "—"),
+        (if (isFa) "دما" else "TEMP") to (battery.temperatureTenthsC?.let { String.format(Locale.US, "%.1f°C", it / 10f) } ?: "—"),
+        (if (isFa) "منبع" else "SOURCE") to plugLabel
+    )
 
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -3554,12 +3642,21 @@ private fun ExpandedBatteryContent(
                 )
             }
         }
-        // Stats strip: meta broken into labelled columns, which is what the preview's
-        // EnergyColumnInstrument conveys in one glance.
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            DynovaText(meta, style = DynovaTheme.typography.caption,
-                color = colors.textSecondary, maxLines = 2, modifier = Modifier.weight(1f))
+        // Three instrument cells show the telemetry source values; unavailable measurements stay explicit.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            chargingMetrics.forEach { (label, value) ->
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                        .background(colors.textHeadline.copy(alpha = .055f))
+                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    DynovaText(label, style = DynovaTheme.typography.caption.copy(fontSize = 8.sp),
+                        color = colors.textSecondary, maxLines = 1)
+                    DynovaText(value, style = DynovaTheme.typography.captionTabular,
+                        color = colors.textHeadline, maxLines = 1)
+                }
+            }
         }
     }
 }
@@ -4697,6 +4794,7 @@ private fun FocusMoonPanel(
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
+    val context = LocalContext.current
     var sampleActive by remember(conn.eventId) { mutableStateOf(conn.kind == ConnectivityEventKind.DND_ON) }
     val active = if (conn.isTestSimulation) sampleActive else conn.kind == ConnectivityEventKind.DND_ON
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -4712,7 +4810,24 @@ private fun FocusMoonPanel(
                 label = if (active) (if (isFa) "پایان تمرکز" else "End focus") else (if (isFa) "شروع تمرکز" else "Start focus"),
                 icon = if (active) DynovaIcons.FocusMoon else DynovaIcons.Bell,
                 accent = null, filled = !active,
-                onClick = { if (conn.isTestSimulation) sampleActive = !sampleActive else coordinator.toggleDnd() }
+                onClick = {
+                    if (conn.isTestSimulation) {
+                        sampleActive = !sampleActive
+                    } else if (!coordinator.hasDndPolicyAccess()) {
+                        android.widget.Toast.makeText(
+                            context,
+                            if (isFa) "برای تغییر مزاحم‌نشدن، دسترسی سیاست اعلان لازم است؛ تنظیمات اندروید باز می‌شود." else "Notification Policy Access is required to control Do Not Disturb. Android Settings will open.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        coordinator.openDndPolicySettings()
+                    } else if (!coordinator.setDndEnabled(!active)) {
+                        android.widget.Toast.makeText(
+                            context,
+                            if (isFa) "حالت مزاحم‌نشدن تغییر نکرد؛ تنظیم فعلی اندروید حفظ شد." else "Do Not Disturb was not changed; the current Android mode was preserved.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
             )
         }
     }
@@ -4731,6 +4846,7 @@ private fun RingerSelectorPanel(
     isFa: Boolean
 ) {
     val colors = DynovaTheme.colors
+    val context = LocalContext.current
     var sampleMode by remember(conn.eventId) { mutableStateOf(conn.kind) }
     val current = if (conn.isTestSimulation) sampleMode else conn.kind
     val position = when (current) {
@@ -4769,7 +4885,14 @@ private fun RingerSelectorPanel(
                             shape = RoundedCornerShape(14.dp)
                         )
                         .semantics { this.selected = selected }
-                        .dynovaPressable(onClick = { if (conn.isTestSimulation) sampleMode = mode.kind else coordinator.setRingerMode(mode.kind) }),
+                        .dynovaPressable(onClick = {
+                            if (conn.isTestSimulation) sampleMode = mode.kind
+                            else if (!coordinator.setRingerMode(mode.kind)) android.widget.Toast.makeText(
+                                context,
+                                if (isFa) "تغییر حالت صدا توسط اندروید مجاز نیست؛ مجوز مزاحم نشوید را بررسی کنید" else "Android refused the ringer change; check Do Not Disturb access",
+                                android.widget.Toast.LENGTH_LONG
+                            ).show()
+                        }),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally,

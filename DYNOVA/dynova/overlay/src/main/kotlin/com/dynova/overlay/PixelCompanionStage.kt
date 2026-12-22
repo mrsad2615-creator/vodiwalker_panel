@@ -1,10 +1,11 @@
-package com.dynova.presentation
+package com.dynova.overlay
 
 import android.animation.ValueAnimator
 import android.os.SystemClock
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableIntStateOf
 import com.dynova.domain.engine.DuetAtlas
@@ -73,13 +74,10 @@ import com.dynova.designsystem.DynovaTheme
  *  - HUD rail 24dp tall, 8dp radius, inset 8dp/9dp, `rgba(8,9,14,0.74)` over a 0.5dp white .11 rim
  *  - BPM readout 10sp tabular, section label 10sp, phrase bars 2dp x 6dp
  *
- * What is drawn here versus what the preview draws: the preview composites a multi-part pixel rig
- * (ears / hair / head variants / torso / legs) layered on a canvas and driven by a choreography
- * state machine. That rig's PNG parts are not in this repository — the preview references them as
- * external `assets/dynova_pixel_rig_*.png` files that were never added. So this draws the stage, the environment,
- * the lighting and the HUD for real, and composites the app's existing single `pixel_companion`
- * sprite on top with a playback-driven dance motion. The stage is genuine; the articulated
- * multi-part rig is not, and will not be claimed as such.
+ * This implementation shares one renderer between the Music page and expanded Music island. It
+ * composes the five rig layers from Android drawable resources and the real 418-frame Shigure
+ * crops from module assets; both characters use the preview's duet placement geometry. Poses are
+ * playback-position/BPM driven, not microphone or audio-spectrum analysis.
  *
  * Duet mode (`duetOn`): the preview reserves the right lane for the guest's dance and puts LUNA and
  * a smaller teammate on one shared floor with one shared key light. [DuetLayout] carries that
@@ -90,15 +88,11 @@ import com.dynova.designsystem.DynovaTheme
  *
  * Choreography: LUNA's figure is driven by [LunaDanceEngine], the port of the preview's `ja()`
  * dance (`Gc` phrase grid, `Ka` section table, 12 spring-damper channels, three groove styles).
- * The preview has no audio analysis either: the tempo is the player's reported BPM when present
- * and the preview's own 104 BPM fallback otherwise, and the pose is a pure function of playback
- * position plus that tempo. The multi-part rig (legs / torso / ears / hair on separate layers)
- * is not in this repository, so the pose is applied to the single `pixel_companion` sprite as a
- * whole-figure transform (rotate / translate / squash) rather than joint-by-joint; nothing here
- * claims audio-reactive beat detection.
+ * Tempo follows the player's reported BPM when present and the engine fallback otherwise; the pose
+ * is deterministic from playback position and tempo. No microphone or audio-spectrum analysis is used.
  */
 @Composable
-internal fun PixelCompanionStage(
+fun PixelCompanionStage(
     playing: Boolean,
     screenOn: Boolean,
     batterySaver: Boolean,
@@ -253,6 +247,7 @@ internal fun PixelCompanionStage(
         modifier = Modifier
             .fillMaxWidth()
             .height(height)
+            .testTag("music_companion_stage")
             .clip(shape)
             .background(com.dynova.designsystem.DynovaStudioPalette.StageBlack)
             .then(

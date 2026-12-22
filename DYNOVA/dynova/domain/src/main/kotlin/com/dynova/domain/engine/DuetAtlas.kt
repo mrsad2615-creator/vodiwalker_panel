@@ -7,9 +7,8 @@ package com.dynova.domain.engine
  *  - [FRAME_ORDER] is the preview's frame-timeline table (`co`): each entry is the frame index
  *    shown in one 40 ms slot of the 24,360 ms clip (609 slots, frames 0..300).
  *  - [FRAMES] is the preview's atlas (`at`): [sheet, sx, sy, sw, sh, baselineX, baselineY, pad].
- *    The sheet images (assets/shigure/shigure_sheet_0..7.webp) are not part of this repository,
- *    so the atlas is used here only for the geometry the stage reserves for the guest
- *    ([DuetLayout.guest]); when the art is supplied it also says which crop to draw.
+ *    Reference sheets live under repository `assets/shigure/`; Android uses the corresponding
+ *    trimmed crops packaged under `overlay/src/main/assets/shigure/frames/`.
  *  - [GuestDanceClock] is the preview's `fn` state machine: it waits for the downbeat of a
  *    four-beat bar (beatFloat mod 4 < 0.45) and then plays the clip bar-aligned.
  *  - [DuetLayout] is the preview's `gr()` / `go()` / `br()` trio verbatim.

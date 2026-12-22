@@ -105,6 +105,82 @@ class DynovaContextPanelTests {
         assertEquals(-1L, h.settingsFlow.value.titanium.movieUntilEpochMs)
         assertTrue(h.settingsFlow.value.islandEnabled)
     }
+    @Test fun expandedMusicUsesTheSharedLunaShigureStage() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        val c = h.deps.coordinator
+        c.previewTestScenario(TestScenario.MUSIC, IslandVisualSize.LARGE)
+        rule.setContent {
+            val settings by h.settingsFlow.collectAsState()
+            val presentation by c.presentation.collectAsState()
+            val quick by c.quickActionState.collectAsState()
+            DynovaTheme(settings = settings.forIslandRendering()) {
+                Box(Modifier.size(380.dp, 500.dp)) {
+                    DynovaIslandCapsule(presentation = presentation, settings = settings.forIslandRendering(),
+                        coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
+                        screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("music_companion_stage", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun timerPanelGaugeAndSampleButtonsKeepRealTimeSemantics() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        val c = h.deps.coordinator
+        c.previewTestScenario(TestScenario.TIMER, IslandVisualSize.LARGE)
+        rule.setContent {
+            val settings by h.settingsFlow.collectAsState()
+            val presentation by c.presentation.collectAsState()
+            val quick by c.quickActionState.collectAsState()
+            DynovaTheme(settings = settings.forIslandRendering()) {
+                Box(Modifier.size(380.dp, 500.dp)) {
+                    DynovaIslandCapsule(presentation = presentation, settings = settings.forIslandRendering(),
+                        coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
+                        screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        rule.onNodeWithTag("timer_gauge", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithText("+1 min").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("05:00").assertExists()
+        rule.onNodeWithText("Pause").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Paused").assertExists()
+        rule.onNodeWithText("Resume").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("Pause").assertExists()
+    }
+
+    @Test fun incomingCallActionsMatchPreviewOrderAndUpdateSimulationState() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        val c = h.deps.coordinator
+        c.previewTestScenario(TestScenario.INCOMING_CALL, IslandVisualSize.LARGE)
+        rule.setContent {
+            val settings by h.settingsFlow.collectAsState()
+            val presentation by c.presentation.collectAsState()
+            val quick by c.quickActionState.collectAsState()
+            DynovaTheme(settings = settings.forIslandRendering()) {
+                Box(Modifier.size(380.dp, 500.dp)) {
+                    DynovaIslandCapsule(presentation = presentation, settings = settings.forIslandRendering(),
+                        coordinator = c, artworkCache = c.artworkCache, quickActionState = quick,
+                        screenInteractive = true, maxAvailableWidth = 360.dp, isInlinePreview = true)
+                }
+            }
+        }
+        rule.waitForIdle()
+        val decline = rule.onNodeWithText("Decline").fetchSemanticsNode().boundsInRoot
+        val answer = rule.onNodeWithText("Answer").fetchSemanticsNode().boundsInRoot
+        assertTrue("Decline must be the first and broad action", decline.left < answer.left && decline.width > 100f)
+        rule.onNodeWithText("Answer").performClick()
+        rule.waitForIdle()
+        val call = c.presentation.value.primaryActivity as? IslandActivity.Call
+        assertEquals(com.dynova.domain.model.CallStatus.ACTIVE, call?.callStatus)
+        assertFalse(call?.canAnswer ?: true)
+    }
+
     @org.junit.Ignore("Titanium now uses Standard renderer; test needs rewrite")
     @Test fun titaniumMusicUsesStandardRendererWithFullFeatures() {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)

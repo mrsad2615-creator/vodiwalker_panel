@@ -148,6 +148,11 @@ interface BatteryConnectivityContract {
 
     fun dismissConnectivityAlert()
     fun dismissBatteryPulse()
+
+    /** Special-access DND control. Defaults keep non-Android test fakes source-compatible. */
+    fun hasDndPolicyAccess(): Boolean = false
+    fun setDndEnabled(enabled: Boolean): Boolean = false
+    fun openDndPolicySettings(): Boolean = false
 }
 
 interface PermissionRepository {

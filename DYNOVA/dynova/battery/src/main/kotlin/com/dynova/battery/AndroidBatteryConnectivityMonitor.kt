@@ -161,6 +161,54 @@ class AndroidBatteryConnectivityMonitor(
         }
     }
 
+    override fun hasDndPolicyAccess(): Boolean =
+        runCatching { notificationManager?.isNotificationPolicyAccessGranted == true }.getOrDefault(false)
+
+    /**
+     * Apply DYNOVA Focus without taking ownership of a DND mode the user enabled elsewhere.
+     * When enabling from ALL, remember that previous filter and restore it on End focus. If the
+     * current filter is already non-ALL and was not enabled by DYNOVA, refuse to change it.
+     */
+    override fun setDndEnabled(enabled: Boolean): Boolean {
+        val manager = notificationManager ?: return false
+        if (!hasDndPolicyAccess()) return false
+        val prefs = appContext.getSharedPreferences("dynova_dnd_policy", Context.MODE_PRIVATE)
+        return runCatching {
+            val current = manager.currentInterruptionFilter
+            val ownsFilter = prefs.getBoolean("owns_filter", false)
+            if (enabled) {
+                if (ownsFilter) return@runCatching current != NotificationManager.INTERRUPTION_FILTER_ALL
+                if (current != NotificationManager.INTERRUPTION_FILTER_ALL) return@runCatching false
+                prefs.edit().putInt("previous_filter", current).apply()
+                manager.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+                // The platform broadcasts the confirmed filter state asynchronously; a non-throwing
+                // set request is accepted here, while the next system event remains authoritative.
+                prefs.edit().putBoolean("owns_filter", true).apply()
+                true
+            } else {
+                if (!ownsFilter) return@runCatching current == NotificationManager.INTERRUPTION_FILTER_ALL
+                // Respect a manual system change made after DYNOVA enabled Focus; do not undo it.
+                if (current != NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
+                    prefs.edit().remove("owns_filter").remove("previous_filter").apply()
+                    return@runCatching false
+                }
+                val previous = prefs.getInt("previous_filter", NotificationManager.INTERRUPTION_FILTER_ALL)
+                    .takeIf { it > 0 } ?: NotificationManager.INTERRUPTION_FILTER_ALL
+                manager.setInterruptionFilter(previous)
+                prefs.edit().remove("owns_filter").remove("previous_filter").apply()
+                true
+            }
+        }.getOrDefault(false)
+    }
+
+    override fun openDndPolicySettings(): Boolean = runCatching {
+        appContext.startActivity(
+            Intent(android.provider.Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        true
+    }.getOrDefault(false)
+
     fun start() {
         if (!registered.compareAndSet(false, true)) return
         _isScreenInteractive.value = powerManager?.isInteractive ?: true

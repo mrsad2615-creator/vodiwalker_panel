@@ -88,8 +88,12 @@ private class HomeRoute(val icon: ImageVector, val label: String, val detail: St
 private fun HomeRouteGrid(fa: Boolean, onNavigate: (DynovaScreen) -> Unit) {
     val ink = DynovaTheme.ink
     val routes = listOf(
+        HomeRoute(DynovaIcons.Layers, if (fa) "فعالیت‌های زنده" else "Live activities",
+            if (fa) "پنل‌ها و رفتار فعالیت‌ها" else "Panels and behavior", DynovaScreen.ACTIVITIES),
         HomeRoute(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings",
             if (fa) "کنترل تجربهٔ جزیره" else "Island controls", DynovaScreen.SETTINGS),
+        HomeRoute(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Access",
+            if (fa) "وضعیت مجوزها" else "Permission status", DynovaScreen.PERMISSIONS),
         HomeRoute(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics",
             if (fa) "بررسی عملکرد سرویس‌ها" else "Check service health", DynovaScreen.DIAGNOSTICS)
     )
@@ -137,7 +141,6 @@ private fun HomeQuickStart(fa: Boolean, onNavigate: (DynovaScreen) -> Unit) {
                 onClick = { onNavigate(DynovaScreen.PERMISSIONS) }
             )
         }
-        HomeRouteGrid(fa, onNavigate)
     }
 }
 
@@ -324,7 +327,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 visibilityEnabled = settings.islandEnabled && permission.anyOverlayReady,
                 onToggleVisibility = onToggleMaster, onLaunch = { onNavigate(DynovaScreen.ACTIVITY_HUB) })
         }
-        item(key = "home_shortcuts") { HomeQuickStart(fa, onNavigate) }
+        item(key = "home_shortcuts") { HomeRouteGrid(fa, onNavigate) }
         if (settings.themeMode != DynovaThemeMode.NOIR_GLASS) {
             item(key = "noir_glass") {
                 GlassCard {
@@ -341,9 +344,6 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
-        item(key = "preview") {
-            HomePreviewStudio(coord, presentation, settings, qa, screenOn, test, fa, onNavigate)
-        }
         item(key = "movie_mode") {
             HomeMovieCard(movieActive, settings.activeMovieDurationMinutes(), fa,
                 onDuration = { minutes -> scope.launch { coord.settingsRepository.update {
@@ -351,6 +351,10 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                     else it.copy(legacyAdditions = it.legacyAdditions.copy(movieDurationMinutes = minutes))
                 } } }, onStart = coord::startMovieMode, onStop = coord::stopMovieMode)
         }
+        item(key = "preview") {
+            HomePreviewStudio(coord, presentation, settings, qa, screenOn, test, fa, onNavigate)
+        }
+        item(key = "home_quick_start") { HomeQuickStart(fa, onNavigate) }
         item(key = "status") {
             GlassHeroCard {
                 val accent = if (windowVisible) DynovaIslandSignals.Emerald else colors.textSecondary

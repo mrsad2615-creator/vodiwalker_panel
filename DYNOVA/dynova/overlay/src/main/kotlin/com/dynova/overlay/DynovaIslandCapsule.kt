@@ -3403,7 +3403,9 @@ private fun ExpandedTimerContent(
         }
         Box(
             Modifier.fillMaxWidth().height(190.dp).testTag("timer_gauge").clip(RoundedCornerShape(16.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF111317), Color(0xFF303239), Color(0xFF111317)))),
+                .background(Brush.linearGradient(listOf(
+                    colors.surfaceBase.copy(alpha = .82f), colors.surfaceElevated, colors.surfaceBase.copy(alpha = .82f)
+                ))),
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.matchParentSize()) {
@@ -3416,12 +3418,13 @@ private fun ExpandedTimerContent(
                 }
             }
             Column(
-                Modifier.clip(RoundedCornerShape(13.dp)).background(Color.Black.copy(alpha = .72f))
+                Modifier.clip(RoundedCornerShape(13.dp)).background(com.dynova.designsystem.DynovaStudioPalette.InstrumentBlack.copy(alpha = .72f))
                     .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(13.dp))
                     .padding(horizontal = 22.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact.copy(fontSize = 40.sp), color = Color.White, maxLines = 1)
+                DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact.copy(fontSize = 40.sp),
+                    color = Color.White, maxLines = 1, modifier = Modifier.testTag("timer_time_readout"))
                 DynovaText(if (isCountdown) (if (isFa) "باقی‌مانده" else "REMAINING")
                     else (if (isFa) "سپری‌شده" else "ELAPSED"), style = DynovaTheme.typography.caption,
                     color = Color.LightGray, maxLines = 1)
@@ -3444,7 +3447,7 @@ private fun ExpandedTimerContent(
             )
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            metrics.forEach { (label, value) ->
+            metrics.forEachIndexed { index, (label, value) ->
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
                         .background(colors.textHeadline.copy(alpha = .055f))
@@ -3454,7 +3457,8 @@ private fun ExpandedTimerContent(
                     DynovaText(label, style = DynovaTheme.typography.caption.copy(fontSize = 8.sp),
                         color = colors.textSecondary, maxLines = 1)
                     DynovaText(value, style = DynovaTheme.typography.captionTabular,
-                        color = colors.textHeadline, maxLines = 1)
+                        color = colors.textHeadline, maxLines = 1,
+                        modifier = if (isCountdown && index == 1) Modifier.testTag("timer_duration_value") else Modifier)
                 }
             }
         }

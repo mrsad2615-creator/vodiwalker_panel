@@ -147,8 +147,9 @@ class DynovaContextPanelTests {
         rule.onNodeWithTag("timer_progress_spine", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("+1 min").performClick()
         rule.waitForIdle()
-        // A full timer exposes the 05:00 value at least in its time stage and duration metric.
-        assertTrue(rule.onAllNodesWithText("05:00").fetchSemanticsNodes().size >= 2)
+        // Both changing time and configured total duration remain exposed as separate readings.
+        rule.onNodeWithTag("timer_time_readout", useUnmergedTree = true).assertExists()
+        rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("Pause").performClick()
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.

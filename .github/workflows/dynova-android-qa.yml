@@ -169,6 +169,9 @@ jobs:
     if: always() && !cancelled() && needs.preview-smoke.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -188,6 +191,12 @@ jobs:
           if-no-files-found: error
       - name: Install image tools for review sheets
         run: python3 -m pip install pillow
+      - name: Attach paired screenshots for API-only retrieval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/android-qa/publish-review-images.py 'Review images: paired web reference' qa-output/web-parity 0.80
+          python3 tools/android-qa/publish-review-images.py 'Review images: paired native render' qa-output/native-parity 0.75
       - name: Review routes-fa batch 1
         run: python3 tools/android-qa/review-thumbnails.py routes-fa 0
       - name: Review routes-fa batch 2

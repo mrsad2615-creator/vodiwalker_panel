@@ -1,13 +1,14 @@
 name: DYNOVA native visual review
 
-# Whole-page and panel renders for side-by-side review against the approved web reference.
-# This never accepts parity, builds an APK or publishes a release.
+# Whole-page and panel renders for review against the approved web reference.
+# This workflow never accepts parity, builds an APK or publishes a release.
 on:
   push:
     branches: [arena/c58cca3c-vodiwalker-panel]
     paths:
       - 'DYNOVA/**'
       - 'tools/android-qa/publish-review-images.py'
+      - 'tools/android-qa/native-full-capture-inventory.py'
       - '.github/workflows/dynova-native-review.yml'
 
 permissions:
@@ -18,9 +19,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  render:
+  render-and-publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -34,7 +38,7 @@ jobs:
         with:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-4.14.1
-      - name: Render every page and panel
+      - name: Render every route and island panel
         working-directory: DYNOVA/dynova
         run: |
           set -o pipefail
@@ -42,34 +46,19 @@ jobs:
             grep -E '^e: |FAILED|Execution failed|Could not|AssertionError|Exception' "$RUNNER_TEMP/render.log" | head -40 | cut -c1-900 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
             exit 1
           }
-      - uses: actions/upload-artifact@v5
-        if: always()
+      - name: Verify all whole-page and panel renders exist
+        run: python3 tools/android-qa/native-full-capture-inventory.py
+      - name: Retain original native PNG renders
+        uses: actions/upload-artifact@v5
         with:
           name: dynova-native-full-pages
           path: DYNOVA/dynova/testing/build/reports/native-parity-full/
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 14
-
-  publish:
-    needs: render
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      checks: write
-    steps:
-      - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
-        with:
-          name: dynova-native-full-pages
-          path: native
-      - run: python3 -m pip install pillow
-      - name: Attach review images to this commit
+      - name: Install image tools
+        run: python3 -m pip install pillow
+      - name: Attach native renders for API-only retrieval
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          mkdir pages panels
-          mv native/routes-* pages/
-          mv native/panels-* panels/
-          python3 tools/android-qa/publish-review-images.py 'Review images: pages' pages 0.75
-          python3 tools/android-qa/publish-review-images.py 'Review images: panels' panels 0.85
+          python3 tools/android-qa/publish-review-images.py 'Review images: native full pages and panels' DYNOVA/dynova/testing/build/reports/native-parity-full 0.75

@@ -11,10 +11,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -68,10 +71,8 @@ class NativeFullPageCaptureTests {
             val bottom = page.children.maxOf { it.boundsInRoot.bottom }
             assertTrue("$name does not fit one page: $bottom", bottom > 200f && bottom < page.boundsInRoot.bottom)
             rule.runOnIdle {
-                // The window also holds a title bar above the Compose host.
-                val origin = IntArray(2).also(host::getLocationInWindow)[1]
                 saveNativeParityCapture(host, if (fa) "routes-fa" else "routes-en", name,
-                    root = "native-parity-full", cropHeight = origin + bottom.toInt() + 48)
+                    root = "native-parity-full", cropHeight = bottom.toInt() + 48)
             }
         }
         fun open(screen: String, label: String) {
@@ -108,7 +109,8 @@ class NativeFullPageCaptureTests {
                     contentAlignment = Alignment.TopCenter) {
                     DynovaIslandCapsule(presentation = presentation, settings = rendering, coordinator = coordinator,
                         artworkCache = coordinator.artworkCache, quickActionState = actions, screenInteractive = false,
-                        maxAvailableWidth = 380.dp, isInlinePreview = true)
+                        maxAvailableWidth = 380.dp, modifier = Modifier.testTag("native_parity_panel"),
+                        isInlinePreview = true)
                 }
             }
         }
@@ -119,9 +121,14 @@ class NativeFullPageCaptureTests {
             rule.runOnIdle { coordinator.previewTestScenario(scenario, IslandVisualSize.LARGE) }
             rule.mainClock.advanceTimeBy(1_600L)
             rule.waitForIdle()
-            rule.runOnIdle {
-                saveNativeParityCapture(host, if (titanium) "panels-titanium-$tag" else "panels-standard-$tag",
+            rule.waitForIdle()
+            val image = rule.onNodeWithTag("native_parity_panel", useUnmergedTree = true)
+                .captureToImage().asAndroidBitmap()
+            try {
+                saveNativeParityCapture(image, if (titanium) "panels-titanium-$tag" else "panels-standard-$tag",
                     scenario.name, root = "native-parity-full")
+            } finally {
+                image.recycle()
             }
         }
     }

@@ -1,12 +1,12 @@
 package com.dynova.testing
 
-import android.view.View
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.dp
@@ -39,9 +39,7 @@ class SharedIslandPanelMatrixTests {
         val coordinator = harness.deps.coordinator
         val initial = harness.settingsFlow.value
         harness.settingsFlow.value = initial.copy(titanium = initial.titanium.copy(enabled = titanium, reducedMotion = true))
-        lateinit var host: View
         rule.setContent {
-            host = LocalView.current
             val settings by harness.settingsFlow.collectAsState()
             val presentation by coordinator.presentation.collectAsState()
             val actions by coordinator.quickActionState.collectAsState()
@@ -57,9 +55,15 @@ class SharedIslandPanelMatrixTests {
         for ((scenario, category) in scenes) {
             rule.runOnIdle { coordinator.previewTestScenario(scenario, IslandVisualSize.LARGE) }
             rule.mainClock.advanceTimeBy(800L)
-            rule.onNodeWithTag("activity_panel_${category.name}", useUnmergedTree = true).assertExists()
+            val panel = rule.onNodeWithTag("activity_panel_${category.name}", useUnmergedTree = true)
+            panel.assertExists()
             assertEquals("Active scenario for $category", scenario, coordinator.activeTestScenario.value)
-            rule.runOnIdle { saveNativeParityCapture(host, if (titanium) "panels-titanium" else "panels-standard", scenario.name) }
+            val bitmap = panel.captureToImage().asAndroidBitmap()
+            try {
+                saveNativeParityCapture(bitmap, if (titanium) "panels-titanium" else "panels-standard", scenario.name)
+            } finally {
+                bitmap.recycle()
+            }
         }
     }
 

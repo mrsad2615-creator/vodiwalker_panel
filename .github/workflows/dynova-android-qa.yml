@@ -134,7 +134,10 @@ jobs:
 
   preview-smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v4
@@ -155,6 +158,13 @@ jobs:
           name: dynova-web-parity-captures
           path: qa-output/web-parity/
           if-no-files-found: error
+      - name: Install image tools for API-only review retrieval
+        run: python3 -m pip install pillow
+      - name: Attach web references for API-only retrieval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/android-qa/publish-review-images.py 'Review images: web reference' qa-output/web-parity 0.80
       - name: Upload preview evidence
         if: always()
         uses: actions/upload-artifact@v5

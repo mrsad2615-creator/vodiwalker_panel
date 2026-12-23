@@ -41,6 +41,14 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew --no-daemon --max-workers=2 :testing:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/native-tests.log" || {
+            if grep -q 'MavenArtifactFetcher.java:129' "$RUNNER_TEMP/native-tests.log"; then
+              echo '::warning::Robolectric failed to fetch its Android SDK artifact; retrying the suite once with the Gradle/Maven cache warmed.'
+              if ./gradlew --no-daemon --max-workers=2 :testing:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/native-tests-retry.log"; then
+                exit 0
+              else
+                cp "$RUNNER_TEMP/native-tests-retry.log" "$RUNNER_TEMP/native-tests.log"
+              fi
+            fi
             grep -E 'FAILED|Execution failed|^e:|tests completed|Could not|AssertionError|IllegalStateException|at com.dynova.testing'  "$RUNNER_TEMP/native-tests.log" | tail -35 | while IFS= read -r line; do printf '::error::%s\n' "$line"; done
             python3 - <<'PYXML'
           from pathlib import Path

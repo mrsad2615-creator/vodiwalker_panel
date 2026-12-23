@@ -2,7 +2,7 @@
 
 **Branch:** `arena/c58cca3c-vodiwalker-panel`
 **Reference:** `dynova-preview-legacy.html` (current approved web island reference)
-**Evidence cutoff:** latest QA run is `51202564804` on commit `c60bd90` (successful rerun of the native job); native regression/capture inventory, browser preview, and paired-render generation passed, but the deliberate parity gate blocked APK build because acceptance evidence remains unrecorded.
+**Evidence cutoff:** latest QA run is `51204768941` on commit `2eaa04c`; native regression/capture inventory, browser preview, and paired-render generation passed. The deliberate parity gate still blocks APK build because acceptance evidence remains unrecorded.
 
 This document deliberately separates implementation from verification. A rendered panel, a source-level check, a passing unit test, an emulator run, a device run, and a web/native pixel comparison are different kinds of evidence.
 
@@ -49,9 +49,9 @@ This document deliberately separates implementation from verification. A rendere
 
 ## Verification evidence and blockers
 
-- Latest QA run [`51202564804`](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51202564804) on `c60bd90` had one failed attempt due to five Robolectric `MavenArtifactFetcher.java:129` assertions; rerunning the failed jobs passed the native regression suite, required-native-test-group check, and native capture inventory. Browser preview and paired-render generation/upload passed. The Music stage, timer gauge/sample semantics, call order/state, and denied-DND-access checks ran in the successful suite.
+- Latest QA run [`51204768941`](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51204768941) on `2eaa04c` passed the native regression suite, required-native-test-group check, native capture inventory, browser preview, paired-render generation/upload, and all review-thumbnail jobs. The Music stage, timer gauge/sample semantics, call order/state, and denied-DND-access checks ran in the successful suite. The workflow now caches Robolectric artifacts and retries once only when the specific `MavenArtifactFetcher.java:129` retrieval failure occurs; an earlier run had five such transient failures.
 - APK build did **not** run: `Require complete web parity before building Android` intentionally failed the repository's acceptance gate. `python3 tools/android-qa/parity-gate.py` lists all 13 route records, all 20 Standard/Titanium island-panel records, and all 9 cross-cutting records as missing implementation/interaction/visual acceptance evidence. This is an acceptance-evidence blocker, not a Kotlin/Gradle build failure.
-- Fresh paired artifact ID `17609037213` (native captures `17608608116`, web captures `17608632155`) was produced on the rerun. Earlier local download attempts with `gh run download` returned `EOF`; visual assets therefore could not be manually inspected in this workspace. Treat as transfer limitation, not evidence that visual comparison passed or failed.
+- Fresh paired artifact ID `17608839928` (native captures `17609571688`, web captures `17607534286`) was produced. Earlier local download attempts with `gh run download` returned `EOF`; visual assets therefore could not be manually inspected in this workspace. Treat as transfer limitation, not evidence that visual comparison passed or failed.
 - Run [`51201749903`](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51201749903) successfully rendered and published native review images; this is capture generation, not human visual approval or parity acceptance.
 - Local Android Gradle remains unavailable because this sandbox has no Java. CI supplied execution evidence for unit/UI regression tests; the APK build and API 31 install/exercise were gated off.
 - No physical Android device, hardware Bluetooth/torch/ringer, real notification RemoteInput, real call, background/reboot, or OEM permission transition has been tested. No manual pixel-difference score, physical-device performance measurement, or visual parity pass is claimed.

@@ -2,6 +2,7 @@ package io.github.immaghzbad.aetherst.core
 
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,7 +13,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class SocksTunBridgeLifecycleTest {
     @Test
-    fun stopAndAwaitDrainsThePollerAndIsIdempotent() {
+    fun stopAndAwaitDrainsThePollerAndIsIdempotent() = runBlocking {
         val tunPair = ParcelFileDescriptor.createSocketPair()
         val bridge = SocksTunBridge(
             vpnService = TestVpnService(),

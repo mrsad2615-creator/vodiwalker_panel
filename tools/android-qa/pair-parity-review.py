@@ -10,7 +10,8 @@ import json
 from pathlib import Path
 import shutil
 
-from PIL import Image, ImageChops, ImageEnhance, ImageStat
+from PIL import Image, ImageChops, ImageEnhance
+from parity_metrics import pixel_metrics
 
 p = argparse.ArgumentParser()
 p.add_argument('web', type=Path)
@@ -33,33 +34,6 @@ if web_inventory.get('fixtureId') != fixture['fixtureId'] or web_inventory.get('
 if any(entry.get('fixtureId') != fixture['fixtureId'] or entry.get('fixtureSha256') != fixture_sha for entry in native_entries.values()):
     raise SystemExit('Native capture fixture fingerprint does not match the checked-in fixture.')
 
-
-def pixel_metrics(left, right):
-    """Compute metrics without spatial registration, resampling, or image alignment."""
-    rgb_left = left.convert('RGB')
-    rgb_right = right.convert('RGB')
-    diff = ImageChops.difference(rgb_left, rgb_right)
-    histogram = diff.histogram()
-    pixels = rgb_left.width * rgb_left.height
-    absolute_sum = sum(value * count for value, count in enumerate(histogram))
-    channel_count = pixels * 3
-    mae = absolute_sum / channel_count
-    changed = sum(1 for pixel in diff.getdata() if max(pixel) > 16)
-    mse = sum(value * value * count for value, count in enumerate(histogram)) / channel_count
-    psnr = None if mse == 0 else 20 * __import__('math').log10(255 / (mse ** 0.5))
-    stat_a, stat_b = ImageStat.Stat(rgb_left.convert('L')), ImageStat.Stat(rgb_right.convert('L'))
-    mean_a, mean_b = stat_a.mean[0], stat_b.mean[0]
-    var_a, var_b = stat_a.var[0], stat_b.var[0]
-    covariance = sum((x - mean_a) * (y - mean_b) for x, y in zip(rgb_left.convert('L').getdata(), rgb_right.convert('L').getdata())) / pixels
-    c1, c2 = (0.01 * 255) ** 2, (0.03 * 255) ** 2
-    global_ssim = ((2 * mean_a * mean_b + c1) * (2 * covariance + c2)) / ((mean_a ** 2 + mean_b ** 2 + c1) * (var_a + var_b + c2))
-    return diff, {
-        'mae_rgb_0_255': round(mae, 6),
-        'changed_pixel_fraction_gt16': round(changed / pixels, 8),
-        'psnr_db': None if psnr is None else round(psnr, 6),
-        'global_luma_ssim': round(global_ssim, 8),
-        'metric_note': 'Global grayscale SSIM is a descriptive statistic; no threshold or visual verdict is applied.'
-    }
 
 
 def native_insets_compatible(native):

@@ -207,6 +207,8 @@ jobs:
           path: qa-output/web-parity
       - name: Install image tools for review evidence
         run: python3 -m pip install pillow
+      - name: Verify pixel-metric known answers
+        run: python3 tools/android-qa/test_parity_metrics.py
       - name: Pair captures and create unscaled metrics, overlays, and heatmaps
         run: python3 tools/android-qa/pair-parity-review.py qa-output/web-parity qa-output/native-parity qa-output/parity-review
       - uses: actions/upload-artifact@v5

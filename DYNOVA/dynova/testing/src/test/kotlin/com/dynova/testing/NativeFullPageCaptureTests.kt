@@ -125,7 +125,7 @@ class NativeFullPageCaptureTests {
                 ).background(Color(0xFF202020)).padding(top = 12.dp),
                     contentAlignment = Alignment.TopCenter) {
                     DynovaIslandCapsule(presentation = presentation, settings = rendering, coordinator = coordinator,
-                        artworkCache = coordinator.artworkCache, quickActionState = actions, screenInteractive = false,
+                        artworkCache = coordinator.artworkCache, quickActionState = actions, screenInteractive = true,
                         maxAvailableWidth = (NativeParityFixture.contentWidthDp - 24).dp, isInlinePreview = true)
                 }
             }

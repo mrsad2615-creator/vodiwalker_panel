@@ -20,6 +20,9 @@ android {
             isIncludeAndroidResources = true
             all {
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                // Robolectric's default repo1 endpoint is intermittently unavailable on CI.
+                // Maven Central's canonical endpoint hosts the same signed android-all artifacts.
+                it.systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
                 it.maxHeapSize = "2048m"
             }
         }

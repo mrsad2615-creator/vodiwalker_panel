@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">POCO Cinematic Lock Screen</string>
+    <string name="phase3_gate_message">Phase 3 — Feasibility gate.\n\nNo lock-screen features are implemented yet.\nThe system Keyguard remains the only lock.\n\nSee apps/poco-lockscreen/docs/FEASIBILITY_REPORT.md</string>
+</resources>

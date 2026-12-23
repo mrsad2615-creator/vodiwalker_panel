@@ -1,0 +1,6 @@
+// Top-level build file for the POCO Cinematic Lock Screen (Phase 1 skeleton).
+// No feature code lives here. See ../docs/ARCHITECTURE.md.
+plugins {
+    id 'com.android.application' version '8.5.2' apply false
+    id 'org.jetbrains.kotlin.android' version '1.9.24' apply false
+}

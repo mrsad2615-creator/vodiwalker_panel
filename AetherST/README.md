@@ -127,6 +127,8 @@ A unified UI layer sharing logic between Android and Desktop:
 
 The project uses **GitHub Actions** for automated Multi-APK and Desktop releases. The Android release workflow requires the Actions secrets `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD`; missing values fail validation before signing. Release signing credentials have no hard-coded defaults, and the decoded keystore is removed at the end of the workflow. Never commit the release keystore or its credentials.
 
+The VodiWalker Android preview workflow publishes the `arm64-v8a` and `universal` debug APKs as separate `.apk` assets under [VodiWalker Releases](https://github.com/mrsad2615-creator/vodiwalker_panel/releases) after the build, screenshot, test, and quality checks pass. These are preview builds, not Play Store releases.
+
 ## 💬 Community
 
 Stay updated and get support through our official channels:

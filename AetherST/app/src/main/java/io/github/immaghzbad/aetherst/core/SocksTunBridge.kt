@@ -248,18 +248,22 @@ class SocksTunBridge(
 
             try {
                 writeThread = Thread({
-                    val fos = FileOutputStream(duplicatedDescriptor.fileDescriptor)
-                    while (isRunning.get()) {
-                        try {
-                            val packet = tunOutputQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
-                            fos.write(packet)
-                            rxBytes.addAndGet(packet.size.toLong())
-                        } catch (_: InterruptedException) {
-                            break
-                        } catch (e: Exception) {
-                            if (isRunning.get()) LogRepository.w("TUN write error: ${e.message}")
-                            break
+                    try {
+                        val fos = FileOutputStream(duplicatedDescriptor.fileDescriptor)
+                        while (isRunning.get()) {
+                            try {
+                                val packet = tunOutputQueue.poll(500, TimeUnit.MILLISECONDS) ?: continue
+                                fos.write(packet)
+                                rxBytes.addAndGet(packet.size.toLong())
+                            } catch (_: InterruptedException) {
+                                break
+                            } catch (error: Exception) {
+                                if (isRunning.get()) LogRepository.w("TUN write error: ${error.message}")
+                                break
+                            }
                         }
+                    } catch (error: Exception) {
+                        if (isRunning.get()) LogRepository.w("TUN writer failed: ${error.message}")
                     }
                 }, "Aether-TunWriter").apply {
                     isDaemon = true

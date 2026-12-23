@@ -14,7 +14,7 @@ import org.robolectric.annotation.Config
 class SocksTunBridgeLifecycleTest {
     @Test
     fun stopAndAwaitDrainsThePollerAndIsIdempotent() = runBlocking {
-        val tunPair = ParcelFileDescriptor.createSocketPair()
+        val tunPair = ParcelFileDescriptor.createPipe()
         val bridge = SocksTunBridge(
             vpnService = TestVpnService(),
             tunDescriptor = tunPair[0],

@@ -1,0 +1,1964 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "ad6f122ab633e2f936940ed2ac7d6984",
+    "entities": [
+      {
+        "tableName": "user_profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profile_id` TEXT NOT NULL, `display_name` TEXT NOT NULL, `onboarding_completed` INTEGER NOT NULL, `baseline_completed` INTEGER NOT NULL, `primary_focus_lab` TEXT NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, `last_active_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`profile_id`))",
+        "fields": [
+          {
+            "fieldPath": "profileId",
+            "columnName": "profile_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "display_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "onboardingCompleted",
+            "columnName": "onboarding_completed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baselineCompleted",
+            "columnName": "baseline_completed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "primaryFocusLab",
+            "columnName": "primary_focus_lab",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "created_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastActiveEpochMs",
+            "columnName": "last_active_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "profile_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_user_profiles_created_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "created_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_user_profiles_created_at_epoch_ms` ON `user_profiles` (`created_at_epoch_ms`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "exercise_definitions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`exercise_id` TEXT NOT NULL, `laboratory_id` TEXT NOT NULL, `order_in_lab` INTEGER NOT NULL, `name_fa` TEXT NOT NULL, `name_en` TEXT NOT NULL, `tagline_fa` TEXT NOT NULL, `tagline_en` TEXT NOT NULL, `mechanism_fa` TEXT NOT NULL, `mechanism_en` TEXT NOT NULL, `limitation_fa` TEXT NOT NULL, `limitation_en` TEXT NOT NULL, `evidence_tier` TEXT NOT NULL, `target_accuracy` REAL NOT NULL, `current_difficulty_level` INTEGER NOT NULL, PRIMARY KEY(`exercise_id`))",
+        "fields": [
+          {
+            "fieldPath": "exerciseId",
+            "columnName": "exercise_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "laboratoryId",
+            "columnName": "laboratory_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orderInLab",
+            "columnName": "order_in_lab",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nameFa",
+            "columnName": "name_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nameEn",
+            "columnName": "name_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "taglineFa",
+            "columnName": "tagline_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "taglineEn",
+            "columnName": "tagline_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mechanismFa",
+            "columnName": "mechanism_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mechanismEn",
+            "columnName": "mechanism_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "limitationFa",
+            "columnName": "limitation_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "limitationEn",
+            "columnName": "limitation_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evidenceTier",
+            "columnName": "evidence_tier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetAccuracy",
+            "columnName": "target_accuracy",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "currentDifficultyLevel",
+            "columnName": "current_difficulty_level",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "exercise_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_exercise_definitions_laboratory_id_order_in_lab",
+            "unique": false,
+            "columnNames": [
+              "laboratory_id",
+              "order_in_lab"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_exercise_definitions_laboratory_id_order_in_lab` ON `exercise_definitions` (`laboratory_id`, `order_in_lab`)"
+          },
+          {
+            "name": "index_exercise_definitions_evidence_tier",
+            "unique": false,
+            "columnNames": [
+              "evidence_tier"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_exercise_definitions_evidence_tier` ON `exercise_definitions` (`evidence_tier`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "exercise_versions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`version_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `version_tag` TEXT NOT NULL, `stimulus_algorithm_hash` TEXT NOT NULL, `default_trial_count` INTEGER NOT NULL, `released_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`version_id`), FOREIGN KEY(`exercise_id`) REFERENCES `exercise_definitions`(`exercise_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "versionId",
+            "columnName": "version_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exerciseId",
+            "columnName": "exercise_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "versionTag",
+            "columnName": "version_tag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stimulusAlgorithmHash",
+            "columnName": "stimulus_algorithm_hash",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "defaultTrialCount",
+            "columnName": "default_trial_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "releasedAtEpochMs",
+            "columnName": "released_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "version_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_exercise_versions_exercise_id_version_tag",
+            "unique": true,
+            "columnNames": [
+              "exercise_id",
+              "version_tag"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_exercise_versions_exercise_id_version_tag` ON `exercise_versions` (`exercise_id`, `version_tag`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "exercise_definitions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "exercise_id"
+            ],
+            "referencedColumns": [
+              "exercise_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "exercise_sessions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`session_id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `version_id` TEXT NOT NULL, `laboratory_id` TEXT NOT NULL, `difficulty_level` INTEGER NOT NULL, `seed_domain` TEXT NOT NULL, `deterministic_seed` INTEGER NOT NULL, `is_practice` INTEGER NOT NULL, `started_at_epoch_ms` INTEGER NOT NULL, `completed_at_epoch_ms` INTEGER NOT NULL, `duration_nanos` INTEGER NOT NULL, PRIMARY KEY(`session_id`), FOREIGN KEY(`profile_id`) REFERENCES `user_profiles`(`profile_id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`exercise_id`) REFERENCES `exercise_definitions`(`exercise_id`) ON UPDATE NO ACTION ON DELETE RESTRICT, FOREIGN KEY(`version_id`) REFERENCES `exercise_versions`(`version_id`) ON UPDATE NO ACTION ON DELETE RESTRICT)",
+        "fields": [
+          {
+            "fieldPath": "sessionId",
+            "columnName": "session_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profile_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exerciseId",
+            "columnName": "exercise_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "versionId",
+            "columnName": "version_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "laboratoryId",
+            "columnName": "laboratory_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "difficultyLevel",
+            "columnName": "difficulty_level",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seedDomain",
+            "columnName": "seed_domain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deterministicSeed",
+            "columnName": "deterministic_seed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isPractice",
+            "columnName": "is_practice",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAtEpochMs",
+            "columnName": "started_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedAtEpochMs",
+            "columnName": "completed_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationNanos",
+            "columnName": "duration_nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "session_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_exercise_sessions_profile_id_started_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "profile_id",
+              "started_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_exercise_sessions_profile_id_started_at_epoch_ms` ON `exercise_sessions` (`profile_id`, `started_at_epoch_ms`)"
+          },
+          {
+            "name": "index_exercise_sessions_exercise_id_started_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "exercise_id",
+              "started_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_exercise_sessions_exercise_id_started_at_epoch_ms` ON `exercise_sessions` (`exercise_id`, `started_at_epoch_ms`)"
+          },
+          {
+            "name": "index_exercise_sessions_version_id",
+            "unique": false,
+            "columnNames": [
+              "version_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_exercise_sessions_version_id` ON `exercise_sessions` (`version_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "user_profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profile_id"
+            ],
+            "referencedColumns": [
+              "profile_id"
+            ]
+          },
+          {
+            "table": "exercise_definitions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "exercise_id"
+            ],
+            "referencedColumns": [
+              "exercise_id"
+            ]
+          },
+          {
+            "table": "exercise_versions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "version_id"
+            ],
+            "referencedColumns": [
+              "version_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "trial_events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`event_id` TEXT NOT NULL, `session_id` TEXT NOT NULL, `trial_index` INTEGER NOT NULL, `stimulus_onset_nanos` INTEGER NOT NULL, `response_timestamp_nanos` INTEGER, `reaction_time_nanos` INTEGER, `is_signal_trial` INTEGER NOT NULL, `user_responded_signal` INTEGER NOT NULL, `is_correct` INTEGER NOT NULL, `condition_tag` TEXT NOT NULL, `eccentricity_deg` REAL NOT NULL, `outlier_flag` TEXT NOT NULL, `payload_json` TEXT NOT NULL, PRIMARY KEY(`event_id`), FOREIGN KEY(`session_id`) REFERENCES `exercise_sessions`(`session_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "eventId",
+            "columnName": "event_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "session_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trialIndex",
+            "columnName": "trial_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "stimulusOnsetNanos",
+            "columnName": "stimulus_onset_nanos",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "responseTimestampNanos",
+            "columnName": "response_timestamp_nanos",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "reactionTimeNanos",
+            "columnName": "reaction_time_nanos",
+            "affinity": "INTEGER",
+            "notNull": false
+          },
+          {
+            "fieldPath": "isSignalTrial",
+            "columnName": "is_signal_trial",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userRespondedSignal",
+            "columnName": "user_responded_signal",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isCorrect",
+            "columnName": "is_correct",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "conditionTag",
+            "columnName": "condition_tag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eccentricityDeg",
+            "columnName": "eccentricity_deg",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outlierFlag",
+            "columnName": "outlier_flag",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "payloadJson",
+            "columnName": "payload_json",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "event_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_trial_events_session_id_trial_index",
+            "unique": true,
+            "columnNames": [
+              "session_id",
+              "trial_index"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_trial_events_session_id_trial_index` ON `trial_events` (`session_id`, `trial_index`)"
+          },
+          {
+            "name": "index_trial_events_outlier_flag",
+            "unique": false,
+            "columnNames": [
+              "outlier_flag"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_trial_events_outlier_flag` ON `trial_events` (`outlier_flag`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "exercise_sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "session_id"
+            ],
+            "referencedColumns": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "session_metrics",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`metric_id` TEXT NOT NULL, `session_id` TEXT NOT NULL, `accuracy` REAL NOT NULL, `primary_score` REAL NOT NULL, `d_prime` REAL, `response_bias_beta` REAL, `median_rt_ms` REAL, `iqr_rt_ms` REAL, `inverse_efficiency_ms` REAL, `cowan_k` REAL, `switch_cost_ms` REAL, `congruence_effect_ms` REAL, `net_wpm` REAL, `gross_wpm` REAL, `iki_cv` REAL, `effective_reading_rate` REAL, `is_valid_for_personal_record` INTEGER NOT NULL, `extended_metrics_json` TEXT NOT NULL, PRIMARY KEY(`metric_id`), FOREIGN KEY(`session_id`) REFERENCES `exercise_sessions`(`session_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "metricId",
+            "columnName": "metric_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "session_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accuracy",
+            "columnName": "accuracy",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "primaryScore",
+            "columnName": "primary_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dPrime",
+            "columnName": "d_prime",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "responseBiasBeta",
+            "columnName": "response_bias_beta",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "medianRtMs",
+            "columnName": "median_rt_ms",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "iqrRtMs",
+            "columnName": "iqr_rt_ms",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "inverseEfficiencyMs",
+            "columnName": "inverse_efficiency_ms",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "cowanK",
+            "columnName": "cowan_k",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "switchCostMs",
+            "columnName": "switch_cost_ms",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "congruenceEffectMs",
+            "columnName": "congruence_effect_ms",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "netWpm",
+            "columnName": "net_wpm",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "grossWpm",
+            "columnName": "gross_wpm",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "ikiCv",
+            "columnName": "iki_cv",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "effectiveReadingRate",
+            "columnName": "effective_reading_rate",
+            "affinity": "REAL",
+            "notNull": false
+          },
+          {
+            "fieldPath": "isValidForPersonalRecord",
+            "columnName": "is_valid_for_personal_record",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "extendedMetricsJson",
+            "columnName": "extended_metrics_json",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "metric_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_session_metrics_session_id",
+            "unique": true,
+            "columnNames": [
+              "session_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_session_metrics_session_id` ON `session_metrics` (`session_id`)"
+          },
+          {
+            "name": "index_session_metrics_primary_score",
+            "unique": false,
+            "columnNames": [
+              "primary_score"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_session_metrics_primary_score` ON `session_metrics` (`primary_score`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "exercise_sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "session_id"
+            ],
+            "referencedColumns": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "assessments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`assessment_id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `assessment_type` TEXT NOT NULL, `seed_domain` TEXT NOT NULL, `started_at_epoch_ms` INTEGER NOT NULL, `completed_at_epoch_ms` INTEGER NOT NULL, `composite_index` REAL NOT NULL, PRIMARY KEY(`assessment_id`), FOREIGN KEY(`profile_id`) REFERENCES `user_profiles`(`profile_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "assessmentId",
+            "columnName": "assessment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profile_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assessmentType",
+            "columnName": "assessment_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seedDomain",
+            "columnName": "seed_domain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startedAtEpochMs",
+            "columnName": "started_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedAtEpochMs",
+            "columnName": "completed_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "compositeIndex",
+            "columnName": "composite_index",
+            "affinity": "REAL",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "assessment_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_assessments_profile_id_completed_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "profile_id",
+              "completed_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_assessments_profile_id_completed_at_epoch_ms` ON `assessments` (`profile_id`, `completed_at_epoch_ms`)"
+          },
+          {
+            "name": "index_assessments_assessment_type",
+            "unique": false,
+            "columnNames": [
+              "assessment_type"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_assessments_assessment_type` ON `assessments` (`assessment_type`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "user_profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profile_id"
+            ],
+            "referencedColumns": [
+              "profile_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "assessment_results",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`result_id` TEXT NOT NULL, `assessment_id` TEXT NOT NULL, `laboratory_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `normalized_score` REAL NOT NULL, `accuracy` REAL NOT NULL, `median_rt_ms` REAL NOT NULL, `diagnostic_note_fa` TEXT NOT NULL, `diagnostic_note_en` TEXT NOT NULL, PRIMARY KEY(`result_id`), FOREIGN KEY(`assessment_id`) REFERENCES `assessments`(`assessment_id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`exercise_id`) REFERENCES `exercise_definitions`(`exercise_id`) ON UPDATE NO ACTION ON DELETE RESTRICT)",
+        "fields": [
+          {
+            "fieldPath": "resultId",
+            "columnName": "result_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "assessmentId",
+            "columnName": "assessment_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "laboratoryId",
+            "columnName": "laboratory_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exerciseId",
+            "columnName": "exercise_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "normalizedScore",
+            "columnName": "normalized_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "accuracy",
+            "columnName": "accuracy",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "medianRtMs",
+            "columnName": "median_rt_ms",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "diagnosticNoteFa",
+            "columnName": "diagnostic_note_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "diagnosticNoteEn",
+            "columnName": "diagnostic_note_en",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "result_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_assessment_results_assessment_id_laboratory_id",
+            "unique": false,
+            "columnNames": [
+              "assessment_id",
+              "laboratory_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_assessment_results_assessment_id_laboratory_id` ON `assessment_results` (`assessment_id`, `laboratory_id`)"
+          },
+          {
+            "name": "index_assessment_results_exercise_id",
+            "unique": false,
+            "columnNames": [
+              "exercise_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_assessment_results_exercise_id` ON `assessment_results` (`exercise_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "assessments",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "assessment_id"
+            ],
+            "referencedColumns": [
+              "assessment_id"
+            ]
+          },
+          {
+            "table": "exercise_definitions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "exercise_id"
+            ],
+            "referencedColumns": [
+              "exercise_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "baseline_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`baseline_id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `laboratory_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `initial_difficulty` INTEGER NOT NULL, `baseline_primary_score` REAL NOT NULL, `baseline_accuracy` REAL NOT NULL, `recorded_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`baseline_id`), FOREIGN KEY(`profile_id`) REFERENCES `user_profiles`(`profile_id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`exercise_id`) REFERENCES `exercise_definitions`(`exercise_id`) ON UPDATE NO ACTION ON DELETE RESTRICT)",
+        "fields": [
+          {
+            "fieldPath": "baselineId",
+            "columnName": "baseline_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profile_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "laboratoryId",
+            "columnName": "laboratory_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exerciseId",
+            "columnName": "exercise_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "initialDifficulty",
+            "columnName": "initial_difficulty",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baselinePrimaryScore",
+            "columnName": "baseline_primary_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baselineAccuracy",
+            "columnName": "baseline_accuracy",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recordedAtEpochMs",
+            "columnName": "recorded_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "baseline_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_baseline_records_profile_id_exercise_id",
+            "unique": true,
+            "columnNames": [
+              "profile_id",
+              "exercise_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_baseline_records_profile_id_exercise_id` ON `baseline_records` (`profile_id`, `exercise_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "user_profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profile_id"
+            ],
+            "referencedColumns": [
+              "profile_id"
+            ]
+          },
+          {
+            "table": "exercise_definitions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "exercise_id"
+            ],
+            "referencedColumns": [
+              "exercise_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "adaptation_decisions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`decision_id` TEXT NOT NULL, `session_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `previous_difficulty` INTEGER NOT NULL, `recommended_difficulty` INTEGER NOT NULL, `effective_difficulty` INTEGER NOT NULL, `staircase_estimate` REAL NOT NULL, `quest_posterior_mean` REAL NOT NULL, `quest_posterior_sd` REAL NOT NULL, `fatigue_detected` INTEGER NOT NULL, `confidence_score` REAL NOT NULL, `user_action` TEXT NOT NULL, `rationale_fa` TEXT NOT NULL, `rationale_en` TEXT NOT NULL, `factors_fa` TEXT NOT NULL, `factors_en` TEXT NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`decision_id`), FOREIGN KEY(`session_id`) REFERENCES `exercise_sessions`(`session_id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`exercise_id`) REFERENCES `exercise_definitions`(`exercise_id`) ON UPDATE NO ACTION ON DELETE RESTRICT)",
+        "fields": [
+          {
+            "fieldPath": "decisionId",
+            "columnName": "decision_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionId",
+            "columnName": "session_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exerciseId",
+            "columnName": "exercise_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "previousDifficulty",
+            "columnName": "previous_difficulty",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recommendedDifficulty",
+            "columnName": "recommended_difficulty",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "effectiveDifficulty",
+            "columnName": "effective_difficulty",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "staircaseEstimate",
+            "columnName": "staircase_estimate",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "questPosteriorMean",
+            "columnName": "quest_posterior_mean",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "questPosteriorSd",
+            "columnName": "quest_posterior_sd",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fatigueDetected",
+            "columnName": "fatigue_detected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confidenceScore",
+            "columnName": "confidence_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "userAction",
+            "columnName": "user_action",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rationaleFa",
+            "columnName": "rationale_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rationaleEn",
+            "columnName": "rationale_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "factorsFa",
+            "columnName": "factors_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "factorsEn",
+            "columnName": "factors_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "created_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "decision_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_adaptation_decisions_session_id",
+            "unique": true,
+            "columnNames": [
+              "session_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_adaptation_decisions_session_id` ON `adaptation_decisions` (`session_id`)"
+          },
+          {
+            "name": "index_adaptation_decisions_exercise_id_created_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "exercise_id",
+              "created_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_adaptation_decisions_exercise_id_created_at_epoch_ms` ON `adaptation_decisions` (`exercise_id`, `created_at_epoch_ms`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "exercise_sessions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "session_id"
+            ],
+            "referencedColumns": [
+              "session_id"
+            ]
+          },
+          {
+            "table": "exercise_definitions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "exercise_id"
+            ],
+            "referencedColumns": [
+              "exercise_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "training_plans",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`plan_id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `title_fa` TEXT NOT NULL, `title_en` TEXT NOT NULL, `goal_focus_lab` TEXT NOT NULL, `target_days_per_week` INTEGER NOT NULL, `rest_days_mask` TEXT NOT NULL, `is_active` INTEGER NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`plan_id`), FOREIGN KEY(`profile_id`) REFERENCES `user_profiles`(`profile_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "planId",
+            "columnName": "plan_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profile_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titleFa",
+            "columnName": "title_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titleEn",
+            "columnName": "title_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "goalFocusLab",
+            "columnName": "goal_focus_lab",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetDaysPerWeek",
+            "columnName": "target_days_per_week",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "restDaysMask",
+            "columnName": "rest_days_mask",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isActive",
+            "columnName": "is_active",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "created_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "plan_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_training_plans_profile_id_is_active",
+            "unique": false,
+            "columnNames": [
+              "profile_id",
+              "is_active"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_training_plans_profile_id_is_active` ON `training_plans` (`profile_id`, `is_active`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "user_profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profile_id"
+            ],
+            "referencedColumns": [
+              "profile_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "training_plan_items",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`item_id` TEXT NOT NULL, `plan_id` TEXT NOT NULL, `day_of_week` INTEGER NOT NULL, `slot_order` INTEGER NOT NULL, `exercise_id` TEXT NOT NULL, `target_minutes` INTEGER NOT NULL, `completed_this_cycle` INTEGER NOT NULL, PRIMARY KEY(`item_id`), FOREIGN KEY(`plan_id`) REFERENCES `training_plans`(`plan_id`) ON UPDATE NO ACTION ON DELETE CASCADE, FOREIGN KEY(`exercise_id`) REFERENCES `exercise_definitions`(`exercise_id`) ON UPDATE NO ACTION ON DELETE RESTRICT)",
+        "fields": [
+          {
+            "fieldPath": "itemId",
+            "columnName": "item_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "planId",
+            "columnName": "plan_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "dayOfWeek",
+            "columnName": "day_of_week",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slotOrder",
+            "columnName": "slot_order",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exerciseId",
+            "columnName": "exercise_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "targetMinutes",
+            "columnName": "target_minutes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedThisCycle",
+            "columnName": "completed_this_cycle",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "item_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_training_plan_items_plan_id_day_of_week_slot_order",
+            "unique": false,
+            "columnNames": [
+              "plan_id",
+              "day_of_week",
+              "slot_order"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_training_plan_items_plan_id_day_of_week_slot_order` ON `training_plan_items` (`plan_id`, `day_of_week`, `slot_order`)"
+          },
+          {
+            "name": "index_training_plan_items_exercise_id",
+            "unique": false,
+            "columnNames": [
+              "exercise_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_training_plan_items_exercise_id` ON `training_plan_items` (`exercise_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "training_plans",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "plan_id"
+            ],
+            "referencedColumns": [
+              "plan_id"
+            ]
+          },
+          {
+            "table": "exercise_definitions",
+            "onDelete": "RESTRICT",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "exercise_id"
+            ],
+            "referencedColumns": [
+              "exercise_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "achievements",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`achievement_id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `title_fa` TEXT NOT NULL, `title_en` TEXT NOT NULL, `criterion_fa` TEXT NOT NULL, `criterion_en` TEXT NOT NULL, `progress_ratio` REAL NOT NULL, `unlocked_at_epoch_ms` INTEGER, PRIMARY KEY(`achievement_id`), FOREIGN KEY(`profile_id`) REFERENCES `user_profiles`(`profile_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "achievementId",
+            "columnName": "achievement_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profile_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titleFa",
+            "columnName": "title_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "titleEn",
+            "columnName": "title_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criterionFa",
+            "columnName": "criterion_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criterionEn",
+            "columnName": "criterion_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "progressRatio",
+            "columnName": "progress_ratio",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "unlockedAtEpochMs",
+            "columnName": "unlocked_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": false
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "achievement_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_achievements_profile_id_unlocked_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "profile_id",
+              "unlocked_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_achievements_profile_id_unlocked_at_epoch_ms` ON `achievements` (`profile_id`, `unlocked_at_epoch_ms`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "user_profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profile_id"
+            ],
+            "referencedColumns": [
+              "profile_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "scientific_references",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`ref_id` TEXT NOT NULL, `authors` TEXT NOT NULL, `publication_year` INTEGER NOT NULL, `title` TEXT NOT NULL, `journal` TEXT NOT NULL, `doi` TEXT NOT NULL, `pmid` TEXT, `evidence_tier` TEXT NOT NULL, `key_finding_fa` TEXT NOT NULL, `key_finding_en` TEXT NOT NULL, PRIMARY KEY(`ref_id`))",
+        "fields": [
+          {
+            "fieldPath": "refId",
+            "columnName": "ref_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "authors",
+            "columnName": "authors",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "publicationYear",
+            "columnName": "publication_year",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "journal",
+            "columnName": "journal",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "doi",
+            "columnName": "doi",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pmid",
+            "columnName": "pmid",
+            "affinity": "TEXT",
+            "notNull": false
+          },
+          {
+            "fieldPath": "evidenceTier",
+            "columnName": "evidence_tier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "keyFindingFa",
+            "columnName": "key_finding_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "keyFindingEn",
+            "columnName": "key_finding_en",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "ref_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_scientific_references_doi",
+            "unique": true,
+            "columnNames": [
+              "doi"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_scientific_references_doi` ON `scientific_references` (`doi`)"
+          },
+          {
+            "name": "index_scientific_references_evidence_tier",
+            "unique": false,
+            "columnNames": [
+              "evidence_tier"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_scientific_references_evidence_tier` ON `scientific_references` (`evidence_tier`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "evidence_records",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`record_id` TEXT NOT NULL, `exercise_id` TEXT NOT NULL, `outcome_name_fa` TEXT NOT NULL, `outcome_name_en` TEXT NOT NULL, `evidence_tier` TEXT NOT NULL, `transfer_scope` TEXT NOT NULL, `reference_ids` TEXT NOT NULL, `limitation_note_fa` TEXT NOT NULL, `limitation_note_en` TEXT NOT NULL, PRIMARY KEY(`record_id`), FOREIGN KEY(`exercise_id`) REFERENCES `exercise_definitions`(`exercise_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "recordId",
+            "columnName": "record_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exerciseId",
+            "columnName": "exercise_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outcomeNameFa",
+            "columnName": "outcome_name_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "outcomeNameEn",
+            "columnName": "outcome_name_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evidenceTier",
+            "columnName": "evidence_tier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "transferScope",
+            "columnName": "transfer_scope",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "referenceIds",
+            "columnName": "reference_ids",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "limitationNoteFa",
+            "columnName": "limitation_note_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "limitationNoteEn",
+            "columnName": "limitation_note_en",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "record_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_evidence_records_exercise_id_transfer_scope",
+            "unique": false,
+            "columnNames": [
+              "exercise_id",
+              "transfer_scope"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_evidence_records_exercise_id_transfer_scope` ON `evidence_records` (`exercise_id`, `transfer_scope`)"
+          },
+          {
+            "name": "index_evidence_records_evidence_tier",
+            "unique": false,
+            "columnNames": [
+              "evidence_tier"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_evidence_records_evidence_tier` ON `evidence_records` (`evidence_tier`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "exercise_definitions",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "exercise_id"
+            ],
+            "referencedColumns": [
+              "exercise_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "reading_contents",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`passage_id` TEXT NOT NULL, `language` TEXT NOT NULL, `title` TEXT NOT NULL, `category_fa` TEXT NOT NULL, `category_en` TEXT NOT NULL, `difficulty_band` INTEGER NOT NULL, `word_count` INTEGER NOT NULL, `readability_score` REAL NOT NULL, `body_text` TEXT NOT NULL, `recall_keywords` TEXT NOT NULL, PRIMARY KEY(`passage_id`))",
+        "fields": [
+          {
+            "fieldPath": "passageId",
+            "columnName": "passage_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "title",
+            "columnName": "title",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryFa",
+            "columnName": "category_fa",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoryEn",
+            "columnName": "category_en",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "difficultyBand",
+            "columnName": "difficulty_band",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "wordCount",
+            "columnName": "word_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "readabilityScore",
+            "columnName": "readability_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bodyText",
+            "columnName": "body_text",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "recallKeywords",
+            "columnName": "recall_keywords",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "passage_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_reading_contents_language_difficulty_band",
+            "unique": false,
+            "columnNames": [
+              "language",
+              "difficulty_band"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reading_contents_language_difficulty_band` ON `reading_contents` (`language`, `difficulty_band`)"
+          }
+        ],
+        "foreignKeys": []
+      },
+      {
+        "tableName": "reading_questions",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`question_id` TEXT NOT NULL, `passage_id` TEXT NOT NULL, `cognitive_type` TEXT NOT NULL, `prompt` TEXT NOT NULL, `options` TEXT NOT NULL, `correct_option_index` INTEGER NOT NULL, `explanation` TEXT NOT NULL, PRIMARY KEY(`question_id`), FOREIGN KEY(`passage_id`) REFERENCES `reading_contents`(`passage_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "questionId",
+            "columnName": "question_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "passageId",
+            "columnName": "passage_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cognitiveType",
+            "columnName": "cognitive_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "prompt",
+            "columnName": "prompt",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "options",
+            "columnName": "options",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "correctOptionIndex",
+            "columnName": "correct_option_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "explanation",
+            "columnName": "explanation",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "question_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_reading_questions_passage_id",
+            "unique": false,
+            "columnNames": [
+              "passage_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_reading_questions_passage_id` ON `reading_questions` (`passage_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "reading_contents",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "passage_id"
+            ],
+            "referencedColumns": [
+              "passage_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "user_preferences",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`preference_id` TEXT NOT NULL, `profile_id` TEXT NOT NULL, `language` TEXT NOT NULL, `dark_theme_enabled` INTEGER NOT NULL, `rendering_tier` TEXT NOT NULL, `font_scale_multiplier` REAL NOT NULL, `tactile_sfx_volume` REAL NOT NULL, `ambient_drone_volume` REAL NOT NULL, `haptics_enabled` INTEGER NOT NULL, `custom_typing_corpus` TEXT NOT NULL, `updated_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`preference_id`), FOREIGN KEY(`profile_id`) REFERENCES `user_profiles`(`profile_id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        "fields": [
+          {
+            "fieldPath": "preferenceId",
+            "columnName": "preference_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "profileId",
+            "columnName": "profile_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "darkThemeEnabled",
+            "columnName": "dark_theme_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "renderingTier",
+            "columnName": "rendering_tier",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fontScaleMultiplier",
+            "columnName": "font_scale_multiplier",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tactileSfxVolume",
+            "columnName": "tactile_sfx_volume",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ambientDroneVolume",
+            "columnName": "ambient_drone_volume",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hapticsEnabled",
+            "columnName": "haptics_enabled",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "customTypingCorpus",
+            "columnName": "custom_typing_corpus",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAtEpochMs",
+            "columnName": "updated_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "preference_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_user_preferences_profile_id",
+            "unique": true,
+            "columnNames": [
+              "profile_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_user_preferences_profile_id` ON `user_preferences` (`profile_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "user_profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profile_id"
+            ],
+            "referencedColumns": [
+              "profile_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "backup_metadata",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`backup_id` TEXT NOT NULL, `operation_type` TEXT NOT NULL, `schema_version` INTEGER NOT NULL, `sha256_checksum` TEXT NOT NULL, `session_record_count` INTEGER NOT NULL, `trial_event_count` INTEGER NOT NULL, `byte_size` INTEGER NOT NULL, `integrity_verified` INTEGER NOT NULL, `created_at_epoch_ms` INTEGER NOT NULL, PRIMARY KEY(`backup_id`))",
+        "fields": [
+          {
+            "fieldPath": "backupId",
+            "columnName": "backup_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "operationType",
+            "columnName": "operation_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "schemaVersion",
+            "columnName": "schema_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sha256Checksum",
+            "columnName": "sha256_checksum",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sessionRecordCount",
+            "columnName": "session_record_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "trialEventCount",
+            "columnName": "trial_event_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "byteSize",
+            "columnName": "byte_size",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "integrityVerified",
+            "columnName": "integrity_verified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAtEpochMs",
+            "columnName": "created_at_epoch_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "backup_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_backup_metadata_created_at_epoch_ms",
+            "unique": false,
+            "columnNames": [
+              "created_at_epoch_ms"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_backup_metadata_created_at_epoch_ms` ON `backup_metadata` (`created_at_epoch_ms`)"
+          }
+        ],
+        "foreignKeys": []
+      }
+    ],
+    "views": [],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'ad6f122ab633e2f936940ed2ac7d6984')"
+    ]
+  }
+}

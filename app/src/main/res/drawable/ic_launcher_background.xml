@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Warm obsidian ground for the mark: a vertical gradient, a faint orbit, and a
+     specular sheen in the upper left. No flat fill, no cold hex. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="0"
+                android:endY="108"
+                android:startColor="#2A2420"
+                android:centerColor="#1D1916"
+                android:endColor="#120F0D" />
+        </aapt:attr>
+    </path>
+
+    <path
+        android:pathData="M54,16 A38,38 0 1,1 53.99,16 Z"
+        android:strokeColor="#14F4EFE6"
+        android:strokeWidth="1" />
+
+    <path android:pathData="M0,0 L74,0 L34,108 L0,108 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="0"
+                android:endX="74"
+                android:endY="108"
+                android:startColor="#12FFFFFF"
+                android:endColor="#00FFFFFF" />
+        </aapt:attr>
+    </path>
+</vector>

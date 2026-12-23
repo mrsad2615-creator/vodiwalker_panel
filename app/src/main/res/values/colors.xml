@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app's own palette, exposed to the platform layer (window, splash, icon).
+     These are the same values as NexusPalette: warm obsidian and raw cashmere,
+     no cold blue anywhere. -->
+<resources>
+    <color name="hadaf_obsidian">#161311</color>
+    <color name="hadaf_surface">#221E1B</color>
+    <color name="hadaf_linen">#F4EFE6</color>
+    <color name="hadaf_ink_secondary">#C6BCAC</color>
+
+    <color name="hadaf_studio_vision">#D4725C</color>
+    <color name="hadaf_studio_type">#548C73</color>
+    <color name="hadaf_studio_read">#C88B3E</color>
+    <color name="hadaf_studio_brain">#8B6A9F</color>
+</resources>

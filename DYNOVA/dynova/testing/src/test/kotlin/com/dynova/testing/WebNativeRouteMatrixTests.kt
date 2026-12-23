@@ -44,7 +44,9 @@ class WebNativeRouteMatrixTests {
         val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = 31, attachOverlayWindow = true)
         harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
         rule.setContent { DynovaAppRoot(harness.deps) }
-        rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag("screen_DASHBOARD"))).performScrollTo().performClick()
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("home_quick_start")
+        rule.waitForIdle()
+        rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag("screen_DASHBOARD"))).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("screen_$route", useUnmergedTree = true).assertExists()
     }

@@ -81,7 +81,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/android-qa/publish-review-images.py 'Review images: native QA captures' DYNOVA/dynova/testing/build/reports/native-parity 0.75
+          python3 tools/android-qa/publish-review-images.py 'Review images: native QA captures' DYNOVA/dynova/testing/build/reports/native-parity 0.50
       - name: Require complete web parity before building Android
         if: (github.ref_name == 'arena/fe082a9b-vodiwalker-panel' || github.ref_name == 'arena/c58cca3c-vodiwalker-panel') && !(github.event_name == 'workflow_dispatch' && inputs.device_test_candidate)
         working-directory: ${{ github.workspace }}
@@ -174,7 +174,7 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/android-qa/publish-review-images.py 'Review images: web reference' qa-output/web-parity 0.80
+          python3 tools/android-qa/publish-review-images.py 'Review images: web reference' qa-output/web-parity 1.0
       - name: Upload preview evidence
         if: always()
         uses: actions/upload-artifact@v5
@@ -215,8 +215,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          python3 tools/android-qa/publish-review-images.py 'Review images: paired web reference' qa-output/web-parity 0.80
-          python3 tools/android-qa/publish-review-images.py 'Review images: paired native render' qa-output/native-parity 0.75
+          python3 tools/android-qa/publish-review-images.py 'Review images: paired web reference' qa-output/web-parity 1.0
+          python3 tools/android-qa/publish-review-images.py 'Review images: paired native render' qa-output/native-parity 0.50
       - name: Review routes-fa batch 1
         run: python3 tools/android-qa/review-thumbnails.py routes-fa 0
       - name: Review routes-fa batch 2

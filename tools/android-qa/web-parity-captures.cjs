@@ -31,7 +31,9 @@ const coverage = require('../../docs/android-parity-status.json');
         await dispatch({ type: 'NAVIGATE', screen: route });
         await page.waitForFunction(screen => window.__dynovaStore.screen === screen, route);
         const name = route === 'ACTIVITY_LIBRARY' ? 'ACTIVITY_HUB' : route;
-        await shot(page.locator('#app'), `routes-${locale}/${name}.png`);
+        // Capture only the app viewport. #app also contains the preview workbench toolbar,
+        // phone bezel and device chrome, none of which exist in the native Compose host.
+        await shot(page.locator('.phone-app-body'), `routes-${locale}/${name}.png`);
       }
     }
     await dispatch({ type: 'NAVIGATE', screen: 'DASHBOARD' });

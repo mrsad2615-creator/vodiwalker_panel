@@ -5,6 +5,22 @@ package=com.dynova.island.motion202612c
 apk=DYNOVA/dynova/app/build/outputs/apk/debug/app-debug.apk
 mkdir -p qa-output/android
 adb wait-for-device
+# Preserve diagnostics even when a tap, accessibility assertion, or live-inset validation fails.
+# The upload step runs with `if: always()`, so this keeps independent failure evidence available.
+collect_failure_evidence() {
+  set +e
+  adb get-state >/dev/null 2>&1 || return 0
+  adb logcat -d -v threadtime > qa-output/android/logcat.txt 2>&1
+  adb shell dumpsys activity activities > qa-output/android/activity-state.txt 2>&1
+  adb shell dumpsys window windows > qa-output/android/window-state.txt 2>&1
+  adb exec-out screencap -p > qa-output/android/failure.png 2>/dev/null
+}
+trap collect_failure_evidence EXIT
+# The headless API 31 AVD boots with gestural navigation, which exposes a visible gesture
+# affordance but reports a zero navigation-bar inset. Use Android's real three-button SystemUI
+# overlay so WindowInsets reports the actual navigation-bar region; never synthesize inset values.
+adb shell cmd overlay enable --user 0 com.android.internal.systemui.navbar.threebutton
+adb shell settings put secure navigation_mode 0
 adb shell settings put global window_animation_scale 1
 adb shell settings put global transition_animation_scale 1
 adb shell settings put global animator_duration_scale 1

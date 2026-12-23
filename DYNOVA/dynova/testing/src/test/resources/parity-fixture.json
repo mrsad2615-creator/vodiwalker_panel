@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "fixtureId": "dynova-api31-xhdpi-393x873-v1",
+  "fixtureId": "dynova-api31-xhdpi-393x873-content817-v1",
   "display": {
     "physicalWidthPx": 786,
     "physicalHeightPx": 1746,
@@ -13,24 +13,24 @@
     "heightDp": 873,
     "density": 2.0,
     "statusBarDp": 24,
-    "navigationBarDp": 24,
+    "navigationBarDp": 32,
     "contentWidthDp": 393,
-    "contentHeightDp": 873
+    "contentHeightDp": 817
   },
   "web": {
     "viewportCssPx": { "width": 1200, "height": 1400 },
     "deviceScaleFactor": 2,
     "deviceProfile": "POCO_440",
     "deviceProfilePurpose": "Cutout and visual profile only; geometry is set by this API-31 xhdpi fixture.",
-    "captureTarget": "phone-app-body",
-    "systemInsetsDp": { "top": 24, "bottom": 24 }
+    "captureTarget": "phone-app-body content bounds excluding the 24dp top and 32dp bottom system insets",
+    "systemInsetsDp": { "top": 24, "bottom": 32 }
   },
   "native": {
     "apiLevel": 31,
     "qualifiers": "w393dp-h873dp-xhdpi",
     "expectedDensityDpi": 320,
-    "expectedCapturePx": { "width": 786, "height": 1746 },
-    "insetsSource": "captured Android WindowInsets; the comparison gate must reject missing or mismatched insets"
+    "expectedCapturePx": { "width": 786, "height": 1634 },
+    "insetsSource": "captured from Android WindowInsets; expected top 48px and bottom 64px at xhdpi"
   },
   "app": {
     "theme": "NOIR_GLASS",

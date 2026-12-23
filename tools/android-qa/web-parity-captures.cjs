@@ -80,20 +80,23 @@ const stable = value => Array.isArray(value)
     if (Math.abs(geometry.scale - 1) > 0.002 ||
         Math.abs(geometry.screenRect.width - expectedScreen.widthDp) > 0.5 ||
         Math.abs(geometry.screenRect.height - expectedScreen.heightDp) > 0.5 ||
-        Math.abs(geometry.bodyRect.width - expectedScreen.contentWidthDp) > 0.5 ||
-        Math.abs(geometry.bodyRect.height - expectedScreen.contentHeightDp) > 0.5 ||
+        Math.abs(geometry.bodyRect.width - expectedScreen.widthDp) > 0.5 ||
+        Math.abs(geometry.bodyRect.height - expectedScreen.heightDp) > 0.5 ||
         geometry.dpr !== fixture.web.deviceScaleFactor) {
       throw new Error(`Web viewport contract mismatch: ${JSON.stringify(geometry)}`);
     }
     const routeClip = {
       x: Math.round(geometry.bodyRect.x),
-      y: Math.round(geometry.bodyRect.y),
+      y: Math.round(geometry.bodyRect.y + fixture.web.systemInsetsDp.top),
       width: expectedScreen.contentWidthDp,
       height: expectedScreen.contentHeightDp
     };
+    if (routeClip.height !== expectedScreen.heightDp - fixture.web.systemInsetsDp.top - fixture.web.systemInsetsDp.bottom) {
+      throw new Error('Fixture content bounds are inconsistent with its top and bottom system insets.');
+    }
     const expectedRaster = fixture.native.expectedCapturePx;
     if (routeClip.width * geometry.dpr !== expectedRaster.width || routeClip.height * geometry.dpr !== expectedRaster.height) {
-      throw new Error('Web raster dimensions differ from the shared native capture fixture.');
+      throw new Error('Web raster dimensions differ from the shared native content capture fixture.');
     }
 
     const record = async (file, state, captureBoundsCssPx = routeClip) => {

@@ -10,9 +10,12 @@ import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.hasScrollToIndexAction
 import com.dynova.domain.model.IslandVisualSize
 import com.dynova.domain.model.IslandDisplayState
+import com.dynova.overlay.ActiveOverlayEngine
+import com.dynova.overlay.DynovaOverlayRuntime
 import com.dynova.overlay.TestScenario
 import com.dynova.domain.model.AppLanguage
 import com.dynova.presentation.DynovaAppRoot
+import org.junit.After
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -26,6 +29,11 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [31], qualifiers = "w393dp-h873dp-xhdpi")
 class DynovaTitaniumUiTests {
     @get:Rule val rule = createComposeRule()
+
+    @After fun clearFakeOverlayWindow() {
+        DynovaOverlayRuntime.reportEngineWindowAttached(ActiveOverlayEngine.SUPER_STATUS_BAR, attached = false)
+        DynovaOverlayRuntime.reportEngineWindowAttached(ActiveOverlayEngine.FLOATING_SAFE, attached = false)
+    }
 
     @Test fun bothModesOpenActivityPanelOnFirstTap() {
         val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.PERSIAN, true)
@@ -83,7 +91,7 @@ class DynovaTitaniumUiTests {
     }
 
     @Test fun dashboardIslandStatusMatchesWebReadyAndHiddenStateVocabulary() {
-        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, attachOverlayWindow = true)
         rule.setContent { DynovaAppRoot(h.deps) }
         rule.onNodeWithTag("home_island_status").assertTextEquals("Island ready")
 

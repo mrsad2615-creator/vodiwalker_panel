@@ -298,8 +298,9 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     }
     val movieActive = settings.movieModeActive()
     val windowAttached = attachedEngine != ActiveOverlayEngine.NONE
+    val hasNoActiveActivity = presentation.primaryActivity == null && presentation.allActiveActivities.isEmpty()
     val previewReady = permission.anyOverlayReady && settings.islandEnabled && !settings.temporarilyHidden &&
-        !movieActive && presentation.displayState != com.dynova.domain.model.IslandDisplayState.HIDDEN
+        !movieActive && (presentation.displayState != com.dynova.domain.model.IslandDisplayState.HIDDEN || hasNoActiveActivity)
     val windowVisible = settings.islandEnabled && permission.anyOverlayReady && windowAttached && screenOn &&
         !settings.temporarilyHidden && !movieActive &&
         presentation.displayState != com.dynova.domain.model.IslandDisplayState.HIDDEN

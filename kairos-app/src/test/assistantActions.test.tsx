@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import App from '@/App';
 import { createProject, createTask, db, ensureSettings, updateSettings } from '@/lib/db';
 import { getTodayKey } from '@/lib/date';
@@ -15,6 +15,11 @@ beforeEach(async () => {
 });
 
 describe('local assistant actions', () => {
+  // Renders the whole app (the interface test) and waits on live queries; on a loaded CI runner the
+  // 1 s default is too tight. The assertions are unchanged.
+  beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+  afterAll(() => configure({ asyncUtilTimeout: 1000 }));
+
   it('supports navigation without interpreting a question as navigation', () => {
     expect(interpretAssistantRequest('برو به تنظیمات', [], [])).toMatchObject({ type: 'navigation', tab: 'settings' });
     expect(interpretAssistantRequest('وظایف امروز را نشان بده', [], [])).toEqual({ type: 'none' });

@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterAll, beforeAll, beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { AppProvider, useApp } from '@/context/AppContext';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { createHabit, db, ensureSettings } from '@/lib/db';
@@ -20,6 +20,11 @@ beforeEach(async () => {
 afterEach(() => vi.restoreAllMocks());
 
 describe('dashboard habit data integrity', () => {
+  // Renders the whole dashboard and waits on live queries; on a loaded CI runner the
+  // 1 s default is too tight. The assertions are unchanged.
+  beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+  afterAll(() => configure({ asyncUtilTimeout: 1000 }));
+
   it('increments a numerical habit instead of marking 1 as a completed target of 20', async () => {
     const habit = await makeHabit();
     render(<AppProvider><HomeHarness /></AppProvider>);

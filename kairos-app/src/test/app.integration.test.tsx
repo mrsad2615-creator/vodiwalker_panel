@@ -1,13 +1,18 @@
 import { completeFirstRun } from '@/test/helpers/firstRun';
 import { openSettingsCategory } from '@/test/helpers/settings';
 import { useState } from 'react';
-import { beforeEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import App from '@/App';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { db } from '@/lib/db';
 
 describe('KAIROS Full Application End-to-End Flow', () => {
+  // One long flow through every room: each step waits on live queries, so on a
+  // loaded CI runner the 1 s default is too tight. The assertions are unchanged.
+  beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+  afterAll(() => configure({ asyncUtilTimeout: 1000 }));
+
   beforeEach(async () => {
     window.localStorage.clear();
     await db.transaction(

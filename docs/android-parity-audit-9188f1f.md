@@ -69,7 +69,9 @@ The prior pairing implementation used Pillow's concatenated three-channel histog
 
 ## System insets and capture environment
 
-All 46 native sidecars report `native system-bar insets missing from sidecar`; the Robolectric host does not provide `WindowInsets` for these renders. Consequently none of these images proves physical API 31 system-inset behavior. The route capture dimensions do match the fixture (786×1634 px), but a logical screenshot crop is not a substitute for an installed-device inset check.
+A follow-up geometry-instrumentation run (`c84dac4`, [CI run 51441467282](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51441467282), metrics check `158961882289`) exposed the complete native sidecar fields in the comparison annotations. All 46 captures report `systemInsetsAvailable: true`, but the measured system-bars, status-bars and navigation-bars insets are **0 px** on every render; the shared xhdpi fixture expects top/bottom system insets of 48/64 px. The issue is therefore not missing metadata: the Robolectric Compose host is a content-only 393×817dp root and does not model the fixture's full-window system bars. These renders cannot prove real API 31 inset behavior. The route bitmap dimensions match 786×1634 px, but that is not a substitute for a full-window emulator/device inset check.
+
+The same instrumentation confirms panel capture positions and densities. Web bounds are measured in CSS px at 1 CSS px per dp, DPR 2; native panel bounds come from `captureBoundsPx` at density 2. The image-size mismatches in the table above are real captured-bound differences; no resampling was applied. This gives actionable evidence for diagnosis without changing capture bounds to force a match.
 
 ## CI and requirements status
 
@@ -84,7 +86,7 @@ All 46 native sidecars report `native system-bar insets missing from sidecar`; t
 ## Before/after summary
 
 - **Before this audit:** the visual-review artifact existed but its CDN download failed in this sandbox; check annotations exposed screenshots only, and metric publication was not independently known-answer tested.
-- **After the tooling changes:** web/native screenshots, descriptive pair records, and route overlays/heatmaps are available through check annotations; the pixel metric code has known-answer tests. The audit now identifies 26 measurable route pairs, 20 panel geometry mismatches and 46 inset-evidence gaps.
+- **After the tooling changes:** web/native screenshots, descriptive pair records, route overlays/heatmaps and capture-geometry sidecars are available through check annotations; the pixel metric code has known-answer tests. The audit identifies 26 measurable route pairs, 20 panel geometry mismatches, and all 46 Robolectric captures reporting zero system-bar insets against the fixture's non-zero expectation.
 - **Product parity:** no UI fix has yet been applied, so there is no product-level before/after improvement to claim.
 
 ## Remaining blockers

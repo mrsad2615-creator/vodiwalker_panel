@@ -1,5 +1,7 @@
 # SUKOON — Test Report (1.0.0)
 
+> Machine-generated results for the delivered build live in `docs/CI_RESULTS.md`.
+
 ## 1. Pure-domain suite — executed locally on bare JVM (kotlinc 2.0.21 + Temurin 21.0.8)
 
 Command: `./tools/run-local-tests.sh` (compiles `domain/**` + test harness, runs `LocalTestMainKt`)

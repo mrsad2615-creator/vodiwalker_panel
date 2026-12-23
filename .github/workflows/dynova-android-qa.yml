@@ -220,6 +220,18 @@ jobs:
         run: |
           python3 tools/android-qa/publish-review-images.py 'Review images: paired web reference' qa-output/web-parity 1.0
           python3 tools/android-qa/publish-review-images.py 'Review images: paired native render' qa-output/native-parity 0.50
+      - name: Publish descriptive pair metrics for API-only retrieval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 tools/android-qa/publish-parity-metrics.py qa-output/parity-review/comparison.json
+      - name: Attach paired overlays for API-only visual review
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: "python3 tools/android-qa/publish-review-images.py 'Review images: paired overlays' qa-output/parity-review/overlays 0.50"
+      - name: Attach paired heatmaps for API-only visual review
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: "python3 tools/android-qa/publish-review-images.py 'Review images: paired heatmaps' qa-output/parity-review/heatmaps 0.50"
       - name: Review routes-fa batch 1
         run: python3 tools/android-qa/review-thumbnails.py routes-fa 0
       - name: Review routes-fa batch 2

@@ -13,7 +13,10 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import com.dynova.domain.model.AppLanguage
 import com.dynova.domain.model.DynovaThemeMode
+import com.dynova.overlay.ActiveOverlayEngine
+import com.dynova.overlay.DynovaOverlayRuntime
 import com.dynova.presentation.DynovaAppRoot
+import org.junit.After
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,13 +30,18 @@ import org.robolectric.annotation.GraphicsMode
 class WebNativeRouteMatrixTests {
     @get:Rule val rule = createComposeRule()
 
+    @After fun clearFakeOverlayWindow() {
+        DynovaOverlayRuntime.reportEngineWindowAttached(ActiveOverlayEngine.SUPER_STATUS_BAR, attached = false)
+        DynovaOverlayRuntime.reportEngineWindowAttached(ActiveOverlayEngine.FLOATING_SAFE, attached = false)
+    }
+
     @Test fun everyWebRouteOpensFromItsNativeEntryInEnglish() = verify(AppLanguage.ENGLISH)
     @Test fun everyWebRouteOpensFromItsNativeEntryInPersian() = verify(AppLanguage.PERSIAN)
     @Test fun dashboardActivitiesQuickStartOpensItsRoute() = verifyQuickStart("Activities and panels", "ACTIVITIES")
     @Test fun dashboardPermissionsQuickStartOpensItsRoute() = verifyQuickStart("Permissions", "PERMISSIONS")
 
     private fun verifyQuickStart(label: String, route: String) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = 31)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = 31, attachOverlayWindow = true)
         harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
         rule.setContent { DynovaAppRoot(harness.deps) }
         rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag("screen_DASHBOARD"))).performScrollTo().performClick()
@@ -42,7 +50,7 @@ class WebNativeRouteMatrixTests {
     }
 
     private fun verify(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31, attachOverlayWindow = true)
         harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
         val fa = language == AppLanguage.PERSIAN
         lateinit var host: View

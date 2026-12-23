@@ -25,9 +25,12 @@ import com.dynova.domain.model.AppLanguage
 import com.dynova.domain.model.DynovaThemeMode
 import com.dynova.domain.model.IslandVisualSize
 import com.dynova.domain.model.forIslandRendering
+import com.dynova.overlay.ActiveOverlayEngine
 import com.dynova.overlay.DynovaIslandCapsule
+import com.dynova.overlay.DynovaOverlayRuntime
 import com.dynova.overlay.TestScenario
 import com.dynova.presentation.DynovaAppRoot
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -48,6 +51,11 @@ import org.robolectric.annotation.GraphicsMode
 class NativeFullPageCaptureTests {
     @get:Rule val rule = createComposeRule()
 
+    @After fun clearFakeOverlayWindow() {
+        DynovaOverlayRuntime.reportEngineWindowAttached(ActiveOverlayEngine.SUPER_STATUS_BAR, attached = false)
+        DynovaOverlayRuntime.reportEngineWindowAttached(ActiveOverlayEngine.FLOATING_SAFE, attached = false)
+    }
+
     @Test fun everyRouteRendersAsOneContinuousPageInEnglish() = capturePages(AppLanguage.ENGLISH)
     @Test fun everyRouteRendersAsOneContinuousPageInPersian() = capturePages(AppLanguage.PERSIAN)
     @Test @Config(qualifiers = "w411dp-h700dp-xhdpi")
@@ -56,7 +64,7 @@ class NativeFullPageCaptureTests {
     fun everyPanelRendersInBothModesInPersian() = capturePanels(AppLanguage.PERSIAN)
 
     private fun capturePages(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31, attachOverlayWindow = true)
         harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
         val fa = language == AppLanguage.PERSIAN
         lateinit var host: View

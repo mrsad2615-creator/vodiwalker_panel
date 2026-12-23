@@ -58,6 +58,7 @@ import com.dynova.domain.repository.SettingsRepository
 import com.dynova.domain.repository.TimerEngineContract
 import com.dynova.overlay.ActiveOverlayEngine
 import com.dynova.overlay.DisplayOverlayMetrics
+import com.dynova.overlay.DynovaOverlayRuntime
 import com.dynova.overlay.DynovaIslandCapsule
 import com.dynova.overlay.IslandCoordinator
 import com.dynova.overlay.OverlayGeometryEngine
@@ -587,7 +588,8 @@ class DynovaV3MultiEngineAndPixelTests {
             language: AppLanguage,
             superEngineActive: Boolean,
             useRealTimer: Boolean = false,
-            sdkInt: Int = 34
+            sdkInt: Int = 34,
+            attachOverlayWindow: Boolean = false
         ): AppHarness {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -604,6 +606,12 @@ class DynovaV3MultiEngineAndPixelTests {
                     mediaMonitorActive = true
                 )
             }
+        }
+        if (attachOverlayWindow) {
+            DynovaOverlayRuntime.reportEngineWindowAttached(
+                if (superEngineActive) ActiveOverlayEngine.SUPER_STATUS_BAR else ActiveOverlayEngine.FLOATING_SAFE,
+                attached = true
+            )
         }
         val settingsFlow = MutableStateFlow(
             DynovaSettings(

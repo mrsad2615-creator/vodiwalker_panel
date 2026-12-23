@@ -101,6 +101,7 @@ for name in sorted(web_entries):
                 'screenScale': web_entry.get('geometry', {}).get('screenScale'),
                 'routeClipCssPx': web_entry.get('geometry', {}).get('routeClip'),
                 'captureBoundsCssPx': web_entry.get('geometry', {}).get('captureBoundsCssPx'),
+                'captureDetails': web_entry.get('geometry', {}).get('captureDetails'),
             },
             'native': {
                 key: native_entry.get(key) for key in (

@@ -125,7 +125,7 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -prop qemu.hw.mainkeys=0
           script: |
             bash -o pipefail -c '(tools/android-qa/smoke.sh && python3 tools/android-qa/native-routes.py) 2>&1 | tee "$RUNNER_TEMP/dynova-smoke.log"' || { echo "::error::$(tail -n 8 "$RUNNER_TEMP/dynova-smoke.log" | tr '\n' ' ' | cut -c1-1800)"; exit 1; }
       - uses: actions/upload-artifact@v5

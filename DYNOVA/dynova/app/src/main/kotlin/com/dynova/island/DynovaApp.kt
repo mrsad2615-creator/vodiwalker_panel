@@ -7,12 +7,16 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Build
+import android.util.Log
+import androidx.core.view.WindowInsetsCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import com.dynova.battery.AndroidBatteryConnectivityMonitor
 import com.dynova.core.ArtworkMemoryCache
@@ -243,7 +247,71 @@ class MainActivity : ComponentActivity() {
             }
             DynovaAppRoot(deps = deps)
         }
+        scheduleDebugWindowInsetsEvidence()
     }
+
+    /**
+     * Read platform-delivered root insets after the edge-to-edge window is attached.
+     * This debug-only probe never synthesizes values from the capture fixture and does not
+     * install an insets listener or alter Compose's dispatch chain.
+     */
+    private fun scheduleDebugWindowInsetsEvidence() {
+        if (!BuildConfig.DEBUG || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        window.decorView.postDelayed({
+            val decor = window.decorView
+            val insets = ViewCompat.getRootWindowInsets(decor)
+            if (insets == null) {
+                Log.e("DYNOVA_INSETS", "rootWindowInsets unavailable; no device inset evidence")
+                return@postDelayed
+            }
+            val statusType = WindowInsetsCompat.Type.statusBars()
+            val navigationType = WindowInsetsCompat.Type.navigationBars()
+            val barsType = WindowInsetsCompat.Type.systemBars()
+            val cutout = insets.displayCutout
+            val cutoutRects = org.json.JSONArray()
+            cutout?.boundingRects?.forEach { rect ->
+                cutoutRects.put(org.json.JSONObject()
+                    .put("left", rect.left).put("top", rect.top)
+                    .put("right", rect.right).put("bottom", rect.bottom))
+            }
+            val windowBounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                windowManager.currentWindowMetrics.bounds
+            } else {
+                android.graphics.Rect(0, 0, decor.width, decor.height)
+            }
+            val evidence = org.json.JSONObject()
+                .put("source", "ViewCompat.getRootWindowInsets")
+                .put("apiLevel", Build.VERSION.SDK_INT)
+                .put("density", resources.displayMetrics.density.toDouble())
+                .put("windowBoundsPx", rectJson(windowBounds))
+                .put("decorViewSizePx", org.json.JSONObject()
+                    .put("width", decor.width).put("height", decor.height))
+                .put("statusBarsPx", insetsJson(insets.getInsetsIgnoringVisibility(statusType)))
+                .put("navigationBarsPx", insetsJson(insets.getInsetsIgnoringVisibility(navigationType)))
+                .put("systemBarsPx", insetsJson(insets.getInsetsIgnoringVisibility(barsType)))
+                .put("visible", org.json.JSONObject()
+                    .put("statusBars", insets.isVisible(statusType))
+                    .put("navigationBars", insets.isVisible(navigationType)))
+                .put("displayCutout", org.json.JSONObject()
+                    .put("present", cutoutRects.length() > 0)
+                    .put("safeInsetsPx", org.json.JSONObject()
+                        .put("left", cutout?.safeInsetLeft ?: 0)
+                        .put("top", cutout?.safeInsetTop ?: 0)
+                        .put("right", cutout?.safeInsetRight ?: 0)
+                        .put("bottom", cutout?.safeInsetBottom ?: 0))
+                    .put("boundingRectsPx", cutoutRects))
+            Log.i("DYNOVA_INSETS", evidence.toString())
+        }, 1_000L)
+    }
+
+    private fun insetsJson(value: androidx.core.graphics.Insets) = org.json.JSONObject()
+        .put("left", value.left).put("top", value.top)
+        .put("right", value.right).put("bottom", value.bottom)
+
+    private fun rectJson(value: android.graphics.Rect) = org.json.JSONObject()
+        .put("left", value.left).put("top", value.top)
+        .put("right", value.right).put("bottom", value.bottom)
+        .put("width", value.width()).put("height", value.height())
 }
 
 class BootCompletedReceiver : BroadcastReceiver() {

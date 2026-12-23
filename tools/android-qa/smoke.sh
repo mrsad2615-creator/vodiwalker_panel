@@ -125,6 +125,7 @@ fi
 adb shell dumpsys gfxinfo "$package" framestats > qa-output/android/gfxinfo.txt
 grep -E 'Total frames rendered:|Janky frames:|50th percentile:|90th percentile:|95th percentile:|99th percentile:' qa-output/android/gfxinfo.txt | head -n 6 || true
 adb logcat -d -v brief > qa-output/android/logcat.txt
+python3 tools/android-qa/verify-window-insets.py qa-output/android/logcat.txt qa-output/android/window-insets.json
 if grep -A 8 'FATAL EXCEPTION' qa-output/android/logcat.txt | grep -Fq "Process: $package"; then
   echo '::error::Fatal exception in app during smoke test'
   exit 1

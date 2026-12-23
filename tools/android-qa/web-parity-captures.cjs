@@ -99,7 +99,36 @@ const stable = value => Array.isArray(value)
       throw new Error('Web raster dimensions differ from the shared native content capture fixture.');
     }
 
-    const record = async (file, state, captureBoundsCssPx = routeClip) => {
+    const settleCaptureTarget = async (target, label) => target.evaluate(element => new Promise((resolve, reject) => {
+      let previous = null;
+      let stableFrames = 0;
+      let sampledFrames = 0;
+      const sample = () => {
+        const rect = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        const current = {
+          x: rect.x, y: rect.y, width: rect.width, height: rect.height,
+          transform: style.transform, opacity: style.opacity
+        };
+        const unchanged = previous &&
+          Math.abs(current.x - previous.x) <= 0.1 && Math.abs(current.y - previous.y) <= 0.1 &&
+          Math.abs(current.width - previous.width) <= 0.1 && Math.abs(current.height - previous.height) <= 0.1 &&
+          current.transform === previous.transform && current.opacity === previous.opacity;
+        stableFrames = unchanged ? stableFrames + 1 : 0;
+        previous = current;
+        sampledFrames += 1;
+        if (stableFrames >= 5) {
+          resolve({ ...current, stableFrames, sampledFrames });
+        } else if (sampledFrames >= 240) {
+          reject(new Error(`Capture target did not settle after ${sampledFrames} animation frames: ${JSON.stringify(current)}`));
+        } else {
+          requestAnimationFrame(sample);
+        }
+      };
+      requestAnimationFrame(sample);
+    })).catch(error => { throw new Error(`${label}: ${error.message}`); });
+
+    const record = async (file, state, captureBoundsCssPx = routeClip, captureDetails = null) => {
       const bytes = readFileSync(path.join(output, file));
       if (bytes.toString('ascii', 1, 4) !== 'PNG') throw new Error(`Invalid PNG capture: ${file}`);
       const widthPx = bytes.readUInt32BE(16);
@@ -111,7 +140,7 @@ const stable = value => Array.isArray(value)
       images.push({
         file, widthPx, heightPx, sha256: sha256(bytes), fixtureId: fixture.fixtureId, fixtureSha256,
         stateId, state, geometry: { source: 'browser-css-px', dpr: geometry.dpr,
-          device: geometry.device, screenScale: geometry.scale, routeClip, captureBoundsCssPx }
+          device: geometry.device, screenScale: geometry.scale, routeClip, captureBoundsCssPx, captureDetails }
       });
     };
 
@@ -179,8 +208,24 @@ const stable = value => Array.isArray(value)
       await page.waitForFunction(value => window.__dynovaStore.scenario === value, scenario);
       const target = page.locator(`[data-studio-engine="${mode}"]`).last();
       await target.waitFor({ state: 'visible' });
+      const settled = await settleCaptureTarget(target, `${mode}/${scenario}`);
       const rect = await target.boundingBox();
       if (!rect || rect.width < 100 || rect.height < 100) throw new Error(`Invalid panel bounds: ${mode}/${scenario}`);
+      const captureDetails = await target.evaluate((element, settled) => {
+        const style = getComputedStyle(element);
+        return {
+          offsetWidthCssPx: element.offsetWidth,
+          offsetHeightCssPx: element.offsetHeight,
+          transform: style.transform,
+          transformOrigin: style.transformOrigin,
+          opacity: style.opacity,
+          maxHeight: style.maxHeight,
+          overflowY: style.overflowY,
+          settledBoundsCssPx: { x: settled.x, y: settled.y, width: settled.width, height: settled.height },
+          stableFrames: settled.stableFrames,
+          sampledFrames: settled.sampledFrames
+        };
+      }, settled);
       const file = `panels-${mode}/${scenario}.png`;
       const fullPath = path.join(output, file);
       mkdirSync(path.dirname(fullPath), { recursive: true });
@@ -188,7 +233,7 @@ const stable = value => Array.isArray(value)
       await record(file, {
         kind: 'panel', locale: 'en', route: null, theme: fixture.app.theme,
         panelMode: mode, scenario, size: 'LARGE'
-      }, { x: rect.x, y: rect.y, width: rect.width, height: rect.height });
+      }, { x: rect.x, y: rect.y, width: rect.width, height: rect.height }, captureDetails);
     }
     if (errors.length) throw new Error(`Browser exceptions: ${errors.join('; ')}`);
     const expected = fixture.routes.length * fixture.locales.length + fixture.panelModes.length * fixture.panelScenes.length;

@@ -5,7 +5,11 @@
 
 import asyncio
 import base64
+import csv
 import hashlib
+import hmac
+import io
+import ipaddress
 import json
 import logging
 import os
@@ -17,7 +21,7 @@ import psutil
 from collections import defaultdict, deque
 from datetime import datetime, timedelta
 from pathlib import Path
-from urllib.parse import quote, parse_qs
+from urllib.parse import quote, parse_qs, urlsplit
 
 import aiofiles
 import httpx
@@ -36,6 +40,7 @@ from fastapi.responses import (
     RedirectResponse,
 )
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 
 # ============================================================
@@ -55,6 +60,80 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(APP_NAME)
+
+
+def _normalise_origin(value: str | None) -> str | None:
+    if not isinstance(value, str) or not value.strip() or len(value) > 2048:
+        return None
+    try:
+        parsed = urlsplit(value.strip())
+        scheme = parsed.scheme.lower()
+        if (
+            scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            return None
+        host = parsed.hostname
+        if any(character.isspace() for character in host) or "," in host or "%" in host:
+            return None
+        port = parsed.port
+        if port is not None and not 1 <= port <= 65535:
+            return None
+        if ":" in host:
+            host = f"[{host.lower()}]"
+        else:
+            host = host.encode("idna").decode("ascii").lower()
+        if port is not None and port != (443 if scheme == "https" else 80):
+            host = f"{host}:{port}"
+        return f"{scheme}://{host}"
+    except (UnicodeError, ValueError):
+        return None
+
+
+def _load_cors_allowed_origins() -> tuple[str, ...]:
+    origins = []
+    for candidate in os.environ.get("CORS_ALLOWED_ORIGINS", "").split(","):
+        candidate = candidate.strip()
+        if not candidate:
+            continue
+        normalized = _normalise_origin(candidate)
+        if normalized is None:
+            logger.warning("Ignoring invalid CORS origin configuration entry")
+        elif normalized not in origins:
+            origins.append(normalized)
+    return tuple(origins)
+
+
+CORS_ALLOWED_ORIGINS = _load_cors_allowed_origins()
+
+
+def _load_trusted_proxy_networks() -> tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]:
+    networks = []
+    for candidate in os.environ.get("TRUSTED_PROXY_CIDRS", "").split(","):
+        candidate = candidate.strip()
+        if not candidate:
+            continue
+        try:
+            network = ipaddress.ip_network(candidate, strict=False)
+        except ValueError:
+            logger.warning("Ignoring invalid TRUSTED_PROXY_CIDRS entry")
+            continue
+        if network.prefixlen == 0:
+            logger.warning("Ignoring unrestricted TRUSTED_PROXY_CIDRS network")
+            continue
+        if network not in networks:
+            networks.append(network)
+    return tuple(networks)
+
+
+# Empty by default: forwarded headers are ignored unless the direct peer is
+# explicitly configured as an ingress/reverse proxy.
+TRUSTED_PROXY_NETWORKS = _load_trusted_proxy_networks()
 
 
 # ============================================================
@@ -111,13 +190,135 @@ app = FastAPI(
     redoc_url=None,
 )
 
+# Shared, versioned UI assets are served by the application so deployed pages do
+# not depend on a separate frontend origin. StaticFiles also supplies ETag and
+# Last-Modified validators for conditional browser requests.
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+app.mount("/static", StaticFiles(directory=str(STATIC_DIR), check_dir=True), name="static")
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=list(CORS_ALLOWED_ORIGINS),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", "Authorization", "X-Requested-With"],
+    expose_headers=["X-Request-ID"],
+    max_age=600,
 )
+
+
+def _normalise_host_value(value: str | None) -> str | None:
+    """Validate and canonicalize a Host value before using it in generated URLs."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    origin = _normalise_origin(f"https://{value.strip()}")
+    if origin is None:
+        return None
+    parsed = urlsplit(origin)
+    hostname = parsed.hostname
+    if not hostname:
+        return None
+    rendered = f"[{hostname}]" if ":" in hostname else hostname
+    if parsed.port is not None:
+        rendered = f"{rendered}:{parsed.port}"
+    return rendered
+
+
+def _request_is_from_trusted_proxy(request: Request) -> bool:
+    if not TRUSTED_PROXY_NETWORKS:
+        return False
+    client = request.client
+    if client is None:
+        return False
+    try:
+        client_ip = ipaddress.ip_address(client.host.split("%", 1)[0])
+    except ValueError:
+        return False
+    return any(
+        client_ip.version == network.version and client_ip in network
+        for network in TRUSTED_PROXY_NETWORKS
+    )
+
+
+def _trusted_forwarded_header(request: Request, name: str) -> str | None:
+    if not _request_is_from_trusted_proxy(request):
+        return None
+    value = request.headers.get(name, "").strip()
+    # A single, unambiguous value only. If a proxy chain is in use, configure
+    # the edge to normalize these headers or rely on PUBLIC_BASE_URL instead.
+    if not value or "," in value:
+        return None
+    return value
+
+
+def _request_origin(request: Request) -> str | None:
+    forwarded_proto = (_trusted_forwarded_header(request, "x-forwarded-proto") or "").lower()
+    scheme = forwarded_proto if forwarded_proto in {"http", "https"} else request.url.scheme
+    forwarded_host = _trusted_forwarded_header(request, "x-forwarded-host")
+    host = _normalise_host_value(forwarded_host) or _normalise_host_value(request.headers.get("host"))
+    if host is None:
+        host = _normalise_host_value(request.url.netloc)
+    return _normalise_origin(f"{scheme}://{host}") if host else None
+
+
+def _configured_public_origin() -> str | None:
+    raw = str(CONFIG.get("public_base_url", "") or "").strip()
+    if raw and "://" not in raw:
+        raw = f"https://{raw}"
+    configured = _normalise_origin(raw)
+    if configured:
+        return configured
+    railway_domain = _normalise_host_value(os.environ.get("RAILWAY_PUBLIC_DOMAIN"))
+    return _normalise_origin(f"https://{railway_domain}") if railway_domain else None
+
+
+def _request_uses_https(request: Request) -> bool:
+    if request.url.scheme == "https":
+        return True
+    if (_trusted_forwarded_header(request, "x-forwarded-proto") or "").lower() == "https":
+        return True
+    public_origin = _configured_public_origin()
+    return bool(public_origin and urlsplit(public_origin).scheme == "https")
+
+
+@app.middleware("http")
+async def secure_response_middleware(request: Request, call_next):
+    request_id = secrets.token_hex(12)
+    request.state.request_id = request_id
+
+    if request.method in {"POST", "PUT", "PATCH", "DELETE"}:
+        origin_header = request.headers.get("origin")
+        if origin_header:
+            origin = _normalise_origin(origin_header)
+            allowed_origins = {
+                _request_origin(request),
+                _configured_public_origin(),
+                *CORS_ALLOWED_ORIGINS,
+            }
+            if origin is None or origin not in allowed_origins:
+                response = JSONResponse(
+                    {"ok": False, "error": "Cross-origin request blocked", "request_id": request_id},
+                    status_code=403,
+                )
+                response.headers["X-Request-ID"] = request_id
+                response.headers["Cache-Control"] = "no-store"
+                return response
+
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("Referrer-Policy", "no-referrer")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    response.headers.setdefault("Content-Security-Policy", "base-uri 'self'; object-src 'none'")
+
+    if _request_uses_https(request):
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+
+    if request.url.path.startswith("/static/") and request.query_params.get("v"):
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+    else:
+        response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 # ============================================================
@@ -128,6 +329,14 @@ SAVE_LOCK = asyncio.Lock()
 LINKS_LOCK = asyncio.Lock()
 SUBS_LOCK = asyncio.Lock()
 SESSIONS_LOCK = asyncio.Lock()
+PASSWORD_HASH_LOCK = asyncio.Lock()
+PASSWORD_KDF_SEMAPHORE = asyncio.Semaphore(4)
+
+
+async def _run_password_kdf(function, *args):
+    """Run CPU-expensive password work off-loop with bounded concurrency."""
+    async with PASSWORD_KDF_SEMAPHORE:
+        return await asyncio.to_thread(function, *args)
 
 
 # ============================================================
@@ -226,6 +435,8 @@ def bump_daily_stat(field: str, amount=1):
                 DAILY_STATS.pop(old_key, None)
     except Exception:
         pass
+
+APP_READY = False
 
 stats = {
     "total_bytes": 0,
@@ -765,31 +976,62 @@ def unique_ips_for_uuid(
     }
 
 
-def client_ip(
-    request: Request,
-):
-    forwarded = request.headers.get(
-        "x-forwarded-for"
+def trusted_client_ip(peer_ip: str | None, headers, unknown: str = "unknown") -> str:
+    """Resolve client IP only from forwarded values received from a configured proxy peer."""
+    if not peer_ip:
+        return unknown
+    try:
+        direct_ip = ipaddress.ip_address(peer_ip.split("%", 1)[0])
+    except ValueError:
+        return peer_ip
+    trusted_peer = any(
+        direct_ip.version == network.version and direct_ip in network
+        for network in TRUSTED_PROXY_NETWORKS
     )
+    if not trusted_peer:
+        return peer_ip
 
+    forwarded = headers.get("x-forwarded-for", "")
     if forwarded:
-        return (
-            forwarded
-            .split(",")[0]
-            .strip()
-        )
+        parsed_chain = []
+        for value in forwarded.split(","):
+            try:
+                parsed_chain.append(ipaddress.ip_address(value.strip().split("%", 1)[0]))
+            except ValueError:
+                return peer_ip
+        for candidate in reversed(parsed_chain):
+            if not any(
+                candidate.version == network.version and candidate in network
+                for network in TRUSTED_PROXY_NETWORKS
+            ):
+                return str(candidate)
+        return peer_ip
 
-    real = request.headers.get(
-        "x-real-ip"
-    )
+    real_ip = _trusted_forwarded_header_for_peer(peer_ip, headers)
+    if real_ip:
+        try:
+            return str(ipaddress.ip_address(real_ip.split("%", 1)[0]))
+        except ValueError:
+            pass
+    return peer_ip
 
-    if real:
-        return real.strip()
 
-    if request.client:
-        return request.client.host
+def _trusted_forwarded_header_for_peer(peer_ip: str, headers) -> str | None:
+    try:
+        direct_ip = ipaddress.ip_address(peer_ip.split("%", 1)[0])
+    except ValueError:
+        return None
+    if not any(
+        direct_ip.version == network.version and direct_ip in network
+        for network in TRUSTED_PROXY_NETWORKS
+    ):
+        return None
+    value = headers.get("x-real-ip", "").strip()
+    return value or None
 
-    return "unknown"
+
+def client_ip(request: Request):
+    return trusted_client_ip(request.client.host if request.client else None, request.headers)
 
 
 def is_ip_allowed(
@@ -843,32 +1085,21 @@ def get_host(
     if override_host:
         return override_host
 
-    if request is not None:
-        forwarded = request.headers.get(
-            "x-forwarded-host"
-        )
-
-        normal = request.headers.get(
-            "host"
-        )
-
-        host = (
-            forwarded
-            or normal
-        )
-
-        if host:
-            # توجه: دیگه CONFIG["host"] رو اینجا آپدیت نمی‌کنیم؛ این یک متغیر سراسری
-            # مشترک بین همه‌ی درخواست‌ها بود و هر درخواست با Host نادرست (هلث‌چک،
-            # اسکنر، وبهوک) می‌تونست لینک‌های بعدیِ همه رو خراب کنه.
-            return host.split(":")[0].strip()
-
-    railway_domain = os.environ.get(
-        "RAILWAY_PUBLIC_DOMAIN"
-    )
-
+    railway_domain = _normalise_host_value(os.environ.get("RAILWAY_PUBLIC_DOMAIN"))
     if railway_domain:
-        return railway_domain
+        return urlsplit(f"//{railway_domain}").hostname or railway_domain
+
+    if request is not None:
+        candidates = (
+            _trusted_forwarded_header(request, "x-forwarded-host"),
+            request.headers.get("host"),
+        )
+        for candidate in candidates:
+            normalized = _normalise_host_value(candidate)
+            if normalized:
+                # Do not update CONFIG["host"] from request data: it is shared by
+                # unrelated requests and must remain independent of Host spoofing.
+                return urlsplit(f"//{normalized}").hostname or normalized
 
     return CONFIG["host"]
 
@@ -899,33 +1130,199 @@ def _bot_settings_snapshot() -> dict:
         return {"bot_token": "", "admin_ids": "", "running": False}
 
 
+def _bot_public_status() -> dict:
+    """Return UI-safe bot state without disclosing the Telegram credential."""
+    snapshot = _bot_settings_snapshot()
+    return {
+        "bot_token_configured": bool(snapshot.get("bot_token")),
+        "bot_admin_ids": str(snapshot.get("admin_ids", "")),
+        "running": bool(snapshot.get("running", False)),
+    }
+
+
 # ============================================================
 # PASSWORD
 # ============================================================
 
-def hash_password(
-    password: str,
-) -> str:
+PASSWORD_HASH_SCHEME = "pbkdf2_sha256"
+PASSWORD_HASH_MIN_ITERATIONS = 600_000
+PASSWORD_HASH_ITERATIONS = 600_000
+PASSWORD_HASH_MAX_ITERATIONS = 5_000_000
+PASSWORD_HASH_SALT_BYTES = 16
+PASSWORD_HASH_BYTES = 32
 
-    payload = (
-        password
-        + SECRET_KEY
-    ).encode("utf-8")
 
-    return hashlib.sha256(
-        payload
-    ).hexdigest()
+def _parse_password_hash(value: object):
+    if not isinstance(value, str) or len(value) > 256:
+        return None
+
+    if len(value) == 64 and all(character in string.hexdigits for character in value):
+        return "legacy_sha256", None, None, bytes.fromhex(value)
+
+    parts = value.split("$")
+    if len(parts) != 4 or parts[0] != PASSWORD_HASH_SCHEME:
+        return None
+    if (
+        not 1 <= len(parts[1]) <= 7
+        or not parts[1].isascii()
+        or not parts[1].isdigit()
+    ):
+        return None
+
+    iterations = int(parts[1])
+    if not PASSWORD_HASH_MIN_ITERATIONS <= iterations <= PASSWORD_HASH_MAX_ITERATIONS:
+        return None
+
+    salt_hex, digest_hex = parts[2], parts[3]
+    if (
+        not 32 <= len(salt_hex) <= 128
+        or len(salt_hex) % 2
+        or not all(character in string.hexdigits for character in salt_hex)
+        or len(digest_hex) != PASSWORD_HASH_BYTES * 2
+        or not all(character in string.hexdigits for character in digest_hex)
+    ):
+        return None
+
+    return (
+        PASSWORD_HASH_SCHEME,
+        iterations,
+        bytes.fromhex(salt_hex),
+        bytes.fromhex(digest_hex),
+    )
+
+
+def hash_password(password: str) -> str:
+    """Hash new passwords with a salted, versioned PBKDF2-HMAC-SHA256 format."""
+    salt = secrets.token_bytes(PASSWORD_HASH_SALT_BYTES)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256",
+        password.encode("utf-8"),
+        salt,
+        PASSWORD_HASH_ITERATIONS,
+        dklen=PASSWORD_HASH_BYTES,
+    )
+    return (
+        f"{PASSWORD_HASH_SCHEME}${PASSWORD_HASH_ITERATIONS}$"
+        f"{salt.hex()}${digest.hex()}"
+    )
+
+
+def verify_password(password: str, stored_hash: object) -> bool:
+    if not isinstance(password, str):
+        return False
+
+    parsed = _parse_password_hash(stored_hash)
+    if parsed is None:
+        return False
+
+    try:
+        password_bytes = password.encode("utf-8")
+        scheme, iterations, salt, expected = parsed
+        if scheme == "legacy_sha256":
+            actual = hashlib.sha256(password_bytes + SECRET_KEY.encode("utf-8")).digest()
+        else:
+            actual = hashlib.pbkdf2_hmac(
+                "sha256",
+                password_bytes,
+                salt,
+                iterations,
+                dklen=PASSWORD_HASH_BYTES,
+            )
+    except (UnicodeError, ValueError):
+        return False
+    return hmac.compare_digest(actual, expected)
+
+
+def password_hash_needs_rehash(stored_hash: object) -> bool:
+    parsed = _parse_password_hash(stored_hash)
+    if parsed is None:
+        return False
+    scheme, iterations, _, _ = parsed
+    return scheme == "legacy_sha256" or iterations < PASSWORD_HASH_ITERATIONS
+
+
+async def verify_subscription_password(sub_id: str, password: str) -> bool:
+    """Verify a group password and upgrade legacy hashes once, safely."""
+    for _ in range(3):
+        async with SUBS_LOCK:
+            sub = SUBS.get(sub_id)
+            if not isinstance(sub, dict):
+                return False
+            stored_hash = sub.get("password_hash")
+
+        if stored_hash is None:
+            return True
+        if not await _run_password_kdf(verify_password, password, stored_hash):
+            return False
+
+        needs_rehash = password_hash_needs_rehash(stored_hash)
+        if not needs_rehash:
+            async with SUBS_LOCK:
+                sub = SUBS.get(sub_id)
+                if not isinstance(sub, dict):
+                    return False
+                if sub.get("password_hash") == stored_hash:
+                    return True
+                stored_hash = sub.get("password_hash")
+            continue
+
+        replacement_hash = await _run_password_kdf(hash_password, password)
+        async with SUBS_LOCK:
+            sub = SUBS.get(sub_id)
+            if not isinstance(sub, dict):
+                return False
+            if sub.get("password_hash") != stored_hash:
+                stored_hash = sub.get("password_hash")
+                continue
+            sub["password_hash"] = replacement_hash
+
+        await save_state()
+        return True
+
+    return False
 
 
 DEFAULT_ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "admin").strip() or "admin"
-DEFAULT_ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "admin")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+MIN_ADMIN_PASSWORD_LENGTH = 16
+
+
+def _is_acceptable_bootstrap_password(password: str | None) -> bool:
+    """Require an explicit, non-placeholder password for a new installation."""
+    if not isinstance(password, str) or password != password.strip():
+        return False
+    if len(password) < MIN_ADMIN_PASSWORD_LENGTH:
+        return False
+    return password.casefold() not in {"admin", "change-me-now", "replace-me"}
+
+
+def _is_valid_password_hash(value: object) -> bool:
+    return _parse_password_hash(value) is not None
+
+
+_OWNER_PASSWORD_LOADED_FROM_STATE = False
+# Never expose the known `admin` password even before startup validation runs.
+_DEFAULT_BOOTSTRAP_PASSWORD = (
+    ADMIN_PASSWORD
+    if _is_acceptable_bootstrap_password(ADMIN_PASSWORD)
+    else secrets.token_urlsafe(32)
+)
+
+
+def _require_admin_password_setup() -> None:
+    if _OWNER_PASSWORD_LOADED_FROM_STATE:
+        return
+    if _is_acceptable_bootstrap_password(ADMIN_PASSWORD):
+        return
+    raise RuntimeError(
+        "Refusing first startup: set ADMIN_PASSWORD to a unique value of at least "
+        f"{MIN_ADMIN_PASSWORD_LENGTH} characters, or restore a state file with a valid owner password hash."
+    )
+
 
 AUTH = {
     "username": DEFAULT_ADMIN_USERNAME,
-    "password_hash":
-        hash_password(
-            DEFAULT_ADMIN_PASSWORD
-        )
+    "password_hash": hash_password(_DEFAULT_BOOTSTRAP_PASSWORD),
 }
 
 # ============================================================
@@ -995,27 +1392,68 @@ async def require_permission(request: Request, permission: str):
     return info
 
 
-def verify_admin_credentials(username: str | None, password: str):
-    """Returns (ok, admin_id, role, display_name)."""
-    username = (username or "").strip()
-    password = password or ""
+def _admin_password_for_id(admin_id: str):
+    if admin_id == "owner":
+        return AUTH.get("password_hash")
+    admin = ADMINS.get(admin_id)
+    if not isinstance(admin, dict) or not admin.get("active", True):
+        return None
+    return admin.get("password_hash")
 
-    if not username or username.lower() in {"owner", AUTH.get("username", DEFAULT_ADMIN_USERNAME).lower()}:
-        if username and username.lower() not in {"owner", AUTH.get("username", DEFAULT_ADMIN_USERNAME).lower()}:
-            return False, None, None, None
-        if hash_password(password) == AUTH["password_hash"]:
-            return True, "owner", "owner", AUTH.get("username", DEFAULT_ADMIN_USERNAME)
-        return False, None, None, None
+
+def _admin_login_candidate(username: str):
+    owner_username = str(AUTH.get("username", DEFAULT_ADMIN_USERNAME)).lower()
+    if not username or username.lower() in {"owner", owner_username}:
+        if username and username.lower() not in {"owner", owner_username}:
+            return None
+        return "owner", "owner", AUTH.get("username", DEFAULT_ADMIN_USERNAME), AUTH.get("password_hash")
 
     for admin_id, admin in ADMINS.items():
-        if not admin.get("active", True):
+        if not isinstance(admin, dict) or not admin.get("active", True):
             continue
-        if admin.get("username", "").lower() == username.lower():
-            if hash_password(password) == admin.get("password_hash"):
-                return True, admin_id, admin.get("role", "admin"), admin.get("username")
-            return False, None, None, None
+        if str(admin.get("username", "")).lower() == username.lower():
+            return admin_id, admin.get("role", "admin"), admin.get("username"), admin.get("password_hash")
+    return None
 
-    return False, None, None, None
+
+async def verify_admin_credentials(username: str | None, password: str):
+    """Verify a login and upgrade a legacy hash without blocking the event loop."""
+    username = (username or "").strip()
+    password = password or ""
+    candidate = _admin_login_candidate(username)
+    if candidate is None:
+        return False, None, None, None, False
+
+    admin_id, role, display_name, stored_hash = candidate
+    for _ in range(3):
+        if stored_hash is None or not await _run_password_kdf(verify_password, password, stored_hash):
+            return False, None, None, None, False
+
+        needs_rehash = password_hash_needs_rehash(stored_hash)
+        async with PASSWORD_HASH_LOCK:
+            current_hash = _admin_password_for_id(admin_id)
+            if current_hash != stored_hash:
+                stored_hash = current_hash
+                continue
+            if not needs_rehash:
+                return True, admin_id, role, display_name, False
+
+        replacement_hash = await _run_password_kdf(hash_password, password)
+        async with PASSWORD_HASH_LOCK:
+            current_hash = _admin_password_for_id(admin_id)
+            if current_hash != stored_hash:
+                stored_hash = current_hash
+                continue
+            if admin_id == "owner":
+                AUTH["password_hash"] = replacement_hash
+            else:
+                admin = ADMINS.get(admin_id)
+                if not isinstance(admin, dict) or not admin.get("active", True):
+                    return False, None, None, None, False
+                admin["password_hash"] = replacement_hash
+            return True, admin_id, role, display_name, True
+
+    return False, None, None, None, False
 
 
 # ============================================================
@@ -1237,19 +1675,7 @@ def set_auth_cookie(
     request: Request,
     token: str,
 ):
-    forwarded_proto = (
-        request.headers
-        .get(
-            "x-forwarded-proto",
-            "",
-        )
-        .lower()
-    )
-
-    is_https = (
-        forwarded_proto == "https"
-        or request.url.scheme == "https"
-    )
+    is_https = _request_uses_https(request)
 
     response.set_cookie(
         key=SESSION_COOKIE,
@@ -1585,7 +2011,7 @@ def get_link_info(
 
 async def load_state():
 
-    global AUTH
+    global AUTH, _OWNER_PASSWORD_LOADED_FROM_STATE
 
     try:
 
@@ -1620,6 +2046,16 @@ async def load_state():
             )
         )
 
+        for sub_id, sub in SUBS.items():
+            if not isinstance(sub, dict):
+                continue
+            stored_hash = sub.get("password_hash")
+            if stored_hash is not None and not _is_valid_password_hash(stored_hash):
+                logger.warning(
+                    "Subscription %s has an invalid password hash and will remain locked.",
+                    sub_id,
+                )
+
         CATEGORIES.update(
             data.get(
                 "categories",
@@ -1631,18 +2067,25 @@ async def load_state():
         if isinstance(stored_username, str) and stored_username.strip():
             AUTH["username"] = stored_username.strip()
 
-        stored_password = data.get(
-            "password_hash"
-        )
-
-        if stored_password:
-            AUTH[
-                "password_hash"
-            ] = stored_password
+        stored_password = data.get("password_hash")
+        if _is_valid_password_hash(stored_password):
+            AUTH["password_hash"] = stored_password.lower()
+            _OWNER_PASSWORD_LOADED_FROM_STATE = True
+        elif stored_password is not None:
+            logger.warning(
+                "Ignoring invalid owner password hash in state; configure a valid ADMIN_PASSWORD."
+            )
 
         ADMINS.update(
             data.get("admins", {})
         )
+
+        for admin_id, admin in ADMINS.items():
+            if isinstance(admin, dict) and not _is_valid_password_hash(admin.get("password_hash")):
+                logger.warning(
+                    "Admin %s has an invalid password hash and will not be able to sign in.",
+                    admin_id,
+                )
 
         ADMIN_REQUESTS.update(
             data.get("admin_requests", {})
@@ -2247,6 +2690,7 @@ async def create_sub_group(
         password
         or ""
     ).strip()
+    password_hash = await _run_password_kdf(hash_password, password) if password else None
 
     sub_id = generate_uuid()
 
@@ -2259,12 +2703,7 @@ async def create_sub_group(
         "desc":
             desc,
 
-        "password_hash":
-            (
-                hash_password(password)
-                if password
-                else None
-            ),
+        "password_hash": password_hash,
 
         "uuid_key":
             uuid_key,
@@ -2465,7 +2904,11 @@ async def usage_history_loop():
 @app.on_event("startup")
 async def startup():
 
-    global http_client, USAGE_PERSIST_TASK
+    global http_client, USAGE_PERSIST_TASK, APP_READY
+
+    APP_READY = False
+    await load_state()
+    _require_admin_password_setup()
 
     limits = httpx.Limits(
         max_connections=500,
@@ -2482,8 +2925,6 @@ async def startup():
         timeout=timeout,
         follow_redirects=True,
     )
-
-    await load_state()
 
     USAGE_PERSIST_TASK = asyncio.create_task(usage_history_loop())
 
@@ -2518,11 +2959,14 @@ async def startup():
     except Exception as exc:
         logger.warning("VLESS-TCP relay startup skipped: %s", exc)
 
+    APP_READY = http_client is not None
+
 
 @app.on_event("shutdown")
 async def shutdown():
 
-    global USAGE_PERSIST_TASK
+    global USAGE_PERSIST_TASK, APP_READY
+    APP_READY = False
     if USAGE_PERSIST_TASK:
         USAGE_PERSIST_TASK.cancel()
         try:
@@ -2531,16 +2975,23 @@ async def shutdown():
             pass
         USAGE_PERSIST_TASK = None
 
-    await save_state()
-
-    if http_client:
-        await http_client.aclose()
+    try:
+        import xhttp_siz10
+        await xhttp_siz10.shutdown_xhttp()
+    except Exception as exc:
+        logger.warning("XHTTP relay shutdown incomplete: %s", exc)
 
     try:
         import tcp_relay
         await tcp_relay.stop_tcp_relay()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("VLESS-TCP relay shutdown incomplete: %s", exc)
+
+    # Flush final relay accounting only after all owned stream tasks have stopped.
+    await save_state()
+
+    if http_client:
+        await http_client.aclose()
 
 
 # ============================================================
@@ -2613,11 +3064,26 @@ async def health():
 
     return {
         "status": "ok",
+        "ready": APP_READY,
         "service": APP_NAME,
         "version": APP_VERSION,
         "connections": len(connections),
         "uptime": uptime(),
     }
+
+
+@app.get("/health/live")
+async def health_live():
+    return {"status": "alive", "service": APP_NAME}
+
+
+@app.get("/health/ready")
+async def health_ready():
+    ready = APP_READY and http_client is not None
+    return JSONResponse(
+        {"status": "ready" if ready else "not_ready", "service": APP_NAME, "version": APP_VERSION},
+        status_code=200 if ready else 503,
+    )
 
 
 # ============================================================
@@ -2681,7 +3147,7 @@ async def api_telemetry(_=Depends(require_auth)):
 # LOGIN
 # ============================================================
 
-from pages import LOGIN_HTML
+from pages import LOGIN_HTML, QR_CODE_JS_URL, QR_CODE_UTF8_JS_URL
 
 
 def login_error_html(
@@ -2823,7 +3289,7 @@ async def login_form(
             status_code=400,
         )
 
-    ok, admin_id, role, display_name = verify_admin_credentials(login_username, password)
+    ok, admin_id, role, display_name, password_hash_upgraded = await verify_admin_credentials(login_username, password)
 
     if not ok:
 
@@ -2859,7 +3325,11 @@ async def login_form(
     if admin_id != "owner" and admin_id in ADMINS:
         ADMINS[admin_id]["last_login_at"] = datetime.now().isoformat()
         ADMINS[admin_id]["last_login_ip"] = ip
-        asyncio.create_task(save_state())
+        if not password_hash_upgraded:
+            asyncio.create_task(save_state())
+
+    if password_hash_upgraded:
+        await save_state()
 
     token = await create_session(admin_id, role)
 
@@ -2930,7 +3400,7 @@ async def api_login(
             detail="رمز عبور را وارد کنید",
         )
 
-    ok, admin_id, role, display_name = verify_admin_credentials(login_username, password)
+    ok, admin_id, role, display_name, password_hash_upgraded = await verify_admin_credentials(login_username, password)
 
     if not ok:
 
@@ -2961,7 +3431,11 @@ async def api_login(
     if admin_id != "owner" and admin_id in ADMINS:
         ADMINS[admin_id]["last_login_at"] = datetime.now().isoformat()
         ADMINS[admin_id]["last_login_ip"] = ip
-        asyncio.create_task(save_state())
+        if not password_hash_upgraded:
+            asyncio.create_task(save_state())
+
+    if password_hash_upgraded:
+        await save_state()
 
     log_activity(
         "auth",
@@ -3063,7 +3537,12 @@ async def api_me(
 
     return {
         "authenticated": True,
-        "admin": {"id": admin_id, "username": username, "role": role},
+        "admin": {
+            "id": admin_id,
+            "username": username,
+            "role": role,
+            "permissions": sorted(permissions_for_admin(admin_id)),
+        },
     }
 
 
@@ -3172,7 +3651,7 @@ async def api_change_password(
     current_password = str(body.get("current_password", ""))
     current_hash = AUTH["password_hash"] if is_owner else admin_record.get("password_hash", "")
 
-    if hash_password(current_password) != current_hash:
+    if not await _run_password_kdf(verify_password, current_password, current_hash):
         raise HTTPException(
             status_code=400,
             detail="رمز فعلی اشتباه است",
@@ -3199,12 +3678,19 @@ async def api_change_password(
             detail="تکرار رمز عبور یکسان نیست",
         )
 
-    new_hash = hash_password(new_password)
+    new_hash = await _run_password_kdf(hash_password, new_password)
 
-    if is_owner:
-        AUTH["password_hash"] = new_hash
-    else:
-        admin_record["password_hash"] = new_hash
+    async with PASSWORD_HASH_LOCK:
+        if is_owner:
+            if AUTH.get("password_hash") != current_hash:
+                raise HTTPException(status_code=409, detail="رمز فعلی هم‌زمان تغییر کرده است؛ دوباره تلاش کنید")
+            AUTH["password_hash"] = new_hash
+        else:
+            current_admin = ADMINS.get(admin_id)
+            if not isinstance(current_admin, dict) or current_admin.get("password_hash") != current_hash:
+                raise HTTPException(status_code=409, detail="رمز فعلی هم‌زمان تغییر کرده است؛ دوباره تلاش کنید")
+            current_admin["password_hash"] = new_hash
+            admin_record = current_admin
 
     async with SESSIONS_LOCK:
         # فقط نشست‌های همین حساب باطل می‌شوند (نه همه‌ی ادمین‌ها)، اما نشست
@@ -4706,7 +5192,6 @@ async def subscription_portal(uuid: str, request: Request):
                   if x.get("uuid") == uuid and str(x.get("ip") or "").strip()}
     active_people = len(active_ips)
     active_sessions = sum(1 for x in connections.values() if x.get("uuid") == uuid)
-    qr = quote(raw_url, safe="")
     initial = (label.strip()[:1] or "V").upper()
 
     html = r'''<!doctype html><html lang="fa" dir="rtl"><head>
@@ -4714,6 +5199,7 @@ async def subscription_portal(uuid: str, request: Request):
 <meta name="theme-color" content="#070a12"><title>__LABEL__ · VodiWalker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<script src="__QR_CODE_JS_URL__"></script><script src="__QR_CODE_UTF8_JS_URL__"></script>
 <style>
 :root{--bg:#070a12;--bg2:#0a0e19;--card:#0c111b;--card2:#101725;--line:rgba(255,255,255,.08);--text:#f8fafc;--muted:#8792a6;--soft:#59657a;--a:#8b5cf6;--a2:#6366f1;--c:#22d3ee;--g:#22c55e;--g2:#16a34a;--w:#f59e0b;--r:#ef4444;--shadow:0 24px 80px rgba(0,0,0,.35);--grid:rgba(255,255,255,.055);--url:#080c14;--radius:26px}
 body[data-theme="light"]{--bg:#f4f7fb;--bg2:#eef2f8;--card:#ffffff;--card2:#f7f9fc;--line:rgba(15,23,42,.10);--text:#0f172a;--muted:#526176;--soft:#748197;--shadow:0 20px 60px rgba(15,23,42,.10);--grid:rgba(15,23,42,.08);--url:#eef2f7}
@@ -4811,7 +5297,8 @@ body[data-theme="light"] .gauge:before{background:var(--card)}
 
 .qr-wrap{display:none;place-items:center;margin-bottom:13px}
 .qr-wrap.show{display:grid}
-.qr-wrap img{width:170px;height:170px;padding:8px;background:#fff;border-radius:16px}
+.qr-wrap svg{width:170px;height:170px;padding:8px;background:#fff;border-radius:16px}
+.qr-wrap .qr-error{max-width:210px;padding:18px;border-radius:12px;background:var(--card2);color:var(--muted);font-size:11px;text-align:center}
 
 /* APP QUICK CONNECT */
 .apps{display:grid;gap:10px;margin-top:4px}
@@ -4923,7 +5410,7 @@ body[data-theme="light"] .gauge:before{background:var(--card)}
     <button class="btn" style="flex:none;padding:8px 12px" onclick="toggleQr()"><i class="ti ti-qrcode"></i> QR</button>
   </div>
   <div class="body">
-    <div class="qr-wrap" id="qrWrap"><img src="https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=__QR__" alt="QR"></div>
+    <div class="qr-wrap" id="qrWrap" role="img" aria-label="QR code for subscription link"></div>
     <div class="url" id="subUrl">__RAW__</div>
     <div class="actions">
       <button class="btn primary" onclick="copyLink()"><i class="ti ti-copy"></i> کپی لینک</button>
@@ -5003,9 +5490,22 @@ function quickConnect(deepLink){
   window.location.href=deepLink;
 }
 
+function renderSubscriptionQr(value){
+  const target=document.getElementById('qrWrap');
+  try{
+    const code=qrcode(0,'M');
+    code.addData(String(value||''),'Byte');
+    code.make();
+    target.innerHTML=code.createSvgTag({cellSize:4,margin:4,scalable:true});
+  }catch(e){
+    target.innerHTML='<div class="qr-error" role="status">QR در دسترس نیست؛ لینک را کپی کنید.</div>';
+  }
+}
 function toggleQr(){
   document.getElementById('qrWrap').classList.toggle('show');
 }
+
+renderSubscriptionQr(SUB_URL);
 
 function applyTheme(){
   const t=localStorage.getItem('vw_sub_theme')||'dark';
@@ -5079,8 +5579,9 @@ refresh();setInterval(()=>{if(!document.hidden)refresh()},10000);
       '__LIMIT__':escape_html(fmt_bytes(limit) if limit else 'نامحدود'),'__ACTIVE_CONN__':str(active_people),
       '__ACTIVE_SESSIONS__':str(active_sessions),'__CONN_LIMIT__':('حداکثر '+str(conn_limit)+' اتصال') if conn_limit else 'بدون محدودیت اتصال',
       '__IP_LIMIT__':('حداکثر '+str(ip_limit)+' IP') if ip_limit else 'بدون محدودیت','__RAW__':escape_html(raw_url),
-      '__RAW_URL__':escape_html(raw_url),'__INFO_URL__':escape_html(info_url),'__QR__':qr,'__UUID__':escape_html(uuid),
+      '__RAW_URL__':escape_html(raw_url),'__INFO_URL__':escape_html(info_url),'__UUID__':escape_html(uuid),
       '__RAW_JS__':repr(raw_url),'__INITIAL__':escape_html(initial),
+      '__QR_CODE_JS_URL__':QR_CODE_JS_URL,'__QR_CODE_UTF8_JS_URL__':QR_CODE_UTF8_JS_URL,
     }
     for k,v in replacements.items(): html=html.replace(k,v)
     return HTMLResponse(html)
@@ -5188,7 +5689,7 @@ async def info_page(uid: str, request: Request):
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#070a12"><meta name="color-scheme" content="dark"><title>__LABEL__ · VodiWalker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800;900&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<script src="__QR_CODE_JS_URL__"></script><script src="__QR_CODE_UTF8_JS_URL__"></script>
 <style>
 :root{--bg:#060812;--panel:#0d1220;--panel2:#111827;--line:rgba(255,255,255,.08);--muted:#8b97ad;--text:#f5f7fb;--accent:#7c5cff;--cyan:#3dd8ff;--good:#2dd4a0;--warn:#f5b942;--danger:#ff6175}
 *{box-sizing:border-box}html,body{margin:0;min-height:100%;font-family:Vazirmatn,Inter,sans-serif;background:var(--bg);color:var(--text)}body{overflow-x:hidden;background:radial-gradient(900px 420px at 85% -10%,rgba(124,92,255,.18),transparent 60%),radial-gradient(700px 380px at 5% 25%,rgba(61,216,255,.08),transparent 62%),linear-gradient(180deg,#070a12,#05070d)}
@@ -5226,6 +5727,7 @@ function openQr(){document.getElementById('qrModal').style.display='flex'}functi
         "__IP__": ip_e, "__CONN__": conn_e, "__SPEED__": speed_e, "__FINGERPRINT__": esc(snapshot.get("fingerprint", "chrome")),
         "__UUID__": uid_e, "__SUB_URL__": sub_e, "__VLESS_URL__": vless_e, "__PCT__": str(pct),
         "__SUB_JS__": sub_js, "__VLESS_JS__": vless_js,
+        "__QR_CODE_JS_URL__": QR_CODE_JS_URL, "__QR_CODE_UTF8_JS_URL__": QR_CODE_UTF8_JS_URL,
     }
     for k,v in repl.items(): html = html.replace(k,v)
     return HTMLResponse(html)
@@ -5406,6 +5908,11 @@ async def update_sub_api(
             detail="JSON نامعتبر است",
         )
 
+    password_hash = None
+    if "password" in body:
+        password = str(body.get("password", "")).strip()
+        password_hash = await _run_password_kdf(hash_password, password) if password else None
+
     async with SUBS_LOCK:
 
         if sub_id not in SUBS:
@@ -5427,19 +5934,7 @@ async def update_sub_api(
             )[:200]
 
         if "password" in body:
-
-            password = str(
-                body.get(
-                    "password",
-                    "",
-                )
-            ).strip()
-
-            sub["password_hash"] = (
-                hash_password(password)
-                if password
-                else None
-            )
+            sub["password_hash"] = password_hash
 
         if "link_ids" in body:
 
@@ -5542,44 +6037,25 @@ async def sub_group_subscription(
 
     async with SUBS_LOCK:
 
-        sub = next(
+        entry = next(
             (
-                item
-                for item
-                in SUBS.values()
-                if item.get(
-                    "uuid_key"
-                ) == uuid_key
+                (sid, item)
+                for sid, item in SUBS.items()
+                if isinstance(item, dict) and item.get("uuid_key") == uuid_key
             ),
             None,
         )
 
-    if not sub:
+    if not entry:
         raise HTTPException(
             status_code=404,
             detail="not found",
         )
 
-    if sub.get(
-        "password_hash"
-    ):
-
-        password = (
-            request.query_params.get(
-                "pw",
-                "",
-            )
-        )
-
-        if (
-            hash_password(password)
-            != sub["password_hash"]
-        ):
-
-            raise HTTPException(
-                status_code=403,
-                detail="wrong password",
-            )
+    sub_id, sub = entry
+    password = request.query_params.get("pw", "")
+    if not await verify_subscription_password(sub_id, password):
+        raise HTTPException(status_code=403, detail="wrong password")
 
     host = get_host(request)
 
@@ -5681,14 +6157,17 @@ async def sub_group_subscription(
 PUBLIC_SUB_HTML = r"""
 <!doctype html><html lang="fa" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#080b12"><title>VodiWalker · Subscription</title>
+<script src="__QR_CODE_JS_URL__"></script><script src="__QR_CODE_UTF8_JS_URL__"></script>
 <style>
-:root{--bg:#070a10;--panel:#0d121b;--panel2:#111823;--line:rgba(255,255,255,.08);--text:#f5f7fb;--muted:#8e9aae;--soft:#647086;--accent:#7c5cff;--cyan:#39d6ff;--green:#36d399;--red:#ff7088}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 0%,rgba(124,92,255,.18),transparent 28%),radial-gradient(circle at 92% 8%,rgba(57,214,255,.09),transparent 25%),#070a10;color:var(--text);font-family:Inter,Tahoma,Arial,sans-serif}.wrap{width:min(1120px,calc(100% - 28px));margin:auto;padding:25px 0 70px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.brand{display:flex;align-items:center;gap:10px;font-weight:900}.mark{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#17132a,#111b2a);border:1px solid rgba(124,92,255,.35);box-shadow:inset 0 0 25px rgba(124,92,255,.09)}.brand small{display:block;color:var(--soft);font-size:9px;margin-top:3px}.badge{padding:8px 12px;border-radius:999px;border:1px solid rgba(54,211,153,.22);background:rgba(54,211,153,.07);color:#7ceabf;font-size:10px;font-weight:800}.hero{border:1px solid var(--line);border-radius:28px;padding:27px;background:linear-gradient(135deg,rgba(17,24,35,.94),rgba(9,13,20,.9));box-shadow:0 30px 100px rgba(0,0,0,.24);margin-bottom:14px}.eyebrow{font-size:9px;color:#8995aa;letter-spacing:.15em;text-transform:uppercase;font-weight:900}.hero h1{font-size:clamp(28px,5vw,46px);margin:8px 0}.hero p{color:var(--muted);font-size:12px;line-height:2;margin:0;max-width:760px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:20px}.stat{padding:14px;border:1px solid var(--line);background:rgba(255,255,255,.018);border-radius:16px}.stat label{display:block;color:var(--soft);font-size:9px;margin-bottom:7px}.stat b{font-size:18px}.layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,.6fr);gap:14px}.panel{border:1px solid var(--line);background:rgba(13,18,27,.84);border-radius:23px;overflow:hidden;box-shadow:0 20px 65px rgba(0,0,0,.17)}.head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.head b{font-size:12px}.head small{display:block;color:var(--soft);font-size:9px;margin-top:4px}.body{padding:17px}.url{padding:13px;border-radius:14px;background:#090d15;border:1px solid var(--line);direction:ltr;text-align:left;word-break:break-all;color:#b9c7ff;font:10px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}.btn{border:0;cursor:pointer;text-decoration:none;color:#fff;background:linear-gradient(135deg,#7c5cff,#4d7cff);padding:11px 13px;border-radius:12px;font-size:10px;font-weight:850;text-align:center}.btn.alt{background:#121925;border:1px solid var(--line);color:#dce2eb}.full{grid-column:1/-1}.link{padding:14px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.015);margin-bottom:9px}.link:last-child{margin-bottom:0}.linktop{display:flex;justify-content:space-between;gap:12px;align-items:center}.linkname{font-weight:850;font-size:12px}.proto{color:#a998ff;font-size:9px;margin-top:4px}.online{padding:5px 8px;border-radius:999px;font-size:8px;background:rgba(54,211,153,.08);color:#79e9bc;border:1px solid rgba(54,211,153,.18)}.offline{background:rgba(255,112,136,.08);color:#ff9aae;border-color:rgba(255,112,136,.18)}.linkmeta{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}.mini{padding:9px;border-radius:11px;background:#0b1018;border:1px solid rgba(255,255,255,.05)}.mini small{display:block;color:var(--soft);font-size:8px}.mini b{display:block;margin-top:4px;font-size:10px}.qr{text-align:center}.qr img{width:190px;height:190px;background:#fff;padding:9px;border-radius:17px}.notice{margin-top:12px;padding:12px;border-radius:13px;background:rgba(57,214,255,.045);border:1px solid rgba(57,214,255,.11);color:#9eb3c9;font-size:9px;line-height:1.9}.footer{text-align:center;color:#566174;font-size:9px;padding-top:22px}.locked{max-width:500px;margin:14vh auto}.field{display:flex;gap:8px}.field input{flex:1;background:#0a0f17;border:1px solid var(--line);color:#fff;padding:12px;border-radius:12px;direction:ltr}.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:#121925;border:1px solid var(--line);padding:10px 14px;border-radius:12px;font-size:10px;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}@media(max-width:800px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr 1fr}}@media(max-width:520px){.wrap{width:calc(100% - 18px);padding-top:12px}.hero{padding:20px}.stats{grid-template-columns:1fr 1fr}.linkmeta{grid-template-columns:1fr 1fr}.actions{grid-template-columns:1fr}}
+:root{--bg:#070a10;--panel:#0d121b;--panel2:#111823;--line:rgba(255,255,255,.08);--text:#f5f7fb;--muted:#8e9aae;--soft:#647086;--accent:#7c5cff;--cyan:#39d6ff;--green:#36d399;--red:#ff7088}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 0%,rgba(124,92,255,.18),transparent 28%),radial-gradient(circle at 92% 8%,rgba(57,214,255,.09),transparent 25%),#070a10;color:var(--text);font-family:Inter,Tahoma,Arial,sans-serif}.wrap{width:min(1120px,calc(100% - 28px));margin:auto;padding:25px 0 70px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.brand{display:flex;align-items:center;gap:10px;font-weight:900}.mark{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#17132a,#111b2a);border:1px solid rgba(124,92,255,.35);box-shadow:inset 0 0 25px rgba(124,92,255,.09)}.brand small{display:block;color:var(--soft);font-size:9px;margin-top:3px}.badge{padding:8px 12px;border-radius:999px;border:1px solid rgba(54,211,153,.22);background:rgba(54,211,153,.07);color:#7ceabf;font-size:10px;font-weight:800}.hero{border:1px solid var(--line);border-radius:28px;padding:27px;background:linear-gradient(135deg,rgba(17,24,35,.94),rgba(9,13,20,.9));box-shadow:0 30px 100px rgba(0,0,0,.24);margin-bottom:14px}.eyebrow{font-size:9px;color:#8995aa;letter-spacing:.15em;text-transform:uppercase;font-weight:900}.hero h1{font-size:clamp(28px,5vw,46px);margin:8px 0}.hero p{color:var(--muted);font-size:12px;line-height:2;margin:0;max-width:760px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:20px}.stat{padding:14px;border:1px solid var(--line);background:rgba(255,255,255,.018);border-radius:16px}.stat label{display:block;color:var(--soft);font-size:9px;margin-bottom:7px}.stat b{font-size:18px}.layout{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(300px,.6fr);gap:14px}.panel{border:1px solid var(--line);background:rgba(13,18,27,.84);border-radius:23px;overflow:hidden;box-shadow:0 20px 65px rgba(0,0,0,.17)}.head{padding:16px 18px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}.head b{font-size:12px}.head small{display:block;color:var(--soft);font-size:9px;margin-top:4px}.body{padding:17px}.url{padding:13px;border-radius:14px;background:#090d15;border:1px solid var(--line);direction:ltr;text-align:left;word-break:break-all;color:#b9c7ff;font:10px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace}.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}.btn{border:0;cursor:pointer;text-decoration:none;color:#fff;background:linear-gradient(135deg,#7c5cff,#4d7cff);padding:11px 13px;border-radius:12px;font-size:10px;font-weight:850;text-align:center}.btn.alt{background:#121925;border:1px solid var(--line);color:#dce2eb}.full{grid-column:1/-1}.link{padding:14px;border:1px solid var(--line);border-radius:16px;background:rgba(255,255,255,.015);margin-bottom:9px}.link:last-child{margin-bottom:0}.linktop{display:flex;justify-content:space-between;gap:12px;align-items:center}.linkname{font-weight:850;font-size:12px}.proto{color:#a998ff;font-size:9px;margin-top:4px}.online{padding:5px 8px;border-radius:999px;font-size:8px;background:rgba(54,211,153,.08);color:#79e9bc;border:1px solid rgba(54,211,153,.18)}.offline{background:rgba(255,112,136,.08);color:#ff9aae;border-color:rgba(255,112,136,.18)}.linkmeta{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}.mini{padding:9px;border-radius:11px;background:#0b1018;border:1px solid rgba(255,255,255,.05)}.mini small{display:block;color:var(--soft);font-size:8px}.mini b{display:block;margin-top:4px;font-size:10px}.qr{text-align:center}.qr svg{width:190px;height:190px;background:#fff;padding:9px;border-radius:17px;display:inline-block}.qr-error{display:inline-block;padding:18px;border:1px solid var(--line);border-radius:12px;color:var(--muted);font-size:10px}.notice{margin-top:12px;padding:12px;border-radius:13px;background:rgba(57,214,255,.045);border:1px solid rgba(57,214,255,.11);color:#9eb3c9;font-size:9px;line-height:1.9}.footer{text-align:center;color:#566174;font-size:9px;padding-top:22px}.locked{max-width:500px;margin:14vh auto}.field{display:flex;gap:8px}.field input{flex:1;background:#0a0f17;border:1px solid var(--line);color:#fff;padding:12px;border-radius:12px;direction:ltr}.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,20px);opacity:0;background:#121925;border:1px solid var(--line);padding:10px 14px;border-radius:12px;font-size:10px;transition:.2s}.toast.show{opacity:1;transform:translate(-50%,0)}@media(max-width:800px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr 1fr}}@media(max-width:520px){.wrap{width:calc(100% - 18px);padding-top:12px}.hero{padding:20px}.stats{grid-template-columns:1fr 1fr}.linkmeta{grid-template-columns:1fr 1fr}.actions{grid-template-columns:1fr}}
 </style></head><body><main class="wrap"><div class="top"><div class="brand"><div class="mark">✦</div><div>VodiWalker<small>GROUP SUBSCRIPTION</small></div></div><div class="badge">● آماده استفاده</div></div><div id="app"></div><div class="footer">VodiWalker · Secure subscription delivery</div></main><div class="toast" id="toast">کپی شد</div>
 <script>
-const key=location.pathname.split('/').pop();const qs=location.search||'';function esc(s){return String(s??'').replace(/[&<>'"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[m]))}function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1600)}async function copy(v){try{await navigator.clipboard.writeText(v);toast('لینک کپی شد ✓')}catch(e){prompt('کپی کنید:',v)}}function fmt(n){if(!n)return'0 B';const u=['B','KB','MB','GB','TB'];let i=0,x=Number(n)||0;while(x>=1024&&i<u.length-1){x/=1024;i++}return(x>=100?Math.round(x):x>=10?x.toFixed(1):x.toFixed(2))+' '+u[i]}function render(d){if(d.locked){document.getElementById('app').innerHTML='<section class="panel locked"><div class="body"><div class="eyebrow">Protected subscription</div><h2>'+esc(d.name||'اشتراک')+'</h2><p style="color:var(--muted);font-size:11px;line-height:2">این اشتراک با رمز محافظت می‌شود. رمز را وارد کنید تا اطلاعات و لینک‌ها نمایش داده شوند.</p><form class="field" onsubmit="event.preventDefault();location.search='?pw='+encodeURIComponent(document.getElementById(\'pw\').value)"><input id="pw" type="password" placeholder="Subscription password"><button class="btn">ورود</button></form></div></section>';return}const links=d.links||[];const qr='https://api.qrserver.com/v1/create-qr-code/?size=220x220&data='+encodeURIComponent(d.sub_url||'');document.getElementById('app').innerHTML='<section class="hero"><div class="eyebrow">Subscription center</div><h1>'+esc(d.name||'Subscription')+'</h1><p>'+esc(d.desc||'مدیریت متمرکز کانفیگ‌ها و لینک اشتراک در یک صفحه حرفه‌ای.')+'</p><div class="stats"><div class="stat"><label>کانفیگ فعال</label><b>'+links.filter(x=>x.active).length+'</b></div><div class="stat"><label>اتصال فعال</label><b>'+Number(d.active_connections||0)+'</b></div><div class="stat"><label>مصرف کل</label><b>'+esc(d.total_used_fmt||'0 B')+'</b></div></div></section><section class="layout"><div class="panel"><div class="head"><div><b>کانفیگ‌های این اشتراک</b><small>وضعیت هر مسیر و مصرف آن</small></div><span style="color:var(--soft);font-size:9px">'+links.length+' مورد</span></div><div class="body">'+(links.length?links.map(l=>'<article class="link"><div class="linktop"><div><div class="linkname">'+esc(l.label||'Config')+'</div><div class="proto">'+esc(l.protocol||'VLESS')+'</div></div><span class="online '+(l.active?'':'offline')+'">'+(l.active?'فعال':'غیرفعال')+'</span></div><div class="linkmeta"><div class="mini"><small>مصرف</small><b>'+esc(l.used_fmt||'0 B')+' / '+esc(l.limit_fmt||'∞')+'</b></div><div class="mini"><small>اتصال</small><b>'+Number(l.connections||0)+' / '+(Number(l.connection_limit||0)||'∞')+'</b></div><div class="mini"><small>انقضا</small><b>'+esc((l.expires_at||'نامحدود').toString().slice(0,16))+'</b></div></div><div class="actions"><button class="btn" onclick="copy('+esc(JSON.stringify(l.sub_url||''))+')">کپی ساب</button><a class="btn alt" href="'+esc(l.info_url||'#')+'">جزئیات</a></div></article>').join(''):'<div style="padding:35px;text-align:center;color:var(--soft);font-size:11px">کانفیگ فعالی برای این اشتراک وجود ندارد.</div>')+'</div></div><aside class="panel"><div class="head"><div><b>لینک اصلی اشتراک</b><small>مناسب برای کلاینت‌های سازگار</small></div></div><div class="body"><div class="qr"><img src="'+qr+'" alt="QR"></div><div class="url">'+esc(d.sub_url||'')+'</div><div class="actions"><button class="btn" onclick="copy('+esc(JSON.stringify(d.sub_url||''))+')">کپی لینک</button><a class="btn alt" href="'+esc(d.sub_url||'#')+'">دریافت</a></div><div class="notice">برای استفاده، لینک بالا را در بخش Subscription کلاینت خود وارد کنید. لینک خام و API بدون تغییر باقی می‌مانند تا سازگاری حفظ شود.</div></div></aside></section>'}async function load(){try{const r=await fetch('/api/public/sub/'+encodeURIComponent(key)+qs,{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.detail||'خطا');render(d)}catch(e){document.getElementById('app').innerHTML='<section class="panel"><div class="body"><h2>اشتراک پیدا نشد</h2><p style="color:var(--muted)">لینک اشتراک منقضی شده، حذف شده یا در دسترس نیست.</p></div></section>'}}load();
+const key=location.pathname.split('/').pop();const qs=location.search||'';function esc(s){return String(s??'').replace(/[&<>'"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;'}[m]))}function toast(t){const e=document.getElementById('toast');e.textContent=t;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),1600)}async function copy(v){try{await navigator.clipboard.writeText(v);toast('لینک کپی شد ✓')}catch(e){prompt('کپی کنید:',v)}}function fmt(n){if(!n)return'0 B';const u=['B','KB','MB','GB','TB'];let i=0,x=Number(n)||0;while(x>=1024&&i<u.length-1){x/=1024;i++}return(x>=100?Math.round(x):x>=10?x.toFixed(1):x.toFixed(2))+' '+u[i]}function localQrSvg(v){try{const q=qrcode(0,'M');q.addData(String(v||''),'Byte');q.make();return q.createSvgTag({cellSize:4,margin:4,scalable:true})}catch(e){return '<span class="qr-error" role="status">QR در دسترس نیست؛ لینک را کپی کنید.</span>'}}function render(d){if(d.locked){document.getElementById('app').innerHTML=`<section class="panel locked"><div class="body"><div class="eyebrow">Protected subscription</div><h2>${esc(d.name||'اشتراک')}</h2><p style="color:var(--muted);font-size:11px;line-height:2">این اشتراک با رمز محافظت می‌شود. رمز را وارد کنید تا اطلاعات و لینک‌ها نمایش داده شوند.</p><form class="field" onsubmit="event.preventDefault();location.search='?pw='+encodeURIComponent(document.getElementById('pw').value)"><input id="pw" type="password" placeholder="Subscription password"><button class="btn">ورود</button></form></div></section>`;return}const links=d.links||[];const qr=localQrSvg(d.sub_url||'');document.getElementById('app').innerHTML='<section class="hero"><div class="eyebrow">Subscription center</div><h1>'+esc(d.name||'Subscription')+'</h1><p>'+esc(d.desc||'مدیریت متمرکز کانفیگ‌ها و لینک اشتراک در یک صفحه حرفه‌ای.')+'</p><div class="stats"><div class="stat"><label>کانفیگ فعال</label><b>'+links.filter(x=>x.active).length+'</b></div><div class="stat"><label>اتصال فعال</label><b>'+Number(d.active_connections||0)+'</b></div><div class="stat"><label>مصرف کل</label><b>'+esc(d.total_used_fmt||'0 B')+'</b></div></div></section><section class="layout"><div class="panel"><div class="head"><div><b>کانفیگ‌های این اشتراک</b><small>وضعیت هر مسیر و مصرف آن</small></div><span style="color:var(--soft);font-size:9px">'+links.length+' مورد</span></div><div class="body">'+(links.length?links.map(l=>'<article class="link"><div class="linktop"><div><div class="linkname">'+esc(l.label||'Config')+'</div><div class="proto">'+esc(l.protocol||'VLESS')+'</div></div><span class="online '+(l.active?'':'offline')+'">'+(l.active?'فعال':'غیرفعال')+'</span></div><div class="linkmeta"><div class="mini"><small>مصرف</small><b>'+esc(l.used_fmt||'0 B')+' / '+esc(l.limit_fmt||'∞')+'</b></div><div class="mini"><small>اتصال</small><b>'+Number(l.connections||0)+' / '+(Number(l.connection_limit||0)||'∞')+'</b></div><div class="mini"><small>انقضا</small><b>'+esc((l.expires_at||'نامحدود').toString().slice(0,16))+'</b></div></div><div class="actions"><button class="btn" onclick="copy('+esc(JSON.stringify(l.sub_url||''))+')">کپی ساب</button><a class="btn alt" href="'+esc(l.info_url||'#')+'">جزئیات</a></div></article>').join(''):'<div style="padding:35px;text-align:center;color:var(--soft);font-size:11px">کانفیگ فعالی برای این اشتراک وجود ندارد.</div>')+'</div></div><aside class="panel"><div class="head"><div><b>لینک اصلی اشتراک</b><small>مناسب برای کلاینت‌های سازگار</small></div></div><div class="body"><div class="qr" role="img" aria-label="QR code for subscription link">'+qr+'</div><div class="url">'+esc(d.sub_url||'')+'</div><div class="actions"><button class="btn" onclick="copy('+esc(JSON.stringify(d.sub_url||''))+')">کپی لینک</button><a class="btn alt" href="'+esc(d.sub_url||'#')+'">دریافت</a></div><div class="notice">برای استفاده، لینک بالا را در بخش Subscription کلاینت خود وارد کنید. لینک خام و API بدون تغییر باقی می‌مانند تا سازگاری حفظ شود.</div></div></aside></section>'}async function load(){try{const r=await fetch('/api/public/sub/'+encodeURIComponent(key)+qs,{cache:'no-store'});const d=await r.json();if(!r.ok)throw Error(d.detail||'خطا');render(d)}catch(e){document.getElementById('app').innerHTML='<section class="panel"><div class="body"><h2>اشتراک پیدا نشد</h2><p style="color:var(--muted)">لینک اشتراک منقضی شده، حذف شده یا در دسترس نیست.</p></div></section>'}}load();
 </script></body></html>
 """
-
+PUBLIC_SUB_HTML = PUBLIC_SUB_HTML.replace("__QR_CODE_JS_URL__", QR_CODE_JS_URL).replace(
+    "__QR_CODE_UTF8_JS_URL__", QR_CODE_UTF8_JS_URL
+)
 
 
 @app.get(
@@ -5760,39 +6239,10 @@ async def public_sub_data(
             detail="not found",
         )
 
-    _, sub = entry
-
-    has_password = (
-        sub.get(
-            "password_hash"
-        ) is not None
-    )
-
-    if has_password:
-
-        password = (
-            request
-            .query_params
-            .get(
-                "pw",
-                "",
-            )
-        )
-
-        if (
-            hash_password(password)
-            != sub[
-                "password_hash"
-            ]
-        ):
-
-            return JSONResponse(
-                {
-                    "locked": True,
-                    "name":
-                        sub["name"],
-                }
-            )
+    sub_id, sub = entry
+    password = request.query_params.get("pw", "")
+    if not await verify_subscription_password(sub_id, password):
+        return JSONResponse({"locked": True, "name": sub.get("name", "Subscription")})
 
     host = get_host(request)
 
@@ -6791,10 +7241,11 @@ async def api_create_admin(request: Request, token=Depends(require_owner)):
             raise HTTPException(status_code=409, detail="این نام کاربری قبلاً استفاده شده است")
 
     admin_id = secrets.token_hex(6)
+    password_hash = await _run_password_kdf(hash_password, password)
 
     ADMINS[admin_id] = {
         "username": username,
-        "password_hash": hash_password(password),
+        "password_hash": password_hash,
         "role": "admin",
         "permissions": list(body.get("permissions") or {"dashboard", "inbounds", "subscriptions"}),
         "active": True,
@@ -6838,7 +7289,13 @@ async def api_update_admin(admin_id: str, request: Request, token=Depends(requir
                 status_code=400,
                 detail=f"رمز عبور باید حداقل {LOGIN_MIN_PASSWORD_LENGTH} کاراکتر باشد",
             )
-        admin["password_hash"] = hash_password(new_password)
+        new_hash = await _run_password_kdf(hash_password, new_password)
+        async with PASSWORD_HASH_LOCK:
+            current_admin = ADMINS.get(admin_id)
+            if not isinstance(current_admin, dict):
+                raise HTTPException(status_code=404, detail="ادمین یافت نشد")
+            current_admin["password_hash"] = new_hash
+            admin = current_admin
         password_changed = True
 
     if "permissions" in body:
@@ -7001,9 +7458,10 @@ async def api_approve_admin_request(req_id: str, request: Request, token=Depends
     credit_stars = safe_int(body.get("credit_stars"), default=0, minimum=0)
 
     admin_id = secrets.token_hex(6)
+    password_hash = await _run_password_kdf(hash_password, password)
     ADMINS[admin_id] = {
         "username": username,
-        "password_hash": hash_password(password),
+        "password_hash": password_hash,
         "role": "admin",
         "permissions": list(body.get("permissions") or {"dashboard", "inbounds", "subscriptions"}),
         "active": True,
@@ -7115,7 +7573,9 @@ async def api_get_settings(request: Request, token=Depends(require_owner)):
         "tcp_public_host": CONFIG.get("tcp_public_host", ""),
         "tcp_public_port": CONFIG.get("tcp_public_port", ""),
         "tcp_listen_port": _tcp_listen_port_snapshot(),
-        "bot_token": bot_cfg.get("bot_token", ""),
+        # Never echo the bot credential back to browser JavaScript. The UI accepts
+        # a replacement token separately and leaves it unchanged when omitted.
+        "bot_token_configured": bool(bot_cfg.get("bot_token")),
         "bot_admin_ids": bot_cfg.get("admin_ids", ""),
         "bot_running": bot_cfg.get("running", False),
         "bot_auto_start": bool(CONFIG.get("bot_auto_start", False)),
@@ -7167,14 +7627,22 @@ async def api_update_settings(request: Request, token=Depends(require_owner)):
     try:
         import telegram_bot
 
-        if "bot_token" in body or "bot_admin_ids" in body:
-            new_token = body.get("bot_token")
-            new_admin_ids = body.get("bot_admin_ids")
+        if body.get("clear_bot_token") is True:
             telegram_bot.configure(
-                token=(str(new_token).strip() if new_token is not None else None),
-                admin_ids_raw=(str(new_admin_ids).strip() if new_admin_ids is not None else None),
+                token="",
+                admin_ids_raw=(str(body.get("bot_admin_ids")).strip() if "bot_admin_ids" in body else None),
             )
             bot_settings_changed = True
+        else:
+            supplied_token = body.get("bot_token")
+            new_token = str(supplied_token).strip() if supplied_token is not None else ""
+            has_admin_ids = "bot_admin_ids" in body
+            if new_token or has_admin_ids:
+                telegram_bot.configure(
+                    token=new_token or None,
+                    admin_ids_raw=(str(body.get("bot_admin_ids")).strip() if has_admin_ids else None),
+                )
+                bot_settings_changed = True
     except HTTPException:
         raise
     except Exception as exc:
@@ -7195,7 +7663,7 @@ async def api_update_settings(request: Request, token=Depends(require_owner)):
 
     log_activity("system", "تنظیمات پنل (آدرس عمومی/ربات) به‌روزرسانی شد", "ok")
 
-    return {"ok": True, "bot_restarted": restarted, **_bot_settings_snapshot()}
+    return {"ok": True, "bot_restarted": restarted, **_bot_public_status()}
 
 
 @app.post("/api/settings/bot/start")
@@ -7206,7 +7674,7 @@ async def api_bot_start(token=Depends(require_owner)):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"خطا در روشن کردن ربات: {exc}")
     log_activity("system", "ربات مدیریت پنل از داخل پنل روشن شد", "ok")
-    return {"ok": True, **_bot_settings_snapshot()}
+    return {"ok": True, **_bot_public_status()}
 
 
 @app.post("/api/settings/bot/stop")
@@ -7217,7 +7685,7 @@ async def api_bot_stop(token=Depends(require_owner)):
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"خطا در خاموش کردن ربات: {exc}")
     log_activity("system", "ربات مدیریت پنل از داخل پنل خاموش شد", "warn")
-    return {"ok": True, **_bot_settings_snapshot()}
+    return {"ok": True, **_bot_public_status()}
 
 
 # ============================================================
@@ -7408,26 +7876,37 @@ async def api_reports_summary(request: Request, token=Depends(require_auth)):
     }
 
 
+def _safe_csv_cell(value: object) -> str:
+    text = "" if value is None else str(value)
+    if text.startswith(("\t", "\r", "\n")) or text.lstrip(" \t\r\n\ufeff")[:1] in {"=", "+", "-", "@"}:
+        return "'" + text
+    return text
+
+
 @app.get("/api/reports/export.csv")
 async def api_reports_export_csv(token=Depends(require_auth)):
-    lines = ["uid,label,protocol,used_bytes,limit_bytes,expires_at,created_at"]
+    output = io.StringIO(newline="")
+    writer = csv.writer(output, lineterminator="\r\n")
+    writer.writerow(("uid", "label", "protocol", "used_bytes", "limit_bytes", "expires_at", "created_at"))
 
     for uid, link in LINKS.items():
-        row = [
-            uid,
-            str(link.get("label", "")).replace(",", " "),
-            link.get("protocol", DEFAULT_PROTOCOL),
-            str(link.get("used_bytes", 0)),
-            str(link.get("limit_bytes", 0)),
-            str(link.get("expires_at", "") or ""),
-            str(link.get("created_at", "") or ""),
-        ]
-        lines.append(",".join(row))
-
-    csv_content = "\n".join(lines)
+        if not isinstance(link, dict):
+            continue
+        writer.writerow(
+            _safe_csv_cell(value)
+            for value in (
+                uid,
+                link.get("label", ""),
+                link.get("protocol", DEFAULT_PROTOCOL),
+                link.get("used_bytes", 0),
+                link.get("limit_bytes", 0),
+                link.get("expires_at", ""),
+                link.get("created_at", ""),
+            )
+        )
 
     return Response(
-        content=csv_content,
+        content="\ufeff" + output.getvalue(),
         media_type="text/csv",
         headers={"Content-Disposition": "attachment; filename=vodiwalker-links-report.csv"},
     )
@@ -7442,15 +7921,19 @@ async def global_exception_handler(
     request: Request,
     exc: Exception,
 ):
+    stats["total_errors"] += 1
+    request_id = getattr(request.state, "request_id", secrets.token_hex(12))
+    path = str(request.url.path)
+    error_type = type(exc).__name__
 
-    stats[
-        "total_errors"
-    ] += 1
-
+    # Keep private exception text and query parameters (often subscription secrets)
+    # out of the dashboard's persisted error feed and client-facing responses.
     error_logs.append(
         {
-            "error": str(exc) or "internal server error",
-            "path": str(request.url.path),
+            "error": "Unhandled server error",
+            "error_type": error_type,
+            "request_id": request_id,
+            "path": path,
             "method": request.method,
             "source": "server",
             "level": "err",
@@ -7459,49 +7942,33 @@ async def global_exception_handler(
     )
 
     logger.exception(
-        "Unhandled exception: %s %s",
+        "Unhandled exception request_id=%s %s %s (%s)",
+        request_id,
         request.method,
-        request.url,
+        path,
+        error_type,
     )
 
-    # API requests
-    if (
-        request.url.path.startswith(
-            "/api/"
-        )
-        or request.url.path == "/stats"
-    ):
-
+    headers = {"X-Request-ID": request_id, "Cache-Control": "no-store"}
+    if path.startswith("/api/") or path == "/stats":
         return JSONResponse(
-            {
-                "ok": False,
-                "error":
-                    str(exc)
-                or "internal server error",
-            },
+            {"ok": False, "error": "Internal server error", "request_id": request_id},
             status_code=500,
+            headers=headers,
         )
 
     return HTMLResponse(
         """
         <html lang="fa" dir="rtl">
-        <body style="
-            background:#07070a;
-            color:#fff;
-            font-family:sans-serif;
-            padding:40px;
-        ">
-            <h2>
-            خطای داخلی VodiWalker
-            </h2>
-
-            <p>
-            لطفاً لاگ Railway را بررسی کنید.
-            </p>
+        <body style="background:#07070a;color:#fff;font-family:sans-serif;padding:40px">
+            <h2>خطای داخلی VodiWalker</h2>
+            <p>لطفاً شناسهٔ خطا را هنگام گزارش مشکل ارائه کنید.</p>
+            <code>__REQUEST_ID__</code>
         </body>
         </html>
-        """,
+        """.replace("__REQUEST_ID__", request_id),
         status_code=500,
+        headers=headers,
     )
 
 
@@ -7516,5 +7983,10 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=PORT,
         log_level="info",
-        workers=1,
+        workers=1,  # in-memory links/quotas are not shared across workers
+        proxy_headers=False,  # forwarded headers are interpreted only by our explicit trusted-proxy policy
+        backlog=safe_int(os.environ.get("UVICORN_BACKLOG", "2048"), 2048, 128, 65_535),
+        timeout_keep_alive=safe_int(os.environ.get("UVICORN_KEEP_ALIVE_SEC", "30"), 30, 1, 600),
+        ws_ping_interval=safe_int(os.environ.get("WS_PING_INTERVAL_SEC", "20"), 20, 5, 300),
+        ws_ping_timeout=safe_int(os.environ.get("WS_PING_TIMEOUT_SEC", "60"), 60, 5, 600),
     )

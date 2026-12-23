@@ -2,7 +2,6 @@
 # ══════════════════════════════════════════════════════════════════════════════
 import asyncio
 import secrets
-import socket
 import time
 from datetime import datetime
 
@@ -20,35 +19,38 @@ from main import (
     is_link_allowed,
     is_ip_allowed,
     save_state,
+    trusted_client_ip,
 )
 from relay_vless import parse_vless_header, check_and_use
 from speed_limit import throttle
+from relay_socket import tune_stream_writer
 
 router = APIRouter()
 
-XHTTP_BUF = 512 * 1024
-DOWNLINK_QUEUE_MAX = 512
+# read(n) caps each queued item; the byte budget therefore bounds memory per XHTTP session.
+XHTTP_BUF = 128 * 1024
+DOWNLINK_QUEUE_BYTES = 2 * 1024 * 1024
+DOWNLINK_QUEUE_MAX = max(1, DOWNLINK_QUEUE_BYTES // XHTTP_BUF)
 SESSION_IDLE_TIMEOUT = 30
+DOWNLINK_RECONNECT_GRACE = 30
 REAPER_INTERVAL = 10
 TCP_CONNECT_TIMEOUT = 10.0
 
-# ── تنظیمات موتور تطبیقی ──────────────────────────────────────────────────────
-SOCK_BUF_SIZE = 2 * 1024 * 1024     # SO_SNDBUF / SO_RCVBUF
+# ── bounded adaptive stream tuning ────────────────────────────────────────────
+# Keep application-side queues small; the kernel owns congestion control and TCP buffer auto-tuning.
+FLOW_MIN_HW = 64 * 1024
+FLOW_MAX_HW = 2 * 1024 * 1024
+FLOW_START_HW = 256 * 1024
+FLOW_FAST_DRAIN_MS = 2.0
+FLOW_SLOW_DRAIN_MS = 25.0
 
-# _AdaptiveFlow: بازه‌ی مجاز برای high-water تطبیقی (AIMD)
-FLOW_MIN_HW = 256 * 1024
-FLOW_MAX_HW = 16 * 1024 * 1024
-FLOW_START_HW = 2 * 1024 * 1024
-FLOW_FAST_DRAIN_MS = 2.0    # زیر این یعنی downstream خیلی سریعه → بافر مجاز رو زیاد کن
-FLOW_SLOW_DRAIN_MS = 25.0   # بالای این یعنی backpressure واقعی → فوری نصفش کن
-
-# _QuotaGate: بازه‌ی مجاز برای batch تطبیقی چک کوتا
+# _QuotaGate: adaptive usage-accounting batches; exact limit checks remain atomic.
 QUOTA_MIN_BATCH = 32 * 1024
 QUOTA_MAX_BATCH = 1 * 1024 * 1024
 QUOTA_START_BATCH = 64 * 1024
-QUOTA_CHECK_INTERVAL = 0.2  # سقف زمانی؛ حتی اگر batch پر نشده، بعد این مدت چک کن
+QUOTA_CHECK_INTERVAL = 0.2
 
-PACKET_UP_HIGH_WATER = 2 * 1024 * 1024  # packet-up همون منطق ساده‌ی قبلی رو داره (تمرکز این راند فقط stream-up بود)
+PACKET_UP_HIGH_WATER = 512 * 1024
 
 xhttp_sessions: dict = {}
 XHTTP_LOCK = asyncio.Lock()
@@ -87,32 +89,29 @@ def _resp_headers(fp: str) -> dict:
 
 
 def _tune_socket(writer: asyncio.StreamWriter):
-    """TCP_NODELAY + بافرهای بزرگ‌تر سوکت برای کاهش سربار سیستم‌عامل روی ترافیک بالا."""
-    sock = writer.transport.get_extra_info("socket")
-    if not sock:
-        return
+    """Enable low-latency writes and dead-peer detection without disabling kernel buffer auto-tuning."""
+    tune_stream_writer(writer)
+
+
+def _half_close(writer: asyncio.StreamWriter) -> None:
+    """Signal end of the XHTTP upload while keeping the response direction open."""
     try:
-        sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SOCK_BUF_SIZE)
-        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, SOCK_BUF_SIZE)
-    except OSError:
+        if writer.can_write_eof():
+            writer.write_eof()
+    except Exception:
         pass
 
 
 class _QuotaGate:
     """
-    نسخه‌ی تطبیقی: به‌جای await check_and_use() به‌ازای هر چانک، و به‌جای یک آستانه‌ی
-    ثابت، نرخ واقعی ترافیک هر سشن رو با EWMA اندازه می‌گیره و اندازه‌ی batch رو زنده
-    عوض می‌کنه:
-      - سشن پرسرعت (دانلود حجیم) → batch بزرگ می‌شه → await های سنگین کمتر.
-      - سشن کم‌ترافیک/تعاملی → batch کوچیک می‌مونه → کوتا دقیق‌تر و قطع سریع‌تر
-        اگه کاربر تموم کرده باشه.
-    داده هیچ‌وقت نگه داشته نمی‌شه، فقط لحظه‌ی چک‌کردنِ کوتا adaptive هست.
+    For unlimited links it adapts accounting batches to reduce hot-path lock work. Links
+    with a byte quota take the exact per-chunk path so a batch cannot cross the user's cap.
     """
-    __slots__ = ("uuid", "pending", "last_check", "ok", "batch_bytes", "rate_ewma")
+    __slots__ = ("uuid", "strict", "pending", "last_check", "ok", "batch_bytes", "rate_ewma")
 
-    def __init__(self, uuid: str):
+    def __init__(self, uuid: str, strict: bool = False):
         self.uuid = uuid
+        self.strict = strict
         self.pending = 0
         self.last_check = time.monotonic()
         self.ok = True
@@ -122,6 +121,9 @@ class _QuotaGate:
     async def add(self, nbytes: int) -> bool:
         if not self.ok:
             return False
+        if self.strict:
+            self.ok = await check_and_use(self.uuid, nbytes)
+            return self.ok
         self.pending += nbytes
         now = time.monotonic()
         elapsed = now - self.last_check
@@ -145,15 +147,11 @@ class _QuotaGate:
 
 
 class _AdaptiveFlow:
-    """
-    high-water تطبیقی برای drain(), رفتار شبیه AIMD در TCP congestion control:
-      - هر بار drain() صدا زده می‌شه، مدت زمانش اندازه‌گیری می‌شه.
-      - اگه سریع تموم بشه (لینک پایین‌دستی داره جواب می‌ده) → سقف بافر مجاز رو
-        additive increase می‌کنیم؛ یعنی دفعه‌ی بعد دیرتر drain صدا زده می‌شه،
-        پس syscall/context-switch کمتر می‌شه و throughput واقعی بالا می‌ره.
-      - اگه drain کند بشه (backpressure واقعیه، صف داره جمع می‌شه) → سقف رو فوری
-        نصف می‌کنیم (multiplicative decrease) تا بافربلوت/لتنسی رشد نکنه.
-    هر سشن یک نمونه‌ی جدا از این داره، پس مسیرهای کند و سریع تداخلی با هم ندارن.
+    """Bound each stream's asyncio write queue while adapting when ``drain()`` runs.
+
+    Fast drain calls cautiously raise the threshold up to a fixed ceiling; slow calls
+    halve it toward a floor so transport backpressure is observed sooner. This is a
+    bounded heuristic, not a network-calibrated congestion controller or throughput claim.
     """
     __slots__ = ("high_water", "last_drain_ms")
 
@@ -176,13 +174,11 @@ class _AdaptiveFlow:
 
 
 def _req_client_ip(request: Request) -> str:
-    fwd = request.headers.get("x-forwarded-for")
-    if fwd:
-        return fwd.split(",")[0].strip()
-    real_ip = request.headers.get("x-real-ip")
-    if real_ip:
-        return real_ip.strip()
-    return request.client.host if request.client else "نامشخص"
+    return trusted_client_ip(
+        request.client.host if request.client else None,
+        request.headers,
+        unknown="نامشخص",
+    )
 
 
 async def _open_tcp_from_header(first_chunk: bytes):
@@ -202,6 +198,12 @@ async def _check_link(uuid: str):
         link = LINKS.get(uuid)
     if not is_link_allowed(link):
         raise HTTPException(status_code=403, detail="not authorized")
+
+
+async def _has_byte_limit(uuid: str) -> bool:
+    async with LINKS_LOCK:
+        link = LINKS.get(uuid)
+        return bool(link and int(link.get("limit_bytes", 0) or 0) > 0)
 
 
 async def _get_or_create_session(uuid: str, mode: str, session_id: str, ip: str = "نامشخص") -> dict:
@@ -229,10 +231,11 @@ async def _get_or_create_session(uuid: str, mode: str, session_id: str, ip: str 
         }
         sess = {
             "uuid": uuid, "mode": mode, "writer": None,
-            "downlink_task": None, "uplink_task": None,
+            "downlink_task": None, "uplink_tasks": set(),
             "down_q": asyncio.Queue(maxsize=DOWNLINK_QUEUE_MAX),
             "last_seen": time.time(),
-            "conn_id": conn_id, "tcp_open": False, "closed": False,
+            "conn_id": conn_id, "tcp_open": False, "closed": False, "uplink_started": False,
+            "downlink_attached": False, "downlink_detached_at": time.time(),
             "seq_buf": {}, "next_seq": 0,
             "gate": None,  # لازی ساخته می‌شه: _QuotaGate تطبیقی مخصوص stream-up
             "flow": None,  # لازی ساخته می‌شه: _AdaptiveFlow مخصوص stream-up
@@ -245,32 +248,63 @@ async def _get_or_create_session(uuid: str, mode: str, session_id: str, ip: str 
 async def _teardown(key: str):
     async with XHTTP_LOCK:
         sess = xhttp_sessions.pop(key, None)
+        if sess is not None:
+            sess["closed"] = True
+            sess["tcp_open"] = False
     if not sess:
         return
-    sess["closed"] = True
-    for t in ("uplink_task", "downlink_task"):
-        task = sess.get(t)
-        if task:
-            task.cancel()
-            try:
-                await task
-            except (asyncio.CancelledError, Exception):
-                pass
+
+    current = asyncio.current_task()
+    session_tasks = list(sess.get("uplink_tasks", set())) + [sess.get("downlink_task")]
+    tasks = [
+        task for task in session_tasks
+        if task is not None and task is not current and not task.done()
+    ]
+    for task in tasks:
+        task.cancel()
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
+
     writer = sess.get("writer")
     if writer:
         try:
             writer.close()
-            await writer.wait_closed()
+            await asyncio.wait_for(writer.wait_closed(), timeout=1.0)
         except Exception:
             pass
     connections.pop(sess.get("conn_id"), None)
+
+    # A full queue must not prevent the terminal marker from waking a waiting GET generator.
     dq = sess.get("down_q")
     if dq:
+        while True:
+            try:
+                dq.get_nowait()
+            except asyncio.QueueEmpty:
+                break
         try:
             dq.put_nowait(None)
-        except Exception:
+        except asyncio.QueueFull:
             pass
     logger.info(f"closed XHTTP[{sess.get('mode')}] [{key[-8:]}] total={len(xhttp_sessions)}")
+
+
+def _stale_session_keys(now: float) -> list[str]:
+    return [
+        key for key, session in xhttp_sessions.items()
+        if (
+            now - session["last_seen"] > SESSION_IDLE_TIMEOUT
+            and not session.get("tcp_open")
+        ) or (
+            not session.get("downlink_attached")
+            and now - session.get("downlink_detached_at", session["last_seen"])
+            > DOWNLINK_RECONNECT_GRACE
+            and (
+                not session.get("uplink_tasks")
+                or now - session["last_seen"] > SESSION_IDLE_TIMEOUT
+            )
+        )
+    ]
 
 
 async def _reaper():
@@ -278,26 +312,66 @@ async def _reaper():
         await asyncio.sleep(REAPER_INTERVAL)
         now = time.time()
         async with XHTTP_LOCK:
-            stale = [sid for sid, s in xhttp_sessions.items()
-                     if now - s["last_seen"] > SESSION_IDLE_TIMEOUT and not s.get("tcp_open")]
+            stale = _stale_session_keys(now)
         for sid in stale:
             await _teardown(sid)
 
 
-_reaper_started = False
+_reaper_task: asyncio.Task | None = None
+_quota_flush_tasks: set[asyncio.Task] = set()
+
+
+def _schedule_quota_flush(uuid: str, pending: int):
+    if pending <= 0:
+        return
+
+    async def flush_pending():
+        try:
+            if await check_and_use(uuid, pending):
+                asyncio.create_task(save_state())
+            else:
+                logger.warning(f"XHTTP quota flush denied uuid={uuid[:8]} bytes={pending}")
+        except Exception as exc:
+            logger.warning(f"XHTTP quota flush failed uuid={uuid[:8]} bytes={pending}: {exc!r}")
+
+    task = asyncio.create_task(flush_pending(), name=f"xhttp-quota-flush-{uuid[:8]}")
+    _quota_flush_tasks.add(task)
+    task.add_done_callback(_quota_flush_tasks.discard)
 
 
 def ensure_reaper():
-    global _reaper_started
-    if not _reaper_started:
-        asyncio.create_task(_reaper())
-        _reaper_started = True
+    global _reaper_task
+    if _reaper_task is None or _reaper_task.done():
+        _reaper_task = asyncio.create_task(_reaper(), name="xhttp-session-reaper")
 
 
-async def _pump_tcp_to_queue(session_id: str, uuid: str, reader: asyncio.StreamReader, down_q: asyncio.Queue):
+async def shutdown_xhttp():
+    """Stop the session reaper and close every XHTTP stream during app shutdown."""
+    global _reaper_task
+    task, _reaper_task = _reaper_task, None
+    if task is not None and task is not asyncio.current_task() and not task.done():
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    async with XHTTP_LOCK:
+        keys = list(xhttp_sessions)
+    if keys:
+        await asyncio.gather(*(_teardown(key) for key in keys), return_exceptions=True)
+    if _quota_flush_tasks:
+        await asyncio.gather(*list(_quota_flush_tasks), return_exceptions=True)
+
+
+async def _pump_tcp_to_queue(
+    session_id: str,
+    uuid: str,
+    reader: asyncio.StreamReader,
+    down_q: asyncio.Queue,
+    conn: dict | None,
+):
+
     first = True
-    gate = _QuotaGate(uuid)  # دانلینک هم از همون گیت batched استفاده می‌کنه
+    gate = None
     try:
+        gate = _QuotaGate(uuid, strict=await _has_byte_limit(uuid))
         while True:
             data = await reader.read(XHTTP_BUF)
             if not data:
@@ -305,19 +379,21 @@ async def _pump_tcp_to_queue(session_id: str, uuid: str, reader: asyncio.StreamR
             if not await gate.add(len(data)):
                 break
             await throttle(uuid, len(data))
-            async with XHTTP_LOCK:
-                sess = xhttp_sessions.get(_skey(uuid, session_id))
-            if sess:
-                c = connections.get(sess["conn_id"])
-                if c:
-                    c["bytes"] += len(data)
+            if conn:
+                conn["bytes"] += len(data)
             payload = (b"\x00\x00" + data) if first else data
             first = False
             await down_q.put(payload)
-    except (asyncio.CancelledError, Exception) as exc:
+    except asyncio.CancelledError:
+        raise
+    except Exception as exc:
         logger.debug(f"XHTTP downlink pump ended [{session_id[:8]}]: {exc!r}")
     finally:
-        await gate.flush()
+        if gate is not None:
+            pending = gate.pending
+            gate.pending = 0
+            if pending and not gate.strict:
+                _schedule_quota_flush(uuid, pending)
         await _teardown(_skey(uuid, session_id))
 
 
@@ -327,13 +403,35 @@ async def _open_tcp_for_session(session_id: str, uuid: str, sess: dict, first_ch
     logger.info(f"connect XHTTP[{sess['mode']}] [{session_id[:8]}] -> {address}:{port}")
     sess["writer"] = writer
     sess["tcp_open"] = True
+    conn = connections.get(sess["conn_id"])
     sess["downlink_task"] = asyncio.create_task(
-        _pump_tcp_to_queue(session_id, uuid, reader, sess["down_q"])
+        _pump_tcp_to_queue(session_id, uuid, reader, sess["down_q"], conn),
+        name=f"xhttp-downlink-{session_id[:8]}",
     )
     asyncio.create_task(save_state())
 
 
-def _downstream_gen(sess: dict):
+async def _attach_downlink(uuid: str, session_id: str, sess: dict) -> bool:
+    key = _skey(uuid, session_id)
+    async with XHTTP_LOCK:
+        if xhttp_sessions.get(key) is not sess or sess.get("closed"):
+            return False
+        if sess.get("downlink_attached"):
+            return False
+        sess["downlink_attached"] = True
+        sess["last_seen"] = time.time()
+        return True
+
+
+async def _detach_downlink(uuid: str, session_id: str, sess: dict):
+    key = _skey(uuid, session_id)
+    async with XHTTP_LOCK:
+        if xhttp_sessions.get(key) is sess:
+            sess["downlink_attached"] = False
+            sess["downlink_detached_at"] = time.time()
+
+
+def _downstream_gen(uuid: str, session_id: str, sess: dict):
     async def gen():
         try:
             while True:
@@ -343,7 +441,9 @@ def _downstream_gen(sess: dict):
                 sess["last_seen"] = time.time()
                 yield chunk
         finally:
-            pass
+            # Keep the bounded session alive briefly so XHTTP can reconnect its GET stream
+            # after a transient network interruption; the reaper expires abandoned sessions.
+            await _detach_downlink(uuid, session_id, sess)
     return gen()
 
 
@@ -356,11 +456,15 @@ async def xhttp_downlink(mode: str, uuid: str, session_id: str, request: Request
     await _check_link(uuid)
     fp = request.query_params.get("fp", DEFAULT_FINGERPRINT)
     sess = await _get_or_create_session(uuid, mode, session_id, _req_client_ip(request))
-    if sess.get("closed"):
-        raise HTTPException(status_code=404, detail="session closed")
+    if not await _attach_downlink(uuid, session_id, sess):
+        raise HTTPException(status_code=409, detail="downlink already attached or session closed")
 
     headers = _resp_headers(fp)
-    return StreamingResponse(_downstream_gen(sess), headers=headers, media_type=headers["content-type"])
+    return StreamingResponse(
+        _downstream_gen(uuid, session_id, sess),
+        headers=headers,
+        media_type=headers["content-type"],
+    )
 
 
 # ══════════════════════════════ PACKET-UP (آپلینک با seq) ══════════════════════════════
@@ -435,9 +539,8 @@ async def packet_up_upload(uuid: str, session_id: str, seq: int, request: Reques
 
 
 # ══════════════════════════════ STREAM-UP (یک POST پیوسته) ══════════════════════════════
-# موتور تطبیقی: _QuotaGate (batch کوتا بر اساس نرخ واقعی) + _AdaptiveFlow (AIMD روی
-# high-water درین) + کش رفرنس‌ها داخل لوپ. هیچ داده‌ای بافر/coalesce نمی‌شه —
-# هر بایت فوری write() می‌شه، فقط «کِی صبر کنیم برای drain» تطبیقیه.
+# Stream-up uses bounded quota-accounting batches for unlimited links and a bounded
+# per-session writer high-water mark. Request chunks are not reassembled or coalesced.
 @router.post("/xhttp-siz10/stream-up/{uuid}/{session_id}")
 async def stream_up_upload(uuid: str, session_id: str, request: Request):
     ensure_reaper()
@@ -447,7 +550,7 @@ async def stream_up_upload(uuid: str, session_id: str, request: Request):
 
     gate = sess.get("gate")
     if gate is None:
-        gate = _QuotaGate(uuid)
+        gate = _QuotaGate(uuid, strict=await _has_byte_limit(uuid))
         sess["gate"] = gate
 
     flow = sess.get("flow")
@@ -455,9 +558,19 @@ async def stream_up_upload(uuid: str, session_id: str, request: Request):
         flow = _AdaptiveFlow()
         sess["flow"] = flow
 
-    conn = connections.get(sess["conn_id"])  # یک بار لوک‌آپ، نه هر چانک
-    writer = sess["writer"]               # ممکنه هنوز None باشه
+    async with XHTTP_LOCK:
+        if sess.get("uplink_started"):
+            raise HTTPException(status_code=409, detail="stream-up already started")
+        sess["uplink_started"] = True
 
+    conn = connections.get(sess["conn_id"])  # one lookup, not one per chunk
+    writer = sess["writer"]  # may still be None
+    current = asyncio.current_task()
+    if current is not None:
+        sess["uplink_tasks"].add(current)
+
+    failed = False
+    quota_ok = True
     try:
         async for chunk in request.stream():
             if not chunk:
@@ -480,15 +593,41 @@ async def stream_up_upload(uuid: str, session_id: str, request: Request):
             writer.write(chunk)
             if flow.should_drain(writer.transport.get_write_buffer_size()):
                 await flow.drain(writer)
+
+        # stream-up is one continuous POST. Send TCP EOF on its upload side, but leave the
+        # independent XHTTP downlink alive to deliver the target's final response.
+        if writer is not None:
+            await writer.drain()
+            _half_close(writer)
     except HTTPException:
-        await gate.flush()
-        await _teardown(_skey(uuid, session_id))
+        failed = True
+        raise
+    except asyncio.CancelledError:
+        failed = True
         raise
     except Exception as exc:
+        failed = True
         error_logs.append({"error": str(exc), "time": datetime.now().isoformat()})
-        await gate.flush()
-        await _teardown(_skey(uuid, session_id))
         raise HTTPException(status_code=502, detail="stream error")
+    finally:
+        try:
+            if not failed:
+                quota_ok = await gate.flush()
+            else:
+                pending = gate.pending
+                gate.pending = 0
+                if pending and not gate.strict:
+                    _schedule_quota_flush(uuid, pending)
+                quota_ok = True
+        except Exception as exc:
+            quota_ok = False
+            logger.warning(f"XHTTP stream-up quota flush failed [{session_id[:8]}]: {exc!r}")
+        finally:
+            if current is not None:
+                sess["uplink_tasks"].discard(current)
+            if failed or not quota_ok:
+                await _teardown(_skey(uuid, session_id))
 
-    await gate.flush()
+    if not quota_ok:
+        raise HTTPException(status_code=403, detail="quota/disabled/unknown")
     return {"ok": True}

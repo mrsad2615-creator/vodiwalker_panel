@@ -1,9 +1,13 @@
-fastapi==0.104.1
-uvicorn[standard]==0.24.0
-httpx==0.25.1
-websockets==12.0
-aiofiles>=23.2.1
-httpx[http2]
-cryptography>=41.0.0
+# Runtime dependency versions validated on Python 3.11 (Docker and CI target).
+fastapi==0.165.0
+starlette==1.10.0
+anyio==4.16.0
+uvicorn[standard]==0.55.0
+httpx[http2]==0.29.0
+websockets==17.4
+aiofiles==25.1.0
+cryptography==50.0.2
+psutil==7.2.2
 
-psutil>=5.9.8
+# Deliberately omit starlette[full]: its current httpx<0.29 constraint conflicts
+# with the tested httpx==0.29.0. Re-evaluate if adding its optional features.

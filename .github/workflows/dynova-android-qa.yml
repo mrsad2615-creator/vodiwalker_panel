@@ -40,9 +40,11 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.m2/repository/org/robolectric
-          key: robolectric-sdk-${{ runner.os }}-${{ hashFiles('DYNOVA/dynova/testing/build.gradle.kts', 'DYNOVA/dynova/gradle/libs.versions.toml') }}
+          key: robolectric-sdk-${{ runner.os }}-${{ hashFiles('DYNOVA/dynova/testing/build.gradle.kts', 'DYNOVA/dynova/gradle/libs.versions.toml', 'tools/android-qa/prefetch-robolectric-sdks.sh') }}
           restore-keys: |
             robolectric-sdk-${{ runner.os }}-
+      - name: Pre-fetch and verify Robolectric Android SDKs
+        run: bash tools/android-qa/prefetch-robolectric-sdks.sh
       - name: Run native regression suite
         working-directory: DYNOVA/dynova
         run: |

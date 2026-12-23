@@ -3493,7 +3493,7 @@ private fun ExpandedTimerContent(
                 TimerToggleButton(
                     label = if (isRunning) (if (isFa) "مکث" else "Pause") else (if (isFa) "ادامه" else "Resume"),
                     icon = if (isRunning) DynovaIcons.Pause else DynovaIcons.Play,
-                    accent = SignalAmber, filled = true, modifier = Modifier.weight(1.4f),
+                    accent = SignalAmber, filled = true,
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = displayMs
@@ -3505,7 +3505,7 @@ private fun ExpandedTimerContent(
             if (isCountdown && !isFinished) {
                 TimerToggleButton(
                     label = if (isFa) "۱ دقیقه" else "+1 min",
-                    icon = DynovaIcons.Plus, accent = SignalAmber, filled = false, modifier = Modifier.weight(1f),
+                    icon = DynovaIcons.Plus, accent = SignalAmber, filled = false,
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = (displayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
@@ -3530,12 +3530,11 @@ private fun TimerToggleButton(
     icon: ImageVector,
     accent: Color,
     filled: Boolean,
-    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val colors = DynovaTheme.colors
     Row(
-        modifier = modifier
+        modifier = Modifier
             .height(44.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))

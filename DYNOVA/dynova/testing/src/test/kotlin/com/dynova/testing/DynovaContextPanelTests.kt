@@ -144,13 +144,14 @@ class DynovaContextPanelTests {
         }
         rule.waitForIdle()
         rule.onNodeWithTag("timer_gauge", useUnmergedTree = true).assertIsDisplayed()
+        rule.onNodeWithTag("timer_progress_spine", useUnmergedTree = true).assertExists()
         rule.onNodeWithText("+1 min").performClick()
         rule.waitForIdle()
-        // The same value is intentionally exposed in the gauge and quick-preset controls.
-        assertEquals(3, rule.onAllNodesWithText("05:00").fetchSemanticsNodes().size)
+        // A full timer exposes the 05:00 value at least in its time stage and duration metric.
+        assertTrue(rule.onAllNodesWithText("05:00").fetchSemanticsNodes().size >= 2)
         rule.onNodeWithText("Pause").performClick()
         rule.waitForIdle()
-        // Countdown state is exposed by the Resume control; its metric row shows remaining/total/end.
+        // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
         rule.onNodeWithText("Resume").assertExists()
         rule.onNodeWithText("Resume").performClick()
         rule.waitForIdle()

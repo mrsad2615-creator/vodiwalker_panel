@@ -3382,50 +3382,59 @@ private fun ExpandedTimerContent(
         if (isFinished) 0f
         else (displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
     } else ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
-    val sdf = remember { SimpleDateFormat("HH:mm", Locale.US) }
-
     Column(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        // Match the web ChronoConsole hierarchy: activity title/status, a wide time stage,
+        // three compact readings, a linear remaining-time spine, then the action row.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            DynovaText(subtitle, style = DynovaTheme.typography.title.copy(fontSize = 17.sp),
+                color = colors.textHeadline, maxLines = 1)
+            Box(Modifier.clip(RoundedCornerShape(999.dp))
+                .background((if (isFinished) SignalEmerald else SignalAmber).copy(alpha = .12f))
+                .border(1.dp, (if (isFinished) SignalEmerald else SignalAmber).copy(alpha = .35f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 11.dp, vertical = 5.dp)) {
+                DynovaText(
+                    text = if (isFinished) (if (isFa) "پایان" else "COMPLETE")
+                        else if (isRunning) (if (isFa) "در حال اجرا" else "RUNNING")
+                        else (if (isFa) "مکث" else "PAUSED"),
+                    style = DynovaTheme.typography.caption.copy(fontSize = 10.sp),
+                    color = if (isFinished) SignalEmerald else SignalAmber, maxLines = 1)
+            }
+        }
         Box(
-            Modifier.fillMaxWidth().height(122.dp).testTag("timer_gauge").clip(RoundedCornerShape(16.dp))
-                .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .19f), Color.Black))),
+            Modifier.fillMaxWidth().height(190.dp).testTag("timer_gauge").clip(RoundedCornerShape(16.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF111317), Color(0xFF303239), Color(0xFF111317)))),
             contentAlignment = Alignment.Center
         ) {
             Canvas(Modifier.matchParentSize()) {
-                val diameter = size.minDimension * 0.88f
-                val stroke = size.minDimension * 0.055f
-                val topLeft = Offset((size.width - diameter) / 2f, (size.height - diameter) / 2f)
-                drawArc(
-                    color = Color.White.copy(alpha = 0.15f),
-                    startAngle = -90f, sweepAngle = 360f, useCenter = false,
-                    topLeft = topLeft, size = Size(diameter, diameter),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke)
-                )
-                drawArc(
-                    brush = Brush.sweepGradient(listOf(SignalAmber.copy(alpha = .45f), SignalAmber, SignalAmber.copy(alpha = .62f))),
-                    startAngle = -90f,
-                    sweepAngle = 360f * (if (isCountdown) remainingFrac else (displayMs % 60_000L) / 60_000f),
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = Size(diameter, diameter),
-                    style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round)
-                )
+                // Subtle diagonal instrument streaks from the web timer's glass time stage.
+                val spacing = 22.dp.toPx()
+                for (i in -8..8) {
+                    val x = size.width * .5f + i * spacing
+                    drawLine(Color.White.copy(alpha = .025f), Offset(x - size.height, size.height),
+                        Offset(x + size.height, 0f), strokeWidth = 9.dp.toPx())
+                }
             }
             Column(
-                Modifier.clip(RoundedCornerShape(11.dp)).background(Color.Black.copy(alpha = .9f)).padding(horizontal = 16.dp, vertical = 8.dp),
+                Modifier.clip(RoundedCornerShape(13.dp)).background(Color.Black.copy(alpha = .72f))
+                    .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(13.dp))
+                    .padding(horizontal = 22.dp, vertical = 12.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact.copy(fontSize = 32.sp), color = Color.White, maxLines = 1)
-                DynovaText(subtitle, style = DynovaTheme.typography.caption, color = Color.LightGray, maxLines = 1)
+                DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact.copy(fontSize = 40.sp), color = Color.White, maxLines = 1)
+                DynovaText(if (isCountdown) (if (isFa) "باقی‌مانده" else "REMAINING")
+                    else (if (isFa) "سپری‌شده" else "ELAPSED"), style = DynovaTheme.typography.caption,
+                    color = Color.LightGray, maxLines = 1)
             }
         }
 
         // Three measured values, with unavailable fields represented as an em dash rather than inferred.
         val metrics = if (isCountdown) {
-            val finishAt = sdf.format(Date(System.currentTimeMillis() + displayMs.coerceAtLeast(0L)))
+            val elapsed = (timer.totalDurationMs - displayMs).coerceIn(0L, timer.totalDurationMs)
             listOf(
-                (if (isFa) "باقی‌مانده" else "REMAINING") to TimeFormatter.formatDuration(displayMs),
-                (if (isFa) "مدت کل" else "TOTAL") to TimeFormatter.formatDuration(timer.totalDurationMs),
-                (if (isFa) "پایان" else "ENDS") to finishAt
+                (if (isFa) "سپری‌شده" else "ELAPSED") to TimeFormatter.formatDuration(elapsed),
+                (if (isFa) "مدت کل" else "SET DURATION") to TimeFormatter.formatDuration(timer.totalDurationMs),
+                (if (isFa) "باقی‌مانده" else "REMAINING") to "${(remainingFrac * 100).roundToInt()}%"
             )
         } else {
             listOf(
@@ -3450,6 +3459,29 @@ private fun ExpandedTimerContent(
             }
         }
 
+        val spineFraction = if (isCountdown) remainingFrac else ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0f, 1f)
+        Column(Modifier.fillMaxWidth().testTag("timer_progress_spine"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+                val centerY = size.height / 2f
+                drawLine(Color.White.copy(alpha = .15f), Offset(0f, centerY), Offset(size.width, centerY), 8.dp.toPx())
+                drawLine(SignalAmber, Offset(0f, centerY), Offset(size.width * spineFraction, centerY), 8.dp.toPx())
+                for (tick in 0..20) {
+                    val x = size.width * tick / 20f
+                    val major = tick % 5 == 0
+                    drawLine(Color.White.copy(alpha = if (major) .72f else .32f),
+                        Offset(x, centerY - if (major) 6.dp.toPx() else 3.dp.toPx()),
+                        Offset(x, centerY + if (major) 6.dp.toPx() else 3.dp.toPx()),
+                        if (major) 1.dp.toPx() else .6.dp.toPx())
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                listOf("0", "25", "50", "75", "100").forEach { mark ->
+                    DynovaText(mark, style = DynovaTheme.typography.captionTabular.copy(fontSize = 9.sp),
+                        color = colors.textSecondary, maxLines = 1)
+                }
+            }
+        }
+
         // Button row.
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -3457,7 +3489,7 @@ private fun ExpandedTimerContent(
                 TimerToggleButton(
                     label = if (isRunning) (if (isFa) "مکث" else "Pause") else (if (isFa) "ادامه" else "Resume"),
                     icon = if (isRunning) DynovaIcons.Pause else DynovaIcons.Play,
-                    accent = SignalAmber, filled = true,
+                    accent = SignalAmber, filled = true, modifier = Modifier.weight(1.4f),
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = displayMs
@@ -3469,7 +3501,7 @@ private fun ExpandedTimerContent(
             if (isCountdown && !isFinished) {
                 TimerToggleButton(
                     label = if (isFa) "۱ دقیقه" else "+1 min",
-                    icon = DynovaIcons.Plus, accent = SignalAmber, filled = false,
+                    icon = DynovaIcons.Plus, accent = SignalAmber, filled = false, modifier = Modifier.weight(1f),
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = (displayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
@@ -3487,19 +3519,20 @@ private fun ExpandedTimerContent(
     }
 }
 
-/** Preview `TimerToggleButton`: rounded 999 pill (p=0 14, gap=6) at 13px label. */
+/** Preview `TimerToggleButton`: rounded pill with a 44dp touch target and flexible action width. */
 @Composable
 private fun TimerToggleButton(
     label: String,
     icon: ImageVector,
     accent: Color,
     filled: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val colors = DynovaTheme.colors
     Row(
-        modifier = Modifier
-            .height(34.dp)
+        modifier = modifier
+            .height(44.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
             .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)

@@ -16,11 +16,13 @@ collect_failure_evidence() {
   adb exec-out screencap -p > qa-output/android/failure.png 2>/dev/null
 }
 trap collect_failure_evidence EXIT
-# The headless API 31 AVD boots with gestural navigation, which exposes a visible gesture
-# affordance but reports a zero navigation-bar inset. Use Android's real three-button SystemUI
-# overlay so WindowInsets reports the actual navigation-bar region; never synthesize inset values.
-adb shell cmd overlay enable --user 0 com.android.internal.systemui.navbar.threebutton
+# The headless API 31 AVD reported a zero navigation-bar inset in its default mode. Configure
+# Android's real three-button SystemUI overlay so the test measures that mode's platform inset;
+# never synthesize inset values.
+adb shell cmd overlay enable-exclusive --user 0 --category com.android.internal.systemui.navbar.threebutton
 adb shell settings put secure navigation_mode 0
+printf 'API 31 navigation mode: %s\n' "$(adb shell settings get secure navigation_mode | tr -d '\r')"
+adb shell cmd overlay list --user 0 | grep -A 8 -B 2 'com.android.internal.systemui.navbar' || true
 adb shell settings put global window_animation_scale 1
 adb shell settings put global transition_animation_scale 1
 adb shell settings put global animator_duration_scale 1

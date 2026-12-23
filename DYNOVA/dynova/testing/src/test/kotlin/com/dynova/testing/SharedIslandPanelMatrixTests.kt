@@ -3,6 +3,7 @@ package com.dynova.testing
 import android.view.View
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -53,11 +54,13 @@ class SharedIslandPanelMatrixTests {
             val actions by coordinator.quickActionState.collectAsState()
             val rendering = settings.forIslandRendering()
             DynovaTheme(settings = rendering, animateThemeTransition = false) {
+            Box(Modifier.fillMaxSize()) {
                 Box(Modifier.size(390.dp, 475.dp)) {
                     DynovaIslandCapsule(presentation = presentation, settings = rendering, coordinator = coordinator,
                         artworkCache = coordinator.artworkCache, quickActionState = actions, screenInteractive = false,
                         maxAvailableWidth = 360.dp, isInlinePreview = true)
                 }
+            }
             }
         }
         for ((scenario, category) in scenes) {

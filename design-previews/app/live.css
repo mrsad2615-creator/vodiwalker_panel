@@ -247,3 +247,26 @@ body { margin: 0; background: #0c0a09; display: grid; place-items: center; font-
   border: 1px solid color-mix(in srgb, var(--lab, var(--accent)) 40%, transparent); box-shadow: none; }
 .rsvp-controls { margin-top: 10px; }
 .opt { font-size: 20px; }
+
+/* motion tiers — pure stops every transition and keyframe, balanced is the default */
+[data-motion="pure"] *, [data-motion="pure"] *::before, [data-motion="pure"] *::after {
+  transition: none !important; animation: none !important; scroll-behavior: auto !important;
+}
+[data-motion="ultra"] .btn:active, [data-motion="ultra"] .pill:active { transform: scale(.975); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; }
+}
+
+/* keyboard focus stays visible on every control */
+:focus-visible { outline: 2px solid var(--ochre); outline-offset: 2px; }
+.input:focus-visible, .type-input:focus-visible { outline-offset: 0; }
+
+/* four-lab battery progress */
+.battery-strip { flex-wrap: wrap; }
+.battery-dot {
+  font-size: 11px; padding: 5px 9px; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent);
+  color: var(--muted);
+}
+.battery-dot.done { border-color: color-mix(in srgb, var(--sage) 55%, transparent); color: var(--sage); }
+.battery-dot.live { border-color: var(--lab, var(--accent)); color: var(--ink); background: color-mix(in srgb, var(--lab, var(--accent)) 16%, transparent); }

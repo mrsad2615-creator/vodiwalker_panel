@@ -39,13 +39,37 @@
     LAB_EX[row.lab].push(row);
   });
 
+
+  /* ---------------------------------------------------------------- feedback */
+  var AUDIO = null;
+  function feedbackCue(ok) {
+    if (!state.sounds) return;
+    try {
+      if (!AUDIO && (window.AudioContext || window.webkitAudioContext)) {
+        AUDIO = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (AUDIO) {
+        if (AUDIO.state === "suspended") AUDIO.resume();
+        var osc = AUDIO.createOscillator(), gain = AUDIO.createGain();
+        osc.type = "sine";
+        osc.frequency.value = ok ? 660 : 220;
+        var now = AUDIO.currentTime;
+        gain.gain.setValueAtTime(0.05, now);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+        osc.connect(gain); gain.connect(AUDIO.destination);
+        osc.start(now); osc.stop(now + 0.1);
+      }
+      if (navigator.vibrate) navigator.vibrate(ok ? 12 : [8, 40, 8]);
+    } catch (e) {}
+  }
+
   /* ---------------------------------------------------------------- store */
   var KEY = "hadaf.live.v2";
   var state = {
     route: "welcome", tab: "home", lab: null, ex: null, report: null, session: null,
     theme: "light", lang: "fa", scale: 1, motion: "balanced",
     name: "", priority: "VISION", onboarded: false, sounds: true,
-    sessions: [], filter: "ALL", libTab: "evidence", assessmentTab: "baseline",
+    sessions: [], filter: "ALL", libTab: "evidence", assessmentTab: "baseline", battery: null,
     password: "", record: [], prefs: { minutes: 10, rhythm: "تطبیقی" }
   };
 
@@ -245,6 +269,7 @@
       done++;
       if (ok) correct++;
       if (rt) rts.push(rt);
+      feedbackCue(ok);
       if (chrome.count) chrome.count.textContent = fa(Math.min(done + 1, total)) + " / " + fa(total);
       if (chrome.bar) chrome.bar.style.width = Math.round((done / total) * 100) + "%";
       if (chrome.feedback) {
@@ -859,11 +884,9 @@
       right.appendChild(brand);
       bar.appendChild(right);
       var tools = el("div", "row g6");
-      var lang = el("button", "chip", state.lang === "fa" ? "EN" : "فا");
-      lang.onclick = function () { state.lang = state.lang === "fa" ? "en" : "fa"; save(); render(); };
       var theme = el("button", "chip", state.theme === "light" ? "شب مخملی" : "کتان روشن");
       theme.onclick = function () { state.theme = state.theme === "light" ? "dark" : "light"; save(); render(); };
-      tools.appendChild(lang); tools.appendChild(theme);
+      tools.appendChild(theme);
       bar.appendChild(tools);
       return bar;
     }
@@ -910,15 +933,7 @@
       "آتلیه ۱۰۰٪ آفلاین با طراحی آرام و چندلایه برای تقویت سرعت دید، تایپ هوشمند، تندخوانی و تمرکز ذهن"));
     root.appendChild(wrap);
 
-    var langRow = el("div", "row g8 mt16");
-    [["fa", "فارسی"], ["en", "English"]].forEach(function (o) {
-      var p = el("button", "pill grow" + (state.lang === o[0] ? " on" : ""), o[1]);
-      p.onclick = function () { state.lang = o[0]; save(); render(); };
-      langRow.appendChild(p);
-    });
-    root.appendChild(langRow);
-
-    var themeRow = el("div", "row g8 mt10");
+    var themeRow = el("div", "row g8 mt16");
     [["light", "کتان خام لطیف (روشن)"], ["dark", "شب مخملی گرم"]].forEach(function (o) {
       var p = el("button", "pill grow" + (state.theme === o[0] ? " on" : ""), o[1]);
       p.onclick = function () { state.theme = o[0]; save(); render(); };
@@ -1095,6 +1110,7 @@
     LAB_EX[code].forEach(function (e) {
       var card = el("div", "ex-card");
       card.style.setProperty("--lab", lab.accent);
+      card.onclick = function () { go2("brief", { ex: e.key, lab: code }); };
       card.appendChild(el("div", "name", esc(e.name)));
       card.appendChild(el("div", "desc", esc(e.tagline)));
       var foot = el("div", "foot");
@@ -1168,7 +1184,8 @@
     var close = el("button", "close", "✕");
     close.onclick = function () {
       if (R && R.cleanup) { R.cleanup(); R = null; }
-      go2("lab", { lab: ex.lab });
+      if (state.battery) { state.battery = null; go2("assessment"); return; }
+      go2("lab", { ex: ex.lab, lab: ex.lab });
     };
     var count = el("span", "arena-count", fa(1) + " / " + fa(ex.trials));
     var titles = el("div", "grow col");
@@ -1181,6 +1198,18 @@
     fill.style.width = "0%";
     bar.appendChild(fill);
     top.appendChild(bar);
+    if (state.battery && state.battery.keys) {
+      var leg = state.battery.i + 1;
+      var strip = el("div", "row g6 mt8 battery-strip");
+      for (var b = 0; b < state.battery.keys.length; b++) {
+        var dot = el("span", "battery-dot" + (b < state.battery.i ? " done" : b === state.battery.i ? " live" : ""),
+          fa(b + 1) + " · " + esc(LABS[EX[state.battery.keys[b]].lab].fa.split(" ")[0]));
+        strip.appendChild(dot);
+      }
+      top.appendChild(strip);
+      count.textContent = fa(1) + " / " + fa(ex.trials);
+      titles.innerHTML += '<span class="t-cap dim">آزمایشگاه ' + fa(leg) + " از " + fa(state.battery.keys.length) + "</span>";
+    }
     root.appendChild(top);
 
     var feedback = el("div", "feedback ok", "");
@@ -1200,6 +1229,20 @@
       state.sessions.push(session);
       if (state.sessions.length > 400) state.sessions = state.sessions.slice(-400);
       save();
+      if (state.battery && state.battery.keys && state.battery.keys[state.battery.i] === ex.key) {
+        state.battery.values[ex.lab] = session.accuracy;
+        state.battery.i++;
+        if (state.battery.i < state.battery.keys.length) {
+          go2("arena", { ex: state.battery.keys[state.battery.i] });
+          return;
+        }
+        state.record.push({ ts: Date.now(), values: state.battery.values, kind: "battery" });
+        if (state.record.length > 60) state.record = state.record.slice(-60);
+        state.battery = null;
+        save();
+        go2("assessment");
+        return;
+      }
       go2("report", { report: session, ex: ex.key });
     }, { count: count, bar: fill, feedback: feedback });
   }
@@ -1276,7 +1319,11 @@
 
     var start = el("button", "btn lg mt12", "شروع باتری چهارآزمایشگاهی");
     start.style.width = "100%";
-    start.onclick = function () { go2("arena", { ex: LAB_EX.VISION[0].key, battery: true }); };
+    start.onclick = function () {
+      var keys = [LAB_EX.VISION[0].key, LAB_EX.TYPE[0].key, LAB_EX.READ[0].key, LAB_EX.BRAIN[0].key];
+      state.battery = { i: 0, keys: keys, values: {} };
+      go2("arena", { ex: keys[0] });
+    };
     root.appendChild(start);
 
     var fp = el("div", "card mt12");
@@ -1464,15 +1511,8 @@
     root.appendChild(air);
 
     var look = el("div", "card mt12");
-    look.appendChild(el("div", "t-lg mb10", "زبان و سیستم نوری NEXUS"));
-    var lr = el("div", "row g8");
-    [["fa", "فارسی (RTL)"], ["en", "English (LTR)"]].forEach(function (o) {
-      var p = el("button", "pill grow" + (state.lang === o[0] ? " on" : ""), o[1]);
-      p.onclick = function () { state.lang = o[0]; save(); render(); };
-      lr.appendChild(p);
-    });
-    look.appendChild(lr);
-    var tr = el("div", "row g8 mt8");
+    look.appendChild(el("div", "t-lg mb10", "سیستم نوری NEXUS"));
+    var tr = el("div", "row g8");
     [["light", "عاجی روشن"], ["dark", "ابسیدین تاریک"]].forEach(function (o) {
       var p = el("button", "pill grow" + (state.theme === o[0] ? " on" : ""), o[1]);
       p.style.borderColor = o[0] === "light" ? "color-mix(in srgb, var(--ochre) 55%, transparent)" : "color-mix(in srgb, var(--ochre) 40%, transparent)";
@@ -1609,6 +1649,7 @@
   function render() {
     var shell = document.getElementById("shell");
     shell.dataset.theme = state.theme;
+    shell.dataset.motion = state.motion;
     shell.style.setProperty("--scale", state.scale);
     var dockRoutes = ["home", "analytics", "library", "settings"];
     var withDock = dockRoutes.indexOf(state.route) >= 0;

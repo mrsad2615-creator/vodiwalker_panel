@@ -17,7 +17,10 @@ def main():
     } | {f'panels-{scene}.png' for scene in SCOPE['panels']}
     found = {p.relative_to(CAPTURES).as_posix() for p in CAPTURES.rglob('*.png')}
     if expected != found:
-        raise SystemExit(f'Missing captures: {sorted(expected - found)}; unexpected captures: {sorted(found - expected)}')
+        message = f'Missing captures: {sorted(expected - found)}; unexpected captures: {sorted(found - expected)}'
+        # Preserve the strict failure while surfacing its actionable detail in check annotations.
+        print(f'::error title=Native capture inventory::{message}')
+        raise SystemExit(message)
     entries = []
     for name in sorted(expected):
         data = (CAPTURES / name).read_bytes()

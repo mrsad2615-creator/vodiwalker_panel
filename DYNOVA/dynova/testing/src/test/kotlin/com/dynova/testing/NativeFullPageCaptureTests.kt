@@ -56,7 +56,7 @@ class NativeFullPageCaptureTests {
     fun everyPanelRendersInBothModesInPersian() = capturePanels(AppLanguage.PERSIAN)
 
     private fun capturePages(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31)
         harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
         val fa = language == AppLanguage.PERSIAN
         lateinit var host: View
@@ -92,7 +92,7 @@ class NativeFullPageCaptureTests {
     }
 
     private fun capturePanels(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31)
         val coordinator = harness.deps.coordinator
         val initial = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
         lateinit var host: View

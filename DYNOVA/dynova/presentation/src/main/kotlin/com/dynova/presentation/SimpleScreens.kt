@@ -52,6 +52,7 @@ import com.dynova.designsystem.DynovaPreviewAccents
 import com.dynova.designsystem.DynovaRadialProgressRing
 import com.dynova.designsystem.DynovaRowChevron
 import com.dynova.designsystem.DynovaSectionHeader
+import com.dynova.designsystem.DynovaSegmentedControl
 import com.dynova.designsystem.DynovaSettingRow
 import com.dynova.designsystem.DynovaSpacing
 import com.dynova.designsystem.DynovaStudioInk
@@ -87,12 +88,8 @@ private class HomeRoute(val icon: ImageVector, val label: String, val detail: St
 private fun HomeRouteGrid(fa: Boolean, onNavigate: (DynovaScreen) -> Unit) {
     val ink = DynovaTheme.ink
     val routes = listOf(
-        HomeRoute(DynovaIcons.Layers, if (fa) "فعالیت‌های زنده" else "Live activities",
-            if (fa) "پنل‌ها و رفتار فعالیت‌ها" else "Panels and behavior", DynovaScreen.ACTIVITIES),
         HomeRoute(DynovaIcons.Sliders, if (fa) "تنظیمات" else "Settings",
             if (fa) "کنترل تجربهٔ جزیره" else "Island controls", DynovaScreen.SETTINGS),
-        HomeRoute(DynovaIcons.Shield, if (fa) "دسترسی‌ها" else "Access",
-            if (fa) "وضعیت مجوزها" else "Permission status", DynovaScreen.PERMISSIONS),
         HomeRoute(DynovaIcons.TestLab, if (fa) "عیب‌یابی" else "Diagnostics",
             if (fa) "بررسی عملکرد سرویس‌ها" else "Check service health", DynovaScreen.DIAGNOSTICS)
     )
@@ -120,11 +117,36 @@ private fun HomeRouteGrid(fa: Boolean, onNavigate: (DynovaScreen) -> Unit) {
     }
 }
 
+/** Primary dashboard destinations from the approved Quick Start block. */
+@Composable
+private fun HomeQuickStart(fa: Boolean, onNavigate: (DynovaScreen) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(DynovaSpacing.Space8)) {
+        DynovaSectionHeader(title = if (fa) "شروع سریع" else "Quick start")
+        GlassCard {
+            DynovaSettingRow(
+                icon = DynovaIcons.Layers,
+                title = if (fa) "فعالیت‌ها و پنل‌ها" else "Activities and panels",
+                subtitle = if (fa) "ظاهر و حرکت اختصاصی هر فعالیت" else "Dedicated looks and motion for each activity",
+                onClick = { onNavigate(DynovaScreen.ACTIVITIES) }
+            )
+            DynovaDivider()
+            DynovaSettingRow(
+                icon = DynovaIcons.Shield,
+                title = if (fa) "دسترسی‌ها" else "Permissions",
+                subtitle = if (fa) "نمایش، اعلان و تماس" else "Display, notifications, and calls",
+                onClick = { onNavigate(DynovaScreen.PERMISSIONS) }
+            )
+        }
+        HomeRouteGrid(fa, onNavigate)
+    }
+}
+
 /** Ten sample scenarios and the same capsule the overlay draws, without needing overlay access. */
 @Composable
 private fun HomePreviewStudio(
     coordinator: IslandCoordinator, presentation: IslandPresentation, settings: DynovaSettings,
-    quickActions: QuickActionState, screenOn: Boolean, active: TestScenario?, fa: Boolean
+    quickActions: QuickActionState, screenOn: Boolean, active: TestScenario?, fa: Boolean,
+    onNavigate: (DynovaScreen) -> Unit
 ) {
     val ink = DynovaTheme.ink
     val glow = remember(ink) { DynovaEllipticalBrush(0.8f, 0f, 0.92f, 1f, 0f to ink.cardGlow, 0.57f to ink.cardGlow.copy(alpha = 0f)) }
@@ -143,7 +165,7 @@ private fun HomePreviewStudio(
     )
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(body).background(glow).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        StudioHeading(if (fa) "استودیوی پیش‌نمایش" else "Preview studio")
+        DynovaSectionHeader(title = if (fa) "پیش‌نمایش زنده" else "Live preview")
         StudioNote(if (active != null) {
             if (fa) "حالت نمونه فعال است و ممکن است روی جزیرهٔ شناور هم دیده شود؛ برخی اقدام‌های عمومی همچنان تنظیمات واقعی را تغییر می‌دهند."
             else "Sample mode can also appear in the floating island; some general actions still change real settings."
@@ -157,15 +179,28 @@ private fun HomePreviewStudio(
         }
         EmbeddedIslandStage(coordinator, presentation, settings, quickActions, screenOn)
         val open = presentation.displayState == IslandDisplayState.EXPANDED || presentation.displayState == IslandDisplayState.INTERACTIVE
-        StudioKeyRow {
-            StudioKey(if (fa) "کپسول" else "Capsule", selected = active != null && !open) {
-                coordinator.previewTestScenario(active ?: TestScenario.MUSIC, IslandVisualSize.SMALL)
+        DynovaSegmentedControl(
+            options = if (fa) listOf("کپسول", "پنل اختصاصی") else listOf("Capsule", "Custom panel"),
+            selectedIndex = if (open) 1 else 0,
+            onSelect = { index ->
+                coordinator.previewTestScenario(
+                    active ?: TestScenario.MUSIC,
+                    if (index == 0) IslandVisualSize.SMALL else IslandVisualSize.LARGE
+                )
             }
-            StudioKey(if (fa) "پنل باز" else "Open panel", selected = active != null && open) {
-                coordinator.previewTestScenario(active ?: TestScenario.MUSIC, IslandVisualSize.LARGE)
-            }
-            if (active != null) StudioKey(if (fa) "پایان سناریو" else "Stop scenario", onClick = coordinator::stopTestMode)
+        )
+        if (active != null) {
+            GlassButton(
+                text = if (fa) "پایان سناریو" else "Stop scenario",
+                modifier = Modifier.fillMaxWidth(),
+                onClick = coordinator::stopTestMode
+            )
         }
+        GlassButton(
+            text = if (fa) "شخصی‌سازی" else "Customize",
+            modifier = Modifier.fillMaxWidth(),
+            onClick = { onNavigate(DynovaScreen.CUSTOMIZATION) }
+        )
     }
 }
 
@@ -192,19 +227,16 @@ private fun HomeMovieCard(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Column {
-            StudioHeading(if (fa) "حالت فیلم" else "Movie mode")
+            DynovaSectionHeader(title = if (fa) "حالت فیلم" else "Movie mode")
             StudioNote(if (active) { if (fa) "جزیره موقتاً پنهان است؛ تماس‌ها و اعلان‌های گوشی ادامه دارند." else "Island temporarily hidden; phone calls and notifications continue." }
                 else { if (fa) "جزیره را موقتاً پنهان کن؛ تماس‌ها و اعلان‌های گوشی ادامه دارند." else "Temporarily hide the island; phone calls and notifications continue." })
         }
-        StudioKeyRow {
-            listOf(0, 30, 60, 120).forEach { minutes ->
-                StudioKey(when {
-                    minutes == 0 -> if (fa) "دستی" else "Manual"
-                    fa -> "$minutes دقیقه"
-                    else -> "$minutes min"
-                }, selected = duration == minutes) { onDuration(minutes) }
-            }
-        }
+        val durations = listOf(0, 30, 60, 120)
+        DynovaSegmentedControl(
+            options = if (fa) listOf("دستی", "۳۰د", "۶۰د", "۱۲۰د") else listOf("Manual", "30 min", "60 min", "120 min"),
+            selectedIndex = durations.indexOf(duration).coerceAtLeast(0),
+            onSelect = { index -> onDuration(durations[index]) }
+        )
         if (duration !in listOf(0, 30, 60, 120)) StudioNote(if (fa) "آخرین مدت انتخاب‌شده: $duration دقیقه" else "Last duration: $duration min")
         StudioKey(if (active) { if (fa) "پایان حالت فیلم" else "End movie mode" } else { if (fa) "شروع حالت فیلم" else "Start movie mode" },
             modifier = Modifier.fillMaxWidth(), onClick = if (active) onStop else onStart)
@@ -292,7 +324,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 visibilityEnabled = settings.islandEnabled && permission.anyOverlayReady,
                 onToggleVisibility = onToggleMaster, onLaunch = { onNavigate(DynovaScreen.ACTIVITY_HUB) })
         }
-        item(key = "home_shortcuts") { HomeRouteGrid(fa, onNavigate) }
+        item(key = "home_shortcuts") { HomeQuickStart(fa, onNavigate) }
         if (settings.themeMode != DynovaThemeMode.NOIR_GLASS) {
             item(key = "noir_glass") {
                 GlassCard {
@@ -310,7 +342,7 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
             }
         }
         item(key = "preview") {
-            HomePreviewStudio(coord, presentation, settings, qa, screenOn, test, fa)
+            HomePreviewStudio(coord, presentation, settings, qa, screenOn, test, fa, onNavigate)
         }
         item(key = "movie_mode") {
             HomeMovieCard(movieActive, settings.activeMovieDurationMinutes(), fa,

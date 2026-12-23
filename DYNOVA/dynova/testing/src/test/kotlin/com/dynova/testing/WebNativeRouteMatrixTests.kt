@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import com.dynova.domain.model.AppLanguage
+import com.dynova.domain.model.DynovaThemeMode
 import com.dynova.presentation.DynovaAppRoot
 import org.junit.Rule
 import org.junit.Test
@@ -28,9 +29,21 @@ class WebNativeRouteMatrixTests {
 
     @Test fun everyWebRouteOpensFromItsNativeEntryInEnglish() = verify(AppLanguage.ENGLISH)
     @Test fun everyWebRouteOpensFromItsNativeEntryInPersian() = verify(AppLanguage.PERSIAN)
+    @Test fun dashboardActivitiesQuickStartOpensItsRoute() = verifyQuickStart("Activities and panels", "ACTIVITIES")
+    @Test fun dashboardPermissionsQuickStartOpensItsRoute() = verifyQuickStart("Permissions", "PERMISSIONS")
+
+    private fun verifyQuickStart(label: String, route: String) {
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = 31)
+        harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
+        rule.setContent { DynovaAppRoot(harness.deps) }
+        rule.onNode(hasText(label) and hasAnyAncestor(hasTestTag("screen_DASHBOARD"))).performScrollTo().performClick()
+        rule.waitForIdle()
+        rule.onNodeWithTag("screen_$route", useUnmergedTree = true).assertExists()
+    }
 
     private fun verify(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31)
+        harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
         val fa = language == AppLanguage.PERSIAN
         lateinit var host: View
         rule.setContent { host = LocalView.current; DynovaAppRoot(harness.deps) }

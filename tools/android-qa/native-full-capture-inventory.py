@@ -22,7 +22,11 @@ expected = routes | panels
 found = {image.relative_to(CAPTURES).as_posix() for image in CAPTURES.rglob('*.png')} if CAPTURES.exists() else set()
 missing, unexpected = sorted(expected - found), sorted(found - expected)
 if missing or unexpected:
-    raise SystemExit(f'Full native screenshot inventory mismatch: missing={missing}; unexpected={unexpected}')
+    message = f'Full native screenshot inventory mismatch: missing={missing}; unexpected={unexpected}'
+    # Keep the exact mismatch visible in the check-run annotations even when runner logs
+    # cannot be retrieved by API-only reviewers. This is diagnostic only; inventory remains strict.
+    print(f'::error title=Native full capture inventory::{message}')
+    raise SystemExit(message)
 entries = []
 for name in sorted(expected):
     data = (CAPTURES / name).read_bytes()

@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaTheme
 import com.dynova.domain.model.ActivityVisualCategory
 import com.dynova.domain.model.AppLanguage
+import com.dynova.domain.model.DynovaThemeMode
 import com.dynova.domain.model.IslandVisualSize
 import com.dynova.domain.model.forIslandRendering
 import com.dynova.overlay.DynovaIslandCapsule
@@ -35,7 +36,8 @@ class SharedIslandPanelMatrixTests {
     @Test fun titaniumIslandRendersAllTenWebPanels() = verifyPanels(titanium = true)
 
     private fun verifyPanels(titanium: Boolean) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = 31)
+        harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
         val coordinator = harness.deps.coordinator
         val initial = harness.settingsFlow.value
         harness.settingsFlow.value = initial.copy(titanium = initial.titanium.copy(enabled = titanium, reducedMotion = true))

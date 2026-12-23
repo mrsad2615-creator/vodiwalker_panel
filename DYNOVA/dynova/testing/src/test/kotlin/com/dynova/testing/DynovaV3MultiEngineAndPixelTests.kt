@@ -586,7 +586,8 @@ class DynovaV3MultiEngineAndPixelTests {
         internal fun createFakeAppHarness(
             language: AppLanguage,
             superEngineActive: Boolean,
-            useRealTimer: Boolean = false
+            useRealTimer: Boolean = false,
+            sdkInt: Int = 34
         ): AppHarness {
         val ctx = ApplicationProvider.getApplicationContext<Context>()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -722,7 +723,7 @@ class DynovaV3MultiEngineAndPixelTests {
                 ignoringBatteryOptimizations = true,
                 manufacturer = "Samsung",
                 model = "Galaxy S24",
-                sdkInt = 34,
+                sdkInt = sdkInt,
                 isRestrictedOem = true
             )
         )

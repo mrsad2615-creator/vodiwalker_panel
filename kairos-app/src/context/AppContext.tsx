@@ -18,7 +18,7 @@ import type {
 } from '@/types/domain';
 import { Capacitor } from '@capacitor/core';
 import { db, ensureSettings, setTaskStatus, updateSettings } from '@/lib/db';
-import { useHabits, useHabitLogs, useSettings, useTasks } from '@/lib/queries';
+import { useHabits, useHabitLogs, useReminders, useSettings, useTasks } from '@/lib/queries';
 import { getTodayKey } from '@/lib/date';
 import { applyAppearance, cacheAppearance, normalizeAppearance } from '@/lib/theme';
 import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
@@ -30,9 +30,15 @@ import {
   getTaskReminderDate,
   playLuxuryChime,
   requestNotificationPermission,
+  registerReminderActions,
+  syncCustomRemindersNative,
   syncHabitRemindersNative,
   syncTaskRemindersNative,
+  taskVoice,
 } from '@/lib/notifications';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { composeMessage } from '@/lib/reminderVoice';
+import { applyQuietHours, nextCustomAlert, quietHoursOf } from '@/lib/reminderPlan';
 import {
   pauseClock,
   resolvePlan,
@@ -153,7 +159,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const allTasks = useTasks();
   const allHabits = useHabits();
   const allHabitLogs = useHabitLogs();
+  const allReminders = useReminders();
   const firedRemindersRef = useRef<Set<string>>(new Set());
+  // Only the settings that shape reminder text and timing; other edits never re-plan alerts.
+  const reminderPrefs = useMemo(
+    () => ({ quietHoursEnabled: settings.quietHoursEnabled, quietStart: settings.quietStart, quietEnd: settings.quietEnd, reminderTone: settings.reminderTone }),
+    [settings.quietHoursEnabled, settings.quietStart, settings.quietEnd, settings.reminderTone]
+  );
 
   const [focus, setFocus] = useState<FocusState>(() =>
     freshFocusState('pomodoro', {
@@ -242,18 +254,57 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // Sync Native Android LocalNotifications whenever tasks or notification toggle change
   useEffect(() => {
     if (!ready) return;
-    void syncTaskRemindersNative(allTasks, settings.notificationsEnabled).catch(() => {
+    void syncTaskRemindersNative(allTasks, settings.notificationsEnabled, reminderPrefs).catch(() => {
       window.dispatchEvent(new Event('kairos-reminder-sync-error'));
     });
-  }, [ready, allTasks, settings.notificationsEnabled]);
+  }, [ready, allTasks, settings.notificationsEnabled, reminderPrefs]);
 
   // Keep upcoming habit reminders native and separate from task notification ownership.
   useEffect(() => {
     if (!ready) return;
-    void syncHabitRemindersNative(allHabits, allHabitLogs, settings.notificationsEnabled).catch(() => {
+    void syncHabitRemindersNative(allHabits, allHabitLogs, settings.notificationsEnabled, reminderPrefs).catch(() => {
       window.dispatchEvent(new Event('kairos-reminder-sync-error'));
     });
-  }, [ready, allHabits, allHabitLogs, settings.notificationsEnabled]);
+  }, [ready, allHabits, allHabitLogs, settings.notificationsEnabled, reminderPrefs]);
+
+  // The user's own reminders (R21): native alerts with done / snooze / later buttons.
+  useEffect(() => {
+    if (!ready) return;
+    void syncCustomRemindersNative(allReminders, settings.notificationsEnabled, reminderPrefs).catch(() => {
+      window.dispatchEvent(new Event('kairos-reminder-sync-error'));
+    });
+  }, [ready, allReminders, settings.notificationsEnabled, reminderPrefs]);
+
+  // Native notification buttons: registered once, handled through the normal write paths.
+  const reminderPrefsRef = useRef(reminderPrefs);
+  useEffect(() => { reminderPrefsRef.current = reminderPrefs; }, [reminderPrefs]);
+  useEffect(() => {
+    if (!ready || !Capacitor.isNativePlatform()) return undefined;
+    let removed = false;
+    let handle: { remove: () => Promise<void> } | null = null;
+    void registerReminderActions();
+    if (typeof LocalNotifications.addListener === 'function') {
+      void LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
+        const extra = event.notification?.extra;
+        // Loaded on first use: the action code is not needed to start the app.
+        void import('@/lib/reminderActions').then(({ handleReminderAction, readKairosExtra }) => {
+          const target = readKairosExtra(extra);
+          if (!target) return undefined;
+          if (event.actionId === 'tap') setActiveTab(target.source === 'task' ? 'tasks' : target.source === 'habit' ? 'habits' : 'reminders');
+          return handleReminderAction(event.actionId, extra, reminderPrefsRef.current);
+        }).catch(() => {
+          window.dispatchEvent(new Event('kairos-reminder-sync-error'));
+        });
+      }).then((listener) => {
+        if (removed) void listener.remove();
+        else handle = listener;
+      }).catch(() => undefined);
+    }
+    return () => {
+      removed = true;
+      void handle?.remove();
+    };
+  }, [ready]);
 
   // Real-time Web/PWA Reminder Scheduler (fires in-app luxury reminder + browser Notification)
   useEffect(() => {
@@ -261,32 +312,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
     const checkDueReminders = () => {
       const nowMs = Date.now();
-      for (const task of allTasks) {
-        const at = getTaskReminderDate(task);
-        if (!at) continue;
+      const quiet = quietHoursOf(reminderPrefs);
+      const fire = (key: string, at: Date, message: { title: string; body: string; tone: string }, log: { source: 'task' | 'custom'; entityId: string; title: string }) => {
         const delta = nowMs - at.getTime();
         // Fire if within the past 60 seconds and not yet fired
-        const key = `${task.id}::${at.getTime()}`;
-        if (delta >= 0 && delta < 60_000 && !firedRemindersRef.current.has(key)) {
-          firedRemindersRef.current.add(key);
-          void fireInstantNotification(
-            `یادآوری کایروس • ${task.title}`,
-            task.description || 'زمان انجام این وظیفه فرا رسیده است.',
-            { soundEnabled: settings.soundEnabled }
-          );
-          pushToast({
-            title: `یادآوری: ${task.title}`,
-            description: task.dueTime ? `ساعت ${task.dueTime}` : 'زمان انجام فرا رسیده است',
-            tone: 'reminder',
-          });
+        if (delta < 0 || delta >= 60_000 || firedRemindersRef.current.has(key)) return;
+        firedRemindersRef.current.add(key);
+        // Native builds deliver through the system scheduler; this path is the web/PWA one.
+        if (!Capacitor.isNativePlatform()) {
+          void fireInstantNotification(message.title, message.body, { soundEnabled: settings.soundEnabled });
+          void import('@/lib/reminderStore')
+            .then(({ logReminderEvent }) => logReminderEvent({ ...log, event: 'delivered', tone: message.tone as never, body: message.body }))
+            .catch(() => undefined);
         }
+        pushToast({ title: message.title, description: message.body, tone: 'reminder' });
+      };
+      for (const task of allTasks) {
+        const raw = getTaskReminderDate(task);
+        if (!raw) continue;
+        const at = applyQuietHours(raw, quiet).at;
+        fire(`${task.id}::${raw.getTime()}`, at, composeMessage(taskVoice(task, at, reminderPrefs)), { source: 'task', entityId: task.id, title: task.title });
+      }
+      for (const reminder of allReminders) {
+        const raw = nextCustomAlert(reminder, new Date(nowMs));
+        if (!raw) continue;
+        const at = applyQuietHours(raw, quiet).at;
+        const message = composeMessage({
+          source: 'custom', kind: 'custom', title: reminder.title, seed: `${reminder.id}:${reminder.dateKey}`,
+          postponeCount: reminder.postponeCount ?? 0, important: reminder.priority === 'high',
+          hour: at.getHours(), gentle: reminderPrefs.reminderTone === 'gentle',
+        });
+        fire(`custom:${reminder.id}::${raw.getTime()}`, at, message, { source: 'custom', entityId: reminder.id, title: reminder.title });
       }
     };
 
     checkDueReminders();
     const timer = window.setInterval(checkDueReminders, 20_000);
     return () => window.clearInterval(timer);
-  }, [ready, allTasks, settings.notificationsEnabled, settings.soundEnabled, pushToast]);
+  }, [ready, allTasks, allReminders, reminderPrefs, settings.notificationsEnabled, settings.soundEnabled, pushToast]);
 
   // Ref for latest settings & tasks inside interval callback
   useEffect(() => {

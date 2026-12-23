@@ -102,7 +102,8 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'ثبت وظیفه' }));
 
     await waitFor(() => {
-      expect(screen.getByText('انتشار نسخه نهایی کایروس')).toBeInTheDocument();
+      // The list row, not only the priority field's pick (R21), shows the new task.
+      expect(screen.getAllByText('انتشار نسخه نهایی کایروس').some((node) => !node.closest('.pf-field'))).toBe(true);
     });
 
     // Navigate to Pro Habits -> test Vertical/Horizontal Heatmap & Compact/Grid views

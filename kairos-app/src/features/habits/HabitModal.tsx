@@ -5,7 +5,10 @@ import type {
   HabitIconName,
   HabitScheduleType,
   HabitTrackingMode,
+  TaskCategory,
 } from '@/types/domain';
+import { CATEGORY_META } from '@/lib/format';
+import { useGoals } from '@/lib/queries';
 import { createHabit, deleteHabit, updateHabit } from '@/lib/db';
 import { getTodayKey, PERSIAN_WEEKDAYS_SHORT } from '@/lib/date';
 import {
@@ -27,6 +30,7 @@ interface HabitModalProps {
 
 export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps) {
   const { pushToast } = useApp();
+  const openGoals = useGoals().filter((goal) => !goal.completed);
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [icon, setIcon] = useState<HabitIconName>('brain');
@@ -38,6 +42,8 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
   const [targetValue, setTargetValue] = useState(30);
   const [unit, setUnit] = useState('دقیقه');
   const [reminderTime, setReminderTime] = useState<string | null>(null);
+  const [category, setCategory] = useState<TaskCategory | ''>('');
+  const [goalId, setGoalId] = useState('');
   const [actionDockVisible, setActionDockVisible] = useState(true);
   const actionDockRef = useRef<HTMLDivElement>(null);
 
@@ -72,6 +78,8 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
       setTargetValue(habit.targetValue);
       setUnit(habit.unit);
       setReminderTime(habit.reminderTime);
+      setCategory(habit.category ?? '');
+      setGoalId(habit.goalId ?? '');
     } else {
       setName('');
       setDescription('');
@@ -84,6 +92,8 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
       setTargetValue(30);
       setUnit('دقیقه');
       setReminderTime(null);
+      setCategory('');
+      setGoalId('');
     }
   }, [open, habit]);
 
@@ -122,6 +132,8 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
           targetValue: finalTarget,
           unit: finalUnit,
           reminderTime: scheduleType === 'weekly_target' ? null : reminderTime,
+          category: category || null,
+          goalId: goalId || null,
         }, habit);
         pushToast({ title: 'عادت به‌روزرسانی شد', tone: 'success' });
       } else {
@@ -138,6 +150,8 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
           unit: finalUnit,
           reminderTime: scheduleType === 'weekly_target' ? null : reminderTime,
           startDate: getTodayKey(),
+          category: category || null,
+          goalId: goalId || null,
         });
         pushToast({ title: 'عادت جدید ساخته شد', tone: 'success' });
       }
@@ -312,6 +326,30 @@ export function HabitModal({ open, habit, onClose, onDeleted }: HabitModalProps)
               ? 'برای هدف هفتگی روز ثابتی تعیین نشده؛ روزهای مشخص یا روزانه را انتخاب کنید تا یادآور زمان‌بندی شود.'
               : 'یادآور روی دستگاه و در روزهای برنامه‌ریزی‌شده تنظیم می‌شود؛ ثبت عادت برای همان روز، اعلان را لغو می‌کند.'}
           </p>
+        </div>
+
+        {/* Category and goal (optional): the rhythm view groups by category; the goal is shown, never auto-counted. */}
+        <div className="grid grid-cols-2 gap-2.5">
+          <div>
+            <label htmlFor="habit-category" className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">دسته</label>
+            <select id="habit-category" value={category} onChange={(event) => setCategory(event.target.value as TaskCategory | '')} className="luxury-input min-h-11 py-2 text-xs">
+              <option value="" className="bg-[var(--surface-2)] text-[var(--text)]">بدون دسته</option>
+              {(Object.keys(CATEGORY_META) as TaskCategory[]).map((id) => (
+                <option key={id} value={id} className="bg-[var(--surface-2)] text-[var(--text)]">{CATEGORY_META[id].label}</option>
+              ))}
+            </select>
+          </div>
+          {(openGoals.length > 0 || goalId) && (
+            <div>
+              <label htmlFor="habit-goal" className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">برای هدف</label>
+              <select id="habit-goal" value={goalId} onChange={(event) => setGoalId(event.target.value)} className="luxury-input min-h-11 py-2 text-xs">
+                <option value="" className="bg-[var(--surface-2)] text-[var(--text)]">بدون هدف</option>
+                {openGoals.map((goal) => (
+                  <option key={goal.id} value={goal.id} className="bg-[var(--surface-2)] text-[var(--text)]">{goal.title}</option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Tracking Mode */}

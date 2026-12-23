@@ -20,6 +20,7 @@ import {
   Target,
   Trash2,
   Volume2,
+  BellRinging,
 } from '@/components/ui/icons';
 import { clearAllUserData, db, updateSettings } from '@/lib/db';
 import { ACCENT_PRESETS, BACKGROUND_PRESETS, MOTION_LABELS, normalizeHex } from '@/lib/theme';
@@ -41,7 +42,8 @@ import {
   type NotificationPermissionState,
 } from '@/lib/notifications';
 import { isNativeAndroid, triggerHaptic } from '@/lib/native';
-import { requestRoomLink } from '@/lib/roomLinks';
+import { requestRoomLink, ROOM_LINK_TAB } from '@/lib/roomLinks';
+import { fa as faText } from '@/lib/persianDigits';
 import { useApp } from '@/context/AppContext';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
@@ -268,7 +270,8 @@ export function SettingsPage() {
     if (entry.route) {
       setSettingsQuery('');
       requestRoomLink(entry.route);
-      if (entry.route !== 'dock') setActiveTab(entry.route === 'home-layout' ? 'dashboard' : 'focus');
+      const tab = ROOM_LINK_TAB[entry.route];
+      if (tab) setActiveTab(tab);
       return;
     }
     const groupId = entry.group;
@@ -469,6 +472,16 @@ export function SettingsPage() {
             checked={settings.notificationsEnabled}
             onChange={(next) => toggle({ notificationsEnabled: next }, 'settings-device')}
           />
+          <SettingRow
+            anchor="reminder-room"
+            icon={BellRinging}
+            title="برنامه، لحن و ساعت سکوت یادآورها"
+            hint={`لحن ${settings.reminderTone === 'gentle' ? 'همیشه ملایم' : 'متناسب با وضعیت'}، ساعت سکوت ${settings.quietHoursEnabled ? `${faText(settings.quietStart ?? '23:00')} تا ${faText(settings.quietEnd ?? '07:00')}` : 'خاموش'}`}
+          >
+            <button type="button" onClick={() => setActiveTab('reminders')} className="btn-ghost-luxury flagship-btn flagship-btn--tight kz-row-btn">
+              باز کردن یادآورها
+            </button>
+          </SettingRow>
           <SwitchRow
             anchor="sound"
             icon={Volume2}

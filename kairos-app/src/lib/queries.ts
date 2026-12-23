@@ -5,7 +5,10 @@ import type {
   Habit,
   HabitLog,
   JournalEntry,
+  JournalMoment,
+  KairosReminder,
   Project,
+  ReminderLogEntry,
   ProjectStage,
   Task,
   UserSettings,
@@ -84,4 +87,23 @@ export function useProjectStages(): ProjectStage[] {
 
 export function useJournal(): JournalEntry[] {
   return useLiveQuery(() => db.journal.toArray(), [], EMPTY_JOURNAL);
+}
+
+const EMPTY_MOMENTS: JournalMoment[] = [];
+const EMPTY_REMINDERS: KairosReminder[] = [];
+const EMPTY_REMINDER_LOG: ReminderLogEntry[] = [];
+
+/** Every journal moment, oldest first by time. */
+export function useJournalMoments(): JournalMoment[] {
+  return useLiveQuery(() => db.journalMoments.orderBy('at').toArray(), [], EMPTY_MOMENTS);
+}
+
+/** Custom reminders the user created (task and habit reminders live on their rows). */
+export function useReminders(): KairosReminder[] {
+  return useLiveQuery(() => db.reminders.toArray(), [], EMPTY_REMINDERS);
+}
+
+/** The newest 200 reminder events observed on this device, newest first. */
+export function useReminderLog(): ReminderLogEntry[] {
+  return useLiveQuery(() => db.reminderLog.orderBy('at').reverse().limit(200).toArray(), [], EMPTY_REMINDER_LOG);
 }

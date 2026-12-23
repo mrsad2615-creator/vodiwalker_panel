@@ -30,6 +30,8 @@ describe('section identity', () => {
       'settings',
       'motivation',
       'knowledge',
+      'journal',
+      'reminders',
     ];
     expect(SECTION_LIST).toHaveLength(tabs.length);
 

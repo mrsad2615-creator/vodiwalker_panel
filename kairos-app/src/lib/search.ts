@@ -120,6 +120,8 @@ export function sectionItems(): SearchableItem[] {
     { id: 'nav:analytics', kind: 'section', title: 'تحلیل عملکرد', subtitle: 'گزارش هفته، ماه و سال', tab: 'analytics', keywords: ['گزارش', 'آمار'] },
     { id: 'nav:settings', kind: 'section', title: 'تنظیمات', subtitle: 'ظاهر، یادآوری، پشتیبان', tab: 'settings', keywords: ['تنظیم', 'پشتیبان'] },
     { id: 'nav:knowledge', kind: 'section', title: 'خزانهٔ دانش', subtitle: 'یادداشت‌های محلی و برچسب‌ها', tab: 'knowledge', keywords: ['دانش', 'یادداشت', 'نوت'] },
+    { id: 'nav:journal', kind: 'section', title: 'ژورنال', subtitle: 'روزنگار امروز، لحظه‌ها و حال روز', tab: 'journal', keywords: ['ژورنال', 'روزنگار', 'دفتر', 'حال', 'خاطره'] },
+    { id: 'nav:reminders', kind: 'section', title: 'یادآورها', subtitle: 'یادآوری‌ها، ساعت سکوت و تاریخچه', tab: 'reminders', keywords: ['یادآور', 'یادآوری', 'اعلان', 'نوتیفیکیشن', 'زنگ'] },
   ];
 }
 

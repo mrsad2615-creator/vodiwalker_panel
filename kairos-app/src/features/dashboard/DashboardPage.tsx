@@ -16,7 +16,9 @@ import {
   useHabitLogs,
   useHabits,
   useJournal,
+  useJournalMoments,
   useProjectStages,
+  useReminders,
   useProjects,
   useTasks,
 } from '@/lib/queries';
@@ -58,7 +60,9 @@ import {
 import type { HomeMode } from '@/types/domain';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { DashboardScene } from '@/components/scenes/DashboardScene';
+import { CommandStage } from '@/components/gl/CommandStage';
+import { requestJournalDay } from '@/lib/journalFocus';
+import { FunctionOverview, SystemStatusPanel } from './HomeOverview';
 import { sectionEyebrow } from '@/lib/sections';
 import { GoalModal } from './GoalModal';
 import { MotionProgress } from '@/components/motion/SectionMotion';
@@ -176,6 +180,19 @@ export function DashboardPage() {
   // data supports, and the plan the measured capacity allows. Both are pure
   // functions over the same rows the cards already show, so nothing can disagree.
   const journal = useJournal();
+  const moments = useJournalMoments();
+  const reminders = useReminders();
+  const stageSources = useMemo(
+    () => ({
+      tasks, habits, habitLogs, focusSessions, journal, moments,
+      settings: { dailyTaskGoal: settings.dailyTaskGoal, dailyFocusGoalMinutes: settings.dailyFocusGoalMinutes },
+    }),
+    [tasks, habits, habitLogs, focusSessions, journal, moments, settings.dailyTaskGoal, settings.dailyFocusGoalMinutes]
+  );
+  const openJournalDay = (dateKey: string) => {
+    requestJournalDay(dateKey);
+    setActiveTab('journal');
+  };
   const projects = useProjects();
   const stages = useProjectStages();
   const insights = useMemo(
@@ -309,8 +326,9 @@ export function DashboardPage() {
     // changed twice behind it, and tests should not care which one is current.
     <div className="space-y-5 pb-2" data-testid="home-ready">
       {/* ── PAGE HEADER ─────────────────────────────────────────────────────
-          The day as an orrery: tasks, habits and focus orbit the sun, each lit
-          as far as today's real progress. The numbers beside it are the legend. */}
+          The command stage (R21): today as three lit orbits, the last 7 or 30
+          days as a 3D field, all drawn from the user's own rows. Its legend is
+          the hero's numbers; the board level sets how much of it unfolds. */}
       <FlagshipHero
         section="dashboard"
         icon={Planet}
@@ -337,19 +355,15 @@ export function DashboardPage() {
             <Plus className="h-4 w-4" strokeWidth={2} />
           </button>
         }
-        stats={[
-          { label: 'مدار کار', value: <><Numeric value={summary.todayTasksCompleted} /><span className="flagship-unit">از</span><Numeric value={summary.todayTasksTotal} /></>, tone: 'accent' },
-          { label: 'مدار عادت', value: <><Numeric value={habitPct} /><span className="flagship-unit">٪</span></> },
-          { label: 'مدار تمرکز', value: <><Numeric value={summary.todayFocusMinutes} /><span className="flagship-unit">دقیقه</span></> },
-        ]}
-        scene={
-          <DashboardScene
-            tasks={{ value: summary.todayTasksTotal ? summary.todayTasksCompleted / summary.todayTasksTotal : 0 }}
-            habits={{ value: summary.todayHabitsScheduled ? summary.todayHabitsCompleted / summary.todayHabitsScheduled : 0 }}
-            focus={{ value: summary.todayFocusMinutes / Math.max(1, summary.focusGoalMinutes) }}
-          />
-        }
-      />
+      >
+        <CommandStage
+          sources={stageSources}
+          accent={settings.accentColor}
+          level={boardMode}
+          onOpenRoom={setActiveTab}
+          onOpenJournal={openJournalDay}
+        />
+      </FlagshipHero>
 
       {/* ── BOARD MODE ─────────────────────────────────────────────────────
           The first screen is a board, not a fixed page: three honest layouts
@@ -380,7 +394,7 @@ export function DashboardPage() {
             </button>
           );
         })}
-        <span className="ms-auto font-display-caps text-[8px] text-[var(--text-3)]">BOARD</span>
+        <span className="ms-auto text-xs text-[var(--text-3)]" aria-hidden="true">چیدمان خانه</span>
       </div>
 
       {/* ── TODAY ─────────────────────────────────────────────────────────── */}
@@ -462,6 +476,21 @@ export function DashboardPage() {
         </span>
       </button>
 
+      {/* ── EVERY ROOM AT A GLANCE — counted, never estimated ─────────────── */}
+      <FunctionOverview
+        tasks={tasks}
+        habits={habits}
+        habitLogs={habitLogs}
+        focusSessions={focusSessions}
+        goals={goals}
+        moments={moments}
+        reminders={reminders}
+        settings={settings}
+        dense={boardMode === 'compact'}
+        onOpen={setActiveTab}
+        onOpenGoals={() => setActiveTab('analytics')}
+      />
+
       {/* ── JOURNAL — the day, in your own words ────────────────────────────── */}
       <JournalCard />
       <RecentTimeChanges />
@@ -494,6 +523,18 @@ export function DashboardPage() {
           </span>
         </m.button>
       )}
+
+      {/* ── SYSTEM — measured on this device; open by default on the detailed board ── */}
+      <SystemStatusPanel
+        key={`status-${boardMode}`}
+        settings={settings}
+        tasks={tasks}
+        habits={habits}
+        habitLogs={habitLogs}
+        reminders={reminders}
+        defaultOpen={boardMode === 'detailed'}
+        onOpen={setActiveTab}
+      />
 
       {!settings.hasSampleData && <SampleDataControl />}
 

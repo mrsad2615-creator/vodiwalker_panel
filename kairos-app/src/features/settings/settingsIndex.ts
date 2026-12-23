@@ -54,6 +54,7 @@ export const SETTINGS_ROUTE_LABELS: Record<RoomLink, string> = {
   'focus-dnd': 'در بخش تمرکز',
   dock: 'در «همهٔ بخش‌ها»',
   'home-layout': 'در خانه',
+  'reminder-voice': 'در بخش یادآورها',
 };
 
 interface EntryBase {
@@ -86,6 +87,7 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
 
   { id: 'notification-permission', label: 'مجوز اعلان سیستم', group: 'settings-device', keywords: ['مجوز', 'دسترسی', 'اعلان', 'permission'] },
   { id: 'reminders', label: 'یادآوری کارها و پایان تمرکز', group: 'settings-device', keywords: ['اعلان', 'نوتیفیکیشن', 'یادآور', 'notification', 'reminder'] },
+  { id: 'reminder-room', label: 'برنامه، لحن و ساعت سکوت یادآورها', group: 'settings-device', keywords: ['برنامه یادآور', 'تاریخچه', 'وضعیت ارسال', 'تعویق', 'snooze'] },
   { id: 'sound', label: 'صدای زنگ', group: 'settings-device', keywords: ['صدا', 'زنگ', 'آلارم', 'sound', 'alarm'] },
   { id: 'haptics', label: 'بازخورد لمسی', group: 'settings-device', keywords: ['لرزش', 'ویبره', 'haptic', 'vibration'] },
   { id: 'widget-titles', label: 'عنوان کارها روی ویجت', group: 'settings-device', nativeOnly: true, keywords: ['ویجت', 'صفحه اصلی', 'widget', 'home screen', 'حریم'] },
@@ -115,6 +117,8 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { id: 'dnd', label: 'بدون مزاحمت هنگام تمرکز', route: 'focus-dnd', nativeOnly: true, keywords: ['مزاحمت', 'سکوت', 'بی‌صدا', 'dnd', 'silent'] },
   { id: 'dock', label: 'میان‌برهای نوار پایین', route: 'dock', keywords: ['میانبر', 'نوار', 'منو', 'dock', 'shortcut', 'tab'] },
   { id: 'home-layout', label: 'چیدمان صفحهٔ خانه', route: 'home-layout', keywords: ['خانه', 'داشبورد', 'چیدمان', 'نما', 'home', 'layout'] },
+  { id: 'reminder-tone', label: 'لحن یادآورها', route: 'reminder-voice', keywords: ['لحن', 'ملایم', 'جدی', 'یادآور', 'پیام', 'tone'] },
+  { id: 'quiet-hours', label: 'ساعت سکوت یادآورها', route: 'reminder-voice', keywords: ['ساعت سکوت', 'شب', 'خواب', 'quiet'] },
 ];
 
 /** Folds the spellings people mix up: Arabic ي/ك, ZWNJ, diacritics, hamza seat. */

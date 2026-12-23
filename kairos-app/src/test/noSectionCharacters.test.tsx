@@ -11,8 +11,9 @@ import { completeFirstRun } from '@/test/helpers/firstRun';
  * figure in the planner hero) were removed on request. These checks keep them
  * from returning through the shell, a page or a stray asset reference, and
  * check that every room opens with exactly one flagship hero (an abstract
- * emblem, never a figure) and exactly one h1. Since R19 only the home board
- * keeps a living scene; the other eleven rooms open without scene artwork.
+ * emblem, never a figure) and exactly one h1. Since R21 no room carries scene
+ * artwork: Home's hero holds the command stage (a real chart), the others
+ * open with their numbers.
  */
 
 const ROOMS: { label: string; flagship: string }[] = [
@@ -28,6 +29,8 @@ const ROOMS: { label: string; flagship: string }[] = [
   { label: 'تحلیل عملکرد', flagship: 'analytics' },
   { label: 'تنظیمات', flagship: 'settings' },
   { label: 'خزانه دانش', flagship: 'knowledge' },
+  { label: 'ژورنال', flagship: 'journal' },
+  { label: 'یادآورها', flagship: 'reminders' },
 ];
 
 // Built by concatenation so this file never matches its own scan.
@@ -72,7 +75,7 @@ describe('section characters are gone', () => {
     expect(existsSync(join(process.cwd(), 'public', 'study-' + 'mascot-cutout.png'))).toBe(false);
   });
 
-  it('opens all twelve rooms without a character, each with one flagship hero and one h1', async () => {
+  it('opens all fourteen rooms without a character, each with one flagship hero and one h1', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();
@@ -94,13 +97,13 @@ describe('section characters are gone', () => {
       expectNoCharacter(document);
       const hero = visibleRoom().querySelector<HTMLElement>('.flagship-hero') as HTMLElement;
       expect(within(hero).getByRole('heading', { level: 1 })).toBeInTheDocument();
-      // The emblem is an abstract icon; only the home board keeps its (text-free) scene.
+      // The emblem is an abstract icon. No hero carries decorative scene art;
+      // Home's hero holds the command stage, a real chart with its own table.
       expect(hero.querySelector('.flagship-hero__emblem')).toHaveAttribute('aria-hidden', 'true');
-      const scenes = hero.querySelectorAll('.room-scene');
-      expect(scenes, room.flagship).toHaveLength(room.flagship === 'dashboard' ? 1 : 0);
-      scenes.forEach((scene) => expect(scene).toHaveAttribute('aria-hidden', 'true'));
+      expect(hero.querySelectorAll('.room-scene'), room.flagship).toHaveLength(0);
+      expect(hero.querySelectorAll('.cmd-stage'), room.flagship).toHaveLength(room.flagship === 'dashboard' ? 1 : 0);
       // R20: no room shows the smart lens any more, Home and the assistant included.
       expect(document.querySelector('.smart-lens, [aria-label="لنز هوشمند"]'), room.flagship).toBeNull();
     }
-  }, 120_000);
+  }, 180_000);
 });

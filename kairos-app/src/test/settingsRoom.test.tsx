@@ -349,18 +349,20 @@ describe('controls that moved to their room', () => {
     const focus = read('features/focus/FocusPage.tsx');
     const home = read('features/dashboard/DashboardPage.tsx');
     const shell = read('components/layout/AppShell.tsx');
+    const reminders = read('features/reminders/RemindersPage.tsx');
     const landings: Record<string, () => void> = {
       'focus-timers': () => { expect(focus).toContain('id="focus-config"'); expect(focus).toContain('id="focus-config-toggle"'); },
       'focus-auto-advance': () => expect(focus).toContain('id="focus-auto-advance"'),
       'focus-dnd': () => expect(focus).toContain('id="focus-dnd"'),
       'home-layout': () => expect(home).toContain('id="home-layout-switch"'),
       dock: () => expect(shell).toContain('id="shell-shortcut-editor"'),
+      'reminder-voice': () => { expect(reminders).toContain('id="rm-voice"'); expect(reminders).toContain("revealLinkedControl('rm-voice')"); },
     };
     for (const entry of SETTINGS_INDEX) {
       if (!entry.route) continue;
       expect(landings[entry.route], entry.id).toBeDefined();
       landings[entry.route]();
-      expect(focus.includes(`'${entry.route}'`) || home.includes(`'${entry.route}'`) || shell.includes(`'${entry.route}'`), entry.route).toBe(true);
+      expect([focus, home, shell, reminders].some((text) => text.includes(`'${entry.route}'`)), entry.route).toBe(true);
     }
   });
 

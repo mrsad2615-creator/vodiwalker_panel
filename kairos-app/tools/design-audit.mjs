@@ -21,6 +21,7 @@ const destinations = [
   ['home', 'خانه'], ['assistant', 'دستیار'], ['tasks', 'وظایف'], ['habits', 'عادت‌ها'],
   ['focus', 'تمرکز'], ['projects', 'پروژه‌ها'], ['calendar', 'تقویم'],
   ['analytics', 'تحلیل عملکرد'], ['motivation', 'بینش سیاسی'], ['knowledge', 'خزانه دانش'], ['settings', 'تنظیمات'],
+  ['journal', 'ژورنال'], ['reminders', 'یادآورها'],
 ];
 const scenarios = [
   { width: 320, height: 844, sample: true }, { width: 390, height: 844, sample: true },

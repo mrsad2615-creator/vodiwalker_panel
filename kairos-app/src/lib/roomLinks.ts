@@ -11,7 +11,17 @@ import { useEffect, useRef } from 'react';
  * still mounted when the link is made (the shell, or a room whose exit
  * animation is re-entered instead of remounted) takes it from the live event.
  */
-export type RoomLink = 'focus-timers' | 'focus-auto-advance' | 'focus-dnd' | 'home-layout' | 'dock';
+export type RoomLink = 'focus-timers' | 'focus-auto-advance' | 'focus-dnd' | 'home-layout' | 'dock' | 'reminder-voice';
+
+/** The room that owns each linked control (the dock lives in the shell sheet, not a room). */
+export const ROOM_LINK_TAB = {
+  'focus-timers': 'focus',
+  'focus-auto-advance': 'focus',
+  'focus-dnd': 'focus',
+  'home-layout': 'dashboard',
+  'reminder-voice': 'reminders',
+  dock: null,
+} as const satisfies Record<RoomLink, string | null>;
 
 const EVENT = 'kairos-room-link';
 /** Long enough for a lazy room chunk on a slow phone, short enough to never fire later by surprise. */

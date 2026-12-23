@@ -61,7 +61,8 @@ describe('hide and restore samples', () => {
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await screen.findByTestId('home-ready', {}, { timeout: 20000 });
     fireEvent.click(screen.getByRole('button', { name: 'وظایف' }));
-    await screen.findByText(sample.title);
+    // The title can show twice: in the list and as the priority field's pick (R21).
+    await screen.findAllByText(sample.title);
     fireEvent.click(screen.getByRole('button', { name: 'بیشتر' }));
     fireEvent.click(await screen.findByRole('button', { name: 'بخش تنظیمات' }));
     await openSettingsCategory('عیب‌یابی');
@@ -70,8 +71,8 @@ describe('hide and restore samples', () => {
     fireEvent.click(toggle);
     await waitFor(() => expect(toggle).toHaveAttribute('aria-checked', 'false'));
     fireEvent.click(screen.getByRole('button', { name: 'وظایف' }));
-    await screen.findByText(real.title);
-    await waitFor(() => expect(screen.queryByText(sample.title)).not.toBeInTheDocument());
+    await screen.findAllByText(real.title);
+    await waitFor(() => expect(screen.queryAllByText(sample.title)).toHaveLength(0));
     const chart = screen.getByRole('figure', { name: 'نمای وضعیت وظایف' });
     expect(within(chart).getByRole('listitem', { name: 'انجام‌نشده: 1 کار' })).toBeInTheDocument();
     expect(await db.tasks.get(sample.id)).toBeDefined();

@@ -23,7 +23,8 @@ import { triggerHaptic } from '@/lib/native';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
 import { Numeric } from '@/components/ui/Numeric';
-import { useGoals, useProjects } from '@/lib/queries';
+import { useGoals, useProjects, useTasks } from '@/lib/queries';
+import { dependencyCandidates } from '@/lib/priorityModel';
 
 export function TaskModal() {
   const { taskModal, closeTaskModal, pushToast, settings } = useApp();
@@ -33,6 +34,7 @@ export function TaskModal() {
   const goals = useGoals();
   const openGoals = goals.filter((goal) => !goal.completed);
   const projects = useProjects().filter((project) => project.status === 'active');
+  const allTasks = useTasks();
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -54,6 +56,7 @@ export function TaskModal() {
   const [goalId, setGoalId] = useState<string>('');
   const [projectId, setProjectId] = useState<string>('');
   const [estimateMin, setEstimateMin] = useState<string>('');
+  const [dependsOn, setDependsOn] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [recoveredDraft, setRecoveredDraft] = useState(false);
@@ -78,6 +81,7 @@ export function TaskModal() {
       setGoalId(editing.goalId ?? '');
       setProjectId(editing.projectId ?? '');
       setEstimateMin(editing.estimateMin ? String(editing.estimateMin) : '');
+      setDependsOn([...(editing.dependsOn ?? [])]);
     } else {
       const defQ = taskModal.defaultQuadrant ?? 'q2';
       const draft = readTaskDraft();
@@ -99,6 +103,7 @@ export function TaskModal() {
       setGoalId('');
       setProjectId('');
       setEstimateMin('');
+      setDependsOn([]);
     }
     setTagInput('');
     setSubtaskInput('');
@@ -136,6 +141,7 @@ export function TaskModal() {
       priority, quadrant, category, tags, subtasks, recurrence, reminderEnabled, reminderOffsetMin,
       goalId: goalId || null, projectId: projectId || null,
       estimateMin: estimateMin ? Math.max(5, Number(estimateMin) || 0) : null,
+      dependsOn,
     };
     setSaving(true);
     try {
@@ -533,6 +539,15 @@ export function TaskModal() {
           )}
         </div>
 
+        {/* Dependencies: what this task waits for. The priority field reads it. */}
+        <DependencyPicker
+          taskId={editing?.id ?? null}
+          value={dependsOn}
+          onChange={setDependsOn}
+          candidates={dependencyCandidates(editing?.id ?? null, allTasks)}
+          titleOf={(id) => allTasks.find((task) => task.id === id)?.title ?? null}
+        />
+
         {/* Subtasks */}
         <div>
           <label className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">زیرکارها</label>
@@ -714,5 +729,58 @@ export function TaskModal() {
         </div>
       </div>
     </ModalSheet>
+  );
+}
+
+function DependencyPicker({ taskId, value, onChange, candidates, titleOf }: {
+  taskId: string | null;
+  value: string[];
+  onChange: (next: string[]) => void;
+  candidates: Array<{ id: string; title: string }>;
+  titleOf: (id: string) => string | null;
+}) {
+  const options = candidates.filter((task) => !value.includes(task.id));
+  const selectId = `task-depends-${taskId ?? 'new'}`;
+  if (value.length === 0 && options.length === 0) return null;
+  return (
+    <div>
+      <label htmlFor={selectId} className="mb-1.5 block text-xs font-medium text-[var(--text-2)]">
+        منتظر کار دیگر
+        <span className="ms-1 text-[11px] font-normal text-[var(--text-3)]">(تا آن تمام نشود، این کار «منتظر» نشان داده می‌شود)</span>
+      </label>
+      {value.length > 0 && (
+        <ul className="mb-2 flex flex-wrap gap-1.5" aria-label="وابستگی‌ها">
+          {value.map((id) => {
+            const title = titleOf(id);
+            return (
+              <li key={id}>
+                <button
+                  type="button"
+                  onClick={() => onChange(value.filter((item) => item !== id))}
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--border)] px-3 text-xs text-[var(--text)]"
+                  aria-label={`حذف وابستگی ${title ?? 'کار حذف‌شده'}`}
+                >
+                  <span>{title ?? 'کار حذف‌شده'}</span>
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {options.length > 0 && (
+        <select
+          id={selectId}
+          value=""
+          onChange={(event) => { if (event.target.value) onChange([...value, event.target.value]); }}
+          className="luxury-input py-2 text-xs"
+        >
+          <option value="" className="bg-[var(--surface-2)] text-[var(--text)]">افزودن کاری که باید اول تمام شود…</option>
+          {options.slice(0, 80).map((task) => (
+            <option key={task.id} value={task.id} className="bg-[var(--surface-2)] text-[var(--text)]">{task.title}</option>
+          ))}
+        </select>
+      )}
+    </div>
   );
 }

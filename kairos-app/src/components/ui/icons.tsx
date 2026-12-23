@@ -143,6 +143,27 @@ export {
   ChartLineUp,
   Scales,
   Triangle,
+  // R21: command stage, journal, reminders, priority field, rhythm engine
+  ArrowBendUpLeft,
+  BatteryMedium,
+  BellRinging,
+  BellSimpleZ,
+  BellSlash,
+  ClockCounterClockwise,
+  CloudCheck,
+  Confetti,
+  Cube,
+  Feather,
+  Funnel,
+  HandHeart,
+  LinkSimple,
+  LockSimple,
+  Mountains,
+  Quotes,
+  Star,
+  TreeStructure,
+  WifiHigh,
+  WifiSlash,
 } from '@phosphor-icons/react';
 
 export { IconContext } from '@phosphor-icons/react';

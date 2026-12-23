@@ -36,7 +36,7 @@ export function TaskConstellation({ tasks, onOpenTask }: TaskConstellationProps)
   return (
     <section className="task-constellation" aria-labelledby="task-constellation-title">
       <div className="task-constellation__heading">
-        <div><span className="task-constellation__eyebrow">PRIORITY FIELD · LIVE</span><h2 id="task-constellation-title">میدان اولویت</h2></div>
+        <div><span className="task-constellation__eyebrow">EISENHOWER MAP · LIVE</span><h2 id="task-constellation-title">نقشهٔ چهار ناحیه</h2></div>
         <span className="task-constellation__total"><b>{openTasks.length}</b> باز</span>
       </div>
       <div className="task-constellation__map">

@@ -307,6 +307,8 @@
   [data-motion-section="settings"] { view-transition-name: section-settings; }
   [data-motion-section="motivation"] { view-transition-name: section-motivation; }
   [data-motion-section="knowledge"] { view-transition-name: section-knowledge; }
+  [data-motion-section="journal"] { view-transition-name: section-journal; }
+  [data-motion-section="reminders"] { view-transition-name: section-reminders; }
   ::view-transition-old(root) { animation: view-old .22s ease both; }
   ::view-transition-new(root) { animation: view-new .36s var(--motion-ease-out) both; }
   @keyframes view-old { to { opacity: 0; } }

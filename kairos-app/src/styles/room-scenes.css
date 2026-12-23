@@ -1,9 +1,10 @@
 /* =============================================================================
    KAIROS · The home scene and the instrument stage
-   Since R19 only the home board opens with a living, data-driven scene
-   (components/scenes/DashboardScene, styled in section-scenes.css); every other
-   room opens with its real numbers and no artwork. This file keeps the stage
-   the scene sits in and the shared scene frame.
+   Since R19 no room except Home opened with artwork, and since R21 Home's hero
+   holds the command stage (components/gl/CommandStage, styled in
+   section-scenes.css) instead of a scene. This file keeps the instrument stage
+   and the shared scene frame that RoomScene (the living backdrop, the
+   knowledge map) still uses.
    Rules:
    - one accent: colours come from --accent / --accent-fg / --accent-hover and
      the neutral ladder only, so the user's theme recolours every scene;

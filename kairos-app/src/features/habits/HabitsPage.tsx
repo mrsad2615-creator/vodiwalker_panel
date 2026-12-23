@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/icons';
 import type { Habit, HabitLog } from '@/types/domain';
 import { clearHabitLog, deleteHabit, updateHabit, upsertHabitLog } from '@/lib/db';
-import { useFocusSessions, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
+import { useFocusSessions, useGoals, useHabitLogs, useHabits, useTasks } from '@/lib/queries';
 import {
   computeAnnualHeatmap,
   computeHabitStats,
@@ -57,6 +57,7 @@ import { HabitDetailView } from './HabitDetailView';
 import { HabitDayStatusPanel } from './HabitDayStatusPanel';
 import { MotionPop, MotionProgress } from '@/components/motion/SectionMotion';
 import { HabitConstellation } from '@/components/habits/HabitConstellation';
+import { HabitRhythmPanel } from './HabitRhythmPanel';
 
 type HabitLayoutMode = 'vertical' | 'compact' | 'grid';
 type HabitFilterMode = 'all' | 'scheduled' | 'pending' | 'completed' | 'archived';
@@ -113,6 +114,7 @@ export function HabitsPage() {
   const habitLogs = useHabitLogs();
   const tasks = useTasks();
   const focusSessions = useFocusSessions();
+  const goals = useGoals();
 
   const activeHabits = useMemo(() => habits.filter((h) => !h.archived), [habits]);
   const archivedHabits = useMemo(() => habits.filter((h) => h.archived), [habits]);
@@ -419,7 +421,7 @@ export function HabitsPage() {
       </button>
 
       {/* EXECUTIVE DAILY COMMAND BAR (Date Stepper + Live Daily Mastery) */}
-      <LuxuryCard variant="hero" className="space-y-3.5 p-4">
+      <LuxuryCard id="habits-day-command" variant="hero" className="space-y-3.5 p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <button
@@ -535,6 +537,20 @@ export function HabitsPage() {
           };
         })}
         onSelect={setDetailHabitId}
+      />
+
+      <HabitRhythmPanel
+        habits={activeHabits}
+        logs={habitLogs}
+        goals={goals}
+        todayKey={todayKey}
+        onPickDate={(dateKey) => {
+          setSelectedDateKey(dateKey);
+          const nextJYear = dateKeyToJalaali(dateKey).jy;
+          if (nextJYear !== selectedYear) setSelectedYear(nextJYear);
+          window.requestAnimationFrame(() => document.getElementById('habits-day-command')?.scrollIntoView?.({ block: 'start' }));
+        }}
+        onOpenHabit={setDetailHabitId}
       />
 
       {/* PRO HABIT MANAGEMENT TOOLBAR (Layout Mode + Filters + Sort) */}

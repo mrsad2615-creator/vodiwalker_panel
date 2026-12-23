@@ -1,5 +1,6 @@
 import {
   BarChart3,
+  BellRinging,
   BookOpen,
   CalendarDays,
   CheckSquare,
@@ -7,6 +8,7 @@ import {
   Folder as FolderOpen,
   Home,
   Lightning,
+  NotePencil,
   Settings,
   Sparkles,
   Target,
@@ -32,6 +34,8 @@ export const DESTINATIONS: Destination[] = [
   { id: 'planner', label: 'برنامه‌ریز', hint: 'نقشهٔ هفتگی و ظرفیت واقعی روز', icon: Target },
   { id: 'assistant', label: 'دستیار', hint: 'پرسش و فرمان‌های کایروس', icon: Sparkles },
   { id: 'tasks', label: 'وظایف', hint: 'کارها و اولویت‌ها', icon: CheckSquare },
+  { id: 'journal', label: 'ژورنال', hint: 'روزنگار امروز و لحظه‌ها', icon: NotePencil },
+  { id: 'reminders', label: 'یادآورها', hint: 'یادآوری‌ها، ساعت سکوت و تاریخچه', icon: BellRinging },
   { id: 'habits', label: 'عادت‌ها', hint: 'عادت‌ها و پیگیری', icon: Flame },
   { id: 'focus', label: 'تمرکز', hint: 'زمان‌سنج و فضای صوتی', icon: Timer },
   { id: 'motivation', label: 'بینش سیاسی', hint: 'قدرت، ذهن و کنش جمعی', icon: Lightning },

@@ -22,7 +22,7 @@ import { JournalSheet } from './JournalSheet';
  * feature into a habit with a visible chain.
  */
 export function JournalCard() {
-  const { settings, pushToast } = useApp();
+  const { settings, pushToast, setActiveTab } = useApp();
   const entries = useJournal();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [quickEntry, setQuickEntry] = useState<JournalEntry | null>(null);
@@ -117,13 +117,22 @@ export function JournalCard() {
               </>
             )}
           </span>
-          <button
-            type="button"
-            onClick={() => setSheetOpen(true)}
-            className="min-h-11 px-2 text-xs font-semibold text-[var(--accent-fg)]"
-          >
-            {todayEntry ? 'ویرایش' : 'نوشتن'}
-          </button>
+          <span className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('journal')}
+              className="min-h-11 px-2 text-xs font-semibold text-[var(--text-2)]"
+            >
+              لحظه‌ها و تاریخچه
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              className="min-h-11 px-2 text-xs font-semibold text-[var(--accent-fg)]"
+            >
+              {todayEntry ? 'ویرایش' : 'نوشتن'}
+            </button>
+          </span>
         </div>
       </LuxuryCard>
 

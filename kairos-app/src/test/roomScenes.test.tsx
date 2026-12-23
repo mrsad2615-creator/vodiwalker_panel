@@ -1,15 +1,18 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DashboardScene } from '@/components/scenes/DashboardScene';
+import { CommandStage } from '@/components/gl/CommandStage';
 import { hashString } from '@/components/scenes/sceneMath';
+import { getTodayKey } from '@/lib/date';
+import type { StageSources } from '@/lib/stageModel';
+import type { FocusSession, Task } from '@/types/domain';
 
 /**
- * Since R19 only the home board opens with a living scene; the other eleven
- * rooms open with their real numbers and no artwork. The home scene is still
- * decoration: it may never add a name, role, text or focus stop to the room,
- * never shows a character, and only animates where motion is welcome.
+ * Since R19 no room except Home opens with artwork, and since R21 Home's
+ * orrery is replaced by the command stage: a real chart (WebGL where present,
+ * an SVG picture otherwise — jsdom always gets the picture) whose numbers are
+ * also in a table for assistive tech. The picture itself stays decorative.
  */
 
 const ROOM_PAGES = [
@@ -24,43 +27,108 @@ const ROOM_PAGES = [
   'features/projects/ProjectsPage.tsx',
   'features/settings/SettingsPage.tsx',
   'features/tasks/TasksPage.tsx',
+  'features/journal/JournalPage.tsx',
+  'features/reminders/RemindersPage.tsx',
 ];
+
+function sources(overrides: Partial<StageSources> = {}): StageSources {
+  return {
+    tasks: [], habits: [], habitLogs: [], focusSessions: [], journal: [], moments: [],
+    settings: { dailyTaskGoal: 4, dailyFocusGoalMinutes: 60 },
+    ...overrides,
+  };
+}
+
+function doneTask(id: string, dateKey: string): Task {
+  return {
+    id, title: id, description: '', status: 'completed', quadrant: 'q2', priority: 'medium', category: 'personal',
+    dueDate: dateKey, dueTime: null, completedDate: dateKey, completedAt: `${dateKey}T10:00:00.000Z`, reminderTime: null,
+    recurrence: 'none', archived: false, createdAt: `${dateKey}T08:00:00.000Z`, updatedAt: `${dateKey}T10:00:00.000Z`,
+  } as unknown as Task;
+}
+
+function focus(id: string, dateKey: string, minutes: number): FocusSession {
+  return { id, dateKey, durationMinutes: minutes, durationSeconds: minutes * 60, mode: 'pomodoro', startedAt: `${dateKey}T09:00:00.000Z`, endedAt: `${dateKey}T10:00:00.000Z`, completed: true } as unknown as FocusSession;
+}
 
 afterEach(() => {
   vi.unstubAllGlobals();
   Reflect.deleteProperty(document, 'visibilityState');
+  localStorage.removeItem('kairos.stage.range');
 });
 
 describe('room scenes', () => {
-  it('keeps the scene on the home board only', () => {
+  it('keeps artwork out of every room and puts the command stage in the home hero', () => {
     const src = join(process.cwd(), 'src');
     for (const page of ROOM_PAGES) {
       const text = readFileSync(join(src, page), 'utf8');
       expect(text, page).not.toMatch(/\bscene=\{/);
       expect(text, page).not.toMatch(/from '@\/components\/scenes\/[A-Za-z]+Scene'/);
     }
-    expect(readFileSync(join(src, 'features/dashboard/DashboardPage.tsx'), 'utf8')).toMatch(/scene=\{\s*<DashboardScene/);
-    expect(readdirSync(join(src, 'components/scenes')).sort()).toEqual(['DashboardScene.tsx', 'RoomScene.tsx', 'sceneMath.ts', 'useMinuteClock.ts']);
+    const home = readFileSync(join(src, 'features/dashboard/DashboardPage.tsx'), 'utf8');
+    expect(home).not.toMatch(/\bscene=\{/);
+    expect(home).toMatch(/<CommandStage\b/);
+    expect(readdirSync(join(src, 'components/scenes')).sort()).toEqual(['RoomScene.tsx', 'sceneMath.ts', 'useMinuteClock.ts']);
   });
 
-  it('the home scene is decorative: hidden from assistive tech, text-free and unfocusable', () => {
-    const { container } = render(<DashboardScene tasks={{ value: 0.5 }} habits={{ value: 1 }} focus={{ value: 0.25 }} />);
-    const scene = container.querySelector<HTMLElement>('.room-scene');
-    expect(scene).not.toBeNull();
-    expect(scene).toHaveAttribute('aria-hidden', 'true');
-    expect(scene).toHaveAttribute('data-scene', 'dashboard');
-    expect(scene?.textContent?.trim()).toBe('');
-    expect(scene?.querySelector('text, title, desc, foreignObject, img, image, a, button, [role], [tabindex], [aria-label]')).toBeNull();
-    expect(scene?.querySelector('svg')).toHaveAttribute('focusable', 'false');
+  it('without WebGL draws the SVG picture: decorative, text-free and unfocusable, with the numbers in a table', async () => {
+    const todayKey = getTodayKey();
+    const { container } = render(<CommandStage sources={sources({ tasks: [doneTask('a', todayKey), doneTask('b', todayKey)], focusSessions: [focus('f', todayKey, 30)] })} />);
+    const stage = container.querySelector<HTMLElement>('.cmd-stage');
+    await waitFor(() => expect(stage).toHaveAttribute('data-renderer', 'svg'));
+    const picture = container.querySelector('svg.cmd-fallback');
+    expect(picture).toHaveAttribute('aria-hidden', 'true');
+    expect(picture).toHaveAttribute('focusable', 'false');
+    expect(picture?.textContent?.trim()).toBe('');
+    expect(picture?.querySelector('text, title, desc, foreignObject, img, image, a, button, [tabindex], [aria-label]')).toBeNull();
+    const table = within(container).getByRole('table', { name: /داده‌های صحنهٔ روز/ });
+    const row = within(table).getByRole('row', { name: /امروز/ });
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['۲', '—', '۳۰']);
   });
 
-  it('draws the home orbits from the real numbers, clamped to 0–1', () => {
-    const { container } = render(<DashboardScene tasks={{ value: 0.5 }} habits={{ value: 2 }} focus={{ value: -1 }} />);
-    const arcs = Array.from(container.querySelectorAll('.sd-arc')).map((arc) => arc.getAttribute('stroke-dasharray'));
-    expect(arcs).toEqual(['0.5 1', '1 1', '0 1']);
+  it('draws today\'s orbits from the real numbers, clamped to one turn', async () => {
+    const todayKey = getTodayKey();
+    const tasks = Array.from({ length: 6 }, (_, index) => doneTask(`t${index}`, todayKey));
+    const { container } = render(<CommandStage sources={sources({ tasks, focusSessions: [focus('f', todayKey, 15)] })} />);
+    await waitFor(() => expect(container.querySelector('svg.cmd-fallback')).not.toBeNull());
+    const arcs = Array.from(container.querySelectorAll('.cmd-fallback__arc')).map((arc) => [arc.closest('[data-metric]')?.getAttribute('data-metric'), arc.getAttribute('stroke-dasharray')]);
+    // 6 of a goal of 4 is capped at one full turn; 15 of 60 focus minutes is a quarter; no habits, no arc.
+    expect(arcs).toEqual([['tasks', '1.000 1'], ['focus', '0.250 1']]);
   });
 
-  it('pauses when the scene leaves the screen or the app goes to the background', () => {
+  it('is operable without a pointer: ranges, metrics and days by keyboard, explained in a live card', () => {
+    const todayKey = getTodayKey();
+    render(<CommandStage sources={sources({ tasks: [doneTask('a', todayKey)] })} />);
+    const card = document.querySelector('.cmd-stage__detail') as HTMLElement;
+    expect(card).toHaveAttribute('aria-live', 'polite');
+    fireEvent.click(screen.getByRole('button', { name: '۷ روز' }));
+    expect(screen.getByRole('button', { name: '۷ روز' })).toHaveAttribute('aria-pressed', 'true');
+    expect(localStorage.getItem('kairos.stage.range')).toBe('week');
+    expect(screen.getAllByRole('row')).toHaveLength(8);
+    const viewport = screen.getByRole('group', { name: /۷ روز اخیر/ });
+    expect(viewport).toHaveAttribute('tabindex', '0');
+    fireEvent.keyDown(viewport, { key: 'ArrowRight' });
+    expect(within(card).getByText('امروز')).toBeInTheDocument();
+    fireEvent.keyDown(viewport, { key: 'ArrowRight' });
+    expect(within(card).queryByText('امروز')).toBeNull();
+    fireEvent.keyDown(viewport, { key: 'ArrowDown' });
+    expect(screen.getByRole('button', { name: /کار/ , pressed: true })).toBeInTheDocument();
+    fireEvent.keyDown(viewport, { key: 'Escape' });
+    expect(screen.queryByRole('button', { pressed: true, name: /کار/ })).toBeNull();
+  });
+
+  it('opens the journal of the picked day and the room of the picked metric', () => {
+    const onOpenJournal = vi.fn();
+    const onOpenRoom = vi.fn();
+    render(<CommandStage sources={sources()} onOpenJournal={onOpenJournal} onOpenRoom={onOpenRoom} />);
+    fireEvent.click(screen.getByRole('button', { name: /امروز در ژورنال/ }));
+    expect(onOpenJournal).toHaveBeenCalledWith(getTodayKey());
+    fireEvent.click(screen.getByRole('button', { name: /تمرکز/, pressed: false }));
+    fireEvent.click(screen.getByRole('button', { name: 'رفتن به تمرکز' }));
+    expect(onOpenRoom).toHaveBeenCalledWith('focus');
+  });
+
+  it('pauses when the stage leaves the screen or the app goes to the background', () => {
     const callbacks: IntersectionObserverCallback[] = [];
     class FakeObserver {
       constructor(callback: IntersectionObserverCallback) { callbacks.push(callback); }
@@ -70,24 +138,24 @@ describe('room scenes', () => {
       takeRecords() { return []; }
     }
     vi.stubGlobal('IntersectionObserver', FakeObserver);
-    const { container } = render(<DashboardScene tasks={{ value: 0 }} habits={{ value: 0 }} focus={{ value: 0 }} />);
-    const scene = container.querySelector('.room-scene');
+    const { container } = render(<CommandStage sources={sources()} />);
+    const viewport = container.querySelector('.cmd-stage__viewport');
     const report = (isIntersecting: boolean) => act(() => {
       callbacks.forEach((callback) => callback([{ isIntersecting } as IntersectionObserverEntry], {} as IntersectionObserver));
     });
 
-    expect(scene).toHaveAttribute('data-live', 'true');
+    expect(viewport).toHaveAttribute('data-live', 'true');
     report(false);
-    expect(scene).toHaveAttribute('data-live', 'false');
+    expect(viewport).toHaveAttribute('data-live', 'false');
     report(true);
-    expect(scene).toHaveAttribute('data-live', 'true');
+    expect(viewport).toHaveAttribute('data-live', 'true');
 
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' });
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(scene).toHaveAttribute('data-live', 'false');
+    expect(viewport).toHaveAttribute('data-live', 'false');
     Reflect.deleteProperty(document, 'visibilityState');
     act(() => { document.dispatchEvent(new Event('visibilitychange')); });
-    expect(scene).toHaveAttribute('data-live', 'true');
+    expect(viewport).toHaveAttribute('data-live', 'true');
   });
 
   // hashString still places the knowledge map's notes (features/knowledge/knowledgeMap.ts).
@@ -140,6 +208,7 @@ describe('room scene and feature styles', () => {
     'src/styles/signature.css',
     'src/styles/living-shell.css',
     'src/styles/settings-room.css',
+    'src/styles/flagship-rooms.css',
   ].map((file) => [file, stripComments(readFileSync(join(process.cwd(), file), 'utf8'))] as const);
 
   it.each(files)('%s animates only under prefers-reduced-motion: no-preference and a non-standard motion level', (_file, css) => {

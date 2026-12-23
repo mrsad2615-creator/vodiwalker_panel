@@ -26,7 +26,9 @@ import type {
   TaskStatus,
 } from '@/types/domain';
 import { archiveTask, deleteTask, setTaskStatus, updateTask } from '@/lib/db';
-import { useTasks } from '@/lib/queries';
+import { useGoals, useTasks } from '@/lib/queries';
+import { PriorityBadge, PriorityField, usePriorityRanking } from './PriorityField';
+import { BAND_META, type PriorityBand } from '@/lib/priorityModel';
 import { getTodayKey } from '@/lib/date';
 import {
   CATEGORY_META,
@@ -58,7 +60,7 @@ const TASK_GROUP_VISUAL: Record<TaskGroupId, { eyebrow: string; detail: string; 
 };
 
 export function TasksPage() {
-  const { openCreateTask, openEditTask, pushToast, settings } = useApp();
+  const { openCreateTask, openEditTask, pushToast, settings, setActiveTab, setFocusLinkedTask } = useApp();
   const [viewMode, setViewMode] = useState<TaskViewMode>('list');
   const [search, setSearch] = useState('');
   const [showFilters, setShowFilters] = useState(false);
@@ -68,9 +70,14 @@ export function TasksPage() {
   const [dragTaskId, setDragTaskId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Task | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [bandFilter, setBandFilter] = useState<PriorityBand | 'all'>('all');
+  const [sortMode, setSortMode] = useState<'due' | 'priority'>('due');
 
   const todayKey = getTodayKey();
   const tasks = useTasks();
+  const goals = useGoals();
+  const ranking = usePriorityRanking(tasks, goals, todayKey, settings.dailyFocusGoalMinutes);
+  const showReasons = sortMode === 'priority' || bandFilter !== 'all';
 
   const filteredTasks = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -83,13 +90,14 @@ export function TasksPage() {
       if (filterCategory !== 'all' && t.category !== filterCategory) return false;
       if (filterPriority !== 'all' && t.priority !== filterPriority) return false;
       if (onlyRecurring && t.recurrence === 'none') return false;
+      if (bandFilter !== 'all' && ranking.byId.get(t.id)?.band !== bandFilter) return false;
       if (q) {
         const hay = `${t.title} ${t.description} ${t.tags.join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
-  }, [tasks, viewMode, filterCategory, filterPriority, onlyRecurring, search]);
+  }, [tasks, viewMode, filterCategory, filterPriority, onlyRecurring, search, bandFilter, ranking]);
 
   const counts = useMemo(() => {
     const active = tasks.filter((t) => !t.archived);
@@ -141,6 +149,10 @@ export function TasksPage() {
     }
 
     upcoming.sort((a, b) => (a.dueDate ?? '').localeCompare(b.dueDate ?? ''));
+    if (sortMode === 'priority') {
+      const score = (task: Task) => ranking.byId.get(task.id)?.score ?? -1;
+      for (const list of [overdue, today, upcoming, unscheduled]) list.sort((a, b) => score(b) - score(a));
+    }
     return [
       { id: 'overdue', title: 'عقب‌افتاده', items: overdue, accent: 'var(--danger-fg)' },
       { id: 'today', title: 'امروز', items: today, accent: 'var(--accent-fg)' },
@@ -148,7 +160,7 @@ export function TasksPage() {
       { id: 'unscheduled', title: 'بدون تاریخ', items: unscheduled, accent: 'var(--text-2)' },
       { id: 'completed', title: 'تکمیل‌شده‌های اخیر', items: completed, accent: 'var(--accent)' },
     ].filter((g) => g.items.length > 0);
-  }, [filteredTasks, todayKey]);
+  }, [filteredTasks, todayKey, sortMode, ranking]);
 
   /** One ledger row — the list view's only shape. */
   const renderTaskRow = (task: Task) => {
@@ -208,7 +220,14 @@ export function TasksPage() {
                 <Numeric value={`${doneSubs}/${task.subtasks.length}`} variant="geo" />
               </>
             )}
+            {!isDone && task.postponeCount > 0 && (
+              <>
+                <span className="opacity-50">·</span>
+                <span className="pf-postponed">{task.postponeCount.toLocaleString('fa-IR')} بار عقب افتاده</span>
+              </>
+            )}
           </span>
+          {showReasons && !isDone && ranking.byId.get(task.id) && <PriorityBadge assessment={ranking.byId.get(task.id)!} />}
         </button>
 
         <ChevronLeft className="h-3.5 w-3.5 shrink-0 text-[var(--text-3)]" />
@@ -395,6 +414,20 @@ export function TasksPage() {
         </button>
       </FlagshipHero>
 
+      {viewMode !== 'archive' && (
+        <PriorityField
+          tasks={tasks}
+          goals={goals}
+          todayKey={todayKey}
+          capacityMinutes={settings.dailyFocusGoalMinutes}
+          band={bandFilter}
+          onBand={(next) => { setBandFilter(next); if (next !== 'all') setViewMode('list'); }}
+          onOpen={openEditTask}
+          onComplete={(task) => void handleStatusChange(task, 'completed')}
+          onFocus={(task) => { setFocusLinkedTask(task.id); setActiveTab('focus'); }}
+        />
+      )}
+
       {viewMode !== 'archive' && filteredTasks.some((task) => task.status !== 'completed') && (
         <TaskConstellation
           tasks={filteredTasks}
@@ -527,6 +560,14 @@ export function TasksPage() {
       {/* VIEW 1: SMART GROUPED LIST */}
       {viewMode === 'list' && (
         <div className="space-y-4">
+          <div className="pf-sort" role="group" aria-label="ترتیب فهرست">
+            <span className="pf-sort__label" aria-hidden="true">ترتیب</span>
+            <button type="button" className="pf-chip" aria-pressed={sortMode === 'due'} onClick={() => setSortMode('due')}>موعد</button>
+            <button type="button" className="pf-chip" aria-pressed={sortMode === 'priority'} onClick={() => setSortMode('priority')}>امتیاز اولویت</button>
+            {bandFilter !== 'all' && (
+              <button type="button" className="pf-chip" onClick={() => setBandFilter('all')}>حذف صافی «{BAND_META[bandFilter].label}»</button>
+            )}
+          </div>
           {listGroups.length === 0 ? (
             <EmptyState
               icon={<CheckSquare className="h-5 w-5" />}

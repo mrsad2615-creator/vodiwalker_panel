@@ -23,6 +23,8 @@ const AnalyticsPage = lazy(() => import('@/features/analytics/AnalyticsPage').th
 const SettingsPage = lazy(() => import('@/features/settings/SettingsPage').then((module) => ({ default: module.SettingsPage })));
 const MotivationPage = lazy(() => import('@/features/motivation/MotivationPage').then((module) => ({ default: module.MotivationPage })));
 const KnowledgePage = lazy(() => import('@/features/knowledge/KnowledgePage').then((module) => ({ default: module.KnowledgePage })));
+const JournalPage = lazy(() => import('@/features/journal/JournalPage').then((module) => ({ default: module.JournalPage })));
+const RemindersPage = lazy(() => import('@/features/reminders/RemindersPage').then((module) => ({ default: module.RemindersPage })));
 // Warm the dashboard asynchronously during boot; module fetch overlaps with DB/fonts.
 void import('@/features/dashboard/DashboardPage');
 
@@ -196,6 +198,8 @@ function KairosRouter() {
                 {routeTab === 'settings' && <SettingsPage />}
                 {routeTab === 'motivation' && <MotivationPage />}
                 {routeTab === 'knowledge' && <KnowledgePage />}
+                {routeTab === 'journal' && <JournalPage />}
+                {routeTab === 'reminders' && <RemindersPage />}
               </Suspense>
             </SectionRouteMotion>
           </AnimatePresence>

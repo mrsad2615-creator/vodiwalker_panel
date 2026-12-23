@@ -1,30 +1,192 @@
-/* ===========================================================================
-   KAIROS · The home board's living scene (the orrery). Since R19 the other
-   rooms open without scene artwork. Same contract as room-scenes.css:
-   decorative only, theme colours only (inside .room-scene the accent tokens
-   point at the room signature), still at STANDARD and under reduced motion,
-   transform / opacity loops plus one-shot stroke draws.
-   =========================================================================== */
+/* ---------------------------------------------------------------------------
+   Home command stage (R21). The hero's scene is a real 3D chart drawn from
+   the user's records (components/gl). This file styles its frame, controls,
+   detail card and the no-WebGL SVG picture. Theme colours only; the three
+   metric hues are derived from the accent hue (--m-*-h, set inline) at one
+   fixed lightness so every theme stays legible. No looping motion here: the
+   stage only moves when the data or the user changes something.
+   --------------------------------------------------------------------------- */
+.cmd-stage {
+  --m-tasks: oklch(0.78 0.13 var(--m-tasks-h, 292));
+  --m-habits: oklch(0.8 0.12 var(--m-habits-h, 72));
+  --m-focus: oklch(0.78 0.12 var(--m-focus-h, 162));
+  position: relative;
+  display: grid;
+  gap: .6rem;
+  margin-top: .85rem;
+}
 
-/* ---------- Dashboard · orrery ---------- */
-.sd-halo { opacity: 0.9; }
-.sd-arc { fill: none; stroke: var(--accent-fg); stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 3px color-mix(in oklab, var(--accent-fg) 60%, transparent)); }
-.sd-orbit[data-orbit='habits'] .sd-arc { stroke: color-mix(in oklab, var(--accent-fg) 70%, white); stroke-width: 2.1; }
-.sd-orbit[data-orbit='focus'] .sd-arc { stroke: color-mix(in oklab, var(--accent-fg) 55%, var(--accent)); stroke-width: 1.8; }
-.sd-comet { transform-origin: 100px 86px; }
-.sd-comet__dot { fill: color-mix(in oklab, var(--accent-fg) 50%, white); opacity: 0.8; }
-.sd-planet__glow { fill: color-mix(in oklab, var(--accent-fg) 26%, transparent); }
-.sd-planet__body { fill: color-mix(in oklab, var(--accent-fg) 45%, white); stroke: var(--accent-fg); stroke-width: 0.8; }
-.sd-moon__dot { fill: var(--accent-hover); }
-.sd-sun__corona { fill: none; stroke: color-mix(in oklab, var(--accent-fg) 40%, transparent); stroke-width: 0.8; stroke-dasharray: 2 3.5; transform-origin: 100px 86px; }
-.sd-sun { transform-origin: 100px 86px; }
+.cmd-stage__bar { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.cmd-stage__title { margin: 0; font-size: .875rem; font-weight: 700; color: var(--text); }
+.cmd-stage__ranges { display: inline-flex; gap: .3rem; padding: .2rem; border: 1px solid var(--border); border-radius: var(--r-pill); background: color-mix(in srgb, var(--surface-1) 70%, transparent); }
+
+.cmd-chip {
+  min-height: 44px;
+  min-width: 52px;
+  padding: 0 .8rem;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: .8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.cmd-chip[aria-pressed='true'] { background: color-mix(in oklab, var(--accent) 34%, var(--surface-2)); color: var(--text); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--accent-fg) 40%, transparent); }
+.cmd-chip:focus-visible, .cmd-legend:focus-visible, .cmd-link:focus-visible, .cmd-stage__reset:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 2px; }
+
+.cmd-stage__viewport {
+  position: relative;
+  height: clamp(220px, 60vw, 340px);
+  border-radius: calc(var(--r-hero) - 6px);
+  background:
+    radial-gradient(80% 70% at 50% 62%, color-mix(in oklab, var(--m-tasks) 13%, transparent), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--surface-1) 40%, transparent), color-mix(in srgb, var(--bg) 70%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--border) 80%, transparent);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.cmd-stage__viewport:active { cursor: grabbing; }
+.cmd-stage__viewport:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 3px; }
+.cmd-stage__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cmd-stage__canvas[hidden] { display: none; }
+
+.cmd-stage__tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: .2rem .55rem;
+  border: 1px solid color-mix(in oklab, var(--accent-fg) 35%, var(--border));
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface-2) 88%, transparent);
+  color: var(--text);
+  font-size: .75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+  will-change: transform;
+}
+.cmd-stage__tip[hidden] { display: none; }
+
+.cmd-stage__reset {
+  position: absolute;
+  inset-block-end: .5rem;
+  inset-inline-start: .5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  min-height: 44px;
+  padding: 0 .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--surface-2) 90%, transparent);
+  color: var(--text-2);
+  font: inherit;
+  font-size: .75rem;
+  cursor: pointer;
+}
+
+.cmd-stage__legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem; }
+.cmd-legend {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: .4rem;
+  min-height: 52px;
+  padding: .45rem .6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-field);
+  background: color-mix(in srgb, var(--surface-1) 78%, transparent);
+  color: var(--text-2);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.cmd-legend[data-metric='tasks'] { --m: var(--m-tasks); }
+.cmd-legend[data-metric='habits'] { --m: var(--m-habits); }
+.cmd-legend[data-metric='focus'] { --m: var(--m-focus); }
+.cmd-legend[aria-pressed='true'] { border-color: color-mix(in oklab, var(--m) 60%, transparent); background: color-mix(in oklab, var(--m) 12%, var(--surface-1)); color: var(--text); }
+.cmd-legend__dot { width: .6rem; height: .6rem; border-radius: 50%; background: var(--m); box-shadow: 0 0 10px color-mix(in oklab, var(--m) 60%, transparent); }
+.cmd-legend__label { font-size: .75rem; }
+.cmd-legend__value { grid-column: 1 / -1; font-family: var(--font-numeric), var(--font-persian); font-size: 1rem; font-weight: 700; color: var(--text); }
+.cmd-legend__of { font-size: .75rem; font-weight: 500; color: var(--text-3); }
+
+.cmd-stage__detail {
+  padding: .65rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--r-field);
+  background: color-mix(in srgb, var(--surface-1) 82%, transparent);
+  font-size: .8125rem;
+  line-height: 1.7;
+  color: var(--text-2);
+}
+.cmd-detail__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .35rem .7rem; color: var(--text); }
+.cmd-detail__mood, .cmd-detail__met { font-size: .75rem; color: var(--text-2); }
+.cmd-detail__met { color: var(--sig-ink, var(--accent-fg)); }
+.cmd-detail__line { margin: .25rem 0 0; }
+.cmd-detail__lines { margin: .25rem 0 0; padding: 0; list-style: none; }
+.cmd-detail__lines li { position: relative; padding-inline-start: .9rem; }
+.cmd-detail__lines li::before { content: ''; position: absolute; inset-inline-start: 0; top: .7em; width: .4rem; height: .4rem; border-radius: 50%; background: var(--m-tasks); }
+.cmd-detail__lines li[data-metric='habits']::before { background: var(--m-habits); }
+.cmd-detail__lines li[data-metric='focus']::before { background: var(--m-focus); }
+.cmd-detail__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; margin-top: .35rem; }
+.cmd-detail__range { font-size: .75rem; color: var(--text-3); }
+.cmd-link {
+  min-height: 44px;
+  padding: 0 .7rem;
+  border: 1px solid color-mix(in oklab, var(--accent-fg) 28%, var(--border));
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--accent-fg);
+  font: inherit;
+  font-size: .75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* The no-WebGL picture. */
+.cmd-fallback { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cmd-fallback__pool { fill: color-mix(in oklab, var(--m-tasks) 10%, transparent); }
+.cmd-fallback [data-metric='tasks'] { --m: var(--m-tasks); }
+.cmd-fallback [data-metric='habits'] { --m: var(--m-habits); }
+.cmd-fallback [data-metric='focus'] { --m: var(--m-focus); }
+.cmd-fallback [data-dim='true'] { opacity: .4; }
+.cmd-fallback__track { fill: none; stroke: var(--m); stroke-opacity: .22; stroke-width: 1; }
+.cmd-fallback__arc { fill: none; stroke: var(--m); stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 4px color-mix(in oklab, var(--m) 55%, transparent)); }
+.cmd-fallback__planet { fill: color-mix(in oklab, var(--m) 55%, white); }
+.cmd-fallback__hit { fill: none; stroke: transparent; stroke-width: 16; pointer-events: stroke; cursor: pointer; }
+.cmd-fallback__core { fill: color-mix(in oklab, var(--m-tasks) 40%, white); filter: drop-shadow(0 0 10px color-mix(in oklab, var(--m-tasks) 70%, transparent)); }
+.cmd-fallback__base { stroke: var(--m); stroke-opacity: .3; stroke-width: 1; }
+.cmd-fallback__bar { fill: var(--m); fill-opacity: .78; cursor: pointer; transform-box: fill-box; transform-origin: 50% 100%; }
+.cmd-fallback__bar[data-today='true'] { fill-opacity: 1; filter: drop-shadow(0 0 4px color-mix(in oklab, var(--m) 70%, transparent)); }
+.cmd-fallback__bar[data-selected='true'] { fill: color-mix(in oklab, var(--m) 55%, white); fill-opacity: 1; }
 
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion='standard']) .room-scene .sd-arc { animation: scene-draw calc(1.4s * var(--scene-tempo)) cubic-bezier(0.22, 1, 0.36, 1) both; }
-  :root:not([data-motion='standard']) .room-scene .sd-comet { animation: scene-spin calc(var(--sd-speed, 12s) * var(--scene-tempo)) linear infinite; }
-  :root:not([data-motion='standard']) .room-scene .sd-moon { animation: scene-spin calc(5s * var(--scene-tempo)) linear infinite; }
-  :root:not([data-motion='standard']) .room-scene .sd-planet__glow { animation: scene-glow calc(3.4s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sd-sun__corona { animation: scene-spin calc(40s * var(--scene-tempo)) linear infinite; }
-  :root:not([data-motion='standard']) .room-scene .sd-sun { animation: scene-breathe calc(4.8s * var(--scene-tempo)) ease-in-out infinite; }
-  :root:not([data-motion='standard']) .room-scene .sd-halo { animation: scene-glow calc(6s * var(--scene-tempo)) ease-in-out infinite; }
+  :root:not([data-motion='standard']) .cmd-fallback__arc { animation: cmd-draw 900ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+  :root:not([data-motion='standard']) .cmd-fallback__bar { animation: cmd-rise 520ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+}
+@keyframes cmd-draw { from { stroke-dashoffset: 1; } }
+@keyframes cmd-rise { from { transform: scaleY(0.02); } }
+
+/* Board levels: the same stage, unfolded to three depths. */
+.cmd-stage[data-level='compact'] .cmd-stage__viewport { height: clamp(176px, 46vw, 240px); }
+.cmd-stage[data-level='cinematic'] .cmd-stage__viewport { height: clamp(260px, 80vw, 460px); }
+.cmd-stage[data-level='compact'] .cmd-legend { min-height: 44px; padding-block: .3rem; }
+
+/* The stage is Home's art: the hero's watermark emblem would sit behind it. */
+.flagship-hero[data-flagship='dashboard'] > .flagship-hero__watermark { display: none; }
+
+@media (min-width: 720px) {
+  .cmd-stage__viewport { height: 340px; }
+  .cmd-stage[data-level='compact'] .cmd-stage__viewport { height: 240px; }
+  .cmd-stage[data-level='cinematic'] .cmd-stage__viewport { height: 460px; }
 }

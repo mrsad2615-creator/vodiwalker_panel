@@ -14,7 +14,9 @@ export type NavTab =
   | 'analytics'
   | 'settings'
   | 'motivation'
-  | 'knowledge';
+  | 'knowledge'
+  | 'journal'
+  | 'reminders';
 
 export type TaskStatus = 'todo' | 'in_progress' | 'completed';
 
@@ -133,6 +135,10 @@ export interface Habit {
   targetValue: number;
   unit: string;
   reminderTime: string | null;
+  /** Optional grouping (v10). Older rows have none and read as uncategorised. */
+  category?: TaskCategory | null;
+  /** Optional link to a goal the habit serves (v10). Shown, never auto-counted. */
+  goalId?: string | null;
   archived: boolean;
   /** Local YYYY-MM-DD date habit began */
   startDate: string;
@@ -291,6 +297,13 @@ export interface UserSettings {
   studyRoutines?: StudyRoutine[];
   studyCourses?: StudyCourse[];
   studyCards?: StudyCard[];
+  /** Quiet hours (v10): reminders that fall inside wait until the window ends. */
+  quietHoursEnabled?: boolean;
+  /** Local HH:MM; the window may cross midnight (23:00 → 07:00). */
+  quietStart?: string;
+  quietEnd?: string;
+  /** Reminder voice: `auto` uses every tone; `gentle` never sounds firm or teasing. */
+  reminderTone?: 'auto' | 'gentle';
   updatedAt: string;
 }
 
@@ -323,10 +336,86 @@ export interface JournalEntry {
   dateKey: string;
   /** 1 = بد … 5 = عالی */
   mood: number;
+  /** 1 = خسته … 5 = پرانرژی. Absent on rows written before v10. */
+  energy?: number;
   note: string;
   highlight: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/**
+ * A moment in the day's timeline (v10). The day row above keeps the mood, the
+ * highlight and the free note; moments are the many small entries written as
+ * the day happens. Every moment is the user's own text — nothing is generated.
+ */
+export type JournalMomentKind = 'moment' | 'win' | 'gratitude' | 'reflection' | 'idea' | 'note';
+
+export interface JournalMomentLinks {
+  taskIds?: string[];
+  habitIds?: string[];
+  focusSessionIds?: string[];
+}
+
+export interface JournalMoment {
+  id: string;
+  /** Local YYYY-MM-DD the moment belongs to. */
+  dateKey: string;
+  /** ISO time the moment happened (defaults to when it was written). */
+  at: string;
+  kind: JournalMomentKind;
+  text: string;
+  important: boolean;
+  /** Optional mood/energy at that moment, 1–5. */
+  mood?: number | null;
+  energy?: number | null;
+  links?: JournalMomentLinks;
+  /** Earlier wordings, newest last, so an edit never silently loses text. */
+  revisions?: Array<{ at: string; text: string }>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ReminderPriority = 'high' | 'normal' | 'low';
+
+/** A reminder the user created on its own, not attached to a task or habit (v10). */
+export interface KairosReminder {
+  id: string;
+  title: string;
+  note: string;
+  /** Local YYYY-MM-DD of the next occurrence. */
+  dateKey: string;
+  /** Local HH:MM. */
+  time: string;
+  repeat: RecurrenceRule;
+  priority: ReminderPriority;
+  /** False once a one-off reminder is done; recurring ones advance instead. */
+  active: boolean;
+  /** ISO time a snooze moves the next alert to, or null. */
+  snoozedUntil?: string | null;
+  /** How many times the next occurrence was pushed later (feeds the voice). */
+  postponeCount?: number;
+  doneCount?: number;
+  lastDoneAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ReminderTone = 'friendly' | 'motivational' | 'firm' | 'playful' | 'caring' | 'celebratory';
+export type ReminderSource = 'task' | 'habit' | 'custom';
+export type ReminderLogEvent = 'scheduled' | 'delivered' | 'opened' | 'done' | 'snoozed' | 'postponed' | 'deferred' | 'skipped';
+
+/** Device-local delivery history. Only events this device actually observed. */
+export interface ReminderLogEntry {
+  id: string;
+  at: string;
+  source: ReminderSource;
+  entityId: string;
+  title: string;
+  event: ReminderLogEvent;
+  tone?: ReminderTone;
+  body?: string;
+  detail?: string;
 }
 
 /**
@@ -425,6 +514,9 @@ export interface KairosBackupPayload {
   assistantHistory?: AssistantHistoryEntry[];
   /** v5+: local knowledge vault. Older backup files omit it. */
   knowledgeNotes?: KnowledgeNote[];
+  /** v7+: journal timeline moments and custom reminders. Delivery history stays on the device. */
+  journalMoments?: JournalMoment[];
+  reminders?: KairosReminder[];
   /** v6+: plaintext image payload exists only inside a passphrase-encrypted backup envelope. */
   companionImages?: Array<{ id: string; createdAt: string; mimeType: CompanionMediaRecord['mimeType']; byteLength: number; imageBase64: string; isHidden: boolean; isFeatured: boolean }>;
 }

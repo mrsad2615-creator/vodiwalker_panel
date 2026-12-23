@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { m } from 'framer-motion';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { ArrowUUpLeft, Brain, Sparkles } from '@/components/ui/icons';
@@ -23,11 +23,6 @@ import type { CompanionMediaRecord } from '@/types/domain';
 import { createId } from '@/lib/format';
 import { deleteAssistantHistorySnapshot } from '@/lib/assistantHistory';
 import type { AssistantHistoryEntry, NavTab } from '@/types/domain';
-
-// The assistant is mounted with the shell; its lens (and the on-device engine
-// behind it) loads only when the room is first opened, keeping it out of the
-// startup bundle.
-const SmartLens = lazy(() => import('@/components/intel/SmartLens').then((module) => ({ default: module.SmartLens })));
 
 /**
  * The command centre: a Persian question box with no model behind it.
@@ -619,11 +614,6 @@ export function CommandCenter() {
           </details>
         </div>
       </FlagshipHero>
-      {activeTab === 'assistant' && (
-        <Suspense fallback={null}>
-          <SmartLens section="assistant" />
-        </Suspense>
-      )}
       <span id="assistant-secret-help" className="sr-only">برای لغو، دکمه را رها کنید یا فوکوس را جابه‌جا کنید. در حالت نمایش خصوصی عکس‌ها فقط تا یک دقیقه نمایش داده می‌شوند.</span>
       <span className="sr-only" role="status" aria-live="polite" aria-atomic="true">{activationHolding ? 'برای نمایش خصوصی نگه دارید؛ با رها کردن لغو می‌شود.' : modelRevealed ? 'نمایش مخفی شخصیت برای یک دور فعال شد.' : ''}</span>
       {modelRevealed && <section className="companion-studio companion-studio--kai" aria-label="گالری شخصیت کای" data-expanded={companionExpanded} data-cinematic={cinematicPlay}>

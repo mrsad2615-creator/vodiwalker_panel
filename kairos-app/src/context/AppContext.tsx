@@ -868,8 +868,3 @@ export function useApp() {
   if (!ctx) throw new Error('useApp must be used inside AppProvider');
   return ctx;
 }
-
-/** The app context when present (decorative widgets that also render standalone). */
-export function useOptionalApp(): AppContextValue | null {
-  return useContext(AppContext);
-}

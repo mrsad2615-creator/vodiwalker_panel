@@ -26,7 +26,6 @@ import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { NumericInput } from '@/components/ui/NumericInput';
 import { CinematicFocusTimer } from '@/components/focus/CinematicFocusTimer';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { DepthStage } from '@/components/motion/DepthStage';
 import { ChronoTimeline } from '@/components/focus/ChronoTimeline';
@@ -368,8 +367,6 @@ export function FocusPage() {
           { label: 'چرخهٔ کامل', value: <Numeric value={focus.completedCycles} /> },
         ]}
       />
-
-      <SmartLens section="focus" />
 
       {/* ── MODE LINE ────────────────────────────────────────────────────────
           Four modes as editorial tabs on a rule — no segmented pill. The hint is

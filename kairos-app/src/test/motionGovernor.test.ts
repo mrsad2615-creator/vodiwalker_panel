@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   BATTERY_LOW_LEVEL,
@@ -81,5 +83,16 @@ describe('the Settings status line', () => {
     expect(describeMotion(resolveMotion('auto', battery(0.2, true)))).toContain('شارژ');
     expect(describeMotion(resolveMotion('auto', UNKNOWN_BATTERY))).toContain('گزارش نمی‌کند');
     expect(describeMotion(resolveMotion('standard', battery(0.9)))).toContain('دستی');
+  });
+});
+
+describe('motion governor privacy', () => {
+  // Moved from sectionIntel.test.ts when the smart lens and its engine were removed (R20).
+  it('never reaches for the network', () => {
+    for (const file of ['lib/motionGovernor.ts', 'lib/battery.ts']) {
+      const code = readFileSync(join(process.cwd(), 'src', file), 'utf8');
+      // Code only: a URL in a string literal would be a request target; comments may cite specs.
+      expect(code, file).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|['"`]https?:\/\//);
+    }
   });
 });

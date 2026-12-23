@@ -45,7 +45,6 @@ import { EmptyState } from '@/components/ui/EmptyState';
 import { MotionPop } from '@/components/motion/SectionMotion';
 import { TaskConstellation } from '@/components/tasks/TaskConstellation';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { SmartLens } from '@/components/intel/SmartLens';
 
 type TaskViewMode = 'list' | 'kanban' | 'eisenhower' | 'archive';
 type TaskGroupId = 'overdue' | 'today' | 'upcoming' | 'unscheduled' | 'completed';
@@ -395,8 +394,6 @@ export function TasksPage() {
           <Plus aria-hidden="true" /><span>وظیفه جدید</span>
         </button>
       </FlagshipHero>
-
-      <SmartLens section="tasks" />
 
       {viewMode !== 'archive' && filteredTasks.some((task) => task.status !== 'completed') && (
         <TaskConstellation

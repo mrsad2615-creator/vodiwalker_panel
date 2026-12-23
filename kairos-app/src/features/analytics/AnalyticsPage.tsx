@@ -37,7 +37,6 @@ import { useApp } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { ActivityHeatmap } from '@/components/charts/ActivityHeatmap';
 import { LuxuryBarChart } from '@/components/charts/LuxuryBarChart';
@@ -212,8 +211,6 @@ export function AnalyticsPage() {
           { label: 'روز پرکار', value: <><Numeric value={spectrum.activeDays} /><span className="flagship-unit">از ۱۴</span></> },
         ]}
       />
-
-      <SmartLens section="analytics" />
 
       {/* Sub-Navigation Switcher */}
       <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--accent-fg)]/12 bg-[var(--surface-2)] p-1">

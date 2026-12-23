@@ -65,7 +65,7 @@ function rules(css: string): Array<{ selector: string; body: string }> {
   return [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((match) => ({ selector: match[1].trim(), body: match[2] }));
 }
 
-const CONTROL = /(^|[^\w-])(button|input|select|textarea|summary)(?![\w-])|\.(btn-[\w-]+|flagship-icon-btn[\w-]*|flagship-btn[\w-]*|smart-lens__action|kairos-nav-item|shell-sheet-tile|tasks-hero__add|motivation-filter|segmented)(?![\w-])|:focus(-visible)?\b|\[aria-(pressed|current|checked|selected)/;
+const CONTROL = /(^|[^\w-])(button|input|select|textarea|summary)(?![\w-])|\.(btn-[\w-]+|flagship-icon-btn[\w-]*|flagship-btn[\w-]*|kairos-nav-item|shell-sheet-tile|tasks-hero__add|motivation-filter|segmented)(?![\w-])|:focus(-visible)?\b|\[aria-(pressed|current|checked|selected)/;
 
 /** A selector paints a control when its last compound targets one (not a pseudo-element or a child part). */
 function paintsControl(selector: string): boolean {
@@ -85,7 +85,7 @@ function signatureOnControls(css: string): string[] {
 
 describe('signatures stay decorative', () => {
   it('the guard itself catches a planted violation and passes legitimate art', () => {
-    expect(signatureOnControls('.smart-lens__action { color: var(--sig); }')).toEqual(['.smart-lens__action']);
+    expect(signatureOnControls('.flagship-btn { color: var(--sig); }')).toEqual(['.flagship-btn']);
     expect(signatureOnControls('.room button:focus-visible { outline: 2px solid var(--sig-ink); }')).toHaveLength(1);
     expect(signatureOnControls('.shell-sheet-tile { border-color: var(--tile-sig); }')).toHaveLength(1);
     expect(signatureOnControls('.shell-sheet-tile::before { background: var(--tile-sig); }')).toEqual([]);

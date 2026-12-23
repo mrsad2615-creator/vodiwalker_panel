@@ -3,7 +3,6 @@ import { AnimatePresence, m, useReducedMotion } from 'framer-motion';
 import { Heart, Sparkles, ArrowLeftRight, CheckSquare, Timer, Scales } from '@/components/ui/icons';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { SmartLens } from '@/components/intel/SmartLens';
 import { Numeric } from '@/components/ui/Numeric';
 import { useApp } from '@/context/AppContext';
 import { useMotionLevel } from '@/lib/useAppearance';
@@ -76,7 +75,6 @@ export function MotivationPage() {
           { label: 'محور', value: <Numeric value={MOTIVATION_CATEGORIES.length} /> },
         ]}
       />
-      <SmartLens section="motivation" />
       <CivicPowerHero />
       <div className="motivation-page__manifesto" aria-label="رویکرد این بخش">
         <span className="motivation-page__manifesto-mark" aria-hidden="true">۰۱ / ۰۴</span>

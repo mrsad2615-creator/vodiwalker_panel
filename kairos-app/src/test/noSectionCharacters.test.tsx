@@ -99,6 +99,8 @@ describe('section characters are gone', () => {
       const scenes = hero.querySelectorAll('.room-scene');
       expect(scenes, room.flagship).toHaveLength(room.flagship === 'dashboard' ? 1 : 0);
       scenes.forEach((scene) => expect(scene).toHaveAttribute('aria-hidden', 'true'));
+      // R20: no room shows the smart lens any more, Home and the assistant included.
+      expect(document.querySelector('.smart-lens, [aria-label="لنز هوشمند"]'), room.flagship).toBeNull();
     }
   }, 120_000);
 });

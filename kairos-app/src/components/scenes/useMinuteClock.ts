@@ -14,8 +14,3 @@ export function useMinuteOfDay(): number {
   const date = new Date(minuteStamp * 60_000);
   return date.getHours() * 60 + date.getMinutes();
 }
-
-/** Epoch minute, refreshed once per minute while mounted (for minute-fresh predictions). */
-export function useMinuteStamp(): number {
-  return useSyncExternalStore(subscribe, readMinute, readMinute);
-}

@@ -6,7 +6,6 @@ import { ComparisonChart } from '@/components/charts/ComparisonChart';
 import { Rail, RailRow } from '@/components/ui/Rail';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { SmartLens } from '@/components/intel/SmartLens';
 import { ModalSheet } from '@/components/ui/ModalSheet';
 import { ConfirmDeleteButton } from '@/components/ui/ConfirmDeleteButton';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
@@ -111,8 +110,6 @@ export function ProjectsPage() {
           { label: 'پروژهٔ فعال', value: <Numeric value={active.length} /> },
         ]}
       />
-
-      <SmartLens section="projects" />
 
       {!hasSampleProject && settings.sampleVisible !== false && (confirmSample ? (
         <div role="region" aria-label="تأیید پروژهٔ نمونه" className="space-y-2 rounded-xl border border-[var(--border)] bg-[var(--surface-1)] p-3 text-[11px] leading-6">

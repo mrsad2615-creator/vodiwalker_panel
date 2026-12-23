@@ -59,7 +59,6 @@ import type { HomeMode } from '@/types/domain';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { DashboardScene } from '@/components/scenes/DashboardScene';
-import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { GoalModal } from './GoalModal';
 import { MotionProgress } from '@/components/motion/SectionMotion';
@@ -351,8 +350,6 @@ export function DashboardPage() {
           />
         }
       />
-
-      <SmartLens section="dashboard" />
 
       {/* ── BOARD MODE ─────────────────────────────────────────────────────
           The first screen is a board, not a fixed page: three honest layouts

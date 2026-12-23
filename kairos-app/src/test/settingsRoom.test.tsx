@@ -266,7 +266,7 @@ describe('settings room', () => {
     for (const toggle of toggles) expect(toggle.textContent ?? '').not.toMatch(/[۰-۹]\s*·|·\s*[۰-۹]/);
     expect(screen.getByRole('region', { name: 'روز من' })).toBe(document.getElementById('settings-day'));
     // The removed decoration stays removed.
-    expect(document.querySelector('.room-scene, .smart-lens, .kz-index, .kz-preview, .flagship-hero__stats')).toBeNull();
+    expect(document.querySelector('.room-scene, .kz-index, .kz-preview, .flagship-hero__stats')).toBeNull();
   });
 
   it('lands every row entry on a real row inside its own category once it is open', async () => {

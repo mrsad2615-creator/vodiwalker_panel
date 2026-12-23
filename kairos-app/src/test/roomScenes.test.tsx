@@ -139,7 +139,6 @@ describe('room scene and feature styles', () => {
     'src/styles/section-scenes.css',
     'src/styles/signature.css',
     'src/styles/living-shell.css',
-    'src/styles/smart-lens.css',
     'src/styles/settings-room.css',
   ].map((file) => [file, stripComments(readFileSync(join(process.cwd(), file), 'utf8'))] as const);
 

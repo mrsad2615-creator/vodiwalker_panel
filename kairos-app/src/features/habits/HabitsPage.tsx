@@ -45,7 +45,6 @@ import { useApp } from '@/context/AppContext';
 import { LuxuryCard } from '@/components/ui/LuxuryCard';
 import { Numeric } from '@/components/ui/Numeric';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
-import { SmartLens } from '@/components/intel/SmartLens';
 import { sectionEyebrow } from '@/lib/sections';
 import { HabitIcon } from '@/components/ui/KairosMark';
 import {
@@ -408,8 +407,6 @@ export function HabitsPage() {
           { label: 'عادت فعال', value: <Numeric value={activeHabits.length} /> },
         ]}
       />
-
-      <SmartLens section="habits" />
 
       <button
         type="button"

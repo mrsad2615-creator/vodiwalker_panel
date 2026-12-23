@@ -323,7 +323,7 @@
 
 /* ---------------------------------------------------------------------------
    5 · Depth on scroll (scroll-driven, compositor-only; skipped where the
-   browser has no view timelines). Only decorative art and the smart lens move:
+   browser has no view timelines). Only decorative art moves:
    page blocks never get a transform, because inline dialogs inside them use
    position: fixed and a transformed ancestor would capture them.
    --------------------------------------------------------------------------- */
@@ -334,19 +334,10 @@
       animation-timeline: view();
       animation-range: exit 0% exit 100%;
     }
-    :root:not([data-motion='standard']) .smart-lens {
-      animation: depth-rise linear both;
-      animation-timeline: view();
-      animation-range: entry 0% entry 60%;
-    }
   }
 }
 @keyframes depth-parallax {
   to { opacity: 0.25; transform: translateY(34px) scale(1.08); }
-}
-@keyframes depth-rise {
-  from { opacity: 0.25; transform: translateY(22px) scale(0.98); }
-  to { opacity: 1; transform: none; }
 }
 
 /* ---------------------------------------------------------------------------

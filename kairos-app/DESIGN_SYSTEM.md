@@ -28,10 +28,6 @@ All twelve rooms open with one `FlagshipHero` (one h1) that carries an animated 
 - **One interactive accent.** Buttons, inputs, toggles, selected states, links and focus rings use the user's accent tokens in every room.
 - **One decorative signature per room.** `src/lib/sectionSignature.ts` gives each of the twelve rooms one hue; all twelve share the same OKLCH lightness and chroma (`--sig`, `--sig-ink`, `--sig-deep` in `src/styles/signature.css`, keyed on `<html data-section>`), so they read as one family. Signatures colour only decoration: scenes, the backdrop, glows, seams and eyebrow ink (`--sig-ink`, at least 7:1 on the canvas). `src/test/sectionSignature.test.ts` keeps the CSS in sync with the table and fails if a signature reaches a control's fill, border, text or focus ring.
 
-## Smart lens
-
-Every room shows a «لنز هوشمند» after its hero (`src/components/intel/SmartLens.tsx`, `src/lib/sectionIntel.ts`): up to three on-device signals (alert, suggestion, forecast, pattern) computed from local rows with plain statistics. Nothing leaves the device and no model is downloaded. Each signal states its confidence and shows its evidence behind «چرا؟»; with too little history it says it is still learning instead of guessing.
-
 ## Current limits
 
 The repository has a shared visual language but not a complete documented token catalogue for every surface, chart, error, loading and empty state. The recent Civic Power graphic is a local SVG with reduced-motion behavior. It is a component-level design, not proof that every module has flagship-level parity.

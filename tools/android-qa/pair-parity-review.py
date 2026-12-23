@@ -93,6 +93,24 @@ for name in sorted(web_entries):
         'native': {'sha256': native_entry.get('sha256'), 'widthPx': native_entry.get('width'), 'heightPx': native_entry.get('height')},
         'stateEqual': web_entry.get('state') == native_entry.get('state'),
         'fixtureEqual': web_entry.get('fixtureId') == native_entry.get('fixtureId') == fixture['fixtureId'],
+        'captureGeometry': {
+            'web': {
+                'source': web_entry.get('geometry', {}).get('source'),
+                'device': web_entry.get('geometry', {}).get('device'),
+                'deviceScaleFactor': web_entry.get('geometry', {}).get('dpr'),
+                'screenScale': web_entry.get('geometry', {}).get('screenScale'),
+                'routeClipCssPx': web_entry.get('geometry', {}).get('routeClip'),
+                'captureBoundsCssPx': web_entry.get('geometry', {}).get('captureBoundsCssPx'),
+            },
+            'native': {
+                key: native_entry.get(key) for key in (
+                    'source', 'apiLevel', 'density', 'densityDpi', 'fontScale',
+                    'contentRootPx', 'contentRootDp', 'capturePx', 'captureBoundsPx',
+                    'systemInsetsAvailable', 'systemBarsInsetsPx',
+                    'statusBarsInsetsPx', 'navigationBarsInsetsPx',
+                )
+            },
+        },
         'systemInsets': None,
         'visualVerdict': 'not accepted; review required'
     }

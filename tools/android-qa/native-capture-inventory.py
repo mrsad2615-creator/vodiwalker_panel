@@ -73,7 +73,19 @@ def main():
             'fixtureId': sidecar['fixtureId'],
             'fixtureSha256': sidecar['fixtureSha256'],
             'state': sidecar['state'],
+            'source': sidecar.get('source'),
+            'apiLevel': sidecar.get('apiLevel'),
+            'density': sidecar.get('density'),
+            'densityDpi': sidecar.get('densityDpi'),
+            'fontScale': sidecar.get('fontScale'),
             'systemInsetsAvailable': sidecar.get('systemInsetsAvailable', False),
+            'systemBarsInsetsPx': sidecar.get('systemBarsInsetsPx'),
+            'statusBarsInsetsPx': sidecar.get('statusBarsInsetsPx'),
+            'navigationBarsInsetsPx': sidecar.get('navigationBarsInsetsPx'),
+            'contentRootPx': sidecar.get('contentRootPx'),
+            'contentRootDp': sidecar.get('contentRootDp'),
+            'capturePx': sidecar.get('capturePx'),
+            'captureBoundsPx': sidecar.get('captureBoundsPx'),
             'viewportSidecar': sidecar_path.name
         })
     (CAPTURES / 'inventory.json').write_text(json.dumps(entries, indent=2) + '\n')

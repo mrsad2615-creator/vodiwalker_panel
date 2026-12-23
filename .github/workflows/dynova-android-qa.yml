@@ -24,6 +24,9 @@ jobs:
   emulator-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      checks: write
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -72,6 +75,13 @@ jobs:
           name: dynova-native-parity-captures
           path: DYNOVA/dynova/testing/build/reports/native-parity/
           if-no-files-found: error
+      - name: Install image tools for API-only review retrieval
+        run: python3 -m pip install pillow
+      - name: Attach native renders for API-only retrieval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 tools/android-qa/publish-review-images.py 'Review images: native QA captures' DYNOVA/dynova/testing/build/reports/native-parity 0.75
       - name: Require complete web parity before building Android
         if: (github.ref_name == 'arena/fe082a9b-vodiwalker-panel' || github.ref_name == 'arena/c58cca3c-vodiwalker-panel') && !(github.event_name == 'workflow_dispatch' && inputs.device_test_candidate)
         working-directory: ${{ github.workspace }}

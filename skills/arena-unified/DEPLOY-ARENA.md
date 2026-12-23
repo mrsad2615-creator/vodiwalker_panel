@@ -14,7 +14,7 @@ The package lives at `skills/arena-unified/` on the working branch. That is the 
 
 ### B. Session workspace
 
-A prebuilt archive sits at `skills/arena-unified.zip` (47 entries, 129 971 bytes at build time). It is a build output: regenerate it with `scripts/package_skill.py` instead of editing it. If a session needs the package without the repository, upload that ZIP, or upload `SKILL.md` plus the reference files for the current task. When context is tight, upload `SKILL.md` and the two or three modules the task needs, not the whole tree.
+A prebuilt archive can be produced at `skills/arena-unified.zip` (47 entries, 130 229 bytes at build time). It is a build output and is not committed, because the repository ignores archives: regenerate it with `scripts/package_skill.py` instead of editing it. If a session needs the package without the repository, upload that ZIP, or upload `SKILL.md` plus the reference files for the current task. When context is tight, upload `SKILL.md` and the two or three modules the task needs, not the whole tree.
 
 ### C. Agent Skills hosts
 

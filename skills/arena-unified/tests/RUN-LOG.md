@@ -13,7 +13,7 @@ Recorded runs for `tests/EVALUATION.md`. Every number below came from a command 
 | First run, before the package was complete | 20 errors, exit 1 — four cited files not yet written, one module shape rule too strict for `references/vfx-and-shaders.md`, ladder regex also matching the precedence table, placeholder scanner reading its own source |
 | After fixing the checker and writing the missing files | 0 errors, exit 0 |
 
-Packaging check: `python3 scripts/package_skill.py . --out /tmp/arena-unified.zip` validated first, then wrote **129 971 bytes / 47 entries** with the archive root `arena-unified/`, so the archive can be unpacked directly into a skill directory.
+Packaging check: `python3 scripts/package_skill.py . --out /tmp/arena-unified.zip` validated first, then wrote **130 229 bytes / 47 entries** with the archive root `arena-unified/`, so the archive can be unpacked directly into a skill directory.
 
 The first run is kept in the record on purpose: a validator that passes on its first contact with a new tree is usually a validator that checks too little.
 

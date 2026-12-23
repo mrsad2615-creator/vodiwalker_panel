@@ -8,9 +8,9 @@ import com.sukoon.dhikr.core.Haptics
 import com.sukoon.dhikr.core.SoundEngine
 import com.sukoon.dhikr.core.SoundStyle
 import com.sukoon.dhikr.data.AppContainer
-import com.sukoon.dhikr.domain.logic.CounterConfig
 import com.sukoon.dhikr.domain.logic.CounterEngine
 import com.sukoon.dhikr.domain.logic.CounterEvent
+import com.sukoon.dhikr.domain.model.CounterConfig
 import com.sukoon.dhikr.domain.model.Dhikr
 import com.sukoon.dhikr.domain.model.SessionRecord
 import kotlinx.coroutines.flow.MutableStateFlow

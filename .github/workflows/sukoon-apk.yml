@@ -55,7 +55,7 @@ jobs:
           set -e
           if [ $code -ne 0 ]; then
             echo "::error::Gradle test step failed (exit $code)"
-            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/gradle-tests.log | head -8 | while IFS= read -r line; do
+            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/gradle-tests.log | head -25 | while IFS= read -r line; do
               echo "::error::${line:0:240}"
             done
             tail -40 /tmp/gradle-tests.log
@@ -72,7 +72,7 @@ jobs:
           set -e
           if [ $code -ne 0 ]; then
             echo "::error::Gradle assemble step failed (exit $code)"
-            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/gradle-apk.log | head -8 | while IFS= read -r line; do
+            grep -E "^e: |error:|FAILURE:|What went wrong|Caused by" /tmp/gradle-apk.log | head -25 | while IFS= read -r line; do
               echo "::error::${line:0:240}"
             done
             tail -40 /tmp/gradle-apk.log

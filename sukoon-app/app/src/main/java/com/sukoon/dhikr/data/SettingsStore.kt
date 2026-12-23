@@ -12,8 +12,8 @@ import com.sukoon.dhikr.core.BeadStyle
 import com.sukoon.dhikr.core.HapticLevel
 import com.sukoon.dhikr.core.MotionLevel
 import com.sukoon.dhikr.core.SoundStyle
-import com.sukoon.dhikr.domain.logic.CounterConfig
 import com.sukoon.dhikr.domain.logic.CounterState
+import com.sukoon.dhikr.domain.model.CounterConfig
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 

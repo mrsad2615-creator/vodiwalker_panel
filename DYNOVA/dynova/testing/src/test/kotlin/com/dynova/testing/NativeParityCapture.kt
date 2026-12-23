@@ -3,7 +3,10 @@ package com.dynova.testing
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.view.View
+import androidx.compose.ui.geometry.Rect
 import java.io.File
+import kotlin.math.ceil
+import kotlin.math.floor
 
 /** Review evidence from Robolectric/Skia; not a device screenshot or parity verdict. */
 internal fun saveNativeParityCapture(
@@ -23,13 +26,21 @@ internal fun saveNativeParityCapture(
 }
 
 internal fun saveNativeParityCapture(
-    source: Bitmap, group: String, name: String,
-    root: String = "native-parity", cropHeight: Int = Int.MAX_VALUE
+    view: View, bounds: Rect, group: String, name: String,
+    root: String = "native-parity"
 ) {
-    check(source.width > 0 && source.height > 0) { "Cannot capture an empty bitmap: $group/$name" }
-    val height = source.height.coerceAtMost(cropHeight)
-    val image = Bitmap.createBitmap(source, 0, 0, source.width, height)
+    check(view.width > 0 && view.height > 0) { "Cannot capture an unmeasured screen: $group/$name" }
+    check(bounds.width > 0f && bounds.height > 0f) { "Cannot capture an empty region: $group/$name" }
+    val left = floor(bounds.left).toInt()
+    val top = floor(bounds.top).toInt()
+    val right = ceil(bounds.right).toInt()
+    val bottom = ceil(bounds.bottom).toInt()
+    val image = Bitmap.createBitmap(right - left, bottom - top, Bitmap.Config.ARGB_8888)
     try {
+        val canvas = Canvas(image)
+        canvas.translate(-left.toFloat(), -top.toFloat())
+        canvas.clipRect(left.toFloat(), top.toFloat(), right.toFloat(), bottom.toFloat())
+        view.draw(canvas)
         writeNativeParityBitmap(image, group, name, root)
     } finally {
         image.recycle()

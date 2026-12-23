@@ -11,18 +11,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.fetchSemanticsNode
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import com.dynova.designsystem.DynovaTheme
+import com.dynova.domain.model.ActivityVisualCategory
 import com.dynova.domain.model.AppLanguage
 import com.dynova.domain.model.DynovaThemeMode
 import com.dynova.domain.model.IslandVisualSize
@@ -109,34 +108,39 @@ class NativeFullPageCaptureTests {
                     contentAlignment = Alignment.TopCenter) {
                     DynovaIslandCapsule(presentation = presentation, settings = rendering, coordinator = coordinator,
                         artworkCache = coordinator.artworkCache, quickActionState = actions, screenInteractive = false,
-                        maxAvailableWidth = 380.dp, modifier = Modifier.testTag("native_parity_panel"),
-                        isInlinePreview = true)
+                        maxAvailableWidth = 380.dp, isInlinePreview = true)
                 }
             }
         }
         val tag = if (language == AppLanguage.PERSIAN) "fa" else "en"
-        for (titanium in listOf(false, true)) for (scenario in panels) {
+        for (titanium in listOf(false, true)) for ((scenario, category) in panels) {
             harness.settingsFlow.value = initial.copy(
                 titanium = initial.titanium.copy(enabled = titanium, reducedMotion = true))
             rule.runOnIdle { coordinator.previewTestScenario(scenario, IslandVisualSize.LARGE) }
             rule.mainClock.advanceTimeBy(1_600L)
             rule.waitForIdle()
             rule.waitForIdle()
-            val image = rule.onNodeWithTag("native_parity_panel", useUnmergedTree = true)
-                .captureToImage().asAndroidBitmap()
-            try {
-                saveNativeParityCapture(image, if (titanium) "panels-titanium-$tag" else "panels-standard-$tag",
+            val panel = rule.onNodeWithTag("activity_panel_${category.name}", useUnmergedTree = true)
+            val bounds = panel.fetchSemanticsNode().boundsInRoot
+            rule.runOnIdle {
+                saveNativeParityCapture(host, bounds,
+                    if (titanium) "panels-titanium-$tag" else "panels-standard-$tag",
                     scenario.name, root = "native-parity-full")
-            } finally {
-                image.recycle()
             }
         }
     }
 
     private val panels = listOf(
-        TestScenario.MUSIC, TestScenario.INCOMING_CALL, TestScenario.NOTIFICATION, TestScenario.TIMER,
-        TestScenario.CHARGING, TestScenario.HEADPHONES, TestScenario.VOLUME_HUD, TestScenario.FOCUS_DND,
-        TestScenario.RINGER_SILENT, TestScenario.FLASHLIGHT
+        TestScenario.MUSIC to ActivityVisualCategory.MUSIC,
+        TestScenario.INCOMING_CALL to ActivityVisualCategory.CALL,
+        TestScenario.NOTIFICATION to ActivityVisualCategory.NOTIFICATION,
+        TestScenario.TIMER to ActivityVisualCategory.TIMER,
+        TestScenario.CHARGING to ActivityVisualCategory.BATTERY,
+        TestScenario.HEADPHONES to ActivityVisualCategory.CONNECTIVITY,
+        TestScenario.VOLUME_HUD to ActivityVisualCategory.VOLUME,
+        TestScenario.FOCUS_DND to ActivityVisualCategory.DND,
+        TestScenario.RINGER_SILENT to ActivityVisualCategory.RINGER,
+        TestScenario.FLASHLIGHT to ActivityVisualCategory.FLASHLIGHT
     )
 
     private val settingsRoutes = listOf(

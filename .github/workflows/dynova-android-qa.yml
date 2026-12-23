@@ -166,7 +166,7 @@ jobs:
 
   pre-apk-visual-review:
     needs: [emulator-smoke, preview-smoke]
-    if: always() && !cancelled() && needs.preview-smoke.result == 'success'
+    if: always() && !cancelled() && needs.preview-smoke.result == 'success' && needs.emulator-smoke.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

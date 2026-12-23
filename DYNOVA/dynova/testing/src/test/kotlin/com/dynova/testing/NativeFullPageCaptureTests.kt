@@ -40,7 +40,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Whole pages and every open panel, at the reference phone's 411 dp width and default theme.
+ * Viewport panel captures use the shared API-31 xhdpi fixture's 393 dp content width and
+ * 817 dp content height so web/native panel bounds are measured under the same viewport budget.
  *
  * The viewport matrix only shows the first screen of each route, so section order below the fold
  * could drift unseen. These renders are review material; no assertion here is a parity verdict.
@@ -58,9 +59,9 @@ class NativeFullPageCaptureTests {
 
     @Test fun everyRouteRendersAsOneContinuousPageInEnglish() = capturePages(AppLanguage.ENGLISH)
     @Test fun everyRouteRendersAsOneContinuousPageInPersian() = capturePages(AppLanguage.PERSIAN)
-    @Test @Config(qualifiers = "w411dp-h700dp-xhdpi")
+    @Test @Config(qualifiers = "w393dp-h873dp-xhdpi")
     fun everyPanelRendersInBothModesInEnglish() = capturePanels(AppLanguage.ENGLISH)
-    @Test @Config(qualifiers = "w411dp-h700dp-xhdpi")
+    @Test @Config(qualifiers = "w393dp-h873dp-xhdpi")
     fun everyPanelRendersInBothModesInPersian() = capturePanels(AppLanguage.PERSIAN)
 
     private fun capturePages(language: AppLanguage) {
@@ -118,14 +119,18 @@ class NativeFullPageCaptureTests {
             val actions by coordinator.quickActionState.collectAsState()
             val rendering = settings.forIslandRendering()
             DynovaTheme(settings = rendering, animateThemeTransition = false) {
-                Box(Modifier.size(411.dp, 640.dp).background(Color(0xFF202020)).padding(top = 12.dp),
+                Box(Modifier.size(
+                    NativeParityFixture.contentWidthDp.dp,
+                    NativeParityFixture.contentHeightDp.dp
+                ).background(Color(0xFF202020)).padding(top = 12.dp),
                     contentAlignment = Alignment.TopCenter) {
                     DynovaIslandCapsule(presentation = presentation, settings = rendering, coordinator = coordinator,
                         artworkCache = coordinator.artworkCache, quickActionState = actions, screenInteractive = false,
-                        maxAvailableWidth = 380.dp, isInlinePreview = true)
+                        maxAvailableWidth = (NativeParityFixture.contentWidthDp - 24).dp, isInlinePreview = true)
                 }
             }
         }
+        rule.runOnIdle { NativeParityFixture.assertHost(host, root = "native-parity") }
         val tag = if (language == AppLanguage.PERSIAN) "fa" else "en"
         for (titanium in listOf(false, true)) for ((scenario, category) in panels) {
             harness.settingsFlow.value = initial.copy(

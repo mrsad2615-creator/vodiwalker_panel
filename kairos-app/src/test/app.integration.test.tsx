@@ -66,8 +66,12 @@ describe('KAIROS Full Application End-to-End Flow', () => {
       expect(screen.getByRole('button', { name: 'جزئی' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByText('کارهای مهم امروز')).toBeInTheDocument();
     });
-    expect(await screen.findByText('عادت‌های امروز')).toBeInTheDocument();
-    expect(await screen.findByText('اهداف فعال')).toBeInTheDocument();
+    // Re-queried inside waitFor: the ledgers re-render as their live queries
+    // settle, and a node found a moment earlier can already be replaced.
+    await waitFor(() => {
+      expect(screen.getByText('عادت‌های امروز')).toBeInTheDocument();
+      expect(screen.getByText('اهداف فعال')).toBeInTheDocument();
+    });
 
     // Back to the default board for the rest of the run.
     fireEvent.click(screen.getByRole('button', { name: 'سینمایی' }));
@@ -168,7 +172,7 @@ describe('KAIROS Full Application End-to-End Flow', () => {
     await waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--accent')).toBe('#6D4AFF');
     });
-  });
+  }, 60_000); // the longest flow in the suite: every room, start to finish
 
   it('NumericInput allows full backspace clearing and converts Persian digits cleanly', () => {
     let latest = 25;

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "fixtureId": "dynova-api31-xhdpi-393x873-v1",
+  "display": {
+    "physicalWidthPx": 786,
+    "physicalHeightPx": 1746,
+    "density": 2.0,
+    "logicalWidthDp": 393,
+    "logicalHeightDp": 873
+  },
+  "screen": {
+    "widthDp": 393,
+    "heightDp": 873,
+    "density": 2.0,
+    "statusBarDp": 24,
+    "navigationBarDp": 24,
+    "contentWidthDp": 393,
+    "contentHeightDp": 873
+  },
+  "web": {
+    "viewportCssPx": { "width": 1200, "height": 1400 },
+    "deviceScaleFactor": 2,
+    "deviceProfile": "POCO_440",
+    "deviceProfilePurpose": "Cutout and visual profile only; geometry is set by this API-31 xhdpi fixture.",
+    "captureTarget": "phone-app-body",
+    "systemInsetsDp": { "top": 24, "bottom": 24 }
+  },
+  "native": {
+    "apiLevel": 31,
+    "qualifiers": "w393dp-h873dp-xhdpi",
+    "expectedDensityDpi": 320,
+    "expectedCapturePx": { "width": 786, "height": 1746 },
+    "insetsSource": "captured Android WindowInsets; the comparison gate must reject missing or mismatched insets"
+  },
+  "app": {
+    "theme": "NOIR_GLASS",
+    "islandEnabled": true,
+    "overlayPermissionReady": true,
+    "notificationListenerEnabled": true,
+    "overlayEngine": "SUPER_STATUS_BAR",
+    "activeActivity": null,
+    "movieModeActive": false,
+    "reducedMotion": true,
+    "fontScale": 1.0
+  },
+  "locales": ["en", "fa"],
+  "routes": [
+    "DASHBOARD", "ACTIVITY_LIBRARY", "SETTINGS", "APPEARANCE", "MUSIC",
+    "NOTIFICATIONS", "ACTIVITIES", "CUSTOMIZATION", "TITANIUM",
+    "LEGACY_ADDITIONS", "PROFILES", "PERMISSIONS", "DIAGNOSTICS"
+  ],
+  "panelScenes": [
+    "MUSIC", "INCOMING_CALL", "NOTIFICATION", "TIMER", "CHARGING",
+    "HEADPHONES", "VOLUME_HUD", "FOCUS_DND", "RINGER_SILENT", "FLASHLIGHT"
+  ],
+  "panelModes": ["standard", "titanium"]
+}

@@ -41,8 +41,12 @@ class WebNativeRouteMatrixTests {
     @Test fun dashboardPermissionsQuickStartOpensItsRoute() = verifyQuickStart("Permissions", "PERMISSIONS")
 
     private fun verifyQuickStart(label: String, route: String) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = 31, attachOverlayWindow = true)
-        harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = NativeParityFixture.apiLevel, attachOverlayWindow = true)
+        val initialSettings = harness.settingsFlow.value
+        harness.settingsFlow.value = initialSettings.copy(
+            themeMode = DynovaThemeMode.valueOf(NativeParityFixture.themeModeName),
+            titanium = initialSettings.titanium.copy(reducedMotion = NativeParityFixture.json.getJSONObject("app").getBoolean("reducedMotion"))
+        )
         rule.setContent { DynovaAppRoot(harness.deps) }
         rule.onNode(hasScrollToIndexAction()).performScrollToKey("home_quick_start")
         rule.waitForIdle()
@@ -52,8 +56,12 @@ class WebNativeRouteMatrixTests {
     }
 
     private fun verify(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31, attachOverlayWindow = true)
-        harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = NativeParityFixture.apiLevel, attachOverlayWindow = true)
+        val initialSettings = harness.settingsFlow.value
+        harness.settingsFlow.value = initialSettings.copy(
+            themeMode = DynovaThemeMode.valueOf(NativeParityFixture.themeModeName),
+            titanium = initialSettings.titanium.copy(reducedMotion = NativeParityFixture.json.getJSONObject("app").getBoolean("reducedMotion"))
+        )
         val fa = language == AppLanguage.PERSIAN
         lateinit var host: View
         rule.setContent { host = LocalView.current; DynovaAppRoot(harness.deps) }

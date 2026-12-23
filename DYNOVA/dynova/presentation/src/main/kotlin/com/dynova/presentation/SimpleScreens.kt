@@ -168,7 +168,7 @@ private fun HomePreviewStudio(
     )
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(body).background(glow).padding(13.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        DynovaSectionHeader(title = if (fa) "پیش‌نمایش زنده" else "Live preview")
+        DynovaSectionHeader(title = if (fa) "استودیوی پیش‌نمایش" else "Preview studio")
         StudioNote(if (active != null) {
             if (fa) "حالت نمونه فعال است و ممکن است روی جزیرهٔ شناور هم دیده شود؛ برخی اقدام‌های عمومی همچنان تنظیمات واقعی را تغییر می‌دهند."
             else "Sample mode can also appear in the floating island; some general actions still change real settings."
@@ -236,7 +236,7 @@ private fun HomeMovieCard(
         }
         val durations = listOf(0, 30, 60, 120)
         DynovaSegmentedControl(
-            options = if (fa) listOf("دستی", "۳۰د", "۶۰د", "۱۲۰د") else listOf("Manual", "30 min", "60 min", "120 min"),
+            options = if (fa) listOf("دستی", "۳۰ دقیقه", "۶۰ دقیقه", "۱۲۰ دقیقه") else listOf("Manual", "30 min", "60 min", "120 min"),
             selectedIndex = durations.indexOf(duration).coerceAtLeast(0),
             onSelect = { index -> onDuration(durations[index]) }
         )
@@ -298,19 +298,18 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
     }
     val movieActive = settings.movieModeActive()
     val windowAttached = attachedEngine != ActiveOverlayEngine.NONE
-    val islandHidden = settings.temporarilyHidden || movieActive ||
-        presentation.displayState == com.dynova.domain.model.IslandDisplayState.HIDDEN
-    val windowVisible = settings.islandEnabled && permission.anyOverlayReady && windowAttached && screenOn && !islandHidden
+    val previewReady = permission.anyOverlayReady && settings.islandEnabled && !settings.temporarilyHidden &&
+        !movieActive && presentation.displayState != com.dynova.domain.model.IslandDisplayState.HIDDEN
+    val windowVisible = settings.islandEnabled && permission.anyOverlayReady && windowAttached && screenOn &&
+        !settings.temporarilyHidden && !movieActive &&
+        presentation.displayState != com.dynova.domain.model.IslandDisplayState.HIDDEN
+    // Keep the dashboard hero's status vocabulary and precedence identical to the web preview.
+    // The detailed connection/setup card below still reports runtime attach and service failures.
     val sceneStatus = when {
         movieActive -> if (fa) "حالت فیلم فعال است" else "Movie mode active"
-        !settings.islandEnabled -> if (fa) "جزیره خاموش است" else "Island is off"
-        settings.temporarilyHidden -> if (fa) "جزیره موقتاً پنهان است" else "Island temporarily hidden"
-        !permission.anyOverlayReady -> if (fa) "دسترسی نمایش لازم است" else "Display access needed"
-        !windowAttached && superFailed -> if (fa) "اتصال پنجره ناموفق بود" else "Island window could not attach"
-        !windowAttached -> if (fa) "در انتظار اتصال پنجره" else "Waiting for the island window"
-        !screenOn -> if (fa) "صفحه خاموش است" else "Screen is not interactive"
-        islandHidden -> if (fa) "پنجره متصل است؛ جزیره نمایش داده نمی‌شود" else "Window attached; island not visible"
-        else -> if (fa) "جزیره آماده است" else "Island ready"
+        !permission.anyOverlayReady -> if (fa) "دسترسی لازم است" else "Access needed"
+        previewReady -> if (fa) "جزیره آماده است" else "Island ready"
+        else -> if (fa) "جزیره پنهان یا خاموش است" else "Island hidden or off"
     }
     DynovaPageColumn(title = "DYNOVA", subtitle = if (fa) "خانه" else "Home", bottomInset = bottomInset) {
         if (storageStatus == SettingsStorageStatus.ERROR) {
@@ -344,15 +343,15 @@ internal fun SimpleHomeScreen(deps: DynovaAppDependencies, bottomInset: Dp,
                 }
             }
         }
+        item(key = "preview") {
+            HomePreviewStudio(coord, presentation, settings, qa, screenOn, test, fa, onNavigate)
+        }
         item(key = "movie_mode") {
             HomeMovieCard(movieActive, settings.activeMovieDurationMinutes(), fa,
                 onDuration = { minutes -> scope.launch { coord.settingsRepository.update {
                     if (it.titanium.enabled) it.copy(titanium = it.titanium.copy(movieDurationMinutes = minutes))
                     else it.copy(legacyAdditions = it.legacyAdditions.copy(movieDurationMinutes = minutes))
                 } } }, onStart = coord::startMovieMode, onStop = coord::stopMovieMode)
-        }
-        item(key = "preview") {
-            HomePreviewStudio(coord, presentation, settings, qa, screenOn, test, fa, onNavigate)
         }
         item(key = "home_quick_start") { HomeQuickStart(fa, onNavigate) }
         item(key = "status") {

@@ -64,8 +64,12 @@ class NativeFullPageCaptureTests {
     fun everyPanelRendersInBothModesInPersian() = capturePanels(AppLanguage.PERSIAN)
 
     private fun capturePages(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31, attachOverlayWindow = true)
-        harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = NativeParityFixture.apiLevel, attachOverlayWindow = true)
+        val initialSettings = harness.settingsFlow.value
+        harness.settingsFlow.value = initialSettings.copy(
+            themeMode = DynovaThemeMode.valueOf(NativeParityFixture.themeModeName),
+            titanium = initialSettings.titanium.copy(reducedMotion = NativeParityFixture.json.getJSONObject("app").getBoolean("reducedMotion"))
+        )
         val fa = language == AppLanguage.PERSIAN
         lateinit var host: View
         rule.setContent { host = LocalView.current; DynovaAppRoot(harness.deps) }
@@ -100,9 +104,12 @@ class NativeFullPageCaptureTests {
     }
 
     private fun capturePanels(language: AppLanguage) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = 31)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(language, true, sdkInt = NativeParityFixture.apiLevel)
         val coordinator = harness.deps.coordinator
-        val initial = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
+        val initial = harness.settingsFlow.value.copy(
+            themeMode = DynovaThemeMode.valueOf(NativeParityFixture.themeModeName),
+            titanium = harness.settingsFlow.value.titanium.copy(reducedMotion = NativeParityFixture.json.getJSONObject("app").getBoolean("reducedMotion"))
+        )
         lateinit var host: View
         rule.setContent {
             host = LocalView.current

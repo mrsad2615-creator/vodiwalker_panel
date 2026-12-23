@@ -1,7 +1,19 @@
 const { chromium } = require('playwright');
-const { mkdirSync, writeFileSync } = require('node:fs');
+const { createHash } = require('node:crypto');
+const { mkdirSync, readFileSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 const coverage = require('../../docs/android-parity-status.json');
+
+const fixturePath = path.resolve(__dirname, '../../DYNOVA/dynova/testing/src/test/resources/parity-fixture.json');
+const fixtureBytes = readFileSync(fixturePath);
+const fixture = JSON.parse(fixtureBytes.toString('utf8'));
+const fixtureSha256 = createHash('sha256').update(fixtureBytes).digest('hex');
+const sha256 = value => createHash('sha256').update(value).digest('hex');
+const stable = value => Array.isArray(value)
+  ? `[${value.map(stable).join(',')}]`
+  : value && typeof value === 'object'
+    ? `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(',')}}`
+    : JSON.stringify(value);
 
 (async () => {
   const browser = await chromium.launch();
@@ -9,46 +21,182 @@ const coverage = require('../../docs/android-parity-status.json');
   const images = [];
   try {
     const page = await browser.newPage({
-      viewport: { width: 393, height: 873 }, deviceScaleFactor: 1, isMobile: true,
-      hasTouch: true, reducedMotion: 'reduce'
+      // The preview frame uses a fit-to-stage transform. A deliberately roomy workbench
+      // prevents that presentation-only transform from shrinking the simulated device.
+      viewport: fixture.web.viewportCssPx,
+      deviceScaleFactor: fixture.web.deviceScaleFactor,
+      hasTouch: true,
+      reducedMotion: 'reduce'
     });
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.goto('http://127.0.0.1:8000/', { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => Boolean(window.__dynovaStore));
     const dispatch = action => page.evaluate(event => window.__dynovaStore.dispatch(event), action);
-    const shot = async (target, file) => {
-      await target.waitFor({ state: 'visible' });
-      const fullPath = path.join(output, file);
-      mkdirSync(path.dirname(fullPath), { recursive: true });
-      await target.screenshot({ path: fullPath, animations: 'disabled' });
-      images.push(file);
+
+    // Use the API-31 screen/content geometry from the shared fixture, not the preview's
+    // default Pixel 420 device or the workbench's scale-to-fit screenshot dimensions.
+    await dispatch({ type: 'SET_DEVICE', deviceId: fixture.web.deviceProfile });
+    await page.evaluate(contract => {
+      const store = window.__dynovaStore;
+      // The named profile contributes cutout/device styling only. Geometry and scale are
+      // explicitly driven by the shared Android test-display fixture (no bitmap resizing).
+      store.device = {
+        ...store.device,
+        widthDp: contract.screen.widthDp,
+        heightDp: contract.screen.heightDp,
+        density: contract.screen.density,
+        statusBarDp: contract.screen.statusBarDp,
+        navBarDp: contract.screen.navigationBarDp,
+        cutoutTopDp: contract.screen.statusBarDp,
+        cutoutCenterXDp: contract.screen.widthDp / 2,
+        cutoutCenterYDp: contract.screen.statusBarDp / 2,
+        hasCutout: true
+      };
+      store.emit('device');
+    }, fixture);
+    await dispatch({ type: 'SET_SETTING', key: 'themeMode', value: fixture.app.theme });
+    await dispatch({ type: 'SET_TITANIUM', key: 'reducedMotion', value: fixture.app.reducedMotion });
+    await page.addStyleTag({ content: '.phone-frame { transform: scale(1) !important; }' });
+    await page.evaluate(() => document.fonts.ready);
+
+    const geometry = await page.evaluate(() => {
+      const screen = document.querySelector('.phone-screen');
+      const body = document.querySelector('.phone-app-body');
+      const rect = screen.getBoundingClientRect();
+      const bodyRect = body.getBoundingClientRect();
+      const device = window.__dynovaStore.device;
+      return {
+        dpr: window.devicePixelRatio,
+        device: { id: window.__dynovaStore.deviceId, widthDp: device.widthDp, heightDp: device.heightDp,
+          density: device.density, statusBarDp: device.statusBarDp, navBarDp: device.navBarDp },
+        screenRect: { x: rect.x, y: rect.y, width: rect.width, height: rect.height },
+        bodyRect: { x: bodyRect.x, y: bodyRect.y, width: bodyRect.width, height: bodyRect.height },
+        scale: rect.width / device.widthDp,
+        statusBarOverlayHeight: document.querySelector('.android-statusbar').getBoundingClientRect().height
+      };
+    });
+    const expectedScreen = fixture.screen;
+    if (Math.abs(geometry.scale - 1) > 0.002 ||
+        Math.abs(geometry.screenRect.width - expectedScreen.widthDp) > 0.5 ||
+        Math.abs(geometry.screenRect.height - expectedScreen.heightDp) > 0.5 ||
+        Math.abs(geometry.bodyRect.width - expectedScreen.contentWidthDp) > 0.5 ||
+        Math.abs(geometry.bodyRect.height - expectedScreen.contentHeightDp) > 0.5 ||
+        geometry.dpr !== fixture.web.deviceScaleFactor) {
+      throw new Error(`Web viewport contract mismatch: ${JSON.stringify(geometry)}`);
+    }
+    const routeClip = {
+      x: Math.round(geometry.bodyRect.x),
+      y: Math.round(geometry.bodyRect.y),
+      width: expectedScreen.contentWidthDp,
+      height: expectedScreen.contentHeightDp
     };
+    const expectedRaster = fixture.native.expectedCapturePx;
+    if (routeClip.width * geometry.dpr !== expectedRaster.width || routeClip.height * geometry.dpr !== expectedRaster.height) {
+      throw new Error('Web raster dimensions differ from the shared native capture fixture.');
+    }
+
+    const record = async (file, state, captureBoundsCssPx = routeClip) => {
+      const bytes = readFileSync(path.join(output, file));
+      if (bytes.toString('ascii', 1, 4) !== 'PNG') throw new Error(`Invalid PNG capture: ${file}`);
+      const widthPx = bytes.readUInt32BE(16);
+      const heightPx = bytes.readUInt32BE(20);
+      const stateId = sha256(stable({ fixtureId: fixture.fixtureId, ...state }));
+      if (state.kind === 'route' && (widthPx !== expectedRaster.width || heightPx !== expectedRaster.height)) {
+        throw new Error(`Route capture ${file} is ${widthPx}x${heightPx}px; expected ${expectedRaster.width}x${expectedRaster.height}px.`);
+      }
+      images.push({
+        file, widthPx, heightPx, sha256: sha256(bytes), fixtureId: fixture.fixtureId, fixtureSha256,
+        stateId, state, geometry: { source: 'browser-css-px', dpr: geometry.dpr,
+          device: geometry.device, screenScale: geometry.scale, routeClip, captureBoundsCssPx }
+      });
+    };
+
     for (const language of ['PERSIAN', 'ENGLISH']) {
       await dispatch({ type: 'SET_SETTING', key: 'language', value: language });
       const locale = language === 'PERSIAN' ? 'fa' : 'en';
-      for (const route of Object.keys(coverage.routes)) {
+      for (const route of fixture.routes) {
+        const webRoute = route === 'ACTIVITY_LIBRARY' ? 'ACTIVITY_HUB' : route;
         await dispatch({ type: 'NAVIGATE', screen: route });
         await page.waitForFunction(screen => window.__dynovaStore.screen === screen, route);
-        const name = route === 'ACTIVITY_LIBRARY' ? 'ACTIVITY_HUB' : route;
-        // Capture only the app viewport. #app also contains the preview workbench toolbar,
-        // phone bezel and device chrome, none of which exist in the native Compose host.
-        await shot(page.locator('.phone-app-body'), `routes-${locale}/${name}.png`);
+        if (route === 'DASHBOARD') {
+          const dashboard = await page.evaluate(() => {
+            const home = document.querySelector('.dynova-home');
+            const children = [...home.children];
+            return {
+              stageIndex: children.findIndex(node => node.classList.contains('home-stage')),
+              movieIndex: children.findIndex(node => node.classList.contains('home-cinema')),
+              previewTitle: home.querySelector('.home-stage h3')?.textContent?.trim(),
+              statusText: home.querySelector('.home-status')?.textContent?.trim()
+            };
+          });
+          const expectedPreviewTitle = locale === 'fa' ? 'استودیوی پیش‌نمایش' : 'Preview studio';
+          const expectedStatus = locale === 'fa' ? 'جزیره آماده است' : 'Island ready';
+          if (dashboard.stageIndex < 0 || dashboard.movieIndex <= dashboard.stageIndex ||
+              dashboard.previewTitle !== expectedPreviewTitle || dashboard.statusText !== expectedStatus) {
+            throw new Error(`Dashboard Movie/Preview parity regression: ${JSON.stringify(dashboard)}`);
+          }
+        }
+        const file = `routes-${locale}/${webRoute}.png`;
+        const fullPath = path.join(output, file);
+        mkdirSync(path.dirname(fullPath), { recursive: true });
+        await page.screenshot({ path: fullPath, clip: routeClip, animations: 'disabled' });
+        await record(file, {
+          kind: 'route', locale, route: webRoute, theme: fixture.app.theme,
+          panelMode: null, scenario: null, size: null
+        });
       }
     }
+
+    // Exercise the product state text that was previously different on the two implementations.
+    await dispatch({ type: 'SET_SETTING', key: 'language', value: 'ENGLISH' });
     await dispatch({ type: 'NAVIGATE', screen: 'DASHBOARD' });
-    for (const entry of Object.keys(coverage.panels)) {
-      const [mode, scenario] = entry.split('/');
+    await dispatch({ type: 'SET_MOVIE_DURATION', minutes: 0 });
+    await dispatch({ type: 'START_MOVIE' });
+    await page.waitForFunction(() => document.querySelector('.home-status')?.textContent?.trim() === 'Movie mode active');
+    const movieCopy = await page.locator('.home-cinema-copy p').textContent();
+    if (movieCopy?.trim() !== 'Island temporarily hidden; phone calls and notifications continue.') {
+      throw new Error(`Movie mode copy differs from native dashboard: ${movieCopy}`);
+    }
+    await dispatch({ type: 'STOP_MOVIE' });
+    await dispatch({ type: 'SET_SETTING', key: 'temporarilyHidden', value: true });
+    await page.waitForFunction(() => document.querySelector('.home-status')?.textContent?.trim() === 'Island hidden or off');
+    await dispatch({ type: 'SET_SETTING', key: 'temporarilyHidden', value: false });
+    await dispatch({ type: 'SET_SETTING', key: 'islandEnabled', value: false });
+    await page.waitForFunction(() => document.querySelector('.home-status')?.textContent?.trim() === 'Island hidden or off');
+    await dispatch({ type: 'SET_SETTING', key: 'islandEnabled', value: fixture.app.islandEnabled });
+
+    // The approved panel matrix is paired in English in the viewport QA set; localized full-page
+    // review captures are kept separately by NativeFullPageCaptureTests.
+
+    await dispatch({ type: 'NAVIGATE', screen: 'DASHBOARD' });
+    for (const mode of fixture.panelModes) for (const scenario of fixture.panelScenes) {
       await dispatch({ type: 'SET_TITANIUM', key: 'enabled', value: mode === 'titanium' });
       await dispatch({ type: 'RUN_SCENARIO', scenario, size: 'LARGE' });
       await page.waitForFunction(value => window.__dynovaStore.scenario === value, scenario);
-      await shot(page.locator(`[data-studio-engine="${mode}"]`).last(), `panels-${entry}.png`);
+      const target = page.locator(`[data-studio-engine="${mode}"]`).last();
+      await target.waitFor({ state: 'visible' });
+      const rect = await target.boundingBox();
+      if (!rect || rect.width < 100 || rect.height < 100) throw new Error(`Invalid panel bounds: ${mode}/${scenario}`);
+      const file = `panels-${mode}/${scenario}.png`;
+      const fullPath = path.join(output, file);
+      mkdirSync(path.dirname(fullPath), { recursive: true });
+      await target.screenshot({ path: fullPath, animations: 'disabled' });
+      await record(file, {
+        kind: 'panel', locale: 'en', route: null, theme: fixture.app.theme,
+        panelMode: mode, scenario, size: 'LARGE'
+      }, { x: rect.x, y: rect.y, width: rect.width, height: rect.height });
     }
     if (errors.length) throw new Error(`Browser exceptions: ${errors.join('; ')}`);
-    const expected = Object.keys(coverage.routes).length * 2 + Object.keys(coverage.panels).length;
-    if (new Set(images).size !== expected) throw new Error(`Expected ${expected} distinct web references`);
-    writeFileSync(path.join(output, 'inventory.json'), JSON.stringify({ images, status: 'review reference, not parity verdict' }, null, 2));
-    console.log(`${images.length} web references match the native capture inventory by name.`);
+    const expected = fixture.routes.length * fixture.locales.length + fixture.panelModes.length * fixture.panelScenes.length;
+    if (new Set(images.map(image => image.file)).size !== expected) {
+      throw new Error(`Expected ${expected} distinct web references; got ${images.length}`);
+    }
+    writeFileSync(path.join(output, 'inventory.json'), JSON.stringify({
+      fixtureId: fixture.fixtureId, fixtureSha256, geometry, routeClip,
+      images, status: 'capture evidence only; visual acceptance requires the comparison gate'
+    }, null, 2) + '\n');
+    console.log(`${images.length} web references captured at scale ${geometry.scale}; app content ${routeClip.width}x${routeClip.height} CSS px.`);
   } finally {
     await browser.close();
   }

@@ -3,6 +3,7 @@ package com.dynova.testing
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
@@ -79,6 +80,37 @@ class DynovaTitaniumUiTests {
         rule.waitForIdle()
         assertEquals(0L, h.settingsFlow.value.titanium.movieUntilEpochMs)
         assertTrue(h.settingsFlow.value.islandEnabled)
+    }
+
+    @Test fun dashboardIslandStatusMatchesWebReadyAndHiddenStateVocabulary() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        rule.setContent { DynovaAppRoot(h.deps) }
+        rule.onNodeWithTag("home_island_status").assertTextEquals("Island ready")
+
+        rule.runOnIdle { h.settingsFlow.value = h.settingsFlow.value.copy(temporarilyHidden = true) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("home_island_status").assertTextEquals("Island hidden or off")
+
+        rule.runOnIdle { h.settingsFlow.value = h.settingsFlow.value.copy(temporarilyHidden = false, islandEnabled = false) }
+        rule.waitForIdle()
+        rule.onNodeWithTag("home_island_status").assertTextEquals("Island hidden or off")
+    }
+
+    @Test fun dashboardPreviewAndMovieCopyMatchTheWebReferenceAndMovieStatus() {
+        val h = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true)
+        h.settingsFlow.value = h.settingsFlow.value.copy(legacyAdditions =
+            h.settingsFlow.value.legacyAdditions.copy(movieDurationMinutes = 0))
+        rule.setContent { DynovaAppRoot(h.deps) }
+
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("preview")
+        rule.onNodeWithText("Preview studio", substring = false).assertExists()
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("movie_mode")
+        rule.onNodeWithText("Temporarily hide the island; phone calls and notifications continue.", substring = false).assertExists()
+        rule.onNodeWithText("Start movie mode", substring = false).performClick()
+        rule.waitForIdle()
+        assertEquals(-1L, h.settingsFlow.value.legacyAdditions.movieUntilEpochMs)
+        rule.onNode(hasScrollToIndexAction()).performScrollToKey("activity_hub")
+        rule.onNodeWithTag("home_island_status").assertTextEquals("Movie mode active")
     }
 
     @Test fun expiredPersistedMovieDeadlineIsClearedWithoutEnablingIsland() {

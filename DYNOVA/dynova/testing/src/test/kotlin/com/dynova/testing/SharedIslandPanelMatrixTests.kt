@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [31], qualifiers = "w800dp-h500dp-xhdpi")
+@Config(sdk = [31], qualifiers = "w393dp-h873dp-xhdpi")
 class SharedIslandPanelMatrixTests {
     @get:Rule val rule = createComposeRule()
 
@@ -36,8 +36,12 @@ class SharedIslandPanelMatrixTests {
     @Test fun titaniumIslandRendersAllTenWebPanels() = verifyPanels(titanium = true)
 
     private fun verifyPanels(titanium: Boolean) {
-        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = 31)
-        harness.settingsFlow.value = harness.settingsFlow.value.copy(themeMode = DynovaThemeMode.NOIR_GLASS)
+        val harness = DynovaV3MultiEngineAndPixelTests.createFakeAppHarness(AppLanguage.ENGLISH, true, sdkInt = NativeParityFixture.apiLevel)
+        val initialSettings = harness.settingsFlow.value
+        harness.settingsFlow.value = initialSettings.copy(
+            themeMode = DynovaThemeMode.valueOf(NativeParityFixture.themeModeName),
+            titanium = initialSettings.titanium.copy(reducedMotion = NativeParityFixture.json.getJSONObject("app").getBoolean("reducedMotion"))
+        )
         val coordinator = harness.deps.coordinator
         val initial = harness.settingsFlow.value
         harness.settingsFlow.value = initial.copy(titanium = initial.titanium.copy(enabled = titanium, reducedMotion = true))

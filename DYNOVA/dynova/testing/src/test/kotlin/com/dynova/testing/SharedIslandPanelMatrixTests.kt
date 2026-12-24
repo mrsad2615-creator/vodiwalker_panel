@@ -124,13 +124,13 @@ class SharedIslandPanelMatrixTests {
                 .put("scrollMaxPx", maxScrollPx)
             val componentTags = buildList {
                 add("panel_datum_row")
-                add("expanded_panel_top_bar")
+                if (scenario != TestScenario.TIMER) add("expanded_panel_top_bar")
                 if (scenario == TestScenario.TIMER) {
                     addAll(listOf(
                         "island_sample_badge", "timer_console", "timer_header", "timer_gauge",
                         "timer_time_readout", "timer_telemetry", "timer_duration_value",
-                        "timer_progress_spine", "timer_actions", "timer_button_pause",
-                        "timer_button_add_minute"
+                        "timer_progress_spine", "timer_progress_track", "timer_actions",
+                        "timer_button_pause", "timer_button_add_minute"
                     ))
                 }
             }

@@ -40,13 +40,17 @@ def timer_component_geometry(web_details, native_entry):
     native_geometry = native_entry.get('componentGeometry') or {}
     web_components = web_details.get('components') or []
     web_matches = {
+        'timer_datum_row': lambda node: node.get('component') == 'PanelDatumRow',
         'timer_console': lambda node: 'chrono-console' in (node.get('className') or '').split(),
         'timer_header': lambda node: 'chrono-header' in (node.get('className') or '').split(),
         'timer_gauge': lambda node: 'chrono-hero' in (node.get('className') or '').split(),
         'timer_time_readout': lambda node: 'chrono-digits' in (node.get('className') or '').split(),
         'timer_telemetry': lambda node: 'chrono-telemetry' in (node.get('className') or '').split(),
-        'timer_progress_spine': lambda node: node.get('component') == 'TimerProgressSpine',
+        'timer_progress_spine': lambda node: 'chrono-timeline' in (node.get('className') or '').split(),
+        'timer_progress_track': lambda node: node.get('component') == 'TimerProgressSpine',
         'timer_actions': lambda node: 'chrono-actions' in (node.get('className') or '').split(),
+        'timer_button_pause': lambda node: node.get('component') == 'TimerToggleButton',
+        'timer_button_add_minute': lambda node: node.get('component') == 'TimerAddMinute',
     }
     comparisons = {}
     for native_tag, predicate in web_matches.items():

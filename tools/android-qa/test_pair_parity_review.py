@@ -84,13 +84,17 @@ def main():
                                            'parentBoundsCssPx': {'x': 0, 'y': 0, 'width': 12, 'height': 14},
                                            'ancestors': [{'component': 'test-parent'}],
                                            'components': ([
+                                               {'component': 'PanelDatumRow', 'boundsCssPx': {'x': 1, 'y': 0, 'width': 6, 'height': 2}},
                                                {'className': 'chrono-console', 'boundsCssPx': {'x': 1, 'y': 2, 'width': 6, 'height': 7}},
                                                {'className': 'chrono-header', 'boundsCssPx': {'x': 1, 'y': 2, 'width': 6, 'height': 1}},
                                                {'className': 'chrono-hero chrono-fold-stage', 'boundsCssPx': {'x': 1, 'y': 3, 'width': 6, 'height': 2}},
                                                {'className': 'chrono-reading', 'boundsCssPx': {'x': 2, 'y': 3, 'width': 4, 'height': 1}},
                                                {'className': 'chrono-telemetry', 'boundsCssPx': {'x': 1, 'y': 5, 'width': 6, 'height': 1}},
-                                               {'component': 'TimerProgressSpine', 'boundsCssPx': {'x': 1, 'y': 6, 'width': 6, 'height': 1}},
-                                               {'className': 'chrono-actions', 'boundsCssPx': {'x': 1, 'y': 7, 'width': 6, 'height': 1}},
+                                               {'className': 'chrono-timeline', 'boundsCssPx': {'x': 1, 'y': 6, 'width': 6, 'height': 2}},
+                                               {'component': 'TimerProgressSpine', 'boundsCssPx': {'x': 1, 'y': 7, 'width': 6, 'height': 1}},
+                                               {'className': 'chrono-actions', 'boundsCssPx': {'x': 1, 'y': 9, 'width': 6, 'height': 1}},
+                                               {'component': 'TimerToggleButton', 'boundsCssPx': {'x': 1, 'y': 9, 'width': 3, 'height': 1}},
+                                               {'component': 'TimerAddMinute', 'boundsCssPx': {'x': 4, 'y': 9, 'width': 2, 'height': 1}},
                                            ] if scene == 'TIMER' else [])}}})
                 native_images.append({'file': name, 'width': native_size[0], 'height': native_size[1],
                     'fixtureId': fixture['fixtureId'], 'fixtureSha256': fixture_sha,
@@ -103,15 +107,19 @@ def main():
                     'capturePx': {'width': native_size[0], 'height': native_size[1]},
                     'captureBoundsPx': {'left': 0, 'top': 0, 'right': native_size[0], 'bottom': native_size[1]},
                     'componentGeometry': ({
+                        'timer_datum_row': {'xPx': 1, 'yPx': 0, 'widthPx': 12, 'heightPx': 4},
                         'timer_console': {'xPx': 1, 'yPx': 2, 'widthPx': 12, 'heightPx': 14},
                         'timer_header': {'xPx': 1, 'yPx': 2, 'widthPx': 12, 'heightPx': 2},
                         'timer_gauge': {'xPx': 1, 'yPx': 3, 'widthPx': 12, 'heightPx': 4},
                         'timer_time_readout': {'xPx': 2, 'yPx': 3, 'widthPx': 8, 'heightPx': 2},
                         'timer_telemetry': {'xPx': 1, 'yPx': 5, 'widthPx': 12, 'heightPx': 2},
-                        'timer_progress_spine': {'xPx': 1, 'yPx': 6, 'widthPx': 12, 'heightPx': 2},
-                        'timer_actions': {'xPx': 1, 'yPx': 7, 'widthPx': 12, 'heightPx': 2,
+                        'timer_progress_spine': {'xPx': 1, 'yPx': 6, 'widthPx': 12, 'heightPx': 4},
+                        'timer_progress_track': {'xPx': 3, 'yPx': 7, 'widthPx': 8, 'heightPx': 2},
+                        'timer_actions': {'xPx': 1, 'yPx': 9, 'widthPx': 12, 'heightPx': 2,
                             'visibleInsidePanel': True, 'fullyInsideScrollViewport': False,
                             'intersectsScrollViewport': True},
+                        'timer_button_pause': {'xPx': 1, 'yPx': 9, 'widthPx': 6, 'heightPx': 2},
+                        'timer_button_add_minute': {'xPx': 7, 'yPx': 9, 'widthPx': 4, 'heightPx': 2},
                         'scrollViewportHeightPx': 8, 'scrollViewportHeightDp': 4,
                         'scrollContentHeightPx': 10, 'scrollContentHeightDp': 5,
                         'scrollOffsetPx': 0, 'scrollMaxPx': 2, 'scrollRangeAvailable': True
@@ -138,8 +146,13 @@ def main():
         timer = next(pair for pair in report['pairs'] if pair['file'] == 'panels-standard/TIMER.png')
         assert timer['dynamicContentRequiresHumanReview'] is True
         timer_geometry = timer['timerComponentGeometry']
+        assert timer_geometry['components']['timer_datum_row']['available'] is True
+        assert timer_geometry['components']['timer_datum_row']['webMinusNativeDp']['height'] == 0
         assert timer_geometry['components']['timer_gauge']['available'] is True
         assert timer_geometry['components']['timer_gauge']['webMinusNativeDp']['height'] == 0
+        assert timer_geometry['components']['timer_progress_spine']['available'] is True
+        assert timer_geometry['components']['timer_progress_track']['available'] is True
+        assert timer_geometry['components']['timer_button_pause']['available'] is True
         assert timer_geometry['components']['timer_actions']['nativeViewportVisibility'] == {
             'insidePanel': True, 'insideScrollViewport': False, 'intersectsScrollViewport': True}
         assert timer_geometry['nativeScroll']['scrollMaxPx'] == 2

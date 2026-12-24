@@ -49,8 +49,8 @@ import com.dynova.domain.model.IslandActivity
 import com.dynova.domain.model.visualCategory
 
 /**
- * The preview's expanded-panel header: a 24dp datum row with a 22dp orb, the activity label and a
- * 21dp collapse button.
+ * The preview's expanded-panel header: normally a 24dp datum row with a 22dp orb, the activity
+ * label and a 21dp collapse button. Timer can add its simulation disclosure in the same row.
  *
  * Ported from `PanelDatumRow` / `PanelOrbIcon` / `IslandCollapseButton` in dynova-preview.html.
  * The Android panel previously opened straight into content with only an optional movie-mode pill,
@@ -63,7 +63,9 @@ internal fun PanelDatumRow(
     accent: Color,
     isFa: Boolean,
     onCollapse: (() -> Unit)?,
-    trailingDatum: String? = null
+    trailingDatum: String? = null,
+    height: Dp = 24.dp,
+    sampleBadge: (@Composable () -> Unit)? = null
 ) {
     val colors = DynovaTheme.colors
     val label = when (activity?.visualCategory()) {
@@ -94,7 +96,7 @@ internal fun PanelDatumRow(
     }
 
     Row(
-        modifier = Modifier.fillMaxWidth().height(24.dp).testTag("panel_datum_row"),
+        modifier = Modifier.fillMaxWidth().height(height).testTag("panel_datum_row"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -128,6 +130,10 @@ internal fun PanelDatumRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
+            if (sampleBadge != null) {
+                Spacer(Modifier.width(6.dp))
+                sampleBadge()
+            }
         }
         Row(verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {

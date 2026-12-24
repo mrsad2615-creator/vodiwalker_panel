@@ -112,6 +112,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -730,7 +731,12 @@ private fun ExpandedPanelSlot(
         onDispose { if (movieChooserOpen) coordinator.onUserControlDragChanged(false) }
     }
     LaunchedEffect(isExpanded) { if (!isExpanded) movieChooserOpen = false }
-    val topPad = if (isInlinePreview) 14.dp else (14.dp + cutoutTopClearanceDp)
+    val topPad = when {
+        expAct is IslandActivity.Timer && isInlinePreview -> 7.dp
+        expAct is IslandActivity.Timer -> 7.dp + cutoutTopClearanceDp
+        isInlinePreview -> 14.dp
+        else -> 14.dp + cutoutTopClearanceDp
+    }
 
     Box(
         modifier = Modifier
@@ -785,10 +791,10 @@ private fun ExpandedPanelSlot(
                 .fillMaxWidth()
                 .then(if (expAct is IslandActivity.Music || settings.titanium.enabled || movieChooserOpen || settings.legacyAdditions.fullNotificationBody && expAct is IslandActivity.Notification) Modifier.heightIn(max = 396.dp).verticalScroll(rememberScrollState()) else Modifier)
                 .padding(
-                    start = 16.dp,
-                    end = 16.dp,
+                    start = if (expAct is IslandActivity.Timer) 15.dp else 16.dp,
+                    end = if (expAct is IslandActivity.Timer) 15.dp else 16.dp,
                     top = topPad,
-                    bottom = 14.dp
+                    bottom = if (expAct is IslandActivity.Timer) 11.dp else 14.dp
                 )
                 .testTag("expanded_panel_scroll_viewport")
         ) {
@@ -812,18 +818,23 @@ private fun ExpandedPanelSlot(
                     }
                     else -> null
                 }
+                val timerActivity = expAct is IslandActivity.Timer
                 PanelDatumRow(
                     activity = expAct,
                     accent = concertPalette.primary,
                     isFa = isFa,
                     onCollapse = { coordinator.notifyUserInteraction(); onCollapsePanel() },
-                    trailingDatum = datum
+                    trailingDatum = datum,
+                    height = if (timerActivity) 39.dp else 24.dp,
+                    sampleBadge = if (timerActivity && showSampleBadge) {
+                        { SampleScenarioBadge(isFa = isFa) }
+                    } else null
                 )
                 Spacer(Modifier.height(6.dp))
                 ExpandedPanelTopBar(
                     showMovieButton = showMovieButton,
-                    reserveMovieRow = settings.titanium.enabled && !replyOpen,
-                    showSampleBadge = showSampleBadge,
+                    reserveMovieRow = settings.titanium.enabled && !replyOpen && !timerActivity,
+                    showSampleBadge = showSampleBadge && !timerActivity,
                     isFa = isFa,
                     onMovieModeClick = { coordinator.notifyUserInteraction(); movieChooserOpen = true }
                 )
@@ -3397,14 +3408,14 @@ private fun ExpandedTimerContent(
         else (displayMs.toFloat() / timer.totalDurationMs.toFloat()).coerceIn(0f, 1f)
     } else ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0.08f, 1f)
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 2.dp).testTag("timer_console"),
-        verticalArrangement = Arrangement.spacedBy(11.dp)
+        Modifier.fillMaxWidth().testTag("timer_console"),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         // Match the web ChronoConsole hierarchy: activity title/status, a wide time stage,
         // three compact readings, a linear remaining-time spine, then the action row.
         Row(Modifier.fillMaxWidth().testTag("timer_header"), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween) {
-            DynovaText(subtitle, style = DynovaTheme.typography.title.copy(fontSize = 17.sp),
+            DynovaText(subtitle, style = DynovaTheme.typography.title.copy(fontSize = 14.sp, lineHeight = 17.sp),
                 color = colors.textHeadline, maxLines = 1)
             Box(Modifier.clip(RoundedCornerShape(999.dp))
                 .background((if (isFinished) SignalEmerald else SignalAmber).copy(alpha = .12f))
@@ -3419,7 +3430,7 @@ private fun ExpandedTimerContent(
             }
         }
         Box(
-            Modifier.fillMaxWidth().height(100.dp).testTag("timer_gauge").clip(RoundedCornerShape(16.dp))
+            Modifier.fillMaxWidth().height(158.dp).testTag("timer_gauge").clip(RoundedCornerShape(16.dp))
                 .background(Brush.linearGradient(listOf(
                     colors.surfaceBase.copy(alpha = .82f), colors.surfaceElevated, colors.surfaceBase.copy(alpha = .82f)
                 ))),
@@ -3435,12 +3446,17 @@ private fun ExpandedTimerContent(
                 }
             }
             Column(
-                Modifier.clip(RoundedCornerShape(13.dp)).background(com.dynova.designsystem.DynovaStudioPalette.InstrumentBlack.copy(alpha = .72f))
-                    .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(13.dp))
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                Modifier.clip(RoundedCornerShape(8.dp)).background(com.dynova.designsystem.DynovaStudioPalette.InstrumentBlack.copy(alpha = .72f))
+                    .border(1.dp, Color.White.copy(alpha = .18f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 14.dp, vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact.copy(fontSize = 40.sp),
+                DynovaText(TimeFormatter.formatDuration(displayMs), style = DynovaTheme.typography.displayCompact.copy(
+                    fontSize = 40.sp,
+                    lineHeight = 44.sp,
+                    letterSpacing = 1.5.sp,
+                    platformStyle = PlatformTextStyle(includeFontPadding = false)
+                ),
                     color = Color.White, maxLines = 1, modifier = Modifier.testTag("timer_time_readout"))
                 DynovaText(if (isCountdown) (if (isFa) "باقی‌مانده" else "REMAINING")
                     else (if (isFa) "سپری‌شده" else "ELAPSED"), style = DynovaTheme.typography.caption,
@@ -3481,8 +3497,16 @@ private fun ExpandedTimerContent(
         }
 
         val spineFraction = if (isCountdown) remainingFrac else ((displayMs % 60_000L).toFloat() / 60_000f).coerceIn(0f, 1f)
-        Column(Modifier.fillMaxWidth().testTag("timer_progress_spine"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Canvas(Modifier.fillMaxWidth().height(14.dp)) {
+        Column(
+            Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF121212))
+                .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 4.dp, vertical = 3.dp)
+                .testTag("timer_progress_spine"),
+            verticalArrangement = Arrangement.spacedBy(0.dp)
+        ) {
+            Canvas(Modifier.fillMaxWidth().height(9.dp).testTag("timer_progress_track")) {
                 val centerY = size.height / 2f
                 drawLine(Color.White.copy(alpha = .15f), Offset(0f, centerY), Offset(size.width, centerY), 8.dp.toPx())
                 drawLine(SignalAmber, Offset(0f, centerY), Offset(size.width * spineFraction, centerY), 8.dp.toPx())
@@ -3505,13 +3529,14 @@ private fun ExpandedTimerContent(
 
         // Button row.
         Row(Modifier.fillMaxWidth().testTag("timer_actions"), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             if (!isFinished) {
                 TimerToggleButton(
                     label = if (isRunning) (if (isFa) "مکث" else "Pause") else (if (isFa) "ادامه" else "Resume"),
                     icon = if (isRunning) DynovaIcons.Pause else DynovaIcons.Play,
                     accent = SignalAmber, filled = true,
                     testTag = if (isRunning) "timer_button_pause" else "timer_button_resume",
+                    modifier = Modifier.weight(1f),
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = displayMs
@@ -3525,6 +3550,7 @@ private fun ExpandedTimerContent(
                     label = if (isFa) "۱ دقیقه" else "+1 min",
                     icon = DynovaIcons.Plus, accent = SignalAmber, filled = false,
                     testTag = "timer_button_add_minute",
+                    modifier = Modifier.width(85.dp),
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = (displayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
@@ -3532,10 +3558,9 @@ private fun ExpandedTimerContent(
                         } else coordinator.timerEngine.addOneMinute()
                     })
             }
-            Box(Modifier.width(1.dp).height(22.dp).background(colors.textHeadline.copy(alpha = 0.12f)))
             IslandCircleControl(
                 icon = if (timer.isTestSimulation) DynovaIcons.Close else DynovaIcons.Close,
-                size = 42.dp, iconSize = 17.dp, enabled = true, prominent = false,
+                size = 44.dp, iconSize = 17.dp, enabled = true, prominent = false,
                 description = if (isFa) "توقف" else "Stop",
                 onClick = { if (timer.isTestSimulation) coordinator.stopTestMode() else coordinator.timerEngine.stopAndClear() })
         }
@@ -3550,12 +3575,13 @@ private fun TimerToggleButton(
     accent: Color,
     filled: Boolean,
     testTag: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     val colors = DynovaTheme.colors
     Row(
-        modifier = Modifier
-            .height(34.dp)
+        modifier = modifier
+            .height(44.dp)
             .clip(RoundedCornerShape(999.dp))
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
             .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)

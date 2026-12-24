@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -160,7 +161,7 @@ class DynovaContextPanelTests {
             val (minutes, seconds) = text.split(":").map(String::toLong)
             return minutes * 60L + seconds
         }
-        rule.onNodeWithTag("timer_button_pause").performClick()
+        rule.onNodeWithTag("timer_button_pause").assertHasClickAction().performClick()
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
         fun labels(node: SemanticsNode): List<String> =
@@ -168,12 +169,12 @@ class DynovaContextPanelTests {
                 node.children.flatMap(::labels)
         val labelsAfterPause = labels(rule.onRoot(useUnmergedTree = true).fetchSemanticsNode())
         assertTrue("Timer semantics after Pause: $labelsAfterPause", "Resume" in labelsAfterPause)
-        rule.onNodeWithTag("timer_button_resume").performClick()
+        rule.onNodeWithTag("timer_button_resume").assertHasClickAction().performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true).assertExists()
 
         val remainingBeforeAdd = displayedSeconds()
-        rule.onNodeWithTag("timer_button_add_minute").performClick()
+        rule.onNodeWithTag("timer_button_add_minute").assertHasClickAction().performClick()
         rule.waitForIdle()
         // The sample action adds time to the live remaining reading without changing its configured total.
         val remainingAfterAdd = displayedSeconds()

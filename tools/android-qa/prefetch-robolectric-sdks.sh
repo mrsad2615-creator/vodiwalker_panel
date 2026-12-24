@@ -37,9 +37,16 @@ for version in "${sdks[@]}"; do
       name="android-all-instrumented-$version.$suffix"
       temporary="$directory/.$name.download-$$"
       echo "Fetching Robolectric SDK file with bounded retries: $name"
-      curl --fail --silent --show-error --location \
-        --connect-timeout 20 --max-time 600 --retry 5 --retry-all-errors --retry-delay 2 \
-        "$base_url/$version/$name" --output "$temporary"
+      if [[ "$suffix" == "jar" ]]; then
+        # SDK JARs are large; cap each attempt so an unreachable mirror cannot consume the job.
+        curl --fail --silent --show-error --location \
+          --connect-timeout 15 --max-time 90 --retry 1 --retry-all-errors --retry-delay 2 \
+          "$base_url/$version/$name" --output "$temporary"
+      else
+        curl --fail --silent --show-error --location \
+          --connect-timeout 10 --max-time 20 --retry 1 --retry-all-errors --retry-delay 2 \
+          "$base_url/$version/$name" --output "$temporary"
+      fi
       [[ -s "$temporary" ]] || { echo "Downloaded file is empty: $name" >&2; exit 1; }
       mv "$temporary" "$directory/$name"
     done

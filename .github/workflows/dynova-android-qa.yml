@@ -44,6 +44,7 @@ jobs:
           restore-keys: |
             robolectric-sdk-${{ runner.os }}-
       - name: Pre-fetch and verify Robolectric Android SDKs
+        timeout-minutes: 15
         run: bash tools/android-qa/prefetch-robolectric-sdks.sh
       - name: Run native regression suite
         working-directory: DYNOVA/dynova

@@ -3494,6 +3494,7 @@ private fun ExpandedTimerContent(
                     label = if (isRunning) (if (isFa) "مکث" else "Pause") else (if (isFa) "ادامه" else "Resume"),
                     icon = if (isRunning) DynovaIcons.Pause else DynovaIcons.Play,
                     accent = SignalAmber, filled = true,
+                    testTag = if (isRunning) "timer_button_pause" else "timer_button_resume",
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = displayMs
@@ -3506,6 +3507,7 @@ private fun ExpandedTimerContent(
                 TimerToggleButton(
                     label = if (isFa) "۱ دقیقه" else "+1 min",
                     icon = DynovaIcons.Plus, accent = SignalAmber, filled = false,
+                    testTag = "timer_button_add_minute",
                     onClick = {
                         if (timer.isTestSimulation) {
                             sampleBaseDisplayMs = (displayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
@@ -3523,13 +3525,14 @@ private fun ExpandedTimerContent(
     }
 }
 
-/** Preview `TimerToggleButton`: rounded pill with a 44dp touch target and flexible action width. */
+/** Preview `TimerToggleButton`: rounded timer action with a stable automation identity. */
 @Composable
 private fun TimerToggleButton(
     label: String,
     icon: ImageVector,
     accent: Color,
     filled: Boolean,
+    testTag: String,
     onClick: () -> Unit
 ) {
     val colors = DynovaTheme.colors
@@ -3540,6 +3543,7 @@ private fun TimerToggleButton(
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
             .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)
             .padding(horizontal = 14.dp)
+            .testTag(testTag)
             .dynovaPressable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)

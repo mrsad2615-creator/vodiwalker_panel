@@ -23,7 +23,9 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -3583,10 +3585,16 @@ private fun TimerToggleButton(
     onClick: () -> Unit
 ) {
     val colors = DynovaTheme.colors
+    val interactionSource = remember { MutableInteractionSource() }
     Row(
         modifier = modifier
             .height(44.dp)
-            .dynovaPressable(onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = androidx.compose.ui.semantics.Role.Button,
+                onClick = onClick
+            )
             .clip(RoundedCornerShape(999.dp))
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
             .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)

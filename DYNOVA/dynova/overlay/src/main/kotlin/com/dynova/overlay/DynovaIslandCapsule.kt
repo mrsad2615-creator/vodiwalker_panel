@@ -3377,7 +3377,6 @@ private fun ExpandedTimerContent(
     sampleMode: Boolean
 ) {
     val colors = DynovaTheme.colors
-    var sampleInteractionCount by remember(timer.timerId) { mutableIntStateOf(0) }
     var sampleRunning by remember(timer.timerId) { mutableStateOf(timer.isRunning) }
     var sampleBaseDisplayMs by remember(timer.timerId) {
         mutableLongStateOf(computeTimerDisplayMs(timer, coordinator.clock.elapsedRealtime()))
@@ -3414,7 +3413,6 @@ private fun ExpandedTimerContent(
         Modifier.fillMaxWidth().testTag("timer_console"),
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        Spacer(Modifier.size(0.dp).testTag("timer_action_revision_$sampleInteractionCount"))
         // Match the web ChronoConsole hierarchy: activity title/status, a wide time stage,
         // three compact readings, a linear remaining-time spine, then the action row.
         Row(Modifier.fillMaxWidth().testTag("timer_header"), verticalAlignment = Alignment.CenterVertically,
@@ -3542,7 +3540,6 @@ private fun ExpandedTimerContent(
                     testTag = if (isRunning) "timer_button_pause" else "timer_button_resume",
                     modifier = Modifier.weight(1f),
                     onClick = {
-                        sampleInteractionCount++
                         if (sampleMode) {
                             sampleBaseDisplayMs = displayMs
                             sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
@@ -3558,7 +3555,6 @@ private fun ExpandedTimerContent(
                     modifier = Modifier.width(85.dp),
                     horizontalPadding = 8.dp,
                     onClick = {
-                        sampleInteractionCount++
                         if (sampleMode) {
                             sampleBaseDisplayMs = (sampleBaseDisplayMs + 60_000L).coerceAtMost(timer.totalDurationMs)
                             sampleAnchorElapsedMs = coordinator.clock.elapsedRealtime()
@@ -3570,7 +3566,6 @@ private fun ExpandedTimerContent(
                 size = 44.dp, iconSize = 17.dp, enabled = true, prominent = false,
                 description = if (isFa) "توقف" else "Stop",
                 onClick = {
-                    sampleInteractionCount++
                     if (sampleMode) coordinator.stopTestMode() else coordinator.timerEngine.stopAndClear()
                 })
         }

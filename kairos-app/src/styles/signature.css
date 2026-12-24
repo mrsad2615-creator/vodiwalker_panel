@@ -51,8 +51,6 @@
 :root[data-section='settings'] { --sig-h: 225; }
 :root[data-section='focus'] { --sig-h: 245; }
 :root[data-section='knowledge'] { --sig-h: 268; }
-:root[data-section='journal'] { --sig-h: 105; }
-:root[data-section='reminders'] { --sig-h: 128; }
 
 /* Crossing rooms morphs the colour instead of snapping it (OKLab interpolation
    of the registered colours, so no rainbow detour through unrelated hues). */

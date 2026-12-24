@@ -14,7 +14,7 @@ import { contrastRatio } from '@/lib/theme';
 
 /**
  * The hybrid palette: one interactive accent everywhere, plus one decorative
- * signature hue per room. These tests keep the fourteen hues one family, keep the
+ * signature hue per room. These tests keep the twelve hues one family, keep the
  * CSS twin in sync with the TypeScript table, and keep signatures out of
  * controls (fill, border, text and focus rings stay on the user's accent).
  */
@@ -26,10 +26,10 @@ const CANVAS = '#0A0A0C';
 const ROOMS = Object.keys(SECTION_IDENTITIES) as Array<keyof typeof SECTION_IDENTITIES>;
 
 describe('section signature hues', () => {
-  it('gives each of the fourteen rooms its own hue, at least 20° from every other', () => {
+  it('gives each of the twelve rooms its own hue, at least 20° from every other', () => {
     expect(Object.keys(SIGNATURE_HUES).sort()).toEqual([...ROOMS].sort());
     const hues = Object.values(SIGNATURE_HUES);
-    expect(new Set(hues).size).toBe(14);
+    expect(new Set(hues).size).toBe(12);
     for (let i = 0; i < hues.length; i += 1) {
       for (let j = i + 1; j < hues.length; j += 1) expect(hueDistance(hues[i], hues[j])).toBeGreaterThanOrEqual(20);
     }

@@ -31,9 +31,6 @@ export const SIGNATURE_HUES: Record<NavTab, number> = {
   settings: 225,
   focus: 245,
   knowledge: 268,
-  // R21: the two new rooms take the widest gap in the wheel (85 → 150).
-  journal: 105,
-  reminders: 128,
 };
 
 /** Main signature tone: glows, scene strokes, aurora. */

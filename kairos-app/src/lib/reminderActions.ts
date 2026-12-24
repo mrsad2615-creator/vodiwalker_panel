@@ -1,6 +1,7 @@
 import type { ReminderSource, UserSettings } from '@/types/domain';
 import { completeFromReminder, logReminderEvent, postponeFromReminder, snoozeFromReminder } from './reminderStore';
 import { scheduleSnoozedAlert, SNOOZE_MINUTES } from './notifications';
+import type { RoomLink } from './roomLinks';
 
 /**
  * What a tap on a native notification button does. Every action goes through
@@ -34,6 +35,17 @@ export function readKairosExtra(extra: unknown): KairosNotificationExtra | null 
   if (typeof record.habitId === 'string') return { source: 'habit', entityId: record.habitId, title: '' };
   if (typeof record.reminderId === 'string') return { source: 'custom', entityId: record.reminderId, title: '' };
   return null;
+}
+
+/**
+ * Where a plain tap on a notification opens: the item's own room. A custom
+ * reminder has no room; its card lives in Settings → «روی گوشی» (R22), reached
+ * through the room-link hand-off.
+ */
+export function reminderTapTarget(source: ReminderSource): { tab: 'tasks' | 'habits' | 'settings'; link: RoomLink | null } {
+  if (source === 'task') return { tab: 'tasks', link: null };
+  if (source === 'habit') return { tab: 'habits', link: null };
+  return { tab: 'settings', link: 'reminders' };
 }
 
 export type ReminderActionResult = 'done' | 'snoozed' | 'postponed' | 'opened' | 'ignored';

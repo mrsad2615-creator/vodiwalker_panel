@@ -27,8 +27,11 @@ const ROOM_PAGES = [
   'features/projects/ProjectsPage.tsx',
   'features/settings/SettingsPage.tsx',
   'features/tasks/TasksPage.tsx',
-  'features/journal/JournalPage.tsx',
-  'features/reminders/RemindersPage.tsx',
+];
+/** R21 features that live inside a room (R22): the journal sheet on Home, the reminder cards in Settings. */
+const ROOM_PARTS = [
+  'features/journal/JournalView.tsx',
+  'features/reminders/ReminderCenter.tsx',
 ];
 
 function sources(overrides: Partial<StageSources> = {}): StageSources {
@@ -60,7 +63,7 @@ afterEach(() => {
 describe('room scenes', () => {
   it('keeps artwork out of every room and puts the command stage in the home hero', () => {
     const src = join(process.cwd(), 'src');
-    for (const page of ROOM_PAGES) {
+    for (const page of [...ROOM_PAGES, ...ROOM_PARTS]) {
       const text = readFileSync(join(src, page), 'utf8');
       expect(text, page).not.toMatch(/\bscene=\{/);
       expect(text, page).not.toMatch(/from '@\/components\/scenes\/[A-Za-z]+Scene'/);

@@ -5,6 +5,9 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '@/lib/db';
 import { buildSearchIndex, searchEverything, type SearchResult } from '@/lib/search';
 import { useApp } from '@/context/AppContext';
+import { getTodayKey } from '@/lib/date';
+import { requestJournalDay } from '@/lib/journalFocus';
+import { requestRoomLink } from '@/lib/roomLinks';
 
 const KIND_LABEL: Record<SearchResult['kind'], string> = {
   section: 'بخش',
@@ -59,6 +62,9 @@ export function SearchSheet({ open, onClose }: SearchSheetProps) {
   }, [query]);
 
   const choose = (result: SearchResult) => {
+    // The journal opens over Home and the reminders inside Settings; the request waits for that room to mount.
+    if (result.opens === 'journal') requestJournalDay(getTodayKey());
+    if (result.opens === 'reminders') requestRoomLink('reminders');
     setActiveTab(result.tab);
     onClose();
   };

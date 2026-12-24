@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { revealLinkedControl, useRoomLink, type RoomLink } from '@/lib/roomLinks';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { requestRoomLink, revealLinkedControl, useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { m } from 'framer-motion';
 import { AlertCircle, ArrowUpLeft, Check, ChevronLeft, Planet, Plus, Timer } from '@/components/ui/icons';
 import type { Goal, Habit, HabitLog, Task } from '@/types/domain';
@@ -62,7 +62,8 @@ import type { HomeMode } from '@/types/domain';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { CommandStage } from '@/components/gl/CommandStage';
-import { requestJournalDay } from '@/lib/journalFocus';
+import { clearJournalDay, JOURNAL_DAY_EVENT, peekJournalDay } from '@/lib/journalFocus';
+import { ModalSheet } from '@/components/ui/ModalSheet';
 import { FunctionOverview, SystemStatusPanel } from './HomeOverview';
 import { sectionEyebrow } from '@/lib/sections';
 import { GoalModal } from './GoalModal';
@@ -77,6 +78,8 @@ import { RecentTimeChanges } from './RecentTimeChanges';
 import { readStoredMode, storeMode } from '@/lib/homeMode';
 
 const HOME_LINKS: readonly RoomLink[] = ['home-layout'];
+// «ژورنال امروز» opens over Home; its code loads only when it is first opened.
+const JournalView = lazy(() => import('@/features/journal/JournalView').then((module) => ({ default: module.JournalView })));
 
 export function DashboardPage() {
   const { setActiveTab, openCreateTask, openEditTask, settings, pushToast } = useApp();
@@ -105,6 +108,34 @@ export function DashboardPage() {
 
   const todayKey = getTodayKey();
   const dateInfo = useMemo(() => formatJalaaliFull(todayKey), [todayKey]);
+
+  // «ژورنال امروز» (R22: part of Home, opened from its card). A day requested
+  // before Home mounted (global search) is taken here; later requests arrive
+  // as an event. The day survives closing so the sheet does not empty while
+  // it slides away.
+  const [journalOpen, setJournalOpen] = useState(() => peekJournalDay() !== null);
+  const [journalDay, setJournalDay] = useState(() => peekJournalDay() ?? todayKey);
+  useEffect(() => {
+    clearJournalDay();
+    const onDay = (event: Event) => {
+      const next = (event as CustomEvent<string>).detail;
+      if (typeof next !== 'string') return;
+      setJournalDay(next);
+      setJournalOpen(true);
+      clearJournalDay();
+    };
+    window.addEventListener(JOURNAL_DAY_EVENT, onDay);
+    return () => window.removeEventListener(JOURNAL_DAY_EVENT, onDay);
+  }, []);
+  const openJournalDay = (dateKey: string) => {
+    setJournalDay(dateKey);
+    setJournalOpen(true);
+  };
+  // Reminders live in Settings → «روی گوشی»; the link opens that card.
+  const openReminders = () => {
+    requestRoomLink('reminders');
+    setActiveTab('settings');
+  };
 
   const tasks = useTasks();
   const habits = useHabits();
@@ -190,10 +221,6 @@ export function DashboardPage() {
     }),
     [tasks, habits, habitLogs, focusSessions, journal, moments, settings.dailyTaskGoal, settings.dailyFocusGoalMinutes]
   );
-  const openJournalDay = (dateKey: string) => {
-    requestJournalDay(dateKey);
-    setActiveTab('journal');
-  };
   const projects = useProjects();
   const stages = useProjectStages();
   const insights = useMemo(
@@ -493,11 +520,18 @@ export function DashboardPage() {
         settings={settings}
         dense={boardMode === 'compact'}
         onOpen={setActiveTab}
+        onOpenJournal={() => openJournalDay(todayKey)}
+        onOpenReminders={openReminders}
         onOpenGoals={() => setActiveTab('analytics')}
       />
 
       {/* ── JOURNAL — the day, in your own words ────────────────────────────── */}
-      <JournalCard />
+      <JournalCard onOpenJournal={() => openJournalDay(todayKey)} />
+      <ModalSheet open={journalOpen} onClose={() => setJournalOpen(false)} title="ژورنال" subtitle="روزهایت به زبان خودت؛ فقط روی همین دستگاه.">
+        <Suspense fallback={<p className="jr-muted">در حال باز کردن ژورنال…</p>}>
+          <JournalView dateKey={journalDay} onDateKeyChange={setJournalDay} />
+        </Suspense>
+      </ModalSheet>
       <RecentTimeChanges />
 
       {/* ── OVERDUE — clear, calm, and large enough to act on ─────────────── */}
@@ -539,6 +573,7 @@ export function DashboardPage() {
         reminders={reminders}
         defaultOpen={boardMode === 'detailed'}
         onOpen={setActiveTab}
+        onOpenReminders={openReminders}
       />
 
       {!settings.hasSampleData && <SampleDataControl />}

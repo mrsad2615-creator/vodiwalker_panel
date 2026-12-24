@@ -28,10 +28,14 @@ interface OverviewProps {
   settings: UserSettings;
   dense?: boolean;
   onOpen: (tab: NavTab) => void;
+  /** «ژورنال امروز» opens over Home. */
+  onOpenJournal: () => void;
+  /** Reminders live in Settings → «روی گوشی». */
+  onOpenReminders: () => void;
   onOpenGoals: () => void;
 }
 
-export function FunctionOverview({ tasks, habits, habitLogs, focusSessions, goals, moments, reminders, settings, dense, onOpen, onOpenGoals }: OverviewProps) {
+export function FunctionOverview({ tasks, habits, habitLogs, focusSessions, goals, moments, reminders, settings, dense, onOpen, onOpenJournal, onOpenReminders, onOpenGoals }: OverviewProps) {
   const todayKey = getTodayKey();
   const data = useMemo(() => {
     const open = tasks.filter((task) => !task.archived && task.status !== 'completed');
@@ -61,8 +65,8 @@ export function FunctionOverview({ tasks, habits, habitLogs, focusSessions, goal
     { id: 'tasks', icon: CheckSquare, label: 'کارها', value: `${fa(data.doneToday)} انجام`, sub: data.overdue ? `${fa(data.overdue)} عقب‌افتاده` : `${fa(data.dueToday)} باز برای امروز`, warn: data.overdue > 0, go: () => onOpen('tasks') },
     { id: 'habits', icon: Flame, label: 'عادت‌ها', value: data.scheduled ? `${fa(data.habitsDone)} از ${fa(data.scheduled)}` : '—', sub: data.scheduled ? 'برنامهٔ امروز' : 'برای امروز برنامه‌ای نیست', go: () => onOpen('habits') },
     { id: 'focus', icon: Timer, label: 'تمرکز', value: `${fa(data.focusMinutes)} دقیقه`, sub: `هدف ${fa(settings.dailyFocusGoalMinutes)}`, go: () => onOpen('focus') },
-    { id: 'journal', icon: NotePencil, label: 'ژورنال', value: `${fa(data.momentsToday)} لحظه`, sub: 'امروز', go: () => onOpen('journal') },
-    { id: 'reminders', icon: BellRinging, label: 'یادآورها', value: `${fa(data.remindersLeft)} مانده`, sub: settings.notificationsEnabled ? 'تا پایان امروز' : 'خاموش', warn: !settings.notificationsEnabled, go: () => onOpen('reminders') },
+    { id: 'journal', icon: NotePencil, label: 'ژورنال', value: `${fa(data.momentsToday)} لحظه`, sub: 'امروز', go: onOpenJournal },
+    { id: 'reminders', icon: BellRinging, label: 'یادآورها', value: `${fa(data.remindersLeft)} مانده`, sub: settings.notificationsEnabled ? 'تا پایان امروز' : 'خاموش', warn: !settings.notificationsEnabled, go: onOpenReminders },
     { id: 'goals', icon: Target, label: 'اهداف', value: data.activeGoals ? `${fa(data.activeGoals)} فعال` : '—', sub: data.goalProgress === null ? 'هدفی تعریف نشده' : `میانگین ${faPercent(data.goalProgress)}٪`, go: onOpenGoals },
     { id: 'achievements', icon: Trophy, label: 'دستاوردها', value: `${fa(data.completedGoals)} هدف`, sub: data.bestStreak ? `بهترین زنجیره ${fa(data.bestStreak)} روز` : 'هنوز زنجیره‌ای نیست', go: () => onOpen('analytics') },
   ];
@@ -99,6 +103,8 @@ interface StatusProps {
   /** Progressive reveal: closed on the compact and cinematic boards, open on the detailed one. */
   defaultOpen: boolean;
   onOpen: (tab: NavTab) => void;
+  /** Reminder issues open Settings → «روی گوشی» at the reminder cards. */
+  onOpenReminders: () => void;
 }
 
 function bytesText(bytes: number): string {
@@ -115,7 +121,7 @@ const PERMISSION_TEXT: Record<NotificationPermissionState, string> = {
   unsupported: 'در این محیط نیست',
 };
 
-export function SystemStatusPanel({ settings, tasks, habits, habitLogs, reminders, defaultOpen, onOpen }: StatusProps) {
+export function SystemStatusPanel({ settings, tasks, habits, habitLogs, reminders, defaultOpen, onOpen, onOpenReminders }: StatusProps) {
   const [status, setStatus] = useState<SystemStatus | null>(null);
   const [tick, setTick] = useState(0);
   const sync = useSyncExternalStore(subscribeReminderSync, readReminderSyncStatus, readReminderSyncStatus);
@@ -163,7 +169,7 @@ export function SystemStatusPanel({ settings, tasks, habits, habitLogs, reminder
               {issues.map((issue) => (
                 <li key={issue.id} data-severity={issue.severity}>
                   <span>{issue.label}</span>
-                  <button type="button" className="hs-link" onClick={() => onOpen(issue.action)}>رسیدگی</button>
+                  <button type="button" className="hs-link" onClick={() => (issue.action === 'reminders' ? onOpenReminders() : onOpen(issue.action))}>رسیدگی</button>
                 </li>
               ))}
             </ul>

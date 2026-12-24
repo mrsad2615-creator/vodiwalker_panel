@@ -1,4 +1,4 @@
-import type { NavTab, UserSettings } from '@/types/domain';
+import type { UserSettings } from '@/types/domain';
 import { db } from './db';
 import { readStorageHealth, type StorageHealth } from './storageHealth';
 import type { NotificationPermissionState } from './notifications';
@@ -14,7 +14,8 @@ export interface StatusIssue {
   id: 'backup-never' | 'backup-stale' | 'storage-full' | 'storage-evictable' | 'notifications-blocked' | 'reminders-off';
   label: string;
   severity: 'warn' | 'error';
-  action: NavTab;
+  /** Where «رسیدگی» goes: Settings, or its reminder cards in «روی گوشی». */
+  action: 'settings' | 'reminders';
 }
 
 export interface SystemStatus {

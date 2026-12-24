@@ -47,14 +47,16 @@ export const SETTINGS_GROUP_LABELS: Record<string, string> = Object.fromEntries(
   SETTINGS_SECTIONS.map((section) => [section.id, section.label]),
 );
 
+/** Links a settings entry may route to: every room link except the one into Settings itself. */
+export type SettingsRoute = Exclude<RoomLink, 'reminders'>;
+
 /** Where a routed result opens, as the badge beside it says. */
-export const SETTINGS_ROUTE_LABELS: Record<RoomLink, string> = {
+export const SETTINGS_ROUTE_LABELS: Record<SettingsRoute, string> = {
   'focus-timers': 'در بخش تمرکز',
   'focus-auto-advance': 'در بخش تمرکز',
   'focus-dnd': 'در بخش تمرکز',
   dock: 'در «همهٔ بخش‌ها»',
   'home-layout': 'در خانه',
-  'reminder-voice': 'در بخش یادآورها',
 };
 
 interface EntryBase {
@@ -71,7 +73,7 @@ export interface RowEntry extends EntryBase {
 }
 
 export interface RouteEntry extends EntryBase {
-  route: RoomLink;
+  route: SettingsRoute;
   group?: undefined;
 }
 
@@ -87,7 +89,11 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
 
   { id: 'notification-permission', label: 'مجوز اعلان سیستم', group: 'settings-device', keywords: ['مجوز', 'دسترسی', 'اعلان', 'permission'] },
   { id: 'reminders', label: 'یادآوری کارها و پایان تمرکز', group: 'settings-device', keywords: ['اعلان', 'نوتیفیکیشن', 'یادآور', 'notification', 'reminder'] },
-  { id: 'reminder-room', label: 'برنامه، لحن و ساعت سکوت یادآورها', group: 'settings-device', keywords: ['برنامه یادآور', 'تاریخچه', 'وضعیت ارسال', 'تعویق', 'snooze'] },
+  { id: 'reminder-plan', label: 'برنامهٔ یادآورها', group: 'settings-device', keywords: ['برنامه یادآور', 'یادآور تازه', 'یادآور جدید', 'تعویق', 'انجام شد', 'snooze', 'agenda'] },
+  { id: 'reminder-custom', label: 'یادآورهای خودت', group: 'settings-device', keywords: ['یادآور شخصی', 'یادآور تکراری', 'تماس', 'custom reminder'] },
+  { id: 'reminder-tone', label: 'لحن یادآورها', group: 'settings-device', keywords: ['لحن', 'ملایم', 'جدی', 'شوخ', 'پیام', 'tone'] },
+  { id: 'quiet-hours', label: 'ساعت سکوت یادآورها', group: 'settings-device', keywords: ['ساعت سکوت', 'شب', 'خواب', 'quiet'] },
+  { id: 'reminder-history', label: 'وضعیت ارسال و تاریخچهٔ یادآورها', group: 'settings-device', keywords: ['تاریخچه', 'وضعیت ارسال', 'صف اعلان', 'history', 'delivery'] },
   { id: 'sound', label: 'صدای زنگ', group: 'settings-device', keywords: ['صدا', 'زنگ', 'آلارم', 'sound', 'alarm'] },
   { id: 'haptics', label: 'بازخورد لمسی', group: 'settings-device', keywords: ['لرزش', 'ویبره', 'haptic', 'vibration'] },
   { id: 'widget-titles', label: 'عنوان‌ها روی ویجت', group: 'settings-device', nativeOnly: true, keywords: ['ویجت', 'صفحه اصلی', 'widget', 'home screen', 'حریم'] },
@@ -117,8 +123,6 @@ export const SETTINGS_INDEX: SettingsEntry[] = [
   { id: 'dnd', label: 'بدون مزاحمت هنگام تمرکز', route: 'focus-dnd', nativeOnly: true, keywords: ['مزاحمت', 'سکوت', 'بی‌صدا', 'dnd', 'silent'] },
   { id: 'dock', label: 'میان‌برهای نوار پایین', route: 'dock', keywords: ['میانبر', 'نوار', 'منو', 'dock', 'shortcut', 'tab'] },
   { id: 'home-layout', label: 'چیدمان صفحهٔ خانه', route: 'home-layout', keywords: ['خانه', 'داشبورد', 'چیدمان', 'نما', 'home', 'layout'] },
-  { id: 'reminder-tone', label: 'لحن یادآورها', route: 'reminder-voice', keywords: ['لحن', 'ملایم', 'جدی', 'یادآور', 'پیام', 'tone'] },
-  { id: 'quiet-hours', label: 'ساعت سکوت یادآورها', route: 'reminder-voice', keywords: ['ساعت سکوت', 'شب', 'خواب', 'quiet'] },
 ];
 
 /** Folds the spellings people mix up: Arabic ي/ك, ZWNJ, diacritics, hamza seat. */

@@ -29,8 +29,6 @@ const ROOMS: { label: string; flagship: string }[] = [
   { label: 'تحلیل عملکرد', flagship: 'analytics' },
   { label: 'تنظیمات', flagship: 'settings' },
   { label: 'خزانه دانش', flagship: 'knowledge' },
-  { label: 'ژورنال', flagship: 'journal' },
-  { label: 'یادآورها', flagship: 'reminders' },
 ];
 
 // Built by concatenation so this file never matches its own scan.
@@ -75,7 +73,7 @@ describe('section characters are gone', () => {
     expect(existsSync(join(process.cwd(), 'public', 'study-' + 'mascot-cutout.png'))).toBe(false);
   });
 
-  it('opens all fourteen rooms without a character, each with one flagship hero and one h1', async () => {
+  it('opens all twelve rooms without a character, each with one flagship hero and one h1', async () => {
     render(<App />);
     fireEvent.click(screen.getByRole('status', { name: /kairos/i }));
     await completeFirstRun();

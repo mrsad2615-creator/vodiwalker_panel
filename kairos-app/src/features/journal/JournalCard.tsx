@@ -21,8 +21,9 @@ import { JournalSheet } from './JournalSheet';
  * The streak line is the reason this card earns its space: it turns a note-taking
  * feature into a habit with a visible chain.
  */
-export function JournalCard() {
-  const { settings, pushToast, setActiveTab } = useApp();
+/** Home's «ژورنال امروز» card; «لحظه‌ها و تاریخچه» opens the full journal over Home. */
+export function JournalCard({ onOpenJournal }: { onOpenJournal: () => void }) {
+  const { settings, pushToast } = useApp();
   const entries = useJournal();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [quickEntry, setQuickEntry] = useState<JournalEntry | null>(null);
@@ -120,7 +121,7 @@ export function JournalCard() {
           <span className="flex items-center gap-1">
             <button
               type="button"
-              onClick={() => setActiveTab('journal')}
+              onClick={onOpenJournal}
               className="min-h-11 px-2 text-xs font-semibold text-[var(--text-2)]"
             >
               لحظه‌ها و تاریخچه

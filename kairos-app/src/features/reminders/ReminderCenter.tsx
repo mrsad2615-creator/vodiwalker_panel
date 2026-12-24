@@ -1,17 +1,17 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import type { KairosReminder, RecurrenceRule, ReminderPriority, ReminderLogEvent } from '@/types/domain';
-import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { ConfirmDeleteButton } from '@/components/ui/ConfirmDeleteButton';
 import { JalaliDatePicker } from '@/components/ui/JalaliDatePicker';
-import { BellRinging, BellSimpleZ, BellSlash, Check, ChevronDown, Edit3, MoonStars, Plus, Trash2 } from '@/components/ui/icons';
+import {
+  BellRinging, BellSimpleZ, Check, ChevronDown, ClockCounterClockwise, Edit3, ListChecks, MoonStars, Plus, Trash2, type PhosphorIcon,
+} from '@/components/ui/icons';
+import { SettingList } from '@/components/settings/kit';
 import { useApp } from '@/context/AppContext';
+import { settingRowId } from '@/features/settings/settingsIndex';
 import { updateSettings } from '@/lib/db';
 import { addDays, formatJalaaliShort, getTodayKey } from '@/lib/date';
 import { RECURRENCE_LABELS } from '@/lib/format';
-import {
-  getNotificationPermission, readDeviceReminderCounts, readReminderSyncStatus, requestNotificationPermission,
-  SNOOZE_MINUTES, subscribeReminderSync, type NotificationPermissionState,
-} from '@/lib/notifications';
+import { readDeviceReminderCounts, readReminderSyncStatus, SNOOZE_MINUTES, subscribeReminderSync } from '@/lib/notifications';
 import { fa, faClock } from '@/lib/persianDigits';
 import { useHabitLogs, useHabits, useReminderLog, useReminders, useTasks } from '@/lib/queries';
 import { AGENDA_META, agendaBucket, planReminders, type AgendaBucket, type PlannedReminder } from '@/lib/reminderPlan';
@@ -19,19 +19,20 @@ import { composeMessage, TONE_META } from '@/lib/reminderVoice';
 import {
   completeFromReminder, createReminder, deleteReminder, postponeFromReminder, snoozeFromReminder, updateReminder,
 } from '@/lib/reminderStore';
-import { sectionEyebrow } from '@/lib/sections';
-import { revealLinkedControl, useRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { Capacitor } from '@capacitor/core';
 
 /**
- * The reminders room: everything KAIROS will say, when, and in what voice.
- * Compact by default — each alert is one line that opens into its message
- * and actions. Delivery numbers come from the system itself (alerts waiting,
- * alerts in the tray, the last sync), never from guesses.
+ * The reminders, inside Settings → «روی گوشی» (R22: reminders were always a
+ * Settings matter, so this is that row upgraded, not a room of its own).
+ * Four tap-to-open cards: what KAIROS will say in the next seven days (each
+ * alert is one line that opens into its message and actions), the reminders
+ * you made, tone and quiet hours, and delivery with its history. The system
+ * permission and the on/off switch stay the rows above; they are not repeated.
+ * Delivery numbers come from the system itself (alerts waiting, the last
+ * sync), never from guesses. Settings search lands on each card by its row id.
  */
 
 const BUCKETS: AgendaBucket[] = ['missed', 'soon', 'today', 'tomorrow', 'later'];
-const REMINDER_LINKS: readonly RoomLink[] = ['reminder-voice'];
 const SOURCE_LABEL = { task: 'کار', habit: 'عادت', custom: 'یادآور' } as const;
 const EVENT_LABEL: Record<ReminderLogEvent, string> = {
   scheduled: 'زمان‌بندی شد',
@@ -42,12 +43,6 @@ const EVENT_LABEL: Record<ReminderLogEvent, string> = {
   postponed: 'به فردا رفت',
   deferred: 'به بعد از ساعت سکوت رفت',
   skipped: 'امروز نه',
-};
-const PERMISSION_LABEL: Record<NotificationPermissionState, string> = {
-  granted: 'اجازه دارد',
-  denied: 'مسدود',
-  prompt: 'هنوز پرسیده نشده',
-  unsupported: 'پشتیبانی نمی‌شود',
 };
 
 const faDate = (value: string) => value.replace(/\d+/g, (digit) => fa(digit));
@@ -73,7 +68,7 @@ function useNow(stepMs = 30_000): Date {
   return now;
 }
 
-export function RemindersPage() {
+export function ReminderCenter() {
   const { settings, pushToast, openEditTask, setActiveTab } = useApp();
   const tasks = useTasks();
   const habits = useHabits();
@@ -82,18 +77,15 @@ export function RemindersPage() {
   const log = useReminderLog();
   const now = useNow();
   const todayKey = getTodayKey(now);
-  const [permission, setPermission] = useState<NotificationPermissionState>('unsupported');
   const [device, setDevice] = useState<{ pending: number; delivered: number | null } | null>(null);
   const sync = useSyncExternalStore(subscribeReminderSync, readReminderSyncStatus, readReminderSyncStatus);
   const [open, setOpen] = useState<string | null>(null);
   const [editing, setEditing] = useState<KairosReminder | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  // Settings search («لحن یادآورها», «ساعت سکوت») lands on the voice card.
-  useRoomLink(REMINDER_LINKS, () => revealLinkedControl('rm-voice'));
+  const planRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
     let alive = true;
-    void getNotificationPermission().then((state) => { if (alive) setPermission(state); });
     void readDeviceReminderCounts().then((counts) => { if (alive) setDevice(counts); });
     return () => { alive = false; };
   }, [sync, settings.notificationsEnabled]);
@@ -113,12 +105,9 @@ export function RemindersPage() {
   }, [plan, now]);
   const todayCount = plan.filter((row) => agendaBucket(row.at, now) !== 'tomorrow' && agendaBucket(row.at, now) !== 'later').length;
   const native = Capacitor.isNativePlatform();
-
-  const askPermission = async () => {
-    const state = await requestNotificationPermission();
-    setPermission(state);
-    if (state === 'granted' && !settings.notificationsEnabled) await updateSettings({ notificationsEnabled: true });
-  };
+  const active = reminders.filter((row) => row.active).length;
+  const tone = settings.reminderTone ?? 'auto';
+  const quiet = settings.quietHoursEnabled ? `${fa(settings.quietStart ?? '23:00')} تا ${fa(settings.quietEnd ?? '07:00')}` : 'خاموش';
 
   const act = async (row: PlannedReminder, action: 'done' | 'snooze' | 'later') => {
     const target = { source: row.source, entityId: row.entityId, title: row.title, dateKey: row.key.split(':').pop() };
@@ -137,137 +126,170 @@ export function RemindersPage() {
     }
   };
 
+  // The form sits in the plan card; «ویرایش» in «یادآورهای خودت» opens that card and brings the form into view.
+  const edit = (row: KairosReminder | null) => {
+    setEditing(row);
+    setFormOpen(true);
+    if (planRef.current) planRef.current.open = true;
+    window.requestAnimationFrame(() => planRef.current?.querySelector('.rm-form')?.scrollIntoView?.({ block: 'nearest' }));
+  };
+
+  const deliverySummary = native
+    ? `${device ? fa(device.pending) : '—'} در صف دستگاه، ${fa(log.length)} رویداد${sync.ok ? '' : '، همگام‌سازی ناموفق'}`
+    : `فقط با برنامهٔ باز، ${fa(log.length)} رویداد`;
+
   return (
-    <div className="rm-page space-y-4 pb-2">
-      <FlagshipHero
-        section="reminders"
-        icon={BellRinging}
-        eyebrow={sectionEyebrow('reminders')}
-        title="یادآورها"
-        meta={<span>هر یادآور از وضعیت واقعی همان کار حرف می‌زند؛ با لحنی که خودت انتخاب می‌کنی.</span>}
-        stats={[
-          { label: 'امروز', value: fa(todayCount), tone: 'accent' },
-          { label: 'هفت روز آینده', value: fa(plan.length) },
-          { label: 'یادآورهای خودت', value: fa(reminders.filter((row) => row.active).length) },
-        ]}
-      />
-
-      <section className="rm-status flagship-panel" aria-labelledby="rm-status-title">
-        <h2 id="rm-status-title" className="rm-h2">وضعیت ارسال</h2>
-        <dl className="rm-facts">
-          <div><dt>اجازهٔ اعلان</dt><dd data-state={permission}>{PERMISSION_LABEL[permission]}</dd></div>
-          <div><dt>یادآورها</dt><dd>{settings.notificationsEnabled ? 'روشن' : 'خاموش'}</dd></div>
-          {native ? (
-            <>
-              <div><dt>در صف دستگاه</dt><dd>{device ? fa(device.pending) : '—'}</dd></div>
-              <div><dt>در نوار اعلان</dt><dd>{device?.delivered != null ? fa(device.delivered) : '—'}</dd></div>
-              <div><dt>آخرین همگام‌سازی</dt><dd>{sync.at ? `${clockOf(new Date(sync.at))}${sync.ok ? '' : '، خطا'}` : 'هنوز نه'}</dd></div>
-            </>
+    <div className="rm-page rm-center">
+      <SettingList label="یادآورها" footer="هر یادآور از وضعیت واقعی همان کار حرف می‌زند؛ با لحنی که خودت انتخاب می‌کنی.">
+        <Fold
+          anchor="reminder-plan"
+          foldRef={planRef}
+          icon={BellRinging}
+          title="برنامهٔ یادآورها"
+          summary={plan.length ? `امروز ${fa(todayCount)}، تا هفت روز ${fa(plan.length)}` : 'در هفت روز آینده یادآوری نیست'}
+          warn={!settings.notificationsEnabled && plan.length > 0}
+        >
+          {!settings.notificationsEnabled && plan.length > 0 && (
+            <p className="rm-warn" role="status">یادآورها خاموش‌اند؛ تا روشنشان نکنی، این‌ها فرستاده نمی‌شوند.</p>
+          )}
+          <div className="rm-head">
+            <button type="button" className="rm-btn rm-btn--primary" onClick={() => edit(null)}>
+              <Plus size={16} aria-hidden="true" />
+              <span>یادآور تازه</span>
+            </button>
+          </div>
+          {formOpen && (
+            <ReminderForm
+              key={editing?.id ?? 'new'}
+              initial={editing}
+              todayKey={todayKey}
+              onDone={() => { setFormOpen(false); setEditing(null); }}
+            />
+          )}
+          {plan.length === 0 ? (
+            <p className="rm-empty">
+              <BellSimpleZ size={18} aria-hidden="true" />
+              <span>در هفت روز آینده یادآوری نیست. برای کارها از ویرایش کار یادآور بگذار، برای عادت‌ها ساعت یادآوری، یا همین‌جا یک یادآور تازه بساز.</span>
+            </p>
           ) : (
-            <div className="rm-facts__wide"><dt>این مرورگر</dt><dd>اعلان فقط وقتی برنامه باز است فرستاده می‌شود؛ نسخهٔ اندروید زمان‌بندی دستگاه را دارد.</dd></div>
-          )}
-        </dl>
-        {!sync.ok && <p className="rm-warn" role="status">آخرین همگام‌سازی {SYNC_SOURCE[(sync.error ?? '').split(':')[0]] ?? 'یادآورها'} با سیستم ناموفق بود؛ با تغییر بعدی دوباره امتحان می‌شود.</p>}
-        <div className="rm-row">
-          <button type="button" className="rm-btn" aria-pressed={settings.notificationsEnabled} onClick={() => void updateSettings({ notificationsEnabled: !settings.notificationsEnabled })}>
-            {settings.notificationsEnabled ? <BellSlash size={16} aria-hidden="true" /> : <BellRinging size={16} aria-hidden="true" />}
-            <span>{settings.notificationsEnabled ? 'خاموش کردن یادآورها' : 'روشن کردن یادآورها'}</span>
-          </button>
-          {permission === 'prompt' && (
-            <button type="button" className="rm-btn rm-btn--primary" onClick={() => void askPermission()}>اجازهٔ اعلان بده</button>
-          )}
-          {permission === 'denied' && <p className="rm-hint">اعلان‌ها در تنظیمات دستگاه برای کایروس بسته‌اند؛ از همان‌جا بازشان کن.</p>}
-        </div>
-      </section>
-
-      <section className="rm-agenda" aria-labelledby="rm-agenda-title">
-        <div className="rm-head">
-          <h2 id="rm-agenda-title" className="rm-h2">برنامهٔ یادآورها</h2>
-          <button type="button" className="rm-btn rm-btn--primary" onClick={() => { setEditing(null); setFormOpen(true); }}>
-            <Plus size={16} aria-hidden="true" />
-            <span>یادآور تازه</span>
-          </button>
-        </div>
-        {formOpen && (
-          <ReminderForm
-            key={editing?.id ?? 'new'}
-            initial={editing}
-            todayKey={todayKey}
-            onDone={() => { setFormOpen(false); setEditing(null); }}
-          />
-        )}
-        {plan.length === 0 ? (
-          <p className="rm-empty">
-            <BellSimpleZ size={18} aria-hidden="true" />
-            <span>در هفت روز آینده یادآوری نیست. برای کارها از ویرایش کار یادآور بگذار، برای عادت‌ها ساعت یادآوری، یا همین‌جا یک یادآور تازه بساز.</span>
-          </p>
-        ) : (
-          BUCKETS.filter((bucket) => grouped.get(bucket)?.length).map((bucket) => (
-            <div key={bucket} className="rm-group" data-bucket={bucket}>
-              <h3 className="rm-h3">{AGENDA_META[bucket]} <span className="rm-count">{fa(grouped.get(bucket)!.length)}</span></h3>
-              <ul className="rm-list">
-                {grouped.get(bucket)!.map((row) => {
-                  const expanded = open === row.key;
-                  const custom = row.source === 'custom' ? reminders.find((item) => item.id === row.entityId) : undefined;
-                  const task = row.source === 'task' ? tasks.find((item) => item.id === row.entityId) : undefined;
-                  return (
-                    <li key={row.key} className="rm-card" data-expanded={expanded ? 'true' : undefined} data-priority={row.priority}>
-                      <button type="button" className="rm-card__toggle" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : row.key)}>
-                        <span className="rm-card__time">{whenLabel(row.at, todayKey)}</span>
-                        <span className="rm-card__title">{row.title}</span>
-                        <span className="rm-card__tags">
-                          <span className="rm-tag">{SOURCE_LABEL[row.source]}</span>
-                          <span className="rm-tag rm-tag--tone" data-tone={row.message.tone}>{TONE_META[row.message.tone].label}</span>
-                        </span>
-                        <ChevronDown size={16} aria-hidden="true" className="rm-card__chev" />
-                      </button>
-                      {expanded && (
-                        <div className="rm-card__body">
-                          <blockquote className="rm-message">
-                            <strong>{row.message.title}</strong>
-                            <span>{row.message.body}</span>
-                          </blockquote>
-                          {row.deferred && row.originalAt && <p className="rm-hint"><MoonStars size={14} aria-hidden="true" /> ساعت سکوت: از {clockOf(row.originalAt)} به {clockOf(row.at)} منتقل شد.</p>}
-                          <p className="rm-hint">چرا این لحن: {TONE_META[row.message.tone].hint}{row.voice.postponeCount ? `؛ ${fa(row.voice.postponeCount)} بار عقب افتاده` : ''}{row.voice.streak ? `؛ زنجیرهٔ ${fa(row.voice.streak)} روزه` : ''}</p>
-                          <div className="rm-actions">
-                            <button type="button" className="rm-btn rm-btn--primary" onClick={() => void act(row, 'done')}><Check size={16} aria-hidden="true" /><span>انجام شد</span></button>
-                            <button type="button" className="rm-btn" onClick={() => void act(row, 'snooze')}><span>{fa(SNOOZE_MINUTES)} دقیقه بعد</span></button>
-                            <button type="button" className="rm-btn" onClick={() => void act(row, 'later')}><span>{row.source === 'habit' ? 'امروز نه' : 'فردا'}</span></button>
-                            {task && <button type="button" className="rm-btn" onClick={() => openEditTask(task)}><Edit3 size={16} aria-hidden="true" /><span>ویرایش کار</span></button>}
-                            {row.source === 'habit' && <button type="button" className="rm-btn" onClick={() => setActiveTab('habits')}><span>رفتن به عادت‌ها</span></button>}
-                            {custom && <button type="button" className="rm-btn" onClick={() => { setEditing(custom); setFormOpen(true); }}><Edit3 size={16} aria-hidden="true" /><span>ویرایش یادآور</span></button>}
+            BUCKETS.filter((bucket) => grouped.get(bucket)?.length).map((bucket) => (
+              <div key={bucket} className="rm-group" data-bucket={bucket}>
+                <h3 className="rm-h3">{AGENDA_META[bucket]} <span className="rm-count">{fa(grouped.get(bucket)!.length)}</span></h3>
+                <ul className="rm-list">
+                  {grouped.get(bucket)!.map((row) => {
+                    const expanded = open === row.key;
+                    const custom = row.source === 'custom' ? reminders.find((item) => item.id === row.entityId) : undefined;
+                    const task = row.source === 'task' ? tasks.find((item) => item.id === row.entityId) : undefined;
+                    return (
+                      <li key={row.key} className="rm-card" data-expanded={expanded ? 'true' : undefined} data-priority={row.priority}>
+                        <button type="button" className="rm-card__toggle" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : row.key)}>
+                          <span className="rm-card__time">{whenLabel(row.at, todayKey)}</span>
+                          <span className="rm-card__title">{row.title}</span>
+                          <span className="rm-card__tags">
+                            <span className="rm-tag">{SOURCE_LABEL[row.source]}</span>
+                            <span className="rm-tag rm-tag--tone" data-tone={row.message.tone}>{TONE_META[row.message.tone].label}</span>
+                          </span>
+                          <ChevronDown size={16} aria-hidden="true" className="rm-card__chev" />
+                        </button>
+                        {expanded && (
+                          <div className="rm-card__body">
+                            <blockquote className="rm-message">
+                              <strong>{row.message.title}</strong>
+                              <span>{row.message.body}</span>
+                            </blockquote>
+                            {row.deferred && row.originalAt && <p className="rm-hint"><MoonStars size={14} aria-hidden="true" /> ساعت سکوت: از {clockOf(row.originalAt)} به {clockOf(row.at)} منتقل شد.</p>}
+                            <p className="rm-hint">چرا این لحن: {TONE_META[row.message.tone].hint}{row.voice.postponeCount ? `؛ ${fa(row.voice.postponeCount)} بار عقب افتاده` : ''}{row.voice.streak ? `؛ زنجیرهٔ ${fa(row.voice.streak)} روزه` : ''}</p>
+                            <div className="rm-actions">
+                              <button type="button" className="rm-btn rm-btn--primary" onClick={() => void act(row, 'done')}><Check size={16} aria-hidden="true" /><span>انجام شد</span></button>
+                              <button type="button" className="rm-btn" onClick={() => void act(row, 'snooze')}><span>{fa(SNOOZE_MINUTES)} دقیقه بعد</span></button>
+                              <button type="button" className="rm-btn" onClick={() => void act(row, 'later')}><span>{row.source === 'habit' ? 'امروز نه' : 'فردا'}</span></button>
+                              {task && <button type="button" className="rm-btn" onClick={() => openEditTask(task)}><Edit3 size={16} aria-hidden="true" /><span>ویرایش کار</span></button>}
+                              {row.source === 'habit' && <button type="button" className="rm-btn" onClick={() => setActiveTab('habits')}><span>رفتن به عادت‌ها</span></button>}
+                              {custom && <button type="button" className="rm-btn" onClick={() => edit(custom)}><Edit3 size={16} aria-hidden="true" /><span>ویرایش یادآور</span></button>}
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))
-        )}
-      </section>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))
+          )}
+        </Fold>
 
-      <VoiceSettings plan={plan} />
+        <Fold
+          anchor="reminder-custom"
+          icon={ListChecks}
+          title="یادآورهای خودت"
+          summary={reminders.length ? `${fa(active)} فعال${reminders.length > active ? `، ${fa(reminders.length - active)} خاموش یا تمام‌شده` : ''}` : 'هنوز یادآوری نساخته‌ای'}
+        >
+          {reminders.length > 0
+            ? <CustomList reminders={reminders} onEdit={edit} />
+            : <p className="rm-hint">یادآوری که خودت می‌سازی (مثلاً «تماس با مادر») این‌جا می‌آید. از دکمهٔ «یادآور تازه» در برنامهٔ یادآورها بساز.</p>}
+        </Fold>
 
-      {reminders.length > 0 && <CustomList reminders={reminders} onEdit={(row) => { setEditing(row); setFormOpen(true); }} />}
+        <Fold
+          anchor="reminder-tone"
+          icon={MoonStars}
+          title="لحن و ساعت سکوت"
+          summary={`لحن ${tone === 'gentle' ? 'همیشه ملایم' : 'متناسب با وضعیت'}، ساعت سکوت ${quiet}`}
+        >
+          <VoiceSettings plan={plan} />
+        </Fold>
 
-      <section className="rm-history flagship-panel" aria-labelledby="rm-history-title">
-        <h2 id="rm-history-title" className="rm-h2">تاریخچه</h2>
-        {log.length === 0 ? (
-          <p className="rm-hint">هنوز رویدادی ثبت نشده. هر «انجام شد»، تعویق یا ارسال اینجا می‌آید (فقط روی همین دستگاه).</p>
-        ) : (
-          <ol className="rm-log">
-            {log.slice(0, 30).map((row) => (
-              <li key={row.id}>
-                <time dateTime={row.at}>{whenLabel(new Date(row.at), todayKey)}</time>
-                <span className="rm-log__event">{EVENT_LABEL[row.event]}</span>
-                <span className="rm-log__title">{row.title || SOURCE_LABEL[row.source]}</span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+        <Fold anchor="reminder-history" icon={ClockCounterClockwise} title="وضعیت ارسال و تاریخچه" summary={deliverySummary} warn={!sync.ok}>
+          <dl className="rm-facts">
+            {native ? (
+              <>
+                <div><dt>در صف دستگاه</dt><dd>{device ? fa(device.pending) : '—'}</dd></div>
+                <div><dt>در نوار اعلان</dt><dd>{device?.delivered != null ? fa(device.delivered) : '—'}</dd></div>
+                <div><dt>آخرین همگام‌سازی</dt><dd>{sync.at ? `${clockOf(new Date(sync.at))}${sync.ok ? '' : '، خطا'}` : 'هنوز نه'}</dd></div>
+              </>
+            ) : (
+              <div className="rm-facts__wide"><dt>این مرورگر</dt><dd>اعلان فقط وقتی برنامه باز است فرستاده می‌شود؛ نسخهٔ اندروید زمان‌بندی دستگاه را دارد.</dd></div>
+            )}
+          </dl>
+          {!sync.ok && <p className="rm-warn" role="status">آخرین همگام‌سازی {SYNC_SOURCE[(sync.error ?? '').split(':')[0]] ?? 'یادآورها'} با سیستم ناموفق بود؛ با تغییر بعدی دوباره امتحان می‌شود.</p>}
+          {log.length === 0 ? (
+            <p className="rm-hint">هنوز رویدادی ثبت نشده. هر «انجام شد»، تعویق یا ارسال این‌جا می‌آید (فقط روی همین دستگاه).</p>
+          ) : (
+            <ol className="rm-log" aria-label="تاریخچهٔ یادآورها">
+              {log.slice(0, 30).map((row) => (
+                <li key={row.id}>
+                  <time dateTime={row.at}>{whenLabel(new Date(row.at), todayKey)}</time>
+                  <span className="rm-log__event">{EVENT_LABEL[row.event]}</span>
+                  <span className="rm-log__title">{row.title || SOURCE_LABEL[row.source]}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Fold>
+      </SettingList>
+    </div>
+  );
+}
+
+/**
+ * One reminder card: a Settings row whose first child is a disclosure, so a
+ * search hit on the row opens it (SettingsPage.openEntry).
+ */
+function Fold({ anchor, icon: Icon, title, summary, warn = false, foldRef, children }: {
+  anchor: string; icon: PhosphorIcon; title: string; summary: string; warn?: boolean; foldRef?: Ref<HTMLDetailsElement>; children: ReactNode;
+}) {
+  return (
+    <div id={settingRowId(anchor)} className="kz-row rm-fold-row" data-setting-row={anchor}>
+      <details ref={foldRef} className="rm-fold">
+        <summary className="rm-fold__summary">
+          <span className="kz-row__icon" aria-hidden="true"><Icon size={17} weight="duotone" /></span>
+          <span className="kz-row__copy">
+            <span className="kz-row__title">{title}</span>
+            <span className="kz-row__hint" data-tone={warn ? 'warn' : undefined}>{summary}</span>
+          </span>
+          <ChevronDown size={16} aria-hidden="true" className="rm-fold__chev" />
+        </summary>
+        <div className="rm-fold__body">{children}</div>
+      </details>
     </div>
   );
 }
@@ -285,8 +307,7 @@ function VoiceSettings({ plan }: { plan: PlannedReminder[] }) {
     composeMessage({ source: 'habit', kind: 'celebrate', title: sampleTitle, seed: 's6', streak: 5, hour: 20 }),
   ];
   return (
-    <section id="rm-voice" className="rm-voice flagship-panel" aria-labelledby="rm-voice-title">
-      <h2 id="rm-voice-title" className="rm-h2">لحن و ساعت سکوت</h2>
+    <div className="rm-voice">
       <div className="rm-row" role="group" aria-label="لحن یادآورها">
         <button type="button" className="rm-btn" aria-pressed={tone === 'auto'} onClick={() => void updateSettings({ reminderTone: 'auto' })}>لحن متناسب با وضعیت</button>
         <button type="button" className="rm-btn" aria-pressed={tone === 'gentle'} onClick={() => void updateSettings({ reminderTone: 'gentle' })}>همیشه ملایم</button>
@@ -304,7 +325,7 @@ function VoiceSettings({ plan }: { plan: PlannedReminder[] }) {
           ))}
         </ul>
       </details>
-      <div className="rm-quiet">
+      <div id={settingRowId('quiet-hours')} data-setting-row="quiet-hours" className="rm-quiet">
         <button type="button" className="rm-btn" aria-pressed={settings.quietHoursEnabled === true} onClick={() => void updateSettings({ quietHoursEnabled: !settings.quietHoursEnabled })}>
           <MoonStars size={16} aria-hidden="true" />
           <span>{settings.quietHoursEnabled ? 'ساعت سکوت روشن است' : 'ساعت سکوت خاموش است'}</span>
@@ -319,7 +340,7 @@ function VoiceSettings({ plan }: { plan: PlannedReminder[] }) {
         </label>
       </div>
       <p className="rm-hint">یادآوری که در ساعت سکوت بیفتد، سر پایان آن فرستاده می‌شود؛ حذف نمی‌شود.</p>
-    </section>
+    </div>
   );
 }
 
@@ -410,8 +431,7 @@ function CustomList({ reminders, onEdit }: { reminders: KairosReminder[]; onEdit
   const { pushToast } = useApp();
   const sorted = [...reminders].sort((a, b) => Number(b.active) - Number(a.active) || `${a.dateKey} ${a.time}`.localeCompare(`${b.dateKey} ${b.time}`));
   return (
-    <section className="rm-custom flagship-panel" aria-labelledby="rm-custom-title">
-      <h2 id="rm-custom-title" className="rm-h2">یادآورهای خودت</h2>
+    <div className="rm-custom">
       <ul className="rm-custom__list">
         {sorted.map((row) => (
           <li key={row.id} className="rm-custom__row" data-active={row.active ? 'true' : 'false'}>
@@ -441,6 +461,6 @@ function CustomList({ reminders, onEdit }: { reminders: KairosReminder[]; onEdit
           </li>
         ))}
       </ul>
-    </section>
+    </div>
   );
 }

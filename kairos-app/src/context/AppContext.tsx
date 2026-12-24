@@ -20,6 +20,7 @@ import { Capacitor } from '@capacitor/core';
 import { db, ensureSettings, setTaskStatus, updateSettings } from '@/lib/db';
 import { useHabits, useHabitLogs, useReminders, useSettings, useTasks } from '@/lib/queries';
 import { getTodayKey } from '@/lib/date';
+import { requestRoomLink } from '@/lib/roomLinks';
 import { applyAppearance, cacheAppearance, normalizeAppearance } from '@/lib/theme';
 import { useEffectiveMotion } from '@/lib/useEffectiveMotion';
 import { createId } from '@/lib/format';
@@ -287,10 +288,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       void LocalNotifications.addListener('localNotificationActionPerformed', (event) => {
         const extra = event.notification?.extra;
         // Loaded on first use: the action code is not needed to start the app.
-        void import('@/lib/reminderActions').then(({ handleReminderAction, readKairosExtra }) => {
+        void import('@/lib/reminderActions').then(({ handleReminderAction, readKairosExtra, reminderTapTarget }) => {
           const target = readKairosExtra(extra);
           if (!target) return undefined;
-          if (event.actionId === 'tap') setActiveTab(target.source === 'task' ? 'tasks' : target.source === 'habit' ? 'habits' : 'reminders');
+          if (event.actionId === 'tap') {
+            // A tap opens the item's own place; a custom reminder's is its card in Settings → «روی گوشی».
+            const open = reminderTapTarget(target.source);
+            if (open.link) requestRoomLink(open.link);
+            setActiveTab(open.tab);
+          }
           return handleReminderAction(event.actionId, extra, reminderPrefsRef.current);
         }).catch(() => {
           window.dispatchEvent(new Event('kairos-reminder-sync-error'));

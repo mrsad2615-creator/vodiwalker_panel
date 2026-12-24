@@ -14,9 +14,7 @@ export type NavTab =
   | 'analytics'
   | 'settings'
   | 'motivation'
-  | 'knowledge'
-  | 'journal'
-  | 'reminders';
+  | 'knowledge';
 
 export type TaskStatus = 'todo' | 'in_progress' | 'completed';
 

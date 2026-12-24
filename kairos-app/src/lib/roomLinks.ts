@@ -1,7 +1,9 @@
 import { useEffect, useRef } from 'react';
 
 /**
- * Room links: a settings search result whose control lives in another room.
+ * Room links: a settings search result whose control lives in another room,
+ * and the reverse — a link into Settings' reminders group (R22: reminders live
+ * in «روی گوشی») from global search, Home, a notification tap or the widget.
  *
  * Settings no longer repeats controls that already have a home where they are
  * used (focus timers in the focus room, the dock in the «همهٔ بخش‌ها» sheet, the
@@ -11,7 +13,7 @@ import { useEffect, useRef } from 'react';
  * still mounted when the link is made (the shell, or a room whose exit
  * animation is re-entered instead of remounted) takes it from the live event.
  */
-export type RoomLink = 'focus-timers' | 'focus-auto-advance' | 'focus-dnd' | 'home-layout' | 'dock' | 'reminder-voice';
+export type RoomLink = 'focus-timers' | 'focus-auto-advance' | 'focus-dnd' | 'home-layout' | 'dock' | 'reminders';
 
 /** The room that owns each linked control (the dock lives in the shell sheet, not a room). */
 export const ROOM_LINK_TAB = {
@@ -19,7 +21,7 @@ export const ROOM_LINK_TAB = {
   'focus-auto-advance': 'focus',
   'focus-dnd': 'focus',
   'home-layout': 'dashboard',
-  'reminder-voice': 'reminders',
+  reminders: 'settings',
   dock: null,
 } as const satisfies Record<RoomLink, string | null>;
 

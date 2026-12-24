@@ -20,13 +20,13 @@ import {
   Target,
   Trash2,
   Volume2,
-  BellRinging,
 } from '@/components/ui/icons';
 import { clearAllUserData, db, updateSettings } from '@/lib/db';
 import { ACCENT_PRESETS, BACKGROUND_PRESETS, MOTION_LABELS, normalizeHex } from '@/lib/theme';
 import { motionPreferenceOf } from '@/lib/motionGovernor';
 import {
   SETTINGS_GROUP_LABELS,
+  SETTINGS_INDEX,
   SETTINGS_ROUTE_LABELS,
   searchSettings,
   settingRowId,
@@ -42,8 +42,8 @@ import {
   type NotificationPermissionState,
 } from '@/lib/notifications';
 import { isNativeAndroid, triggerHaptic } from '@/lib/native';
-import { requestRoomLink, ROOM_LINK_TAB } from '@/lib/roomLinks';
-import { fa as faText } from '@/lib/persianDigits';
+import { requestRoomLink, ROOM_LINK_TAB, useRoomLink, type RoomLink } from '@/lib/roomLinks';
+import { ReminderCenter } from '@/features/reminders/ReminderCenter';
 import { useApp } from '@/context/AppContext';
 import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { sectionEyebrow } from '@/lib/sections';
@@ -96,6 +96,8 @@ const WIDGET_FILTERS = [
 ] as const;
 
 const onOff = (value: boolean) => (value ? 'روشن' : 'خاموش');
+/** Links other places make into this room: the reminder cards in «روی گوشی». */
+const SETTINGS_LINKS: readonly RoomLink[] = ['reminders'];
 /** Summary lines are Persian sentences: their numbers use Persian digits, like the backup age beside them. */
 const fa = (value: number) => value.toLocaleString('fa-IR');
 
@@ -287,15 +289,24 @@ export function SettingsPage() {
     group.focus({ preventScroll: true });
     pulseAttribute(group, 'flash');
     if (row) {
-      // A row that is itself a disclosure (the system-bar diagnostics) opens too.
+      // A row that is itself a disclosure (the system-bar diagnostics, a reminder card) opens too,
+      // and so does every card around a row that sits inside one (quiet hours in «لحن و ساعت سکوت»).
       const fold = row.firstElementChild;
       if (fold instanceof HTMLDetailsElement) fold.open = true;
+      for (let around = row.parentElement?.closest('details'); around; around = around.parentElement?.closest('details')) around.open = true;
       revealInScroller(row, 'center');
       pulseAttribute(row, 'hit', 2200);
     } else {
       revealInScroller(group, 'start');
     }
   };
+
+  // A link into the reminders (global search, Home, a notification tap, the widget) opens «روی گوشی»
+  // at the plan card. Deferred a task: on mount this runs inside an effect, where flushSync cannot.
+  useRoomLink(SETTINGS_LINKS, () => {
+    const entry = SETTINGS_INDEX.find((row) => row.id === 'reminder-plan');
+    if (entry) window.setTimeout(() => openEntry(entry), 0);
+  });
 
   const backupFirst = () => {
     const card = document.getElementById(settingRowId('backup'));
@@ -472,16 +483,6 @@ export function SettingsPage() {
             checked={settings.notificationsEnabled}
             onChange={(next) => toggle({ notificationsEnabled: next }, 'settings-device')}
           />
-          <SettingRow
-            anchor="reminder-room"
-            icon={BellRinging}
-            title="برنامه، لحن و ساعت سکوت یادآورها"
-            hint={`لحن ${settings.reminderTone === 'gentle' ? 'همیشه ملایم' : 'متناسب با وضعیت'}، ساعت سکوت ${settings.quietHoursEnabled ? `${faText(settings.quietStart ?? '23:00')} تا ${faText(settings.quietEnd ?? '07:00')}` : 'خاموش'}`}
-          >
-            <button type="button" onClick={() => setActiveTab('reminders')} className="btn-ghost-luxury flagship-btn flagship-btn--tight kz-row-btn">
-              باز کردن یادآورها
-            </button>
-          </SettingRow>
           <SwitchRow
             anchor="sound"
             icon={Volume2}
@@ -499,6 +500,7 @@ export function SettingsPage() {
             onChange={(next) => toggle({ hapticsEnabled: next }, 'settings-device')}
           />
         </SettingList>
+        <ReminderCenter />
         {native && (
           <SettingList label="ویجت صفحهٔ اصلی" footer="«امروز در یک نگاه»، «وظایف امروز»، «نمودار سالانه» یا «تمرکز» را از فهرست ویجت‌های اندروید اضافه کن. ویجت تصویر آخرین دادهٔ همگام‌شده است.">
             {widgetSyncError && <p role="alert" className="kz-alert">همگام‌سازی ویجت ناموفق بود. ممکن است تصویر قدیمی هنوز عنوان‌ها را نشان دهد؛ تا رفع مشکل، ویجت را از صفحهٔ اصلی بردار.</p>}

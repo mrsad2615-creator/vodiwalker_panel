@@ -103,4 +103,14 @@ describe('Global search — normalisation and ranking', () => {
     expect(searchEverything('کار', many)).toHaveLength(12);
     expect(searchEverything('کار', many, 3)).toHaveLength(3);
   });
+
+  it('finds the journal on Home and the reminders in Settings (R22: neither is a room)', () => {
+    const items = sectionItems();
+    expect(items.find((item) => item.id === 'nav:journal')).toMatchObject({ title: 'ژورنال امروز', tab: 'dashboard', opens: 'journal' });
+    expect(items.find((item) => item.id === 'nav:reminders')).toMatchObject({ tab: 'settings', opens: 'reminders' });
+    expect(searchEverything('ژورنال', items)[0]?.id).toBe('nav:journal');
+    expect(searchEverything('یادآور', items)[0]?.id).toBe('nav:reminders');
+    // Every other section result is a plain room.
+    expect(items.filter((item) => item.opens).map((item) => item.id).sort()).toEqual(['nav:journal', 'nav:reminders']);
+  });
 });

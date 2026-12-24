@@ -1,13 +1,25 @@
+import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { FocusSession, Habit, HabitLog, JournalMoment, Task } from '@/types/domain';
-import { AppProvider } from '@/context/AppContext';
+import { AppProvider, useApp } from '@/context/AppContext';
 import { db, ensureSettings, exportBackup, importBackup, upsertJournalEntry } from '@/lib/db';
 import { validateBackup } from '@/lib/backupValidation';
 import { getTodayKey } from '@/lib/date';
 import { addMoment, deleteMoment, toggleMomentImportant, updateMoment } from '@/lib/journalMoments';
 import { foldPersian, momentClock, momentDateKey, reflectionPrompt, searchJournal, summarizeDay } from '@/lib/journalModel';
-import { JournalPage } from '@/features/journal/JournalPage';
+import { JournalView } from '@/features/journal/JournalView';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
+
+/** Holds the day the way Home does, so the journal can be exercised on its own. */
+function JournalHarness() {
+  const [dateKey, setDateKey] = useState(getTodayKey());
+  return <JournalView dateKey={dateKey} onDateKeyChange={setDateKey} />;
+}
+function HomeHarness() {
+  const { ready } = useApp();
+  return ready ? <DashboardPage /> : null;
+}
 
 beforeEach(async () => {
   window.localStorage.clear();
@@ -112,11 +124,10 @@ describe('journal model', () => {
   });
 });
 
-describe('journal room', () => {
+describe('«ژورنال امروز» on Home', () => {
   it('writes a moment with its kind, shows it on the timeline and keeps the old wording after an edit', async () => {
-    render(<AppProvider><JournalPage /></AppProvider>);
-    await screen.findByRole('heading', { level: 1, name: 'ژورنال' });
-    const composer = screen.getByRole('region', { name: 'لحظهٔ تازه' });
+    render(<AppProvider><JournalHarness /></AppProvider>);
+    const composer = await screen.findByRole('region', { name: 'لحظهٔ تازه' });
     fireEvent.click(within(composer).getByRole('button', { name: 'برد' }));
     fireEvent.change(within(composer).getByLabelText('متن لحظه'), { target: { value: 'تمرین را کامل کردم' } });
     fireEvent.click(within(composer).getByRole('button', { name: 'ثبت لحظه' }));
@@ -135,8 +146,8 @@ describe('journal room', () => {
 
   it('records the day\'s mood, then allows energy, and finds moments by search', async () => {
     await addMoment({ kind: 'idea', text: 'سفر به شمال' });
-    render(<AppProvider><JournalPage /></AppProvider>);
-    await screen.findByRole('heading', { level: 1, name: 'ژورنال' });
+    render(<AppProvider><JournalHarness /></AppProvider>);
+    await screen.findByRole('region', { name: 'لحظهٔ تازه' });
     const energy = screen.getByRole('group', { name: 'انرژی روز' });
     expect(within(energy).getAllByRole('button')[0]).toBeDisabled();
     fireEvent.click(within(screen.getByRole('group', { name: 'حال روز' })).getAllByRole('button')[3]);
@@ -149,11 +160,21 @@ describe('journal room', () => {
     expect(await screen.findByText('۱ نتیجه')).toBeInTheDocument();
   }, 30_000);
 
-  it('opens straight on the day another room asked for', async () => {
+  it('opens over Home on the day another place asked for, and again from its card on today', async () => {
     await upsertJournalEntry('2026-12-01', { mood: 5, highlight: 'روز خوب' });
     const { requestJournalDay } = await import('@/lib/journalFocus');
     requestJournalDay('2026-12-01');
-    render(<AppProvider><JournalPage /></AppProvider>);
-    expect(await screen.findByText('روز خوب')).toBeInTheDocument();
-  }, 30_000);
+    render(<AppProvider><HomeHarness /></AppProvider>);
+    // No journal room: the sheet opens on Home itself (the view is a lazy chunk).
+    const sheet = await screen.findByRole('dialog', { name: 'ژورنال' }, { timeout: 20000 });
+    expect(await within(sheet).findByText('روز خوب', {}, { timeout: 10000 })).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'بستن' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'ژورنال' })).toBeNull(), { timeout: 5000 });
+    expect(screen.getByText('ژورنال امروز')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'لحظه‌ها و تاریخچه' }));
+    const again = await screen.findByRole('dialog', { name: 'ژورنال' }, { timeout: 10000 });
+    expect(await within(again).findByRole('heading', { name: 'امروز' }, { timeout: 10000 })).toBeInTheDocument();
+    expect(within(again).queryByText('روز خوب')).toBeNull();
+  }, 60_000);
 });

@@ -4,7 +4,7 @@ import { getTodayKey, addDays } from '@/lib/date';
 import {
   completeFromReminder, createReminder, deleteReminder, logReminderEvent, postponeFromReminder, snoozeFromReminder, updateReminder,
 } from '@/lib/reminderStore';
-import { handleReminderAction, readKairosExtra } from '@/lib/reminderActions';
+import { handleReminderAction, readKairosExtra, reminderTapTarget } from '@/lib/reminderActions';
 
 beforeEach(async () => {
   await db.transaction('rw', db.tables, () => Promise.all(db.tables.map((table) => table.clear())));
@@ -114,6 +114,15 @@ describe('native notification buttons', () => {
     expect(readKairosExtra({ reminderId: 'r' })).toMatchObject({ source: 'custom', entityId: 'r' });
     expect(readKairosExtra({ kairos: { source: 'evil', entityId: 1 } })).toBeNull();
     expect(readKairosExtra(null)).toBeNull();
+  });
+
+  it('a plain tap opens the item\'s own room; a custom reminder opens its card in Settings (R22)', async () => {
+    expect(reminderTapTarget('task')).toEqual({ tab: 'tasks', link: null });
+    expect(reminderTapTarget('habit')).toEqual({ tab: 'habits', link: null });
+    expect(reminderTapTarget('custom')).toEqual({ tab: 'settings', link: 'reminders' });
+    // The link is one Settings takes, and it lands on the plan card.
+    const { ROOM_LINK_TAB } = await import('@/lib/roomLinks');
+    expect(ROOM_LINK_TAB.reminders).toBe('settings');
   });
 
   it('runs done, later and a plain tap from the notification', async () => {

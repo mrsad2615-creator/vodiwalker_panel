@@ -1,5 +1,7 @@
 /* =============================================================================
-   KAIROS · R21 rooms: the journal, the reminders room and Home's overview.
+   KAIROS · R21 flagship features inside the existing sections (R22): the
+   journal sheet on Home, the reminder cards in Settings → «روی گوشی», and
+   Home's overview and system status.
    Theme colours only (tokens and accent-relative oklch), text at 12px or more,
    44px touch targets, and motion only where something changed: a card that
    opens, a moment that was just written. Everything is complete without it.
@@ -9,7 +11,7 @@
 /* ---------------------------------------------------------------------------
    Shared bits
    --------------------------------------------------------------------------- */
-.jr-h2, .rm-h2, .hs-h2 { margin: 0; font-size: .9375rem; font-weight: 700; color: var(--text); }
+.jr-h2, .hs-h2 { margin: 0; font-size: .9375rem; font-weight: 700; color: var(--text); }
 .rm-h3 { display: flex; align-items: center; gap: .4rem; margin: 0 0 .4rem; font-size: .8125rem; font-weight: 700; color: var(--text-2); }
 .jr-muted, .rm-hint, .hs-fine { font-size: .75rem; line-height: 1.7; color: var(--text-3); }
 .rm-hint { display: flex; align-items: flex-start; gap: .3rem; margin: .3rem 0 0; color: var(--text-2); }
@@ -60,6 +62,8 @@
 /* ---------------------------------------------------------------------------
    Journal: day strip
    --------------------------------------------------------------------------- */
+/* The journal sheet opens on one quiet line of its own record (streak, week, days written). */
+.jr-stats { margin: 0; font-size: .8125rem; line-height: 1.8; color: var(--text-2); text-wrap: pretty; }
 .jr-days { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .35rem; }
 .jr-days__step {
   position: relative;
@@ -287,22 +291,41 @@
 /* ---------------------------------------------------------------------------
    Reminders
    --------------------------------------------------------------------------- */
+/* Cards in Settings → «روی گوشی»: the row's title line is the whole tap target, the body opens below it. */
+.rm-center { display: grid; }
+.kz-row.rm-fold-row { padding: 0; }
+.rm-fold__summary {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  min-height: 52px;
+  padding: var(--kz-row-pad);
+  border-radius: 12px;
+  list-style: none;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.rm-fold__summary::-webkit-details-marker { display: none; }
+.rm-fold__summary:hover .kz-row__title { color: var(--accent-fg); }
+/* Inside the row: the list clips overflow, so the ring cannot sit outside. */
+.rm-fold__summary:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: -2px; }
+.rm-fold__chev { flex: none; margin-inline-start: auto; color: var(--text-3); transition: transform var(--dur-fast) var(--ease-out); }
+.rm-fold[open] > .rm-fold__summary .rm-fold__chev { transform: rotate(180deg); }
+.rm-fold .kz-row__hint[data-tone='warn'] { color: var(--warn); font-weight: 650; }
+.rm-fold__body { display: grid; gap: .6rem; padding: .1rem var(--kz-row-pad) .85rem; }
+.rm-fold__body > .rm-head { margin-bottom: 0; }
 .rm-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
 .rm-head { display: flex; align-items: center; justify-content: space-between; gap: .6rem; margin-bottom: .5rem; }
-.rm-status { display: grid; gap: .6rem; }
 .rm-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .4rem; margin: 0; }
 .rm-facts > div { padding: .45rem .6rem; border: 1px solid var(--border); border-radius: var(--r-field); background: color-mix(in srgb, var(--surface-1) 80%, transparent); }
 .rm-facts dt { font-size: .75rem; color: var(--text-3); }
 .rm-facts dd { margin: .1rem 0 0; font-size: .875rem; font-weight: 600; color: var(--text); }
-.rm-facts dd[data-state='denied'] { color: var(--danger-fg); }
-.rm-facts dd[data-state='granted'] { color: var(--success); }
 .rm-facts__wide { grid-column: 1 / -1; }
 .rm-facts__wide dd { font-weight: 500; font-size: .8125rem; line-height: 1.8; color: var(--text-2); }
 .rm-warn { margin: 0; padding: .5rem .65rem; border-radius: var(--r-field); background: color-mix(in oklab, var(--warn) 14%, transparent); color: var(--text); font-size: .8125rem; line-height: 1.7; }
 .rm-empty { display: flex; align-items: flex-start; gap: .5rem; margin: 0; padding: .9rem; border: 1px dashed var(--border); border-radius: var(--r-field); font-size: .8125rem; line-height: 1.8; color: var(--text-3); }
 .rm-empty svg { flex: none; margin-top: .2rem; }
 
-.rm-agenda { display: grid; gap: .8rem; }
 .rm-group { display: grid; }
 .rm-count { display: inline-grid; place-items: center; min-width: 1.5rem; height: 1.5rem; padding: 0 .35rem; border-radius: var(--r-pill); background: color-mix(in srgb, var(--surface-2) 90%, transparent); font-size: .75rem; color: var(--text-2); }
 .rm-group[data-bucket='missed'] .rm-h3 { color: var(--danger-fg); }
@@ -401,7 +424,6 @@
 .rm-custom__main { display: grid; gap: .1rem; min-width: 0; }
 .rm-custom__main .rm-hint { margin: 0; }
 
-.rm-history { display: grid; gap: .5rem; }
 .rm-log { display: grid; gap: .3rem; margin: 0; padding: 0; list-style: none; }
 .rm-log li { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: baseline; gap: .55rem; padding: .3rem 0; border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent); font-size: .8125rem; }
 .rm-log time { font-size: .75rem; color: var(--text-3); }
@@ -710,7 +732,10 @@
   :root:not([data-motion='standard']) .rm-card[data-expanded='true'] .rm-card__body { animation: fr-unfold 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
   :root:not([data-motion='standard']) .jr-moment { animation: fr-enter 320ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
   :root:not([data-motion='standard']) .hs-status[open] .hs-status__body { animation: fr-unfold 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
+  :root:not([data-motion='standard']) .rm-fold[open] > .rm-fold__body { animation: fr-unfold 220ms cubic-bezier(0.05, 0.7, 0.1, 1) both; }
 }
+@media (prefers-reduced-motion: reduce) { .rm-fold__chev, .rm-card__chev { transition: none; } }
+:root[data-motion='standard'] :is(.rm-fold__chev, .rm-card__chev) { transition: none; }
 @keyframes fr-unfold { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes fr-enter { from { opacity: 0; transform: translateY(6px); } }
 @keyframes fr-draw { from { stroke-dashoffset: 1; } }

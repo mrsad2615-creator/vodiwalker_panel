@@ -4,6 +4,7 @@ import { registerPlugin } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { db } from '@/lib/db';
 import { addDays, getTodayKey } from '@/lib/date';
+import { requestRoomLink, type RoomLink } from '@/lib/roomLinks';
 import { isNativeAndroid } from '@/lib/native';
 import { buildWidgetSnapshot, type WidgetSnapshot } from '@/lib/widgetSnapshot';
 import type { NavTab, Task } from '@/types/domain';
@@ -23,9 +24,14 @@ export function widgetDestination(url: string): NavTab | null {
   if (url === 'kairos-widget://open/analytics') return 'analytics';
   if (url === 'kairos-widget://open/focus') return 'focus';
   if (url === 'kairos-widget://open/habits') return 'habits';
-  if (url === 'kairos-widget://open/reminders') return 'reminders';
+  if (url === 'kairos-widget://open/reminders') return 'settings';
   if (url === 'kairos-widget://open/home') return 'dashboard';
   return null;
+}
+
+/** The card a widget tap opens inside its room: the reminders live in Settings → «روی گوشی». */
+export function widgetRoomLink(url: string): RoomLink | null {
+  return url === 'kairos-widget://open/reminders' ? 'reminders' : null;
 }
 
 /** Opens a form only; widget URLs never mutate application data. */
@@ -96,6 +102,8 @@ export function WidgetSync({ onNavigate, onOpenTask, onCreateTask }: { onNavigat
       const request = ++sequence;
       if (!disposed && widgetCreateTask(url)) { onNavigate('tasks'); onCreateTask(); return; }
       const tab = widgetDestination(url);
+      const link = widgetRoomLink(url);
+      if (!disposed && link) requestRoomLink(link);
       if (!disposed && tab) { onNavigate(tab); return; }
       const id = widgetTaskId(url);
       if (!id) return;

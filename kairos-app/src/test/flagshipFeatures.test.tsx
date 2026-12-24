@@ -110,9 +110,11 @@ describe('habits: the rhythm panel', () => {
 });
 
 describe('home: every room at a glance and the measured system panel', () => {
-  it('counts every module from stored rows and opens its room', async () => {
+  it('counts every module from stored rows and opens where it lives', async () => {
     const todayKey = getTodayKey();
     const onOpen = vi.fn();
+    const onOpenJournal = vi.fn();
+    const onOpenReminders = vi.fn();
     const tasks = [
       { id: 'a', status: 'completed', completedDate: todayKey, archived: false, dueDate: todayKey },
       { id: 'b', status: 'todo', archived: false, dueDate: addDays(todayKey, -2) },
@@ -122,7 +124,7 @@ describe('home: every room at a glance and the measured system panel', () => {
       <FunctionOverview
         tasks={tasks} habits={[]} habitLogs={[]} focusSessions={[]} goals={[{ id: 'g', title: 'x', currentValue: 5, targetValue: 10, completed: false } as never, { id: 'g2', completed: true } as never]}
         moments={[{ dateKey: todayKey } as never]} reminders={reminders} settings={{ dailyFocusGoalMinutes: 90, notificationsEnabled: true } as UserSettings}
-        onOpen={onOpen} onOpenGoals={vi.fn()}
+        onOpen={onOpen} onOpenJournal={onOpenJournal} onOpenReminders={onOpenReminders} onOpenGoals={vi.fn()}
       />,
     );
     const overview = screen.getByRole('region', { name: 'همهٔ بخش‌ها در یک نگاه' });
@@ -133,8 +135,14 @@ describe('home: every room at a glance and the measured system panel', () => {
     expect(tile(/اهداف/)).toHaveTextContent('میانگین ۵۰٪');
     expect(tile(/دستاوردها/)).toHaveTextContent('۱ هدف');
     expect(tile(/یادآورها/)).toHaveTextContent('۰ مانده');
+    // The journal opens over Home and the reminders inside Settings; neither is a room (R22).
     fireEvent.click(tile(/ژورنال/));
-    expect(onOpen).toHaveBeenCalledWith('journal');
+    expect(onOpenJournal).toHaveBeenCalledTimes(1);
+    fireEvent.click(tile(/یادآورها/));
+    expect(onOpenReminders).toHaveBeenCalledTimes(1);
+    fireEvent.click(tile(/کارها/));
+    expect(onOpen).toHaveBeenCalledWith('tasks');
+    expect(onOpen).not.toHaveBeenCalledWith('journal');
   });
 
   it('reads the database and reports a missing backup as the one issue', async () => {
@@ -142,7 +150,7 @@ describe('home: every room at a glance and the measured system panel', () => {
     const habit = await createHabit({ name: 'آب', description: '', icon: 'brain', accentColor: '#6D4AFF', scheduleType: 'daily', scheduledDays: [0, 1, 2, 3, 4, 5, 6], weeklyTarget: 7, trackingMode: 'boolean', targetValue: 1, unit: 'بار', reminderTime: null, startDate: getTodayKey() });
     await upsertHabitLog(habit.id, getTodayKey(), 'completed', 1);
     const settings = (await db.settings.get('default'))!;
-    render(<SystemStatusPanel settings={settings} tasks={[]} habits={[]} habitLogs={[]} reminders={[]} defaultOpen onOpen={vi.fn()} />);
+    render(<SystemStatusPanel settings={settings} tasks={[]} habits={[]} habitLogs={[]} reminders={[]} defaultOpen onOpen={vi.fn()} onOpenReminders={vi.fn()} />);
     expect(await screen.findByText('۱ مورد نیاز به توجه')).toBeInTheDocument();
     expect(screen.getByText('هنوز پشتیبانی گرفته نشده')).toBeInTheDocument();
     expect(screen.getByText(/سالم، نسخهٔ ۱۰، ۳ رکورد/)).toBeInTheDocument();

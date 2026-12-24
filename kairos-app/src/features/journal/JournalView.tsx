@@ -1,9 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { JournalMoment, JournalMomentKind, JournalMomentLinks } from '@/types/domain';
-import { FlagshipHero } from '@/components/ui/FlagshipHero';
 import { ConfirmDeleteButton } from '@/components/ui/ConfirmDeleteButton';
 import {
-  ChevronLeft, ChevronRight, ClockCounterClockwise, Edit3, Feather, LinkSimple, NotePencil, Plus, Quotes, Search, Star, Trash2,
+  ChevronLeft, ChevronRight, ClockCounterClockwise, Edit3, Feather, LinkSimple, Plus, Quotes, Search, Star, Trash2,
 } from '@/components/ui/icons';
 import { useApp } from '@/context/AppContext';
 import { upsertJournalEntry } from '@/lib/db';
@@ -11,17 +10,18 @@ import { addDays, formatJalaaliFull, formatJalaaliShort, getPersianWeekdayIndex,
 import { computeJournalStats, MOODS } from '@/lib/journal';
 import { ENERGY_LEVELS, MOMENT_KIND_ORDER, MOMENT_KINDS, momentClock, momentDateKey, reflectionPrompt, searchJournal, summarizeDay } from '@/lib/journalModel';
 import { addMoment, deleteMoment, toggleMomentImportant, updateMoment } from '@/lib/journalMoments';
-import { clearJournalDay, JOURNAL_DAY_EVENT, peekJournalDay } from '@/lib/journalFocus';
 import { fa } from '@/lib/persianDigits';
 import { useFocusSessions, useHabitLogs, useHabits, useJournal, useJournalMoments, useTasks } from '@/lib/queries';
-import { sectionEyebrow } from '@/lib/sections';
 import { JournalSheet } from './JournalSheet';
 
 /**
- * The journal room: one page per day. The day's own mood and energy, what
- * really happened (counted from tasks, habits and focus), one honest question,
- * and a timeline of moments in the user's words. Moments keep their earlier
- * wording when edited; nothing here writes text the user did not write.
+ * «ژورنال امروز», opened from its card on Home (R22: the journal is part of
+ * Home, not a room of its own). One page per day: the day's own mood and
+ * energy, what really happened (counted from tasks, habits and focus), one
+ * honest question, and a timeline of moments in the user's words. Moments keep
+ * their earlier wording when edited; nothing here writes text the user did not
+ * write. Home owns the open state and the day, so Home's stage, overview tile
+ * and global search can open any day here.
  */
 
 const faDate = (value: string) => value.replace(/\d+/g, (digit) => fa(digit));
@@ -33,10 +33,9 @@ function dayTitle(dateKey: string, todayKey: string): string {
   return `${info.weekday} ${fa(info.day)} ${info.month}`;
 }
 
-export function JournalPage() {
+export function JournalView({ dateKey, onDateKeyChange: setDateKey }: { dateKey: string; onDateKeyChange: (dateKey: string) => void }) {
   const { pushToast, setActiveTab, settings } = useApp();
   const todayKey = getTodayKey();
-  const [dateKey, setDateKey] = useState(() => peekJournalDay() ?? todayKey);
   const entries = useJournal();
   const moments = useJournalMoments();
   const tasks = useTasks();
@@ -45,19 +44,6 @@ export function JournalPage() {
   const focusSessions = useFocusSessions();
   const [sheetOpen, setSheetOpen] = useState(false);
   const timelineRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    clearJournalDay();
-    const onDay = (event: Event) => {
-      const next = (event as CustomEvent<string>).detail;
-      if (typeof next === 'string') {
-        setDateKey(next);
-        clearJournalDay();
-      }
-    };
-    window.addEventListener(JOURNAL_DAY_EVENT, onDay);
-    return () => window.removeEventListener(JOURNAL_DAY_EVENT, onDay);
-  }, []);
 
   const entry = entries.find((row) => row.dateKey === dateKey) ?? null;
   const stats = useMemo(() => computeJournalStats(entries, todayKey), [entries, todayKey]);
@@ -106,18 +92,9 @@ export function JournalPage() {
 
   return (
     <div className="jr-page space-y-4 pb-2">
-      <FlagshipHero
-        section="journal"
-        icon={NotePencil}
-        eyebrow={sectionEyebrow('journal')}
-        title="ژورنال"
-        meta={<span>روزهایت به زبان خودت؛ فقط روی همین دستگاه.</span>}
-        stats={[
-          { label: 'زنجیرهٔ نوشتن', value: <>{fa(stats.streak)}<span className="flagship-unit">روز</span></>, tone: 'accent' },
-          { label: 'لحظه‌های هفته', value: fa(weekMoments) },
-          { label: 'روزهای نوشته‌شده', value: fa(stats.total) },
-        ]}
-      />
+      <p className="jr-stats">
+        زنجیرهٔ نوشتن {fa(stats.streak)} روز، {fa(weekMoments)} لحظه در هفتهٔ اخیر، {fa(stats.total)} روز نوشته‌شده
+      </p>
 
       <nav className="jr-days" aria-label="روزهای ژورنال">
         <button type="button" className="jr-days__step" onClick={() => goDay(-1)}>
@@ -155,7 +132,7 @@ export function JournalPage() {
 
       <section className="jr-day-panel flagship-panel" aria-labelledby="jr-day-title">
         <div className="jr-day-panel__head">
-          <h2 id="jr-day-title" className="jr-h2">{dayTitle(dateKey, todayKey)}</h2>
+          <h3 id="jr-day-title" className="jr-h2">{dayTitle(dateKey, todayKey)}</h3>
           <span className="jr-muted">{faDate(formatJalaaliFull(dateKey).compact)}</span>
           {dateKey !== todayKey && (
             <button type="button" className="jr-chip" onClick={() => setDateKey(todayKey)}>برگشت به امروز</button>
@@ -213,7 +190,7 @@ export function JournalPage() {
       <MomentComposer key={dateKey} dateKey={dateKey} todayKey={todayKey} summary={summary} prompt={prompt} />
 
       <section ref={timelineRef} className="jr-timeline" aria-labelledby="jr-timeline-title">
-        <h2 id="jr-timeline-title" className="jr-h2">لحظه‌های {dayTitle(dateKey, todayKey)}</h2>
+        <h3 id="jr-timeline-title" className="jr-h2">لحظه‌های {dayTitle(dateKey, todayKey)}</h3>
         {summary.moments.length === 0 ? (
           <p className="jr-empty">
             <Feather size={18} aria-hidden="true" />
@@ -312,7 +289,7 @@ function MomentComposer({ dateKey, todayKey, summary, prompt }: { dateKey: strin
 
   return (
     <section className="jr-compose flagship-panel" aria-labelledby="jr-compose-title">
-      <h2 id="jr-compose-title" className="jr-h2">لحظهٔ تازه</h2>
+      <h3 id="jr-compose-title" className="jr-h2">لحظهٔ تازه</h3>
       <div role="group" aria-label="نوع لحظه" className="jr-kinds">
         {MOMENT_KIND_ORDER.map((value) => (
           <button key={value} type="button" className="jr-pill" data-kind={value} aria-pressed={kind === value} onClick={() => setKind(value)}>
@@ -458,7 +435,7 @@ function JournalSearch({ onPick, todayKey }: { onPick: (dateKey: string) => void
 
   return (
     <section className="jr-search flagship-panel" aria-labelledby="jr-search-title">
-      <h2 id="jr-search-title" className="jr-h2">جست‌وجو در ژورنال</h2>
+      <h3 id="jr-search-title" className="jr-h2">جست‌وجو در ژورنال</h3>
       <div className="jr-search__field">
         <Search size={16} aria-hidden="true" />
         <label htmlFor="jr-search-input" className="sr-only">جست‌وجو در لحظه‌ها و یادداشت‌ها</label>

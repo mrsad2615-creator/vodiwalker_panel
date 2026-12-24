@@ -3,7 +3,7 @@ import type { FocusSession, Goal, Habit, HabitLog, KairosReminder, Task } from '
 import { buildAgendaSnapshot, EMPTY_AGENDA, type AgendaInput } from '@/lib/widgetAgenda';
 import { buildWidgetSnapshot } from '@/lib/widgetSnapshot';
 import { rankTasks } from '@/lib/priorityModel';
-import { widgetDestination } from '@/components/settings/WidgetSync';
+import { widgetDestination, widgetRoomLink } from '@/components/settings/WidgetSync';
 
 // Saturday 2026-12-19, 10:00 local.
 const NOW = new Date(2026, 11, 19, 10, 0);
@@ -170,7 +170,10 @@ describe('«امروز در یک نگاه» widget agenda', () => {
 
   it('routes the new taps to rooms only; nothing in a widget link writes', () => {
     expect(widgetDestination('kairos-widget://open/habits')).toBe('habits');
-    expect(widgetDestination('kairos-widget://open/reminders')).toBe('reminders');
+    // Reminders live in Settings → «روی گوشی» (R22): the tap opens Settings at the reminder cards.
+    expect(widgetDestination('kairos-widget://open/reminders')).toBe('settings');
+    expect(widgetRoomLink('kairos-widget://open/reminders')).toBe('reminders');
+    expect(widgetRoomLink('kairos-widget://open/habits')).toBeNull();
     expect(widgetDestination('kairos-widget://open/home')).toBe('dashboard');
     expect(widgetDestination('kairos-widget://open/habits?log=1')).toBeNull();
     expect(widgetDestination('kairos-widget://open/reminders/done')).toBeNull();

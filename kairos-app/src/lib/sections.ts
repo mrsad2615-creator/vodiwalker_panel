@@ -38,8 +38,6 @@ export const SECTION_IDENTITIES: Record<NavTab, SectionIdentity> = {
   settings: { id: 'settings', eyebrow: 'STUDIO' },
   motivation: { id: 'motivation', eyebrow: 'CIVICPSYCHOLOGY' },
   knowledge: { id: 'knowledge', eyebrow: 'KNOWLEDGE' },
-  journal: { id: 'journal', eyebrow: 'JOURNAL' },
-  reminders: { id: 'reminders', eyebrow: 'REMINDERS' },
 };
 
 export const SECTION_LIST: SectionIdentity[] = Object.values(SECTION_IDENTITIES);

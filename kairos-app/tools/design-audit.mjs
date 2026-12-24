@@ -21,7 +21,23 @@ const destinations = [
   ['home', 'خانه'], ['assistant', 'دستیار'], ['tasks', 'وظایف'], ['habits', 'عادت‌ها'],
   ['focus', 'تمرکز'], ['projects', 'پروژه‌ها'], ['calendar', 'تقویم'],
   ['analytics', 'تحلیل عملکرد'], ['motivation', 'بینش سیاسی'], ['knowledge', 'خزانه دانش'], ['settings', 'تنظیمات'],
-  ['journal', 'ژورنال'], ['reminders', 'یادآورها'],
+];
+// Features that live inside a room (R22), audited open: run after the rooms, so the page is on Settings.
+const insideRooms = [
+  ['settings-reminders', 'یادآورها در «روی گوشی»', async (page) => {
+    const device = page.getByRole('button', { name: /^روی گوشی/ });
+    if ((await device.getAttribute('aria-expanded')) !== 'true') await device.click();
+    for (const card of ['reminder-plan', 'reminder-tone']) {
+      await page.locator(`#setting-${card} > details > summary`).click();
+    }
+    await page.locator('#setting-reminder-plan > details').scrollIntoViewIfNeeded();
+  }],
+  ['home-journal', 'ژورنال امروز', async (page) => {
+    await page.getByRole('navigation', { name: 'ناوبری اصلی' }).getByRole('button', { name: 'خانه', exact: true }).click();
+    await page.getByTestId('home-ready').waitFor({ timeout: 20000 });
+    await page.getByRole('button', { name: 'لحظه‌ها و تاریخچه' }).click();
+    await page.getByRole('dialog', { name: 'ژورنال', exact: true }).getByRole('region', { name: 'لحظهٔ تازه' }).waitFor({ timeout: 20000 });
+  }],
 ];
 const scenarios = [
   { width: 320, height: 844, sample: true }, { width: 390, height: 844, sample: true },
@@ -40,13 +56,7 @@ try {
     if ((await checkbox.isChecked()) !== scenario.sample) await checkbox.click();
     await page.getByRole('button', { name: 'تأیید و ورود' }).click();
     await page.getByTestId('home-ready').waitFor({ timeout: 20000 });
-    for (const [id, label] of destinations) {
-      if (id !== 'home') {
-        await page.getByRole('navigation', { name: 'ناوبری اصلی' }).getByRole('button', { name: 'بیشتر' }).click();
-        await page.getByRole('dialog', { name: 'بخش‌های دیگر' }).getByRole('button', { name: `بخش ${label}`, exact: true }).click();
-      }
-      await page.locator('main.app-scroll').evaluate((element) => { element.scrollTop = 0; });
-      await page.waitForTimeout(450); // wait for entry animations; test remains point-in-time
+    const capture = async (id, label) => {
       const metrics = await page.evaluate(() => {
         const main = document.querySelector('main.app-scroll');
         const visible = (el) => {
@@ -78,6 +88,21 @@ try {
       await page.screenshot({ path: path.join(out, file) });
       rows.push({ scenario, id, label, metrics, axe, score, screenshot: file });
       console.log(`${scenario.sample ? 'sample' : 'empty'} ${scenario.width} ${id}: score ${score.overall}/100 (a11y ${score.accessibility}, targets ${score.touchTargets}, responsive ${score.responsive}, legibility ${score.legibility}), ${axe.violations.length} axe rules, ${metrics.under24.length} controls <24px, ${metrics.documentScrollWidth - metrics.documentWidth}px overflow`);
+    };
+    for (const [id, label] of destinations) {
+      if (id !== 'home') {
+        await page.getByRole('navigation', { name: 'ناوبری اصلی' }).getByRole('button', { name: 'بیشتر' }).click();
+        await page.getByRole('dialog', { name: 'بخش‌های دیگر' }).getByRole('button', { name: `بخش ${label}`, exact: true }).click();
+      }
+      await page.locator('main.app-scroll').evaluate((element) => { element.scrollTop = 0; });
+      await page.waitForTimeout(450); // wait for entry animations; test remains point-in-time
+      await capture(id, label);
+    }
+    for (const [id, label, open] of insideRooms) {
+      await page.locator('main.app-scroll').evaluate((element) => { element.scrollTop = 0; });
+      await open(page);
+      await page.waitForTimeout(450);
+      await capture(id, label);
     }
     await context.close();
   }

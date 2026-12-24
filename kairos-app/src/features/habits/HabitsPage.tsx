@@ -321,6 +321,14 @@ export function HabitsPage() {
     }
   };
 
+  // The day command for a date: the rhythm panel and the habit field both open it.
+  const openDayCommand = (dateKey: string) => {
+    setSelectedDateKey(dateKey);
+    const nextJYear = dateKeyToJalaali(dateKey).jy;
+    if (nextJYear !== selectedYear) setSelectedYear(nextJYear);
+    window.requestAnimationFrame(() => document.getElementById('habits-day-command')?.scrollIntoView?.({ block: 'start' }));
+  };
+
   // Cycle single day cell on the 7-day strip: unlogged -> completed -> missed -> unlogged
   const handleCycleStripDay = async (habit: Habit, dateKey: string) => {
     if (dateKey > todayKey) return;
@@ -530,17 +538,14 @@ export function HabitsPage() {
       </LuxuryCard>
 
       <HabitConstellation
-        habits={activeHabits.map((habit) => {
-          const stats = habitStatsMap.get(habit.id);
-          return {
-            id: habit.id,
-            title: habit.name,
-            adherence: stats?.adherencePercent ?? 0,
-            currentStreak: stats?.currentStreak ?? 0,
-            completedDays: stats?.completedDays ?? 0,
-          };
-        })}
+        habits={activeHabits}
+        logs={habitLogs}
+        goals={goals}
+        todayKey={todayKey}
+        accent={settings.accentColor}
         onSelect={setDetailHabitId}
+        onSetDay={handleSetDayHabit}
+        onPickDate={openDayCommand}
       />
 
       <HabitRhythmPanel
@@ -548,12 +553,7 @@ export function HabitsPage() {
         logs={habitLogs}
         goals={goals}
         todayKey={todayKey}
-        onPickDate={(dateKey) => {
-          setSelectedDateKey(dateKey);
-          const nextJYear = dateKeyToJalaali(dateKey).jy;
-          if (nextJYear !== selectedYear) setSelectedYear(nextJYear);
-          window.requestAnimationFrame(() => document.getElementById('habits-day-command')?.scrollIntoView?.({ block: 'start' }));
-        }}
+        onPickDate={openDayCommand}
         onOpenHabit={setDetailHabitId}
       />
 

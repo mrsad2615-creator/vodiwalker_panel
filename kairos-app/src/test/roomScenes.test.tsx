@@ -212,6 +212,7 @@ describe('room scene and feature styles', () => {
     'src/styles/living-shell.css',
     'src/styles/settings-room.css',
     'src/styles/flagship-rooms.css',
+    'src/styles/field-stages.css',
   ].map((file) => [file, stripComments(readFileSync(join(process.cwd(), file), 'utf8'))] as const);
 
   it.each(files)('%s animates only under prefers-reduced-motion: no-preference and a non-standard motion level', (_file, css) => {

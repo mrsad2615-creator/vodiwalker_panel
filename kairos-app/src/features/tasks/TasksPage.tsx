@@ -127,6 +127,17 @@ export function TasksPage() {
     void triggerHaptic('light', settings.hapticsEnabled);
   };
 
+  // The map's "tomorrow": the normal edit path, so a later date counts as a postponement.
+  const handleReschedule = async (task: Task, dueDate: string) => {
+    try {
+      await updateTask(task.id, { dueDate });
+      void triggerHaptic('light', settings.hapticsEnabled);
+      pushToast({ title: 'به فردا رفت', description: task.title, tone: 'default' });
+    } catch {
+      pushToast({ title: 'موعد ذخیره نشد', description: 'دوباره امتحان کن.', tone: 'warning' });
+    }
+  };
+
   const listGroups = useMemo(() => {
     const overdue: Task[] = [];
     const today: Task[] = [];
@@ -431,10 +442,20 @@ export function TasksPage() {
       {viewMode !== 'archive' && filteredTasks.some((task) => task.status !== 'completed') && (
         <TaskConstellation
           tasks={filteredTasks}
+          allTasks={tasks}
+          assessments={ranking.byId}
+          goals={goals}
+          todayKey={todayKey}
+          capacityMinutes={settings.dailyFocusGoalMinutes}
+          accent={settings.accentColor}
           onOpenTask={(taskId) => {
             const task = tasks.find((candidate) => candidate.id === taskId);
             if (task) openEditTask(task);
           }}
+          onComplete={(task) => void handleStatusChange(task, 'completed')}
+          onFocus={(task) => { setFocusLinkedTask(task.id); setActiveTab('focus'); }}
+          onReschedule={(task, dueDate) => void handleReschedule(task, dueDate)}
+          onMoveQuadrant={(task, quadrant) => void handleMoveQuadrant(task, quadrant)}
         />
       )}
 

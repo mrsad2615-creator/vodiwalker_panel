@@ -1,0 +1,239 @@
+import type { Vec3 } from './glMath';
+
+/**
+ * The shared WebGL kit: the shaders, the meshes and the small helpers that the
+ * command stage (Home), the task field and the habit field all draw with.
+ * Moved verbatim out of stageRenderer.ts (R23), so Home renders exactly as before.
+ *
+ * - LIT: lambert + hemisphere + rim + a soft specular, a floor-shade ramp, an
+ *   angular clip for progress arcs and distance fog; premultiplied output.
+ * - FLOOR: a soft light pool with an optional spot.
+ * - LINE: fading guide lines on the floor.
+ * - GLOW: camera-facing additive light (round or a beam).
+ */
+
+export const LIT_VS = `
+attribute vec3 aPos; attribute vec3 aNormal; attribute float aAngle;
+uniform mat4 uViewProj; uniform vec3 uScale; uniform vec3 uOffset;
+varying vec3 vNormal; varying vec3 vWorld; varying float vLocalY; varying float vAngle;
+void main() {
+  vec3 world = aPos * uScale + uOffset;
+  vWorld = world;
+  vNormal = normalize(aNormal / uScale);
+  vLocalY = aPos.y;
+  vAngle = aAngle;
+  gl_Position = uViewProj * vec4(world, 1.0);
+}`;
+
+export const LIT_FS = `
+precision mediump float;
+varying vec3 vNormal; varying vec3 vWorld; varying float vLocalY; varying float vAngle;
+uniform vec3 uColor; uniform float uEmissive; uniform float uAlpha; uniform float uClip;
+uniform vec3 uCamPos; uniform vec3 uLight; uniform float uTopGlow; uniform float uBaseShade;
+uniform float uFogNear; uniform float uFogFar;
+void main() {
+  if (vAngle > uClip) discard;
+  vec3 n = normalize(vNormal);
+  vec3 v = normalize(uCamPos - vWorld);
+  vec3 l = normalize(uLight);
+  float diff = max(dot(n, l), 0.0);
+  float hemi = 0.5 + 0.5 * n.y;
+  float rim = pow(1.0 - max(dot(n, v), 0.0), 2.2);
+  float spec = pow(max(dot(n, normalize(l + v)), 0.0), 40.0) * 0.32;
+  float foot = mix(uBaseShade, 1.0, clamp(vLocalY, 0.0, 1.0));
+  vec3 col = uColor * (0.16 + 0.30 * hemi + 0.66 * diff) * foot;
+  col += uColor * rim * 0.6 + vec3(spec);
+  col += uColor * (uEmissive + step(0.6, n.y) * uTopGlow);
+  float fog = smoothstep(uFogNear, uFogFar, length(uCamPos - vWorld));
+  col *= 1.0 - fog * 0.55;
+  col = min(pow(max(col, vec3(0.0)), vec3(1.0 / 2.2)), vec3(1.0));
+  gl_FragColor = vec4(col * uAlpha, uAlpha);
+}`;
+
+export const FLOOR_VS = `
+attribute vec2 aCorner;
+uniform mat4 uViewProj; uniform float uSize;
+varying vec2 vUv;
+void main() { vUv = aCorner; gl_Position = uViewProj * vec4(aCorner.x * uSize, 0.0, aCorner.y * uSize, 1.0); }`;
+
+export const FLOOR_FS = `
+precision mediump float;
+varying vec2 vUv;
+uniform vec3 uColor; uniform vec2 uSpot; uniform float uSpotStrength; uniform float uAlpha;
+void main() {
+  float r = length(vUv);
+  float pool = exp(-r * r * 3.0);
+  vec2 d = vUv - uSpot;
+  float spot = exp(-dot(d, d) * 60.0) * uSpotStrength;
+  float a = clamp(pool * 0.75 + spot * 0.8, 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.0, r)) * uAlpha;
+  vec3 col = min(pow(uColor * (0.5 + 1.4 * pool) + uColor * spot * 1.6, vec3(1.0 / 2.2)), vec3(1.0));
+  gl_FragColor = vec4(col * a, a);
+}`;
+
+export const LINE_VS = `
+attribute vec3 aPos;
+uniform mat4 uViewProj; uniform vec3 uScale; uniform vec3 uOffset;
+varying float vFade;
+void main() { vec3 w = aPos * uScale + uOffset; vFade = 1.0 - clamp(length(w.xz) / 3.6, 0.0, 1.0); gl_Position = uViewProj * vec4(w, 1.0); }`;
+
+export const LINE_FS = `
+precision mediump float;
+varying float vFade; uniform vec3 uColor; uniform float uAlpha;
+void main() { float a = uAlpha * vFade; gl_FragColor = vec4(pow(uColor, vec3(1.0 / 2.2)) * a, a); }`;
+
+export const GLOW_VS = `
+attribute vec2 aCorner;
+uniform mat4 uViewProj; uniform vec3 uCenter; uniform vec2 uSize; uniform vec3 uRight; uniform vec3 uUp;
+varying vec2 vUv;
+void main() { vUv = aCorner; vec3 w = uCenter + uRight * aCorner.x * uSize.x + uUp * aCorner.y * uSize.y; gl_Position = uViewProj * vec4(w, 1.0); }`;
+
+export const GLOW_FS = `
+precision mediump float;
+varying vec2 vUv; uniform vec3 uColor; uniform float uIntensity; uniform float uBeam;
+void main() {
+  float round = exp(-dot(vUv, vUv) * 4.0);
+  float beam = pow(max(1.0 - abs(vUv.x), 0.0), 3.0) * (1.0 - smoothstep(-0.6, 1.0, vUv.y)) * smoothstep(-1.0, -0.7, vUv.y);
+  float a = clamp(mix(round, beam, uBeam) * uIntensity, 0.0, 1.0);
+  vec3 col = min(pow(uColor, vec3(1.0 / 2.2)), vec3(1.0));
+  // Premultiplied and additive: rgb never exceeds alpha.
+  gl_FragColor = vec4(col * a, a * max(col.r, max(col.g, col.b)));
+}`;
+
+export interface Mesh {
+  pos: WebGLBuffer;
+  normal: WebGLBuffer | null;
+  angle: WebGLBuffer | null;
+  index: WebGLBuffer | null;
+  count: number;
+  mode: number;
+}
+
+export interface Program {
+  program: WebGLProgram;
+  u: Record<string, WebGLUniformLocation | null>;
+}
+
+export function compile(gl: WebGLRenderingContext, vs: string, fs: string, attribs: string[], uniforms: string[]): Program {
+  const make = (type: number, source: string) => {
+    const shader = gl.createShader(type)!;
+    gl.shaderSource(shader, source);
+    gl.compileShader(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw new Error(`shader: ${gl.getShaderInfoLog(shader)}`);
+    return shader;
+  };
+  const program = gl.createProgram()!;
+  gl.attachShader(program, make(gl.VERTEX_SHADER, vs));
+  gl.attachShader(program, make(gl.FRAGMENT_SHADER, fs));
+  attribs.forEach((name, index) => gl.bindAttribLocation(program, index, name));
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`link: ${gl.getProgramInfoLog(program)}`);
+  const u: Record<string, WebGLUniformLocation | null> = {};
+  for (const name of uniforms) u[name] = gl.getUniformLocation(program, name);
+  return { program, u };
+}
+
+export function buffer(gl: WebGLRenderingContext, data: Float32Array | Uint16Array, target: number = gl.ARRAY_BUFFER): WebGLBuffer {
+  const b = gl.createBuffer()!;
+  gl.bindBuffer(target, b);
+  gl.bufferData(target, data, gl.STATIC_DRAW);
+  return b;
+}
+
+export function boxMesh(gl: WebGLRenderingContext): Mesh {
+  // Unit box: x, z in [-0.5, 0.5], y in [0, 1] so height scales from the floor.
+  const faces: Array<{ n: Vec3; v: Vec3[] }> = [
+    { n: [0, 1, 0], v: [[-0.5, 1, -0.5], [-0.5, 1, 0.5], [0.5, 1, 0.5], [0.5, 1, -0.5]] },
+    { n: [0, -1, 0], v: [[-0.5, 0, -0.5], [0.5, 0, -0.5], [0.5, 0, 0.5], [-0.5, 0, 0.5]] },
+    { n: [0, 0, 1], v: [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 1, 0.5], [-0.5, 1, 0.5]] },
+    { n: [0, 0, -1], v: [[0.5, 0, -0.5], [-0.5, 0, -0.5], [-0.5, 1, -0.5], [0.5, 1, -0.5]] },
+    { n: [1, 0, 0], v: [[0.5, 0, 0.5], [0.5, 0, -0.5], [0.5, 1, -0.5], [0.5, 1, 0.5]] },
+    { n: [-1, 0, 0], v: [[-0.5, 0, -0.5], [-0.5, 0, 0.5], [-0.5, 1, 0.5], [-0.5, 1, -0.5]] },
+  ];
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const idx: number[] = [];
+  faces.forEach((face, f) => {
+    face.v.forEach((v) => { pos.push(...v); nor.push(...face.n); });
+    const o = f * 4;
+    idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  });
+  return {
+    pos: buffer(gl, new Float32Array(pos)),
+    normal: buffer(gl, new Float32Array(nor)),
+    angle: buffer(gl, new Float32Array(pos.length / 3)),
+    index: buffer(gl, new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER),
+    count: idx.length,
+    mode: gl.TRIANGLES,
+  };
+}
+
+export function torusMesh(gl: WebGLRenderingContext, minor: number, segments = 180, sides = 14): Mesh {
+  const pos: number[] = [];
+  const nor: number[] = [];
+  const ang: number[] = [];
+  const idx: number[] = [];
+  const start = -Math.PI / 2; // arcs start at the far side (12 o'clock) and run clockwise
+  for (let i = 0; i <= segments; i++) {
+    const t = i / segments;
+    const u = start + t * Math.PI * 2;
+    for (let j = 0; j <= sides; j++) {
+      const v = (j / sides) * Math.PI * 2;
+      const cx = Math.cos(u), cz = Math.sin(u);
+      pos.push((1 + minor * Math.cos(v)) * cx, minor * Math.sin(v), (1 + minor * Math.cos(v)) * cz);
+      nor.push(Math.cos(v) * cx, Math.sin(v), Math.cos(v) * cz);
+      ang.push(t * Math.PI * 2);
+    }
+  }
+  const row = sides + 1;
+  for (let i = 0; i < segments; i++) {
+    for (let j = 0; j < sides; j++) {
+      const a = i * row + j, b = (i + 1) * row + j;
+      idx.push(a, b, a + 1, b, b + 1, a + 1);
+    }
+  }
+  return {
+    pos: buffer(gl, new Float32Array(pos)), normal: buffer(gl, new Float32Array(nor)), angle: buffer(gl, new Float32Array(ang)),
+    index: buffer(gl, new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER), count: idx.length, mode: gl.TRIANGLES,
+  };
+}
+
+export function sphereMesh(gl: WebGLRenderingContext, lat = 14, lon = 22): Mesh {
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= lat; i++) {
+    const th = (i / lat) * Math.PI;
+    for (let j = 0; j <= lon; j++) {
+      const ph = (j / lon) * Math.PI * 2;
+      pos.push(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph));
+    }
+  }
+  for (let i = 0; i < lat; i++) for (let j = 0; j < lon; j++) {
+    const a = i * (lon + 1) + j, b = a + lon + 1;
+    idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const p = new Float32Array(pos);
+  return {
+    pos: buffer(gl, p), normal: buffer(gl, p), angle: buffer(gl, new Float32Array(pos.length / 3)),
+    index: buffer(gl, new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER), count: idx.length, mode: gl.TRIANGLES,
+  };
+}
+
+export function quadMesh(gl: WebGLRenderingContext): Mesh {
+  return { pos: buffer(gl, new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1])), normal: null, angle: null, index: buffer(gl, new Uint16Array([0, 1, 2, 0, 2, 3]), gl.ELEMENT_ARRAY_BUFFER), count: 6, mode: gl.TRIANGLES };
+}
+
+export function circleLines(gl: WebGLRenderingContext, segments = 120): Mesh {
+  const pos: number[] = [];
+  for (let i = 0; i < segments; i++) {
+    const a = (i / segments) * Math.PI * 2, b = ((i + 1) / segments) * Math.PI * 2;
+    pos.push(Math.cos(a), 0, Math.sin(a), Math.cos(b), 0, Math.sin(b));
+  }
+  return { pos: buffer(gl, new Float32Array(pos)), normal: null, angle: null, index: null, count: pos.length / 3, mode: gl.LINES };
+}
+
+export function lineMesh(gl: WebGLRenderingContext): Mesh {
+  return { pos: buffer(gl, new Float32Array([-0.5, 0, 0, 0.5, 0, 0])), normal: null, angle: null, index: null, count: 2, mode: gl.LINES };
+}
+
+export interface Anim { v: number; t: number }
+export const anim = (v: number): Anim => ({ v, t: v });

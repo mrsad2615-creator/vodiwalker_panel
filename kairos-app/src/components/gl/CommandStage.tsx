@@ -7,12 +7,13 @@ import {
 } from '@/lib/stageModel';
 import { formatJalaaliShort, PERSIAN_WEEKDAYS_FULL, getPersianWeekdayIndex, getTodayKey } from '@/lib/date';
 import { fa, faPercent } from '@/lib/persianDigits';
-import { deriveAccent, oklchToHex } from '@/lib/theme';
+import { oklchToHex } from '@/lib/theme';
 import { useMotionLevel } from '@/lib/useAppearance';
 import { useSceneLive } from '@/components/scenes/RoomScene';
 import { MOODS } from '@/lib/journal';
 import { RotateCcw } from '@/components/ui/icons';
 import { hexToLinear } from './glMath';
+import { hueOf, wrapHue as wrap } from './palette';
 import { createStageRenderer, type StagePalette, type StagePick, type StageRenderer } from './stageRenderer';
 
 /**
@@ -35,24 +36,6 @@ function readRange(): StageRange {
     return 'today';
   }
 }
-
-/**
- * The accent hue, from the setting itself when given (the root CSS variable is
- * applied by an effect that runs after this render), else from the root.
- */
-function hueOf(accent?: string): number {
-  if (accent) {
-    try {
-      const h = deriveAccent(accent).h;
-      if (Number.isFinite(h)) return h;
-    } catch { /* fall through to the applied theme */ }
-  }
-  if (typeof document === 'undefined') return 292;
-  const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--accent-h'));
-  return Number.isFinite(value) ? value : 292;
-}
-
-const wrap = (h: number) => ((h % 360) + 360) % 360;
 
 /** One palette for GL and CSS: accent-relative hues at a fixed, legible lightness. */
 export function stageHues(accentHue: number): Record<StageMetric, number> {

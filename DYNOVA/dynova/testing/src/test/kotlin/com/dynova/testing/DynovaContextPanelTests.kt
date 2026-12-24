@@ -160,17 +160,6 @@ class DynovaContextPanelTests {
             val (minutes, seconds) = text.split(":").map(String::toLong)
             return minutes * 60L + seconds
         }
-        val remainingBeforeAdd = displayedSeconds()
-        rule.onNodeWithTag("timer_button_add_minute", useUnmergedTree = true)
-            .performTouchInput { click(center) }
-        rule.waitForIdle()
-        // The sample action adds time to the live remaining reading without changing its configured total.
-        val remainingAfterAdd = displayedSeconds()
-        assertTrue(
-            "Add minute should increase remaining time (before=$remainingBeforeAdd, after=$remainingAfterAdd)",
-            remainingAfterAdd > remainingBeforeAdd
-        )
-        rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         // Countdown state is exposed by the Resume control; its metric row keeps elapsed/total/remaining.
@@ -182,6 +171,18 @@ class DynovaContextPanelTests {
         rule.onNodeWithTag("timer_button_resume", useUnmergedTree = true).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag("timer_button_pause", useUnmergedTree = true).assertExists()
+
+        val remainingBeforeAdd = displayedSeconds()
+        rule.onNodeWithTag("timer_button_add_minute", useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.OnClick)
+        rule.waitForIdle()
+        // The sample action adds time to the live remaining reading without changing its configured total.
+        val remainingAfterAdd = displayedSeconds()
+        assertTrue(
+            "Add minute should increase remaining time (before=$remainingBeforeAdd, after=$remainingAfterAdd)",
+            remainingAfterAdd > remainingBeforeAdd
+        )
+        rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
     }
 
     @Test fun incomingCallActionsMatchPreviewOrderAndUpdateSimulationState() {

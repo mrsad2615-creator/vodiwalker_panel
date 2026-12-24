@@ -23,7 +23,10 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -76,6 +79,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -138,6 +142,8 @@ import com.dynova.designsystem.DynovaRadius
 import com.dynova.designsystem.DynovaSpinningVinylDisc
 import com.dynova.designsystem.DynovaText
 import com.dynova.designsystem.DynovaTheme
+import com.dynova.designsystem.DynovaMotion
+import com.dynova.designsystem.LocalDynovaHapticTick
 import com.dynova.designsystem.DynovaWaveform
 import com.dynova.designsystem.GlassChip
 import com.dynova.designsystem.GlassElevationLevel
@@ -3590,10 +3596,27 @@ private fun TimerToggleButton(
     onClick: () -> Unit
 ) {
     val colors = DynovaTheme.colors
+    val motion = DynovaTheme.motion
+    val tick = LocalDynovaHapticTick.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    val pressScale by animateFloatAsState(
+        targetValue = if (isPressed && !motion.batterySaverActive && !motion.animationsSuppressed) DynovaMotion.PressScale else 1f,
+        animationSpec = if (motion.batterySaverActive || motion.animationsSuppressed) snap() else motion.pressSpring(),
+        label = "timerButtonPressScale"
+    )
     Row(
         modifier = modifier
             .height(44.dp)
-            .dynovaPressable(onClick = onClick)
+            .scale(pressScale)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = androidx.compose.ui.semantics.Role.Button
+            ) {
+                tick()
+                onClick()
+            }
             .clip(RoundedCornerShape(999.dp))
             .background(if (filled) accent.copy(alpha = 0.90f) else accent.copy(alpha = 0.14f))
             .then(if (!filled) Modifier.border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(999.dp)) else Modifier)

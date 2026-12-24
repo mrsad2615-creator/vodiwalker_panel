@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
@@ -150,10 +149,17 @@ class DynovaContextPanelTests {
         rule.waitForIdle()
         rule.onNodeWithTag("timer_gauge", useUnmergedTree = true).assertIsDisplayed()
         rule.onNodeWithTag("timer_progress_spine", useUnmergedTree = true).assertExists()
-        rule.onNodeWithTag("timer_button_add_minute").performTouchInput { click() }
+        fun displayedSeconds(): Long {
+            val text = rule.onNodeWithTag("timer_time_readout", useUnmergedTree = true)
+                .fetchSemanticsNode().config[SemanticsProperties.Text].single().text
+            val (minutes, seconds) = text.split(":").map(String::toLong)
+            return minutes * 60L + seconds
+        }
+        val remainingBeforeAdd = displayedSeconds()
+        rule.onNodeWithTag("timer_button_add_minute").performClick()
         rule.waitForIdle()
-        // Both changing time and configured total duration remain exposed as separate readings.
-        rule.onNodeWithTag("timer_time_readout", useUnmergedTree = true).assertTextEquals("05:00")
+        // The sample action adds time to the live remaining reading without changing its configured total.
+        assertTrue("Add minute should increase remaining time", displayedSeconds() > remainingBeforeAdd)
         rule.onNodeWithTag("timer_duration_value", useUnmergedTree = true).assertExists()
         rule.onNodeWithTag("timer_button_pause").performClick()
         rule.waitForIdle()

@@ -1,0 +1,6107 @@
+{
+  "schemaVersion": 1,
+  "sourceRun": "https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51510189253",
+  "sourceCommit": "e221b4a62d24f81182f234baa45dc5c932e7fac9",
+  "pairedMetricsCheckRunId": 159191242663,
+  "method": "Re-run of the CI pair comparator from matching Web and Robolectric captures. Same-size pairs use direct pixels; size-mismatched panels use top-aligned/horizontally centered transparent canvases without resizing, with metrics limited to common overlap. No numerical threshold is a visual verdict.",
+  "summary": {
+    "pairCount": 46,
+    "sameSizeDirectPixelPairs": 26,
+    "geometryMismatches": 20,
+    "stateEqual": 46,
+    "cropInsetsNotApplicable": 46,
+    "visualAccepted": 0
+  },
+  "pairs": [
+    {
+      "file": "panels-standard/CHARGING.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "499c7e7d911aab27178f76e352eb7e3912abcd6f9e6905e2c8f5719633fc4c0f",
+        "widthPx": 674,
+        "heightPx": 778,
+        "stateId": "454b01da2af621bf1e168a8c7606e4487978af4b6acfe534165f5819a7277354"
+      },
+      "native": {
+        "sha256": "333827b343a045353e67e3abd31a13aabd505c2551ef492543e25362dd4fd897",
+        "widthPx": 677,
+        "heightPx": 496
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 240.78125,
+            "y": 269.859375,
+            "width": 336,
+            "height": 387.25
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 336,
+            "offsetHeightCssPx": 387,
+            "transform": "none",
+            "transformOrigin": "168px 193.625px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 240.78125,
+              "y": 269.859375,
+              "width": 336,
+              "height": 387.25
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 496
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 496
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -3,
+          "height": 282
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 677,
+          "height": 778
+        },
+        "webOriginPx": {
+          "x": 1,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 1,
+          "top": 0,
+          "right": 675,
+          "bottom": 496
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 282
+        },
+        "nativeOnlyExtentPx": {
+          "width": 3,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 38.528748,
+        "changed_pixel_fraction_gt16": 0.84222444,
+        "psnr_db": 12.299559,
+        "global_luma_ssim": 0.31852196,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/CHARGING.png",
+      "differenceHeatmap": "heatmaps/panels-standard/CHARGING.png",
+      "blocker": "geometry differs (674x778 vs 677x496); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-standard/FLASHLIGHT.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "f139c61ff995b5c938b1f58984e003da83bb00c161ea6d0dce2b70f03f24f6e1",
+        "widthPx": 594,
+        "heightPx": 712,
+        "stateId": "5735b9cbcb2af31eba81d53ad1ce458e407351ef3cfdc97c24dd9da165670ad6"
+      },
+      "native": {
+        "sha256": "63a4bcbdbbfe76161ec6c6c20bdf639fe184691f69cdc87a50a95bd38ea3c674",
+        "widthPx": 677,
+        "heightPx": 584
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 260.78125,
+            "y": 269.859375,
+            "width": 296,
+            "height": 355
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 296,
+            "offsetHeightCssPx": 355,
+            "transform": "none",
+            "transformOrigin": "148px 177.5px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 260.78125,
+              "y": 269.859375,
+              "width": 296,
+              "height": 355
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 584
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 584
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -83,
+          "height": 128
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 677,
+          "height": 712
+        },
+        "webOriginPx": {
+          "x": 41,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 41,
+          "top": 0,
+          "right": 635,
+          "bottom": 584
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 128
+        },
+        "nativeOnlyExtentPx": {
+          "width": 83,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 39.666846,
+        "changed_pixel_fraction_gt16": 0.75019314,
+        "psnr_db": 12.512421,
+        "global_luma_ssim": 0.18090935,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/FLASHLIGHT.png",
+      "differenceHeatmap": "heatmaps/panels-standard/FLASHLIGHT.png",
+      "blocker": "geometry differs (594x712 vs 677x584); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-standard/FOCUS_DND.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "e2e24499b1929c77dcdd6d6030e3df653ab1d82a9344510c5cd3d49638aace4f",
+        "widthPx": 594,
+        "heightPx": 538,
+        "stateId": "76179bf4262bcbed37744697a910c08c084832427d45134f50864dfd8b0a4490"
+      },
+      "native": {
+        "sha256": "bcc14e7385787afcbad5b060c2fdf8360166be15cb67e37253e53f5a0926a5e4",
+        "widthPx": 677,
+        "heightPx": 526
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 260.78125,
+            "y": 269.859375,
+            "width": 296,
+            "height": 268
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 296,
+            "offsetHeightCssPx": 268,
+            "transform": "none",
+            "transformOrigin": "148px 134px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 260.78125,
+              "y": 269.859375,
+              "width": 296,
+              "height": 268
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 526
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 526
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -83,
+          "height": 12
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 677,
+          "height": 538
+        },
+        "webOriginPx": {
+          "x": 41,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 41,
+          "top": 0,
+          "right": 635,
+          "bottom": 526
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 12
+        },
+        "nativeOnlyExtentPx": {
+          "width": 83,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 31.885457,
+        "changed_pixel_fraction_gt16": 0.55987313,
+        "psnr_db": 12.849067,
+        "global_luma_ssim": 0.06761166,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/FOCUS_DND.png",
+      "differenceHeatmap": "heatmaps/panels-standard/FOCUS_DND.png",
+      "blocker": "geometry differs (594x538 vs 677x526); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-standard/HEADPHONES.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "1ba5d4c71be758fad7ec4ebf703ed3b015d39ec9722c19b50824f5ce7f94d82d",
+        "widthPx": 676,
+        "heightPx": 418,
+        "stateId": "e9704f4cc13e570549e119181322d347c41c2db479537efaa08bbf9baa866a68"
+      },
+      "native": {
+        "sha256": "c0466735b470852893db22a8a29881a0790e848d3b38b7cfbde89ed53a26d526",
+        "widthPx": 677,
+        "heightPx": 394
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 240.28125,
+            "y": 269.859375,
+            "width": 337,
+            "height": 208
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 337,
+            "offsetHeightCssPx": 208,
+            "transform": "none",
+            "transformOrigin": "168.5px 104px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 240.28125,
+              "y": 269.859375,
+              "width": 337,
+              "height": 208
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 394
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 394
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -1,
+          "height": 24
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 677,
+          "height": 418
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 0,
+          "top": 0,
+          "right": 676,
+          "bottom": 394
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 24
+        },
+        "nativeOnlyExtentPx": {
+          "width": 1,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 30.180368,
+        "changed_pixel_fraction_gt16": 0.89987385,
+        "psnr_db": 14.309347,
+        "global_luma_ssim": 0.1178308,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/HEADPHONES.png",
+      "differenceHeatmap": "heatmaps/panels-standard/HEADPHONES.png",
+      "blocker": "geometry differs (676x418 vs 677x394); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-standard/INCOMING_CALL.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "97e25a0fa2236672de59898d391115537bf8f0efaa5638ee24a9ecc16a0557b1",
+        "widthPx": 690,
+        "heightPx": 394,
+        "stateId": "d5e285a09b84fa6a509dcbfc89c80d6afa12254e8178bef017735658a141f74c"
+      },
+      "native": {
+        "sha256": "d6d7150a3bb92842afd07daf84ed25c75d665b995d99ce8075faf1a5ff46c906",
+        "widthPx": 677,
+        "heightPx": 424
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 236.78125,
+            "y": 269.859375,
+            "width": 344,
+            "height": 196
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 344,
+            "offsetHeightCssPx": 196,
+            "transform": "none",
+            "transformOrigin": "172px 98px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 236.78125,
+              "y": 269.859375,
+              "width": 344,
+              "height": 196
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 424
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 424
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 13,
+          "height": -30
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 690,
+          "height": 424
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 6,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 6,
+          "top": 0,
+          "right": 683,
+          "bottom": 394
+        },
+        "webOnlyExtentPx": {
+          "width": 13,
+          "height": 0
+        },
+        "nativeOnlyExtentPx": {
+          "width": 0,
+          "height": 30
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 36.899723,
+        "changed_pixel_fraction_gt16": 0.75256244,
+        "psnr_db": 11.990166,
+        "global_luma_ssim": 0.28665343,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/INCOMING_CALL.png",
+      "differenceHeatmap": "heatmaps/panels-standard/INCOMING_CALL.png",
+      "blocker": "geometry differs (690x394 vs 677x424); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-standard/MUSIC.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "96fa7e6a586309d4f79fba13bbbf71e9772fbb924e6cd2c4fc47a20f598d8cf2",
+        "widthPx": 740,
+        "heightPx": 944,
+        "stateId": "e2aec212cdd42ab6fac94065b7f08be2250e85a289e110a3591ee85b0eee0617"
+      },
+      "native": {
+        "sha256": "808d0c8459721cd3c7012b6fc1c2a71686eb07b2d10ec269895ae0df44705b44",
+        "widthPx": 677,
+        "heightPx": 792
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 224.31814575195312,
+            "y": 269.859375,
+            "width": 368.9261779785156,
+            "height": 470.90582275390625
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 369,
+            "offsetHeightCssPx": 471,
+            "transform": "none",
+            "transformOrigin": "184.5px 235.5px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 224.31814575195312,
+              "y": 269.859375,
+              "width": 368.9261779785156,
+              "height": 470.90582275390625
+            },
+            "stableFrames": 5,
+            "sampledFrames": 16
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 792
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 792
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 63,
+          "height": 152
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 740,
+          "height": 944
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 31,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 31,
+          "top": 0,
+          "right": 708,
+          "bottom": 792
+        },
+        "webOnlyExtentPx": {
+          "width": 63,
+          "height": 152
+        },
+        "nativeOnlyExtentPx": {
+          "width": 0,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 33.601503,
+        "changed_pixel_fraction_gt16": 0.82299733,
+        "psnr_db": 13.913506,
+        "global_luma_ssim": 0.17580739,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/MUSIC.png",
+      "differenceHeatmap": "heatmaps/panels-standard/MUSIC.png",
+      "blocker": "geometry differs (740x944 vs 677x792); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-standard/NOTIFICATION.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "dec205098ab48950d3b47bf085e7f5eb788afd5b1a83810fbb5dc905974c09d3",
+        "widthPx": 722,
+        "heightPx": 544,
+        "stateId": "a6058031e7a88c5ddaf320a9cbe531edc1422520b37e2204430d0a5c690a93af"
+      },
+      "native": {
+        "sha256": "dbe863eeca46fd69b72a56ef1b5f6677cb7098a6811c01dcfc99d405df34c3ea",
+        "widthPx": 677,
+        "heightPx": 546
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 228.78125,
+            "y": 269.859375,
+            "width": 360,
+            "height": 271
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 360,
+            "offsetHeightCssPx": 271,
+            "transform": "none",
+            "transformOrigin": "180px 135.5px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 228.78125,
+              "y": 269.859375,
+              "width": 360,
+              "height": 271
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 546
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 546
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 45,
+          "height": -2
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 722,
+          "height": 546
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 22,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 22,
+          "top": 0,
+          "right": 699,
+          "bottom": 544
+        },
+        "webOnlyExtentPx": {
+          "width": 45,
+          "height": 0
+        },
+        "nativeOnlyExtentPx": {
+          "width": 0,
+          "height": 2
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 24.856125,
+        "changed_pixel_fraction_gt16": 0.55497057,
+        "psnr_db": 15.244088,
+        "global_luma_ssim": 0.25300281,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/NOTIFICATION.png",
+      "differenceHeatmap": "heatmaps/panels-standard/NOTIFICATION.png",
+      "blocker": "geometry differs (722x544 vs 677x546); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-standard/RINGER_SILENT.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "32fa72e8d41c869e0a30343fe2007ce5c8c34b0d0641d26a9012699cdb9fbe17",
+        "widthPx": 626,
+        "heightPx": 456,
+        "stateId": "05559f7ad391b854b09e3522e60c83988728a6023b9737ac9b4658248f2336ae"
+      },
+      "native": {
+        "sha256": "5655ed34ade11af70c0c2c30c51877993c2ee825a7407cf2726282ca3680930f",
+        "widthPx": 677,
+        "heightPx": 578
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 252.78125,
+            "y": 269.859375,
+            "width": 312,
+            "height": 227
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 312,
+            "offsetHeightCssPx": 227,
+            "transform": "none",
+            "transformOrigin": "156px 113.5px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 252.78125,
+              "y": 269.859375,
+              "width": 312,
+              "height": 227
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 578
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 578
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -51,
+          "height": -122
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 677,
+          "height": 578
+        },
+        "webOriginPx": {
+          "x": 25,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 25,
+          "top": 0,
+          "right": 651,
+          "bottom": 456
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 0
+        },
+        "nativeOnlyExtentPx": {
+          "width": 51,
+          "height": 122
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 34.390969,
+        "changed_pixel_fraction_gt16": 0.63033532,
+        "psnr_db": 12.55706,
+        "global_luma_ssim": 0.15648446,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/RINGER_SILENT.png",
+      "differenceHeatmap": "heatmaps/panels-standard/RINGER_SILENT.png",
+      "blocker": "geometry differs (626x456 vs 677x578); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-standard/TIMER.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "e46458f484b323181bbc2fd792ee5c95d502a83b08e5dc2df8d958cdee2f9a1d",
+        "widthPx": 626,
+        "heightPx": 810,
+        "stateId": "ed4708434351dfc8651181340fb95bee2f518eb20e6eea521f785b67087435f1"
+      },
+      "native": {
+        "sha256": "9fbfa25030641e96ad85698909ee09bed7576f762bb4462e0ae667fe1ae569cb",
+        "widthPx": 677,
+        "heightPx": 776
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 252.78125,
+            "y": 269.859375,
+            "width": 312,
+            "height": 403.328125
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 312,
+            "offsetHeightCssPx": 403,
+            "transform": "none",
+            "transformOrigin": "156px 201.664px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 252.78125,
+              "y": 269.859375,
+              "width": 312,
+              "height": 403.328125
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 776
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 776
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -51,
+          "height": 34
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 677,
+          "height": 810
+        },
+        "webOriginPx": {
+          "x": 25,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 25,
+          "top": 0,
+          "right": 651,
+          "bottom": 776
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 34
+        },
+        "nativeOnlyExtentPx": {
+          "width": 51,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 35.204485,
+        "changed_pixel_fraction_gt16": 0.81383807,
+        "psnr_db": 13.083897,
+        "global_luma_ssim": 0.15451622,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/TIMER.png",
+      "differenceHeatmap": "heatmaps/panels-standard/TIMER.png",
+      "blocker": "geometry differs (626x810 vs 677x776); unscaled common-area image review emitted",
+      "dynamicContentRequiresHumanReview": true,
+      "dynamicContentNote": "Timer labels/countdown and end-time vary between capture instants; no dynamic pixels were masked or treated as a pass."
+    },
+    {
+      "file": "panels-standard/VOLUME_HUD.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "ae0124c0f59031b9780e8e1974d55b3bc3669aed1c3d76d654de5216cc6a1b34",
+        "widthPx": 618,
+        "heightPx": 712,
+        "stateId": "12864af7077d266c187eaa3975f7ca2c7830fd9c2875822b6d38a29202bcc9ab"
+      },
+      "native": {
+        "sha256": "98e895e5d751afdd85b19301b2d4cb68e031da1cfa1fb21a92e68cbfe0e11350",
+        "widthPx": 677,
+        "heightPx": 458
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 254.78125,
+            "y": 269.859375,
+            "width": 308,
+            "height": 354.25
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 308,
+            "offsetHeightCssPx": 354,
+            "transform": "none",
+            "transformOrigin": "154px 177.125px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 254.78125,
+              "y": 269.859375,
+              "width": 308,
+              "height": 354.25
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 677,
+            "height": 458
+          },
+          "captureBoundsPx": {
+            "left": 52,
+            "top": 0,
+            "right": 729,
+            "bottom": 458
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -59,
+          "height": 254
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 677,
+          "height": 712
+        },
+        "webOriginPx": {
+          "x": 29,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 29,
+          "top": 0,
+          "right": 647,
+          "bottom": 458
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 254
+        },
+        "nativeOnlyExtentPx": {
+          "width": 59,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 37.121423,
+        "changed_pixel_fraction_gt16": 0.72227286,
+        "psnr_db": 12.045901,
+        "global_luma_ssim": 0.13685598,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-standard/VOLUME_HUD.png",
+      "differenceHeatmap": "heatmaps/panels-standard/VOLUME_HUD.png",
+      "blocker": "geometry differs (618x712 vs 677x458); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/CHARGING.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "1599857a6f4a6cf2f137be93db3be682c136b34c73eeac2afb62a202f32726f1",
+        "widthPx": 674,
+        "heightPx": 778,
+        "stateId": "64668fe57e98469ba0b0be1aca8da7ec5eeedddde75afd9a04a19221a28ee43c"
+      },
+      "native": {
+        "sha256": "969a8466be66136fc3ac9198f1e3dce95e1a0770d13b9dd69877c52e5ef6939e",
+        "widthPx": 648,
+        "heightPx": 546
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 240.78125,
+            "y": 269.859375,
+            "width": 336,
+            "height": 387.25
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 336,
+            "offsetHeightCssPx": 387,
+            "transform": "none",
+            "transformOrigin": "168px 193.625px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 240.78125,
+              "y": 269.859375,
+              "width": 336,
+              "height": 387.25
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 546
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 546
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 26,
+          "height": 232
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 674,
+          "height": 778
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 13,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 13,
+          "top": 0,
+          "right": 661,
+          "bottom": 546
+        },
+        "webOnlyExtentPx": {
+          "width": 26,
+          "height": 232
+        },
+        "nativeOnlyExtentPx": {
+          "width": 0,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 47.115552,
+        "changed_pixel_fraction_gt16": 0.91283691,
+        "psnr_db": 11.087544,
+        "global_luma_ssim": -0.01241979,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/CHARGING.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/CHARGING.png",
+      "blocker": "geometry differs (674x778 vs 648x546); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/FLASHLIGHT.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "ab87b509bf2b7d3bb31a016868d402ba7ac03a3bcbfc8252f09f8ddd9864d942",
+        "widthPx": 594,
+        "heightPx": 712,
+        "stateId": "4a93a84da6aee878ffe935d3e5c446f4bbf375e279bf6fa7e5d023ff8f43a208"
+      },
+      "native": {
+        "sha256": "aa1334eeedc2bc726a3ebe64fbbae7e05d65a706b860af396c75ee23f9b4ff88",
+        "widthPx": 648,
+        "heightPx": 634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 260.78125,
+            "y": 269.859375,
+            "width": 296,
+            "height": 355
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 296,
+            "offsetHeightCssPx": 355,
+            "transform": "none",
+            "transformOrigin": "148px 177.5px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 260.78125,
+              "y": 269.859375,
+              "width": 296,
+              "height": 355
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 634
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 634
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -54,
+          "height": 78
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 648,
+          "height": 712
+        },
+        "webOriginPx": {
+          "x": 27,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 27,
+          "top": 0,
+          "right": 621,
+          "bottom": 634
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 78
+        },
+        "nativeOnlyExtentPx": {
+          "width": 54,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 47.245837,
+        "changed_pixel_fraction_gt16": 0.81137612,
+        "psnr_db": 11.677073,
+        "global_luma_ssim": -0.08413051,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/FLASHLIGHT.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/FLASHLIGHT.png",
+      "blocker": "geometry differs (594x712 vs 648x634); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/FOCUS_DND.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "eb8918aaaeb9eff01c84b79d75e9b3fd33f8f97df73cb9b65f5c58826eed7d6a",
+        "widthPx": 594,
+        "heightPx": 538,
+        "stateId": "8987dc517fbe6ef56fd359aa5f8679d72ec4e3966db8739223c7b6e9b57ad7ce"
+      },
+      "native": {
+        "sha256": "76220bf3c05a73745ad74d4fc691c2ee121037a84769ffb85ad8b94b91b1afb5",
+        "widthPx": 648,
+        "heightPx": 576
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 260.78125,
+            "y": 269.859375,
+            "width": 296,
+            "height": 268
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 296,
+            "offsetHeightCssPx": 268,
+            "transform": "none",
+            "transformOrigin": "148px 134px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 260.78125,
+              "y": 269.859375,
+              "width": 296,
+              "height": 268
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 576
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 576
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -54,
+          "height": -38
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 648,
+          "height": 576
+        },
+        "webOriginPx": {
+          "x": 27,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 27,
+          "top": 0,
+          "right": 621,
+          "bottom": 538
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 0
+        },
+        "nativeOnlyExtentPx": {
+          "width": 54,
+          "height": 38
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 39.887969,
+        "changed_pixel_fraction_gt16": 0.71363574,
+        "psnr_db": 12.051799,
+        "global_luma_ssim": -0.0311036,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/FOCUS_DND.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/FOCUS_DND.png",
+      "blocker": "geometry differs (594x538 vs 648x576); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/HEADPHONES.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "4fe43f01b90551abbd516141a12f56365923277ef5efb933eb11c12793584444",
+        "widthPx": 676,
+        "heightPx": 418,
+        "stateId": "19381277c355d01c225bc81e8a2fc9bc09037ad7376847c09d7e2f91987fbfbc"
+      },
+      "native": {
+        "sha256": "99cfaca1a164198d579bd58172591fa374bce8444acb420279d8ee84ff8a1be2",
+        "widthPx": 648,
+        "heightPx": 444
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 240.28125,
+            "y": 269.859375,
+            "width": 337,
+            "height": 208
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 337,
+            "offsetHeightCssPx": 208,
+            "transform": "none",
+            "transformOrigin": "168.5px 104px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 240.28125,
+              "y": 269.859375,
+              "width": 337,
+              "height": 208
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 444
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 444
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 28,
+          "height": -26
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 676,
+          "height": 444
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 14,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 14,
+          "top": 0,
+          "right": 662,
+          "bottom": 418
+        },
+        "webOnlyExtentPx": {
+          "width": 28,
+          "height": 0
+        },
+        "nativeOnlyExtentPx": {
+          "width": 0,
+          "height": 26
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 40.680368,
+        "changed_pixel_fraction_gt16": 0.93058509,
+        "psnr_db": 13.047745,
+        "global_luma_ssim": 0.06264677,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/HEADPHONES.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/HEADPHONES.png",
+      "blocker": "geometry differs (676x418 vs 648x444); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/INCOMING_CALL.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "1797209d8fc96fb10c707ec8d2f1e9267f472ccb2ddcadb293b407304954e31b",
+        "widthPx": 690,
+        "heightPx": 394,
+        "stateId": "3b45cee474a91c3557eb507aa7cdfee7701493d7d13d8e227768e980e9b0e51c"
+      },
+      "native": {
+        "sha256": "e6a96dbf2a21e919fe072f6089f20191b3168bcc3d0cc30411c6cf7f14314a7e",
+        "widthPx": 648,
+        "heightPx": 474
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 236.78125,
+            "y": 269.859375,
+            "width": 344,
+            "height": 196
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 344,
+            "offsetHeightCssPx": 196,
+            "transform": "none",
+            "transformOrigin": "172px 98px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 236.78125,
+              "y": 269.859375,
+              "width": 344,
+              "height": 196
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 474
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 474
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 42,
+          "height": -80
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 690,
+          "height": 474
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 21,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 21,
+          "top": 0,
+          "right": 669,
+          "bottom": 394
+        },
+        "webOnlyExtentPx": {
+          "width": 42,
+          "height": 0
+        },
+        "nativeOnlyExtentPx": {
+          "width": 0,
+          "height": 80
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 50.529187,
+        "changed_pixel_fraction_gt16": 0.96592405,
+        "psnr_db": 10.801229,
+        "global_luma_ssim": 0.05055557,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/INCOMING_CALL.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/INCOMING_CALL.png",
+      "blocker": "geometry differs (690x394 vs 648x474); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/MUSIC.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "2b65a9cff709b6a538ecc924eb4c8b3bb74dfcfaf0dbd66dd772bb9a203dc932",
+        "widthPx": 740,
+        "heightPx": 944,
+        "stateId": "a2a113f2844736ba549ac3e0513b9662bbdd960972cbc85884b1cfe0940d0658"
+      },
+      "native": {
+        "sha256": "f78c3fc38b78833204bfbb86618285164fd55391fce1b0fb7ab6e45ebfa20fe9",
+        "widthPx": 648,
+        "heightPx": 792
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 224.28125,
+            "y": 269.859375,
+            "width": 369,
+            "height": 471
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 369,
+            "offsetHeightCssPx": 471,
+            "transform": "none",
+            "transformOrigin": "184.5px 235.5px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 224.28125,
+              "y": 269.859375,
+              "width": 369,
+              "height": 471
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 792
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 792
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 92,
+          "height": 152
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 740,
+          "height": 944
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 46,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 46,
+          "top": 0,
+          "right": 694,
+          "bottom": 792
+        },
+        "webOnlyExtentPx": {
+          "width": 92,
+          "height": 152
+        },
+        "nativeOnlyExtentPx": {
+          "width": 0,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 43.724086,
+        "changed_pixel_fraction_gt16": 0.84621875,
+        "psnr_db": 12.504123,
+        "global_luma_ssim": 0.00992027,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/MUSIC.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/MUSIC.png",
+      "blocker": "geometry differs (740x944 vs 648x792); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/NOTIFICATION.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "eb6fda8472434632857e44926e04807cc749044ab71c8563106db93fa07fac37",
+        "widthPx": 722,
+        "heightPx": 544,
+        "stateId": "4cbb4a09ed8f0adb140650555597f5680cac8ebe5934c6b5b3f54210b945424e"
+      },
+      "native": {
+        "sha256": "5ae40da03fc3ea74482039ffb7061e544c0025f6c45445cc1348ce48b11c5b57",
+        "widthPx": 648,
+        "heightPx": 596
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 228.78125,
+            "y": 269.859375,
+            "width": 360,
+            "height": 271
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 360,
+            "offsetHeightCssPx": 271,
+            "transform": "none",
+            "transformOrigin": "180px 135.5px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 228.78125,
+              "y": 269.859375,
+              "width": 360,
+              "height": 271
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 596
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 596
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 74,
+          "height": -52
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 722,
+          "height": 596
+        },
+        "webOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 37,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 37,
+          "top": 0,
+          "right": 685,
+          "bottom": 544
+        },
+        "webOnlyExtentPx": {
+          "width": 74,
+          "height": 0
+        },
+        "nativeOnlyExtentPx": {
+          "width": 0,
+          "height": 52
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 48.47412,
+        "changed_pixel_fraction_gt16": 0.94780603,
+        "psnr_db": 11.971951,
+        "global_luma_ssim": 0.05197624,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/NOTIFICATION.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/NOTIFICATION.png",
+      "blocker": "geometry differs (722x544 vs 648x596); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/RINGER_SILENT.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "29698515b6fab6dbcd4da18f6cd87d97965cf87c6fab2756c8e1cfdccbb8be94",
+        "widthPx": 626,
+        "heightPx": 456,
+        "stateId": "d82471a399ee3701afd5d592d8d5439504eed0778c7bbbfabed49c3c3d09649d"
+      },
+      "native": {
+        "sha256": "5a37f3bc0a455a624d8a519dcdff7c5724f06a9ca5f78bcaa5baec76d1085781",
+        "widthPx": 648,
+        "heightPx": 628
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 252.78125,
+            "y": 269.859375,
+            "width": 312,
+            "height": 227
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 312,
+            "offsetHeightCssPx": 227,
+            "transform": "none",
+            "transformOrigin": "156px 113.5px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 252.78125,
+              "y": 269.859375,
+              "width": 312,
+              "height": 227
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 628
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 628
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -22,
+          "height": -172
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 648,
+          "height": 628
+        },
+        "webOriginPx": {
+          "x": 11,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 11,
+          "top": 0,
+          "right": 637,
+          "bottom": 456
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 0
+        },
+        "nativeOnlyExtentPx": {
+          "width": 22,
+          "height": 172
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 41.920222,
+        "changed_pixel_fraction_gt16": 0.72768483,
+        "psnr_db": 11.273194,
+        "global_luma_ssim": -0.06383328,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/RINGER_SILENT.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/RINGER_SILENT.png",
+      "blocker": "geometry differs (626x456 vs 648x628); unscaled common-area image review emitted"
+    },
+    {
+      "file": "panels-titanium/TIMER.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "23d42491043f680db1bfae66d58b49f0a38a6c8f3ecc84f6f2451a24b8ed783d",
+        "widthPx": 626,
+        "heightPx": 810,
+        "stateId": "9d2cf17877bf26ad2d2cd08e3f2bee7bb2fa6ff9a5da434f196fde564ebe23a0"
+      },
+      "native": {
+        "sha256": "ff1eb1a0af2f0a43ef4729f914e21deae31d7fb749055d52d7797afa63495eb1",
+        "widthPx": 648,
+        "heightPx": 792
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 252.78125,
+            "y": 269.859375,
+            "width": 312,
+            "height": 403.328125
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 312,
+            "offsetHeightCssPx": 403,
+            "transform": "none",
+            "transformOrigin": "156px 201.664px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 252.78125,
+              "y": 269.859375,
+              "width": 312,
+              "height": 403.328125
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 792
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 792
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -22,
+          "height": 18
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 648,
+          "height": 810
+        },
+        "webOriginPx": {
+          "x": 11,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 11,
+          "top": 0,
+          "right": 637,
+          "bottom": 792
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 18
+        },
+        "nativeOnlyExtentPx": {
+          "width": 22,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 36.899794,
+        "changed_pixel_fraction_gt16": 0.79954094,
+        "psnr_db": 12.719378,
+        "global_luma_ssim": 0.16272338,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/TIMER.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/TIMER.png",
+      "blocker": "geometry differs (626x810 vs 648x792); unscaled common-area image review emitted",
+      "dynamicContentRequiresHumanReview": true,
+      "dynamicContentNote": "Timer labels/countdown and end-time vary between capture instants; no dynamic pixels were masked or treated as a pass."
+    },
+    {
+      "file": "panels-titanium/VOLUME_HUD.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "1674e0f67fb160b065c979415c0e6e16748ea2655ab79afc711bd7864a707b1d",
+        "widthPx": 618,
+        "heightPx": 712,
+        "stateId": "2dc7dffeb18ec8c4a2a441c5182c1cdcba3329226d96e60fb9261aedfdfe224c"
+      },
+      "native": {
+        "sha256": "59a08f17d42fc01bd5af19ec7841b854bab3cb360895f3fd31a6efa704896b47",
+        "widthPx": 648,
+        "heightPx": 508
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 254.78125,
+            "y": 269.859375,
+            "width": 308,
+            "height": 354.25
+          },
+          "captureDetails": {
+            "offsetWidthCssPx": 308,
+            "offsetHeightCssPx": 354,
+            "transform": "none",
+            "transformOrigin": "154px 177.125px",
+            "opacity": "1",
+            "maxHeight": "471px",
+            "overflowY": "auto",
+            "settledBoundsCssPx": {
+              "x": 254.78125,
+              "y": 269.859375,
+              "width": 308,
+              "height": 354.25
+            },
+            "stableFrames": 5,
+            "sampledFrames": 6
+          }
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 648,
+            "height": 508
+          },
+          "captureBoundsPx": {
+            "left": 66,
+            "top": 0,
+            "right": 714,
+            "bottom": 508
+          },
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": -30,
+          "height": 204
+        },
+        "dimensionsEqual": false,
+        "alignment": "top aligned, horizontal centers aligned; no scaling or warping",
+        "canvasPx": {
+          "width": 648,
+          "height": 712
+        },
+        "webOriginPx": {
+          "x": 15,
+          "y": 0
+        },
+        "nativeOriginPx": {
+          "x": 0,
+          "y": 0
+        },
+        "overlapPx": {
+          "left": 15,
+          "top": 0,
+          "right": 633,
+          "bottom": 508
+        },
+        "webOnlyExtentPx": {
+          "width": 0,
+          "height": 204
+        },
+        "nativeOnlyExtentPx": {
+          "width": 30,
+          "height": 0
+        }
+      },
+      "metrics": {
+        "mae_rgb_0_255": 42.859139,
+        "changed_pixel_fraction_gt16": 0.80190735,
+        "psnr_db": 11.490727,
+        "global_luma_ssim": -0.00113448,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "common intersection only after top/center canvas placement; no resize; geometry remains a separate blocker",
+      "overlay": "overlays/panels-titanium/VOLUME_HUD.png",
+      "differenceHeatmap": "heatmaps/panels-titanium/VOLUME_HUD.png",
+      "blocker": "geometry differs (618x712 vs 648x508); unscaled common-area image review emitted"
+    },
+    {
+      "file": "routes-en/ACTIVITIES.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "d908112e36e41a9f8f3d08ac8798c68649eb172cb617cb488f6b3e07b90d4914",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "a6fe8bee0fcded988932fc1089e559423e4ebae94da0e095ddfdf84e247551e0"
+      },
+      "native": {
+        "sha256": "a6abf3d9eeef654015cc057c7e36e997988959427911a7dd9cdf24299c1825e7",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 11.943617,
+        "changed_pixel_fraction_gt16": 0.13514658,
+        "psnr_db": 17.026021,
+        "global_luma_ssim": 0.51330251,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/ACTIVITIES.png",
+      "differenceHeatmap": "heatmaps/routes-en/ACTIVITIES.png"
+    },
+    {
+      "file": "routes-en/ACTIVITY_HUB.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "fcf0df276806d26e199cd4c688aa47ca6f2bc83839c566b3052a8c13ec5f9535",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "807384baceb6322562aa175ce62accb101bb786d8f43832cc53d0cf85fc49980"
+      },
+      "native": {
+        "sha256": "1ed6dad86301d97b635d8415676f249f770fd3a4aca92778d34e8c8539a0587e",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 21.452411,
+        "changed_pixel_fraction_gt16": 0.20946817,
+        "psnr_db": 13.893922,
+        "global_luma_ssim": 0.11558708,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/ACTIVITY_HUB.png",
+      "differenceHeatmap": "heatmaps/routes-en/ACTIVITY_HUB.png"
+    },
+    {
+      "file": "routes-en/APPEARANCE.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "fd23ad63b61e0eeff68e5af47a4aae467d586f15dc26669fb933645e7e531426",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "e9a9f08923d6e703c89a23f81b3131ae695646a607854694d4012377981ef545"
+      },
+      "native": {
+        "sha256": "113ef84fa7790e304c28ab451d1e7411957bb0ce85d39615d42270483fe53191",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 23.783061,
+        "changed_pixel_fraction_gt16": 0.18883553,
+        "psnr_db": 12.403338,
+        "global_luma_ssim": 0.23141319,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/APPEARANCE.png",
+      "differenceHeatmap": "heatmaps/routes-en/APPEARANCE.png"
+    },
+    {
+      "file": "routes-en/CUSTOMIZATION.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "30e8d9cf86675b629fd81e94d34e33cfe31cb859e064b16ec2edc22f4ff93a52",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "a308faf099e473f79a34b8b4c70f0cdbcf9b105538babc40f5b8c99de5149e27"
+      },
+      "native": {
+        "sha256": "d5716ac6f2e8d392c36ee2665813c5ad85d22a1723f8370834060624c3b05f5d",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 21.122509,
+        "changed_pixel_fraction_gt16": 0.1639376,
+        "psnr_db": 12.825646,
+        "global_luma_ssim": 0.44495941,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/CUSTOMIZATION.png",
+      "differenceHeatmap": "heatmaps/routes-en/CUSTOMIZATION.png"
+    },
+    {
+      "file": "routes-en/DASHBOARD.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "f868d4271eb638ca49c9de538c594764de4c1cc050220968c5ce6491123b9002",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "2777706c07e22568ff2bf1d3d31d0fda535fa5090dc5702a72c7d03a5d31b7aa"
+      },
+      "native": {
+        "sha256": "08fb78a925f62359808b9bc0158ee71cb46180d5df89666746ce6701aed859db",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 14.818748,
+        "changed_pixel_fraction_gt16": 0.18521339,
+        "psnr_db": 15.890386,
+        "global_luma_ssim": 0.59861489,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/DASHBOARD.png",
+      "differenceHeatmap": "heatmaps/routes-en/DASHBOARD.png"
+    },
+    {
+      "file": "routes-en/DIAGNOSTICS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "07686cc193334c16f7220998afa54bf2aed4ae68234e1937f2ea674b8463acdf",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "f976a2eca14a0aeb74e82aaf70fe55e444814fbf1e07b1172cbdaa8eddd3ce5b"
+      },
+      "native": {
+        "sha256": "fad88db0711679f178fd2b7ea7ad07e978357dc002208687d6cfde9b891694c7",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 13.039147,
+        "changed_pixel_fraction_gt16": 0.13285277,
+        "psnr_db": 16.377894,
+        "global_luma_ssim": 0.4242114,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/DIAGNOSTICS.png",
+      "differenceHeatmap": "heatmaps/routes-en/DIAGNOSTICS.png"
+    },
+    {
+      "file": "routes-en/LEGACY_ADDITIONS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "3d1cb9eabb86fd79b12f6e61dbca799f3a83a9ac7aca8c900d713516e825e7f4",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "c30cceb7eccae5b04c8d9e57fd35740525303b0a7b71471ff9426cc6bc19ea89"
+      },
+      "native": {
+        "sha256": "71e67d6883c9b231e36823ad068b0e0b88ea447e512b5fe7d6ed99c97d568a8e",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 11.936323,
+        "changed_pixel_fraction_gt16": 0.08753944,
+        "psnr_db": 16.537207,
+        "global_luma_ssim": 0.54458308,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/LEGACY_ADDITIONS.png",
+      "differenceHeatmap": "heatmaps/routes-en/LEGACY_ADDITIONS.png"
+    },
+    {
+      "file": "routes-en/MUSIC.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "e34fd030c30262c8bdb547aa1402d172b14fcf3da3d88feec0673ff96e8c6d4b",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "7a1e8dd084acc403dcab93ec946ec3e96393aadf166488c730a508e9c190fccd"
+      },
+      "native": {
+        "sha256": "bc8bbea2e3b31e5cb7b192730cd4e73b25bd5779e797a8fd8daa16d47abf546e",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 31.137466,
+        "changed_pixel_fraction_gt16": 0.34956288,
+        "psnr_db": 11.572659,
+        "global_luma_ssim": 0.17277059,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/MUSIC.png",
+      "differenceHeatmap": "heatmaps/routes-en/MUSIC.png"
+    },
+    {
+      "file": "routes-en/NOTIFICATIONS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "1c5968c79ee4caf122f6737bf15d2741fa77e09919b4dec6e7553558d81b85c7",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "f2dddf6cd31b79769e3055a13287988249854631cb8f0a1071f50018ce53b15a"
+      },
+      "native": {
+        "sha256": "7c31c1f1b95a3a8ff24f1a7a0eba055927286c1df86f2a5e15667ca45d4b6c27",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 37.350281,
+        "changed_pixel_fraction_gt16": 0.40883297,
+        "psnr_db": 10.750307,
+        "global_luma_ssim": 0.17666683,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/NOTIFICATIONS.png",
+      "differenceHeatmap": "heatmaps/routes-en/NOTIFICATIONS.png"
+    },
+    {
+      "file": "routes-en/PERMISSIONS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "f28b00b163bcb1d01fea95beb10b518daf596f61ca317a1be784e27e025dc886",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "7ae93f56efa140a031c8c7e79b468c18e3850f9bd22a624c49e940a0a37433b0"
+      },
+      "native": {
+        "sha256": "1aec7e774ff82f037a8aa716b06e21966fdcb60ee0816fb9fff29922b71b185e",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 11.699736,
+        "changed_pixel_fraction_gt16": 0.12796849,
+        "psnr_db": 16.837298,
+        "global_luma_ssim": 0.78267294,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/PERMISSIONS.png",
+      "differenceHeatmap": "heatmaps/routes-en/PERMISSIONS.png"
+    },
+    {
+      "file": "routes-en/PROFILES.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "fd70c2a32a8d20372b85307e552c02ba7a4f9fd4e270862494d1dfb9d93eed7e",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "c1181cd56e784b08b9344cdb38468fcff4232645ec15d7094772fb6461695717"
+      },
+      "native": {
+        "sha256": "bbba2693d85e647a46e91b71533b45e1f57708b9d9254be4d5efe9bcac5d6c88",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 23.445347,
+        "changed_pixel_fraction_gt16": 0.22368966,
+        "psnr_db": 13.065719,
+        "global_luma_ssim": 0.19120155,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/PROFILES.png",
+      "differenceHeatmap": "heatmaps/routes-en/PROFILES.png"
+    },
+    {
+      "file": "routes-en/SETTINGS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "49adf00980ccc82a782eeaa5721a1e614c181ff6648b6326c8871d284a9f9399",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "61b59ff8a9d2b8900a16b45741d0d75cbfa659ce178c5cf0dde88d4b8631f83e"
+      },
+      "native": {
+        "sha256": "bbbb3723b69c78636370e5a0867a2a3b285ea40f38cdf0013a06ffa3bb1d2cbb",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 11.45338,
+        "changed_pixel_fraction_gt16": 0.12029597,
+        "psnr_db": 16.903392,
+        "global_luma_ssim": 0.46619608,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/SETTINGS.png",
+      "differenceHeatmap": "heatmaps/routes-en/SETTINGS.png"
+    },
+    {
+      "file": "routes-en/TITANIUM.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "3ec7ae2a251b253dbf894577c559b6ef27d94c5e8351ce1074319fd9aff29c8d",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "9a367a91f7204eaabbfbad286ac4732bc32b937e5fcbe0f1f996c20a25da297b"
+      },
+      "native": {
+        "sha256": "1dc7981a1fdb0d923d5baead96e0e892382ce9fdb3d4bf76e616b708e2d66d6a",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 20.830879,
+        "changed_pixel_fraction_gt16": 0.1558057,
+        "psnr_db": 12.780648,
+        "global_luma_ssim": 0.2397393,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-en/TITANIUM.png",
+      "differenceHeatmap": "heatmaps/routes-en/TITANIUM.png"
+    },
+    {
+      "file": "routes-fa/ACTIVITIES.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "3ddbae9dde3203314ae7b520e1caddfbb6133e15056044d800601d8b48ae7b51",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "9b4701263322c9e1f3908cfd6800f9dd5086f0395520598f9f9c3ce3931b096a"
+      },
+      "native": {
+        "sha256": "1057a685784589731862b703fc037221cc439a370d2760a44a5d81b7fc4c839d",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 11.258414,
+        "changed_pixel_fraction_gt16": 0.11535952,
+        "psnr_db": 17.20164,
+        "global_luma_ssim": 0.40007778,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/ACTIVITIES.png",
+      "differenceHeatmap": "heatmaps/routes-fa/ACTIVITIES.png"
+    },
+    {
+      "file": "routes-fa/ACTIVITY_HUB.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "1d53270ffbc26fc95b7495207e1fb64bf708db22faebc394cbc1e026a79018cb",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "d8a4240be3f533cea0a2374563a7aaa87efaa2c271659c2d778c97f4b58b8151"
+      },
+      "native": {
+        "sha256": "181d12c9ec9b1053d45daac7e0b9cc13c7da510ba75f3887742bfded99efad84",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 18.676949,
+        "changed_pixel_fraction_gt16": 0.16993687,
+        "psnr_db": 14.802409,
+        "global_luma_ssim": 0.12240542,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/ACTIVITY_HUB.png",
+      "differenceHeatmap": "heatmaps/routes-fa/ACTIVITY_HUB.png"
+    },
+    {
+      "file": "routes-fa/APPEARANCE.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "f9222dfb5edbdf1195299b328d890c0c7cc14aafd6fe7aa9ba0e4d7ed6a37f29",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "c8b5675ef4f6a1839545f6cbedbc9b48027e2bf18612ae50fa4c22ca201d3d18"
+      },
+      "native": {
+        "sha256": "fd5ed99ddb7fa0d8d2cbb5e208b63621367b327cb769f2e61ae5b13f527a505f",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 21.294516,
+        "changed_pixel_fraction_gt16": 0.18082042,
+        "psnr_db": 13.10608,
+        "global_luma_ssim": 0.25566084,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/APPEARANCE.png",
+      "differenceHeatmap": "heatmaps/routes-fa/APPEARANCE.png"
+    },
+    {
+      "file": "routes-fa/CUSTOMIZATION.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "6fbbbc7206cf930ecfd5a167e94870b34c89ea8f7d5a6c95c82de81216a4ec39",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "285063a8298248319f7cdec40850ce885c3b9089f0591eac9496fa6aa829bbee"
+      },
+      "native": {
+        "sha256": "7233ecd24f3fb50ea3b6ab8d915c3bcf86dfa62e1a1a4cdcc5c57d46e3190ae8",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 22.944388,
+        "changed_pixel_fraction_gt16": 0.18908391,
+        "psnr_db": 12.454561,
+        "global_luma_ssim": 0.34170322,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/CUSTOMIZATION.png",
+      "differenceHeatmap": "heatmaps/routes-fa/CUSTOMIZATION.png"
+    },
+    {
+      "file": "routes-fa/DASHBOARD.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "2d61429b87cacf55e998cb107fc609807f8e926f9253a11b13a6ca5a650e42ed",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "f19bb8a643b1b1746db9d71ea84e9ad8e350d0278141acd6cc13e4fb072b66e6"
+      },
+      "native": {
+        "sha256": "fba5482aede0b4ab95bceb7a48254b478520ed692f37eb32c1ccb7b748987edc",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 20.980032,
+        "changed_pixel_fraction_gt16": 0.25966111,
+        "psnr_db": 14.428108,
+        "global_luma_ssim": 0.30230791,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/DASHBOARD.png",
+      "differenceHeatmap": "heatmaps/routes-fa/DASHBOARD.png"
+    },
+    {
+      "file": "routes-fa/DIAGNOSTICS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "0256d9cef4cf5ce8b929213dea4fa13966739b4f2c2e8e4ac2b908480438cdef",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "54c89d94c46bf7e495dbe399371dbf81741e048607526dc6840316068753e84c"
+      },
+      "native": {
+        "sha256": "80ec02d3846273fdd078192f8eae6adab013f1331702446174a542d87a83ae59",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 15.891724,
+        "changed_pixel_fraction_gt16": 0.21172539,
+        "psnr_db": 16.384153,
+        "global_luma_ssim": 0.2253287,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/DIAGNOSTICS.png",
+      "differenceHeatmap": "heatmaps/routes-fa/DIAGNOSTICS.png"
+    },
+    {
+      "file": "routes-fa/LEGACY_ADDITIONS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "98289a2d2df8f832013ba7212e65c569cffd8542009f309343aee07e169c9547",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "69dc9e0b40d0a0fea7f7208f42fde85020c281be8f4d69f223b81ebfbef52abd"
+      },
+      "native": {
+        "sha256": "0960b47829a6158c4e78b50987c5d845d7edc4e570ef22e170b35f87d4d7e81b",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 13.176936,
+        "changed_pixel_fraction_gt16": 0.10368645,
+        "psnr_db": 16.275261,
+        "global_luma_ssim": 0.37373544,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/LEGACY_ADDITIONS.png",
+      "differenceHeatmap": "heatmaps/routes-fa/LEGACY_ADDITIONS.png"
+    },
+    {
+      "file": "routes-fa/MUSIC.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "205e1a5795ae2c3de8d29cd08eb1d2b75c08996f4bc9b1d5738dadab5ab63da9",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "b20fbbb01b28ec034891369bb9de0b13cdf6c272a866c6638d93850b8c59f077"
+      },
+      "native": {
+        "sha256": "deb60f5ff2ce485753ea6b2322d74e892c665caf7a5090ad1ed11bb0ce14026d",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 29.422132,
+        "changed_pixel_fraction_gt16": 0.37584753,
+        "psnr_db": 12.108874,
+        "global_luma_ssim": 0.18789337,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/MUSIC.png",
+      "differenceHeatmap": "heatmaps/routes-fa/MUSIC.png"
+    },
+    {
+      "file": "routes-fa/NOTIFICATIONS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "31d38574b442d9af4672ac9fbdf0ca79879aeccfd8e4e9b9af62405195f8b9d3",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "5d607afc566b72e876565c5471c17c67a245d96ed5dbb0a1424d0790ed80b77e"
+      },
+      "native": {
+        "sha256": "adce196dea92e2a9670e97d17211fa58cfdc215fd557a8dcf087cd9684cad021",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 36.041875,
+        "changed_pixel_fraction_gt16": 0.38425351,
+        "psnr_db": 10.872956,
+        "global_luma_ssim": 0.11419577,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/NOTIFICATIONS.png",
+      "differenceHeatmap": "heatmaps/routes-fa/NOTIFICATIONS.png"
+    },
+    {
+      "file": "routes-fa/PERMISSIONS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "ddde3870f4197a07af5aaade9854c5bf092682ca20b13958fe7c71a02b4be4a9",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "700c942cc918311660d17301be668d947d2a81e8e5def0c9e35eb278cce1fa62"
+      },
+      "native": {
+        "sha256": "ed8e1e110a3d02181cb44edf41663103be8459256b25a4b0774cbce360c1281d",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 13.437013,
+        "changed_pixel_fraction_gt16": 0.13102535,
+        "psnr_db": 15.950486,
+        "global_luma_ssim": 0.71166722,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/PERMISSIONS.png",
+      "differenceHeatmap": "heatmaps/routes-fa/PERMISSIONS.png"
+    },
+    {
+      "file": "routes-fa/PROFILES.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "1708d254a94a52622fac6be9e68bcdbb2cd1360b5965e731d81fe1970c7226fd",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "37e8a464eb8fa33272f8f1a47bdc4c455cb3d5b51992a47bb845cd410c070957"
+      },
+      "native": {
+        "sha256": "ea701e4b7f28ef4dc4107b415b83bd247fba6d8d49a219aa44719d1db50d2d13",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 24.389921,
+        "changed_pixel_fraction_gt16": 0.23163236,
+        "psnr_db": 12.822905,
+        "global_luma_ssim": 0.07740136,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/PROFILES.png",
+      "differenceHeatmap": "heatmaps/routes-fa/PROFILES.png"
+    },
+    {
+      "file": "routes-fa/SETTINGS.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "cf0a7088a705a26bc35f627cfe16ea299a463e568ecdd1029d8115f5b892657e",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "71bf6efa538936abad3a3b6c9857a0cfdd3abaf87d7e4276b8477383b0ba0b91"
+      },
+      "native": {
+        "sha256": "ad46bfb5f1ccbecb8aa0cf6af601245b2994309a70e749441a1e2b2a63b090d9",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 13.870566,
+        "changed_pixel_fraction_gt16": 0.15127725,
+        "psnr_db": 16.955586,
+        "global_luma_ssim": 0.29547346,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/SETTINGS.png",
+      "differenceHeatmap": "heatmaps/routes-fa/SETTINGS.png"
+    },
+    {
+      "file": "routes-fa/TITANIUM.png",
+      "stateEqual": true,
+      "fixtureEqual": true,
+      "web": {
+        "sha256": "7c016c5e967626828b0aaf6a5e96a818059989c6b56ef4fc436dd24514a7080e",
+        "widthPx": 786,
+        "heightPx": 1634,
+        "stateId": "dddb098de5d7c85a72d11f732ceb7f7cbfd1ed590b4cef8a868a8c199bc830ac"
+      },
+      "native": {
+        "sha256": "7ddc35e88b44a667dd9a4a8334911f481296b1bd26e230a6375965b508ec4bc4",
+        "widthPx": 786,
+        "heightPx": 1634
+      },
+      "captureGeometry": {
+        "web": {
+          "source": "browser-css-px",
+          "device": {
+            "id": "POCO_440",
+            "widthDp": 393,
+            "heightDp": 873,
+            "density": 2,
+            "statusBarDp": 24,
+            "navBarDp": 32
+          },
+          "deviceScaleFactor": 2,
+          "screenScale": 1,
+          "routeClipCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureBoundsCssPx": {
+            "x": 212,
+            "y": 294,
+            "width": 393,
+            "height": 817
+          },
+          "captureDetails": null
+        },
+        "native": {
+          "source": "Robolectric/Skia; not a physical-device capture",
+          "apiLevel": 31,
+          "density": 2,
+          "densityDpi": 320,
+          "fontScale": 1,
+          "contentRootPx": {
+            "width": 786,
+            "height": 1634
+          },
+          "contentRootDp": {
+            "width": 393,
+            "height": 817
+          },
+          "capturePx": {
+            "width": 786,
+            "height": 1634
+          },
+          "captureBoundsPx": null,
+          "systemInsetsAvailable": true,
+          "systemBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "statusBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          },
+          "navigationBarsInsetsPx": {
+            "left": 0,
+            "top": 0,
+            "right": 0,
+            "bottom": 0
+          }
+        }
+      },
+      "systemInsets": {
+        "applicableToImageCrop": false,
+        "captureScope": "cropped app content or floating panel; system bars excluded",
+        "nativeWindowInsetSidecar": {
+          "left": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0
+        },
+        "note": "Not inferable from this image crop. See tools/android-qa/verify-window-insets.py and the live API 31 smoke probe."
+      },
+      "geometryComparison": {
+        "webMinusNativePx": {
+          "width": 0,
+          "height": 0
+        },
+        "dimensionsEqual": true
+      },
+      "metrics": {
+        "mae_rgb_0_255": 18.65879,
+        "changed_pixel_fraction_gt16": 0.12011221,
+        "psnr_db": 13.044345,
+        "global_luma_ssim": 0.20340852,
+        "metric_note": "Global grayscale SSIM is descriptive only; no threshold or visual verdict is applied."
+      },
+      "pixelComparison": "full image, same-size direct pixel coordinates; no resize or registration",
+      "overlay": "overlays/routes-fa/TITANIUM.png",
+      "differenceHeatmap": "heatmaps/routes-fa/TITANIUM.png"
+    }
+  ]
+}

@@ -1,9 +1,10 @@
 # Android parity recovery — evidence-system update
 
 **Working branch:** `arena/c58cca3c-vodiwalker-panel`
-**Baseline commit:** `c38258c278c90efd13d26b108eb68a1ba3f61c16`
-**Baseline QA run:** [51507137486](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51507137486)
-**Baseline paired-metrics check:** `159181556382`
+**Original source commit:** `c38258c278c90efd13d26b108eb68a1ba3f61c16`
+**Original QA run:** [51507137486](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51507137486)
+**Controlled rerun commit:** `e221b4a62d24f81182f234baa45dc5c932e7fac9`
+**Controlled rerun:** [51510189253](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51510189253) · paired metrics check `159191242663`
 **Acceptance:** not granted. This document records tooling work and confirmed/unresolved findings, not parity completion.
 
 ## What the baseline annotations actually say
@@ -16,7 +17,15 @@ A machine-readable export of all 46 paired records is in [`android-parity-review
 - **20 panel pairs had different intrinsic dimensions** and were skipped by the old pixel comparator: all 10 scenes in Standard and all 10 in Titanium. These are real measured geometry discrepancies in the captures, but their cause and acceptability have **not** been established.
 - **Timer is dynamic.** The captured state fingerprint does not freeze wall-clock/countdown text. Numerical image differences around a moving clock must be inspected as dynamic content, not silently masked or treated as pass.
 
-The old artifact CDN returned `EOF` when retrieving full ZIP artifacts in this sandbox. The metrics annotations remain available from the linked run; their attached visual review thumbnails are scaled for annotation delivery and are not substituted for original captures.
+## Controlled rerun and visual review
+
+The revised pipeline ran on commit `e221b4a` in CI. It reprocessed all 46 pairs and published the machine-readable per-pair report at [`android-parity-review-e221b4a.json`](android-parity-review-e221b4a.json). Results: 26 equal-size direct pixel comparisons (the 13 route screens in English and Persian), 20 panel pairs with intrinsic size differences, 46 matching serialized state fingerprints, and **zero** crop-inset blockers. For each of the 20 differently sized panel pairs, the run now emits a no-resize, top-aligned/centered transparent overlay and an overlap-only heatmap; the distinct source dimensions remain an explicit geometry blocker. All 46 pairs have descriptive metrics, but the visuals remain unaccepted.
+
+I inspected contact sheets of all 26 route pairs and all 20 Standard/Titanium panel pairs at the available GitHub annotation image resolution. The overview suggests broadly similar information hierarchy on many routes, but the contact-sheet scale is insufficient for typography, spacing, clipping, or control-hit-target acceptance. The panel pairs also visibly differ in sample-disclosure badges, styling, and content arrangement (notably Charging, Headphones, Focus/DND, Timer, and Volume HUD). These are **unresolved visual differences**, not automatically classified as defects or intentional platform adaptations; no technical equivalence evidence yet justifies them. Timer captures show differing elapsed/end-time details between instants, so dynamic text remains a separate review caveat.
+
+The controlled run passed `preview-smoke`, native test-group checks, native reference-capture inventory, all-pair comparison self-tests, and `pre-apk-visual-review`. The evidence-quality gate test passed. `Require complete web parity before building Android` correctly failed because the 126 matrix fields are explicitly BLOCKED. The APK build and post-build emulator install were not run.
+
+The old artifact CDN returned `EOF` when retrieving full ZIP artifacts in this sandbox. The linked run’s check annotations and image attachments remain available; native review images are 0.5× annotation previews. Their hashes and source-capture geometry are distinguished in the matrix; they are not substituted for full-resolution originals or treated as acceptance.
 
 ## Recovery changes in this branch
 
@@ -24,11 +33,11 @@ The old artifact CDN returned `EOF` when retrieving full ZIP artifacts in this s
 2. **Mismatched-size image pairs are no longer dropped.** The comparator retains original web/native images and emits a transparent common canvas, a 50/50 overlay, and an overlap-only heatmap. It top-aligns and horizontally centers images without scaling or warping, reports origins/overlap/extents, and retains a geometry blocker. Common-area pixel metrics cannot hide the separate size mismatch.
 3. **Timer pairs are explicitly flagged for human review.** No countdown region is masked, normalized, or promoted to an acceptance verdict.
 4. **Regression tests** cover exact metric answers, geometry-preserving canvas placement, all 46 inventory records, inset scope, and timer review metadata. The Android QA workflow runs the acceptance-gate unit tests and the all-pairs comparison test.
-5. **The parity gate is fail-closed on evidence quality.** Free-form strings are not acceptable evidence. Structured records require a status, specific observation, existing source paths, traceable test identifiers for implementation/interaction claims, and—for visual claims—hashed screenshot references, capture geometry/state, and a named visual inspection method/finding. `BLOCKED` and `FAIL` require concrete blockers; `JUSTIFIED DIFFERENCE` requires a technical justification and equivalence tests. The gate still requires every field to be `PASS` or a justified difference and rejects the present empty matrix.
+5. **The parity gate is fail-closed on evidence quality.** Free-form strings are not acceptable evidence. Structured records require a status, specific observation, existing source paths and literal component/function symbols, traceable test identifiers for implementation/interaction claims, and—for visual claims—hashed screenshot references, capture geometry/state, and a named visual inspection method/finding. `BLOCKED` and `FAIL` require concrete blockers; `JUSTIFIED DIFFERENCE` requires a technical justification and equivalence tests. The gate requires every field to be `PASS` or a justified difference and rejects the current all-BLOCKED matrix.
 
 ## All 20 measured panel geometry discrepancies (pixels)
 
-These values are from the raw paired-metrics annotations for the baseline run. Web and native screenshots used the same shared xhdpi fixture; no resizing was done by the old comparator. Every row remains **UNRESOLVED** pending a controlled fresh capture and code-level diagnosis.
+These values are from the original raw paired-metrics annotations and were reproduced by the controlled rerun. Web and native screenshots used the shared xhdpi fixture; neither the original nor revised comparator resized source images. The revised tool additionally emits an unscaled common-area overlay/heatmap for each row. Every row remains **UNRESOLVED** pending a product-level decision supported by measured parent constraints, code-level root-cause confirmation, and a justified correction or explicit usability-equivalence evidence. The captures are not density-scaled or transformed: Web metadata reports DPR 2 and `transform: none`; native reports density 2 and captures the `activity_panel_*` semantics bounds. Web Timer is 312 CSS px wide while Web Music is 369 CSS px; native panel bounds are fixed per engine in the capture (677 px Standard, 648 px Titanium). The native renderer derives expanded width from `maxAvailableWidth × expandedWidthFraction` in `DynovaIslandCapsule.kt`, while the Web `ExpandedPanelSlot` sets `width:100%` and its measured containing width varies by scene. The exact ancestor constraint causing that variation has not yet been isolated. This identifies a likely parent-constraint divergence, but does not prove whether the intended correction belongs in the native layout, the Web parity contract, or a platform usability justification; therefore the geometry remains blocked.
 
 | Panel | Web | Native | Panel | Web | Native |
 |---|---:|---:|---|---:|---:|
@@ -45,7 +54,9 @@ These values are from the raw paired-metrics annotations for the baseline run. W
 
 ## Evidence matrix status
 
-`docs/android-parity-status.json` still has 42 empty records and therefore 126 unaccepted evidence fields. No entry was populated with a generic claim or marked accepted. The strengthened gate deliberately continues to fail until each record has real, category-specific evidence; this commit does not claim all implementation, interaction, or visual work is complete.
+`docs/android-parity-status.json` now contains structured source/test/capture references for all 42 records and all 126 categories. Every field is explicitly `BLOCKED`, with record-specific evidence, a concrete gap, and (for visuals) hashed run attachments plus source and delivered-image geometry. The route and panel records identify actual dispatch/render symbols and tests; cross-cutting entries cite the bounded native tests that exist and state exactly what they do not prove. All references are validated by the gate against repository paths and literal source/test identifiers.
+
+These BLOCKED entries are not parity acceptance. The strengthened gate intentionally continues to fail until each category is upgraded using new, complete evidence. No field is marked PASS or JUSTIFIED DIFFERENCE, and this change does not claim all implementation, interaction, or visual work is complete.
 
 ## Reproduction
 
@@ -56,4 +67,4 @@ python3 tools/android-qa/test_pair_parity_review.py
 python3 tools/android-qa/parity-gate.py
 ```
 
-The first three commands validate the new evidence rules and comparison machinery. The final command is expected to fail against the current empty matrix; that is the intended safety behavior, not a regression to work around.
+The first three commands validate the evidence rules and comparison machinery. The final command is expected to fail with 126 explicitly BLOCKED fields; all record paths, source symbols, test identifiers, and visual attachment references validate. That failure is the intended safety behavior, not a regression to work around.

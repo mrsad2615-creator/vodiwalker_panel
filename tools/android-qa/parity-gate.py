@@ -165,9 +165,17 @@ def main():
     for issue in issues:
         print(f'::error::{issue}')
     if unaccepted:
-        print(f'Parity acceptance blocked: {len(set(unaccepted))} fields are missing, invalid, or not accepted.')
-        counts = {field: sum(item.endswith('/' + field) for item in set(unaccepted)) for field in REQUIRED_FIELDS}
-        print('Unaccepted fields: ' + ', '.join(f'{key}={value}' for key, value in counts.items()))
+        unique = set(unaccepted)
+        counts = {field: sum(item.endswith('/' + field) for item in unique) for field in REQUIRED_FIELDS}
+        status_counts = {status: 0 for status in STATUSES}
+        for group in ('routes', 'panels', 'cross_cutting'):
+            for fields in status.get(group, {}).values():
+                if isinstance(fields, dict):
+                    for value in fields.values():
+                        if isinstance(value, dict) and value.get('status') in status_counts:
+                            status_counts[value['status']] += 1
+        print(f'Parity acceptance blocked: {len(unique)} unaccepted fields; ' + ', '.join(f'{key}={value}' for key, value in status_counts.items()) + '.')
+        print('Unaccepted fields by category: ' + ', '.join(f'{key}={value}' for key, value in counts.items()))
         print('Only evidence-backed PASS or technically justified differences with testable equivalence satisfy the build gate.')
         return 1
     if issues:

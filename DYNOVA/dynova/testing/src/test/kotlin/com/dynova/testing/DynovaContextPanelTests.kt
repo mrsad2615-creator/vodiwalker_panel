@@ -158,7 +158,8 @@ class DynovaContextPanelTests {
             return minutes * 60L + seconds
         }
         val remainingBeforeAdd = displayedSeconds()
-        rule.onNodeWithTag("timer_button_add_minute", useUnmergedTree = true).performClick()
+        rule.onNodeWithTag("timer_button_add_minute", useUnmergedTree = true)
+            .performTouchInput { click(center) }
         rule.waitForIdle()
         // The sample action adds time to the live remaining reading without changing its configured total.
         val remainingAfterAdd = displayedSeconds()

@@ -47,50 +47,74 @@ public final class WidgetSizeRenderTest {
         File output = new File(context.getExternalFilesDir(Environment.DIRECTORY_PICTURES), "kairos-widget-review");
         if (!output.exists() && !output.mkdirs()) throw new AssertionError("Cannot create preview output directory");
 
+        // Every render is guarded: one that cannot inflate becomes a FAIL line and the
+        // rest still run, so a single emulator run shows every problem at once.
+        List<String> report = new ArrayList<>();
         int[] sizes = { 160, 220, 300 };
         for (int i = 0; i < sizes.length; i++) {
-            int dp = sizes[i];
-            capture(context, SectionWidget.build(context, true, 8100 + i, dp), dp, "daily-" + tier(i), output);
+            final int index = i;
+            final String name = "daily-" + tier(i);
+            report.add(guarded(name, () -> capture(context, SectionWidget.build(context, true, 8100 + index, sizes[index]), sizes[index], name, output)));
         }
         int[] annualSizes = { 145, 180, 240 };
         for (int i = 0; i < annualSizes.length; i++) {
-            int dp = annualSizes[i];
-            capture(context, SectionWidget.build(context, false, 8200 + i, dp), dp, "annual-" + tier(i), output);
+            final int index = i;
+            final String name = "annual-" + tier(i);
+            report.add(guarded(name, () -> capture(context, SectionWidget.build(context, false, 8200 + index, annualSizes[index]), annualSizes[index], name, output)));
         }
         int[] focusSizes = { 92, 128, 180 };
         for (int i = 0; i < focusSizes.length; i++) {
-            int dp = focusSizes[i];
-            capture(context, ChronoWidget.build(context, dp), dp, "focus-" + tier(i), output);
+            final int index = i;
+            final String name = "focus-" + tier(i);
+            report.add(guarded(name, () -> capture(context, ChronoWidget.build(context, focusSizes[index]), focusSizes[index], name, output)));
         }
 
         // «امروز در یک نگاه»: every height tier, a narrow width, hidden titles,
-        // a stale snapshot and larger text. Each render is audited; the report is
-        // pulled with the images and the workflow fails on any FAIL line.
-        List<String> report = new ArrayList<>();
+        // a stale snapshot and larger text. Each render is also audited (text
+        // clipping, squeezing and overlap).
         long now = System.currentTimeMillis();
         String today = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now));
         seedAgenda(context, true, today, now);
         int[] agendaSizes = { 120, 150, 210, 260, 300, 330, 360 };
         for (int i = 0; i < agendaSizes.length; i++) {
-            int dp = agendaSizes[i];
-            report.add(captureAudited(context, AgendaWidget.build(context, 8300 + i, dp, now), WIDTH_DP, dp, "agenda-" + dp, output));
+            final int index = i;
+            final int dp = agendaSizes[i];
+            report.add(guarded("agenda-" + dp, () -> captureAudited(context, AgendaWidget.build(context, 8300 + index, dp, now), WIDTH_DP, dp, "agenda-" + dp, output)));
         }
-        report.add(captureAudited(context, AgendaWidget.build(context, 8310, 260, now), 250, 260, "agenda-narrow-260", output));
+        report.add(guarded("agenda-narrow-260", () -> captureAudited(context, AgendaWidget.build(context, 8310, 260, now), 250, 260, "agenda-narrow-260", output)));
         seedAgenda(context, false, today, now);
-        report.add(captureAudited(context, AgendaWidget.build(context, 8311, 330, now), WIDTH_DP, 330, "agenda-hidden-330", output));
+        report.add(guarded("agenda-hidden-330", () -> captureAudited(context, AgendaWidget.build(context, 8311, 330, now), WIDTH_DP, 330, "agenda-hidden-330", output)));
         String yesterday = new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date(now - 86_400_000L));
         seedAgenda(context, true, yesterday, now);
-        report.add(captureAudited(context, AgendaWidget.build(context, 8312, 210, now), WIDTH_DP, 210, "agenda-stale-210", output));
+        report.add(guarded("agenda-stale-210", () -> captureAudited(context, AgendaWidget.build(context, 8312, 210, now), WIDTH_DP, 210, "agenda-stale-210", output)));
         seedAgenda(context, true, today, now);
         Configuration config = new Configuration(context.getResources().getConfiguration());
         config.fontScale = 1.3f;
         Context larger = context.createConfigurationContext(config);
-        report.add(captureAudited(larger, AgendaWidget.build(larger, 8313, 330, now), WIDTH_DP, 330, "agenda-font130-330", output));
+        report.add(guarded("agenda-font130-330", () -> captureAudited(larger, AgendaWidget.build(larger, 8313, 330, now), WIDTH_DP, 330, "agenda-font130-330", output)));
         try (Writer writer = new OutputStreamWriter(new FileOutputStream(new File(output, "layout-report.txt")), StandardCharsets.UTF_8)) {
             for (String line : report) writer.write(line + "\n");
         }
         copyToAdditionalOutput(output);
-        assertEquals("one screenshot for each widget and size", 20, output.listFiles((dir, name) -> name.endsWith(".png")).length);
+        StringBuilder failures = new StringBuilder();
+        for (String line : report) if (line.startsWith("FAIL")) failures.append(line).append('\n');
+        assertEquals("renders that failed:\n" + failures, "", failures.toString());
+        assertEquals("one screenshot for each widget and size", 20, output.listFiles((dir, file) -> file.endsWith(".png")).length);
+    }
+
+    private interface Render { String run() throws Exception; }
+
+    /** Records a render that throws (an inflation error, for example) as a FAIL line instead of ending the test. */
+    private static String guarded(String name, Render render) {
+        try {
+            return render.run();
+        } catch (Throwable error) {
+            Throwable root = error;
+            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+            String message = error.getClass().getSimpleName() + ": " + error.getMessage();
+            if (root != error) message += " | cause " + root.getClass().getSimpleName() + ": " + root.getMessage();
+            return "FAIL " + name + " error=" + message.replace('\n', ' ');
+        }
     }
 
     /**
@@ -265,11 +289,12 @@ public final class WidgetSizeRenderTest {
                 .putString("snapshot", snapshot.toString()).apply();
     }
 
-    private static void capture(Context context, RemoteViews remoteViews, int heightDp, String name, File output) throws Exception {
+    private static String capture(Context context, RemoteViews remoteViews, int heightDp, String name, File output) throws Exception {
         float density = context.getResources().getDisplayMetrics().density;
         int width = Math.round(WIDTH_DP * density);
         int height = Math.round(heightDp * density);
         save(inflate(context, remoteViews, width, height, name), width, height, name, output);
+        return "OK " + name + " rendered";
     }
 
     private static View inflate(Context context, RemoteViews remoteViews, int width, int height, String name) {

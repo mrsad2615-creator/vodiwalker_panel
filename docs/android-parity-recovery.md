@@ -69,3 +69,9 @@ python3 tools/android-qa/parity-gate.py
 ```
 
 The first three commands validate the evidence rules and comparison machinery. The final command is expected to fail with 126 explicitly BLOCKED fields; all record paths, source symbols, test identifiers, and visual attachment references validate. That failure is the intended safety behavior, not a regression to work around.
+
+## Latest CI on the evidence-gate commit
+
+On `6c6d50435ce7b3c828996db30bcb6acfa873b102`, [Android and Preview QA run 51512128161](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51512128161) completed with an expected overall failure at **Require complete web parity before building Android**. The native regression suite, required-group verification, native capture inventory, evidence-quality gate tests, and preview smoke all passed; the `pre-apk-visual-review` job succeeded. All 46 paired outputs were published as neutral review annotations (26 same-size full-frame comparisons, 20 unscaled geometry-mismatch/common-area reviews, and 20 geometry blockers); no visual acceptance verdict was made. The APK build, signing/checksum step, and API 31 emulator exercise were skipped because the parity gate correctly rejected the 126 BLOCKED fields. The run retained its native, web, and paired review artifacts, including `dynova-paired-parity-review` (about 85.8 MB); no APK artifact exists.
+
+The separate [Code security analysis run 51512128162](https://github.com/mrsad2615-creator/vodiwalker_panel/actions/runs/51512128162) succeeded. Thus CI confirms the guardrail, regression suite, preview, evidence-quality checks, and security analysis, but does **not** establish full parity, a built APK, API 31 install/runtime success, or physical-device behavior. The native workflow job log ZIP could not be fetched from this sandbox (GitHub log endpoint returned EOF); step conclusions, check annotations, artifact metadata, and run links are available through GitHub API.
